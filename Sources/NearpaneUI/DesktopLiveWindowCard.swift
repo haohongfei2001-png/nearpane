@@ -104,6 +104,7 @@ struct CurrentWindowCard: View {
     let select: @MainActor () -> Void
     let selectable: Bool
     var groupHistory: (() -> CGImage?)? = nil
+    var spacePreview: SpacePreviewPresentation? = nil
 
     var body: some View {
         let image = target.flatMap { gallery?.image(for: $0, permitted: permitted) }
@@ -118,9 +119,28 @@ struct CurrentWindowCard: View {
         let _ = gallery?.recordCardSource(key, image != nil ? .liveImage : picked != nil ? .selectedImage : previous != nil ? .previousImage : .outline)
         let source = image != nil ? "窗口画面" : picked != nil ? "所选快照" : previous != nil ? "上次画面" : "窗口轮廓"
         Button(action: select) {
-            DesktopWindowCard(label: label, icon: badge?.icon, image: pixels,
-                pictureSize: fitted, borderWidth: border, labelSize: fontSize, showsAppFallback: true)
-                .equatable()
+            if let spacePreview {
+                SpacePreviewCard(size: spacePreview.size, settings: spacePreview.settings, selected: spacePreview.selected) {
+                    GeometryReader { proxy in
+                        let geometry = SpacePreviewGeometry(displayFrame: spacePreview.displayFrame, size: proxy.size)
+                        if let frame = spacePreview.windowFrame, let rect = geometry.project(frame) {
+                            SpaceWindowPixels(image: pixels, icon: badge?.icon)
+                                .frame(width: rect.width, height: rect.height)
+                                .offset(x: rect.minX, y: rect.minY)
+                        } else {
+                            // Keep an accessible target when position is unavailable, without
+                            // presenting a guessed rectangle as a verified window layout.
+                            Image(systemName: "macwindow")
+                                .font(.system(size: 18)).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                    }
+                }
+            } else {
+                DesktopWindowCard(label: label, icon: badge?.icon, image: pixels,
+                    pictureSize: fitted, borderWidth: border, labelSize: fontSize, showsAppFallback: true)
+                    .equatable()
+            }
         }
         .buttonStyle(.plain)
         .disabled(!selectable)
@@ -143,6 +163,7 @@ struct DesktopSplitViewCard: View {
     let badges: [DesktopWindowKey: WindowAppBadges.Badge]
     let now: Date
     let uptime: TimeInterval
+    var showsCaption = true
 
     var body: some View {
         let scale = width / layout.displayFrame.width
@@ -153,7 +174,7 @@ struct DesktopSplitViewCard: View {
             }
             .frame(width: width, height: layout.displayFrame.height * scale, alignment: .topLeading)
             .clipped()
-            Text("分屏").font(.caption2).frame(height: 18)
+            if showsCaption { Text("分屏").font(.caption2).frame(height: 18) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("本屏分屏")
@@ -180,6 +201,7 @@ struct WindowPanePicture: View {
     let permitted: Bool
     var icon: NSImage?
     var groupHistory: (() -> CGImage?)? = nil
+    var showsHistoryBadge = true
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -190,12 +212,12 @@ struct WindowPanePicture: View {
             if let image = picture ?? history {
                 Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
                     .overlay(alignment: .bottomLeading) {
-                        if history != nil { Text("历史").font(.caption2).padding(1).background(.regularMaterial) }
+                        if history != nil && showsHistoryBadge { Text("历史").font(.caption2).padding(1).background(.regularMaterial) }
                     }
             } else {
                 (icon.map(Image.init(nsImage:)) ?? Image(systemName: "macwindow"))
                     .resizable().scaledToFit().frame(maxWidth: 24, maxHeight: 24).accessibilityHidden(true)
             }
-        }.clipped()
+        }.clipped().accessibilityValue(history != nil ? "上次画面" : picture != nil ? "窗口画面" : "窗口轮廓")
     }
 }

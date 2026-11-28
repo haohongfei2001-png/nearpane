@@ -33,7 +33,7 @@ struct WorkbenchLayoutTests {
         #expect(nothing.allSatisfy { $0.content == .hidden })
     }
 
-    @Test func allToolsKeepReadableLyricsAndNinetySixPointWindowAreaOnLaptopHeight() {
+    @Test func allToolsKeepReadableLyricsAndNormalWindowCardOnLaptopHeight() {
         for order in [tools, Array(tools.reversed())] {
             let layout = LayoutComposer.compose(width: 240, height: 832, pinnedCount: 1, expanded: false,
                 trayRows: 2, lyricsHeight: 192, toolOrder: order)
@@ -43,7 +43,7 @@ struct WorkbenchLayoutTests {
             #expect((layout.additionalTools[BuiltinCatalog.memo]?.height ?? 0) >= 72)
             #expect((layout.moduleRail?.height ?? 0) == 32)
             #expect(layout.windowArea.height >= 95.99)
-            #expect(DisplaySettings().sizeForm(width: 240, height: 832, content: .full, voice: true, tray: true,
+            #expect(DisplaySettings().applyingWorkbenchVisualPolicy().sizeForm(width: 240, height: 832, content: .full, voice: true, tray: true,
                 trayRows: 2, lyricsHeight: 192, toolOrder: order, pinnedCount: 1) == .full)
             let regions = ([layout.voice, layout.screenshots, layout.windowArea] + Array(layout.additionalTools.values) +
                 [layout.moduleRail].compactMap { $0 }).filter { $0.height > 0 }.sorted { $0.y < $1.y }
@@ -73,7 +73,7 @@ struct WorkbenchLayoutTests {
     }
 
     @Test func shortNotebookPanelScrollsWithoutClippingOrDroppingAnEditor() {
-        let settings = DisplaySettings()
+        let settings = DisplaySettings().applyingWorkbenchVisualPolicy()
         let order = [BuiltinCatalog.memo, BuiltinCatalog.clock]
         #expect(settings.sizeForm(width: 240, height: 120, content: .toolsOnly, voice: false, tray: false,
                                   toolOrder: order) == .full)
@@ -84,8 +84,8 @@ struct WorkbenchLayoutTests {
         let layout = LayoutComposer.compose(width: 240, height: 120, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false, toolOrder: order)
         #expect(layout.contentHeight > 120)
-        #expect(layout.additionalTools[BuiltinCatalog.memo]?.height == 72)
-        #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 40)
+        #expect(layout.additionalTools[BuiltinCatalog.memo]?.height == 128)
+        #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
     }
 
     @Test func spacesAndClockFollowEveryPositionWithoutOverlapOrMissingModules() throws {
@@ -103,12 +103,13 @@ struct WorkbenchLayoutTests {
                     #expect(regions.allSatisfy { $0.width == 240 && $0.height > 0 })
                     for (a, b) in zip(regions, regions.dropFirst()) { #expect(a.y + a.height < b.y) }
                     #expect(layout.windowArea.height >= 95.99)
-                    #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 40)
-                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+                    #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
+                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height ==
+                        (layout.collapsedTools.contains(BuiltinCatalog.lyrics) ? 44 : 192))
                     #expect(layout.moduleRail == nil)
                     if viewport == 220 { #expect(layout.contentHeight > viewport) }
-                    else { #expect(abs(layout.contentHeight - viewport) < 0.001) }
-                    #expect(DisplaySettings().sizeForm(width: 240, height: viewport, content: .full,
+                    else { #expect(layout.contentHeight <= viewport) }
+                    #expect(DisplaySettings().applyingWorkbenchVisualPolicy().sizeForm(width: 240, height: viewport, content: .full,
                         voice: true, tray: true, trayRows: 2, lyricsHeight: 192, toolOrder: order) == .full)
                     let shifted = layout.translated(y: -150)
                     #expect(shifted.contentHeight == layout.contentHeight)

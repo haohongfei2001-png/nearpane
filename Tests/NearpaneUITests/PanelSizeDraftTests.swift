@@ -19,9 +19,10 @@ import Testing
                 voiceCompact: paused, trayRows: 2, lyricsHeight: 192, pinnedCount: 1))
             let layout = LayoutComposer.compose(width: sizing.frame.width, height: sizing.frame.height,
                 pinnedCount: 1, expanded: false, referenceHeight: sizing.referenceHeight,
-                voiceCompact: paused, trayRows: 2, lyricsHeight: 192, toolOrder: order)
+                voiceCompact: paused, trayRows: 2, lyricsHeight: 192, toolOrder: order,
+                displayAspectRatio: frame.width / frame.height)
             #expect(sizing.form == .full)
-            if paused { #expect(layout.voice.height == 40) }
+            if paused { #expect(layout.voice.height == 44) }
             else { #expect(layout.voice.height >= 80) }
             #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
             #expect(layout.windowArea.height >= 95.99)

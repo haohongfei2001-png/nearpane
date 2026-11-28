@@ -65,9 +65,18 @@ struct StageGroupDeparture: Equatable {
     struct Selection: Equatable {
         let departure: UUID, member: Stamp?
     }
-    func selection(at point: CGPoint, in size: CGSize, hasImage: (UUID) -> Bool) -> Selection? {
+    func selection(at point: CGPoint, in size: CGSize, displayFrame: SurfaceRect? = nil,
+                   hasImage: (UUID) -> Bool) -> Selection? {
         guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
-        let location = CGPoint(x: point.x / size.width, y: point.y / size.height)
+        let location: CGPoint
+        if let displayFrame {
+            let geometry = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
+            guard geometry.scale > 0 else { return nil }
+            location = CGPoint(x: ((point.x - geometry.origin.x) / geometry.scale + displayFrame.x - area.x) / area.width,
+                               y: ((point.y - geometry.origin.y) / geometry.scale + displayFrame.y - area.y) / area.height)
+        } else {
+            location = CGPoint(x: point.x / size.width, y: point.y / size.height)
+        }
         for member in members.reversed() {
             let r = member.layout
             if CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(location) {
@@ -189,20 +198,20 @@ struct StageGroupHistoryPicture: View {
     let departure: StageGroupDeparture
     let images: [UUID: CGImage]
     var select: ((StageGroupDeparture.Stamp?) -> Void)? = nil
-    @Environment(\.colorScheme) private var scheme
+    var displayFrame: SurfaceRect? = nil
     var body: some View {
         GeometryReader { geometry in
             ZStack(alignment: .topLeading) {
                 ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
-                    let r = member.layout, w = geometry.size.width * r.width, h = geometry.size.height * r.height
-                    let tile = ZStack {
-                        RoundedRectangle(cornerRadius: 2).fill(DesktopWindowCard.windowBacking(for: scheme))
-                        if let image = images[member.id] {
-                            Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
-                        }
+                    let r = member.layout
+                    let fallback = CGRect(x: geometry.size.width * r.x, y: geometry.size.height * r.y,
+                                          width: geometry.size.width * r.width, height: geometry.size.height * r.height)
+                    let projected = displayFrame.flatMap {
+                        SpacePreviewGeometry(displayFrame: $0, size: geometry.size).project(member.before.frame)
                     }
-                    .frame(width:w,height:h).clipShape(RoundedRectangle(cornerRadius:2))
-                    .overlay { RoundedRectangle(cornerRadius:2).strokeBorder(.primary.opacity(0.45),lineWidth:0.8) }
+                    let rect = displayFrame == nil ? fallback : (projected ?? .zero)
+                    let tile = SpaceWindowPixels(image: images[member.id])
+                    .frame(width:rect.width,height:rect.height)
                     .contentShape(Rectangle())
                     Group {
                         if let select, images[member.id] != nil {
@@ -213,19 +222,17 @@ struct StageGroupHistoryPicture: View {
                         } else {
                             tile.accessibilityHidden(true)
                         }
-                    }.offset(x:geometry.size.width*r.x,y:geometry.size.height*r.y)
+                    }.offset(x:rect.minX,y:rect.minY)
                 }
             }.frame(width:geometry.size.width,height:geometry.size.height,alignment:.topLeading)
             .overlay {
                 if let select {
                     DesktopMapWindowSelection(target: { point in
-                        departure.selection(at: point, in: geometry.size) { images[$0] != nil }
+                        departure.selection(at: point, in: geometry.size, displayFrame: displayFrame) { images[$0] != nil }
                     }, select: { select($0.member) }).accessibilityHidden(true)
                 }
             }
         }
-        .aspectRatio(departure.area.width/departure.area.height,contentMode:.fit).clipped()
-        .background(.primary.opacity(0.09), in:RoundedRectangle(cornerRadius:7))
-        .overlay { RoundedRectangle(cornerRadius:7).strokeBorder(.primary.opacity(0.4)).allowsHitTesting(false) }
+        .aspectRatio((displayFrame ?? departure.area).width/(displayFrame ?? departure.area).height,contentMode:.fit).clipped()
     }
 }

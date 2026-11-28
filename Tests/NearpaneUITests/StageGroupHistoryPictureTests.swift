@@ -198,6 +198,22 @@ import Testing
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
+    @Test func fullDisplayHistoryCanvasKeepsReservedBlankAreaOutsideWindowHitTargets() throws {
+        let picture = try #require(departure())
+        let display = SurfaceRect(width: 240, height: 135)
+        let canvas = CGSize(width: 224, height: 126)
+        let scale = 224.0 / 240
+        let top = try #require(picture.members.last)
+        let selected = picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
+                                          displayFrame: display) { _ in true }
+        #expect(selected?.member == picture.stamp(for: top))
+        let blank = picture.selection(at: CGPoint(x: 225 * scale, y: 50 * scale), in: canvas,
+                                       displayFrame: display) { _ in true }
+        #expect(blank?.departure == picture.id && blank?.member == nil)
+        #expect(picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
+                                  displayFrame: display) { $0 != top.id } == nil)
+    }
+
     @Test func alreadyDisplayedOrdinaryGroupCanKeepPixelsWithoutAnyWindowEngineOrNewCapture() throws {
         let opening = snapshot(1), closing = snapshot(2)
         let directory = StageGroupStore(profile:nil)

@@ -5,23 +5,23 @@ import NearpaneCore
 @testable import NearpaneUI
 
 @MainActor struct PanelGlassSettingsTests {
-    @Test func unifiedTransparencyNeverRevertsToTheLegacyLayerBalance() {
+    @Test func enteringUnifiedTransparencyKeepsBothPanelRolesContinuous() {
         for dark in [false, true] {
-            let recommended = PanelGlassSettings().resolvedTransparency(dark: dark)
             var custom = PanelGlassSettings()
-            custom.overallTransparency = recommended.overallTransparency
-            let before = SurfaceGlassLevels(.init(), dark: dark, reduceTransparency: false)
-            let after = SurfaceGlassLevels(custom, dark: dark, reduceTransparency: false)
-            #expect(after.innerTint == before.innerTint && after.outerTint == before.outerTint)
-            #expect(after.innerMaterial == before.innerMaterial && after.outerMaterial == before.outerMaterial)
-            custom.overallTransparency = 70
-            let lighter = SurfaceGlassLevels(custom, dark: dark, reduceTransparency: false)
-            #expect(lighter.innerTint < after.innerTint && lighter.outerTint < after.outerTint)
-            #expect(lighter.innerTint > lighter.outerTint)
+            custom.overallTransparency = PanelGlassSettings().resolvedTransparency(dark: dark).overallTransparency
+            for role in [SurfaceGlassRole.tool, .space] {
+                let before = SurfaceGlassAppearance(settings: .init(), role: role, dark: dark, opaque: false)
+                let after = SurfaceGlassAppearance(settings: custom, role: role, dark: dark, opaque: false)
+                #expect(after.opacity == before.opacity && after.materialOpacity == before.materialOpacity)
+                var lighter = custom
+                lighter.overallTransparency = 70
+                let adjusted = SurfaceGlassAppearance(settings: lighter, role: role, dark: dark, opaque: false)
+                #expect(adjusted.opacity < after.opacity && adjusted.materialOpacity < after.materialOpacity)
+            }
         }
     }
 
-    @Test func adaptiveFactorySeparatesBlurAndTintAndKeepsCustomizedRim() throws {
+    @Test func legacyLayerPreferencesRemainDecodableAndTheirRecoveryValuesArePreserved() throws {
         var saved = try JSONDecoder().decode(PanelGlassSettings.self, from: Data(#"{"outerTransparency":70}"#.utf8))
         saved.rimWidth = Measure(4, .percent)
         let adaptive = saved.restoringRecommendedTransparency
@@ -43,40 +43,34 @@ import NearpaneCore
         }
     }
 
-    @Test func actualMaterialAndTintCanBeChangedIndependentlyWithoutFadingContents() throws {
-        let material = PanelGlassMaterial(frame: NSRect(x: 0, y: 0, width: 160, height: 400))
+    @Test func fullWindowMaterialIsWithdrawnWithoutHidingOrFadingForegroundSiblings() throws {
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 640))
+        let material = PanelGlassMaterial(frame: container.bounds)
         let label = NSTextField(labelWithString: "合成文字")
-        material.addSubview(label)
-        let layout = LayoutComposer.compose(width: 160, height: 400, pinnedCount: 0, expanded: false)
+        container.addSubview(material)
+        container.addSubview(label)
+        let layout = LayoutComposer.compose(width: 240, height: 640, pinnedCount: 0, expanded: false)
         var settings = DisplaySettings()
         settings.glass.outerTransparency = 100
         settings.glass.innerTransparency = 0
-        settings.glass.overallTransparency = 50
-        let levels = SurfaceGlassLevels(settings.glass, dark: false, reduceTransparency: false)
-        #expect(levels.outerTint == 0 && levels.outerMaterial == 0)
-        #expect(levels.innerTint == 0.5 && levels.innerMaterial == 0.5)
-        material.configure(size: material.bounds.size, layout: layout, settings: settings)
-        if !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-            let mask = try #require(material.maskImage)
-            let image = NSBitmapImageRep(cgImage: try #require(mask.cgImage(forProposedRect: nil, context: nil, hints: nil)))
-            func alpha(atX x: Int, y: Int) throws -> CGFloat {
-                let px = Int(Double(x) * Double(image.pixelsWide) / mask.size.width)
-                let py = Int(Double(y) * Double(image.pixelsHigh) / mask.size.height)
-                return try #require(image.colorAt(x: px, y: py)).alphaComponent
+        for transparency in [0.0, 50, 100] {
+            settings.glass.overallTransparency = transparency
+            material.configure(size: material.bounds.size, layout: layout, settings: settings)
+            #expect(material.isHidden && material.alphaValue == 1)
+            #expect(label.superview === container && !label.isHidden && label.alphaValue == 1)
+            #expect(!label.isDescendant(of: material))
+            // Retired local layers do not reintroduce a second public opacity control.
+            var unified = PanelGlassSettings()
+            unified.overallTransparency = transparency
+            for role in [SurfaceGlassRole.tool, .space] {
+                let actual = SurfaceGlassAppearance(settings: settings.glass, role: role, dark: false, opaque: false)
+                let expected = SurfaceGlassAppearance(settings: unified, role: role, dark: false, opaque: false)
+                #expect(actual.opacity == expected.opacity && actual.materialOpacity == expected.materialOpacity)
             }
-            #expect(try alpha(atX: 2, y: 40) == 0)
-            #expect(abs(try alpha(atX: 80, y: 40) - 0.5) < 0.015)
-            // These points straddle the voice/tray boundary at y=90. Sampling the
-            // reflected position instead would hit the middle of the desktop card.
-            #expect(try alpha(atX: 80, y: 161) == 0)
-            #expect(abs(try alpha(atX: 80, y: 205) - 0.5) < 0.015)
         }
-        #expect(label.superview === material && !label.isHidden && label.alphaValue == 1 && material.alphaValue == 1)
-        let reduced = SurfaceGlassLevels(settings.glass, dark: true, reduceTransparency: true)
-        #expect(reduced.outerMaterial == 1 && reduced.innerMaterial == 1 && reduced.outerTint == 1 && reduced.innerTint == 1)
     }
 
-    @Test func masterAtFullTransparencyClearsBothGlassLayersButRestoresTheirIndependentValues() {
+    @Test func masterAtFullTransparencyClearsBothRolesAndPreservesLegacyValuesForRecovery() {
         var settings = PanelGlassSettings()
         settings.outerTransparency = 55
         settings.innerTransparency = 82
@@ -84,13 +78,17 @@ import NearpaneCore
         let clear = SurfaceGlassLevels(settings, dark: true, reduceTransparency: false)
         #expect(clear.outerMaterial == 0 && clear.innerMaterial == 0 && clear.outerTint == 0 && clear.innerTint == 0)
         #expect(clear.foldedTint == 0)
+        for role in [SurfaceGlassRole.tool, .space] {
+            let current = SurfaceGlassAppearance(settings: settings, role: role, dark: true, opaque: false)
+            #expect(current.opacity == 0 && current.materialOpacity == 0)
+        }
         settings.overallTransparency = 0
         let restored = SurfaceGlassLevels(settings, dark: false, reduceTransparency: false)
         #expect(restored.outerTint == 0.45 && restored.innerTint == 0.18)
         #expect(restored.outerMaterial < 1 && restored.innerMaterial < 1)
     }
 
-    @Test func boundedSpaceOnlyPanelsUseTheSameMaskWithoutFadingTheWindow() async throws {
+    @Test func boundedSpaceOnlyPanelsLeaveTheGlobalBlurHiddenAndForegroundOpaque() async throws {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
@@ -107,11 +105,7 @@ import NearpaneCore
             config.measures[.panelWidth] = .init(width)
             host.setDisplaySettings(config, id: screen.id)
             panel.place(on: screen, primary: "main-fixture", content: .spacesOnly)
-            if !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
-                let mask = try #require(material.maskImage)
-                let image = NSBitmapImageRep(cgImage: try #require(mask.cgImage(forProposedRect: nil, context: nil, hints: nil)))
-                #expect(try #require(image.colorAt(x: 0, y: 0)).alphaComponent == 0)
-            }
+            #expect(material.isHidden)
             let supportedWidth = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: config)
             #expect(window.frame.width == supportedWidth && window.alphaValue == 1 && material.alphaValue == 1)
             let foreground = surface.subviews.dropFirst().filter { !$0.isHidden }
@@ -120,7 +114,7 @@ import NearpaneCore
         }
     }
 
-    @Test func equalRimUsesPanelWidthForPercentAndNeverChangesReservedWidth() throws {
+    @Test func retiredRimDoesNotCreateAContainerInsetOrChangeReservedWidth() throws {
         let frame = SurfaceRect(width: 1440, height: 900)
         let original = try DesktopWorkArea(display: "fixture", screen: frame, usable: frame, primary: true,
                                            settings: .init(), fallbackEdge: .right)
@@ -130,8 +124,8 @@ import NearpaneCore
             let layout = LayoutComposer.compose(width: 200, height: 800, pinnedCount: 0, expanded: false, settings: settings)
             for section in [layout.voice, layout.screenshots, layout.desktop] {
                 let inset = SurfaceCardGeometry.frame(in: section, width: 200, settings: settings)
-                #expect(inset.minX - section.x == 12 && inset.minY == section.y)
-                #expect(section.x + section.width - inset.maxX == 12 && section.y + section.height == inset.maxY)
+                #expect(inset.minX == section.x && inset.minY == section.y)
+                #expect(section.x + section.width == inset.maxX && section.y + section.height == inset.maxY)
             }
             #expect(try DesktopWorkArea(display: "fixture", screen: frame, usable: frame, primary: true,
                                      settings: settings, fallbackEdge: .right) == original)

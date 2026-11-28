@@ -47,6 +47,22 @@ struct WorkbenchVisualPolicyTests {
         #expect(WorkbenchVisualPolicy.width(in: 1440, settings: settings) == 420)
     }
 
+    @Test func horizontalThicknessHasItsOwnBoundedControlAndLegacyHeightIsRetired() {
+        var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 1
+        legacy.measures[.panelHeight] = .init(900)
+        let migrated = legacy.applyingWorkbenchVisualPolicy()
+        #expect(migrated.measures[.panelHeight] == nil)
+        #expect(migrated.retiredVisualOverrides[.panelHeight] == .init(900))
+        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: migrated) == 192)
+        var current = migrated
+        current.measures[.panelHeight] = .init(224)
+        #expect(current.applyingWorkbenchVisualPolicy().measures[.panelHeight] == .init(224))
+        #expect(WorkbenchVisualPolicy.height(in: 1080, settings: current) == 224)
+        #expect(WorkbenchVisualPolicy.height(in: 100, settings: current) == 100)
+        #expect(WorkbenchVisualPolicy.heightRange(in: .nan) == 0...0)
+    }
+
     @MainActor @Test func migrationDoesNotWriteUntilAnExistingUserActionSavesAndKeepsOtherChoices() async {
         var original = HostConfiguration()
         original.accent = .teal

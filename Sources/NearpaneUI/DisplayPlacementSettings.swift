@@ -20,6 +20,8 @@ struct DisplayPlacementSettings: View {
                     })) {
                         Text("左侧").tag(SurfaceEdge.left)
                         Text("右侧").tag(SurfaceEdge.right)
+                        Text("上方").tag(SurfaceEdge.top)
+                        Text("下方").tag(SurfaceEdge.bottom)
                     }.pickerStyle(.segmented)
                     Picker("主驻留显示器", selection: Binding(get: { host.configuration.preferredDisplayID ?? "" }, set: {
                         host.setPlacement(edge: host.configuration.edge, displayID: $0.isEmpty ? nil : $0)
@@ -76,6 +78,8 @@ struct DisplayPlacementSettings: View {
                 Text("跟随默认").tag(nil as SurfaceEdge?)
                 Text("左侧").tag(SurfaceEdge?.some(.left))
                 Text("右侧").tag(SurfaceEdge?.some(.right))
+                Text("上方").tag(SurfaceEdge?.some(.top))
+                Text("下方").tag(SurfaceEdge?.some(.bottom))
             }.pickerStyle(.segmented).accessibilityIdentifier("sidebar-position")
             Text("选择「跟随默认」时，这一屏幕沿用上方的默认停靠位置。")
                 .font(.caption).foregroundStyle(.secondary)
