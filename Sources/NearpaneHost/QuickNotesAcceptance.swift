@@ -26,6 +26,7 @@ import NearpaneUI
         let stateFile = root.appendingPathComponent(mode.hasPrefix("crash") ? "crash-expected.json" : "expected.json")
         var checks: [[String: Any]] = []
         var pictures: [[String: Any]] = []
+        var presentationScopes: [String: String] = [:]
         let edge = EdgeWindowController(host: host, modules: modules)
         let tools = FullscreenToolPanelController(host: host, domains: modules)
         let originalPreferences = host.registry.preferences
@@ -34,6 +35,14 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
         func record(_ id: UUID) -> QuickNotesVerificationRecord? { state().records.first { $0.id == id } }
+        func notesEditor(in target: NSWindow) -> NSTextView? {
+            var pending = target.contentView.map { [$0] } ?? []
+            while let view = pending.popLast() {
+                if let editor = view as? NSTextView, editor.accessibilityIdentifier() == "quick-notes-editor" { return editor }
+                pending.append(contentsOf: view.subviews)
+            }
+            return nil
+        }
         func check(_ name: String, _ passed: Bool, _ detail: String,
                    kind: String = "production-state-readback") throws {
             checks.append(["check": name, "passed": passed, "detail": detail, "evidenceKind": kind])
@@ -50,6 +59,7 @@ import NearpaneUI
                 "spacesScope": "Production Spaces surface only; no real foreign-window dispatch is claimed",
                 "fullscreenScope": "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
                 "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+                "presentationScopes": presentationScopes,
                 "checks": checks, "screenshots": pictures
             ]
             if let error { value["error"] = error }
@@ -266,6 +276,73 @@ import NearpaneUI
             try await capture(wide, "07-dark", dark: true)
             try await capture(window, "library-dark", dark: true)
 
+            // Raw-value discovery keeps this acceptance source buildable on the
+            // previous host. Only a host that actually supports both directions
+            // can produce horizontal qualification and native images.
+            if let top = SurfaceEdge(rawValue: "top"), let bottom = SurfaceEdge(rawValue: "bottom") {
+                presentationScopes["horizontalNotes"] = "RUNNING"
+                let beforeDirections = state()
+                guard let savedSettings = host.configuration.displays[screen.id] else {
+                    throw Failure("The isolated display has no saved presentation settings.")
+                }
+                do {
+                    defer {
+                        host.setDisplaySettings(savedSettings, id: screen.id)
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        edge.presentIfNeeded()
+                    }
+                    for direction in [top, bottom] {
+                        var settings = savedSettings
+                        settings.edge = direction
+                        settings.measures[.panelHeight] = .init(192)
+                        host.setDisplaySettings(settings, id: screen.id)
+                        edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                        edge.presentIfNeeded()
+                        guard let horizontal = edge.window, horizontal.isVisible else {
+                            throw Failure("The production horizontal Notes window was unavailable.")
+                        }
+                        let name = "horizontal-" + direction.rawValue
+                        let controls = try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(
+                            ["quick-notes-new", "quick-notes-add-task"], in: horizontal,
+                            diagnostics: output, name: name + "-controls")
+                        let editor = notesEditor(in: horizontal)
+                        let viewport = editor?.enclosingScrollView
+                        let viewportVisible = viewport.map {
+                            $0.window === horizontal && !$0.isHiddenOrHasHiddenAncestor &&
+                            $0.bounds.width > 1 && $0.bounds.height > 1 &&
+                            $0.visibleRect.insetBy(dx: -1, dy: -1).contains($0.bounds)
+                        } ?? false
+                        let expectedText = beforeDirections.activeRecordID.flatMap { id in
+                            beforeDirections.records.first { $0.id == id }?.body
+                        }
+                        let textMatches = expectedText != nil && editor?.string == expectedText
+                        let geometry: [String: Any] = ["edge": direction.rawValue,
+                            "windowNumber": horizontal.windowNumber, "windowFrame": NSStringFromRect(horizontal.frame),
+                            "editorViewport": viewport.map { NSStringFromRect($0.bounds) } ?? "missing",
+                            "visibleViewport": viewport.map { NSStringFromRect($0.visibleRect) } ?? "missing",
+                            "viewportVisible": viewportVisible, "textMatches": textMatches,
+                            "evidenceKind": "Actual production window and native editor viewport on the real cloud display"]
+                        try JSONSerialization.data(withJSONObject: geometry, options: [.prettyPrinted, .sortedKeys])
+                            .write(to: output.appendingPathComponent(name + "-viewport.json"), options: .atomic)
+                        if !(controls && viewportVisible && textMatches) { try await capture(horizontal, name + "-failed") }
+                        try check(name + "-editor-and-controls", controls && viewportVisible && textMatches,
+                                  "The unrotated production editor viewport and both action controls fit the actual horizontal window.",
+                                  kind: "native-layout-geometry")
+                        try check(name + "-retains-records", state() == beforeDirections,
+                                  "Changing the existing display edge retained every record property and the current record identity.")
+                        try await capture(horizontal, name)
+                    }
+                }
+                try check("horizontal-display-settings-restored", host.configuration.displays[screen.id] == savedSettings,
+                          "The exact display preferences from before horizontal verification were restored.")
+                presentationScopes["horizontalNotes"] = "PASS"
+            } else {
+                presentationScopes["horizontalNotes"] = "NOT_AVAILABLE"
+                checks.append(["check": "horizontal-notes-scope", "status": "NOT_AVAILABLE",
+                    "detail": "This host does not expose both top and bottom edges. No horizontal pass or screenshot is claimed.",
+                    "evidenceKind": "qualification-scope"])
+            }
+
             let beforeHide = state()
             edge.hide()
             _ = openMainWindow()
@@ -292,6 +369,50 @@ import NearpaneUI
                       "Fresh controlled geometry-only observations keep the same production cards visible in dark mode.",
                       kind: "labelled-fixture-setup")
             try await capture(full, "full-sidebar-dark", dark: true)
+
+            if SurfaceEdge(rawValue: "top") == nil || SurfaceEdge(rawValue: "bottom") == nil {
+                presentationScopes["stowedNotes"] = "NOT_AVAILABLE"
+                checks.append(["check": "stowed-notes-scope", "status": "NOT_AVAILABLE",
+                    "detail": "The pre-V2 host has no qualified V2 stowed Notes presentation.",
+                    "evidenceKind": "qualification-scope"])
+            } else if UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-expand", in: full) {
+                presentationScopes["stowedNotes"] = "RUNNING"
+                let beforeExpansion = state()
+                let priorVisibleWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+                try await press("quick-notes-expand", in: full, name: "stowed-notes-native-expand")
+                var expanded: NSWindow?
+                for _ in 0..<25 {
+                    expanded = NSApp.windows.first {
+                        $0.isVisible && !priorVisibleWindows.contains($0.windowNumber) && notesEditor(in: $0) != nil
+                    }
+                    if expanded != nil { break }
+                    try await Task.sleep(for: .milliseconds(80))
+                }
+                guard let expanded else { throw Failure("The observed stowed Notes entry did not open a native editor popover.") }
+                let expectedText = beforeExpansion.activeRecordID.flatMap { id in
+                    beforeExpansion.records.first { $0.id == id }?.body
+                }
+                try check("stowed-notes-same-editor-content", expectedText != nil && notesEditor(in: expanded)?.string == expectedText &&
+                          state() == beforeExpansion,
+                          "The actual visible popover displays the current record without creating or changing a record identity.")
+                try await capture(expanded, "stowed-notes-expanded")
+                let outsideClick = try await UnifiedWorkbenchAcceptance.clickContentCenter(in: window,
+                    diagnostics: output, name: "stowed-notes-outside-click")
+                for _ in 0..<25 {
+                    if !expanded.isVisible { break }
+                    try await Task.sleep(for: .milliseconds(80))
+                }
+                try check("stowed-notes-native-dismiss", outsideClick && !expanded.isVisible,
+                          "A native click in the existing main window dismissed the real Notes popover.", kind: "appkit-mouse-input")
+                try check("stowed-notes-preserves-records", state() == beforeExpansion,
+                          "Expanding and dismissing the actual stowed Notes surface retained all records and the current identity.")
+                presentationScopes["stowedNotes"] = "PASS"
+            } else {
+                presentationScopes["stowedNotes"] = "NOT_REQUIRED"
+                checks.append(["check": "stowed-notes-scope", "status": "NOT_REQUIRED",
+                    "detail": "The actual full-sidebar accessibility tree exposes no stowed Notes entry in this composition. No expansion pass is claimed.",
+                    "evidenceKind": "qualification-scope"])
+            }
             host.bus.resetDesktopSession()
             try check("one-management-window", NSApp.windows.filter {
                 $0.isVisible && $0.styleMask.contains(.titled)

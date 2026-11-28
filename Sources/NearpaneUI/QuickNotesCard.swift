@@ -29,6 +29,20 @@ private enum QuickNotesMetrics {
     }
 }
 
+private struct QuickNotesControlStyle: ButtonStyle {
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color(nsColor: SidebarTextColor.secondary)
+                        .opacity(configuration.isPressed ? 0.10 : (hovered ? 0.05 : 0)))
+            }
+            .onHover { hovered = $0 }
+    }
+}
+
 extension SidebarNotebook {
     /// An intrinsic request to the shared compositor, not another width or
     /// material system. The host can provide less space; content then scrolls.
@@ -80,6 +94,11 @@ struct QuickNotesCard: View {
 
     var body: some View {
         GeometryReader { geometry in
+            let verticalInset = geometry.size.height <= 72 ? 6.0
+                : (geometry.size.height < QuickNotesMetrics.idleHeight ? 8.0 : QuickNotesMetrics.inset)
+            let issueAllowance = notebook.issue == nil ? 0.0 : 56.0
+            let editorBudget = max(22, geometry.size.height - 2 * verticalInset
+                - QuickNotesMetrics.actionGap - QuickNotesMetrics.actionSide - issueAllowance)
             if !notebook.readable {
                 ScrollView { NotebookSaveStatus(notebook: notebook) }.padding(QuickNotesMetrics.inset)
             } else if idle {
@@ -90,7 +109,7 @@ struct QuickNotesCard: View {
                         .frame(maxHeight: .infinity)
                 } else {
                     VStack(alignment: .leading, spacing: QuickNotesMetrics.actionGap) {
-                        startButton(paper: true).frame(height: 44, alignment: .topLeading)
+                        startButton(paper: true).frame(minHeight: 44, maxHeight: .infinity, alignment: .topLeading)
                         actionRow
                         if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.top, 4) }
                     }
@@ -103,7 +122,7 @@ struct QuickNotesCard: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
                                 if let note = notebook.activeRecord {
-                                    noteEditor(note, width: geometry.size.width)
+                                    noteEditor(note, width: geometry.size.width, availableHeight: editorBudget)
                                         .id(note.id)
                                     actionRow.padding(.top, QuickNotesMetrics.actionGap)
                                     if !visibleTasks.isEmpty { taskDivider }
@@ -125,7 +144,9 @@ struct QuickNotesCard: View {
                             }
                     }
                     if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.top, 5) }
-                }.padding(QuickNotesMetrics.inset)
+                }
+                .padding(.horizontal, QuickNotesMetrics.inset)
+                .padding(.vertical, verticalInset)
             }
         }
         .onHover { hovered = $0 }
@@ -146,7 +167,8 @@ struct QuickNotesCard: View {
                 .lineLimit(paper ? 2 : 1)
                 .multilineTextAlignment(.leading)
                 .foregroundStyle(secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: paper ? .infinity : nil,
+                       alignment: paper ? .topLeading : .leading)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("开始记录")
             .accessibilityIdentifier("quick-notes-start")
@@ -171,18 +193,20 @@ struct QuickNotesCard: View {
             .padding(.vertical, 8).accessibilityHidden(true)
     }
 
-    private func noteEditor(_ note: SidebarNotebook.Record, width: Double) -> some View {
+    private func noteEditor(_ note: SidebarNotebook.Record, width: Double, availableHeight: Double) -> some View {
         NotebookTextEditor(text: Binding(get: { notebook.records.first { $0.id == note.id }?.body ?? "" },
             set: { calculationResult = nil; _ = notebook.updateRecord(note.id, body: $0) }), identifier: "quick-notes-editor",
             fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
             foreground: SidebarTextColor.primary,
             focusRequest: noteFocus, contextMenuActions: noteActions(note))
             .id(note.id)
-            .frame(height: SidebarNotebook.editorHeight(note.body, width: width - 2 * QuickNotesMetrics.inset))
+            .frame(height: visibleTasks.isEmpty ? min(132, availableHeight)
+                : min(availableHeight, SidebarNotebook.editorHeight(note.body, width: width - 2 * QuickNotesMetrics.inset)))
             .overlay(alignment: .topLeading) {
                 if note.body.isEmpty {
                     Text("随手记下一个\n想法…")
                         .font(.system(size: QuickNotesMetrics.bodySize)).lineSpacing(QuickNotesMetrics.bodySpacing)
+                        .lineLimit(availableHeight < 44 ? 1 : 2)
                         .foregroundStyle(secondary)
                         .padding(.top, 3).allowsHitTesting(false).accessibilityHidden(true)
                 }
@@ -229,7 +253,7 @@ struct QuickNotesCard: View {
                 }.frame(width: 15, height: 15)
                     .frame(width: QuickNotesMetrics.actionSide, height: QuickNotesMetrics.actionSide)
                     .contentShape(Rectangle())
-            }.buttonStyle(.plain)
+            }.buttonStyle(QuickNotesControlStyle())
                 .accessibilityLabel(item.isCompleted ? "取消完成" : "完成待办")
                 .accessibilityIdentifier("quick-notes-toggle-" + item.id.uuidString)
             NotebookTextEditor(text: Binding(get: { notebook.records.first { $0.id == item.id }?.body ?? "" },
@@ -291,7 +315,7 @@ struct QuickNotesCard: View {
             Image(systemName: symbol).font(.system(size: 13, weight: .regular))
                 .foregroundStyle(secondary)
                 .frame(width: QuickNotesMetrics.actionSide, height: QuickNotesMetrics.actionSide).contentShape(Rectangle())
-        }.buttonStyle(.plain).help(label).accessibilityLabel(label).accessibilityIdentifier(id)
+        }.buttonStyle(QuickNotesControlStyle()).help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
     private func newNote() {

@@ -488,6 +488,92 @@ enum UnifiedWorkbenchAcceptance {
         return method(object, selector)
     }
 
+    private static func accessibilityFrame(_ value: AnyObject) -> NSRect? {
+        if let node = value as? any NSAccessibilityProtocol { return node.accessibilityFrame() }
+        guard let object = value as? NSObject else { return nil }
+        let selector = NSSelectorFromString("accessibilityFrame")
+        guard object.responds(to: selector) else { return nil }
+        typealias FrameMethod = @convention(c) (AnyObject, Selector) -> NSRect
+        let method = unsafeBitCast(object.method(for: selector), to: FrameMethod.self)
+        return method(object, selector)
+    }
+
+    static func containsAccessibilityIdentifier(_ identifier: String, in window: NSWindow) -> Bool {
+        accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
+    }
+
+    /// Inspect the actual semantic button frames; this never moves a control or
+    /// treats an offscreen accessibility node as a visible interaction target.
+    static func visibleAccessibilityControls(_ identifiers: [String], in window: NSWindow,
+                                             diagnostics output: URL, name: String) async throws -> Bool {
+        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
+        var observations: [[String: Any]] = []
+        var passed = false
+        for _ in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            let rows = accessibilityNodes(in: window, includeHitTests: true)
+            observations = identifiers.map { identifier in
+                var result: [String: Any] = ["identifier": identifier, "present": false, "passed": false]
+                for (index, row) in rows.enumerated() where row.identifier == identifier {
+                    var candidate: Int? = index
+                    var depth = 0
+                    while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
+                        candidate = rows[current].parent; depth += 1
+                    }
+                    guard let candidate, interactive.contains(rows[candidate].role) else { continue }
+                    let target = rows[candidate]
+                    guard let frame = accessibilityFrame(target.object) else { continue }
+                    let valid = frame.origin.x.isFinite && frame.origin.y.isFinite && frame.width.isFinite && frame.height.isFinite
+                    let shown = valid && window.isVisible && target.enabled && frame.width > 1 && frame.height > 1 &&
+                        window.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                    result = ["identifier": identifier, "present": true, "role": target.role,
+                        "enabled": target.enabled, "screenFrame": NSStringFromRect(frame), "passed": shown]
+                    if shown { break }
+                }
+                return result
+            }
+            passed = observations.allSatisfy { $0["passed"] as? Bool == true }
+            if passed { break }
+            try await Task.sleep(for: .milliseconds(80))
+        }
+        let diagnostic: [String: Any] = ["passed": passed, "controls": observations,
+            "windowNumber": window.windowNumber, "windowFrame": NSStringFromRect(window.frame),
+            "evidenceKind": "Public native accessibility control frames within the visible production window",
+            "frameOverride": false]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+        return passed
+    }
+
+    static func clickContentCenter(in window: NSWindow, diagnostics output: URL, name: String) async throws -> Bool {
+        guard window.isVisible, let content = window.contentView else { return false }
+        let visible = content.visibleRect.intersection(content.bounds)
+        guard visible.width > 1, visible.height > 1 else { return false }
+        let point = content.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        window.orderFront(nil)
+        let moved = await movePointer(to: window.convertPoint(toScreen: point))
+        var received = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated { if event.window === window { received = true } }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(180))
+        let diagnostic: [String: Any] = ["passed": moved && received, "nativeMouseDownObserved": received,
+            "windowNumber": window.windowNumber, "windowPoint": NSStringFromPoint(point),
+            "evidenceKind": "Real pointer movement and AppKit mouse dispatch into the existing main window"]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+        return moved && received
+    }
+
     private static func objectValue(_ value: AnyObject, _ name: String) -> Any? {
         guard let object = value as? NSObject else { return nil }
         let selector = NSSelectorFromString(name)
@@ -706,17 +792,20 @@ enum UnifiedWorkbenchAcceptance {
         }
         let began = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification,
             object: nil, queue: .main) { notification in
+                let observedMenu = notification.object as? NSMenu
                 MainActor.assumeIsolated {
-                    guard probe.mouseDownHitEditor, !probe.finished, let menu = notification.object as? NSMenu,
+                    guard probe.mouseDownHitEditor, !probe.finished, let menu = observedMenu,
                           menu !== NSApp.mainMenu, !probe.menus.contains(where: { $0 === menu }) else { return }
                     probe.menus.append(menu)
                 }
             }
         let sent = NotificationCenter.default.addObserver(forName: NSMenu.didSendActionNotification,
             object: nil, queue: .main) { notification in
+                let observedMenu = notification.object as? NSMenu
+                let observedItem = notification.userInfo?["MenuItem"] as? NSMenuItem
                 MainActor.assumeIsolated {
-                    if let menu = notification.object as? NSMenu, menu === probe.invokedMenu,
-                       let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item.title == probe.invokedTitle {
+                    if let menu = observedMenu, menu === probe.invokedMenu,
+                       let item = observedItem, item.title == probe.invokedTitle {
                         probe.actionNotificationObserved = true
                     }
                 }
