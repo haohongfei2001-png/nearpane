@@ -27,6 +27,7 @@ import Testing
         let rect = SurfaceRect(width: 1440, height: 900)
         let screen = ScreenGeometry(id: "primary", frame: rect, visibleFrame: rect)
         var preferences = DisplaySettings()
+        preferences.visualStyleRevision = 0
         preferences.measures[.panelHeight] = .init(850)
         host.setDisplaySettings(preferences, id: screen.id)
         let committedPreferences = try #require(host.configuration.displays[screen.id])
@@ -105,6 +106,7 @@ import Testing
         // Legacy icon dimensions now migrate to the supported, directly usable surface.
         // Real constrained-area expansion is covered by transientExpansion below.
         var legacy = host.configuration.displays[screen.id] ?? .init()
+        legacy.visualStyleRevision = 0
         legacy.measures[.panelWidth] = .init(PanelSizeMetrics.minimumSide)
         legacy.measures[.panelHeight] = .init(PanelSizeMetrics.minimumSide)
         host.setDisplaySettings(legacy, id: screen.id)
@@ -187,7 +189,7 @@ import Testing
         presented.removeAll()
         panels.update(screens: [b,a])
         #expect(presented.first === main && panels.secondaryIDs == ["b"])
-        #expect(main.window === primaryWindow && main.requestedFrame?.width == 256)
+        #expect(main.window === primaryWindow && main.requestedFrame?.width == 240)
         #expect(host.configuration == saved && host.registry.states == states)
         host.setSurfaceHidden(true)
         presented.removeAll()
@@ -249,7 +251,10 @@ import Testing
                 previousMove(.init(x: 3, y: 5))
                 #expect(events.last == "unknown")
             }
-            #expect(host.configuration == saved && panel.requestedFrame?.size == NSSize(width: 260.5, height: 1280))
+            let nativeFrame = try #require(panel.requestedFrame)
+            // One normal portrait preview: (260.5 - 16) / (800 / 1280) + 16.
+            #expect(host.configuration == saved && nativeFrame.width == 260.5)
+            #expect(abs(nativeFrame.height - 407.2) < 0.001)
             let reading = FullscreenDisplaySample(session: session, revision: UInt64(index + 1), validUntil: t + 12,
                                                   observation: .native(window: window), beganUptime: t)
             _ = view.sample(screen: screen, override: reading, now: Date(), uptime: t, suspended: false)
@@ -361,7 +366,7 @@ import Testing
         let second = called.first { $0 !== main }
         #expect(second?.requestedFrame?.width == 273.5)
         #expect(second?.window?.frame == second?.requestedFrame || second?.window?.frame == second?.requestedFrame?.integral)
-        #expect(main.window?.frame.width == 256 && main.window?.collectionBehavior.contains(.fullScreenNone) == true)
+        #expect(main.window?.frame.width == 240 && main.window?.collectionBehavior.contains(.fullScreenNone) == true)
         panels.dismiss("b")
         panels.update(screens: screens)
         #expect(panels.secondaryIDs.isEmpty && host.registry.states == original)
@@ -403,11 +408,11 @@ import Testing
         #expect(presented.count == 1 && presented.first === main && panels.secondaryIDs.isEmpty)
     }
 
-    @Test func transientExpansionReusesPanelAndNeverCommitsItsFrame() async throws {
+    @Test func constrainedV2PresentationKeepsItsPanelAndNeverCommitsItsNaturalFrame() async throws {
         _ = NSApplication.shared
         let store = MemoryConfigurationStore(), frame = SurfaceRect(x: -800, width: 800, height: 1280)
-        // A genuine constrained usable area, not a retired per-element override,
-        // puts the normal panel below its comfortable 176 pt presentation width.
+        // V2 retains an individually accessible surface at 168 pt. It no longer
+        // folds the entire workbench at the retired 176 pt comfort threshold.
         let usable = SurfaceRect(x: -168, y: 40, width: 168, height: 620)
         let screen = ScreenGeometry(id: "portrait", frame: frame, visibleFrame: usable)
         let host = HostSession(store: store)
@@ -418,36 +423,28 @@ import Testing
         settings.measures = [.panelWidth: .init(260), .textSize: .init(16)]
         host.setDisplaySettings(settings, id: screen.id)
         let persisted = store.value, modules = host.registry.states
-        let presentation = host.panelPresentationSettings(on: screen.id)
         panel.place(on: screen, primary: screen.id, content: .full)
         let initial = try #require(panel.requestedFrame), window = try #require(panel.window)
         let originalHostView = try #require(window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        #expect(initial.size == .init(width: usable.width, height: usable.height))
-        #expect(originalHostView.isHidden && !panel.temporarilyExpanded)
+        #expect(initial.width == usable.width && initial.height > 0 && initial.height < usable.height)
+        #expect(!originalHostView.isHidden && !panel.temporarilyExpanded)
         for _ in 0..<2 {
             panel.toggleTemporaryExpansion()
             let opened = try #require(panel.requestedFrame)
-            #expect(panel.temporarilyExpanded)
+            #expect(!panel.temporarilyExpanded && opened == initial)
             #expect(opened.minX >= usable.x && opened.maxX <= usable.x + usable.width)
             #expect(opened.minY >= usable.y && opened.maxY <= usable.y + usable.height)
-            #expect(presentation.sizeForm(width: opened.width, height: opened.height - PanelSizeMetrics.minimumSide,
-                                          content: .full, voice: true, tray: true, temporarilyExpanded: true) == .full)
             #expect(!originalHostView.isHidden && panel.window === window)
-            window.contentView?.layoutSubtreeIfNeeded()
-            let close = try #require(window.contentView?.subviews.compactMap { $0 as? NSButton }
-                .first { $0.accessibilityIdentifier() == "nearpane-close-panel" })
-            #expect(!close.isHidden && close.frame.width >= PanelSizeMetrics.minimumSide && close.frame.height >= PanelSizeMetrics.minimumSide)
             panel.place(on: screen, primary: screen.id, content: .full)
-            #expect(panel.temporarilyExpanded && panel.requestedFrame == opened)
-            close.performClick(nil)
-            #expect(!panel.temporarilyExpanded && panel.requestedFrame == initial && originalHostView.isHidden)
+            #expect(!panel.temporarilyExpanded && panel.requestedFrame == opened)
         }
         #expect(store.value == persisted && host.configuration == persisted && host.registry.states == modules)
         #expect(originalHostView.superview === window.contentView && !window.isVisible)
         panel.toggleTemporaryExpansion()
         let restored = ScreenGeometry(id: screen.id, frame: frame, visibleFrame: frame)
         panel.place(on: restored, primary: screen.id, content: .full)
-        #expect(!panel.temporarilyExpanded && panel.requestedFrame?.size == .init(width: 260, height: 1280))
+        let restoredFrame = try #require(panel.requestedFrame)
+        #expect(!panel.temporarilyExpanded && restoredFrame.width == 260 && restoredFrame.height < frame.height)
         #expect(!originalHostView.isHidden && store.value == persisted)
     }
 
@@ -461,6 +458,7 @@ import Testing
         defer { panel.close(); host.stop() }
         for (side, top) in [(790.0, 34.0), (17.0, 1270.0), (790.0, 1270.0)] {
             var settings = DisplaySettings()
+            settings.visualStyleRevision = 0
             settings.measures = [.panelWidth: .init(20), .panelHeight: .init(20),
                                  .sideInset: .init(side), .topInset: .init(top), .reservedWidth: .init(96)]
             host.setDisplaySettings(settings, id: screen.id)
@@ -468,7 +466,7 @@ import Testing
             let committed = try #require(host.configuration.displays[screen.id])
             panel.place(on: screen, primary: screen.id, content: .full)
             let ready = try #require(panel.requestedFrame)
-            #expect(ready.size == .init(width: 220, height: 1280))
+            #expect(ready.width == 220 && ready.height > 0 && ready.height < area.height)
             #expect(committed.sizeForm(width: ready.width, height: ready.height,
                                       content: .full, voice: true, tray: true) == .full)
             #expect(ready.minX >= area.x && ready.maxX <= area.x + area.width)
@@ -492,12 +490,13 @@ import Testing
         let panel = EdgeWindowController(host: host)
         defer { panel.close(); host.stop() }
         var settings = DisplaySettings()
+        settings.visualStyleRevision = 0
         settings.measures = [.panelHeight: .init(450), .textSize: .init(0.01, .percent), .labelSize: .init(0.01, .percent)]
         host.setDisplaySettings(settings, id: screen.id)
         let committed = try #require(host.configuration.displays[screen.id])
         panel.place(on: screen, primary: screen.id, content: .full)
         let ready = try #require(panel.requestedFrame)
-        #expect(!panel.temporarilyExpanded && ready.width == 220 && ready.height == 1280)
+        #expect(!panel.temporarilyExpanded && ready.width == 240 && ready.height > 0 && ready.height < area.height)
         #expect(committed.measures[.textSize] == Measure(12) && committed.measures[.labelSize] == Measure(10))
         #expect(committed.retiredVisualOverrides[.textSize] == settings.measures[.textSize])
         #expect(committed.retiredVisualOverrides[.labelSize] == settings.measures[.labelSize])

@@ -213,7 +213,9 @@ import NearpaneUI
                       "Type conversion changed one existing identity without losing or duplicating its body.")
             try await capture(sidebar, "tasks-only")
 
-            try await press("quick-notes-start", in: sidebar, name: "start-note-alongside-tasks")
+            // The task-only entry exposes the same new-note plus action.
+            // Require real AX dispatch and the new identity/input below.
+            try await press("quick-notes-new", in: sidebar, name: "start-note-alongside-tasks")
             let currentBody = "灵感不需要先整理。\n先留下一句，再继续手上的工作。"
             try await type(currentBody, id: "quick-notes-editor", in: sidebar, name: "combined-note-input")
             guard let current = state().activeRecordID else { throw Failure("Combined state has no active note.") }

@@ -27,10 +27,12 @@ struct SpacePreviewGeometry {
     }
 
     /// Only a confirmed native rectangle can position a window in the miniature.
-    /// An app icon is an unavailable-picture fallback, not invented geometry.
+    /// The fast reader can corroborate repeated CG bounds without logical-bounds
+    /// API support; its explicit geometry flag is that fallback's evidence.
     static func frame(of window: WindowObservation, on display: DisplayObservation) -> SurfaceRect? {
         guard window.displayID == display.id, let metadata = window.metadata else { return nil }
-        let frame = metadata.catalogLogicalFrame ?? (
+        let catalogFrame = metadata.hasCatalogGeometry == true ? metadata.globalFrame : nil
+        let frame = metadata.catalogLogicalFrame ?? catalogFrame ?? (
             metadata.presentation == .confirmed && metadata.axStandardWindowNumber == metadata.number
                 ? metadata.axFrame : nil)
         guard let frame, frame.geometry.isValid,

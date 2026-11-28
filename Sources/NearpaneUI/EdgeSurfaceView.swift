@@ -213,12 +213,15 @@ public struct EdgeSurfaceView: View {
                 let axis = horizontal ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
                 axis {
                     Text(LocalClock.time(tick.date)).font(.system(size: 15, weight: .medium)).monospacedDigit()
+                        .lineLimit(1).minimumScaleFactor(0.8)
                     if !horizontal { Spacer(minLength: 0) }
                     if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
                         Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundStyle(.secondary)
                     } else {
                         Text(tick.date, format: .dateTime.month(.abbreviated).day()).font(.system(size: 12))
+                            .lineLimit(1).minimumScaleFactor(0.8)
                             .foregroundStyle(.secondary)
                     }
                 }.padding(.horizontal, horizontal ? 8 : 12).frame(maxWidth: .infinity, maxHeight: .infinity)

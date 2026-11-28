@@ -348,7 +348,7 @@ struct IntegratedHostTests {
             && ProcessInfo.processInfo.environment["NEARPANE_RENDER_DARK"] == "1"
         content.appearance = NSAppearance(named: darkExport ? .darkAqua : .aqua)
         content.layoutSubtreeIfNeeded()
-        #expect(window.frame.width == 307 && window.frame.height == 960 && !window.isVisible)
+        #expect(window.frame.width == 240 && window.frame.height > 0 && window.frame.height < 960 && !window.isVisible)
         let hosting = try #require(content.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
         for state in ["collapsed", "expanded"] {
             if state == "expanded" { domains.tray.toggleMenu() }
@@ -373,15 +373,13 @@ struct IntegratedHostTests {
                 flat.setFillColor(CGColor(gray: darkExport ? 0.13 : 0.95, alpha: 1)); flat.fill(pixels)
                 flat.draw(source, in: pixels)
                 if state == "collapsed" {
-                    // This host has no window observations. A label or placeholder below the tools
-                    // would introduce strokes against the otherwise uniform empty roster.
-                    let bytes = try #require(flat.data).assumingMemoryBound(to: UInt8.self)
-                    // Probe the actual composition. The first-run preset now includes Notes;
-                    // the old voice/tray-only coordinates landed inside its legitimate entry.
+                    // No observed Spaces means no roster viewport at all. The V2
+                    // panel ends at its last actual tool; sampling imaginary pixels
+                    // after that edge would read outside this content-fitting bitmap.
                     let preferences = host.registry.preferences
                     let settings = host.panelPresentationSettings(on: screen.id)
                     let fullFrame = try #require(settings.panel(on: screen, fallbackEdge: host.configuration.edge))
-                    let layout = LayoutComposer.compose(width: rect.width, height: rect.height,
+                    let layout = LayoutComposer.compose(width: rect.width, height: fullFrame.height,
                         pinnedCount: host.registry.pinnedModules.count, expanded: host.registry.expandedID != nil,
                         settings: settings, content: .full,
                         voiceEnabled: preferences.contains { $0.id == BuiltinCatalog.voice && $0.enabled },
@@ -389,21 +387,10 @@ struct IntegratedHostTests {
                         referenceHeight: fullFrame.height, voiceCompact: domains.voiceCompact,
                         trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
                         notesHeight: domains.notebook.sidebarHeight(width: rect.width),
-                        toolOrder: preferences.filter(\.enabled).map(\.id))
-                    let scale = Double(source.height) / rect.height
-                    let top = layout.windowArea.y + 4
-                    var contrastingPixels = 0
-                    for y in Int(top * scale)..<Int((top + 19) * scale) {
-                        let row = bytes.advanced(by: y * flat.bytesPerRow)
-                        let backdrop = row.advanced(by: source.width / 8 * 4)
-                        for x in (source.width / 8)..<(source.width * 7 / 8) {
-                            let pixel = row.advanced(by: x * 4)
-                            if (0..<3).contains(where: { abs(Int(pixel[$0]) - Int(backdrop[$0])) > 24 }) {
-                                contrastingPixels += 1
-                            }
-                        }
-                    }
-                    #expect(contrastingPixels == 0)
+                        toolOrder: preferences.filter(\.enabled).map(\.id), spaceCount: 0,
+                        displayAspectRatio: frame.width / frame.height)
+                    #expect(layout.windowArea.height == 0)
+                    #expect(abs(layout.contentHeight - rect.height) < 1)
                 }
                 guard export else { continue }
                 let bitmap = NSBitmapImageRep(cgImage: try #require(flat.makeImage()))
@@ -485,7 +472,7 @@ struct IntegratedHostTests {
         try ApplicationInstanceOwnership(root: root.appendingPathComponent("Riftlet")).close()
     }
 
-    @Test func foldedAndExpandedPanelPreservesExistingDomainSessionAndQueue() async throws {
+    @Test func constrainedV2PanelPreservesExistingDomainSessionAndQueue() async throws {
         _ = NSApplication.shared
         let root = fixtureRoot(); defer { try? FileManager.default.removeItem(at: root) }
         let support = root.appendingPathComponent("Nearpane"), recording = try await seedVoice(support)
@@ -504,16 +491,17 @@ struct IntegratedHostTests {
         let saved = host.configuration
         let window = try #require(panel.window)
         let hostView = try #require(window.contentView?.subviews.first { $0 is NSHostingView<EdgeSurfaceView> })
-        // Constrain actual available space; unsupported 20 × 20 saved settings are
-        // now migrated and must not be used to pretend the live panel is folded.
+        // At 168 pt the V2 surface retains individual module access instead of
+        // hiding the entire workbench behind the retired whole-panel fold.
         let restricted = ScreenGeometry(id: screen.id, frame: bounds,
             visibleFrame: .init(x: -168, y: 40, width: 168, height: 620))
         panel.place(on: restricted, primary: screen.id, content: .full)
-        #expect(hostView.isHidden && !panel.temporarilyExpanded)
+        #expect(!hostView.isHidden && !panel.temporarilyExpanded)
+        let constrainedFrame = panel.requestedFrame
         panel.toggleTemporaryExpansion()
-        #expect(panel.temporarilyExpanded && !hostView.isHidden && panel.window === window)
+        #expect(!panel.temporarilyExpanded && !hostView.isHidden && panel.window === window)
         panel.toggleTemporaryExpansion()
-        #expect(!panel.temporarilyExpanded && hostView.isHidden)
+        #expect(!panel.temporarilyExpanded && !hostView.isHidden && panel.requestedFrame == constrainedFrame)
         panel.place(on: screen, primary: screen.id, content: .full)
         #expect(panel.requestedFrame == initial && !panel.temporarilyExpanded)
         #expect(!hostView.isHidden && panel.window === window && host.configuration == saved)
