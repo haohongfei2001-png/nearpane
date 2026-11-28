@@ -257,7 +257,10 @@ import Testing
             // No window observation has supplied a preview. Keep only AppKit's
             // minimum host extent while the zero-height observer remains mounted.
             #expect(host.configuration == saved && nativeFrame.width == 260.5)
-            #expect(nativeFrame.height == PanelSizeMetrics.minimumSide)
+            // Keep both operands CGFloat: Swift Testing can resolve a mixed
+            // CGFloat/Double equality through AnyHashable instead of numerically.
+            let minimumHostHeight = CGFloat(PanelSizeMetrics.minimumSide)
+            #expect(nativeFrame.height == minimumHostHeight)
             let reading = FullscreenDisplaySample(session: session, revision: UInt64(index + 1), validUntil: t + 12,
                                                   observation: .native(window: window), beganUptime: t)
             _ = view.sample(screen: screen, override: reading, now: Date(), uptime: t, suspended: false)

@@ -155,20 +155,24 @@ import NearpaneCore
             SpacePreviewCard(size: CGSize(width: 160, height: 100), settings: settings) {
                 SpaceWindowPixels(image: pixels).frame(width: 120, height: 60)
             }, size: CGSize(width: 160, height: 100), name: "space-transparency100-native")
-        let sample = try #require(rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.sRGB))
-        // Compare identical captured pixels through the same color-managed renderer.
-        // The invariant is independence from the surrounding transparent material,
-        // not equality between device RGB and a converted sRGB numerical constant.
+        // Compare the encoded native bitmap channels. Converting an NSColor
+        // through the runner's HDR-aware profile changes even an encoded red
+        // [255, 0, 0] sample to sRGB [1, 0.1491, 0]; it is not pixel attenuation.
+        // Both images go through the identical AppKit pipeline below.
+        let sample = try centerChannels(rep)
         let referenceRep = try await nativeWindowPixels(SpaceWindowPixels(image: pixels),
             size: CGSize(width: 120, height: 60), name: "space-window-pixels-reference-native")
-        let expected = try #require(referenceRep.colorAt(x: referenceRep.pixelsWide / 2,
-            y: referenceRep.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.sRGB))
-        #expect(expected.redComponent > 0.9, "Native reference: \(expected)")
-        #expect(expected.greenComponent < 0.1 && expected.blueComponent < 0.1, "Native reference: \(expected)")
-        #expect(sample.alphaComponent > 0.99)
-        #expect(abs(sample.redComponent - expected.redComponent) < 0.005)
-        #expect(abs(sample.greenComponent - expected.greenComponent) < 0.005)
-        #expect(abs(sample.blueComponent - expected.blueComponent) < 0.005)
+        let expected = try centerChannels(referenceRep)
+        #expect(expected == [255, 0, 0, 255], "Native reference RGBA: \(expected)")
+        #expect(sample == expected, "Transparent backing must preserve every window pixel channel")
+    }
+
+    private func centerChannels(_ bitmap: NSBitmapImageRep) throws -> [Int] {
+        try #require(bitmap.bitsPerSample == 8 && bitmap.samplesPerPixel == 4 && bitmap.hasAlpha)
+        var channels = [Int](repeating: 0, count: 4)
+        bitmap.getPixel(&channels, atX: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)
+        return bitmap.bitmapFormat.contains(.alphaFirst)
+            ? [channels[1], channels[2], channels[3], channels[0]] : channels
     }
 
     /// Validate captured CGImage content with the same AppKit hosting pipeline as
@@ -178,6 +182,8 @@ import NearpaneCore
         let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
         defer { panel.close() }
         let hosting = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
         panel.contentView = hosting
