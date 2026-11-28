@@ -8,14 +8,14 @@ Nearpane 是可自由组合的 macOS 桌面伴随式工作台：在同一应用�
 
 | 范围 | 当前入口 |
 | --- | --- |
-| 侧栏视觉 V2 | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [实现与原生验收](docs/verification/sidebar-visual-v2/README.md) |
+| 侧栏视觉 V2（已实现） | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [实现与原生验收](docs/verification/sidebar-visual-v2/README.md) |
 | 统一主窗口、模块、仓库、设置与动态侧栏 | [设计](docs/design/2026-11-28-unified-workbench.md) · [设置](docs/design/2026-11-28-settings-convergence.md) · [原生 UI 验收](docs/verification/unified-workbench/8c884573/README.md) |
 | Spaces 独立真实窗口调度 | [PR #16（Spaces 引擎专项）](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) · [工程证据](engineering/verification/independent-stage/README.md) |
 | 随手记：统一便签与待办 | [设计与交互](design/QUICK-NOTES.md) · [原生验收、截图与数据迁移](docs/verification/quick-notes/README.md)；[PR #19](https://github.com/haohongfei2001-png/nearpane/pull/19) 已合入 main，完整源码、原生交互与进程恢复验收通过 |
 | 全屏临时工具工作台 | [设计与实现范围](docs/design/2026-11-28-fullscreen-workspace.md) |
 | 既有 LyricTile 独立发行 | [已发布 build 49](https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49)；原更新通道仅为兼容保留，不是产品主线 |
 
-PR #18 已合并。其源代码在 `8c88457332cf55633d071b2992932a1971ded321` 通过 986 个源码测试及 53 项原生 UI 检查；真实播放器、连续 Spaces 调度、四边布局、模块按需下载安装、独立窗口避让及发行链仍须按当前实现和证据验收。不要将原候选包或旧 Alpha 安装等同于当前主线的正式发行。
+侧栏 V2 已通过 1,039 个源码测试、57 项原生工作台检查与 53 项随手记原生 UI 检查；四边 NSPanel 定位、动态收纳、稳定尺寸缩略图、歌词状态显示及资料恢复已在各自验收范围内通过。原始截图、源码版本及收据见[当前验收记录](docs/verification/sidebar-visual-v2/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
 
 ## 仓库导航
 

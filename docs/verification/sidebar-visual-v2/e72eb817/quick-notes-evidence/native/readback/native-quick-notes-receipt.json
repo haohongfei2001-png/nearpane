@@ -1,0 +1,53 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "separate-process-state-restored",
+      "detail" : "The separately launched packaged Host restored exact record IDs, contents, properties and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "separate-process-disk-readback",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+  "mode" : "readback",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 210,
+      "contentWidth" : 280,
+      "file" : "09-normal-restart.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 210,
+      "pixelsWide" : 280,
+      "sha256" : "bb5ccf58bb5dbc57c78cfc17328087b947f0efe57738019cb7bbae00b85d479b",
+      "windowNumber" : 113,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "restored-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "8875c29513c4dad5b6b4b82221bacc0d51f1c5af84ab5bfea5550ec23b3b401c",
+      "windowNumber" : 107,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "dd637b4a1a1f7c3784e24e8e856576780adc3791",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "PASS"
+}

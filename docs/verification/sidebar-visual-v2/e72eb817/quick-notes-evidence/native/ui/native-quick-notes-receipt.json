@@ -1,0 +1,503 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "fresh-profile-empty",
+      "detail" : "Fresh Nearpane profile has no note or task and requires no additional setup.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "idle-entry-starts-editing",
+      "detail" : "Native accessibility press: quick-notes-start",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-multiline-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "native-composition-started",
+      "detail" : "The production NSTextView displays marked Chinese text; this does not claim a real system input-method session.",
+      "evidenceKind" : "native-text-input-client-composition",
+      "passed" : true
+    },
+    {
+      "check" : "new-note-keeps-previous",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "second-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "prior-note-and-marked-text-retained",
+      "detail" : "New-note action retained the old editor's visible composed text on its original identity; the next note kept its own body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "note-to-task-native-action",
+      "detail" : "Native accessibility press: quick-notes-convert-to-task",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "conversion-retains-identity",
+      "detail" : "Type conversion changed one existing identity without losing or duplicating its body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "start-note-alongside-tasks",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "combined-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-creation",
+      "detail" : "Native accessibility press: quick-notes-add-task",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-native-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "combined-content-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "combined-native-text-visible",
+      "detail" : "The actual laid-out current note and both short task bodies fit their native visible rectangles after natural reflow; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "complete-task-native-action",
+      "detail" : "Native accessibility press: quick-notes-toggle-F9C1CD8D-EE8B-40F2-811B-B782F94E091B",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-completion-stored",
+      "detail" : "The original task is completed and records a completion date.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-opens-selected-record",
+      "detail" : "Native accessibility press: quick-notes-open-library",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "same-main-window-and-exact-record",
+      "detail" : "The sidebar reused the retained management window and selected its active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "library-native-edit",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "shared-live-record",
+      "detail" : "Library edits changed the same current record shown by the sidebar.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "completed-history-filter",
+      "detail" : "Native accessibility press: notebook-filter-completed",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "completed-history-select",
+      "detail" : "Native accessibility press: notebook-row-F9C1CD8D-EE8B-40F2-811B-B782F94E091B",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "undo-completion-native-action",
+      "detail" : "Native accessibility press: notebook-toggle-completed",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-reopened",
+      "detail" : "Reopening a completed task clears its completion date and preserves its identity.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "all-records-filter",
+      "detail" : "Native accessibility press: notebook-filter-all",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reopened-task-select",
+      "detail" : "Native accessibility press: notebook-row-F9C1CD8D-EE8B-40F2-811B-B782F94E091B",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-to-note-native-action",
+      "detail" : "Native accessibility press: notebook-convert",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reverse-conversion-retains-content",
+      "detail" : "The task became a plain note using its existing identity and body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "copy-record-native-action",
+      "detail" : "Native accessibility press: notebook-copy",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "clipboard-contains-record",
+      "detail" : "The production copy action placed the selected body on this disposable runner's clipboard.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "select-removal-fixture",
+      "detail" : "Native accessibility press: notebook-row-C1B39DE5-484D-48DA-80B3-66D56709884C",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "delete-opens-confirmation",
+      "detail" : "Native accessibility press: notebook-delete",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "delete-not-premature",
+      "detail" : "Opening deletion confirmation has not removed the record.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "confirm-fixture-deletion",
+      "detail" : "Native accessibility press: notebook-confirm-delete",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "only-selected-record-deleted",
+      "detail" : "The explicitly confirmed fixture was removed while the current record remained intact.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "management-operations-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "hide-and-window-switch-autosave",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "hide-keeps-active-record",
+      "detail" : "Hiding the sidebar and activating the management window did not drop the draft.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "disabled-history-remains",
+      "detail" : "Disabling the module retained its history and the management window's selected record.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "spaces-outline-fixture-light",
+      "detail" : "Controlled geometry-only window observations feed the production Spaces cards; no real window capture or dispatch.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "spaces-outline-fixture-dark",
+      "detail" : "Fresh controlled geometry-only observations keep the same production cards visible in dark mode.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "one-management-window",
+      "detail" : "All module and record routes retained the single management window.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "temporary-tools-opt-in-fixture",
+      "detail" : "The isolated display opts into the existing fullscreen tool workspace through production settings; not a native settings-control input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "temporary-tools-share-records",
+      "detail" : "The production temporary workspace uses the existing domain instance; no real fullscreen transition claimed.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "final-ui-disk-readback",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+  "mode" : "ui",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 44,
+      "contentWidth" : 280,
+      "file" : "01-idle.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 44,
+      "pixelsWide" : 280,
+      "sha256" : "7df1273043e57cae77f45d160a12210d95ae71cbeb728544c434ec9e01670173",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 108,
+      "contentWidth" : 280,
+      "file" : "02-editing.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 108,
+      "pixelsWide" : 280,
+      "sha256" : "44782e657341f5c5fa4725a58376e7c57814cb10f683567c11ffbc36eb8e0624",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 104,
+      "contentWidth" : 280,
+      "file" : "02a-converted-task.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 104,
+      "pixelsWide" : 280,
+      "sha256" : "c9682b17e97a92c774b70fd78c5bcb5b28b42d5b9db6396e0066f01b09167ee0",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 180,
+      "contentWidth" : 280,
+      "file" : "03-note-and-tasks.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 180,
+      "pixelsWide" : 280,
+      "sha256" : "f3a4b793bea92a28324fda31bff68e51da2be5085e082cca5d2736c4bc95e9a0",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 150,
+      "contentWidth" : 280,
+      "file" : "task-completed-feedback-settled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 150,
+      "pixelsWide" : 280,
+      "sha256" : "e8e54630d5d0a3e790ce8e2a0499f48f4222ee90f6934bbb585732b149588b0f",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "05-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "66a8c41605c5f7947c37dae2550a56120701139059677cccf88631823aecc5d8",
+      "windowNumber" : 79,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 210,
+      "contentWidth" : 220,
+      "file" : "04-many-tasks-narrow.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 210,
+      "pixelsWide" : 220,
+      "sha256" : "67f2db4bf4d65035cefab05091e3765a55c5f9a367d6efe7d7983647e2abe59c",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 210,
+      "contentWidth" : 340,
+      "file" : "many-tasks-wide.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 210,
+      "pixelsWide" : 340,
+      "sha256" : "fb9a20962065f277b56f1cfef8adef1111582d79fa5db90ba60544d353f47302",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 210,
+      "contentWidth" : 340,
+      "file" : "07-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 210,
+      "pixelsWide" : 340,
+      "sha256" : "897612f2e57ff08c261def81fb55ad57370116561bfc7f4c0e2e522eb4fe8d87",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "library-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "6885f2212d9026f18efa1ba26d4d6b17fc95e37abd24383cb35cc88b8c404d39",
+      "windowNumber" : 79,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "library-module-disabled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "6a243496f21bc3af01eb0a33f059be8e76606e55faa9f031a599e7bd5b10c3d4",
+      "windowNumber" : 79,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 643,
+      "contentWidth" : 280,
+      "file" : "06-full-sidebar.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 643,
+      "pixelsWide" : 280,
+      "sha256" : "d26258ed9f893ef4da36e3edb43d5584d136a896554f5add60a19ea3aba27052",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 643,
+      "contentWidth" : 280,
+      "file" : "full-sidebar-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 643,
+      "pixelsWide" : 280,
+      "sha256" : "ec5a7487dcd3dde12f56e277b2c2ee518072dba170b881012a426b0ebfc90ce2",
+      "windowNumber" : 84,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 578,
+      "contentWidth" : 280,
+      "file" : "08-temporary-tools-workspace.png",
+      "method" : "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)",
+      "pixelsHigh" : 578,
+      "pixelsWide" : 280,
+      "sha256" : "5ac7b04912339fd524169885f0e5468d5c8ec70333e8d5cf4884b4f8fbe00cb5",
+      "windowNumber" : 103,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "dd637b4a1a1f7c3784e24e8e856576780adc3791",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "PASS"
+}
