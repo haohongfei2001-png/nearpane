@@ -12,8 +12,7 @@ import NearpaneCore
 /// capture, Accessibility or hidden-Space qualification.
 @MainActor @Suite(.serialized)
 struct SidebarVisualV2RenderTests {
-    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false,
-                                  opaque: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
+    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
         _ = NSApplication.shared
         let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -23,8 +22,7 @@ struct SidebarVisualV2RenderTests {
         let view = NSHostingView(rootView: AnyView(content
             .frame(width: size.width, height: size.height)
             .environment(\.colorScheme, dark ? .dark : .light)
-            .environment(\.accessibilityReduceTransparency, opaque)
-            .environment(\.accessibilityReduceMotion, true)
+            .transaction { $0.disablesAnimations = true }
             .environment(\.accessibilityEnabled, true)))
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel.contentView = view
@@ -189,12 +187,28 @@ struct SidebarVisualV2RenderTests {
         for dark in [false, true] {
             var contentSamples = [NSColor]()
             for opaque in [false, true] {
-                let content = SpacePreviewCard(size: size, selected: true) {
-                    StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
-                }.background(Color(white: 0.5))
-                let (panel, hosting) = try await mounted(content, size: size, dark: dark, opaque: opaque)
+                let content: AnyView
+                if opaque {
+                    // macOS accessibility preferences are read-only environment
+                    // values. Exercise the production material renderer with an
+                    // explicit policy input; never change the runner's settings.
+                    // This is a rendering-policy fixture, not a system-setting test.
+                    content = AnyView(StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
+                        .frame(width: size.width - 16, height: size.height - 16)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .padding(8)
+                        .background {
+                            SurfaceGlassRendering(radius: 12, settings: .init(), role: .space,
+                                dark: dark, increasedContrast: false, reduceTransparency: true)
+                        })
+                } else {
+                    content = AnyView(SpacePreviewCard(size: size, selected: true) {
+                        StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
+                    })
+                }
+                let (panel, hosting) = try await mounted(content.background(Color(white: 0.5)), size: size, dark: dark)
                 defer { panel.close() }
-                let rep = try bitmap(hosting, name: "space-backing-" + (dark ? "dark" : "light") + (opaque ? "-opaque" : "-glass"))
+                let rep = try bitmap(hosting, name: "space-backing-" + (dark ? "dark" : "light") + (opaque ? "-opaque-policy" : "-glass"))
                 let empty = try color(rep, at: CGPoint(x: 178, y: 71), logicalSize: size)
                 #expect(abs(empty.redComponent - empty.greenComponent) < 0.025)
                 #expect(abs(empty.redComponent - empty.blueComponent) < 0.025)

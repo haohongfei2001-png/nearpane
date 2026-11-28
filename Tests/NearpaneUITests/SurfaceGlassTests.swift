@@ -99,20 +99,21 @@ import NearpaneCore
     }
 
     @Test func opaquePanelsRenderRoundedCornersAndLeaveTheirGapClear() throws {
-        // Reduce Transparency removes NSVisualEffectView. This measures actual SwiftUI
-        // geometry and pixels without pretending ImageRenderer can measure WindowServer blur.
+        // The resolved Reduce Transparency policy removes NSVisualEffectView. Render
+        // that same production drawing view without changing the CI system preference.
         for scheme in [ColorScheme.light, .dark] {
             let renderer = ImageRenderer(content:
                 VStack(spacing: 8) {
-                    SurfaceGlass(radius: 20).frame(width: 240, height: 144)
-                    SurfaceGlass(radius: 16).frame(width: 240, height: 76)
+                    SurfaceGlassRendering(radius: 20, dark: scheme == .dark, reduceTransparency: true)
+                        .frame(width: 240, height: 144)
+                    SurfaceGlassRendering(radius: 16, dark: scheme == .dark, reduceTransparency: true)
+                        .frame(width: 240, height: 76)
                 }.frame(width: 240, height: 228)
-                .environment(\.colorScheme, scheme)
-                .environment(\.accessibilityReduceTransparency, true))
+                .environment(\.colorScheme, scheme))
             renderer.scale = 2
             let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
             func sample(_ x: Int, _ y: Int) throws -> NSColor {
-                try #require(rep.colorAt(x: x * 2, y: y * 2)?.usingColorSpace(.sRGB))
+                try #require(rep.colorAt(x: x * 2, y: y * 2)?.usingColorSpace(NSColorSpace.sRGB))
             }
             let corner = try sample(0, 0), voice = try sample(120, 72), tray = try sample(120, 190)
             #expect(corner.alphaComponent < 0.08)
@@ -148,17 +149,15 @@ import NearpaneCore
         context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
         context.fill(CGRect(x: 0, y: 0, width: 120, height: 60))
         let pixels = try #require(context.makeImage())
-        for reduced in [false, true] {
-            var settings = PanelGlassSettings()
-            settings.overallTransparency = 100
-            let renderer = ImageRenderer(content:
-                SpacePreviewCard(size: CGSize(width: 160, height: 100), settings: settings) {
-                    SpaceWindowPixels(image: pixels).frame(width: 120, height: 60)
-                }.environment(\.accessibilityReduceTransparency, reduced))
-            let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-            let sample = try #require(rep.colorAt(x: 80, y: 50)?.usingColorSpace(.sRGB))
-            #expect(sample.alphaComponent > 0.99 && sample.redComponent > 0.99)
-            #expect(sample.greenComponent < 0.01 && sample.blueComponent < 0.01)
-        }
+        var settings = PanelGlassSettings()
+        settings.overallTransparency = 100
+        let renderer = ImageRenderer(content:
+            SpacePreviewCard(size: CGSize(width: 160, height: 100), settings: settings) {
+                SpaceWindowPixels(image: pixels).frame(width: 120, height: 60)
+            })
+        let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        let sample = try #require(rep.colorAt(x: 80, y: 50)?.usingColorSpace(NSColorSpace.sRGB))
+        #expect(sample.alphaComponent > 0.99 && sample.redComponent > 0.99)
+        #expect(sample.greenComponent < 0.01 && sample.blueComponent < 0.01)
     }
 }

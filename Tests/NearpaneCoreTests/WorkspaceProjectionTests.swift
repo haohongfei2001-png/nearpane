@@ -13,7 +13,9 @@ struct WorkspaceProjectionTests {
             NativeSpacesProvider().projection(
                 s, preferredDisplay: "wide", settings: [:], edge: .right, date: f.date, uptime: 42))
         let id = try #require(s.workspaceID(display: "portrait", record: "9"))
-        #expect(projected.rows.count == 1 && projected.rows[id]?.area.width == 600)
+        // The default V2 sidebar reserves its 240 pt thickness plus the 16 pt
+        // edge margin. Observed preview pixels still cover the witnessed frame.
+        #expect(projected.rows.count == 1 && projected.rows[id]?.area.width == 800 - 240 - 16)
         #expect(projected.rows[id]?.layout == nil && projected.grants.isEmpty)
         let viewport = SurfaceRect(x: 10, y: 5, width: 80, height: 126)
         let wholeRow = SurfaceRect(width: 140, height: 140)
@@ -41,6 +43,8 @@ struct WorkspaceProjectionTests {
         let domainStates = host.registry.states
         var a = DisplaySettings()
         var b = DisplaySettings()
+        a.visualStyleRevision = 0
+        b.visualStyleRevision = 0
         a.measures[.panelWidth] = .init(18.75, .percent)
         a.measures[.textSize] = .init(14.5)
         b.placement = .floating
@@ -53,9 +57,9 @@ struct WorkspaceProjectionTests {
         // Host persistence now stores the supported visual revision. Legacy
         // spacing survives in recovery data, while display policies stay intact.
         var expectedA = a
-        expectedA.visualStyleRevision = 1
+        expectedA.visualStyleRevision = WorkbenchVisualPolicy.revision
         var expectedB = b
-        expectedB.visualStyleRevision = 1
+        expectedB.visualStyleRevision = WorkbenchVisualPolicy.revision
         expectedB.measures = [:]
         expectedB.retiredVisualOverrides = [.trayPadding: Measure(6.5)]
         var prefs = WorkspacePreferences()

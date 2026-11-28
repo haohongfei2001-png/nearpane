@@ -87,20 +87,22 @@ import Testing
         let screenFrame = SurfaceRect(x: -800, width: 800, height: 1280)
         let screen = ScreenGeometry(id: "secondary", frame: screenFrame, visibleFrame: screenFrame)
         var other = DisplaySettings()
+        other.visualStyleRevision = 0
         other.measures[.panelHeight] = Measure(73, .percent)
         host.setDisplaySettings(other, id: "main")
         var expectedOther = other
-        expectedOther.visualStyleRevision = 1
+        expectedOther.visualStyleRevision = WorkbenchVisualPolicy.revision
         expectedOther.measures = [:]
         expectedOther.retiredVisualOverrides = [.panelHeight: Measure(73, .percent)]
         var settings = DisplaySettings()
+        settings.visualStyleRevision = 0
         settings.measures[.reservedWidth] = Measure(113)
         settings.measures[.textPadding] = Measure(11.25)
         host.setDisplaySettings(settings, id: screen.id)
         // The legacy dimension draft is still a pure compatibility value; the
         // Host commits its normalized form without discarding retired inputs.
         var expectedSettings = settings
-        expectedSettings.visualStyleRevision = 1
+        expectedSettings.visualStyleRevision = WorkbenchVisualPolicy.revision
         expectedSettings.measures = [.panelWidth: Measure(113)]
         expectedSettings.retiredVisualOverrides = [.reservedWidth: Measure(113), .textPadding: Measure(11.25)]
         let domainState = host.registry.states
@@ -159,6 +161,7 @@ import Testing
         let available = SurfaceRect(width: 800, height: 1280)
         let screen = ScreenGeometry(id: "secondary", frame: available, visibleFrame: available)
         var original = DisplaySettings()
+        original.visualStyleRevision = 0
         original.measures[.sideInset] = Measure(12.25)
         original.measures[.topInset] = Measure(6)
         original.measures[.bottomInset] = Measure(17)

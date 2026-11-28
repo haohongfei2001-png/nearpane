@@ -210,12 +210,27 @@ struct SurfaceGlass: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        let dark = scheme == .dark
-        let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: opaque)
-        let edgeStrength = opaque ? 1 : appearance.materialOpacity
+        SurfaceGlassRendering(radius: radius, settings: settings, role: role, dark: scheme == .dark,
+                              increasedContrast: contrast == .increased, reduceTransparency: opaque)
+    }
+}
+
+/// Resolved native material policy. Keeping system preference reading in the
+/// wrapper lets previews and native render verification exercise this same view
+/// without writing read-only accessibility environment values or OS preferences.
+struct SurfaceGlassRendering: View {
+    var radius: Double = 16
+    var settings = PanelGlassSettings()
+    var role: SurfaceGlassRole = .tool
+    var dark = false
+    var increasedContrast = false
+    var reduceTransparency = false
+
+    var body: some View {
+        let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
+        let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         ZStack {
             if appearance.materialOpacity > 0 {
@@ -225,9 +240,9 @@ struct SurfaceGlass: View {
         }
             .clipShape(shape)
             .overlay {
-                shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.65)
+                shape.strokeBorder(increasedContrast ? Color.primary.opacity(0.65)
                     : Color.white.opacity((dark ? 0.22 : 0.52) * edgeStrength),
-                    lineWidth: contrast == .increased ? 1 : 0.7)
+                    lineWidth: increasedContrast ? 1 : 0.7)
             }
             .overlay { shape.strokeBorder(Color.black.opacity((dark ? 0.16 : 0.06) * edgeStrength), lineWidth: 0.45) }
             .shadow(color: .black.opacity((dark ? 0.16 : 0.10) * edgeStrength), radius: 4, y: 2)
