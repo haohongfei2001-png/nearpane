@@ -31,8 +31,10 @@ def main() -> int:
     app = stage / "Nearpane.app"
     documents = stage / "Visual Documents.app"
     fixture = None
+    checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    source = os.environ.get("NEARPANE_VISUAL_CANDIDATE_SOURCE", checkout)
     receipt = {"schema": 1, "status": "RUNNING", "session": identifier,
-               "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip(),
+               "sourceCommit": source, "captureCheckout": checkout,
                "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification"}
     try:
         stage.mkdir(parents=True)
@@ -65,14 +67,25 @@ def main() -> int:
         subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(documents)], check=True, capture_output=True)
         with (output / "documents.log").open("w") as log:
             fixture = subprocess.Popen([str(executable), str(document_directory)], stdout=log, stderr=subprocess.STDOUT)
-        for _ in range(100):
-            if (document_directory / "windows.json").exists():
+        ready = False
+        for _ in range(150):
+            try:
+                observed = json.loads((document_directory / "windows.json").read_text())
+                rows = observed.get("windows", [])
+                ready = (observed.get("pid") == fixture.pid and observed.get("ready") is True
+                         and observed.get("expectedWindowCount") == 3 and len(rows) == 3
+                         and len({row["number"] for row in rows}) == 3
+                         and all(row["number"] > 0 and row["frame"]["width"] > 0
+                                 and row["frame"]["height"] > 0 for row in rows))
+            except (OSError, ValueError, KeyError, TypeError):
+                ready = False
+            if ready:
                 break
             if fixture.poll() is not None:
                 raise RuntimeError("Native document fixture exited before publishing its windows")
             time.sleep(0.1)
-        if not (document_directory / "windows.json").exists():
-            raise RuntimeError("Native documents were not ready")
+        if not ready:
+            raise RuntimeError("Native document WindowServer handshake did not produce all three owned windows; see cohort diagnostics")
         with (output / "native-desktop.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-settings-readback", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=240)
@@ -96,6 +109,8 @@ def main() -> int:
         for source, target in [("desktop-visual", "native"), ("visual-document-captures", "source-window-captures")]:
             if (session / source).is_dir():
                 shutil.copytree(session / source, output / target, dirs_exist_ok=True)
+        if (session / "visual-documents").is_dir():
+            shutil.copytree(session / "visual-documents", output / "cohort", dirs_exist_ok=True)
         (output / "runner-receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
         print(json.dumps(receipt, indent=2))
     return 0 if receipt["status"] == "PASS" else 1

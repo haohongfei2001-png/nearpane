@@ -89,9 +89,11 @@ final class Documents: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func update() {
         guard let data = try? Data(contentsOf: directory.appendingPathComponent("command.json")),
-              data != previous,
               let command = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let screen = NSScreen.screens.first else { return }
+        // AppKit can return a native window number before WindowServer publishes
+        // its geometry. Re-read that handshake even when the command is unchanged.
+        guard data != previous else { publish(); return }
         previous = data
         let count = min(8, max(1, command["count"] as? Int ?? 3))
         let dark = command["dark"] as? Bool ?? false
@@ -144,15 +146,27 @@ final class Documents: NSObject, NSApplicationDelegate {
         return window
     }
     func publish() {
+        let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
         let records: [[String: Any]] = windows.compactMap { window in
-            let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(window.windowNumber)) as? [[String: Any]]
-            guard let row = rows?.first, let raw = row[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: raw) else { return nil }
+            window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+            let matches = ownRows.filter { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
+            guard window.isVisible, window.windowNumber > 0, matches.count == 1, let row = matches.first,
+                  row[kCGWindowIsOnscreen as String] as? Bool == true,
+                  row[kCGWindowLayer as String] as? Int == 0,
+                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                  let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0 else { return nil }
             return ["number": window.windowNumber,
                     "frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]]
         }
+        let ready = !windows.isEmpty && records.count == windows.count
+        let appKit: [[String: Any]] = windows.map { ["number": $0.windowNumber, "visible": $0.isVisible,
+            "onActiveSpace": $0.isOnActiveSpace, "frame": NSStringFromRect($0.frame)] }
         let content: [String: Any] = ["pid": getpid(), "executable": Bundle.main.executableURL!.resolvingSymlinksInPath().path,
-                                    "windows": records]
+                                    "ready": ready, "expectedWindowCount": windows.count,
+                                    "windowServerOwnRowCount": ownRows.count, "appKitWindows": appKit,
+                                    "command": (try? JSONSerialization.jsonObject(with: previous)) ?? [:],
+                                    "windows": ready ? records : []]
         if let data = try? JSONSerialization.data(withJSONObject: content, options: [.sortedKeys, .prettyPrinted]) {
             try? data.write(to: directory.appendingPathComponent("windows.json"), options: .atomic)
         }
