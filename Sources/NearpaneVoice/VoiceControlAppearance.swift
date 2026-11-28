@@ -85,7 +85,9 @@ struct VoiceGlassControlStyle: ButtonStyle {
                                    lineWidth: focused ? 1.5 : 1)
                     .allowsHitTesting(false)
             }
-            .shadow(color: .black.opacity(opaque ? 0 : dark ? 0.16 : 0.09), radius: 3.5, x: 0, y: 2.5)
+            // Reduced transparency makes the fill solid, but the existing
+            // Saytile bezel still needs depth against an equally white panel.
+            .shadow(color: .black.opacity(dark ? 0.16 : 0.09), radius: 3.5, x: 0, y: 2.5)
             .opacity(!enabled ? 0.46 : configuration.isPressed ? 0.62 : 1)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
             .onHover { hovered = $0 }

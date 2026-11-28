@@ -7,16 +7,23 @@ import NearpaneCore
 @testable import NearpaneVoice
 @testable import SaytileKit
 
-/// Native component rendering in isolated, never-shown NSHostingViews. Fixture
-/// windows and voice events are deliberately synthetic; these tests do not grant
-/// capture, Accessibility or hidden-Space qualification.
+/// Native component rendering in isolated NSHostingViews. AX fixtures are
+/// WindowServer-visible but offscreen, nonactivating and never key; image-only
+/// fixtures stay hidden. Content and voice events are deliberately synthetic;
+/// these tests do not grant capture, Accessibility or hidden-Space qualification.
 @MainActor @Suite(.serialized)
 struct SidebarVisualV2RenderTests {
-    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
+    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false,
+                                  publishAccessibility: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
         _ = NSApplication.shared
-        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
+        let screens = NSScreen.screens.map(\.frame)
+        let desktop = screens.reduce(CGRect.null) { $0.union($1) }
+        let origin = desktop.isNull ? CGPoint(x: 10_000, y: 10_000)
+            : CGPoint(x: desktop.maxX + 2_048, y: desktop.maxY + 2_048)
+        let panel = V2RenderPanel(contentRect: CGRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
         panel.backgroundColor = .clear
         panel.isOpaque = false
         let view = NSHostingView(rootView: AnyView(content
@@ -27,10 +34,12 @@ struct SidebarVisualV2RenderTests {
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         panel.contentView = view
         view.layoutSubtreeIfNeeded()
+        if publishAccessibility { panel.orderFront(nil) }
         try await Task.sleep(for: .milliseconds(120))
         view.layoutSubtreeIfNeeded()
         view.displayIfNeeded()
-        #expect(!panel.isVisible && !panel.isKeyWindow)
+        #expect(panel.isVisible == publishAccessibility && !panel.isKeyWindow && !panel.isMainWindow)
+        #expect(screens.allSatisfy { !$0.intersects(panel.frame) })
         return (panel, view)
     }
 
@@ -47,15 +56,58 @@ struct SidebarVisualV2RenderTests {
         return bitmap
     }
 
-    private func accessibility(in root: Any) -> [any NSAccessibilityProtocol] {
-        var visited = Set<ObjectIdentifier>()
-        func visit(_ value: Any, depth: Int) -> [any NSAccessibilityProtocol] {
-            guard depth < 40, let node = value as? any NSAccessibilityProtocol else { return [] }
-            let id = ObjectIdentifier(node)
-            guard visited.insert(id).inserted else { return [] }
-            return [node] + (node.accessibilityChildren() ?? []).flatMap { visit($0, depth: depth + 1) }
+    private func accessibility(in panel: NSPanel, includeHitTests: Bool) -> [V2AccessibilityNode] {
+        var queue: [AnyObject] = [panel]
+        if let content = panel.contentView {
+            queue.append(content)
+            if includeHitTests {
+                // Same public discovery path as UnifiedWorkbenchAcceptance:
+                // SwiftUI scroll contents can be omitted from a children array.
+                // These are read-only semantic hit tests, not coordinate clicks.
+                for view in nativeViews(in: content) where view === content || view.accessibilityRole() == .group {
+                    let bounds = view.visibleRect.intersection(view.bounds)
+                    for y in stride(from: bounds.minY + 12, to: bounds.maxY, by: 24) {
+                        for x in stride(from: bounds.minX + 12, to: bounds.maxX, by: 24) {
+                            let point = panel.convertPoint(toScreen: view.convert(CGPoint(x: x, y: y), to: nil))
+                            if let hit = view.accessibilityHitTest(point) { queue.append(hit as AnyObject) }
+                        }
+                    }
+                }
+            }
         }
-        return visit(root, depth: 0)
+        var visited = Set<ObjectIdentifier>()
+        var result = [V2AccessibilityNode]()
+        while let object = queue.popLast(), visited.count < 2_400 {
+            guard !(object is NSApplication), visited.insert(ObjectIdentifier(object)).inserted else { continue }
+            if let owner = object as? NSWindow, owner !== panel { continue }
+            if let view = object as? NSView, view.window !== panel { continue }
+            if let owner = V2AccessibilityNode.objectValue(object, "accessibilityWindow"),
+               (owner as AnyObject) !== panel { continue }
+            let node = V2AccessibilityNode(object: object)
+            result.append(node)
+            if let view = object as? NSView { queue.append(contentsOf: view.subviews) }
+            for (selector, attribute) in [
+                ("accessibilityChildren", "AXChildren"), ("accessibilityContents", "AXContents"),
+                ("accessibilityVisibleChildren", "AXVisibleChildren"),
+                ("accessibilityChildrenInNavigationOrder", "AXChildrenInNavigationOrder")
+            ] {
+                let children = V2AccessibilityNode.objectValue(object, selector) as? [Any]
+                    ?? V2AccessibilityNode.legacyValue(object, attribute) as? [Any] ?? []
+                queue.append(contentsOf: children.prefix(512).map { $0 as AnyObject })
+            }
+        }
+        return result
+    }
+
+    private func accessibility(in panel: NSPanel, requiring identifiers: Set<String>) async throws -> [V2AccessibilityNode] {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        var nodes = accessibility(in: panel, includeHitTests: false)
+        while !identifiers.isSubset(of: Set(nodes.compactMap { $0.accessibilityIdentifier() })), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(80))
+            panel.contentView?.layoutSubtreeIfNeeded()
+            nodes = accessibility(in: panel, includeHitTests: true)
+        }
+        return nodes
     }
 
     private func nativeViews(in root: NSView) -> [NSView] {
@@ -65,7 +117,18 @@ struct SidebarVisualV2RenderTests {
     private func color(_ pixels: NSBitmapImageRep, at point: CGPoint, logicalSize: CGSize) throws -> NSColor {
         let x = min(pixels.pixelsWide - 1, max(0, Int(point.x * CGFloat(pixels.pixelsWide) / logicalSize.width)))
         let y = min(pixels.pixelsHigh - 1, max(0, Int(point.y * CGFloat(pixels.pixelsHigh) / logicalSize.height)))
-        return try #require(pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+        // Compare encoded bitmap channels to the encoded neutral token. Converting
+        // NSBitmapImageRep.colorAt's calibrated color a second time changes #242424
+        // into a different numeric sRGB value on the macOS runner's display profile.
+        try #require(pixels.samplesPerPixel >= 3 && (1...16).contains(pixels.bitsPerSample))
+        var channels = [Int](repeating: 0, count: pixels.samplesPerPixel)
+        pixels.getPixel(&channels, atX: x, y: y)
+        let alphaFirst = pixels.hasAlpha && pixels.bitmapFormat.contains(.alphaFirst)
+        let start = alphaFirst ? 1 : 0
+        let maximum = Double((1 << pixels.bitsPerSample) - 1)
+        let alpha = pixels.hasAlpha ? Double(channels[alphaFirst ? 0 : channels.count - 1]) / maximum : 1
+        return NSColor(srgbRed: Double(channels[start]) / maximum,
+            green: Double(channels[start + 1]) / maximum, blue: Double(channels[start + 2]) / maximum, alpha: alpha)
     }
 
     @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
@@ -104,9 +167,13 @@ struct SidebarVisualV2RenderTests {
                     .frame(width: size.width, height: size.height)
                     .background { SurfaceGlass(radius: 20) }
                     .padding(12)
-                let (panel, hosting) = try await mounted(view, size: CGSize(width: size.width + 24, height: size.height + 24), dark: dark)
+                let (panel, hosting) = try await mounted(view, size: CGSize(width: size.width + 24, height: size.height + 24),
+                    dark: dark, publishAccessibility: true)
                 defer { panel.close() }
-                let nodes = accessibility(in: hosting)
+                // Preserve the rendered result even if a following geometry or
+                // accessibility assertion fails. Copy feedback has not run yet.
+                _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
+                let nodes = try await accessibility(in: panel, requiring: ["voice-copy", "voice-capture-toggle"])
                 let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
                 let capture = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-capture-toggle" })
                 let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
@@ -131,9 +198,6 @@ struct SidebarVisualV2RenderTests {
                     #expect(screenLine.minY >= right.maxY + 1)
                     #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
                 }
-                // Capture the normal copy outline before the action deliberately
-                // changes it into its successful-copy checkmark feedback.
-                _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
                 #expect(copy.accessibilityPerformPress())
                 for _ in 0..<10 where board.string(forType: .string) != text {
                     try await Task.sleep(for: .milliseconds(10))
@@ -267,16 +331,81 @@ struct SidebarVisualV2RenderTests {
                         }
                     }
                 }.scrollIndicators(.visible)
-                let (panel, hosting) = try await mounted(scene, size: viewport)
+                let (panel, hosting) = try await mounted(scene, size: viewport, publishAccessibility: true)
                 defer { panel.close() }
-                let nodes = accessibility(in: hosting)
+                _ = try bitmap(hosting, name: name + "-" + String(count) + "-spaces")
+                let nodes = try await accessibility(in: panel, requiring: ["v2-space-0"])
                 let first = try #require(nodes.first { $0.accessibilityIdentifier() == "v2-space-0" })
                 let frame = first.accessibilityFrame()
                 #expect(abs(frame.width - cardSize.width) <= 1 && abs(frame.height - cardSize.height) <= 1)
-                _ = try bitmap(hosting, name: name + "-" + String(count) + "-spaces")
             }
         }
     }
+}
+
+/// SwiftUI can expose public Objective-C accessibility selectors without formal
+/// protocol conformance. Match the packaged Host's verified inspection/BOOL
+/// bridge; use a correctly typed CGRect return for the public frame selector.
+@MainActor private struct V2AccessibilityNode {
+    let object: AnyObject
+
+    func accessibilityIdentifier() -> String? {
+        (object as? any NSAccessibilityProtocol)?.accessibilityIdentifier()
+            ?? Self.objectValue(object, "accessibilityIdentifier") as? String
+            ?? Self.legacyValue(object, "AXIdentifier") as? String
+    }
+
+    func accessibilityFrame() -> CGRect {
+        if let native = object as? any NSAccessibilityProtocol { return native.accessibilityFrame() }
+        guard let object = object as? NSObject else { return .null }
+        let selector = NSSelectorFromString("accessibilityFrame")
+        guard object.responds(to: selector) else { return .null }
+        typealias FrameMethod = @convention(c) (AnyObject, Selector) -> CGRect
+        let method = unsafeBitCast(object.method(for: selector), to: FrameMethod.self)
+        return method(object, selector)
+    }
+
+    func accessibilityPerformPress() -> Bool {
+        let native = object as? any NSAccessibilityProtocol
+        let role = native?.accessibilityRole()?.rawValue
+            ?? Self.objectValue(object, "accessibilityRole") as? String
+            ?? Self.legacyValue(object, "AXRole") as? String
+        let enabled = native?.isAccessibilityEnabled()
+            ?? Self.booleanValue(object, "isAccessibilityEnabled")
+            ?? Self.legacyValue(object, "AXEnabled") as? Bool
+        guard role == NSAccessibility.Role.button.rawValue, enabled == true else { return false }
+        return native?.accessibilityPerformPress()
+            ?? Self.booleanValue(object, "accessibilityPerformPress") ?? false
+    }
+
+    static func objectValue(_ value: AnyObject, _ name: String) -> Any? {
+        guard let object = value as? NSObject else { return nil }
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector)?.takeUnretainedValue()
+    }
+
+    static func legacyValue(_ value: AnyObject, _ attribute: String) -> Any? {
+        guard let object = value as? NSObject else { return nil }
+        let selector = NSSelectorFromString("accessibilityAttributeValue:")
+        guard object.responds(to: selector) else { return nil }
+        return object.perform(selector, with: attribute)?.takeUnretainedValue()
+    }
+
+    private static func booleanValue(_ value: AnyObject, _ name: String) -> Bool? {
+        guard let object = value as? NSObject else { return nil }
+        let selector = NSSelectorFromString(name)
+        guard object.responds(to: selector) else { return nil }
+        typealias BooleanMethod = @convention(c) (AnyObject, Selector) -> Bool
+        let method = unsafeBitCast(object.method(for: selector), to: BooleanMethod.self)
+        return method(object, selector)
+    }
+}
+
+@MainActor private final class V2RenderPanel: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }
 
 @MainActor private final class V2RenderVoiceInput: VoiceInput {

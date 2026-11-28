@@ -146,7 +146,7 @@ import NearpaneCore
         let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(data: nil, width: 120, height: 60, bitsPerComponent: 8,
             bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-        context.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [1, 0, 0, 1])))
         context.fill(CGRect(x: 0, y: 0, width: 120, height: 60))
         let pixels = try #require(context.makeImage())
         var settings = PanelGlassSettings()
@@ -157,7 +157,16 @@ import NearpaneCore
             })
         let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
         let sample = try #require(rep.colorAt(x: 80, y: 50)?.usingColorSpace(NSColorSpace.sRGB))
-        #expect(sample.alphaComponent > 0.99 && sample.redComponent > 0.99)
-        #expect(sample.greenComponent < 0.01 && sample.blueComponent < 0.01)
+        // Compare identical captured pixels through the same color-managed renderer.
+        // The invariant is independence from the surrounding transparent material,
+        // not equality between device RGB and a converted sRGB numerical constant.
+        let reference = ImageRenderer(content: SpaceWindowPixels(image: pixels).frame(width: 120, height: 60))
+        let referenceRep = NSBitmapImageRep(cgImage: try #require(reference.cgImage))
+        let expected = try #require(referenceRep.colorAt(x: 60, y: 30)?.usingColorSpace(NSColorSpace.sRGB))
+        #expect(expected.redComponent > 0.9 && expected.greenComponent < 0.1 && expected.blueComponent < 0.1)
+        #expect(sample.alphaComponent > 0.99)
+        #expect(abs(sample.redComponent - expected.redComponent) < 0.005)
+        #expect(abs(sample.greenComponent - expected.greenComponent) < 0.005)
+        #expect(abs(sample.blueComponent - expected.blueComponent) < 0.005)
     }
 }

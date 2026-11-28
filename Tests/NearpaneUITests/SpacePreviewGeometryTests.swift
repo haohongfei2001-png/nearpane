@@ -46,4 +46,24 @@ import Testing
         #expect(SpacePreviewGeometry.frame(of: guessed, on: screen) == nil)
         #expect(SpacePreviewGeometry(displayFrame: screen.frame, size: .zero).project(.init(width: 100, height: 100)) == nil)
     }
+
+    @Test func corroboratedCatalogBoundsSurviveWhenLogicalBoundsAPIIsUnavailable() {
+        let screen = DisplayObservation(id: "screen", frame: .init(x: -1920, width: 1920, height: 1080),
+                                        rotationDegrees: 0, backingScale: 2, usable: .init(width: 1920, height: 1080))
+        let global = SurfaceRect(x: -1880, y: 40, width: 800, height: 600)
+        func window(_ corroborated: Bool?) -> WindowObservation {
+            WindowObservation(id: "one", displayID: screen.id, bounds: .init(x: 40, y: 40, width: 800, height: 600),
+                membership: .unknown, confidence: .unknown,
+                metadata: .init(number: 3, pid: 45, launchMicroseconds: 100, element: nil, globalFrame: global,
+                    frontToBack: 0, minimized: false, fullScreen: false, isOnscreen: true,
+                    onActiveDesktop: true, hasCatalogGeometry: corroborated))
+        }
+        // CurrentSpaceWindows emits this combination when its repeated CG read
+        // is stable with Stage Manager off, even if logical bounds are unavailable.
+        #expect(SpacePreviewGeometry.frame(of: window(true), on: screen) == global)
+        #expect(SpacePreviewGeometry.frame(of: window(false), on: screen) == nil)
+        #expect(SpacePreviewGeometry.frame(of: window(nil), on: screen) == nil)
+        #expect(AppleNativeStageCard.fullFrame(window(true), currentStage: true, on: screen) == global)
+        #expect(AppleNativeStageCard.fullFrame(window(false), currentStage: true, on: screen) == nil)
+    }
 }

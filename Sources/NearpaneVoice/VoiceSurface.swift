@@ -59,7 +59,7 @@ public struct VoiceSurface: View {
                 // Horizontal sidebars give this entry a tall, narrow slot. Keep
                 // the original footer and let the whole upper surface reopen it.
                 VStack(spacing: 8) {
-                    compactMiddle
+                    compactMiddle(previewSize: size)
                     HStack(spacing: 8) {
                         copyControl
                         Spacer(minLength: 0)
@@ -71,7 +71,7 @@ public struct VoiceSurface: View {
             } else {
                 HStack(spacing: 8) {
                     copyControl
-                    compactMiddle
+                    compactMiddle()
                     captureControl
                 }
             }
@@ -81,15 +81,11 @@ public struct VoiceSurface: View {
         .frame(maxHeight: .infinity)
     }
 
-    @ViewBuilder private var compactMiddle: some View {
+    @ViewBuilder private func compactMiddle(previewSize: CGSize? = nil) -> some View {
         if let onExpand {
             Button(action: onExpand) {
-                Group {
-                    if module.microphoneDenied {
-                        Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
-                            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                    } else { Color.clear }
-                }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                compactEntryLabel(previewSize: previewSize)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("展开语音板")
@@ -104,6 +100,26 @@ public struct VoiceSurface: View {
         } else {
             Spacer(minLength: 0)
         }
+    }
+
+    @ViewBuilder private func compactEntryLabel(previewSize: CGSize?) -> some View {
+        if let size = previewSize, !module.transcript.isEmpty {
+            // The horizontal entry retains a small amount of the actual reading
+            // surface. It does not fabricate a label when the transcript is empty.
+            let inset = settings.points(.textPadding, in: size.width)
+            Text(module.transcript)
+                .font(Font(transcriptFont(settings.readableFontSize(.textSize, in: size.height))))
+                .lineSpacing(settings.points(.lineGap, in: size.height))
+                .lineLimit(6)
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .padding(.leading, max(0, inset - VoiceControlMetrics.leading))
+                .padding(.trailing, max(0, inset - VoiceControlMetrics.trailing))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if module.microphoneDenied {
+            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+        } else { Color.clear }
     }
 
     private var microphonePermissionButton: some View {

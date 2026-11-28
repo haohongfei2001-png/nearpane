@@ -1,7 +1,7 @@
 name: Quick Notes native acceptance
 on:
   push:
-    branches: [feature/quick-notes, feature/sidebar-visual-v2]
+    branches: [feature/quick-notes]
     paths-ignore: ['**/*.md', 'docs/verification/**', 'website/**']
   pull_request:
     branches: [main]
