@@ -28,6 +28,9 @@ import Testing
     @Test func physicalDisplaysUseTheirOwnMembersCoordinatesAndSettings() throws {
         var config = HostConfiguration()
         config.preferredDisplayID = main.id
+        // This fixture exercises the pre-V2 saved 200pt reservation, not a new
+        // panel narrower than the current minimum plus its edge inset.
+        config.displays[main.id, default: .init()].visualStyleRevision = 0
         config.displays[main.id, default: .init()].measures[.reservedWidth] = Measure(200)
         config.displays[main.id, default: .init()].edge = .left
         config.displays[side.id, default: .init()].placement = .floating

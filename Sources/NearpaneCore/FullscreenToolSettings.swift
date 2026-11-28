@@ -49,7 +49,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                 expanded: expandedSample, settings: settings, content: .toolsOnly,
                 voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
                 referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
-                trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: order)
+                trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: order,
+                edge: .right, spaceCount: 0)
         }
         let initial = compose(maximum - Self.headerHeight)
         guard initial.voice.height > 0 || initial.screenshots.height > 0 ||

@@ -9,7 +9,7 @@ struct QuickNotesLayoutTests {
         #expect(layout.additionalTools[BuiltinCatalog.memo]?.height == 44)
         #expect(layout.additionalTools[BuiltinCatalog.tasks] == nil)
         #expect(layout.contentHeight < 80)
-        #expect(DisplaySettings().sizeForm(width: 240, height: 150, content: .toolsOnly,
+        #expect(DisplaySettings().applyingWorkbenchVisualPolicy().sizeForm(width: 240, height: 150, content: .toolsOnly,
             voice: false, tray: false, notesHeight: 44, toolOrder: [BuiltinCatalog.memo]) == .full)
     }
 
@@ -21,8 +21,9 @@ struct QuickNotesLayoutTests {
                 let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0, expanded: false,
                     lyricsHeight: 192, notesHeight: 10000, toolOrder: order)
                 let note = try #require(layout.frame(for: BuiltinCatalog.memo))
-                #expect(note.height >= 72 && note.height <= 280)
-                #expect(layout.windowArea.height >= 95.99)
+                #expect(note.height >= 44 && note.height <= 280)
+                if note.height < 72 { #expect(layout.collapsedTools.contains(BuiltinCatalog.memo)) }
+                #expect(layout.windowArea.height >= min(layout.spaceCardSize.height, height))
                 let frames = order.compactMap { layout.frame(for: $0) }
                 for (left, right) in zip(frames, frames.dropFirst()) {
                     #expect(left.y + left.height <= right.y)

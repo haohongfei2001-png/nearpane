@@ -3,8 +3,8 @@ import AppKit
 
 /// R4 specifies opaque sRGB text and symbol colors independently of the wallpaper and material.
 public enum SidebarTextColor {
-    public static let primary = adaptive(light: 0x25272A, dark: 0xF1F2F4)
-    public static let secondary = adaptive(light: 0x55595F, dark: 0xCCD0D4)
+    public static let primary = adaptive(light: 0x242424, dark: 0xF4F4F4)
+    public static let secondary = adaptive(light: 0x626262, dark: 0xBDBDBD)
 
     private static func adaptive(light: Int, dark: Int) -> NSColor {
         NSColor(name: nil) { appearance in

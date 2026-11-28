@@ -5,7 +5,9 @@ import SaytileVoiceUI
 /// Every bar height comes from the current measured voice level.
 struct VoiceCaptureGlyph: View {
     let presentation: PanelCapturePresentation
-    var width: Double = 28
+    // The mature Saytile panel renders its 28 × 24 design glyph at 0.68.
+    // Its hit target remains 54 × 26; a small glyph is not a small button.
+    var width: Double = 28 * Double(VoiceControlMetrics.glyphScale)
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {

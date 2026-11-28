@@ -234,6 +234,45 @@ enum UnifiedWorkbenchAcceptance {
                     try check("all-modules-layout", panel.isVisible && singleMainWindow(),
                               detail: "The actual full sidebar lays out all registered modules, clock and Spaces. Synthetic content; no real window dispatch.")
                 }
+                // Exercise the real borderless controller on every edge. Model
+                // geometry alone cannot verify AppKit placement or native clipping.
+                let previousDisplaySettings = host.configuration.displays[screen.id] ?? DisplaySettings()
+                await enableOnly([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                                  BuiltinCatalog.memo, BuiltinCatalog.clock])
+                for moduleID in [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
+                                 BuiltinCatalog.memo, BuiltinCatalog.clock] {
+                    _ = host.moveModule(moduleID, before: nil)
+                }
+                for side in [SurfaceEdge.left, .right, .top, .bottom] {
+                    var displaySettings = DisplaySettings()
+                    displaySettings.edge = side
+                    host.setDisplaySettings(displaySettings, id: screen.id)
+                    edge.place(on: screen, primary: screen.id, content: .toolsOnly)
+                    edge.presentIfNeeded()
+                    try await Task.sleep(for: .milliseconds(180))
+                    guard let panel = edge.window else { throw Failure("The four-edge sidebar panel was unavailable.") }
+                    panel.appearance = NSAppearance(named: .aqua)
+                    let frame = panel.frame
+                    let visible = screen.visibleFrame
+                    let clearance: Double
+                    switch side {
+                    case .left: clearance = frame.minX - visible.x
+                    case .right: clearance = visible.x + visible.width - frame.maxX
+                    case .top: clearance = visible.y + visible.height - frame.maxY
+                    case .bottom: clearance = frame.minY - visible.y
+                    }
+                    let thickness = side.isHorizontal ? frame.height : frame.width
+                    let expectedThickness = side.isHorizontal ? 192.0 : 240.0
+                    try check("sidebar-native-edge-" + side.rawValue,
+                              panel.isVisible && abs(clearance - 16) <= 1 && abs(thickness - expectedThickness) <= 1,
+                              detail: "Actual NSPanel frame \(frame); default edge clearance 16 pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                    pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
+                    if side == .bottom {
+                        panel.appearance = NSAppearance(named: .darkAqua)
+                        pictures.append(try await capture(panel, name: "sidebar-native-bottom-dark", to: output))
+                    }
+                }
+                host.setDisplaySettings(previousDisplaySettings, id: screen.id)
                 await enableOnly([BuiltinCatalog.screenshots, BuiltinCatalog.lyrics])
                 for state in ["playing", "paused", "noLyrics"] {
                     try check("lyrics-fixture-" + state, modules.installLyricsVerificationState(state),

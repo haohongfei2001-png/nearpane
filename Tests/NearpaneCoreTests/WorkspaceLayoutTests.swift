@@ -144,10 +144,15 @@ struct WorkspaceLayoutTests {
             #expect(try work() == baseline)
             #expect(try planner.update(area: work(), layout: layout) == nil)
         }
-        #expect(baseline.frame(nativeFullscreen: false).width == 600)
+        #expect(baseline.frame(nativeFullscreen: false).width == 800 - 240 - 16)
         #expect(baseline.frame(nativeFullscreen: true).width == 800)
+        // An independent reservation needs an explicit panel thickness; an
+        // unpaired legacy reservation remains the width migration fallback.
+        settings.measures[.panelWidth] = Measure(240)
         settings.measures[.reservedWidth] = Measure(150)
-        #expect(try work().ordinary.x == -650)
+        #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
+        settings.measures[.reservedWidth] = Measure(300)
+        #expect(try work().ordinary.x == -500)
     }
 
     @Test func endingAnOnDemandRequestRetainsThePersistentDisplayPolicyAndReservation() throws {

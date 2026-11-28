@@ -15,7 +15,7 @@ struct PanelGlassEditor: View {
                 Spacer()
                 Picker("透明度方式", selection: Binding(get: { saved.overallTransparency != nil }, set: { custom in
                     var next = PanelGlassSettings()
-                    next.overallTransparency = custom ? (scheme == .dark ? 22 : 32) : nil
+                    next.overallTransparency = custom ? 24 : nil
                     apply(next)
                 })) {
                     Text("随系统外观").tag(false)

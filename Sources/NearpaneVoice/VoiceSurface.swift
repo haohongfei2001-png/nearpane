@@ -7,6 +7,12 @@ import NearpaneCore
 // Use the public property wrapper on CLT installations without SwiftUIMacros.
 private typealias ViewState<T> = State<T>
 
+/// Presentation changes never create or stop a voice session. The host may
+/// stow the same domain in a narrow row and open its original transcript nearby.
+public enum VoiceSurfacePresentation: Equatable, Sendable {
+    case automatic, expanded, compact
+}
+
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var editing: UUID?
@@ -14,185 +20,263 @@ public struct VoiceSurface: View {
     @ViewState private var copied = false
     @ViewState private var settling = false
     @ViewState private var releaseEditorFocus: (() -> Void)?
+    @FocusState private var copyFocused: Bool
+    @FocusState private var captureFocused: Bool
     private let pasteboard: NSPasteboard
     private let settings: DisplaySettings
-    public init(_ module: VoiceModule, pasteboard: NSPasteboard = .general) { self.init(module,pasteboard:pasteboard,settings:.init()) }
-    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings) {
+    private let presentation: VoiceSurfacePresentation
+    private let onExpand: (() -> Void)?
+
+    public init(_ module: VoiceModule, pasteboard: NSPasteboard = .general) {
+        self.init(module, pasteboard: pasteboard, settings: .init())
+    }
+
+    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings,
+                presentation: VoiceSurfacePresentation = .automatic, onExpand: (() -> Void)? = nil) {
         self.settings = settings
         self.module = module
         self.pasteboard = pasteboard
+        self.presentation = presentation
+        self.onExpand = onExpand
     }
 
     public var body: some View {
-        if module.panelIsCompact && editing == nil {
-            compact
-        } else {
-            GeometryReader { content(size: $0.size) }
+        GeometryReader { geometry in
+            if presentation == .compact || (presentation == .automatic && editing == nil && module.panelIsCompact) {
+                compact(size: geometry.size)
+            } else {
+                content(size: geometry.size)
+            }
         }
     }
 
-    private var compact: some View {
-        HStack(spacing: 6) {
-            if module.microphoneDenied {
-                Text("麦克风不可用").font(.system(size: 12))
-                Spacer()
-                Button {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-                        NSWorkspace.shared.open(url)
+    /// Keep the two familiar targets in their original left/right positions.
+    /// The unmarked middle is an accessible expand action, not a third icon or
+    /// a second capture button. Mouse input there cannot pause the recording.
+    private func compact(size: CGSize) -> some View {
+        Group {
+            if size.height > size.width {
+                // Horizontal sidebars give this entry a tall, narrow slot. Keep
+                // the original footer and let the whole upper surface reopen it.
+                VStack(spacing: 8) {
+                    compactMiddle(previewSize: size)
+                    HStack(spacing: 8) {
+                        copyControl
+                        Spacer(minLength: 0)
+                        captureControl
                     }
-                } label: { Image(systemName: "gearshape").frame(width: 48, height: 27) }
-                    .accessibilityLabel("打开麦克风权限设置")
+                }
+                .padding(.top, VoiceControlMetrics.top)
+                .padding(.bottom, VoiceControlMetrics.bottom)
             } else {
-                if let issue = module.issue { Text(issue).font(.caption).lineLimit(1).help(issue) }
-                Spacer(minLength: 0)
-                Button { Task { await module.toggle() } } label: {
-                    Image(systemName: "play.fill").font(.system(size: 13)).frame(width: 48, height: 27)
-                }.disabled(module.busy || !module.active).accessibilityLabel("开始或恢复收音")
-                    .accessibilityIdentifier("voice-capture-toggle")
-                    .accessibilityValue("暂停")
+                HStack(spacing: 8) {
+                    copyControl
+                    compactMiddle()
+                    captureControl
+                }
             }
         }
-        .buttonStyle(VoiceGlassControlStyle(copy: false, height: 27))
-        .padding(.horizontal, 12).frame(maxHeight: .infinity)
-        .contextMenu {
-            Button("复制当前文字") { copied = copy(module.transcript, to: pasteboard) }.disabled(module.transcript.isEmpty)
+        .padding(.leading, VoiceControlMetrics.leading)
+        .padding(.trailing, VoiceControlMetrics.trailing)
+        .frame(maxHeight: .infinity)
+    }
+
+    @ViewBuilder private func compactMiddle(previewSize: CGSize? = nil) -> some View {
+        if let onExpand {
+            Button(action: onExpand) {
+                compactEntryLabel(previewSize: previewSize)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("展开语音板")
+            .accessibilityIdentifier("voice-expand")
+            .help(module.issue ?? module.insertionNotice ?? "展开语音板")
+        } else if module.microphoneDenied {
+            microphonePermissionButton.frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else if let issue = module.issue ?? module.insertionNotice {
+            Text(issue).font(.caption2).lineLimit(1).help(issue)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            Spacer(minLength: 0)
         }
+    }
+
+    @ViewBuilder private func compactEntryLabel(previewSize: CGSize?) -> some View {
+        if let size = previewSize, !module.transcript.isEmpty {
+            // The horizontal entry retains a small amount of the actual reading
+            // surface. It does not fabricate a label when the transcript is empty.
+            let inset = settings.points(.textPadding, in: size.width)
+            Text(module.transcript)
+                .font(Font(transcriptFont(settings.readableFontSize(.textSize, in: size.height))))
+                .lineSpacing(settings.points(.lineGap, in: size.height))
+                .lineLimit(6)
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                .padding(.leading, max(0, inset - VoiceControlMetrics.leading))
+                .padding(.trailing, max(0, inset - VoiceControlMetrics.trailing))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else if module.microphoneDenied {
+            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+        } else { Color.clear }
+    }
+
+    private var microphonePermissionButton: some View {
+        Button {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                NSWorkspace.shared.open(url)
+            }
+        } label: {
+            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("打开麦克风权限设置")
+        .help("打开麦克风权限设置")
     }
 
     static func captureButtonSize(in size: CGSize, settings: DisplaySettings) -> CGSize {
-        let height = settings.measures[.voiceButtonHeight]?.points(in: size.height) ?? 27
-        let width = settings.measures[.voiceButtonWidth]?.points(in: size.width) ?? 48
-        return CGSize(width: width, height: height)
+        // Old per-element point/percentage overrides are retired. Reflow the
+        // transcript or stow its panel; never stretch or shrink a capture target.
+        VoiceControlMetrics.captureSize
     }
 
     private func content(size: CGSize) -> some View {
-        let fontSize = settings.readableFontSize(.textSize, in: size.height) ?? 14
+        // Nil deliberately preserves Saytile's PingFang face at the default.
+        let fontSize = settings.readableFontSize(.textSize, in: size.height)
         let lineSpacing = settings.points(.lineGap, in: size.height)
-        let captureButton = Self.captureButtonSize(in: size, settings: settings)
-        let buttonWidth = captureButton.width
-        let buttonHeight = captureButton.height
-        let copySide = max(buttonHeight, settings.points(.copySize, in: size.height))
-        // Keep the wider Saytile copy bezel only while the two hit targets fit.
-        let footerRoom = size.width - 2 * settings.points(.textPadding, in: size.width)
-            - settings.points(.buttonGap, in: size.width) - buttonWidth
-        let copyWidth = max(copySide, min(30, footerRoom))
         return VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
-            if let id = editing {
-                TranscriptEditor(text: Binding(get: { draft }, set: { draft = $0; module.stageDraft(id, text: $0) }),
-                                 fontSize: fontSize, lineSpacing: lineSpacing)
-                    .disabled(settling)
-                    .onDisappear {
-                        releaseEditorFocus?()
-                        releaseEditorFocus = nil
-                    }
-                HStack {
-                    Button("取消") {
-                        settling = true
-                        Task { if await module.discardDraft(id) { editing = nil }; settling = false }
-                    }
-                    Button("保存") {
-                        settling = true
-                        Task { if await module.saveEdit(id, text: draft) { editing = nil }; settling = false }
-                    }
-                }.controlSize(.small).disabled(settling)
-            } else {
-                ScrollView {
-                    VStack(alignment:.leading,spacing:settings.points(.lineGap,in:size.height)) {
-                        if module.rows.allSatisfy({ $0.text.isEmpty && $0.recognitionState != .failed }),
-                           module.capture == .paused, module.issue == nil {
-                            Text("点播放按钮开始收音")
-                                .font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: DisplaySettings.voiceFooterGap) {
+                if let id = editing {
+                    TranscriptEditor(text: Binding(get: { draft }, set: { draft = $0; module.stageDraft(id, text: $0) }),
+                                     fontSize: fontSize, lineSpacing: lineSpacing)
+                        .disabled(settling)
+                        .onDisappear {
+                            releaseEditorFocus?()
+                            releaseEditorFocus = nil
                         }
-                        if module.hasEarlier {
-                            Button("较早文字") { Task { await module.loadEarlier() } }.font(.caption2)
+                    HStack {
+                        Button("取消") {
+                            settling = true
+                            Task { if await module.discardDraft(id) { editing = nil }; settling = false }
                         }
-                        ForEach(module.rows) { row in
-                            if !row.text.isEmpty {
-                                TranscriptLine(text: row.text, fontSize:fontSize, lineSpacing:lineSpacing) { panel in
-                                    Task { [weak panel] in
-                                        guard let text = await module.editText(row.id) else { return }
-                                        releaseEditorFocus = { [weak panel] in
-                                            guard let panel, panel.isKeyWindow, panel.styleMask.contains(.nonactivatingPanel) else { return }
-                                            panel.makeFirstResponder(nil)
-                                            NSApp.deactivate()
+                        Button("保存") {
+                            settling = true
+                            Task { if await module.saveEdit(id, text: draft) { editing = nil }; settling = false }
+                        }
+                    }.controlSize(.small).disabled(settling)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: lineSpacing) {
+                            if module.rows.allSatisfy({ $0.text.isEmpty && $0.recognitionState != .failed }),
+                               module.capture == .paused, module.issue == nil {
+                                Text("点播放按钮开始收音")
+                                    .font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            if module.hasEarlier {
+                                Button("较早文字") { Task { await module.loadEarlier() } }.font(.caption2)
+                            }
+                            ForEach(module.rows) { row in
+                                if !row.text.isEmpty {
+                                    TranscriptLine(text: row.text, fontSize: fontSize, lineSpacing: lineSpacing) { panel in
+                                        Task { [weak panel] in
+                                            guard let text = await module.editText(row.id) else { return }
+                                            releaseEditorFocus = { [weak panel] in
+                                                guard let panel, panel.isKeyWindow, panel.styleMask.contains(.nonactivatingPanel) else { return }
+                                                panel.makeFirstResponder(nil)
+                                                NSApp.deactivate()
+                                            }
+                                            draft = text
+                                            editing = row.id
                                         }
-                                        draft = text
-                                        editing = row.id
                                     }
                                 }
+                                if row.recognitionState == .failed {
+                                    Button("重试识别") { Task { await module.retry(row.id) } }
+                                        .font(.caption).help(row.lastError ?? "保留原音和文字")
+                                }
                             }
-                            if row.recognitionState == .failed {
-                                Button("重试识别") { Task { await module.retry(row.id) } }
-                                    .font(.caption).help(row.lastError ?? "保留原音和文字")
-                            }
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.frame(maxWidth: .infinity, maxHeight: min(size.height,settings.points(.textHeight,in:size.height)), alignment: .topLeading)
-            }
-            if let issue = module.issue ?? module.insertionNotice {
-                Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary)).lineLimit(2).help(issue)
-            }
-            HStack(spacing:settings.points(.buttonGap,in:size.width)) {
-                Button {
-                    copied = copy(module.transcript, to: pasteboard)
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: settings.points(.copySize, in: size.height), weight: .medium))
-                        .frame(minWidth:copyWidth,minHeight:buttonHeight)
-                        .contentShape(Capsule())
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                .buttonStyle(VoiceGlassControlStyle(copy: true, height: buttonHeight))
-                .disabled(module.transcript.isEmpty).accessibilityLabel("复制当前文字").help("复制当前文字")
-                .onChange(of: module.transcript) { copied = false }
-                .contextMenu {
-                    if module.offersManualInput {
-                        Button("插入当前文字") { module.insertDisplayedText() }
-                            .disabled(module.inserting || editing != nil || module.transcript.isEmpty)
-                    }
+                if module.microphoneDenied {
+                    // Keep the original permission action in the opened panel;
+                    // the stowed entry must remain a way back to saved text.
+                    microphonePermissionButton
+                } else if let issue = module.issue ?? module.insertionNotice {
+                    Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                        .lineLimit(2).help(issue)
                 }
+            }
+            .padding(.horizontal, settings.points(.textPadding, in: size.width))
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+
+            HStack(spacing: 8) {
+                copyControl
                 Spacer(minLength: 0)
-                Button { Task { await module.toggle() } } label: {
-                    VoiceCaptureGlyph(presentation: module.control, width:settings.points(.waveformSize,in:size.width)).frame(minWidth:buttonWidth,minHeight:buttonHeight).contentShape(Capsule())
+                captureControl
+            }
+            .padding(.leading, VoiceControlMetrics.leading)
+            .padding(.trailing, VoiceControlMetrics.trailing)
+        }
+        .padding(.top, VoiceControlMetrics.top)
+        .padding(.bottom, VoiceControlMetrics.bottom)
+    }
+
+    private var copyControl: some View {
+        Button {
+            copied = copy(module.transcript, to: pasteboard)
+        } label: {
+            Group {
+                if copied {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: VoiceControlMetrics.copyMarkSize, weight: .medium))
+                } else {
+                    VoiceCopyMark()
+                        .stroke(style: StrokeStyle(lineWidth: VoiceControlMetrics.copyStroke, lineCap: .round, lineJoin: .round))
                 }
-                .buttonStyle(VoiceGlassControlStyle(copy: false, height: buttonHeight))
-                .disabled(module.busy || !module.active)
-                .help(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
-                .accessibilityIdentifier("voice-capture-toggle")
-                .accessibilityLabel(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
-                .accessibilityValue(module.control.state == .standby ? "待命" : module.control.state == .recognizing ? "正在识别" : "暂停")
+            }
+            .frame(width: VoiceControlMetrics.copyMarkSize, height: VoiceControlMetrics.copyMarkSize)
+            .frame(width: VoiceControlMetrics.copySize.width, height: VoiceControlMetrics.copySize.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(VoiceGlassControlStyle(copy: true))
+        .focused($copyFocused)
+        .disabled(module.transcript.isEmpty)
+        .accessibilityIdentifier("voice-copy")
+        .accessibilityLabel("复制当前文字").help("复制当前文字")
+        .onChange(of: module.transcript) { copied = false }
+        .contextMenu {
+            if module.offersManualInput {
+                Button("插入当前文字") { module.insertDisplayedText() }
+                    .disabled(module.inserting || editing != nil || module.transcript.isEmpty)
             }
         }
-        .padding(settings.points(.textPadding,in:size.width))
+    }
+
+    private var captureControl: some View {
+        let size = Self.captureButtonSize(in: .zero, settings: settings)
+        return Button { Task { await module.toggle() } } label: {
+            VoiceCaptureGlyph(presentation: module.control)
+                .frame(width: size.width, height: size.height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(VoiceGlassControlStyle(copy: false))
+        .focused($captureFocused)
+        .disabled(module.busy || !module.active)
+        .help(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
+        .accessibilityIdentifier("voice-capture-toggle")
+        .accessibilityLabel(module.capture.isRunning ? "暂停收音" : "开始或恢复收音")
+        .accessibilityValue(module.control.state == .standby ? "待命" : module.control.state == .recognizing ? "正在识别" : "暂停")
     }
 
     func copy(_ text: String, to pasteboard: NSPasteboard) -> Bool {
         guard !text.isEmpty else { return false }
         pasteboard.clearContents()
         return pasteboard.setString(text, forType: .string)
-    }
-}
-
-/// Quiet glass controls share the existing panel material; the chrome adds no
-/// layout padding, so saved glyph and control dimensions retain their meaning.
-private struct VoiceGlassControlStyle: ButtonStyle {
-    let copy: Bool
-    let height: CGFloat
-    @Environment(\.isEnabled) private var enabled
-    @Environment(\.colorScheme) private var scheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var opaque
-
-    func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: copy ? 9 : height / 2, style: .continuous)
-        configuration.label
-            .foregroundStyle(Color(nsColor: enabled ? SidebarTextColor.primary : SidebarTextColor.secondary))
-            .background {
-                shape.fill(opaque ? Color(nsColor: .controlBackgroundColor) :
-                    Color.white.opacity(configuration.isPressed ? 0.58 : scheme == .dark ? 0.1 : 0.42))
-                    .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.65 : 0.09),
-                                                 lineWidth: contrast == .increased ? 1 : 0.5) }
-            }
     }
 }
 

@@ -24,9 +24,10 @@ struct LyricsLayoutTests {
             #expect(layout.additionalTools[BuiltinCatalog.lyrics] == nil)
         }
         let narrow = LayoutComposer.compose(width: 100, height: 900, pinnedCount: 0, expanded: false, lyricsHeight: 192, toolOrder: order)
-        #expect(narrow.additionalTools[BuiltinCatalog.lyrics] == nil)
+        #expect(narrow.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
         let short = LayoutComposer.compose(width: 240, height: 100, pinnedCount: 0, expanded: false, lyricsHeight: 192, toolOrder: order)
-        #expect(short.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+        #expect(short.additionalTools[BuiltinCatalog.lyrics]?.height == 44)
+        #expect(short.collapsedTools.contains(BuiltinCatalog.lyrics))
         #expect(short.contentHeight > 100)
     }
     @Test func lyricsCanAppearWithScreenshotOnlyOrAlone() {
