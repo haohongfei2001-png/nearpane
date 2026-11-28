@@ -133,6 +133,9 @@ struct SidebarVisualV2RenderTests {
                     #expect(screenLine.minY >= right.maxY + 1)
                     #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
                 }
+                // Capture the normal copy outline before the action deliberately
+                // changes it into its successful-copy checkmark feedback.
+                _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
                 #expect(copy.accessibilityPerformPress())
                 for _ in 0..<10 where board.string(forType: .string) != text {
                     try await Task.sleep(for: .milliseconds(10))
@@ -149,7 +152,6 @@ struct SidebarVisualV2RenderTests {
                     }
                     #expect(expansions == before + 1 && module.capture == .speaking)
                 }
-                _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
                 #expect(device?.pauseCount == 0)
             }
         }

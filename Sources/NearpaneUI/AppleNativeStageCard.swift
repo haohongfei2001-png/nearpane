@@ -70,7 +70,8 @@ struct AppleNativeStageCard: View {
                     spacePreview: SpacePreviewPresentation(displayFrame: screen.frame, windowFrame: measured[key]?.frame,
                         size: size, settings: glass, selected: group.current))
             } else {
-                SpacePreviewCard(size: size, settings: glass, selected: group.current) {
+                SpacePreviewCard(size: size, settings: glass, selected: group.current,
+                                 selectBackground: interactive ? { choose(nil) } : nil) {
                     if measured.count == group.members.count {
                         layout(measured)
                     } else {

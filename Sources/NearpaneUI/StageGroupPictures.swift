@@ -193,6 +193,48 @@ struct ObservedPictureGroups {
     let visible: Set<UUID>, lifetimes: [DesktopWindowKey:UUID]
 }
 
+/// A concrete button label keeps per-member rendering independent of the map's
+/// conditional view builder and its optional historical-selection closure.
+private struct StageGroupHistoryMemberTile: View {
+    let image: CGImage?
+    let rect: CGRect
+    let action: (() -> Void)?
+    let label: String
+    let identifier: String
+
+    private struct Pixels: View {
+        let image: CGImage?
+        let size: CGSize
+
+        var body: some View {
+            SpaceWindowPixels(image: image)
+                .frame(width: size.width, height: size.height)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var pixels: Pixels { Pixels(image: image, size: rect.size) }
+
+    private func button(action: @escaping () -> Void) -> some View {
+        let control: Button<Pixels> = Button(action: action, label: { pixels })
+        return control
+            .buttonStyle(PlainButtonStyle())
+            .accessibilityLabel(Text(label))
+            .accessibilityIdentifier(identifier)
+    }
+
+    var body: some View {
+        Group {
+            if let action {
+                button(action: action)
+            } else {
+                pixels.accessibilityHidden(true)
+            }
+        }
+        .offset(x: rect.minX, y: rect.minY)
+    }
+}
+
 /// Front members draw last. A missing picture keeps its own opaque outline over windows behind it.
 struct StageGroupHistoryPicture: View {
     let departure: StageGroupDeparture
@@ -214,21 +256,19 @@ struct StageGroupHistoryPicture: View {
                       width: size.width * r.width, height: size.height * r.height)
     }
 
-    @ViewBuilder private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> some View {
-        let rect = memberRect(member, in: size)
-        let tile = SpaceWindowPixels(image: images[member.id])
-            .frame(width: rect.width, height: rect.height)
-            .contentShape(Rectangle())
-        Group {
-            if let select, images[member.id] != nil {
-                Button { select(departure.stamp(for: member)) } label: { tile }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("恢复组合并聚焦第 " + String(index + 1) + " 扇窗口")
-                    .accessibilityIdentifier("held-window:" + member.id.uuidString)
-            } else {
-                tile.accessibilityHidden(true)
-            }
-        }.offset(x: rect.minX, y: rect.minY)
+    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile {
+        let rect: CGRect = memberRect(member, in: size)
+        let image: CGImage? = images[member.id]
+        let action: (() -> Void)?
+        if let select, image != nil {
+            let stamp: StageGroupDeparture.Stamp = departure.stamp(for: member)
+            action = { select(stamp) }
+        } else {
+            action = nil
+        }
+        let label: String = "恢复组合并聚焦第 \(index + 1) 扇窗口"
+        let identifier: String = "held-window:" + member.id.uuidString
+        return StageGroupHistoryMemberTile(image: image, rect: rect, action: action, label: label, identifier: identifier)
     }
 
     private func mapContent(size: CGSize) -> some View {

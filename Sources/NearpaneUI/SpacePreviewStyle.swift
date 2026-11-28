@@ -53,15 +53,18 @@ struct SpacePreviewCard<Content: View>: View {
     let size: CGSize
     var settings = PanelGlassSettings()
     var selected = false
+    var selectBackground: (() -> Void)?
     let content: Content
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(size: CGSize, settings: PanelGlassSettings = .init(), selected: Bool = false,
+         selectBackground: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.size = size
         self.settings = settings
         self.selected = selected
+        self.selectBackground = selectBackground
         self.content = content()
     }
 
@@ -72,6 +75,18 @@ struct SpacePreviewCard<Content: View>: View {
             .padding(8)
             .frame(width: size.width, height: size.height)
             .background { SurfaceGlass(radius: 12, settings: settings, role: .space) }
+            .background {
+                if let selectBackground {
+                    // This target sits behind the content. Member controls and the
+                    // historical hit map keep their existing first-click, drag and
+                    // missing-image behavior; only otherwise empty glass selects the group.
+                    DesktopMapWindowSelection<Bool>(target: { point in
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .path(in: CGRect(origin: .zero, size: size)).contains(point) ? true : nil
+                    }, select: { _ in selectBackground() })
+                    .accessibilityHidden(true)
+                }
+            }
             .overlay {
                 if selected {
                     RoundedRectangle(cornerRadius: 12, style: .continuous)

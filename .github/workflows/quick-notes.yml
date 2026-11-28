@@ -62,7 +62,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: Nearpane-quick-notes-source-diagnostics
-          path: build/quick-notes-evidence
+          path: |
+            build/quick-notes-evidence
+            build/sidebar-visual-v2-evidence
           if-no-files-found: warn
       - name: Compile and verify complete packaged Host
         if: ${{ !cancelled() }}

@@ -23,6 +23,7 @@ struct PanelSizingTests {
 
     @Test func supportedThicknessClampsWithoutResurrectingPerElementOverrides() throws {
         var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
         legacy.measures = [.panelWidth: .init(20.125), .panelHeight: .init(78.125, .percent),
                            .sideInset: .init(16000), .topInset: .init(16000), .bottomInset: .init(16000)]
         var settings = legacy.applyingWorkbenchVisualPolicy()
@@ -69,6 +70,8 @@ struct PanelSizingTests {
     @Test func independentDisplaysAndRetiredPreferencesSurviveMigrationAndRestart() throws {
         var configuration = HostConfiguration()
         var primary = DisplaySettings(), other = DisplaySettings()
+        primary.visualStyleRevision = 0
+        other.visualStyleRevision = 0
         primary.measures = [.panelWidth: .init(17000), .panelHeight: .init(30.125, .percent), .voiceHeight: .init(178)]
         other.measures = [.panelWidth: .init(36.5), .panelHeight: .init(82, .percent), .cellWidth: .init(41)]
         other.edge = .bottom
@@ -93,6 +96,7 @@ struct PanelSizingTests {
 
     @Test func legacyControlOverridesDoNotShrinkTargetsOrChangeTheSidebarsForm() {
         var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
         legacy.measures = [.voiceButtonWidth: .init(125), .voiceButtonHeight: .init(40),
                            .copySize: .init(48), .waveformSize: .init(155), .voiceHeight: .init(63)]
         let settings = legacy.applyingWorkbenchVisualPolicy()
@@ -106,6 +110,7 @@ struct PanelSizingTests {
 
     @Test func fontChoicesBecomeFiniteReadablePointSizesAndPreserveTheirMigrationSource() {
         var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
         legacy.measures = [.textSize: .init(5, .percent), .labelSize: .init(0.01, .percent), .voiceHeight: .init(24, .percent)]
         let settings = legacy.applyingWorkbenchVisualPolicy()
         #expect(settings.measures[.textSize] == .init(12))
