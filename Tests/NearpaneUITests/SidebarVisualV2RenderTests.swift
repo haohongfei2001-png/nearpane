@@ -330,6 +330,7 @@ struct SidebarVisualV2RenderTests {
                             .accessibilityIdentifier("v2-space-\(index)")
                         }
                     }
+                    .overlayScrollbars()
                 }.scrollIndicators(.visible)
                 let (panel, hosting) = try await mounted(scene, size: viewport, publishAccessibility: true)
                 defer { panel.close() }
@@ -338,6 +339,21 @@ struct SidebarVisualV2RenderTests {
                 let first = try #require(nodes.first { $0.accessibilityIdentifier() == "v2-space-0" })
                 let frame = first.accessibilityFrame()
                 #expect(abs(frame.width - cardSize.width) <= 1 && abs(frame.height - cardSize.height) <= 1)
+                let scroll = try #require(nativeViews(in: hosting).compactMap { $0 as? NSScrollView }.first)
+                #expect(scroll.scrollerStyle == .overlay && scroll.autohidesScrollers)
+                let clip = scroll.contentView
+                let visibleFrame = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
+                // A legacy scrollbar can preserve the card's AX size while
+                // clipping its cross-axis edges. Compare with the actual native
+                // viewport, leaving along-axis clipping available for scrolling.
+                for card in nodes where card.accessibilityIdentifier()?.hasPrefix("v2-space-") == true {
+                    let bounds = card.accessibilityFrame()
+                    if edge.isHorizontal {
+                        #expect(bounds.minY >= visibleFrame.minY - 1 && bounds.maxY <= visibleFrame.maxY + 1)
+                    } else {
+                        #expect(bounds.minX >= visibleFrame.minX - 1 && bounds.maxX <= visibleFrame.maxX + 1)
+                    }
+                }
             }
         }
     }

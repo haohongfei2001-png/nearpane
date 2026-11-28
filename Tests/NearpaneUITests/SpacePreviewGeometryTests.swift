@@ -64,6 +64,7 @@ import Testing
         #expect(SpacePreviewGeometry.frame(of: window(false), on: screen) == nil)
         #expect(SpacePreviewGeometry.frame(of: window(nil), on: screen) == nil)
         #expect(AppleNativeStageCard.fullFrame(window(true), currentStage: true, on: screen) == global)
+        #expect(AppleNativeStageCard.fullFrame(window(true), currentStage: false, on: screen) == nil)
         #expect(AppleNativeStageCard.fullFrame(window(false), currentStage: true, on: screen) == nil)
     }
 }

@@ -55,7 +55,7 @@ public struct EdgeSurfaceView: View {
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
                 trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
                 notesHeight: notesHeight, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
-                edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 1,
+                edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
                 displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
@@ -74,6 +74,7 @@ public struct EdgeSurfaceView: View {
                                 value: Double(horizontal ? rect.minX : rect.minY))
                         }
                     }
+                    .overlayScrollbars()
             }
             .scrollIndicators(overflows ? .automatic : .hidden)
             .coordinateSpace(name: "nearpane-module-scroll")

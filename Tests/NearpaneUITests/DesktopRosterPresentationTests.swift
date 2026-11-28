@@ -196,10 +196,19 @@ import NearpaneCore
                     return [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map { Int(($0 * 255).rounded()) }
                 }
                 let bandTone = try tone(Int(firstImage.midY * scale))
+                try #require(bandTone[3] == 255)
+                let lightBacking = bandTone[0] > 127
                 var runs: [Range<Int>] = [], start: Int?
                 let end = min(pixels.pixelsHigh, Int(viewportBottom * scale))
                 for y in Int(layout.windowArea.y * scale)..<end {
-                    let matches = try tone(y) == bandTone
+                    // Count the window's neutral outline as part of its bounds.
+                    // Exact fill-color runs omit both 0.5pt borders and their
+                    // antialiasing, whose coverage changes at fractional origins.
+                    let pixel = try tone(y)
+                    let matches = pixel[3] == 255 && (0..<3).allSatisfy { component in
+                        lightBacking ? pixel[component] <= bandTone[component]
+                            : pixel[component] >= bandTone[component]
+                    }
                     if matches && start == nil { start = y }
                     if !matches, let first = start {
                         if heights.contains(where: { abs(CGFloat(y - first) / scale - $0) <= 2 }) { runs.append(first..<y) }

@@ -239,7 +239,7 @@ public final class EdgeWindowController: NSWindowController {
                                            notesHeight: modules?.notebook.sidebarHeight(width: notesWidth) ?? 44,
                                            pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
                                            expanded: host.registry.expandedID != nil,
-                                           spaceCount: display.spaceCountResolved ? display.spaceCount : 1,
+                                           spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
                                            displayAspectRatio: display.displayAspectRatio) else {
             hasPlacement = false; hide(); return
         }
@@ -345,7 +345,7 @@ public final class EdgeWindowController: NSWindowController {
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
             notesHeight: modules?.notebook.sidebarHeight(width: horizontal ? 240 : size.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
             edge: config.edge ?? host.configuration.edge,
-            spaceCount: display.spaceCountResolved ? display.spaceCount : 1,
+            spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
             displayAspectRatio: display.displayAspectRatio)
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true

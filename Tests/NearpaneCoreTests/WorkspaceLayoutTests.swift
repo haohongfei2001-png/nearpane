@@ -146,6 +146,9 @@ struct WorkspaceLayoutTests {
         }
         #expect(baseline.frame(nativeFullscreen: false).width == 800 - 240 - 16)
         #expect(baseline.frame(nativeFullscreen: true).width == 800)
+        // An independent reservation needs an explicit panel thickness; an
+        // unpaired legacy reservation remains the width migration fallback.
+        settings.measures[.panelWidth] = Measure(240)
         settings.measures[.reservedWidth] = Measure(150)
         #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
         settings.measures[.reservedWidth] = Measure(300)

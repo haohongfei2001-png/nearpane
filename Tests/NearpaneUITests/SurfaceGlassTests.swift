@@ -142,7 +142,7 @@ import NearpaneCore
         }
     }
 
-    @Test func spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent() throws {
+    @Test func spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent() async throws {
         let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let context = try #require(CGContext(data: nil, width: 120, height: 60, bitsPerComponent: 8,
             bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
@@ -151,22 +151,49 @@ import NearpaneCore
         let pixels = try #require(context.makeImage())
         var settings = PanelGlassSettings()
         settings.overallTransparency = 100
-        let renderer = ImageRenderer(content:
+        let rep = try await nativeWindowPixels(
             SpacePreviewCard(size: CGSize(width: 160, height: 100), settings: settings) {
                 SpaceWindowPixels(image: pixels).frame(width: 120, height: 60)
-            })
-        let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-        let sample = try #require(rep.colorAt(x: 80, y: 50)?.usingColorSpace(NSColorSpace.sRGB))
+            }, size: CGSize(width: 160, height: 100), name: "space-transparency100-native")
+        let sample = try #require(rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.sRGB))
         // Compare identical captured pixels through the same color-managed renderer.
         // The invariant is independence from the surrounding transparent material,
         // not equality between device RGB and a converted sRGB numerical constant.
-        let reference = ImageRenderer(content: SpaceWindowPixels(image: pixels).frame(width: 120, height: 60))
-        let referenceRep = NSBitmapImageRep(cgImage: try #require(reference.cgImage))
-        let expected = try #require(referenceRep.colorAt(x: 60, y: 30)?.usingColorSpace(NSColorSpace.sRGB))
-        #expect(expected.redComponent > 0.9 && expected.greenComponent < 0.1 && expected.blueComponent < 0.1)
+        let referenceRep = try await nativeWindowPixels(SpaceWindowPixels(image: pixels),
+            size: CGSize(width: 120, height: 60), name: "space-window-pixels-reference-native")
+        let expected = try #require(referenceRep.colorAt(x: referenceRep.pixelsWide / 2,
+            y: referenceRep.pixelsHigh / 2)?.usingColorSpace(NSColorSpace.sRGB))
+        #expect(expected.redComponent > 0.9, "Native reference: \(expected)")
+        #expect(expected.greenComponent < 0.1 && expected.blueComponent < 0.1, "Native reference: \(expected)")
         #expect(sample.alphaComponent > 0.99)
         #expect(abs(sample.redComponent - expected.redComponent) < 0.005)
         #expect(abs(sample.greenComponent - expected.greenComponent) < 0.005)
         #expect(abs(sample.blueComponent - expected.blueComponent) < 0.005)
+    }
+
+    /// Validate captured CGImage content with the same AppKit hosting pipeline as
+    /// the product; a pure SwiftUI ImageRenderer snapshot did not include these pixels.
+    private func nativeWindowPixels<V: View>(_ content: V, size: CGSize, name: String) async throws -> NSBitmapImageRep {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let hosting = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
+        panel.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        hosting.layoutSubtreeIfNeeded()
+        hosting.displayIfNeeded()
+        let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+        if let folder = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let root = URL(fileURLWithPath: folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try #require(bitmap.representation(using: .png, properties: [:]))
+                .write(to: root.appendingPathComponent(name + ".png"))
+        }
+        return bitmap
     }
 }

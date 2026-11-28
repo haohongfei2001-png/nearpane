@@ -283,6 +283,7 @@ struct DesktopSurface: View {
                                     }
                                 }
                             }
+                            .overlayScrollbars()
                         }
                         .scrollIndicators(.automatic)
                         .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)

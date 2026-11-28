@@ -28,7 +28,10 @@ struct AppleNativeStageCard: View {
 
     static func fullFrame(_ window: WindowObservation, currentStage: Bool, on display: DisplayObservation) -> SurfaceRect? {
         guard window.displayID == display.id, let m = window.metadata else { return nil }
-        let catalogFrame = m.hasCatalogGeometry == true ? m.globalFrame : nil
+        // A noncurrent Apple strip item can expose its compositor thumbnail as
+        // CG geometry. Only a logical frame or the same retained incarnation
+        // may position that member until its stage becomes current again.
+        let catalogFrame = currentStage && m.hasCatalogGeometry == true ? m.globalFrame : nil
         let frame = m.catalogLogicalFrame ?? catalogFrame ??
             (currentStage && m.presentation == .confirmed && m.axStandardWindowNumber == m.number ? m.axFrame : nil)
         guard let frame, frame.geometry.isValid, frame.geometry.intersection(display.frame.geometry) != nil else { return nil }

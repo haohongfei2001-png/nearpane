@@ -38,7 +38,9 @@ import Testing
         panels.request(screen.id)
         panels.update(screens: [screen])
         #expect(host.panelContents[screen.id] == .toolsOnly)
-        #expect(try #require(panel.requestedFrame?.height) < originalHeight)
+        // No display observation has supplied a Space card in this fixture.
+        // Yielding the switcher therefore cannot remove a phantom placeholder.
+        #expect(try #require(panel.requestedFrame?.height) == originalHeight)
         #expect(panel.window?.collectionBehavior.contains(.transient) == true)
         #expect(panel.window?.collectionBehavior.contains(.stationary) == false)
         panels.setMissionControl(.exposed)
@@ -252,9 +254,10 @@ import Testing
                 #expect(events.last == "unknown")
             }
             let nativeFrame = try #require(panel.requestedFrame)
-            // One normal portrait preview: (260.5 - 16) / (800 / 1280) + 16.
+            // No window observation has supplied a preview. Keep only AppKit's
+            // minimum host extent while the zero-height observer remains mounted.
             #expect(host.configuration == saved && nativeFrame.width == 260.5)
-            #expect(abs(nativeFrame.height - 407.2) < 0.001)
+            #expect(nativeFrame.height == PanelSizeMetrics.minimumSide)
             let reading = FullscreenDisplaySample(session: session, revision: UInt64(index + 1), validUntil: t + 12,
                                                   observation: .native(window: window), beganUptime: t)
             _ = view.sample(screen: screen, override: reading, now: Date(), uptime: t, suspended: false)
