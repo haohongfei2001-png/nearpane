@@ -1,6 +1,6 @@
 # 随手记 / Notes：实现与原生验收
 
-> **版本范围：** 本报告保存 PR #19 的功能、数据与原生运行证据。2026-11-29 所有者要求重做此外观；当前随手记视觉以 [Notes 规范](../../../design/QUICK-NOTES.md) 及侧栏 V2 权威为准，旧截图不作为新外观的合格证明。
+> **版本范围：** 本报告保存 PR #19 的功能、数据与原生运行证据。2026-11-29 所有者要求重做此外观；当前随手记视觉以 [Notes 规范](../../../design/QUICK-NOTES.md) 及侧栏 V2 权威为准，旧截图不作为新外观的合格证明。新版原始运行截图与分支验收结果见 [外观精修报告](../quick-notes-visual-alignment/README.md)。
 
 2026-11-28 · [PR #19](https://github.com/haohongfei2001-png/nearpane/pull/19)
 

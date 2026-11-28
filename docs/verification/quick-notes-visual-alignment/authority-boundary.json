@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "productBaseline": "e16798e90343b859f485e623ee902b2b37814777",
+  "v2Commit": "4dccf2e13839dff828692c964f5b4a06337c46f0",
+  "notesCommit": "e3baa1bb16bd2df3a7f692cedc479bb721287e40",
+  "combinedHead": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608",
+  "testedCheckoutCommit": "7dd86fead9b6197870b4b666dc95d878188aea25",
+  "testedTree": "a0e1e31d402b90f5b890026b095a6f73984f75dc",
+  "scope": "Source boundary; build/native qualifications are recorded separately.",
+  "authorityFiles": [
+    {
+      "path": "design/NEARPANE-VISUAL-AUTHORITY.md",
+      "authorityBlob": "b4d827121fc60fd4dfe9b5d98afd07bd273c48b9",
+      "testedBlob": "b4d827121fc60fd4dfe9b5d98afd07bd273c48b9",
+      "unchanged": true
+    },
+    {
+      "path": "PRODUCT_CONSTITUTION.md",
+      "authorityBlob": "482df9e4f22416ffd6f238cc81aaf3300cf66f34",
+      "testedBlob": "482df9e4f22416ffd6f238cc81aaf3300cf66f34",
+      "unchanged": true
+    },
+    {
+      "path": "AGENTS.md",
+      "authorityBlob": "b0b7e438c2d02d2885d1e5aca4ee4c6d170335cc",
+      "testedBlob": "b0b7e438c2d02d2885d1e5aca4ee4c6d170335cc",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneCore/WorkbenchVisualPolicy.swift",
+      "authorityBlob": "f5b664914a69484fbd79618be263c55244d49634",
+      "testedBlob": "f5b664914a69484fbd79618be263c55244d49634",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneCore/SidebarTextColor.swift",
+      "authorityBlob": "893564131117b8a14868802a486e6386cfc9bbc1",
+      "testedBlob": "893564131117b8a14868802a486e6386cfc9bbc1",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneCore/Layout.swift",
+      "authorityBlob": "536934f6c048332079fb67a08f6230b1709001f0",
+      "testedBlob": "536934f6c048332079fb67a08f6230b1709001f0",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneUI/EdgeSurfaceView.swift",
+      "authorityBlob": "0d65ae84c50a0a2ba35b2bfbfe15391bf20717ee",
+      "testedBlob": "0d65ae84c50a0a2ba35b2bfbfe15391bf20717ee",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneUI/SurfaceGlass.swift",
+      "authorityBlob": "9b8c0451e96700786ccf9a6e1e0a5b5a08a59db3",
+      "testedBlob": "9b8c0451e96700786ccf9a6e1e0a5b5a08a59db3",
+      "unchanged": true
+    }
+  ],
+  "notesVisualSources": [
+    {
+      "path": "Sources/NearpaneUI/QuickNotesCard.swift",
+      "notesBlob": "73774fe99f502e6d65c17b69b4b5246c5f08adeb",
+      "testedBlob": "73774fe99f502e6d65c17b69b4b5246c5f08adeb",
+      "unchanged": true
+    },
+    {
+      "path": "Sources/NearpaneUI/NotebookTextEditor.swift",
+      "notesBlob": "fae38cd3a9a61d0c3f3cc71113b6b4c1e891de9a",
+      "testedBlob": "fae38cd3a9a61d0c3f3cc71113b6b4c1e891de9a",
+      "unchanged": true
+    }
+  ],
+  "changedPathsAgainstV2": [
+    "Sources/NearpaneHost/QuickNotesAcceptance.swift",
+    "Sources/NearpaneHost/UnifiedWorkbenchAcceptance.swift",
+    "Sources/NearpaneUI/NotebookTextEditor.swift",
+    "Sources/NearpaneUI/QuickNotesCard.swift",
+    "Tests/NearpaneUITests/NotebookTextEditorTests.swift",
+    "Tests/NearpaneUITests/QuickNotesPresentationTests.swift",
+    "design/QUICK-NOTES.md",
+    "design/quick-notes-states.svg",
+    "docs/verification/quick-notes/README.md"
+  ],
+  "authorityUnchanged": true,
+  "notesVisualSourcesUnchanged": true
+}
