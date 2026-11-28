@@ -1,0 +1,124 @@
+{
+  "version": "V2 / 2026-11-28",
+  "units": "logical pt",
+  "sourceCommit": "c74ea94520f55bc784f110176c59f5a38f1f1935",
+  "order": [
+    "voice",
+    "screenshots-files",
+    "other-visible-tools",
+    "spaces"
+  ],
+  "geometry": {
+    "verticalThickness": 240,
+    "horizontalThickness": 192,
+    "edgeInset": 16,
+    "topY": 42,
+    "toolGap": 8,
+    "beforeSpacesGap": 12,
+    "spaceGap": 8,
+    "spaceVertical": [
+      240,
+      142
+    ],
+    "spaceCanvasVertical": [
+      224,
+      126
+    ],
+    "spaceHorizontal": [
+      329,
+      192
+    ],
+    "spaceCanvasHorizontal": [
+      312.8888889,
+      176
+    ],
+    "spacePortrait": [
+      112,
+      192
+    ],
+    "spaceCanvasPortrait": [
+      96,
+      170.6666667
+    ]
+  },
+  "radius": {
+    "voice": 20,
+    "tray": 16,
+    "lyrics": 18,
+    "note": 14,
+    "todo": 14,
+    "clock": 12,
+    "space": 12,
+    "spaceCanvas": 6
+  },
+  "material": {
+    "light": {
+      "fill": "#FFFFFF",
+      "opacity": 0.76
+    },
+    "dark": {
+      "fill": "#242424",
+      "opacity": 0.76
+    },
+    "spaceLightOpacity": 0.36,
+    "spaceDarkOpacity": 0.44,
+    "blurSigma": 16,
+    "outerStrokeWidth": 0.7,
+    "innerStrokeWidth": 0.45,
+    "outerLightOpacity": 0.52,
+    "outerDarkOpacity": 0.22,
+    "selectedStrokeWidth": 1.4,
+    "shadow": {
+      "sigma": 8,
+      "offsetY": 4,
+      "alpha": 0.15
+    }
+  },
+  "text": {
+    "nativeFamilies": [
+      "SF Pro Text",
+      "PingFang SC"
+    ],
+    "previewChineseFallback": "Noto Sans CJK SC",
+    "voice": [
+      14.04,
+      18.72
+    ],
+    "lyricCurrent": {
+      "size": 20,
+      "weight": 500
+    },
+    "lyricNear": {
+      "size": 14,
+      "alpha": 0.76
+    },
+    "lyricFar": {
+      "size": 12,
+      "alpha": 0.6
+    }
+  },
+  "sizes": {
+    "voice": 144,
+    "voiceFullExample": 120,
+    "voicePressureExample": 80,
+    "trayWithContent": 144,
+    "trayEmpty": 76,
+    "lyric": 192,
+    "lyricNoLyrics": 104,
+    "stowedEntry": 44,
+    "captureControl": [
+      54,
+      26
+    ],
+    "copyControl": [
+      30,
+      26
+    ],
+    "artworkHover": [
+      34,
+      34
+    ]
+  },
+  "allocation": "Allocate normal Space cards first. Reduce visible voice lines; stow retained tray content. Preserve the 192pt lyric panel including hover geometry; stow it when necessary. Keep independently reachable 44pt entries and scroll Spaces only when its normal-sized cards exceed the remaining viewport. Example counts are not fixed thresholds.",
+  "status": "Design only; SVG editable layers; native Figma authoring blocked by Starter quota; no application code or runtime validation included."
+}

@@ -134,6 +134,7 @@ public enum LayoutComposer {
             case sampleOnlyID: length = railLength
             case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
                 length = horizontal ? (voiceCompact ? 128 : 240) : (voiceCompact ? 44 : 144)
+                if voiceCompact { collapsed.insert(id) }
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:

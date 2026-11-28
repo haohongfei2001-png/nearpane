@@ -82,28 +82,21 @@ public struct VoiceSurface: View {
     }
 
     @ViewBuilder private var compactMiddle: some View {
-        if module.microphoneDenied {
-            Button {
-                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
-                    NSWorkspace.shared.open(url)
-                }
-            } label: {
-                Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
-                    .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("打开麦克风权限设置")
-        } else if let onExpand {
+        if let onExpand {
             Button(action: onExpand) {
-                Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .contentShape(Rectangle())
+                Group {
+                    if module.microphoneDenied {
+                        Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
+                            .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                    } else { Color.clear }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("展开语音板")
             .accessibilityIdentifier("voice-expand")
             .help(module.issue ?? module.insertionNotice ?? "展开语音板")
+        } else if module.microphoneDenied {
+            microphonePermissionButton.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let issue = module.issue ?? module.insertionNotice {
             Text(issue).font(.caption2).lineLimit(1).help(issue)
                 .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
@@ -111,6 +104,21 @@ public struct VoiceSurface: View {
         } else {
             Spacer(minLength: 0)
         }
+    }
+
+    private var microphonePermissionButton: some View {
+        Button {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                NSWorkspace.shared.open(url)
+            }
+        } label: {
+            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
+                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("打开麦克风权限设置")
+        .help("打开麦克风权限设置")
     }
 
     static func captureButtonSize(in size: CGSize, settings: DisplaySettings) -> CGSize {
@@ -178,7 +186,11 @@ public struct VoiceSurface: View {
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
-                if let issue = module.issue ?? module.insertionNotice {
+                if module.microphoneDenied {
+                    // Keep the original permission action in the opened panel;
+                    // the stowed entry must remain a way back to saved text.
+                    microphonePermissionButton
+                } else if let issue = module.issue ?? module.insertionNotice {
                     Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
                         .lineLimit(2).help(issue)
                 }

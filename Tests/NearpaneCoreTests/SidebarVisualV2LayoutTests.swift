@@ -41,6 +41,17 @@ struct SidebarVisualV2LayoutTests {
         #expect(eight.windowArea.height < 6 * 142 + 5 * 8)
     }
 
+    @Test func pausedVoiceRetainsAnExpandEntryWithoutRequiringCaptureToRestart() {
+        for edge in [SurfaceEdge.right, .bottom] {
+            let value = LayoutComposer.compose(width: edge.isHorizontal ? 1800 : 240,
+                height: edge.isHorizontal ? 192 : 958, pinnedCount: 0, expanded: false,
+                content: .toolsOnly, voiceEnabled: true, trayEnabled: false, voiceCompact: true,
+                toolOrder: [BuiltinCatalog.voice], edge: edge, spaceCount: 0)
+            #expect(value.collapsedTools.contains(BuiltinCatalog.voice))
+            #expect(edge.isHorizontal ? value.voice.width == 128 : value.voice.height == 44)
+        }
+    }
+
     @Test func absenceOfSpacesOrLyricsLeavesNoPhantomRegion() {
         let noSpaces = layout(0)
         #expect(noSpaces.windowArea.height == 0)

@@ -5,6 +5,7 @@ import Testing
 struct WorkbenchVisualPolicyTests {
     @Test func retiredGeometryIsPreservedWithoutRemainingAnActiveOverride() throws {
         var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
         legacy.measures = [.reservedWidth: .init(18, .percent), .panelHeight: .init(500),
             .voiceHeight: .init(300), .textSize: .init(21), .labelSize: .init(15),
             .cornerRadius: .init(38), .copySize: .init(30)]
@@ -31,6 +32,44 @@ struct WorkbenchVisualPolicyTests {
         let data = try JSONEncoder().encode(current)
         let decoded = try JSONDecoder().decode(DisplaySettings.self, from: data)
         #expect(decoded == current)
+    }
+
+    @Test func newDisplayDefaultsMatchPresentedGeometryWhileOldJSONStillMigrates() throws {
+        let current = DisplaySettings()
+        #expect(current.visualStyleRevision == WorkbenchVisualPolicy.revision)
+        #expect(current.applyingWorkbenchVisualPolicy() == current)
+        let old = try JSONDecoder().decode(DisplaySettings.self, from: Data("{}".utf8))
+        #expect(old.visualStyleRevision == 0)
+        #expect(old.applyingWorkbenchVisualPolicy().visualStyleRevision == WorkbenchVisualPolicy.revision)
+    }
+
+    @Test func anUnconfiguredDisplayReservesTheExactNewPanelThicknessAndMargin() throws {
+        let bounds = SurfaceRect(width: 1920, height: 1080)
+        let screen = ScreenGeometry(id: "new", frame: bounds, visibleFrame: bounds)
+        let committed = DisplaySettings()
+        let presented = committed.applyingWorkbenchVisualPolicy()
+        for edge in SurfaceEdge.allCases {
+            let panel = try #require(presented.panel(on: screen, fallbackEdge: edge))
+            let work = try DesktopWorkArea(display: screen.id, screen: bounds, usable: bounds,
+                primary: true, settings: committed, fallbackEdge: edge).ordinary
+            let thickness = edge.isHorizontal ? panel.height : panel.width
+            #expect((edge.isHorizontal ? bounds.height - work.height : bounds.width - work.width) == thickness + 16)
+            if edge == .right { #expect(work.geometry.maxX == panel.x) }
+            if edge == .left { #expect(work.x == panel.geometry.maxX) }
+        }
+    }
+
+    @Test @MainActor func firstHorizontalThicknessSaveIsNotRetiredAsLegacyHeight() async {
+        let host = HostSession(store: MemoryConfigurationStore(.init()), includeSampleModules: false)
+        await host.start()
+        defer { host.stop() }
+        #expect(host.configuration.displays["new-screen"] == nil)
+        var next = DisplaySettings()
+        next.edge = .bottom
+        next.measures[.panelHeight] = .init(224)
+        host.setDisplaySettings(next, id: "new-screen")
+        #expect(host.configuration.displays["new-screen"]?.measures[.panelHeight] == .init(224))
+        #expect(host.configuration.displays["new-screen"]?.retiredVisualOverrides[.panelHeight] == nil)
     }
 
     @Test func widthUsesTheActualDisplayWithBoundedControlsAndNoSeparateReservation() {

@@ -22,9 +22,9 @@ public struct TrayCompactSurface: View {
     public var body: some View {
         Group {
             if horizontal {
-                VStack(spacing: 8) { camera; content; folder }
+                VStack(spacing: 8) { cameraEntry; content; folder }
             } else {
-                HStack(spacing: 8) { camera; content; folder }
+                HStack(spacing: 8) { cameraEntry; content; folder }
             }
         }
         .padding(horizontal ? 8 : 6)
@@ -32,6 +32,12 @@ public struct TrayCompactSurface: View {
         .accessibilityLabel("截图与文件托盘")
         .accessibilityIdentifier("tray-compact-content")
         .help(module.issue ?? module.attachmentFeedback ?? "展开截图与文件")
+    }
+
+    @ViewBuilder private var cameraEntry: some View {
+        // Match the retained tray's real slot policy, including a user-disabled
+        // capture entry. A stowed surface must not invent an inert camera.
+        if !module.connected || module.captureEntry { camera }
     }
 
     private var camera: some View {

@@ -272,9 +272,9 @@ public struct EdgeSurfaceView: View {
     private func desktop(horizontal: Bool, cardSize: SurfaceRect) -> some View {
         DesktopSurface(host: host, displayID: display?.id ?? host.configuration.preferredDisplayID,
                        enabled: enabled(BuiltinCatalog.desktop), display:display, settings:settings,
-                       horizontal: horizontal, cardSize: cardSize, openPermissions: (modules?.openManagementPage ?? openManagement).map { open in
+                       openPermissions: (modules?.openManagementPage ?? openManagement).map { open in
                            { open(BuiltinCatalog.desktop, "permissions") }
-                       })
+                       }, horizontal: horizontal, cardSize: cardSize)
     }
 
     private func moduleRail(width:Double,height:Double) -> some View {

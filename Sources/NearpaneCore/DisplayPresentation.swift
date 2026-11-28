@@ -114,7 +114,9 @@ public struct PanelPosition: Codable, Equatable, Sendable {
 public struct DisplaySettings: Codable, Equatable, Sendable {
     /// Internal migration state; retired values remain recoverable, never as
     /// hidden advanced controls or active layout overrides.
-    public var visualStyleRevision = 0
+    // New display profiles start with current geometry. Decoder fallback stays
+    // at zero below so historical arbitrary dimensions can still be migrated.
+    public var visualStyleRevision = WorkbenchVisualPolicy.revision
     public var retiredVisualOverrides: [DisplayMetric: Measure] = [:]
     public var retiredGlassOverrides: PanelGlassSettings?
     public var floatingPosition: PanelPosition?

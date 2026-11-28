@@ -199,40 +199,57 @@ struct StageGroupHistoryPicture: View {
     let images: [UUID: CGImage]
     var select: ((StageGroupDeparture.Stamp?) -> Void)? = nil
     var displayFrame: SurfaceRect? = nil
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
-                    let r = member.layout
-                    let fallback = CGRect(x: geometry.size.width * r.x, y: geometry.size.height * r.y,
-                                          width: geometry.size.width * r.width, height: geometry.size.height * r.height)
-                    let projected = displayFrame.flatMap {
-                        SpacePreviewGeometry(displayFrame: $0, size: geometry.size).project(member.before.frame)
-                    }
-                    let rect = displayFrame == nil ? fallback : (projected ?? .zero)
-                    let tile = SpaceWindowPixels(image: images[member.id])
-                    .frame(width:rect.width,height:rect.height)
-                    .contentShape(Rectangle())
-                    Group {
-                        if let select, images[member.id] != nil {
-                            Button { select(departure.stamp(for: member)) } label: { tile }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("恢复组合并聚焦第 " + String(index + 1) + " 扇窗口")
-                                .accessibilityIdentifier("held-window:" + member.id.uuidString)
-                        } else {
-                            tile.accessibilityHidden(true)
-                        }
-                    }.offset(x:rect.minX,y:rect.minY)
-                }
-            }.frame(width:geometry.size.width,height:geometry.size.height,alignment:.topLeading)
-            .overlay {
-                if let select {
-                    DesktopMapWindowSelection(target: { point in
-                        departure.selection(at: point, in: geometry.size, displayFrame: displayFrame) { images[$0] != nil }
-                    }, select: { select($0.member) }).accessibilityHidden(true)
-                }
+    private var aspectRatio: Double {
+        let canvas = displayFrame ?? departure.area
+        return canvas.width / max(1, canvas.height)
+    }
+
+    private func memberRect(_ member: StageGroupDeparture.Member, in size: CGSize) -> CGRect {
+        if let displayFrame {
+            return SpacePreviewGeometry(displayFrame: displayFrame, size: size)
+                .project(member.before.frame) ?? .zero
+        }
+        let r = member.layout
+        return CGRect(x: size.width * r.x, y: size.height * r.y,
+                      width: size.width * r.width, height: size.height * r.height)
+    }
+
+    @ViewBuilder private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> some View {
+        let rect = memberRect(member, in: size)
+        let tile = SpaceWindowPixels(image: images[member.id])
+            .frame(width: rect.width, height: rect.height)
+            .contentShape(Rectangle())
+        Group {
+            if let select, images[member.id] != nil {
+                Button { select(departure.stamp(for: member)) } label: { tile }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("恢复组合并聚焦第 " + String(index + 1) + " 扇窗口")
+                    .accessibilityIdentifier("held-window:" + member.id.uuidString)
+            } else {
+                tile.accessibilityHidden(true)
+            }
+        }.offset(x: rect.minX, y: rect.minY)
+    }
+
+    private func mapContent(size: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
+                memberTile(member, index: index, size: size)
             }
         }
-        .aspectRatio((displayFrame ?? departure.area).width/(displayFrame ?? departure.area).height,contentMode:.fit).clipped()
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlay {
+            if let select {
+                DesktopMapWindowSelection(target: { point in
+                    departure.selection(at: point, in: size, displayFrame: displayFrame) { images[$0] != nil }
+                }, select: { select($0.member) }).accessibilityHidden(true)
+            }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in mapContent(size: geometry.size) }
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .clipped()
     }
 }

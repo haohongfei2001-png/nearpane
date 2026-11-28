@@ -60,6 +60,10 @@ struct SidebarVisualV2RenderTests {
         return visit(root, depth: 0)
     }
 
+    private func nativeViews(in root: NSView) -> [NSView] {
+        [root] + root.subviews.flatMap { nativeViews(in: $0) }
+    }
+
     private func color(_ pixels: NSBitmapImageRep, at point: CGPoint, logicalSize: CGSize) throws -> NSColor {
         let x = min(pixels.pixelsWide - 1, max(0, Int(point.x * CGFloat(pixels.pixelsWide) / logicalSize.width)))
         let y = min(pixels.pixelsHigh - 1, max(0, Int(point.y * CGFloat(pixels.pixelsHigh) / logicalSize.height)))
@@ -113,6 +117,22 @@ struct SidebarVisualV2RenderTests {
                 #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(left))
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(right))
+                if presentation == .expanded {
+                    let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
+                    let container = try #require(transcript.textContainer)
+                    let manager = try #require(transcript.layoutManager)
+                    manager.ensureLayout(for: container)
+                    // The compressed 80pt panel may scroll later lines, but the
+                    // first Chinese line must retain its complete native metrics
+                    // above the fixed footer, including descenders/leading.
+                    let line = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+                        .offsetBy(dx: transcript.textContainerOrigin.x, dy: transcript.textContainerOrigin.y)
+                    #expect(line.height > 14)
+                    #expect(transcript.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(line))
+                    let screenLine = panel.convertToScreen(transcript.convert(line, to: nil))
+                    #expect(screenLine.minY >= right.maxY + 1)
+                    #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
+                }
                 #expect(copy.accessibilityPerformPress())
                 for _ in 0..<10 where board.string(forType: .string) != text {
                     try await Task.sleep(for: .milliseconds(10))
