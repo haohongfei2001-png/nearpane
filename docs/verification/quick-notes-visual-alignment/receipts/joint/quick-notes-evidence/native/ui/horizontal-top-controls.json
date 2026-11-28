@@ -6,7 +6,7 @@
       "passed" : true,
       "present" : true,
       "role" : "AXButton",
-      "screenFrame" : "{{571, 610}, {28, 28}}"
+      "screenFrame" : "{{588, 610}, {28, 28}}"
     },
     {
       "enabled" : true,
@@ -14,12 +14,12 @@
       "passed" : true,
       "present" : true,
       "role" : "AXButton",
-      "screenFrame" : "{{539, 610}, {28, 28}}"
+      "screenFrame" : "{{556, 610}, {28, 28}}"
     }
   ],
   "evidenceKind" : "Public native accessibility control frames within the visible production window",
   "frameOverride" : false,
   "passed" : true,
   "windowFrame" : "{{392, 530}, {240, 192}}",
-  "windowNumber" : 82
+  "windowNumber" : 83
 }

@@ -76,11 +76,11 @@ import NearpaneCore
             }
             // Only the intrinsic glyph interiors are fully covered. Antialiased edges naturally blend.
             // Decode an opaque reference in the same bitmap color space as the caption.
-            let rgb = scheme == .light ? [37.0, 39, 42] : [241.0, 242, 244]
+            let rgb = scheme == .light ? [36.0, 36, 36] : [244.0, 244, 244]
             let swatch = Color(.sRGB, red: rgb[0]/255, green: rgb[1]/255, blue: rgb[2]/255).frame(width: 2, height: 2)
             let referenceImage = try #require(ImageRenderer(content: swatch).cgImage)
             let expected = try color(NSBitmapImageRep(cgImage: referenceImage), 0, 0)
-            var ink = 0
+            var ink = 0, changedInk = 0, nonNeutralInk = 0
             for y in 124..<(clear.pixelsHigh - 4) {
                 for x in 0..<180 {
                     let pixel = try color(foreground, x, y)
@@ -88,12 +88,14 @@ import NearpaneCore
                         ink += 1
                         let reference = try color(solid, x, y)
                         let transparent = try color(clear, x, y)
-                        #expect(pixel == reference && pixel == transparent)
-                        #expect(pixel == expected)
+                        if pixel != reference || pixel != transparent { changedInk += 1 }
+                        if pixel != expected { nonNeutralInk += 1 }
                     }
                 }
             }
             #expect(ink > 25)
+            #expect(changedInk == 0, "Fully covered caption pixels must not inherit glass opacity")
+            #expect(nonNeutralInk == 0, "Caption ink uses the V2 neutral foreground in both appearances")
             let outside = try color(clear, 278, 58)
             let glassPixel = try color(solid, 278, 58)
             if reduceTransparency {
@@ -104,7 +106,7 @@ import NearpaneCore
         }
     }
 
-    @Test func nativeRosterStartsAfterToolsAndTheFifthWindowContinuesDown() async throws {
+    @Test func nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking() async throws {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false)
         await host.start()
@@ -132,7 +134,7 @@ import NearpaneCore
             host.handle(.setPinned(clock, pinClock))
             let now = Date(), up = ProcessInfo.processInfo.systemUptime
             let windows = (1...count).map { n in
-                let r = SurfaceRect(x: Double(10 * n), y: 20, width: 1640, height: n.isMultiple(of: 2) ? 560 : 720)
+                let r = SurfaceRect(x: Double(4 * n), y: 20, width: 1640, height: n.isMultiple(of: 2) ? 560 : 720)
                 return WindowObservation(id: "fixture-\(n)", displayID: screen.id, bounds: r, membership: .unknown,
                     confidence: .unknown, metadata: .init(number: UInt32(n), pid: 100000, launchMicroseconds: 100,
                     element: nil, globalFrame: r, frontToBack: n - 1, minimized: false, fullScreen: false, isOnscreen: true,
@@ -161,35 +163,52 @@ import NearpaneCore
                 try #require(pixels.representation(using: .png, properties: [:]))
                     .write(to: URL(fileURLWithPath:dir).appendingPathComponent("roster-\(voice)-\(tray)-\(pinClock)-\(primary)-\(count).png"))
             }
-            let layout = LayoutComposer.compose(width: 220, height: frame.height, pinnedCount: 0,
+            let fullPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
+            let layout = LayoutComposer.compose(width: 220, height: fullPanel.height,
+                pinnedCount: primary ? host.registry.pinnedModules.count : 0,
                 expanded: false, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
-                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id))
-            // The wide picture band and its caption repeat at the same x. A second column
-            // or a centered list changes both the count and the first band's y coordinate.
+                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), spaceCount: count,
+                displayAspectRatio: frame.width / frame.height)
+            // V2 gives every Space the full display ratio plus 8pt internal glass.
+            // Window images keep their own size and offset inside that stable canvas;
+            // the old per-window card heights and 18pt captions no longer apply.
             let scale = CGFloat(pixels.pixelsWide) / hosting.bounds.width
-            let rim = settings.glass.inset(width: 220)
-            let contentWidth = layout.windowArea.width - 2 * rim
-            let inset = settings.points(.spacePadding, in: contentWidth) + 4
-            let firstY = layout.windowArea.y + inset
-            let imageWidth = contentWidth - 2 * inset
-            let stroke = settings.points(.borderWidth, in: imageWidth)
-            let heights = windows.map { min(imageWidth * 0.5, imageWidth * $0.bounds.height / $0.bounds.width) - 2 * stroke }
-            let rowGap = settings.points(.spaceRowGap, in: frame.height)
-            var cursor = firstY
-            let fullyVisible = heights.prefix { height in
-                defer { cursor += height + 2 * stroke + 18 + rowGap }
-                return cursor + height + 2 * stroke <= layout.windowArea.y + layout.windowArea.height
-            }.count
+            let inset = 8.0, cardWidth = 220.0, rowGap = 8.0
+            let displayScale = (cardWidth - 2 * inset) / frame.width
+            let cardHeight = frame.height * displayScale + 2 * inset
+            #expect(layout.spaceCardSize.width == cardWidth)
+            #expect(abs(layout.spaceCardSize.height - cardHeight) < 0.0001)
+            #expect(abs(hosting.bounds.height - min(fullPanel.height, layout.contentHeight)) <= 2)
+            let viewportBottom = min(Double(hosting.bounds.height), layout.windowArea.y + layout.windowArea.height)
+            let imageFrames: [CGRect] = windows.enumerated().map { index, window in
+                let r = window.bounds
+                return CGRect(x: inset + r.x * displayScale,
+                    y: layout.windowArea.y + Double(index) * (cardHeight + rowGap) + inset + r.y * displayScale,
+                    width: r.width * displayScale, height: r.height * displayScale)
+            }
+            let visibleImages = imageFrames.prefix { $0.maxY <= viewportBottom }
+            let heights = imageFrames.map(\.height)
+            let firstImage = try #require(imageFrames.first)
             func pictureBands(at fraction: Double) throws -> [Range<Int>] {
                 let x = Int(Double(pixels.pixelsWide) * fraction)
                 func tone(_ y: Int) throws -> [Int] {
                     let c = try #require(pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
                     return [c.redComponent, c.greenComponent, c.blueComponent, c.alphaComponent].map { Int(($0 * 255).rounded()) }
                 }
-                let bandTone = try tone(Int((firstY + min(20, heights[0] / 2)) * scale))
+                let bandTone = try tone(Int(firstImage.midY * scale))
+                try #require(bandTone[3] == 255)
+                let lightBacking = bandTone[0] > 127
                 var runs: [Range<Int>] = [], start: Int?
-                for y in Int(layout.windowArea.y * scale)..<pixels.pixelsHigh {
-                    let matches = try tone(y) == bandTone
+                let end = min(pixels.pixelsHigh, Int(viewportBottom * scale))
+                for y in Int(layout.windowArea.y * scale)..<end {
+                    // Count the window's neutral outline as part of its bounds.
+                    // Exact fill-color runs omit both 0.5pt borders and their
+                    // antialiasing, whose coverage changes at fractional origins.
+                    let pixel = try tone(y)
+                    let matches = pixel[3] == 255 && (0..<3).allSatisfy { component in
+                        lightBacking ? pixel[component] <= bandTone[component]
+                            : pixel[component] >= bandTone[component]
+                    }
                     if matches && start == nil { start = y }
                     if !matches, let first = start {
                         if heights.contains(where: { abs(CGFloat(y - first) / scale - $0) <= 2 }) { runs.append(first..<y) }
@@ -200,15 +219,15 @@ import NearpaneCore
             }
             let left = try pictureBands(at: 0.23)
             let right = try pictureBands(at: 0.76)
-            try #require(left.count == fullyVisible && right.count == fullyVisible, "left \(left), right \(right), expected first at \(firstY) pt and \(fullyVisible) complete cards")
-            #expect(abs(CGFloat(left[0].lowerBound) / scale - firstY) <= 2)
+            try #require(left.count == visibleImages.count && right.count == visibleImages.count,
+                "left \(left), right \(right), expected \(visibleImages.count) complete window images in stable \(cardWidth) × \(cardHeight) cards")
             for (index, band) in left.enumerated() {
                 #expect(abs(CGFloat(band.count) / scale - heights[index]) <= 2)
+                #expect(abs(CGFloat(band.lowerBound) / scale - imageFrames[index].minY) <= 2)
                 #expect(abs(CGFloat(right[index].lowerBound - band.lowerBound) / scale) <= 1)
             }
             for (a, b) in zip(left, left.dropFirst()) {
-                #expect(CGFloat(b.lowerBound - a.upperBound) / scale > 18)
-                #expect(CGFloat(b.lowerBound - a.upperBound) / scale < 42)
+                #expect(abs(CGFloat(b.lowerBound - a.lowerBound) / scale - (cardHeight + rowGap)) <= 2)
             }
             if count > 6 {
                 let last = try #require(left.last)
@@ -222,7 +241,8 @@ import NearpaneCore
                 let display = SurfaceDisplay()
                 display.id = screen.id
                 display.interactionVisible = true
-                let desktopView = NSHostingView(rootView: DesktopSurface(host: host, displayID: screen.id, enabled: true, display: display)
+                let desktopView = NSHostingView(rootView: DesktopSurface(host: host, displayID: screen.id, enabled: true,
+                    display: display, settings: settings, cardSize: .init(width: cardWidth, height: cardHeight))
                     .frame(width: 220, height: 500))
                 desktopView.layoutSubtreeIfNeeded()
                 #expect(containsScroller(desktopView))

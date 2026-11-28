@@ -99,7 +99,7 @@
     },
     {
       "check" : "complete-task-native-action",
-      "detail" : "Native accessibility press: quick-notes-toggle-B9E8CB1E-9E71-4A72-8348-E21064BAB7B3",
+      "detail" : "Native accessibility press: quick-notes-toggle-A365F9FC-EADF-43CA-8D85-447290ACE563",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -147,7 +147,7 @@
     },
     {
       "check" : "completed-history-select",
-      "detail" : "Native accessibility press: notebook-row-B9E8CB1E-9E71-4A72-8348-E21064BAB7B3",
+      "detail" : "Native accessibility press: notebook-row-A365F9FC-EADF-43CA-8D85-447290ACE563",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -171,7 +171,7 @@
     },
     {
       "check" : "reopened-task-select",
-      "detail" : "Native accessibility press: notebook-row-B9E8CB1E-9E71-4A72-8348-E21064BAB7B3",
+      "detail" : "Native accessibility press: notebook-row-A365F9FC-EADF-43CA-8D85-447290ACE563",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -201,7 +201,7 @@
     },
     {
       "check" : "select-removal-fixture",
-      "detail" : "Native accessibility press: notebook-row-7CA0D923-B516-4423-AB4C-A0658AF26B9A",
+      "detail" : "Native accessibility press: notebook-row-70EF9BE7-D0EF-48F8-A801-9D626888E2D0",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -269,6 +269,12 @@
       "check" : "overflow-fixture-seeded",
       "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
       "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "narrow-overflow-native-text-visible",
+      "detail" : "At 220 pt, the directly entered task and the first labelled overflow fixture retain their complete laid-out text inside the actual native viewports; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
       "passed" : true
     },
     {
@@ -359,7 +365,7 @@
       "pixelsHigh" : 132,
       "pixelsWide" : 240,
       "sha256" : "65ec785f82afade5383db4f1aa51a8e1a1fccc4eed76da3281de22e958c88f76",
-      "windowNumber" : 62,
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -370,8 +376,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 154,
       "pixelsWide" : 240,
-      "sha256" : "7a4ec04dfea465ac72badb3912479316df364c723420217472c495fd68d18ced",
-      "windowNumber" : 62,
+      "sha256" : "a5f713a80c1aea3d8501758b84850ec315839f968201f8ae1416a7767d63634f",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -383,7 +389,7 @@
       "pixelsHigh" : 134,
       "pixelsWide" : 240,
       "sha256" : "09c0cd83ec81525f6ae525515e72a5350dc3d7821ed55d657681b8234b2407fa",
-      "windowNumber" : 62,
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -395,7 +401,7 @@
       "pixelsHigh" : 245,
       "pixelsWide" : 240,
       "sha256" : "8bfb198d74e57a62d37a1f45fd8cfaa4a7e9ab672763bda04afc350789130ca4",
-      "windowNumber" : 62,
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -407,7 +413,7 @@
       "pixelsHigh" : 199,
       "pixelsWide" : 240,
       "sha256" : "a1ecbacced618cf49e85a3be43da708838a83349ef7cd5e303272508df1b7833",
-      "windowNumber" : 62,
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -418,8 +424,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "9ff4d06ef28c07528fcb43f51e946df62362d4d9f13119a89b0c17716dc6f56d",
-      "windowNumber" : 57,
+      "sha256" : "e9c5d4fb32182c99c1a74fa494bd7ac5250fdb9718fe7b11540a39e2c19e7d6d",
+      "windowNumber" : 52,
       "windowServerVisible" : true
     },
     {
@@ -430,8 +436,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 261,
       "pixelsWide" : 220,
-      "sha256" : "283dc5065159d70926f93be9c022b3dc166dc2c206b02da211dd6473fdcf4cbb",
-      "windowNumber" : 62,
+      "sha256" : "15ca0dc41ca68031fd8f57fc931df1f9803021e8b4552e71e6836b33ad04788c",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -442,8 +448,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 261,
       "pixelsWide" : 420,
-      "sha256" : "2ed614ca625c2b47acc5ddc7c2f81a5f1b6a78fb2303c1b79079caaa773f1c00",
-      "windowNumber" : 62,
+      "sha256" : "c4e3441c6b8d2b17012a4e175ae58c66c15f538e32307d7bf8a1130aaa9afa35",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -454,8 +460,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 261,
       "pixelsWide" : 420,
-      "sha256" : "8f6d33a4e08323d115cedb9a9ab54102fd217a097aa8000f5cbea6be166744c6",
-      "windowNumber" : 62,
+      "sha256" : "77a4de0a1c4bfdb1ad62db266e2eb0c123ec3964c5e8e96a4b134f6d37b6b7c5",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -466,8 +472,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "296e1d5064af6deb12895facabe11864fa1dcb2586195d34238c6e1cec2707bc",
-      "windowNumber" : 57,
+      "sha256" : "325f4212512cf55cbb373f980727a56f0221fa0bc2283b292568ab76296269e1",
+      "windowNumber" : 52,
       "windowServerVisible" : true
     },
     {
@@ -478,8 +484,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "ff7b47e295c6f0dab2fa513946fe195002d108110ae927dfaec585e2bb95c31e",
-      "windowNumber" : 57,
+      "sha256" : "9f1634b1bba93ddf5155e9de89cc83133f272b73c813446fd2dfd7f9262189d3",
+      "windowNumber" : 52,
       "windowServerVisible" : true
     },
     {
@@ -490,8 +496,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 675,
       "pixelsWide" : 240,
-      "sha256" : "850e1ea19a7bf1580856458bdb0021a10414bed4a2455607443f061f439f376b",
-      "windowNumber" : 62,
+      "sha256" : "36a17612a58dadeae81d9a92c34316993642d3ee5604f45421ea4e324d3874ed",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -502,8 +508,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 675,
       "pixelsWide" : 240,
-      "sha256" : "179a0008665543073146ac647eeb9558df3aa35c5979c8477c44f1a4934b89ac",
-      "windowNumber" : 62,
+      "sha256" : "708e9a390205772410768b4bee223ddbe4096977a765452aade3749632ff63af",
+      "windowNumber" : 57,
       "windowServerVisible" : true
     },
     {
@@ -514,12 +520,12 @@
       "method" : "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)",
       "pixelsHigh" : 631,
       "pixelsWide" : 240,
-      "sha256" : "d9ba710c4a8f76fd12572561eb8c1ec2c90f728ff81e290394532e8490df4f26",
-      "windowNumber" : 80,
+      "sha256" : "9ab4f4de42bf1dd20a367dec8646f8fa48406a647cecde65ac5b12c93558fa28",
+      "windowNumber" : 78,
       "windowServerVisible" : true
     }
   ],
-  "sourceCommit" : "52d06db5c2499bb1b1e9c8b32ae348352b057797",
+  "sourceCommit" : "ca9621e98c296920996a639c24015dc062b9c2b5",
   "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
   "status" : "PASS"
 }

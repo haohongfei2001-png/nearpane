@@ -4,7 +4,7 @@
 
 ## 设计决定
 
-所有者于 2026-11-29 指出首版外观不合格，并提供纸张式记录区作为参考方向。本次采用参考图的正文优先、右下双操作和记录／事项连续排布；外壳、材质、圆角、透明度和宿主空间规则完全继承[侧栏视觉权威 V2](https://github.com/haohongfei2001-png/nearpane/blob/4dccf2e13839dff828692c964f5b4a06337c46f0/design/NEARPANE-VISUAL-AUTHORITY.md)，不为 Notes 反向修改权威。V2 的首次落地位于 PR #20；[原生组合验收](../docs/verification/quick-notes-visual-alignment/README.md) 记录实际使用的 V2 提交及尚未通过的独立上游范围。
+所有者于 2026-11-29 指出首版外观不合格，并提供纸张式记录区作为参考方向。本次采用参考图的正文优先、右下双操作和记录／事项连续排布；外壳、材质、圆角、透明度和宿主空间规则完全继承[侧栏视觉权威 V2](NEARPANE-VISUAL-AUTHORITY.md)，不为 Notes 反向修改权威。V2 已由 PR #20 独立合入 main；本次精修以该最新主线集成。[原生组合验收](../docs/verification/quick-notes-visual-alignment/README.md) 记录精确来源、真实图片与各项验收边界。
 
 随手记只绘制内部内容。宿主负责独立中性玻璃面板、14 pt 圆角、共用透明度和 8 pt 工具间距。内部不增加总外壳、白色套框、独立背景、阴影或私有透明度。文字使用现有 `SidebarTextColor`，自然继承宿主浅色、深色和增强对比度配色。
 

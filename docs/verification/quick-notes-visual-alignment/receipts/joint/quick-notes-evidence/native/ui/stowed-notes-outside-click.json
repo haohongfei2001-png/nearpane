@@ -2,6 +2,6 @@
   "evidenceKind" : "Real pointer movement and AppKit mouse dispatch into the existing main window",
   "nativeMouseDownObserved" : true,
   "passed" : true,
-  "windowNumber" : 77,
+  "windowNumber" : 78,
   "windowPoint" : "{460, 323}"
 }

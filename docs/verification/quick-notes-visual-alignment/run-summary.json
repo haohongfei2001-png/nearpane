@@ -1,39 +1,37 @@
 {
-  "schema": 1,
-  "assembledAtUTC": "2026-11-28 22:30:54 UTC",
-  "qualification": "Notes-only pipeline succeeded. The isolated V2+Notes pipeline failed only its source suite with the same six upstream issues; its build and native suites passed. This does not qualify an overall V2 merge or release.",
-  "pinnedUpstreamV2HeadSHA": "4dccf2e13839dff828692c964f5b4a06337c46f0",
+  "schema": 2,
+  "assembledAtUTC": "2026-11-28 23:09:07 UTC",
+  "qualification": "Both Notes-only and isolated V2+Notes pipelines succeeded, including the new native narrow-text clipping guard. The screenshots qualify the pinned V2 composition. V2 was independently merged into main a6a21a0; its source is identical to the pinned e72 baseline. No formal release is qualified.",
+  "pinnedUpstreamV2HeadSHA": "e72eb8170012d486a01b725a8f031ab02fc9ae16",
   "runs": {
     "joint": {
-      "runID": 46195986039,
-      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46195986039",
-      "headSHA": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608",
-      "sourceCheckoutSHA": "7dd86fead9b6197870b4b666dc95d878188aea25",
+      "runID": 46199299904,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46199299904",
+      "headSHA": "ef2ccb2d61c871eaa76286ba8726cc40519126da",
+      "sourceCheckoutSHA": "33b3f12911f7b312b12750cb26c29caaf7c08714",
       "sourceCheckoutNote": "GitHub pull_request test checkout is a merge commit; it differs from the PR head SHA.",
-      "pipelineConclusion": "FAILURE",
-      "failedPipelineSteps": [
-        "Run complete product test suite"
-      ],
+      "pipelineConclusion": "SUCCESS",
+      "failedPipelineSteps": [],
       "sourceTests": {
         "label": "joint",
-        "runID": 46195986039,
-        "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46195986039",
-        "sourceDiagnosticsArtifactID": 15284121181,
-        "headSHA": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608",
-        "sourceCheckoutSHA": "7dd86fead9b6197870b4b666dc95d878188aea25",
+        "runID": 46199299904,
+        "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46199299904",
+        "sourceDiagnosticsArtifactID": 15285660466,
+        "headSHA": "ef2ccb2d61c871eaa76286ba8726cc40519126da",
+        "sourceCheckoutSHA": "33b3f12911f7b312b12750cb26c29caaf7c08714",
         "checkoutSHANote": "Recorded by the packaged native runner",
         "sourceLogArtifactPath": "quick-notes-evidence/swift-tests.log",
-        "sourceLogSHA256": "dac8bd8f43e6f90fc4f76024072b50af7715c1bf1965374923e7990523804c36",
-        "sourceLogBytes": 661662,
-        "finalTestLine": "✘ Test run with 1040 tests in 167 suites failed after 41.463 seconds with 6 issues.",
+        "sourceLogSHA256": "20c2f202406f92900eb609453a7b7c3e35f7991e8d348d5860f611b85f69067b",
+        "sourceLogBytes": 661674,
+        "finalTestLine": "✔ Test run with 1040 tests in 167 suites passed after 54.937 seconds.",
         "tests": 1040,
         "suites": 167,
-        "issues": 6,
-        "status": "FAIL"
+        "issues": 0,
+        "status": "PASS"
       },
       "nativeNotesUI": {
         "status": "PASS",
-        "passed": 63,
+        "passed": 64,
         "failed": 0,
         "scopeEntries": []
       },
@@ -53,8 +51,8 @@
         {
           "mode": "ui",
           "label": "native-ui",
-          "session": "cbe8bb41-9736-4fbb-90af-11dfc828e28e",
-          "pid": 15878,
+          "session": "09e37f1a-e5ff-4c1a-962d-3fe251096992",
+          "pid": 19212,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -62,8 +60,8 @@
         {
           "mode": "readback",
           "label": "normal-restart",
-          "session": "cbe8bb41-9736-4fbb-90af-11dfc828e28e",
-          "pid": 16957,
+          "session": "09e37f1a-e5ff-4c1a-962d-3fe251096992",
+          "pid": 20214,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -71,8 +69,8 @@
         {
           "mode": "crash-write",
           "label": "crash-write",
-          "session": "cbe8bb41-9736-4fbb-90af-11dfc828e28e",
-          "pid": 16964,
+          "session": "09e37f1a-e5ff-4c1a-962d-3fe251096992",
+          "pid": 20225,
           "exit": -9,
           "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
           "readyMarkerObserved": true,
@@ -82,8 +80,8 @@
         {
           "mode": "crash-readback",
           "label": "crash-restart",
-          "session": "cbe8bb41-9736-4fbb-90af-11dfc828e28e",
-          "pid": 17266,
+          "session": "09e37f1a-e5ff-4c1a-962d-3fe251096992",
+          "pid": 20233,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -91,8 +89,8 @@
         {
           "mode": "migration",
           "label": "legacy-migration",
-          "session": "bcdb4c37-38dc-4532-8ba4-a981e1e3b06a",
-          "pid": 17275,
+          "session": "919a24c5-bdd8-4e1b-80a8-18679a8eab0b",
+          "pid": 20246,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -100,8 +98,8 @@
         {
           "mode": "migration",
           "label": "legacy-migration-restart",
-          "session": "bcdb4c37-38dc-4532-8ba4-a981e1e3b06a",
-          "pid": 17282,
+          "session": "919a24c5-bdd8-4e1b-80a8-18679a8eab0b",
+          "pid": 20553,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -136,7 +134,7 @@
       "normalTermination": {
         "diskMatches": true,
         "hostStopped": true,
-        "pid": 15878,
+        "pid": 19212,
         "productionTerminationCommitted": true,
         "schema": 1,
         "scope": "Real NSApp.terminate and production applicationShouldTerminate delegate on the isolated native profile",
@@ -161,35 +159,35 @@
       "inputScope": "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
       "fullscreenScope": "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
       "spacesScope": "Production Spaces surface only; no real foreign-window dispatch is claimed",
-      "candidateArchiveSHA256": "098faa7b24fec3da32c324d5a2ca495ee4b54217390cdea0112daf8d215bf19c",
-      "candidateExecutableSHA256": "a94ecb91c010ed346cc12ed5b6ecd543048715dfaf0ca6614e3348b0514c8672",
-      "quickNotesFixtureExecutableSHA256": "33b3dfb5be77608caf2f7402c726244519e989072fd6106098e320700f252bed",
-      "workbenchFixtureExecutableSHA256": "8d3d3ad3479e4dde614bc6405964f16bce719a3c839a42cd90e101f91861af34",
-      "buildLogSHA256": "3d4488a5ad01b3fd9ebd2ab2eb7da920d52f1ec5055cafb02fccf8e7579b8a8d",
-      "buildLogBytes": 118150,
+      "candidateArchiveSHA256": "1d8194235112f47dfb378518e5dd2f9b67bd7c9c217524c4a51dff7e37bddb17",
+      "candidateExecutableSHA256": "74c367103549dd98b92944f2a1246c2cd923c89959f6cd48ab5b5f68c6c08b9a",
+      "quickNotesFixtureExecutableSHA256": "78b6a7eeea3b08d56aa3aeb5b928a6cca4eef09a4911962bf82f2a86210ee3c2",
+      "workbenchFixtureExecutableSHA256": "622ce10a57698e03fb4a42246c42ef83726d180b33fec94b2aae34aae42dd244",
+      "buildLogSHA256": "9118751263141e5336c0a62330044d266dd8178f9c07744e3e58356631b75c0b",
+      "buildLogBytes": 119605,
       "buildLogRetention": "Original Actions evidence artifact; only small package-verification and candidate-checksum logs are copied here.",
       "visualUse": "Current V2 integration screenshots"
     },
     "own": {
-      "runID": 46194806531,
-      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46194806531",
-      "headSHA": "e3baa1bb16bd2df3a7f692cedc479bb721287e40",
-      "sourceCheckoutSHA": "52d06db5c2499bb1b1e9c8b32ae348352b057797",
+      "runID": 46198811943,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46198811943",
+      "headSHA": "f87774c154644849f89fbf37dafb1b66105de86f",
+      "sourceCheckoutSHA": "ca9621e98c296920996a639c24015dc062b9c2b5",
       "sourceCheckoutNote": "GitHub pull_request test checkout is a merge commit; it differs from the PR head SHA.",
       "pipelineConclusion": "SUCCESS",
       "failedPipelineSteps": [],
       "sourceTests": {
         "label": "own",
-        "runID": 46194806531,
-        "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46194806531",
-        "sourceDiagnosticsArtifactID": 15283541232,
-        "headSHA": "e3baa1bb16bd2df3a7f692cedc479bb721287e40",
-        "sourceCheckoutSHA": "52d06db5c2499bb1b1e9c8b32ae348352b057797",
+        "runID": 46198811943,
+        "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46198811943",
+        "sourceDiagnosticsArtifactID": 15284544032,
+        "headSHA": "f87774c154644849f89fbf37dafb1b66105de86f",
+        "sourceCheckoutSHA": "ca9621e98c296920996a639c24015dc062b9c2b5",
         "checkoutSHANote": "Recorded by the packaged native runner",
         "sourceLogArtifactPath": "swift-tests.log",
-        "sourceLogSHA256": "31770f5d77dd5873b40c1d6b26e95f0abf2c9db477b079b70dd95ab897f1968d",
-        "sourceLogBytes": 650504,
-        "finalTestLine": "✔ Test run with 1015 tests in 164 suites passed after 51.246 seconds.",
+        "sourceLogSHA256": "9009794c941cb8d4f4db2ecfbd17f7ec4de097c60ce4979d44c630ddf171a5b6",
+        "sourceLogBytes": 650650,
+        "finalTestLine": "✔ Test run with 1015 tests in 164 suites passed after 46.049 seconds.",
         "tests": 1015,
         "suites": 164,
         "issues": 0,
@@ -197,7 +195,7 @@
       },
       "nativeNotesUI": {
         "status": "PASS",
-        "passed": 54,
+        "passed": 55,
         "failed": 0,
         "scopeEntries": [
           {
@@ -230,8 +228,8 @@
         {
           "mode": "ui",
           "label": "native-ui",
-          "session": "e7b605f4-ebd8-4c60-9e71-24a9e68f554e",
-          "pid": 22459,
+          "session": "08d810c9-a140-4bce-950d-b575505704ae",
+          "pid": 19237,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -239,8 +237,8 @@
         {
           "mode": "readback",
           "label": "normal-restart",
-          "session": "e7b605f4-ebd8-4c60-9e71-24a9e68f554e",
-          "pid": 23306,
+          "session": "08d810c9-a140-4bce-950d-b575505704ae",
+          "pid": 19905,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -248,8 +246,8 @@
         {
           "mode": "crash-write",
           "label": "crash-write",
-          "session": "e7b605f4-ebd8-4c60-9e71-24a9e68f554e",
-          "pid": 23319,
+          "session": "08d810c9-a140-4bce-950d-b575505704ae",
+          "pid": 19910,
           "exit": -9,
           "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
           "readyMarkerObserved": true,
@@ -259,8 +257,8 @@
         {
           "mode": "crash-readback",
           "label": "crash-restart",
-          "session": "e7b605f4-ebd8-4c60-9e71-24a9e68f554e",
-          "pid": 23445,
+          "session": "08d810c9-a140-4bce-950d-b575505704ae",
+          "pid": 19917,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -268,8 +266,8 @@
         {
           "mode": "migration",
           "label": "legacy-migration",
-          "session": "dd90653a-4b9e-4f6f-a90b-c0dd966c80eb",
-          "pid": 23645,
+          "session": "f4833290-6f8d-44ca-ab49-6108df5283cd",
+          "pid": 20077,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -277,8 +275,8 @@
         {
           "mode": "migration",
           "label": "legacy-migration-restart",
-          "session": "dd90653a-4b9e-4f6f-a90b-c0dd966c80eb",
-          "pid": 23661,
+          "session": "f4833290-6f8d-44ca-ab49-6108df5283cd",
+          "pid": 20234,
           "exit": 0,
           "exited": true,
           "passed": true
@@ -313,7 +311,7 @@
       "normalTermination": {
         "diskMatches": true,
         "hostStopped": true,
-        "pid": 22459,
+        "pid": 19237,
         "productionTerminationCommitted": true,
         "schema": 1,
         "scope": "Real NSApp.terminate and production applicationShouldTerminate delegate on the isolated native profile",
@@ -336,74 +334,74 @@
       "inputScope": "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
       "fullscreenScope": "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
       "spacesScope": "Production Spaces surface only; no real foreign-window dispatch is claimed",
-      "candidateArchiveSHA256": "a35cf83bd7ce6a0096c29b4335f09e83a56a26f21e5be0170f171b224f77546b",
-      "candidateExecutableSHA256": "c009fe8e094519ad05b3392a7e009cea7c71c163fce1bfea5e72e261f813fc6b",
-      "quickNotesFixtureExecutableSHA256": "92721df541521154f1f7b44eb37bdcb7fecf59794124bcb8e2eba4862fbd2e05",
-      "workbenchFixtureExecutableSHA256": "584f90bd1f7cc6a036eae803951fe3f2783aa5c77850f51646cf39afaa41030a",
-      "buildLogSHA256": "12f02b37f343b99f23c4d8d1131df683024bcdf4e5e56e0899245580a362f3a3",
-      "buildLogBytes": 117840,
+      "candidateArchiveSHA256": "b13c30c26a79e582ecebefc8209318a1abf1bc55412446aea7b551a17f883cd4",
+      "candidateExecutableSHA256": "7e3660616295d978b3c6e71b491048d38b6c75aef8fea34c94d3fcdf7e9459b6",
+      "quickNotesFixtureExecutableSHA256": "24c63035072d7a5026e34e610257d2bccdd69df39c321245e596ac38f9a7f623",
+      "workbenchFixtureExecutableSHA256": "89c5c96a25b1167f9461246304869e1aa68668a5d14ac8127913671ca62b68a2",
+      "buildLogSHA256": "6e43d0c025fccb61c1fcd22d2039fbc9b7b341b9c3f02a7a52b6617761169d26",
+      "buildLogBytes": 118313,
       "buildLogRetention": "Original Actions evidence artifact; only small package-verification and candidate-checksum logs are copied here.",
       "visualUse": "Functional pipeline evidence only; older-host PNGs are not copied or presented as V2 visual acceptance."
     }
   },
   "captureAudit": "capture-validation.json",
   "sourceComparison": "source-test-comparison.json",
-  "copiedPNGCount": 27,
-  "copiedUIOnlyPNGCount": 20,
-  "copiedPNGBytes": 1595555,
+  "copiedPNGCount": 28,
+  "copiedUIOnlyPNGCount": 21,
+  "copiedPNGBytes": 1604969,
   "receiptAndMetadataFiles": [
     {
       "file": "receipts/joint/quick-notes-evidence/candidate.sha256",
       "bytes": 101,
-      "sha256": "55211171b464a9e2f5d98bd4426b77eadf44ad7dff9f3918d98e10591067c6fc",
+      "sha256": "965944a8b1ec851acc874f51be92f85f8455609e85af5a3dfa438b8720615c49",
       "sourceArtifactRelativePath": "quick-notes-evidence/candidate.sha256"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
       "bytes": 2200,
-      "sha256": "1e19814a0f170ee8cd364a06addd9766d930f97ca6dbe3e9564ab51f9e8e6e4f",
+      "sha256": "4221141d96dd7c0887325617ba6dcd47362ce7a46bc62d173d34a46c70e8688f",
       "sourceArtifactRelativePath": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/crash-expected.json",
-      "bytes": 2049,
-      "sha256": "b49a97fcb4219cf2dc584608edeef53c13987de6f20ff3b83808784dd0a899a8",
+      "bytes": 2046,
+      "sha256": "3395f58721192bb2a24375d25479a3337f6bfd6d1aaea1707d782007a5634a43",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-expected.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
       "bytes": 2205,
-      "sha256": "9f07d7ee3757ffb856c3ec3c9283d3847d603d1b2673970d61340c82324259c1",
+      "sha256": "da06a056b7c87b462b3e0df7a68d52adc268d0282745a158f3c19c1adbe8a040",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
       "bytes": 2172,
-      "sha256": "f095ca4208cd6dee92b8824c8e98148ba7c40e1903bb5b42e2b41e95744a7f59",
+      "sha256": "01b9188dd36f000f0ba399b2ed93c750ba1a03e75211d8edb835f6b6c1577b37",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/expected.json",
-      "bytes": 1806,
-      "sha256": "f14ef087b281fe12b73450f85359819aeb34975d121b7d7ce2f5db7a5d8ecced",
+      "bytes": 1803,
+      "sha256": "1bcbbebdb4e07104dffe13580b4fd51e76d2d3aa7c8c65c73b5ceb11a70d4f1e",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/expected.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/normal-termination.json",
       "bytes": 338,
-      "sha256": "259949fe2b2589fa97907a441612050aec5c92c898063402e06fdaa077024636",
+      "sha256": "7a1b29359026aa9e59eb79ee2782aec230c050880bad743786641128191dd71b",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/normal-termination.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
       "bytes": 2191,
-      "sha256": "71f69ac54f4e1024bfcccfaf26046506e6f19f58ca817b9191830b1859a3fb7d",
+      "sha256": "9c13b40b827783405f7debca166f80f5dda848a7ceedf09f2e483869ed7630e6",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/combined-text-visibility.json",
       "bytes": 1141,
-      "sha256": "dd2fff18f3437530ce9b47c0d6b9cad08d29dea3cba3c33fafd56f5bf5467a44",
+      "sha256": "ff8d39a2097f9a16ff1fdc50a9ab969c78d282a5a2a2d33af239586f66821a80",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/combined-text-visibility.json"
     },
     {
@@ -415,162 +413,173 @@
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/context-menu-quick-notes-editor.json",
       "bytes": 4265,
-      "sha256": "6757981ddd531fe2e960a32249bda6df9bd4084f004a1976862ddd72982d258e",
+      "sha256": "3e104a5046899ee51ed615404227792515a25720a81fa2659fd25a798812e725",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/context-menu-quick-notes-editor.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/horizontal-bottom-controls.json",
       "bytes": 640,
-      "sha256": "f3f72255aebe325e9990721ab1c24da76ccfd8b4fd4ddd77ab975aca67fad503",
+      "sha256": "cd19048f728ef3055d604c0106712d11a601befa420fca4d68b46658780a765c",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/horizontal-bottom-controls.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/horizontal-bottom-viewport.json",
       "bytes": 333,
-      "sha256": "1b4fdd960890e280158d83348b9eddd618869048d6df01c47f9882c703d7078e",
+      "sha256": "56e81754c5b83e8994c5db8ea387714624c9782d8a2d221060bb803d99c10743",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/horizontal-bottom-viewport.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/horizontal-top-controls.json",
       "bytes": 641,
-      "sha256": "492e656b19ff01ef1144de1edbe1c0867d8724372d95c8049745e0a8a234224e",
+      "sha256": "4763391d9a2e50e23b770c0433c128d1c1eba216959cc9e44f6e4eb0a4bddb0e",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/horizontal-top-controls.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/horizontal-top-viewport.json",
       "bytes": 331,
-      "sha256": "284029b6144901645e69b4c6b06625acb64a1b5a80b36758edd786489218c84e",
+      "sha256": "a5e283848cb0124b9a9dfcdfc4ea9eb6ea02af3e5a584304b0aaf0677cb9a39d",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/horizontal-top-viewport.json"
     },
     {
+      "file": "receipts/joint/quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "bytes": 851,
+      "sha256": "27eac539831e52ede84b556dbc85838feac9e3d992896b4513fa66a3100acd28",
+      "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json"
+    },
+    {
       "file": "receipts/joint/quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
-      "bytes": 24740,
-      "sha256": "28cf561e7e6be1720fc91a804db6794edf99a9605568aea230c2f4c6a8bb348d",
+      "bytes": 25485,
+      "sha256": "c4e13efeec957ad9ef3b557a719735797e8922a9583c0aeca91c125c711c0b2e",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/native/ui/stowed-notes-outside-click.json",
       "bytes": 212,
-      "sha256": "207618f3dc5756bfee1e34c09dd69a4dc7e7926b6a8288ba423cecd4bf754820",
+      "sha256": "4b1c56e46f0ece24cbc753c4c6a778e214a9303e1208ad495be4799da8a0d638",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/stowed-notes-outside-click.json"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/package-verification.log",
       "bytes": 227,
-      "sha256": "cd326e7562ed174048170c866ae7f2e51c27a9565b73941656c96d95dca82200",
+      "sha256": "c13f4e63cc82bfff9a522a0e0355c14f649fb3746dc8f2027d9d1eb9c79999bd",
       "sourceArtifactRelativePath": "quick-notes-evidence/package-verification.log"
     },
     {
       "file": "receipts/joint/quick-notes-evidence/runner-receipt.json",
       "bytes": 2773,
-      "sha256": "c2ebb06a2e24cc10a5797bdf2b568ae629e0faa84ce0377677520caac2806737",
+      "sha256": "ae01ea771811d045ae721424c7daf3fe6854a3ec2690c26c776ed023650137af",
       "sourceArtifactRelativePath": "quick-notes-evidence/runner-receipt.json"
     },
     {
       "file": "receipts/joint/unified-workbench-evidence/native/native-workbench-receipt.json",
       "bytes": 27816,
-      "sha256": "648b06f18d33492178916f4464afa086ba778e2ea46711d463dbbc04bb5ff86c",
+      "sha256": "5e5948f6d9f5e4879881c9b9e368b0bc2849382388d122cdaf1687d49e35dbc5",
       "sourceArtifactRelativePath": "unified-workbench-evidence/native/native-workbench-receipt.json"
     },
     {
       "file": "receipts/joint/unified-workbench-evidence/runner-receipt.json",
       "bytes": 486,
-      "sha256": "51685a2ccff4e0d817ce3c969c68e837775cfad56fa95095e6bf3ddf5147de4d",
+      "sha256": "c5885ba00d9e7e2c4f773ed6fbe8e6adccd010746322877c97e1cf4a1fd1a454",
       "sourceArtifactRelativePath": "unified-workbench-evidence/runner-receipt.json"
     },
     {
       "file": "receipts/joint/github-workflow-evidence.json",
       "bytes": 6012,
-      "sha256": "551473a1ac9a93d53a6a5e6686b6a6bc851ee801300d12d5ed409eef9523da77",
+      "sha256": "ba4c9fbbe408150055d1190941261d09ac62145554e55cdda0268db7efd44d74",
       "source": "GitHub Actions API"
     },
     {
       "file": "receipts/own/quick-notes-evidence/candidate.sha256",
       "bytes": 101,
-      "sha256": "e3a38c4b573a5c956699cdc1d4b1ef342b5689ead42ebbaf7aff9ddb81264eae",
+      "sha256": "4bae95db37cc21052be0a36182e4c87ff375250736a0cc109cd99945f6ee9f5a",
       "sourceArtifactRelativePath": "quick-notes-evidence/candidate.sha256"
     },
     {
       "file": "receipts/own/quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
       "bytes": 2200,
-      "sha256": "21688c488c45b568cc099ec0ae0c2f79055c71c4774dd86d364c25ffc30e4204",
+      "sha256": "bb3dfb5387d6e0c7ff19fa439ddc11ded8ce7be5f97004e792c48786e08147c0",
       "sourceArtifactRelativePath": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/crash-expected.json",
-      "bytes": 2047,
-      "sha256": "374888b8eb75a254787ad297c6a1794654370944070974cae9f269ed9d4691d8",
+      "bytes": 2050,
+      "sha256": "e7f9a4d029c9445a27136ee5c0d49a9ffca2f0bcb928a233e6dc950e2d5da615",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-expected.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
-      "bytes": 2205,
-      "sha256": "aa154eab7e5cba40230249c87692aab69cba701b06040cf4b87ca8149c5a54f4",
+      "bytes": 2204,
+      "sha256": "9ba30d3c7811352c4cb845e3ffb8d78cb61d5d0ecbc69a3b4abd0596ae140159",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
-      "bytes": 2172,
-      "sha256": "7b25297d6a1c3d0157324aac7648310afea590c925510d9fddbddc86237a0b95",
+      "bytes": 2171,
+      "sha256": "d831285e13ac691d2f96e20589e8355da670b5d09c774c316ff7c645e89cd424",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/expected.json",
-      "bytes": 1804,
-      "sha256": "d37267b0ebc957b8b6aa9ddaaf174233214f19b1488393fe1ea79a9ab710fa27",
+      "bytes": 1807,
+      "sha256": "b661c54ac481d27453681161c9ba1a0872dd5051576a75c6ee0d154aebf21022",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/expected.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/normal-termination.json",
       "bytes": 338,
-      "sha256": "bbe4eb9da581af8362473294a12d72ff191bb29f39fd841ee8a3faf866f55702",
+      "sha256": "1a6f25f2851bcd5efced5aded0c5d7e88e1f16011e0750bba150a10aff07eabd",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/normal-termination.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
       "bytes": 2189,
-      "sha256": "68225f0a27c60bd2ba2d4b82235edd2342219bba8c45d28ba4e2fab727c980fb",
+      "sha256": "1b56ab0782e17f7002a9fcc9a0f6a86759a66076eb7e7ce505aa6c83d35a2658",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json"
     },
     {
+      "file": "receipts/own/quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "bytes": 851,
+      "sha256": "e8e10a5f3b46775371ca0e6445697b3cf7937454bedca0d64664002e0af17c86",
+      "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json"
+    },
+    {
       "file": "receipts/own/quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
-      "bytes": 19650,
-      "sha256": "a46f0c86e6fd219a748772104754438c4ae80180e0b05b328be128d27f3ece4f",
+      "bytes": 19993,
+      "sha256": "6347c1c705ec78f4c4298ca7c5f9043770f9bf9af2e60c2e266d09ab6b68f1c1",
       "sourceArtifactRelativePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json"
     },
     {
       "file": "receipts/own/quick-notes-evidence/package-verification.log",
       "bytes": 227,
-      "sha256": "e6011b9810833ed66ee90513d5781d6bff6f9eccdeae017c36b6b7adcf73147e",
+      "sha256": "c54792bc002f200ea49835991c60ea620b151f2e719a126442f3f5452cbbe267",
       "sourceArtifactRelativePath": "quick-notes-evidence/package-verification.log"
     },
     {
       "file": "receipts/own/quick-notes-evidence/runner-receipt.json",
       "bytes": 2773,
-      "sha256": "06f58833f3e7c7e2b739eca3ec06a282ba6ae5fc0a6c09d29bd5fd49fbedadc9",
+      "sha256": "df0e46c559356fa6dbeded433bcbff8a5b1aaf4b9b363303114c7a22e4449b3c",
       "sourceArtifactRelativePath": "quick-notes-evidence/runner-receipt.json"
     },
     {
       "file": "receipts/own/unified-workbench-evidence/native/native-workbench-receipt.json",
       "bytes": 24706,
-      "sha256": "c7070f0d5b153dd794c90c364e1ec5f83608c2b5213ce4313129dfa76e94acca",
+      "sha256": "f9a6be1bce9abedde3a274df84a569b7cf9ed5c6e7b538c311341c0cd18e67e1",
       "sourceArtifactRelativePath": "unified-workbench-evidence/native/native-workbench-receipt.json"
     },
     {
       "file": "receipts/own/unified-workbench-evidence/runner-receipt.json",
       "bytes": 486,
-      "sha256": "0f8dc1e1c3ea90ac1e5df7e72ea34c50980f95f35c4d119bfdbfe90630eb4807",
+      "sha256": "310750a0444fd1f05e9c7f313c457f3ee0b9b800d1ea3dc7b2bbcaee99b6f664",
       "sourceArtifactRelativePath": "unified-workbench-evidence/runner-receipt.json"
     },
     {
       "file": "receipts/own/github-workflow-evidence.json",
       "bytes": 6033,
-      "sha256": "e5e479c2e3bf8acab52a1f726f0a1ed59bd7c0d8d09f1859fbcf422c7c4c8893",
+      "sha256": "e5ad582ea2b364b9716772e0b1611b605d3ec8894278f060d1efa344d172b864",
       "source": "GitHub Actions API"
     }
   ],
   "unverifiedOrExcludedScopes": [
-    "The isolated V2 integration is not an overall green source/test pipeline; six assertions remain in the pinned upstream V2 branch.",
     "Real native-fullscreen entry/exit was not exercised; the production temporary tools panel was opened on the cloud desktop.",
     "No real foreign-window Spaces dispatch, hidden/restored window correctness or multiple physical display hardware qualification is claimed.",
     "Speech, screenshot and lyric contents are isolated generated test data; live microphone recognition and a real music player session are not qualified by these screenshots.",

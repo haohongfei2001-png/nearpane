@@ -186,9 +186,6 @@ private struct TrayTileBackground: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     var body: some View {
         shape.fill(Color(nsColor: .controlBackgroundColor))
-            .overlay {
-                shape.fill(.tint.opacity(colorScheme == .dark ? 0.16 : 0.075))
-            }
             .opacity(reduceTransparency || contrast == .increased ? 1 : 0.90)
             .overlay {
                 shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55) : Color.white.opacity(colorScheme == .dark ? 0.25 : 0.6),

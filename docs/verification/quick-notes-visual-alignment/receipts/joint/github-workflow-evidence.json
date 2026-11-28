@@ -1,15 +1,15 @@
 {
-  "retrievedAtUTC": "2026-11-28 22:30:54 UTC",
-  "runID": 46195986039,
-  "headSHA": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608",
+  "retrievedAtUTC": "2026-11-28 23:09:07 UTC",
+  "runID": 46199299904,
+  "headSHA": "ef2ccb2d61c871eaa76286ba8726cc40519126da",
   "jobs": {
     "jobs": [
       {
-        "id": 141137171006,
+        "id": 141147667219,
         "name": "host",
         "status": "completed",
-        "conclusion": "failure",
-        "run_id": 46195986039,
+        "conclusion": "success",
+        "run_id": 46199299904,
         "logs_url": null,
         "steps": [
           {
@@ -39,7 +39,7 @@
           {
             "name": "Run complete product test suite",
             "status": "completed",
-            "conclusion": "failure",
+            "conclusion": "success",
             "number": 5
           },
           {
@@ -109,60 +109,60 @@
   "artifacts": {
     "artifacts": [
       {
-        "id": 15284121834,
-        "name": "Nearpane-quick-notes-candidate",
-        "size_in_bytes": 35144745,
-        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284121834",
-        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284121834/zip",
-        "expired": false,
-        "created_at": "2026-11-28T22:28:25Z",
-        "expires_at": "2027-02-26T22:18:30Z",
-        "updated_at": "2026-11-28T22:28:25Z",
-        "digest": "sha256:56176d583eafbbf472987324333155e4718d75d6298abf262b4d9599f3d2a140",
-        "workflow_run": {
-          "id": 46195986039,
-          "repository_id": 1450283942,
-          "head_repository_id": 1450283942,
-          "head_branch": "validation/quick-notes-v2",
-          "head_sha": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608"
-        }
-      },
-      {
-        "id": 15284121181,
+        "id": 15285660466,
         "name": "Nearpane-quick-notes-source-diagnostics",
-        "size_in_bytes": 297824,
-        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284121181",
-        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284121181/zip",
+        "size_in_bytes": 376398,
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15285660466",
+        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15285660466/zip",
         "expired": false,
-        "created_at": "2026-11-28T22:24:15Z",
-        "expires_at": "2027-02-26T22:18:30Z",
-        "updated_at": "2026-11-28T22:24:15Z",
-        "digest": "sha256:8e40d5206b6ad08914a3c4f5804ab2ee614375513d1483a23f160c27bab7b6ae",
+        "created_at": "2026-11-28T23:03:49Z",
+        "expires_at": "2027-02-26T22:58:41Z",
+        "updated_at": "2026-11-28T23:03:49Z",
+        "digest": "sha256:007d9b17e8b30605874b3482f75e998185f82c6d64516ec636c279fa5cb459f3",
         "workflow_run": {
-          "id": 46195986039,
+          "id": 46199299904,
           "repository_id": 1450283942,
           "head_repository_id": 1450283942,
           "head_branch": "validation/quick-notes-v2",
-          "head_sha": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608"
+          "head_sha": "ef2ccb2d61c871eaa76286ba8726cc40519126da"
         }
       },
       {
-        "id": 15283878039,
+        "id": 15285226936,
         "name": "Nearpane-quick-notes-evidence",
-        "size_in_bytes": 3640531,
-        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15283878039",
-        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15283878039/zip",
+        "size_in_bytes": 3748614,
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15285226936",
+        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15285226936/zip",
         "expired": false,
-        "created_at": "2026-11-28T22:28:50Z",
-        "expires_at": "2027-02-26T22:18:30Z",
-        "updated_at": "2026-11-28T22:28:50Z",
-        "digest": "sha256:2c2f32dde8efde0838b43c1dc145e2147a2d48ce48bf9f881292c6e60d9e30c3",
+        "created_at": "2026-11-28T23:08:31Z",
+        "expires_at": "2027-02-26T22:58:41Z",
+        "updated_at": "2026-11-28T23:08:31Z",
+        "digest": "sha256:9354975b3a922b38cb4cf3378b52454a03c1d01bdf02988cc6842fdd693cc616",
         "workflow_run": {
-          "id": 46195986039,
+          "id": 46199299904,
           "repository_id": 1450283942,
           "head_repository_id": 1450283942,
           "head_branch": "validation/quick-notes-v2",
-          "head_sha": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608"
+          "head_sha": "ef2ccb2d61c871eaa76286ba8726cc40519126da"
+        }
+      },
+      {
+        "id": 15284822747,
+        "name": "Nearpane-quick-notes-candidate",
+        "size_in_bytes": 35165634,
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284822747",
+        "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15284822747/zip",
+        "expired": false,
+        "created_at": "2026-11-28T23:08:10Z",
+        "expires_at": "2027-02-26T22:58:41Z",
+        "updated_at": "2026-11-28T23:08:10Z",
+        "digest": "sha256:3b60dc7cf3792ec05e773c8eed1125101a2bac5a9bd588aadbad3ccd3a5d6cde",
+        "workflow_run": {
+          "id": 46199299904,
+          "repository_id": 1450283942,
+          "head_repository_id": 1450283942,
+          "head_branch": "validation/quick-notes-v2",
+          "head_sha": "ef2ccb2d61c871eaa76286ba8726cc40519126da"
         }
       }
     ]

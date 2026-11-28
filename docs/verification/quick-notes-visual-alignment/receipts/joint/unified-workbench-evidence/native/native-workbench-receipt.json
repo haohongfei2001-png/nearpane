@@ -335,7 +335,7 @@
       "pixelsHigh" : 674,
       "pixelsWide" : 920,
       "sha256" : "7c2c72667cac40e779e61876c7e8647f3a5fa38248176e4cc2ad5dd634dd5ac4",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -347,7 +347,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "6df5b2f2e6a02865b5ac52679d8c22af39ccc2c298bbd14e73a4cffe28b8b264",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -359,7 +359,7 @@
       "pixelsHigh" : 552,
       "pixelsWide" : 740,
       "sha256" : "74ad26b683cec96b8430c1c59d7dbf116413c371e8558816d083a9dddca28ab3",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -371,7 +371,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "6b92d676671e446580fe1d7588a81b176366ba6b4845c21935dafb20061d7040",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -382,8 +382,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
-      "sha256" : "83cd9f4ae663731aeb74984c76aff5cf6cf9e520f0c51b89b6525bf3eab7b171",
-      "windowNumber" : 62,
+      "sha256" : "ac98508484decc938d84f64a48cc7a1f0b4fd88601290b7ccc2c14fb43857389",
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -394,8 +394,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
-      "sha256" : "a2c1f4f83b3bee0b8f7111e7e68120dc19a2c14069baeb9204c7be3ad9fe2242",
-      "windowNumber" : 62,
+      "sha256" : "dc8e8376bd9ce186913fe21ab5ff590d537025b5765e90fa897383ae128c3063",
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -406,8 +406,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
-      "sha256" : "1842864647e74baf40782f50bee20c44ff592dd8fe6a1c6d2c6bb5ba7c73112f",
-      "windowNumber" : 62,
+      "sha256" : "3f726f6328839423dd3c7b5533c3285f31dbf0fb241a6dde79b3c5747ebe5f9c",
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -419,7 +419,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "59e23a3d694aade88973130d45ac823d77898bd2b23eb5af4b588421bc217c38",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -431,7 +431,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "d5c16495368ce2092a70477679d9b4cb7696f81984def87f333e398d3057b288",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -443,7 +443,7 @@
       "pixelsHigh" : 552,
       "pixelsWide" : 740,
       "sha256" : "1324fea34dd6c5dafe357b54762f72efbe722b47e95dc5c064483572c3bce751",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -455,7 +455,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "489e09a0cdeeb787da476d3a4ca9c7f9483036c6d14448e885d4840aa4158806",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -467,7 +467,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "e60cca84ff71a3755ff60786a79672f17ec2eb58af8fe87ad49abd11772eb9e1",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -479,7 +479,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "1641ba92873bcdd29e243144e97b592be87d8676f91b6184c5073241efbbb89c",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -491,7 +491,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "61e212de27a2330a492c3c5ed41a2a873db2636a2ac073e0343d268b0937cc5e",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -503,7 +503,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "4df1c4f1b8da72608d662af8e16351d8d36a56523ea6cde619138005cbd497ba",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -515,7 +515,7 @@
       "pixelsHigh" : 196,
       "pixelsWide" : 240,
       "sha256" : "8b51fe7b7944b8ae0cd8536b84290ce12cce8dc49339817b415dd036b78851eb",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -527,7 +527,7 @@
       "pixelsHigh" : 260,
       "pixelsWide" : 240,
       "sha256" : "3575c68524e98e5586dd77f5d27c3312d7acd216f24dc9ca710901227554506a",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -539,7 +539,7 @@
       "pixelsHigh" : 144,
       "pixelsWide" : 240,
       "sha256" : "5c17c481ef3f882f3d5fea9d670b743d74cee4a87d827e57d34c607dc7302178",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -550,20 +550,20 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 144,
       "pixelsWide" : 240,
-      "sha256" : "a35a8227e3ca0a05e82ed5a3602670bc46cf25d6598ec2728d0d4e25cd09c7b0",
-      "windowNumber" : 72,
+      "sha256" : "22bca1219e3e2eebd02661a94caaa0f7a3da682a8e07b143d962c0e7923cf4c2",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
       "appearance" : "NSAppearanceNameAqua",
-      "contentHeight" : 612,
+      "contentHeight" : 552,
       "contentWidth" : 240,
       "file" : "13-all-tools-clock-spaces-layout.png",
       "method" : "WindowServer screencapture",
-      "pixelsHigh" : 612,
+      "pixelsHigh" : 552,
       "pixelsWide" : 240,
-      "sha256" : "c8c4214cdfbd4641a04a0dcbb3643a9d553cc544afe8a89b27bae3b819e86db1",
-      "windowNumber" : 72,
+      "sha256" : "2f4287cb92b982a7d1c7caee5b93f1b2b2ba7cfc3efb549691eabefcdcf854f9",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -574,8 +574,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 552,
       "pixelsWide" : 240,
-      "sha256" : "b988a49ec062796578ae2a06ff047c8d63a978fb2da07ae21f9144b5a5b4ea04",
-      "windowNumber" : 72,
+      "sha256" : "e1dd8f1131fe225b35f66bc064d95f1f126eae9b6c9abbb11ba7f66963b5b87e",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -586,8 +586,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 552,
       "pixelsWide" : 240,
-      "sha256" : "b988a49ec062796578ae2a06ff047c8d63a978fb2da07ae21f9144b5a5b4ea04",
-      "windowNumber" : 72,
+      "sha256" : "e1dd8f1131fe225b35f66bc064d95f1f126eae9b6c9abbb11ba7f66963b5b87e",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -598,8 +598,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 192,
       "pixelsWide" : 920,
-      "sha256" : "ca420317aa07518e9fbbe76aa82e8762144a399318cad00c71d15abcd252c482",
-      "windowNumber" : 72,
+      "sha256" : "deb6b8b049e37f6e50ea769fe7e1f98016f8126580fa28c14aadc10e202e3f9d",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -610,8 +610,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 192,
       "pixelsWide" : 920,
-      "sha256" : "ca420317aa07518e9fbbe76aa82e8762144a399318cad00c71d15abcd252c482",
-      "windowNumber" : 72,
+      "sha256" : "deb6b8b049e37f6e50ea769fe7e1f98016f8126580fa28c14aadc10e202e3f9d",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -622,8 +622,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 192,
       "pixelsWide" : 920,
-      "sha256" : "ebc26c25b4c87c7665fac12d8e79fdc17b009968b83975c14f3f832c6c773c38",
-      "windowNumber" : 72,
+      "sha256" : "7b0df3aba154c6e146195374ef4bcd0bceebfebc9d935cb1c632b5b63212c0ab",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -635,7 +635,7 @@
       "pixelsHigh" : 344,
       "pixelsWide" : 240,
       "sha256" : "9a7f56790402a63845b9dab781497836c2b5feb5f88956cb7913dde2df82ebde",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -647,7 +647,7 @@
       "pixelsHigh" : 344,
       "pixelsWide" : 240,
       "sha256" : "7a12ba00fa6d0189a1259834b0a6642c96088c84589ca92adcde87f2198a372c",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -659,7 +659,7 @@
       "pixelsHigh" : 192,
       "pixelsWide" : 240,
       "sha256" : "0ebf85a522d1200748e5d2a79e3cf7dd3be821bfcef684bb14d451fb3a099b01",
-      "windowNumber" : 72,
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -671,7 +671,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "6c16f8fd1e928da44aa18237ae8c0a929acdf36854ffe477140d3e123a5e555a",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -683,7 +683,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "8eb9a4becb668af847f34410c0d2150bfd6f7424ab0de7214461326a4a78889b",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -695,7 +695,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "b3699290d01c05418a2d5e6dffba9274b2450d7b9f96250d086dd539db261438",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -707,7 +707,7 @@
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
       "sha256" : "c03f15db58dd35b9961fa9062734811681badb0b19fd29e6aacfc6400fa9e702",
-      "windowNumber" : 62,
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -718,8 +718,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 188,
       "pixelsWide" : 240,
-      "sha256" : "29973d563136f27d60d7e893ce718003ea9d75d8ccd289413aaff7afda121540",
-      "windowNumber" : 72,
+      "sha256" : "f0982f4a6e79c6493c375bf6822d11f85004098132ef5c9fc031bfdc0956e5d1",
+      "windowNumber" : 74,
       "windowServerVisible" : true
     },
     {
@@ -730,8 +730,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
-      "sha256" : "83cd9f4ae663731aeb74984c76aff5cf6cf9e520f0c51b89b6525bf3eab7b171",
-      "windowNumber" : 62,
+      "sha256" : "ac98508484decc938d84f64a48cc7a1f0b4fd88601290b7ccc2c14fb43857389",
+      "windowNumber" : 66,
       "windowServerVisible" : true
     },
     {
@@ -742,12 +742,12 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 677,
       "pixelsWide" : 920,
-      "sha256" : "a2c1f4f83b3bee0b8f7111e7e68120dc19a2c14069baeb9204c7be3ad9fe2242",
-      "windowNumber" : 62,
+      "sha256" : "dc8e8376bd9ce186913fe21ab5ff590d537025b5765e90fa897383ae128c3063",
+      "windowNumber" : 66,
       "windowServerVisible" : true
     }
   ],
-  "sourceCommit" : "7dd86fead9b6197870b4b666dc95d878188aea25",
+  "sourceCommit" : "33b3f12911f7b312b12750cb26c29caaf7c08714",
   "spacesScope" : "No real window dispatch was performed; PR 16 remains separately qualified",
   "status" : "PASS"
 }

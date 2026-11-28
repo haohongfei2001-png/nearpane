@@ -65,9 +65,18 @@ struct StageGroupDeparture: Equatable {
     struct Selection: Equatable {
         let departure: UUID, member: Stamp?
     }
-    func selection(at point: CGPoint, in size: CGSize, hasImage: (UUID) -> Bool) -> Selection? {
+    func selection(at point: CGPoint, in size: CGSize, displayFrame: SurfaceRect? = nil,
+                   hasImage: (UUID) -> Bool) -> Selection? {
         guard CGRect(origin: .zero, size: size).contains(point) else { return nil }
-        let location = CGPoint(x: point.x / size.width, y: point.y / size.height)
+        let location: CGPoint
+        if let displayFrame {
+            let geometry = SpacePreviewGeometry(displayFrame: displayFrame, size: size)
+            guard geometry.scale > 0 else { return nil }
+            location = CGPoint(x: ((point.x - geometry.origin.x) / geometry.scale + displayFrame.x - area.x) / area.width,
+                               y: ((point.y - geometry.origin.y) / geometry.scale + displayFrame.y - area.y) / area.height)
+        } else {
+            location = CGPoint(x: point.x / size.width, y: point.y / size.height)
+        }
         for member in members.reversed() {
             let r = member.layout
             if CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(location) {
@@ -184,48 +193,103 @@ struct ObservedPictureGroups {
     let visible: Set<UUID>, lifetimes: [DesktopWindowKey:UUID]
 }
 
+/// A concrete button label keeps per-member rendering independent of the map's
+/// conditional view builder and its optional historical-selection closure.
+private struct StageGroupHistoryMemberTile: View {
+    let image: CGImage?
+    let rect: CGRect
+    let action: (() -> Void)?
+    let label: String
+    let identifier: String
+
+    private struct Pixels: View {
+        let image: CGImage?
+        let size: CGSize
+
+        var body: some View {
+            SpaceWindowPixels(image: image)
+                .frame(width: size.width, height: size.height)
+                .contentShape(Rectangle())
+        }
+    }
+
+    private var pixels: Pixels { Pixels(image: image, size: rect.size) }
+
+    private func button(action: @escaping () -> Void) -> some View {
+        let control: Button<Pixels> = Button(action: action, label: { pixels })
+        return control
+            .buttonStyle(PlainButtonStyle())
+            .accessibilityLabel(Text(label))
+            .accessibilityIdentifier(identifier)
+    }
+
+    var body: some View {
+        Group {
+            if let action {
+                button(action: action)
+            } else {
+                pixels.accessibilityHidden(true)
+            }
+        }
+        .offset(x: rect.minX, y: rect.minY)
+    }
+}
+
 /// Front members draw last. A missing picture keeps its own opaque outline over windows behind it.
 struct StageGroupHistoryPicture: View {
     let departure: StageGroupDeparture
     let images: [UUID: CGImage]
     var select: ((StageGroupDeparture.Stamp?) -> Void)? = nil
-    @Environment(\.colorScheme) private var scheme
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .topLeading) {
-                ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
-                    let r = member.layout, w = geometry.size.width * r.width, h = geometry.size.height * r.height
-                    let tile = ZStack {
-                        RoundedRectangle(cornerRadius: 2).fill(DesktopWindowCard.windowBacking(for: scheme))
-                        if let image = images[member.id] {
-                            Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
-                        }
-                    }
-                    .frame(width:w,height:h).clipShape(RoundedRectangle(cornerRadius:2))
-                    .overlay { RoundedRectangle(cornerRadius:2).strokeBorder(.primary.opacity(0.45),lineWidth:0.8) }
-                    .contentShape(Rectangle())
-                    Group {
-                        if let select, images[member.id] != nil {
-                            Button { select(departure.stamp(for: member)) } label: { tile }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("恢复组合并聚焦第 " + String(index + 1) + " 扇窗口")
-                                .accessibilityIdentifier("held-window:" + member.id.uuidString)
-                        } else {
-                            tile.accessibilityHidden(true)
-                        }
-                    }.offset(x:geometry.size.width*r.x,y:geometry.size.height*r.y)
-                }
-            }.frame(width:geometry.size.width,height:geometry.size.height,alignment:.topLeading)
-            .overlay {
-                if let select {
-                    DesktopMapWindowSelection(target: { point in
-                        departure.selection(at: point, in: geometry.size) { images[$0] != nil }
-                    }, select: { select($0.member) }).accessibilityHidden(true)
-                }
+    var displayFrame: SurfaceRect? = nil
+    private var aspectRatio: Double {
+        let canvas = displayFrame ?? departure.area
+        return canvas.width / max(1, canvas.height)
+    }
+
+    private func memberRect(_ member: StageGroupDeparture.Member, in size: CGSize) -> CGRect {
+        if let displayFrame {
+            return SpacePreviewGeometry(displayFrame: displayFrame, size: size)
+                .project(member.before.frame) ?? .zero
+        }
+        let r = member.layout
+        return CGRect(x: size.width * r.x, y: size.height * r.y,
+                      width: size.width * r.width, height: size.height * r.height)
+    }
+
+    private func memberTile(_ member: StageGroupDeparture.Member, index: Int, size: CGSize) -> StageGroupHistoryMemberTile {
+        let rect: CGRect = memberRect(member, in: size)
+        let image: CGImage? = images[member.id]
+        let action: (() -> Void)?
+        if let select, image != nil {
+            let stamp: StageGroupDeparture.Stamp = departure.stamp(for: member)
+            action = { select(stamp) }
+        } else {
+            action = nil
+        }
+        let label: String = "恢复组合并聚焦第 \(index + 1) 扇窗口"
+        let identifier: String = "held-window:" + member.id.uuidString
+        return StageGroupHistoryMemberTile(image: image, rect: rect, action: action, label: label, identifier: identifier)
+    }
+
+    private func mapContent(size: CGSize) -> some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(departure.members.enumerated()), id: \.element.id) { index, member in
+                memberTile(member, index: index, size: size)
             }
         }
-        .aspectRatio(departure.area.width/departure.area.height,contentMode:.fit).clipped()
-        .background(.primary.opacity(0.09), in:RoundedRectangle(cornerRadius:7))
-        .overlay { RoundedRectangle(cornerRadius:7).strokeBorder(.primary.opacity(0.4)).allowsHitTesting(false) }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .overlay {
+            if let select {
+                DesktopMapWindowSelection(target: { point in
+                    departure.selection(at: point, in: size, displayFrame: displayFrame) { images[$0] != nil }
+                }, select: { select($0.member) }).accessibilityHidden(true)
+            }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in mapContent(size: geometry.size) }
+            .aspectRatio(aspectRatio, contentMode: .fit)
+            .clipped()
     }
 }

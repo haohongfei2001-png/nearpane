@@ -33,8 +33,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 239,
       "pixelsWide" : 240,
-      "sha256" : "47ef6730322adc65d41e3645543b97e18f2ab56a921d48ee33f87aec76873574",
-      "windowNumber" : 134,
+      "sha256" : "9d29f527451873aadaae2ee325f0036fac6ac3138f0a8a91b149d3cf471c2858",
+      "windowNumber" : 129,
       "windowServerVisible" : true
     },
     {
@@ -45,12 +45,12 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "c0c86b40dd88b783129e05946af1a586e04636ee2803c96873f8867036b51aa6",
-      "windowNumber" : 128,
+      "sha256" : "565c476da729d6f27a785c1d592b3f3680f6600ee4cd5789d58c0fa9014b585e",
+      "windowNumber" : 127,
       "windowServerVisible" : true
     }
   ],
-  "sourceCommit" : "7dd86fead9b6197870b4b666dc95d878188aea25",
+  "sourceCommit" : "33b3f12911f7b312b12750cb26c29caaf7c08714",
   "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
   "status" : "PASS"
 }

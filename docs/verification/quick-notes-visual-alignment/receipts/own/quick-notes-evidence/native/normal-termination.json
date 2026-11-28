@@ -1,7 +1,7 @@
 {
   "diskMatches" : true,
   "hostStopped" : true,
-  "pid" : 22459,
+  "pid" : 19237,
   "productionTerminationCommitted" : true,
   "schema" : 1,
   "scope" : "Real NSApp.terminate and production applicationShouldTerminate delegate on the isolated native profile",

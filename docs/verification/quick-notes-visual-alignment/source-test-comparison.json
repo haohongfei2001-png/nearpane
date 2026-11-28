@@ -1,21 +1,21 @@
 {
-  "schema": 1,
-  "status": "NO_ADDITIONAL_FAILURES_OVER_PINNED_UPSTREAM",
-  "jointSuiteStatus": "FAIL",
-  "method": "Compared failed test names, Swift source locations and complete recorded assertions including continuation lines, normalizing nondeterministic object addresses and generated UUIDs. Source logs remain in the linked Actions artifacts and are identified by SHA-256; full logs are not duplicated here.",
+  "schema": 2,
+  "status": "ALL_SOURCE_SUITES_PASS",
+  "jointSuiteStatus": "PASS",
+  "method": "Read final source-suite results from original Actions diagnostics for the exact pinned Notes, upstream V2 and joint candidates. Source logs are identified by SHA-256 and retained in Actions artifacts.",
   "logs": [
     {
       "label": "own",
-      "runID": 46194806531,
-      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46194806531",
-      "sourceDiagnosticsArtifactID": 15283541232,
-      "headSHA": "e3baa1bb16bd2df3a7f692cedc479bb721287e40",
-      "sourceCheckoutSHA": "52d06db5c2499bb1b1e9c8b32ae348352b057797",
+      "runID": 46198811943,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46198811943",
+      "sourceDiagnosticsArtifactID": 15284544032,
+      "headSHA": "f87774c154644849f89fbf37dafb1b66105de86f",
+      "sourceCheckoutSHA": "ca9621e98c296920996a639c24015dc062b9c2b5",
       "checkoutSHANote": "Recorded by the packaged native runner",
       "sourceLogArtifactPath": "swift-tests.log",
-      "sourceLogSHA256": "31770f5d77dd5873b40c1d6b26e95f0abf2c9db477b079b70dd95ab897f1968d",
-      "sourceLogBytes": 650504,
-      "finalTestLine": "✔ Test run with 1015 tests in 164 suites passed after 51.246 seconds.",
+      "sourceLogSHA256": "9009794c941cb8d4f4db2ecfbd17f7ec4de097c60ce4979d44c630ddf171a5b6",
+      "sourceLogBytes": 650650,
+      "finalTestLine": "✔ Test run with 1015 tests in 164 suites passed after 46.049 seconds.",
       "tests": 1015,
       "suites": 164,
       "issues": 0,
@@ -23,129 +23,41 @@
     },
     {
       "label": "upstream-v2",
-      "runID": 46195586168,
-      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46195586168",
-      "sourceDiagnosticsArtifactID": 15283896456,
-      "headSHA": "4dccf2e13839dff828692c964f5b4a06337c46f0",
+      "runID": 46198304841,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46198304841",
+      "sourceDiagnosticsArtifactID": 15284344446,
+      "headSHA": "e72eb8170012d486a01b725a8f031ab02fc9ae16",
       "sourceCheckoutSHA": null,
       "checkoutSHANote": "Not recorded in this source diagnostic; headSHA identifies the pinned upstream commit",
       "sourceLogArtifactPath": "quick-notes-evidence/swift-tests.log",
-      "sourceLogSHA256": "968da6000be7dea2c325bce24a5ab9e9314415c4974014c7a8c81dff0153e5fe",
-      "sourceLogBytes": 658241,
-      "finalTestLine": "✘ Test run with 1039 tests in 166 suites failed after 52.646 seconds with 6 issues.",
+      "sourceLogSHA256": "333331696003db69c49f1d84c8b035f7463cdd695b8007192f09d230ed328952",
+      "sourceLogBytes": 658131,
+      "finalTestLine": "✔ Test run with 1039 tests in 166 suites passed after 47.808 seconds.",
       "tests": 1039,
       "suites": 166,
-      "issues": 6,
-      "status": "FAIL"
+      "issues": 0,
+      "status": "PASS"
     },
     {
       "label": "joint",
-      "runID": 46195986039,
-      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46195986039",
-      "sourceDiagnosticsArtifactID": 15284121181,
-      "headSHA": "104b72b6ab6bc9306ffc185c8a4a5bca3a005608",
-      "sourceCheckoutSHA": "7dd86fead9b6197870b4b666dc95d878188aea25",
+      "runID": 46199299904,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46199299904",
+      "sourceDiagnosticsArtifactID": 15285660466,
+      "headSHA": "ef2ccb2d61c871eaa76286ba8726cc40519126da",
+      "sourceCheckoutSHA": "33b3f12911f7b312b12750cb26c29caaf7c08714",
       "checkoutSHANote": "Recorded by the packaged native runner",
       "sourceLogArtifactPath": "quick-notes-evidence/swift-tests.log",
-      "sourceLogSHA256": "dac8bd8f43e6f90fc4f76024072b50af7715c1bf1965374923e7990523804c36",
-      "sourceLogBytes": 661662,
-      "finalTestLine": "✘ Test run with 1040 tests in 167 suites failed after 41.463 seconds with 6 issues.",
+      "sourceLogSHA256": "20c2f202406f92900eb609453a7b7c3e35f7991e8d348d5860f611b85f69067b",
+      "sourceLogBytes": 661674,
+      "finalTestLine": "✔ Test run with 1040 tests in 167 suites passed after 54.937 seconds.",
       "tests": 1040,
       "suites": 167,
-      "issues": 6,
-      "status": "FAIL"
+      "issues": 0,
+      "status": "PASS"
     }
   ],
-  "baselineFinal": [
-    "✘ Test run with 1039 tests in 166 suites failed after 52.646 seconds with 6 issues."
-  ],
-  "compositeFinal": [
-    "✘ Test run with 1040 tests in 167 suites failed after 41.463 seconds with 6 issues."
-  ],
-  "baselineFailedTests": {
-    "workRectSurvivesEveryPresentationAndInternalEdit()": 1,
-    "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()": 2,
-    "nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking()": 1,
-    "realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront()": 1,
-    "spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent()": 1
-  },
-  "compositeFailedTests": {
-    "workRectSurvivesEveryPresentationAndInternalEdit()": 1,
-    "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()": 2,
-    "nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking()": 1,
-    "realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront()": 1,
-    "spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent()": 1
-  },
-  "newFailedTests": {},
-  "resolvedTests": [],
-  "addedIssues": [],
-  "removedIssues": [],
-  "completeAssertionComparison": {
-    "baselineIssues": [
-      {
-        "test": "workRectSurvivesEveryPresentationAndInternalEdit()",
-        "location": "WorkspaceLayoutTests.swift:118",
-        "detail": "Caught error: .narrowerThanPanel"
-      },
-      {
-        "test": "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()",
-        "location": "AppleNativeStageCardTests.swift:142",
-        "detail": "Expectation failed: (AppleNativeStageCard.layoutFrames([key], currentStage: false, screen: display, rows: inactive,\n            retained: active, lifetime: { _ in lifetime })[key]?.frame → SurfaceRect(x: 310.0, y: 30.0, width: 75.0, height: 40.0)) == (original → SurfaceRect(x: 500.0, y: 120.0, width: 550.0, height: 400.0))"
-      },
-      {
-        "test": "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()",
-        "location": "AppleNativeStageCardTests.swift:144",
-        "detail": "Expectation failed: (AppleNativeStageCard.layoutFrames([key], currentStage: false, screen: display, rows: inactive,\n            retained: active, lifetime: { _ in UUID() }) → [NearpaneUI.DesktopWindowKey(pid: 400, birth: 800, number: 20): NearpaneUI.AppleNativeStageCard.Measurement(frame: NearpaneCore.SurfaceRect(x: 310.0, y: 30.0, width: 75.0, height: 40.0), lifetime: Optional(<uuid>))]).isEmpty → false"
-      },
-      {
-        "test": "nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking()",
-        "location": "DesktopRosterPresentationTests.swift:213",
-        "detail": "Expectation failed: (left.count == visibleImages.count → false) && (right.count == visibleImages.count → <not evaluated>)"
-      },
-      {
-        "test": "realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront()",
-        "location": "IntegratedHostTests.swift:393",
-        "detail": "Expectation failed: (abs(layout.contentHeight - rect.height) → 140.0) < (1 → 1.0)"
-      },
-      {
-        "test": "spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent()",
-        "location": "SurfaceGlassTests.swift:166",
-        "detail": "Expectation failed: (expected.redComponent > 0.9 && expected.greenComponent < 0.1 → false) && (expected.blueComponent < 0.1 → <not evaluated>)"
-      }
-    ],
-    "compositeIssues": [
-      {
-        "test": "workRectSurvivesEveryPresentationAndInternalEdit()",
-        "location": "WorkspaceLayoutTests.swift:118",
-        "detail": "Caught error: .narrowerThanPanel"
-      },
-      {
-        "test": "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()",
-        "location": "AppleNativeStageCardTests.swift:142",
-        "detail": "Expectation failed: (AppleNativeStageCard.layoutFrames([key], currentStage: false, screen: display, rows: inactive,\n            retained: active, lifetime: { _ in lifetime })[key]?.frame → SurfaceRect(x: 310.0, y: 30.0, width: 75.0, height: 40.0)) == (original → SurfaceRect(x: 500.0, y: 120.0, width: 550.0, height: 400.0))"
-      },
-      {
-        "test": "aStripThumbnailCannotReplaceTheOriginalLayoutOfEitherDocument()",
-        "location": "AppleNativeStageCardTests.swift:144",
-        "detail": "Expectation failed: (AppleNativeStageCard.layoutFrames([key], currentStage: false, screen: display, rows: inactive,\n            retained: active, lifetime: { _ in UUID() }) → [NearpaneUI.DesktopWindowKey(pid: 400, birth: 800, number: 20): NearpaneUI.AppleNativeStageCard.Measurement(frame: NearpaneCore.SurfaceRect(x: 310.0, y: 30.0, width: 75.0, height: 40.0), lifetime: Optional(<uuid>))]).isEmpty → false"
-      },
-      {
-        "test": "nativeRosterKeepsDisplaySizedCardsAfterToolsAndScrollsWithoutShrinking()",
-        "location": "DesktopRosterPresentationTests.swift:213",
-        "detail": "Expectation failed: (left.count == visibleImages.count → false) && (right.count == visibleImages.count → <not evaluated>)"
-      },
-      {
-        "test": "realHiddenPanelCanMountBothDomainsAndReflowWithoutOrderingFront()",
-        "location": "IntegratedHostTests.swift:393",
-        "detail": "Expectation failed: (abs(layout.contentHeight - rect.height) → 140.0) < (1 → 1.0)"
-      },
-      {
-        "test": "spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent()",
-        "location": "SurfaceGlassTests.swift:166",
-        "detail": "Expectation failed: (expected.redComponent > 0.9 && expected.greenComponent < 0.1 → false) && (expected.blueComponent < 0.1 → <not evaluated>)"
-      }
-    ],
-    "addedIssues": [],
-    "removedIssues": []
+  "priorEvidence": {
+    "commit": "ad7d6784a24b39e19a2ead793dc79bfa322c11ac",
+    "note": "The older V2 4dcc candidate had six source failures, since corrected in the independent upstream V2 task. Its screenshot also exposed an interior Notes text clipping bug. Both old qualifications are superseded by this fresh run, not reclassified as passes."
   }
 }

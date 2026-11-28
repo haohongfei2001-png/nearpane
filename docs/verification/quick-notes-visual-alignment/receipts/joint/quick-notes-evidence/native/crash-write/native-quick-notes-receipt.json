@@ -45,12 +45,12 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 239,
       "pixelsWide" : 240,
-      "sha256" : "a233bf26072132a14d5ec0df216734be8fa1ef0ed886a03f7dea955842b24044",
-      "windowNumber" : 124,
+      "sha256" : "891fa2acacb06e2c198affee8671c1a6ef700d738020e2ee4fdd42f82dc3f361",
+      "windowNumber" : 123,
       "windowServerVisible" : true
     }
   ],
-  "sourceCommit" : "7dd86fead9b6197870b4b666dc95d878188aea25",
+  "sourceCommit" : "33b3f12911f7b312b12750cb26c29caaf7c08714",
   "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
   "status" : "READY_FOR_SIGKILL"
 }

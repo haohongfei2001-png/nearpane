@@ -71,9 +71,11 @@ public struct LyricPanelView: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    if !inheritsHostAppearance {
+                      RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                         .strokeBorder(contrast == .increased ? secondary.opacity(0.6)
                                       : dark ? Color.white.opacity(0.20) : Color.white.opacity(0.76), lineWidth: 1)
+                    }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
                 .accessibilityElement(children: .contain)
@@ -127,7 +129,11 @@ public struct LyricPanelView: View {
     }
 
     @ViewBuilder private var surface: some View {
-        if reduceTransparency || contrast == .increased {
+        if inheritsHostAppearance {
+            // The host supplies the same neutral material/transparency as its
+            // other modules; lyrics and all established controls stay untouched.
+            Color.clear
+        } else if reduceTransparency || contrast == .increased {
             dark ? Color(red: 0.157, green: 0.173, blue: 0.204)
                  : Color(red: 0.965, green: 0.965, blue: 0.961)
         } else {

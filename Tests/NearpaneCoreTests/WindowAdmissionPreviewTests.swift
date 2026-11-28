@@ -8,6 +8,9 @@ struct WindowAdmissionPreviewTests {
         var prefs = WorkspacePreferences()
         prefs.newWindow = .joinExisting
         var saved = DisplaySettings()
+        // Keep the existing partition fixture's explicit 100 pt reservation.
+        // It represents a legacy profile, before V2's supported thickness range.
+        saved.visualStyleRevision = 0
         saved.measures[.panelWidth] = .init(100)
         return .init(display: "side", screen: display, usable: display, primary: false, settings: saved, edge: .left,
                      preferences: prefs, recoveryClear: true, exclusive: true)

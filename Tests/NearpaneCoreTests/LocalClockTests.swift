@@ -51,7 +51,7 @@ import Testing
         // A retired pin preference cannot hide an enabled clock from the ordered stack.
         let layout = LayoutComposer.compose(width: 240, height: 832, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false, toolOrder: [BuiltinCatalog.clock])
-        #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 40)
+        #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
         #expect(host.registry.states[BuiltinCatalog.notes] == nil)
         host.setClockTimeZone(nil)
         #expect(store.value.clockTimeZoneID == nil)

@@ -1,0 +1,49 @@
+{
+  "sources": [
+    {
+      "label": "产品宪章",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/PRODUCT_CONSTITUTION.md"
+    },
+    {
+      "label": "视觉权威",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/design/NEARPANE-VISUAL-AUTHORITY.md"
+    },
+    {
+      "label": "语音界面",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/Sources/NearpaneVoice/VoiceSurface.swift"
+    },
+    {
+      "label": "歌词界面",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/Products/LyricTile/Sources/LyricUI/LyricPanelView.swift"
+    },
+    {
+      "label": "歌词显示状态",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/Products/LyricTile/Sources/LyricUI/LyricPanelPresentation.swift"
+    },
+    {
+      "label": "截图与文件界面",
+      "url": "https://github.com/haohongfei2001-png/nearpane/blob/c74ea94520f55bc784f110176c59f5a38f1f1935/Sources/NearpaneTray/TraySurface.swift"
+    },
+    {
+      "label": "Saytile 字体",
+      "url": "https://github.com/haohongfei2001-png/saytile/blob/f3baa0a255931dbb16291690699790e3d54f8bde/Sources/SaytileVoiceUI/ReferencePanelStyle.swift"
+    },
+    {
+      "label": "Apple 字体",
+      "url": "https://developer.apple.com/fonts/"
+    },
+    {
+      "label": "实际桌面壁纸",
+      "url": "https://github.com/LAYTAT/macOS-Wallpapers"
+    },
+    {
+      "label": "歌曲和封面：朴树《送别 (Live)》",
+      "url": "https://music.apple.com/cn/album/1599238398?i=1599238657"
+    }
+  ],
+  "wallpapers": [
+    "https://raw.githubusercontent.com/LAYTAT/macOS-Wallpapers/main/26-Tahoe-Beach-Day.png",
+    "https://raw.githubusercontent.com/LAYTAT/macOS-Wallpapers/main/26-Tahoe-Beach-Night.png"
+  ],
+  "artwork": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/6a/a0/5b/6aa05b3d-466e-9afa-729e-920cd10e4de4/193017040241.jpg/600x600bb.jpg"
+}

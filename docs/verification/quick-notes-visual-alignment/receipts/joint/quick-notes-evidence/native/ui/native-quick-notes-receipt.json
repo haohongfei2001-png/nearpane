@@ -99,7 +99,7 @@
     },
     {
       "check" : "complete-task-native-action",
-      "detail" : "Native accessibility press: quick-notes-toggle-AA1D67D6-0EE8-48BE-AA58-8F9D18F01959",
+      "detail" : "Native accessibility press: quick-notes-toggle-74B52EF6-1916-4215-A69F-7DE04A5EA39B",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -147,7 +147,7 @@
     },
     {
       "check" : "completed-history-select",
-      "detail" : "Native accessibility press: notebook-row-AA1D67D6-0EE8-48BE-AA58-8F9D18F01959",
+      "detail" : "Native accessibility press: notebook-row-74B52EF6-1916-4215-A69F-7DE04A5EA39B",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -171,7 +171,7 @@
     },
     {
       "check" : "reopened-task-select",
-      "detail" : "Native accessibility press: notebook-row-AA1D67D6-0EE8-48BE-AA58-8F9D18F01959",
+      "detail" : "Native accessibility press: notebook-row-74B52EF6-1916-4215-A69F-7DE04A5EA39B",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -201,7 +201,7 @@
     },
     {
       "check" : "select-removal-fixture",
-      "detail" : "Native accessibility press: notebook-row-4A71CA01-BC38-4761-AA60-FBAC532E754B",
+      "detail" : "Native accessibility press: notebook-row-A96BF42C-4765-4394-8692-5F5A5215F783",
       "evidenceKind" : "native-accessibility",
       "passed" : true
     },
@@ -269,6 +269,12 @@
       "check" : "overflow-fixture-seeded",
       "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
       "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "narrow-overflow-native-text-visible",
+      "detail" : "At 220 pt, the directly entered task and the first labelled overflow fixture retain their complete laid-out text inside the actual native viewports; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
       "passed" : true
     },
     {
@@ -403,7 +409,7 @@
       "pixelsHigh" : 108,
       "pixelsWide" : 240,
       "sha256" : "ba01fdcda9c2f91098187dec373552af7249e629c2137796dc6d816217d6a336",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -414,8 +420,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 130,
       "pixelsWide" : 240,
-      "sha256" : "9a626a1709adecba2fb65aff6cd54b2fa4f2cb2f8cab4581cf267906445a5bd6",
-      "windowNumber" : 82,
+      "sha256" : "efe0e1c2f5f45188f5be6b090b926a9bc5878838ce96f4c3782597cc733a0aa2",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -426,8 +432,20 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 110,
       "pixelsWide" : 240,
+      "sha256" : "5a0d504570bbfc759f3c45129c4fabe9726ce898264d919d1d8551b73f36f00a",
+      "windowNumber" : 83,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 110,
+      "contentWidth" : 240,
+      "file" : "02a-converted-task.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 110,
+      "pixelsWide" : 240,
       "sha256" : "26dd15a45f5d23e8e2e3742588b52738a108dacdc4f83db56fc8983484ec7b0f",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -439,7 +457,7 @@
       "pixelsHigh" : 221,
       "pixelsWide" : 240,
       "sha256" : "5e44bed81cb4b9f738a6094fa61bf5d9d9fe61d696f8bc971a8618c5cde6dc0d",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -451,7 +469,7 @@
       "pixelsHigh" : 175,
       "pixelsWide" : 240,
       "sha256" : "43a357c0cc2db269db74ac3f5adf8cd9d14beb56c9233cd32deb128135d5ebab",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -462,8 +480,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "9ded09a81f5e91f79bc596b0f84b9bb491b3134d975b2097b0154568229d1e56",
-      "windowNumber" : 77,
+      "sha256" : "36350be5da36fdd9102e094302161e805d6ce38e421b84b2b645408c56fb5453",
+      "windowNumber" : 78,
       "windowServerVisible" : true
     },
     {
@@ -474,8 +492,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 237,
       "pixelsWide" : 220,
-      "sha256" : "8ade36930309d4a8679dc5fdd33f4875604c6eb6506691f228cabd85f5b6d445",
-      "windowNumber" : 82,
+      "sha256" : "e39b1968e68f4b30f3f7c44aa6080cead749ed9f175490cd05e32961b9e8ed7e",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -486,8 +504,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 237,
       "pixelsWide" : 420,
-      "sha256" : "5f0f66b2833026ab015cdab94e7388b34c2dc26eb54dcd25effe3dcfabada40a",
-      "windowNumber" : 82,
+      "sha256" : "cc799bfadc1f37d6566e33705714c5cf4180022b4fb2692cd3f00553bd50d214",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -498,8 +516,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 237,
       "pixelsWide" : 420,
-      "sha256" : "dc7e19e2cf14e3c0bd5329777c6bb26026fd7cafc338f9ce3270b34285c6bf16",
-      "windowNumber" : 82,
+      "sha256" : "0cba40a792bf01f19579c6459cae1017921a159c501aab37d2dbfa6e97d27558",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -510,8 +528,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "21da9c2b2cbb06863b81a304a32d2e03f30406aae0a0fad3a44002e06cbe3fd8",
-      "windowNumber" : 77,
+      "sha256" : "6e3afcb17a169e9945a3d63611d1bd26c62a23df486313090a01132602862f6d",
+      "windowNumber" : 78,
       "windowServerVisible" : true
     },
     {
@@ -522,8 +540,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 192,
       "pixelsWide" : 240,
-      "sha256" : "2a77c8acc35ef0b5a0b53b85794ad53283895c46c6dc33d1e0cdb1e9dcf54091",
-      "windowNumber" : 82,
+      "sha256" : "1e86724ad53f083eb18599648b09571910e2ef89e660ed6a7424d324673e025b",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -534,8 +552,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 192,
       "pixelsWide" : 240,
-      "sha256" : "2a77c8acc35ef0b5a0b53b85794ad53283895c46c6dc33d1e0cdb1e9dcf54091",
-      "windowNumber" : 82,
+      "sha256" : "1e86724ad53f083eb18599648b09571910e2ef89e660ed6a7424d324673e025b",
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -546,8 +564,8 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 678,
       "pixelsWide" : 920,
-      "sha256" : "f3f6a91f36aecfd259b086113aab3b49a7c55b46b69a5154f5884d51e91b5ed5",
-      "windowNumber" : 77,
+      "sha256" : "e4a0298cb80381b0d37fd3928e0c97f8a313fa44743d374330f3958f073235ec",
+      "windowNumber" : 78,
       "windowServerVisible" : true
     },
     {
@@ -559,7 +577,7 @@
       "pixelsHigh" : 588,
       "pixelsWide" : 240,
       "sha256" : "056af4343a74755325729c57e8471aaa891cf2a4b696f11ea97cf70ea3cd3c20",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -571,7 +589,7 @@
       "pixelsHigh" : 588,
       "pixelsWide" : 240,
       "sha256" : "d3b349f64fe1768e11cc16dcbe1f2140273449f92f3be4375c2b0411face5d1b",
-      "windowNumber" : 82,
+      "windowNumber" : 83,
       "windowServerVisible" : true
     },
     {
@@ -582,7 +600,7 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 588,
       "pixelsWide" : 506,
-      "sha256" : "3805bf6473d551b6c2eeaa66c61aedb5805f308a820ab1859343a3891144a1d6",
+      "sha256" : "fd31a29b3b0ae31619801116bbf27057e95d4f77c684eb7b4eacdf90f3532ac4",
       "windowNumber" : 102,
       "windowServerVisible" : true
     },
@@ -596,12 +614,12 @@
       "pixelsWide" : 1024,
       "quartzDisplayBounds" : "{{0, 0}, {1024, 768}}",
       "renderFallback" : false,
-      "sha256" : "c36d276ca6f47ccf870aec1485cf9d32f586d7d18d29405c5c176f4c50bbdf8c",
+      "sha256" : "9fb366cbd46ecd5cc8e7e6e067689f0a37abf1a9fd8f18197036d525a7346a80",
       "windows" : [
         {
           "appearance" : "NSAppearanceNameAqua",
           "frame" : "{{768, 134}, {240, 588}}",
-          "windowNumber" : 82
+          "windowNumber" : 83
         },
         {
           "appearance" : "NSAppearanceNameAqua",
@@ -619,7 +637,7 @@
       "method" : "WindowServer screencapture",
       "pixelsHigh" : 588,
       "pixelsWide" : 506,
-      "sha256" : "5700818eee1880dc367fa87557911e225801d6bb9ef0de7e6f662a8a4f3533f1",
+      "sha256" : "944e8791fc41910bc15eeb53569130c11dfee9cd455ac7cf6ae6ff7255d0ac2b",
       "windowNumber" : 102,
       "windowServerVisible" : true
     },
@@ -633,12 +651,12 @@
       "pixelsWide" : 1024,
       "quartzDisplayBounds" : "{{0, 0}, {1024, 768}}",
       "renderFallback" : false,
-      "sha256" : "fac4aedaeb7eaaec0ff854a82d4b1ffea703063ea3a8d590211be6872f6a1c25",
+      "sha256" : "5ba2807a8fe59064b95645ce2ca346d1535a6447a658df42dfc17f485b0851f1",
       "windows" : [
         {
           "appearance" : "NSAppearanceNameDarkAqua",
           "frame" : "{{768, 134}, {240, 588}}",
-          "windowNumber" : 82
+          "windowNumber" : 83
         },
         {
           "appearance" : "NSAppearanceNameDarkAqua",
@@ -656,12 +674,12 @@
       "method" : "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)",
       "pixelsHigh" : 605,
       "pixelsWide" : 240,
-      "sha256" : "2cc875c3aac6338cb70db44887124a5e092948450bb584301c9af0ae167f2748",
-      "windowNumber" : 104,
+      "sha256" : "6d6f891ddb1d767d3e6db5097d42ba80667c0665bf64ddc5d8aad31dda60ed7d",
+      "windowNumber" : 103,
       "windowServerVisible" : true
     }
   ],
-  "sourceCommit" : "7dd86fead9b6197870b4b666dc95d878188aea25",
+  "sourceCommit" : "33b3f12911f7b312b12750cb26c29caaf7c08714",
   "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
   "status" : "PASS"
 }

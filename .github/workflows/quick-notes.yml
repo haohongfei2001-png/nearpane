@@ -16,7 +16,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: quick-notes-${{ github.head_ref || github.ref }}
+  group: quick-notes-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
   host:
@@ -52,6 +52,7 @@ jobs:
       - name: Run complete product test suite
         env:
           NEARPANE_ROSTER_SAMPLE_DIR: ${{ github.workspace }}/build/quick-notes-evidence/current-render-samples
+          NEARPANE_VISUAL_V2_SAMPLE_DIR: ${{ github.workspace }}/build/sidebar-visual-v2-evidence
         run: |
           mkdir -p "$NEARPANE_ROSTER_SAMPLE_DIR"
           set -o pipefail
@@ -61,7 +62,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: Nearpane-quick-notes-source-diagnostics
-          path: build/quick-notes-evidence
+          path: |
+            build/quick-notes-evidence
+            build/sidebar-visual-v2-evidence
           if-no-files-found: warn
       - name: Compile and verify complete packaged Host
         if: ${{ !cancelled() }}
@@ -107,4 +110,5 @@ jobs:
           path: |
             build/quick-notes-evidence
             build/unified-workbench-evidence
+            build/sidebar-visual-v2-evidence
           if-no-files-found: warn
