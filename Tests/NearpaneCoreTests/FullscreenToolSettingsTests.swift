@@ -76,6 +76,24 @@ struct FullscreenToolSettingsTests {
         #expect(paused.content.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
     }
 
+    @Test func horizontalDesktopDoesNotRotateTheTemporaryFullscreenWorkspace() throws {
+        for edge in [SurfaceEdge.top, .bottom] {
+            var settings = DisplaySettings()
+            settings.edge = edge
+            settings.measures[.panelHeight] = .init(224)
+            let before = settings
+            let layout = try #require(FullscreenWorkspaceLayout(on: screen(0, 0), settings: settings,
+                enabledModuleIDs: [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics],
+                trayRows: 2, lyricsHeight: 192))
+            #expect(!layout.content.isHorizontal)
+            #expect(layout.content.voice.height == 144)
+            #expect(layout.content.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+            #expect(layout.content.windowArea.height == 0)
+            #expect(layout.content.screenshots.y > layout.content.voice.y)
+            #expect(settings == before)
+        }
+    }
+
     @Test func shortScreensKeepEveryToolReachableThroughTheSharedScrollViewport() throws {
         let rect = SurfaceRect(width: 900, height: 300)
         let screen = ScreenGeometry(id: "small", frame: rect, visibleFrame: rect)

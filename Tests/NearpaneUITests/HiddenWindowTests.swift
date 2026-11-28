@@ -29,7 +29,7 @@ struct HiddenWindowTests {
         controller.place(screens: [removed, screen])
         #expect(controller.hasPlacement)
         controller.presentIfNeeded()
-        #expect(controller.window?.frame.width == 256)
+        #expect(controller.window?.frame.width == 240)
         #expect(controller.window?.isVisible == false)
         controller.close()
         host.stop()
@@ -64,7 +64,7 @@ struct HiddenWindowTests {
                                       visibleFrame: .init(x: -1080, y: 30, width: 1080, height: 1890))
         controller.place(screens: [main, portrait])
         #expect(controller.window!.frame.width == 240)
-        #expect(controller.window!.frame.minX == -240)
+        #expect(controller.window!.frame.minX == -256) // 240 pt body + 16 pt edge clearance
         controller.place(screens: [main])
         #expect(controller.window!.frame.width == 240)
         #expect(host.configuration.preferredDisplayID == "portrait")

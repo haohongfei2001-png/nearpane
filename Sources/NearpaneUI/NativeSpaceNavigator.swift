@@ -5,7 +5,7 @@ import NearpaneCore
 private typealias ViewState<T> = State<T>
 
 /// Both the drag and its destination bind to the original card lifetimes. The drop point
-/// is local to the destination card, including its caption and transparent hit area.
+/// is local to the destination card, including its neutral glass hit area.
 struct SidebarPairDrop {
     let dragged, target: NativeSidebarMember
     let draggedLifetime, targetLifetime: UUID
@@ -47,14 +47,14 @@ struct SidebarWindowDragAndDrop: ViewModifier {
 
     @ViewBuilder private var indicator: some View {
         if highlightedSide != nil {
-            RoundedRectangle(cornerRadius: 4).fill(Color.accentColor.opacity(0.18))
+            RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.10))
                 .frame(width: width / 2).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 
 }
 
-/// Only an explicit multiwindow group uses a desktop-shaped canvas.
+/// Group and member selection retain their existing dispatch semantics.
 enum StageSidebarSelection {
     case group, member
 
@@ -103,16 +103,19 @@ struct NativeWindowGroupCard: View {
     let remove: (NativeSidebarMember) -> Void
     let rename: () -> Void
     let dissolve: () -> Void
+    var previewSize = CGSize(width: 240, height: 142)
+    var glass = PanelGlassSettings()
+    var selected = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let ordered = windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
-        let canvas = workArea
+        let canvas: SurfaceRect? = display.frame
         let choices = StageGroupMemberChoice.rows(windows, source: destination, lifetime: feed.lifetime(of:),
                                                   name: { badges[$0.id]?.name ?? "窗口" })
         let byKey = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0) })
         let unplaced = choices.filter { projectedFrame($0.window, canvas: canvas) == nil }
-        VStack(spacing: 0) {
+        SpacePreviewCard(size: previewSize, settings: glass, selected: selected, selectBackground: selectGroup) {
             ZStack(alignment: .topLeading) {
                 if let selectGroup {
                     Button(action: selectGroup) { Color.clear.contentShape(Rectangle()) }
@@ -121,23 +124,22 @@ struct NativeWindowGroupCard: View {
                         .accessibilityIdentifier("stage-group-select:" + id.uuidString)
                 }
                 GeometryReader { proxy in
-                    let scale = canvas.map { min(proxy.size.width / $0.width, proxy.size.height / $0.height) } ?? 0
-                    let dx = (proxy.size.width - (canvas?.width ?? 0) * scale) / 2
-                    let dy = (proxy.size.height - (canvas?.height ?? 0) * scale) / 2
+                    let projection = SpacePreviewGeometry(displayFrame: display.frame, size: proxy.size)
                     ZStack(alignment: .topLeading) {
                         ForEach(DesktopWindowRow.rows(ordered).reversed()) { row in
                             let window = row.window
-                            if let canvas, let frame = projectedFrame(window, canvas: canvas) {
+                            if let frame = projectedFrame(window, canvas: canvas), let rect = projection.project(frame) {
                                 Group {
                                     if let choice = byKey[row.id] {
                                         miniature(choice, icon: badges[window.id]?.icon,
-                                                  width: frame.width * scale, height: frame.height * scale)
+                                                  width: rect.width, height: rect.height)
                                     } else if feed.departingPictures != nil, let target = DesktopWindowTarget(window, in: snapshot) {
-                                        WindowPanePicture(gallery: gallery, target: target, permitted: permitted, icon: badges[window.id]?.icon)
-                                            .frame(width: frame.width * scale, height: frame.height * scale)
+                                        WindowPanePicture(gallery: gallery, target: target, permitted: permitted,
+                                                          icon: badges[window.id]?.icon, showsHistoryBadge: false)
+                                            .frame(width: rect.width, height: rect.height)
                                     }
                                 }
-                                .offset(x: dx + (frame.x - canvas.x) * scale, y: dy + (frame.y - canvas.y) * scale)
+                                .offset(x: rect.minX, y: rect.minY)
                             }
                         }
                     }
@@ -157,28 +159,11 @@ struct NativeWindowGroupCard: View {
                     }
                 }
             }
-            .frame(maxWidth: .infinity).aspectRatio(canvas.map { $0.width / $0.height } ?? 1.9, contentMode: .fit)
-            .background(.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 7))
-            .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.primary.opacity(0.4)).allowsHitTesting(false) }
-            let caption = HStack(spacing: 3) {
-                ForEach(Array(appIcons(for: ordered).prefix(4).enumerated()), id: \.offset) { _, badge in
-                    Image(nsImage: badge.icon).resizable().scaledToFit().frame(width: 12, height: 12)
-                }
-                Text(name ?? "窗口组合").font(.caption2).lineLimit(1)
-            }.frame(maxWidth: .infinity).frame(height: 18).contentShape(Rectangle())
-            if let selectGroup {
-                Button(action: selectGroup) { caption }.buttonStyle(.plain).accessibilityHidden(true)
-            } else {
-                Menu { memberButtons(choices) } label: { caption }
-                    .menuStyle(.borderlessButton)
-                    .disabled(choices.isEmpty)
-                    .accessibilityLabel((name ?? "窗口组合") + "，选择组内窗口")
-                    .accessibilityIdentifier("stage-group-members:" + id.uuidString)
-                    .help("选择要置前的组内窗口")
-            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(name ?? "窗口组合")
+        .accessibilityValue(String(windows.count) + " 扇窗口")
+        .help(name ?? "窗口组合")
         .accessibilityIdentifier("native-window-group:\(id)")
         .contextMenu {
             Button("命名窗口组…", action: rename)
@@ -193,25 +178,9 @@ struct NativeWindowGroupCard: View {
         }
     }
 
-    private func appIcons(for windows: [WindowObservation]) -> [WindowAppBadges.Badge] {
-        var seen = Set<Int32>()
-        return windows.compactMap { window in
-            guard let pid = window.metadata?.pid, seen.insert(pid).inserted else { return nil }
-            return badges[window.id]
-        }
-    }
-
     private func projectedFrame(_ window: WindowObservation, canvas: SurfaceRect?) -> SurfaceRect? {
-        guard let canvas, let meta = window.metadata else { return nil }
-        let frame: SurfaceRect
-        if let logical = meta.catalogLogicalFrame {
-            frame = .init(x: logical.x - display.frame.x, y: logical.y - display.frame.y,
-                          width: logical.width, height: logical.height)
-        } else {
-            guard meta.hasCatalogGeometry == true else { return nil }
-            frame = window.bounds
-        }
-        return frame.geometry.intersection(canvas.geometry) == nil ? nil : frame
+        guard canvas != nil else { return nil }
+        return SpacePreviewGeometry.frame(of: window, on: display)
     }
 
     private func miniature(_ choice: StageGroupMemberChoice, icon: NSImage?,
@@ -225,13 +194,13 @@ struct NativeWindowGroupCard: View {
                 if let target {
                     WindowPanePicture(gallery:gallery,target:target,permitted:permitted,icon:icon,groupHistory:{
                         gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
-                    })
+                    }, showsHistoryBadge: false)
                 } else if let icon, min(width, height) > 11 {
                     Image(nsImage: icon).resizable().scaledToFit().frame(width: min(16, width), height: min(16, height))
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 2))
-            .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(.primary.opacity(0.45), lineWidth: 0.8) }
+            .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(.primary.opacity(0.20), lineWidth: 0.5) }
             .frame(width: width, height: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -32,7 +32,7 @@ public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
         case .voiceHeight: .init(144)
         case .trayHeight: .init(76)
         case .spacesHeight: .init(100, .percent)
-        case .sectionGap: .init(10)
+        case .sectionGap: .init(8)
         case .cellHeight, .cellWidth, .trayMenuHeight: .init(50, .percent)
         case .moduleHeight: .init(68, .percent)
         case .spaceRowHeight: .init(100, .percent)
@@ -40,13 +40,14 @@ public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
         case .buttonGap: .init(8)
         case .textSize: .init(14)
         case .copySize, .iconSize: .init(13)
-        case .waveformSize: .init(28)
+        case .waveformSize: .init(19.04)
         case .lineGap: .init(3)
-        case .voiceButtonWidth, .railHeight: .init(32)
+        case .voiceButtonWidth: .init(54)
+        case .railHeight: .init(32)
         case .voiceButtonHeight: .init(26)
         case .columnGap, .rowGap: .init(6)
         case .spacePadding: .init(0)
-        case .spaceRowGap: .init(11)
+        case .spaceRowGap: .init(8)
         case .trayPadding: .init(6)
         case .trayButtonSize: .init(18)
         case .cornerRadius: .init(16)
@@ -113,7 +114,9 @@ public struct PanelPosition: Codable, Equatable, Sendable {
 public struct DisplaySettings: Codable, Equatable, Sendable {
     /// Internal migration state; retired values remain recoverable, never as
     /// hidden advanced controls or active layout overrides.
-    public var visualStyleRevision = 0
+    // New display profiles start with current geometry. Decoder fallback stays
+    // at zero below so historical arbitrary dimensions can still be migrated.
+    public var visualStyleRevision = WorkbenchVisualPolicy.revision
     public var retiredVisualOverrides: [DisplayMetric: Measure] = [:]
     public var retiredGlassOverrides: PanelGlassSettings?
     public var floatingPosition: PanelPosition?
@@ -152,7 +155,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
 
     public static func recommendedPanelWidth(in extent: Double) -> Double {
         guard extent.isFinite, extent > 0 else { return 0 }
-        return min(extent * 0.25, max(extent * 0.125, min(360, max(240, extent * 0.16)))).rounded()
+        return min(240, extent).rounded(.down)
     }
 
     private func extentRange(_ extent: Double, inset: Double) -> ClosedRange<Double> {
@@ -187,17 +190,49 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         }
         return min(range.upperBound, max(range.lowerBound, desired))
     }
+
+    /// Thickness is independent of content length. Resizing or hiding a module
+    /// never changes the ordinary-window reservation along the chosen edge.
+    public func committedPanelThickness(in available: Double, edge: SurfaceEdge) -> Double {
+        if !edge.isHorizontal { return committedPanelWidth(in: available) }
+        let range = extentRange(available, inset: edgeInset(in: available))
+        return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.height(in: available, settings: self)))
+    }
+
+    public func edgeInset(in available: Double) -> Double {
+        measures[.sideInset]?.points(in: available) ?? (visualStyleRevision >= 2 ? 16 : 0)
+    }
+
     public func panel(
         on screen: ScreenGeometry, fallbackEdge: SurfaceEdge, heightFraction: Double = 1, floating: Bool = false
     ) -> SurfaceRect? {
         let f = screen.visibleFrame
         guard f.geometry.isValid, heightFraction.isFinite, heightFraction > 0 else { return nil }
+        let selectedEdge = edge ?? fallbackEdge
+        if selectedEdge.isHorizontal {
+            let h = committedPanelThickness(in: f.height, edge: selectedEdge)
+            let side = min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
+            let margin = visualStyleRevision >= 2 ? min(16.0, f.width / 4) : 0
+            let available = max(0, f.width - 2 * margin)
+            let w = min(available, max(min(PanelSizeMetrics.minimumSide, available), available * min(1, heightFraction)))
+            if floating, placement == .floating, let p = floatingPosition {
+                return .init(x: f.x + min(max(0, p.x), f.width - w),
+                             y: f.y + min(max(0, p.y), f.height - h), width: w, height: h)
+            }
+            return .init(x: f.x + (f.width - w) / 2,
+                         y: selectedEdge == .top ? f.y + f.height - side - h : f.y + side,
+                         width: w, height: h)
+        }
         let w = committedPanelWidth(in: f.width)
-        let side = min(points(.sideInset, in: f.width), f.width - w)
+        let side = min(edgeInset(in: f.width), f.width - w)
         let heights = panelExtentRange(for: .panelHeight, on: screen)
-        let available = heights.upperBound
-        let top = min(points(.topInset, in: f.height), f.height - available)
-        let full = min(available, max(heights.lowerBound, points(.panelHeight, in: f.height)))
+        let defaultMargin = visualStyleRevision >= 2 ? 16.0 : 0
+        let topRequest = measures[.topInset]?.points(in: f.height) ?? defaultMargin
+        let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? defaultMargin
+        let available = max(heights.lowerBound, min(heights.upperBound, f.height - topRequest - bottomRequest))
+        let top = min(topRequest, f.height - available)
+        let full = visualStyleRevision >= 2 ? available
+            : min(available, max(heights.lowerBound, points(.panelHeight, in: f.height)))
         let h = max(heights.lowerBound, min(full, full * heightFraction))
         let spare = available - h
         let fromTop = min(
@@ -208,7 +243,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         }
         // NSScreen uses bottom-left coordinates. Desktop work areas use Quartz top-left coordinates.
         return .init(
-            x: (edge ?? fallbackEdge) == .left ? f.x + side : f.x + f.width - side - w,
+            x: selectedEdge == .left ? f.x + side : f.x + f.width - side - w,
             y: f.y + f.height - top - fromTop - h, width: w, height: h)
     }
 }
@@ -338,15 +373,25 @@ extension DisplaySettings {
                          referenceHeight: Double? = nil, temporarilyExpanded: Bool = false,
                          voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
                          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
-                         pinnedCount: Int = 0) -> PanelSizeForm {
+                         pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
+                         displayAspectRatio: Double = 16.0 / 9.0) -> PanelSizeForm {
         let minimum = PanelSizeMetrics.minimumSide
         let compactSpan = 2 * minimum + 2 * PanelSizeMetrics.glassInset
         guard width.isFinite, height.isFinite, min(width, height) >= minimum,
               max(width, height) >= compactSpan else { return .icon }
-        if content == .full, (voice || tray), width < 176, !temporarilyExpanded { return .compact }
+        let horizontal = (edge ?? self.edge ?? .right).isHorizontal
+        if content == .full, (voice || tray), (horizontal ? height : width) < 128, !temporarilyExpanded { return .compact }
         let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount, expanded: false,
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: toolOrder)
+            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: toolOrder,
+            edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
+        if visualStyleRevision >= 2 || horizontal {
+            // V2 preserves an individually accessible compact entry for each
+            // tool. Do not collapse the entire workbench because its transcript
+            // or lyric context was deliberately stowed by the space allocator.
+            let thickness = horizontal ? height : width
+            return thickness >= 128 ? .full : .compact
+        }
         if lyricsHeight > 0 && toolOrder.contains(BuiltinCatalog.lyrics) && (content == .full || content == .toolsOnly),
            layout.additionalTools[BuiltinCatalog.lyrics] == nil { return .compact }
         let cardPadding = 2 * glass.inset(width: width)

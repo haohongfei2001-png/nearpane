@@ -182,7 +182,12 @@ import NearpaneUI
                       state().records.filter { $0.id == converted }.count == 1,
                       "Type conversion changed one existing identity without losing or duplicating its body.")
 
-            try await press("quick-notes-start", in: sidebar, name: "start-note-alongside-tasks")
+            try await capture(sidebar, "02a-converted-task")
+            // Conversion intentionally focuses the task in the bounded scroller.
+            // Its top start row may be offscreen; the persistent native footer
+            // exposes the same new-note action without scrolling away from work.
+            // Still require real AX dispatch and the new identity/input below.
+            try await press("quick-notes-new", in: sidebar, name: "start-note-alongside-tasks")
             let currentBody = "灵感不需要先整理。\n先留下一句，再继续手上的工作。"
             try await type(currentBody, id: "quick-notes-editor", in: sidebar, name: "combined-note-input")
             guard let current = state().activeRecordID else { throw Failure("Combined state has no active note.") }

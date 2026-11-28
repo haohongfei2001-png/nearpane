@@ -4,7 +4,22 @@ import Foundation
 /// design-token vocabulary. Legacy overrides are retained for recovery, while
 /// current surfaces use the same adaptive width, type and spacing rules.
 public enum WorkbenchVisualPolicy {
-    public static let revision = 1
+    public static let revision = 2
+    public static let moduleGap = 8.0
+    public static let spacesSeparation = 12.0
+    public static let spaceCanvasInset = 8.0
+
+    /// All cards on a display share one scale. Count affects the viewport, not
+    /// this geometry; portrait screens therefore remain portrait at every edge.
+    public static func spaceCardSize(thickness: Double, displayAspectRatio: Double, horizontal: Bool) -> SurfaceRect {
+        let t = thickness.isFinite ? max(0, thickness) : 0
+        guard t > 0 else { return .init(width: 0, height: 0) }
+        let ratio = displayAspectRatio.isFinite && displayAspectRatio > 0 ? displayAspectRatio : 16.0 / 9.0
+        let inset = min(spaceCanvasInset, t / 2)
+        let canvas = max(0, t - 2 * inset)
+        return horizontal ? .init(width: canvas * ratio + 2 * inset, height: t)
+            : .init(width: t, height: canvas / ratio + 2 * inset)
+    }
     public static let voiceTextSizes = [12.0, 14.0, 16.0]
     public static let windowLabelSizes = [10.0, 11.0, 12.0]
 
@@ -21,6 +36,17 @@ public enum WorkbenchVisualPolicy {
         return min(range.upperBound, max(range.lowerBound, finite))
     }
 
+    public static func heightRange(in available: Double) -> ClosedRange<Double> {
+        let upper = available.isFinite ? min(280, max(0, available)) : 0
+        return min(160, upper)...upper
+    }
+
+    public static func height(in available: Double, settings: DisplaySettings) -> Double {
+        let range = heightRange(in: available)
+        let raw = settings.measures[.panelHeight]?.points(in: max(0, available)) ?? 192
+        return min(range.upperBound, max(range.lowerBound, raw.isFinite ? raw : 192))
+    }
+
     public static func nearest(_ value: Double, in choices: [Double]) -> Double {
         choices.min(by: { abs($0 - value) < abs($1 - value) }) ?? value
     }
@@ -29,7 +55,8 @@ public enum WorkbenchVisualPolicy {
 extension DisplaySettings {
     public func applyingWorkbenchVisualPolicy() -> Self {
         var next = self
-        let supported: Set<DisplayMetric> = [.panelWidth, .textSize, .labelSize]
+        var supported: Set<DisplayMetric> = [.panelWidth, .textSize, .labelSize]
+        if visualStyleRevision >= WorkbenchVisualPolicy.revision { supported.insert(.panelHeight) }
         for (metric, value) in measures where !supported.contains(metric) {
             if next.retiredVisualOverrides[metric] == nil { next.retiredVisualOverrides[metric] = value }
         }

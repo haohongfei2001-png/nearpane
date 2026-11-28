@@ -1,0 +1,12 @@
+{
+  "directModelWrite" : false,
+  "editorFocusedAfterMouseDispatch" : true,
+  "editorFound" : true,
+  "evidenceKind" : "AppKit mouse event and NSTextInputClient.insertText",
+  "identifier" : "quick-notes-task-editor-3BF7EAE9-1579-4BCC-B983-3C6746890B25",
+  "nativeEditorVisible" : true,
+  "nativeMouseDownHitEditor" : true,
+  "nativeTextMatches" : true,
+  "passed" : true,
+  "windowNumber" : 84
+}

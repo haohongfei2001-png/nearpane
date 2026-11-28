@@ -12,7 +12,10 @@ public struct SurfaceRect: Codable, Equatable, Sendable {
     }
 }
 
-public enum SurfaceEdge: String, Codable, CaseIterable, Sendable { case left, right }
+public enum SurfaceEdge: String, Codable, CaseIterable, Sendable {
+    case left, right, top, bottom
+    public var isHorizontal: Bool { self == .top || self == .bottom }
+}
 
 public struct ScreenGeometry: Equatable, Sendable {
     public let id: String
@@ -52,34 +55,43 @@ public struct SurfaceLayout: Equatable, Sendable {
     public let expanded: SurfaceRect?
     public let railCapacity: Int
     public let overflowCount: Int
-    /// The full content extent. A smaller viewport scrolls instead of dropping modules.
+    /// These describe the presentation only; pressure never writes saved geometry.
+    public let isHorizontal: Bool
+    public let collapsedTools: Set<String>
+    public let spaceCardSize: SurfaceRect
+    public let contentWidth: Double
     public let contentHeight: Double
 
-    /// The configured desktop section includes the optional tool strip at its leading edge.
     public var windowArea: SurfaceRect {
         guard let moduleRail else { return desktop }
-        return SurfaceRect(x: desktop.x, y: desktop.y + moduleRail.height, width: desktop.width,
-                           height: desktop.height - moduleRail.height)
+        if isHorizontal {
+            return .init(x: desktop.x + moduleRail.width, y: desktop.y,
+                         width: max(0, desktop.width - moduleRail.width), height: desktop.height)
+        }
+        return .init(x: desktop.x, y: desktop.y + moduleRail.height, width: desktop.width,
+                     height: max(0, desktop.height - moduleRail.height))
     }
 
     public func frame(for moduleID: String) -> SurfaceRect? {
         switch moduleID {
-        case BuiltinCatalog.voice: voice.height > 0 ? voice : nil
-        case BuiltinCatalog.screenshots: screenshots.height > 0 ? screenshots : nil
-        case BuiltinCatalog.desktop: windowArea.height > 0 ? windowArea : nil
+        case BuiltinCatalog.voice: voice.width > 0 && voice.height > 0 ? voice : nil
+        case BuiltinCatalog.screenshots: screenshots.width > 0 && screenshots.height > 0 ? screenshots : nil
+        case BuiltinCatalog.desktop: windowArea.width > 0 && windowArea.height > 0 ? windowArea : nil
         default: additionalTools[moduleID]
         }
     }
 
-    /// Keep the native glass mask aligned with content moving inside the sidebar.
-    public func translated(y offset: Double) -> Self {
+    /// Keep the native glass mask aligned if a physically tiny surface must scroll.
+    public func translated(x: Double = 0, y: Double = 0) -> Self {
         func shift(_ rect: SurfaceRect) -> SurfaceRect {
-            .init(x: rect.x, y: rect.y + offset, width: rect.width, height: rect.height)
+            .init(x: rect.x + x, y: rect.y + y, width: rect.width, height: rect.height)
         }
         return Self(voice: shift(voice), screenshots: shift(screenshots),
                     additionalTools: additionalTools.mapValues(shift), desktop: shift(desktop),
                     moduleRail: moduleRail.map(shift), expanded: expanded.map(shift),
-                    railCapacity: railCapacity, overflowCount: overflowCount, contentHeight: contentHeight)
+                    railCapacity: railCapacity, overflowCount: overflowCount,
+                    isHorizontal: isHorizontal, collapsedTools: collapsedTools, spaceCardSize: spaceCardSize,
+                    contentWidth: contentWidth, contentHeight: contentHeight)
     }
 }
 
@@ -88,110 +100,125 @@ public enum LayoutComposer {
                                settings: DisplaySettings = .init(), content: PanelContent = .full,
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
                                voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
-                               toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots]) -> SurfaceLayout {
+                               toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
+                               edge: SurfaceEdge? = nil, spaceCount: Int = 1,
+                               displayAspectRatio: Double = 16.0 / 9.0) -> SurfaceLayout {
         let w = width.isFinite ? max(0, width) : 0
         let h = height.isFinite ? max(0, height) : 0
-        let reference = referenceHeight ?? h
-        let sizes = settings.contentHeights(reference, content: content, voice: voiceEnabled, tray: trayEnabled)
-        let inset = min(settings.glass.inset(width: w), h / 2)
-        let hasWindows = content == .full || content == .spacesOnly
-        let hasTools = content == .full || content == .toolsOnly
-        let rail = pinnedCount > 0 && (hasWindows || hasTools) ? settings.points(.railHeight, in: reference) : 0
-        // Legacy sample adapters can retain their strip; shipped modules are all
-        // direct, ordered content. The clock no longer occupies a protected strip.
-        let expandedSample = expanded && rail > 0 && !hasWindows ? settings.points(.moduleHeight, in: reference) : 0
+        let horizontal = (edge ?? settings.edge ?? .right).isHorizontal
+        let thickness = horizontal ? h : w
+        let available = horizontal ? w : h
+        let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
+        let hasAuxiliaryTools = content == .full || content == .toolsOnly
+        let hasWindows = (content == .full || content == .spacesOnly) && spaceCount > 0
+        let card = WorkbenchVisualPolicy.spaceCardSize(thickness: thickness,
+            displayAspectRatio: displayAspectRatio, horizontal: horizontal)
+        let cardLength = horizontal ? card.width : card.height
+        let count = max(0, min(100_000, spaceCount))
+        let desiredSpaces = hasWindows ? Double(count) * cardLength + Double(max(0, count - 1)) * WorkbenchVisualPolicy.moduleGap : 0
+        // Unshipped legacy sample adapters retain access without entering the
+        // shipped voice/tray/lyrics/notes sequence or stealing thumbnail size.
+        let railLength = pinnedCount > 0 && content != .hidden ? 32.0 : 0
         let sampleOnlyID = "nearpane.legacy-module-strip"
         var order = toolOrder
         if hasWindows && !order.contains(BuiltinCatalog.desktop) { order.append(BuiltinCatalog.desktop) }
-        if !hasWindows && rail > 0 { order.append(sampleOnlyID) }
+        if !hasWindows && railLength > 0 { order.append(sampleOnlyID) }
         var seen = Set<String>()
-        var requested: [(id: String, preferred: Double, minimum: Double)] = []
+        var ids: [String] = []
+        var collapsed = Set<String>()
+        var lengths: [String: Double] = [:]
         for id in order where seen.insert(id).inserted {
-            let preferred: Double
-            let minimum: Double
+            let length: Double
             switch id {
-            case BuiltinCatalog.desktop where hasWindows:
-                // A usable card viewport, not a reserved fraction or a fixed position.
-                preferred = 96 + rail
-                minimum = preferred
-            case sampleOnlyID:
-                preferred = rail + expandedSample
-                minimum = preferred
-            case BuiltinCatalog.voice where sizes.voice > 0:
-                preferred = voiceCompact ? 40 : sizes.voice
-                minimum = minimumToolHeight(id, preferred: preferred, width: max(0, w - 2 * inset), settings: settings, voiceCompact: voiceCompact)
-            case BuiltinCatalog.screenshots where sizes.tray > 0:
-                preferred = settings.measures[.trayHeight] == nil && trayRows > 1 ? 144 : sizes.tray
-                minimum = minimumToolHeight(id, preferred: preferred, width: max(0, w - 2 * inset), settings: settings, voiceCompact: voiceCompact)
-            case BuiltinCatalog.lyrics:
-                preferred = hasTools && w >= 176 && lyricsHeight.isFinite
-                    ? max(0, min(192, lyricsHeight)) : 0
-                minimum = preferred
-            case BuiltinCatalog.memo:
-                preferred = hasTools && notesHeight.isFinite ? max(44, min(280, notesHeight)) : 0
-                minimum = min(preferred, 72)
-            case BuiltinCatalog.clock:
-                preferred = hasTools ? 40 : 0
-                minimum = preferred
+            case BuiltinCatalog.desktop where hasWindows: length = desiredSpaces + railLength
+            case sampleOnlyID: length = railLength
+            case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
+                length = horizontal ? (voiceCompact ? 128 : 240) : (voiceCompact ? 44 : 144)
+                if voiceCompact { collapsed.insert(id) }
+            case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
+                length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
+            case BuiltinCatalog.lyrics where hasAuxiliaryTools:
+                if lyricsHeight.isFinite && lyricsHeight > 0 {
+                    if horizontal && h < min(192, lyricsHeight) {
+                        length = 64
+                        collapsed.insert(id)
+                    } else { length = horizontal ? 224 : min(192, lyricsHeight) }
+                } else { length = 0 }
+            case BuiltinCatalog.memo where hasAuxiliaryTools:
+                length = notesHeight.isFinite ? (horizontal ? 240 : max(44, min(280, notesHeight))) : 0
+            case BuiltinCatalog.clock where hasAuxiliaryTools: length = horizontal ? 80 : 32
             default: continue
             }
-            guard preferred > 0 else { continue }
-            requested.append((id, preferred, minimum))
+            guard length > 0 else { continue }
+            ids.append(id); lengths[id] = length
         }
-        let gaps = Double(max(0, requested.count - 1)) * sizes.gap
-        let usable = max(0, h - 2 * inset)
-        let minimumTotal = requested.reduce(0) { $0 + $1.minimum }
-        let preferredTotal = requested.reduce(0) { $0 + $1.preferred }
-        let flexibility = max(0, preferredTotal - minimumTotal)
-        let shortage = min(flexibility, max(0, preferredTotal + gaps - usable))
-        let pressure = flexibility > 0 ? shortage / flexibility : 0
-        let remaining = max(0, usable - gaps - (preferredTotal - shortage))
-        var y = inset
+        func gap(_ before: String, _ after: String) -> Double {
+            // A reordered Spaces section keeps its breathing room on either side.
+            before == BuiltinCatalog.desktop || after == BuiltinCatalog.desktop
+                ? WorkbenchVisualPolicy.spacesSeparation : WorkbenchVisualPolicy.moduleGap
+        }
+        let gaps = zip(ids, ids.dropFirst()).reduce(0.0) { $0 + gap($1.0, $1.1) }
+        func total() -> Double { lengths.values.reduce(0, +) + gaps }
+        func reduce(_ id: String, to minimum: Double, discrete: Bool = false) {
+            guard let old = lengths[id], old > minimum, total() > available else { return }
+            lengths[id] = discrete ? minimum : max(minimum, old - (total() - available))
+        }
+        if hasWindows && total() > available {
+            // First reduce visible text inside existing controls. Lyric geometry
+            // stays intact: its 192pt hover state is never compressed to fit.
+            reduce(BuiltinCatalog.voice, to: horizontal ? 192 : 80)
+            reduce(BuiltinCatalog.memo, to: horizontal ? 160 : 72)
+            if total() > available, lengths[BuiltinCatalog.screenshots] != nil {
+                reduce(BuiltinCatalog.screenshots, to: horizontal ? 64 : 44, discrete: true)
+                collapsed.insert(BuiltinCatalog.screenshots)
+            }
+            if total() > available {
+                for id in ids where id != BuiltinCatalog.desktop && id != sampleOnlyID && id != BuiltinCatalog.clock {
+                    let compact = horizontal ? (id == BuiltinCatalog.voice ? 128.0 : 64.0) : 44.0
+                    if let old = lengths[id] {
+                        lengths[id] = min(old, compact)
+                        collapsed.insert(id)
+                    }
+                }
+            }
+            let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
+            // On normal displays only Spaces scrolls. A physically tiny viewport
+            // may require outer scrolling, but a thumbnail is never shrunk.
+            let viewport = max(min(cardLength, available), available - tools - gaps - railLength)
+            lengths[BuiltinCatalog.desktop] = min(desiredSpaces, viewport) + railLength
+        }
+        var position = 0.0
         var frames: [String: SurfaceRect] = [:]
-        for request in requested {
-            var allocated = request.preferred - pressure * (request.preferred - request.minimum)
-            if request.id == BuiltinCatalog.desktop { allocated += remaining }
-            let section = SurfaceRect(y: y, width: w, height: allocated)
-            frames[request.id] = section
-            y += section.height + sizes.gap
+        for (index, id) in ids.enumerated() {
+            let length = lengths[id] ?? 0
+            frames[id] = horizontal
+                ? .init(x: position, width: length, height: h)
+                : .init(y: position, width: w, height: length)
+            position += length
+            if index + 1 < ids.count { position += gap(id, ids[index + 1]) }
         }
-        let empty = SurfaceRect(width: w, height: 0)
+        let empty = SurfaceRect(width: horizontal ? 0 : w, height: horizontal ? h : 0)
         let desktop = frames.removeValue(forKey: BuiltinCatalog.desktop) ?? frames.removeValue(forKey: sampleOnlyID) ?? empty
-        let railHeight = min(rail, desktop.height)
-        let windowHeight = desktop.height - railHeight
-        let unit = max(1, settings.points(.railButtonWidth, in: w) + 4)
-        let capacity = max(1, Int(max(0, w - 16) / unit))
-        let contentHeight = requested.isEmpty ? 2 * inset : y - sizes.gap + inset
+        let rail = min(railLength, horizontal ? desktop.width : desktop.height)
+        let railRect: SurfaceRect? = rail > 0 ? (horizontal
+            ? .init(x: desktop.x, width: rail, height: h)
+            : .init(y: desktop.y, width: w, height: rail)) : nil
+        let capacity = max(1, Int(max(0, thickness - 16) / max(1, settings.points(.railButtonWidth, in: thickness) + 4)))
+        let expandedRect: SurfaceRect? = expanded ? .init(x: desktop.x + (horizontal ? rail : 0) + 6,
+            y: desktop.y + (horizontal ? 0 : rail) + 6,
+            width: max(0, desktop.width - (horizontal ? rail : 0) - 12),
+            height: max(0, desktop.height - (horizontal ? 0 : rail) - 12)) : nil
         return SurfaceLayout(voice: frames.removeValue(forKey: BuiltinCatalog.voice) ?? empty,
             screenshots: frames.removeValue(forKey: BuiltinCatalog.screenshots) ?? empty, additionalTools: frames,
-            desktop: desktop, moduleRail: railHeight > 0 ? SurfaceRect(y: desktop.y, width: w, height: railHeight) : nil,
-            expanded: expanded ? SurfaceRect(x: min(6, w / 2), y: desktop.y + railHeight + min(6, windowHeight / 2),
-                width: max(0, w - 12), height: max(0, min(windowHeight, settings.points(.moduleHeight, in: windowHeight)) - 12)) : nil,
-            railCapacity: capacity, overflowCount: max(0, pinnedCount - capacity), contentHeight: contentHeight)
+            desktop: desktop, moduleRail: railRect, expanded: expandedRect,
+            railCapacity: capacity, overflowCount: max(0, pinnedCount - capacity), isHorizontal: horizontal,
+            collapsedTools: collapsed, spaceCardSize: card,
+            contentWidth: horizontal ? position : w, contentHeight: horizontal ? h : position)
     }
 
-    /// Minimum usable existing controls; this does not resize fonts or change saved
-    /// metrics. Explicit smaller user settings are still handled by sizeForm.
     static func minimumToolHeight(_ id: String, preferred: Double, width: Double,
                                   settings: DisplaySettings, voiceCompact: Bool) -> Double {
-        let minimum: Double
-        switch id {
-        case BuiltinCatalog.voice:
-            if voiceCompact { minimum = 40 }
-            else {
-                let font = settings.readableFontSize(.textSize, in: preferred) ?? settings.points(.textSize, in: preferred)
-                let line = settings.measures[.textSize] == nil ? font * 4 / 3 : font * 1.3
-                let controls = max(settings.points(.voiceButtonHeight, in: preferred),
-                                   settings.points(.waveformSize, in: width) * 24 / 28,
-                                   settings.points(.copySize, in: preferred))
-                minimum = max(80, 2 * settings.points(.textPadding, in: width) + controls + line + DisplaySettings.voiceFooterGap)
-            }
-        case BuiltinCatalog.screenshots:
-            minimum = max(76, 2 * settings.points(.trayPadding, in: width) +
-                          2 * settings.points(.trayButtonSize, in: preferred) + settings.points(.rowGap, in: preferred))
-        case BuiltinCatalog.memo: minimum = 72
-        default: minimum = preferred
-        }
-        return min(preferred, minimum)
+        min(preferred, id == BuiltinCatalog.voice ? (voiceCompact ? 44 : 80)
+            : id == BuiltinCatalog.memo ? 72 : id == BuiltinCatalog.screenshots ? 44 : preferred)
     }
 }

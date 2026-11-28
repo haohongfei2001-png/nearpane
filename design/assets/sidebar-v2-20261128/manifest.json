@@ -1,0 +1,198 @@
+{
+  "status": "Owner-approved visual base; 2026-11-29 implementation amendments in ../../NEARPANE-VISUAL-AUTHORITY.md override voice controls, wallpaper inside Spaces, and separate notes/todo examples",
+  "originalPackageSHA256": "a5e8245e14ee5b9759a5d5c17778f4ba3bdb288fded7498cc66d29a8e1b16428",
+  "sources": [
+    {
+      "file": "svg/10-material-and-details.svg",
+      "originalSHA256": "bc9441112e8a284816096c8af7d03579a8156d93bef45075989a54a55c24dc0e",
+      "storedSHA256": "601546cbf755d70c51e2f97306346e9438c2795d139c19ae22476ab9e7957386",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/05-stowed-tool-open.svg",
+      "originalSHA256": "be6516e4d6a73343d14813c31177cdb209a809349aba21197480f431adcb1fd4",
+      "storedSHA256": "7c64e7fa55a8cf705873db15c46d1464f9f0c18c29703112653f694a309bfa09",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/01-daily-three-spaces.svg",
+      "originalSHA256": "df10f4b3c6d22301b3a7a59b999efd8866fa21e37114273ec83f36fbaf9d48a7",
+      "storedSHA256": "bae6a74ffba72845a0b339d08650200061a5ebd817a6bf12ba1bbbd7850b88d4",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/06-lyrics-states.svg",
+      "originalSHA256": "293274ec47d0e4767508d59f298c581385d520255626e50a4dd2f96e8f00018f",
+      "storedSHA256": "1d6940859ed2fe5f98bf0200fa9104b2198415f6e4739d0fa6547b23459b42f9",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/11-empty-tray.svg",
+      "originalSHA256": "f17a9ba0f66629e102bebbccd84d8a4e03ea21fe31dd7942378844895bca79c0",
+      "storedSHA256": "ec84a754091c659677f09fcf7e92b7a9f2f80c7f8db83ea93ac0653b3c3cf70c",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/02-full-product.svg",
+      "originalSHA256": "a6ca0583b8a2de64a211c1c109dbada2942d692c81a1b778f63aae71f7f6fa24",
+      "storedSHA256": "f1ae5a6f7e39c1a5580e2b3e56077fbe90771fc7c571a82fdad76b7f3045e6da",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/04d-eight-spaces.svg",
+      "originalSHA256": "facb410249b5c68e9d9d1ab4bf35f27042a3f422ce3cb1c57c956bd7c8927c4a",
+      "storedSHA256": "fbc3d0b08f90f9a9094bea1261517a34c2b4bf58206ff2f080dd2289190fe4af",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/04c-five-spaces.svg",
+      "originalSHA256": "65a3e3c4772d41c9a5f7392261495da4a1a73b5d32e9a1c632ad10be1a761e70",
+      "storedSHA256": "fea4eff521b574987cb300058bbce0ca9259901664988bd17970c682ce32604a",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/08-horizontal-full-product.svg",
+      "originalSHA256": "be4b41e07fcb1fd1f6d4cdd7564426e05cbff21879a9e92d7bf3067934bfed55",
+      "storedSHA256": "2d4c785788bd421bd758065c7ac13c2ed771d3a593e4d483ee9d76cd10fbd877",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/06a-paused-hover.svg",
+      "originalSHA256": "69892b8bee40143839dc45461cd9b9d9391836d80d69563fefdd19c31da3c5ed",
+      "storedSHA256": "44aa04d362757eca5999b8aac454fc206689aef4e3c38629702f978574bebb54",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/04-space-allocation.svg",
+      "originalSHA256": "d10263f7ff78bcc67dbc1de435d58f7b6476ead85e0a89853fde1a0765a1f49b",
+      "storedSHA256": "12ba47ba50899133e360a73343a90c33473263108b1eb581b6bf09b31d71e8bf",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/04b-four-spaces.svg",
+      "originalSHA256": "acc1b180a7311e08e0b3953b7555916b87e4b0b90bd4c2af535ccca394ca5f29",
+      "storedSHA256": "edb38e14b1eca46b9185843eac6e8434eb40398ec8eeeef029bda141100be012",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/07-dark-full-product.svg",
+      "originalSHA256": "a5dfe3ead90014d187119395ff6494428748a4a4a734aa3dacb61614e86dbe72",
+      "storedSHA256": "23c12b1a644ab1aa9b61dc6c78114439f24d0287d716a9895d7e4d2c1406a727",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/09-portrait-spaces-only.svg",
+      "originalSHA256": "d120624322d7346fd33ba3a64c7a921565701cde62c81f4e6f5e8b6214f96efa",
+      "storedSHA256": "4cb55d6529e685f1d5e07439de451bb4c59c605fcd10762628089a091bc02415",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/04a-one-space.svg",
+      "originalSHA256": "202a05260ab987fd1f9bd561964f1cbda75bd96adf559749fb352a8fb6dcf295",
+      "storedSHA256": "868a9b37909af1da5faf4975cbb767c9488db8150b1eb8259281f819d9a3f72e",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/03-lightweight-tools.svg",
+      "originalSHA256": "ab5c5fa59620c50c668afa674a95ee56637d6c2fe70eff716577449f51341d8c",
+      "storedSHA256": "6a7f52e38b56a510674f1605c4f27f7a7c742bdf1344236ca886c30cdd7733ee",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "svg/nearpane-modules-editable.svg",
+      "originalSHA256": "f6617b72db54222b37f53229795310ad00af3ffe2f9c2dd905f56d55d76610cc",
+      "storedSHA256": "ee47a32f07a74900eb70a9152a2b11c9dff5dcc16e45b17915d1e87adc87eab7",
+      "transformation": "Raster images externalized losslessly; geometry/text/groups unchanged"
+    },
+    {
+      "file": "previews/01-daily-three-spaces.webp",
+      "originalPNG_SHA256": "b2f7c450eaaad90fcc7429776e7f905e7be3f8001b83d4a6631162d3e378bcf3",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/02-full-product.webp",
+      "originalPNG_SHA256": "4efa39a62d65d3be41f33df733aa8fd097461ca70898f7f9d8acf296cc08b7ab",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/03-lightweight-tools.webp",
+      "originalPNG_SHA256": "473d9c2d28db2b2f65c7781a0e635f2ed8be25f43d077e64f8f0da3238f3f9d6",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/04-space-allocation.webp",
+      "originalPNG_SHA256": "25cbecc8c415f95b5d4851aff910b3e91d06229f699ca2693f662cdcb5b4f959",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/04a-one-space.webp",
+      "originalPNG_SHA256": "62197623c928b09db833f616309b317096e1dec3f250f1ea76998fd8eb027541",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/04b-four-spaces.webp",
+      "originalPNG_SHA256": "6d07d2881b32760dd35f6562309407eeabf8086b34b652cb5e41c47152de8f29",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/04c-five-spaces.webp",
+      "originalPNG_SHA256": "db748fb2f6adf18ada3222d996c443c96de4dbdc45a4984cd544b2e4b7d691f8",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/04d-eight-spaces.webp",
+      "originalPNG_SHA256": "fa3359a19015c6c3beeddc7933e4f61d40bb3e4bcc096e228ae8c4e56df354ac",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/05-stowed-tool-open.webp",
+      "originalPNG_SHA256": "f6e7fb647b738788ce595e01040ac7d30d4e8025f91bef6ac28c17b2288365f3",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/06-lyrics-states.webp",
+      "originalPNG_SHA256": "3aeb9a49d459a89119b8e0ac7d5326fe1e163ad82e603401c42166b47a8b710a",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/06a-paused-hover.webp",
+      "originalPNG_SHA256": "05cc056e50fe3d402838d2122f66c28b80a9f481986621128c721492223ae468",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/07-dark-full-product.webp",
+      "originalPNG_SHA256": "f9c52a2e5cbc09823110f84b070088f6dda1b84836e7d2267540ab2646eaa474",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/08-horizontal-full-product.webp",
+      "originalPNG_SHA256": "4b75fab14d6c5890977bcd05cf1744a231bb0a4cd30774453a64c90db1a76990",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/09-portrait-spaces-only.webp",
+      "originalPNG_SHA256": "7cede391025419a5755463b52246b7ee317fe009af20a9869ac14d4d634c5a99",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/10-material-and-details.webp",
+      "originalPNG_SHA256": "1a69c331c8b4ee1d5f24db497688da0dda8047ae4a3199054cda7f5c828344e8",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "previews/11-empty-tray.webp",
+      "originalPNG_SHA256": "030a9bcb804f45ceb8c4e06fa262306f8a64288a772570e35b7bc7ac671a5735",
+      "transformation": "WebP derivative at original pixel dimensions; full original retained in the approved design package and original Library atlas. The GitHub atlas is an image-compressed derivative."
+    },
+    {
+      "file": "Nearpane-V2-Design-Atlas.pdf",
+      "originalSHA256": "49d455e5945464d4680bdd05251b11b50ca31a5efc50ce1d208964e668eb15d5",
+      "storedSHA256": "08c8b95a27c90b7017b37ef6428579732e0eef99168460155a909473d91d7522",
+      "originalSizeBytes": 16146075,
+      "storedSizeBytes": 10119985,
+      "pageCount": 19,
+      "transformation": "GitHub distribution derivative: 16 raster boards resized to maximum 3072 pixels and JPEG quality 90, 4:4:4. Page sizes, order, captions and three vector-text specification pages unchanged. Original full-resolution PDF retained separately; this is not original-byte storage.",
+      "originalLibraryURL": "https://chatgpt.com/library?file_id=libfile_f56ba0ff516481919d8b399680c6eba5&account_id=personal"
+    }
+  ]
+}

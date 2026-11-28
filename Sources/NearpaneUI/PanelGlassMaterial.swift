@@ -21,6 +21,11 @@ import NearpaneCore
     required init?(coder: NSCoder) { fatalError("init(coder:) is unavailable") }
 
     func configure(size: CGSize, layout: SurfaceLayout?, settings: DisplaySettings) {
+        // V2 panels own independent materials. A full-window blur would fill the
+        // gaps and reinstate the discarded continuous shell. Keep this legacy
+        // material only for the deliberately folded one-button presentation.
+        isHidden = layout != nil
+        if layout != nil { return }
         let next = Regions(size: size, layout: layout, settings: settings)
         if regions != next {
             regions = next
