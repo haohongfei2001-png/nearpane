@@ -1,0 +1,169 @@
+#if DEBUG
+import AppKit
+import Foundation
+import NearpaneCore
+
+/// Read-only native visual evidence. The separately signed document process owns
+/// every admitted window; pixels use the unmodified production gallery/SCStream.
+/// This neither grants capture permission nor authorizes a window dispatch.
+@MainActor public final class SidebarDesktopVerification {
+    private struct DocumentWindow: Decodable {
+        let number: UInt32
+        let frame: SurfaceRect
+    }
+    private struct Documents: Decodable {
+        let pid: Int32
+        let executable: String
+        let windows: [DocumentWindow]
+    }
+    @MainActor private final class Source {
+        let url: URL
+        let pid: Int32
+        let birth: UInt64
+        let executable: URL
+        let screen: ScreenGeometry
+        var maximumCount = 0
+
+        init(url: URL, screen: ScreenGeometry) throws {
+            self.url = url; self.screen = screen
+            let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
+            let process = try OrdinaryProcessImage.read(documents.pid)
+            guard process.executable.path == documents.executable,
+                  NSRunningApplication(processIdentifier: documents.pid)?.bundleIdentifier == "com.holdsnow.visualdocuments",
+                  (try? OrdinaryProcessImage.signingDigest(documents.pid)) != nil else {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            pid = documents.pid; birth = process.launch; executable = process.executable
+        }
+
+        func read(_ request: DesktopReadRequest) throws -> DesktopSnapshot {
+            let began = Date(), up = ProcessInfo.processInfo.systemUptime
+            let live = try OrdinaryProcessImage.read(pid)
+            guard live.launch == birth, live.executable == executable,
+                  NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.visualdocuments" else {
+                throw CocoaError(.fileReadNoPermission)
+            }
+            let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
+            guard documents.pid == pid, documents.executable == executable.path else { throw CocoaError(.fileReadCorruptFile) }
+            let active = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
+            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            var observations: [WindowObservation] = []
+            for (index, document) in documents.windows.prefix(maximumCount).enumerated() {
+                let matches = rows.filter { ($0[kCGWindowNumber as String] as? UInt32) == document.number }
+                guard matches.count == 1, let row = matches.first,
+                      row[kCGWindowOwnerPID as String] as? Int32 == pid,
+                      row[kCGWindowLayer as String] as? Int == 0,
+                      row[kCGWindowIsOnscreen as String] as? Bool == true,
+                      let dictionary = row[kCGWindowBounds as String] as? NSDictionary,
+                      let frame = CGRect(dictionaryRepresentation: dictionary),
+                      active.contains(document.number) else { throw CocoaError(.fileReadCorruptFile) }
+                let observed = SurfaceRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+                guard observed == document.frame else { throw CocoaError(.fileReadCorruptFile) }
+                observations.append(WindowObservation(id: "owned-document-\(document.number)", displayID: screen.id,
+                    bounds: observed, membership: .unknown, confidence: .unknown,
+                    metadata: .init(number: document.number, pid: pid, launchMicroseconds: birth, element: nil,
+                        globalFrame: observed, frontToBack: index, minimized: false, fullScreen: false,
+                        isOnscreen: true, onActiveDesktop: true, hasCatalogGeometry: true, catalogLogicalFrame: observed,
+                        overviewIsPresented: true, overviewOrdinaryRole: true)))
+            }
+            let mainTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.height
+            let display = DisplayObservation(id: screen.id,
+                frame: .init(x: screen.frame.x, y: mainTop - screen.frame.y - screen.frame.height,
+                             width: screen.frame.width, height: screen.frame.height),
+                rotationDegrees: Int(screen.rotationDegrees), backingScale: screen.backingScale,
+                usable: .init(x: screen.visibleFrame.x, y: mainTop - screen.visibleFrame.y - screen.visibleFrame.height,
+                              width: screen.visibleFrame.width, height: screen.visibleFrame.height))
+            return DesktopSnapshot.observed(request, from: began, to: Date(),
+                build: ProcessInfo.processInfo.operatingSystemVersionString, topology: screen.id,
+                consistent: true, separateSpaces: NSScreen.screensHaveSeparateSpaces,
+                displays: [display], scopes: [], windows: observations,
+                // These are real ordinary windows in the separate document app.
+                // This allowlist is deliberately not a complete system catalogue
+                // and makes no native-Space or foreign-AX observation claim.
+                evidence: .init(population: .workWindows, accessibility: .partial, spaces: .disabled,
+                    rows: [], windowLimitReached: false, beganUptime: up,
+                    endedUptime: ProcessInfo.processInfo.systemUptime, stageManagerEnabled: false, catalogComplete: false))
+        }
+    }
+
+    public let controller: EdgeWindowController
+    private let source: Source
+    private let pointer = WorkspacePointerRegistry()
+    private let previews: WindowContentPreview
+    private let screen: ScreenGeometry
+    private let host: HostSession
+    private let modules: EmbeddedModules
+
+    public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
+                cohort: URL, support: URL) throws {
+        guard Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.alpha",
+              CommandLine.arguments.contains("--native-settings-readback"),
+              ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] != nil else {
+            throw CocoaError(.fileReadNoPermission)
+        }
+        self.host = host; self.modules = modules; self.screen = screen
+        let source = try Source(url: cohort, screen: screen)
+        self.source = source
+        previews = WindowContentPreview(readOverview: { request in try await source.read(request) },
+            stageGroupProfile: support, permitsGalleryWindow: { key in key.pid == source.pid && key.birth == source.birth })
+        controller = EdgeWindowController(host: host, modules: modules)
+        pointer.windowPreviews = previews
+        controller.usePointer(pointer)
+        // Visual inspection cannot issue a fixture or foreign window action.
+        controller.window?.ignoresMouseEvents = true
+    }
+
+    public func seedNotes() {
+        if let record = modules.notebook.beginNote() {
+            _ = modules.notebook.updateRecord(record, body: "让工作留一点呼吸的空间。")
+        }
+        _ = modules.notebook.createTask(body: "整理今天的观察")
+    }
+
+    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool) async throws {
+        source.maximumCount = spaceCount
+        var settings = DisplaySettings()
+        settings.edge = edge
+        host.setDisplaySettings(settings, id: screen.id)
+        host.setWindowThumbnails(true)
+        previews.setVisible(spaceCount > 0, on: screen.id)
+        previews.currentDesktop?.changed()
+        controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
+        controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        controller.presentIfNeeded()
+        for _ in 0..<40 {
+            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount > 0) { break }
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        guard controller.window?.isVisible == true,
+              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount > 0) else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 1, userInfo: [NSLocalizedDescriptionKey:
+                "The production gallery did not deliver real document pixels: \(metrics)."])
+        }
+        try await Task.sleep(for: .milliseconds(500))
+    }
+
+    private var renderedImageCount: Int {
+        guard let snapshot = previews.currentDesktop?.snapshot else { return 0 }
+        return snapshot.windows.compactMap { DesktopWindowTarget.preview($0, in: snapshot) }
+            .filter { previews.gallery.image(for: $0, permitted: true) != nil }.count
+    }
+
+    public var metrics: [String: Any] {
+        ["observedWindowCount": previews.currentDesktop?.snapshot?.windows.count ?? 0,
+         "renderedImageCount": renderedImageCount,
+         "captureRequests": previews.gallery.captureRequests,
+         "liveStreams": previews.gallery.activeStreamCount,
+         "deliveredFrames": previews.gallery.deliveredFrameCount,
+         "scope": "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification"]
+    }
+
+    public func stop() {
+        controller.hide()
+        previews.setVisible(false, on: screen.id)
+        previews.clear()
+        pointer.windowPreviews = nil
+        controller.close()
+    }
+}
+#endif

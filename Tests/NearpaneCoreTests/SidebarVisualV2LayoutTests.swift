@@ -48,7 +48,57 @@ struct SidebarVisualV2LayoutTests {
                 content: .toolsOnly, voiceEnabled: true, trayEnabled: false, voiceCompact: true,
                 toolOrder: [BuiltinCatalog.voice], edge: edge, spaceCount: 0)
             #expect(value.collapsedTools.contains(BuiltinCatalog.voice))
-            #expect(edge.isHorizontal ? value.voice.width == 128 : value.voice.height == 44)
+            #expect(edge.isHorizontal ? value.voice.width == 192 : value.voice.height == 44)
+        }
+    }
+
+    @Test func horizontalIdleNotesYieldWidthToAReadablePausedTranscript() throws {
+        let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock]
+        let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
+            content: .toolsOnly, voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 44,
+            toolOrder: order, edge: .bottom, spaceCount: 0)
+        #expect(value.voice == .init(width: 192, height: 192))
+        #expect(value.frame(for: BuiltinCatalog.memo)?.width == 64)
+        #expect(value.collapsedTools == [BuiltinCatalog.voice, BuiltinCatalog.memo])
+        #expect(value.contentWidth == 808)
+        #expect(value.windowArea.width == 0)
+        let last = try #require(value.frame(for: BuiltinCatalog.clock))
+        #expect(value.contentWidth == last.x + last.width)
+    }
+
+    @Test func horizontalNotesUseTheirCurrentContentInsteadOfAConstantEmptySheet() {
+        let widths = [44.0: 64.0, 108: 176, 168: 208, 260: 240]
+        for (height, width) in widths {
+            let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
+                content: .toolsOnly, voiceEnabled: false, trayEnabled: false, notesHeight: height,
+                toolOrder: [BuiltinCatalog.memo], edge: .top, spaceCount: 0)
+            #expect(value.frame(for: BuiltinCatalog.memo) == .init(width: width, height: 192))
+            #expect(value.contentWidth == width)
+            #expect(value.collapsedTools.contains(BuiltinCatalog.memo) == (height == 44))
+        }
+    }
+
+    @Test func horizontalPressureStillStowsToolsBeforeChangingTheSpacesViewport() {
+        let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
+        var card: SurfaceRect?
+        for count in [1, 3, 5, 8] {
+            let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
+                voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 44,
+                toolOrder: order, edge: .bottom, spaceCount: count)
+            if let card { #expect(value.spaceCardSize == card) }
+            card = value.spaceCardSize
+            if count <= 3 {
+                #expect(value.voice.width == 192)
+                #expect(value.screenshots.width == 216)
+                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
+                #expect(value.windowArea.width == Double(count) * value.spaceCardSize.width + Double(count - 1) * 8)
+            } else {
+                #expect(value.voice.width == 128)
+                #expect(value.screenshots.width == 64)
+                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 64)
+                #expect(value.windowArea.width == 1444)
+                #expect(value.contentWidth == 1888)
+            }
         }
     }
 

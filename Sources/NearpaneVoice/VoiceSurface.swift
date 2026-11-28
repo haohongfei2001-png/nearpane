@@ -55,9 +55,10 @@ public struct VoiceSurface: View {
     /// a second capture button. Mouse input there cannot pause the recording.
     private func compact(size: CGSize) -> some View {
         Group {
-            if size.height > size.width {
-                // Horizontal sidebars give this entry a tall, narrow slot. Keep
-                // the original footer and let the whole upper surface reopen it.
+            if size.height >= 96 {
+                // Horizontal entries can be square or wider than their height.
+                // Use the available reading height, not the aspect ratio, to
+                // keep the original footer beneath the retained transcript.
                 VStack(spacing: 8) {
                     compactMiddle(previewSize: size)
                     HStack(spacing: 8) {
