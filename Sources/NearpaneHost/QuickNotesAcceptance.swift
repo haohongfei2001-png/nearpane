@@ -46,7 +46,7 @@ import NearpaneUI
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "applicationEventLoopRunning": NSApp.isRunning,
                 "evidenceScope": "Real packaged AppKit/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
-                "inputScope": "In-process native AX button presses and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+                "inputScope": "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
                 "spacesScope": "Production Spaces surface only; no real foreign-window dispatch is claimed",
                 "fullscreenScope": "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
                 "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
@@ -83,7 +83,7 @@ import NearpaneUI
             await modules.voice.waitForTransition()
             await Task.yield()
         }
-        func showSidebar(on screen: ScreenGeometry, width: Double = 280, full: Bool = false) async throws -> NSWindow {
+        func showSidebar(on screen: ScreenGeometry, width: Double = 240, full: Bool = false) async throws -> NSWindow {
             var settings = host.panelPresentationSettings(on: screen.id)
             settings.measures[.panelWidth] = .init(width)
             host.setDisplaySettings(settings, id: screen.id)
@@ -177,10 +177,15 @@ import NearpaneUI
             try await type(taskBody, id: "quick-notes-editor", in: sidebar, name: "second-note-input")
             try check("prior-note-and-marked-text-retained", record(first)?.body == firstBody && record(converted)?.body == taskBody,
                       "New-note action retained the old editor's visible composed text on its original identity; the next note kept its own body.")
-            try await press("quick-notes-convert-to-task", in: sidebar, name: "note-to-task-native-action")
+            let convertedThroughMenu = try await UnifiedWorkbenchAcceptance.pressContextMenuItem("转为待办",
+                editorIdentifier: "quick-notes-editor", in: sidebar, diagnostics: output)
+            try check("note-to-task-native-context-menu", convertedThroughMenu,
+                      "A real right-click reached the production editor; the observed enabled menu item dispatched through NSMenu's public action API.",
+                      kind: "appkit-context-menu-action")
             try check("conversion-retains-identity", record(converted)?.kind == "task" && record(converted)?.body == taskBody &&
                       state().records.filter { $0.id == converted }.count == 1,
                       "Type conversion changed one existing identity without losing or duplicating its body.")
+            try await capture(sidebar, "tasks-only")
 
             try await press("quick-notes-start", in: sidebar, name: "start-note-alongside-tasks")
             let currentBody = "灵感不需要先整理。\n先留下一句，再继续手上的工作。"
@@ -209,6 +214,13 @@ import NearpaneUI
                       "The original task is completed and records a completion date.")
             try await Task.sleep(for: .milliseconds(800))
             try await capture(sidebar, "task-completed-feedback-settled")
+            _ = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(
+                x: screen.frame.x + screen.frame.width / 2,
+                y: screen.frame.y + screen.frame.height / 2))
+            let libraryHovered = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(x: sidebar.frame.midX, y: sidebar.frame.midY))
+            try check("sidebar-library-native-hover", libraryHovered,
+                      "The real pointer entered the production Notes card before its hover-only library control was pressed.",
+                      kind: "native-pointer")
             try await press("quick-notes-open-library", in: sidebar, name: "sidebar-opens-selected-record")
             try check("same-main-window-and-exact-record", navigation.selectedSectionIdentifier == "library" &&
                       navigation.selectedNotebookRecordID == current && window.windowNumber == originalWindowNumber && window.isVisible,
@@ -249,7 +261,7 @@ import NearpaneUI
             }
             let narrow = try await showSidebar(on: screen, width: 220)
             try await capture(narrow, "04-many-tasks-narrow")
-            let wide = try await showSidebar(on: screen, width: 340)
+            let wide = try await showSidebar(on: screen, width: 420)
             try await capture(wide, "many-tasks-wide")
             try await capture(wide, "07-dark", dark: true)
             try await capture(window, "library-dark", dark: true)
@@ -271,7 +283,7 @@ import NearpaneUI
             await enableOnly([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics,
                               BuiltinCatalog.memo, BuiltinCatalog.desktop])
             _ = modules.installLyricsVerificationState("playing")
-            let full = try await showSidebar(on: screen, width: 280, full: true)
+            let full = try await showSidebar(on: screen, full: true)
             try check("spaces-outline-fixture-light", QuickNotesSpacesFixture.install(host: host, screen: screen),
                       "Controlled geometry-only window observations feed the production Spaces cards; no real window capture or dispatch.",
                       kind: "labelled-fixture-setup")

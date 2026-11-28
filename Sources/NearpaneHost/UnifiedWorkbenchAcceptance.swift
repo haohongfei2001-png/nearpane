@@ -651,6 +651,139 @@ enum UnifiedWorkbenchAcceptance {
         return succeeded
     }
 
+    @MainActor private final class ContextMenuProbe {
+        var mouseDownHitEditor = false
+        var menus: [NSMenu] = []
+        var items: [[String: Any]] = []
+        var invokedMenu: NSMenu?
+        var invokedTitle: String?
+        var invokedAction: String?
+        var actionNotificationObserved = false
+        var finished = false
+    }
+
+    /// Open the production editor's menu through AppKit input, then invoke an
+    /// enabled item from that observed menu through NSMenu's public action API.
+    /// This does not construct a menu, call a view closure or write model state.
+    static func pressContextMenuItem(_ title: String, editorIdentifier: String, in window: NSWindow,
+                                     diagnostics output: URL) async throws -> Bool {
+        var editor: NSTextView?
+        for _ in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            var pending = window.contentView.map { [$0] } ?? []
+            while let view = pending.popLast() {
+                if let candidate = view as? NSTextView, candidate.isEditable,
+                   candidate.accessibilityIdentifier() == editorIdentifier { editor = candidate; break }
+                pending.append(contentsOf: view.subviews)
+            }
+            if editor != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        var diagnostic: [String: Any] = ["identifier": editorIdentifier, "requestedTitle": title,
+            "evidenceKind": "AppKit right-click, observed NSMenu tracking and public NSMenu.performActionForItem",
+            "windowNumber": window.windowNumber, "editorFound": editor != nil,
+            "directModelWrite": false, "constructedMenu": false]
+        func save(_ passed: Bool) throws {
+            diagnostic["passed"] = passed
+            let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            try bytes.write(to: output.appendingPathComponent("context-menu-" + editorIdentifier + ".json"), options: .atomic)
+        }
+        guard let editor else { try save(false); return false }
+        let visible = editor.visibleRect.intersection(editor.bounds)
+        let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
+        diagnostic["nativeEditorVisible"] = shown
+        guard shown else { try save(false); return false }
+        let point = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let probe = ContextMenuProbe()
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === window, let content = window.contentView,
+                   let hit = content.hitTest(content.convert(event.locationInWindow, from: nil)) {
+                    probe.mouseDownHitEditor = hit === editor || hit.isDescendant(of: editor)
+                }
+            }
+            return event
+        }
+        let began = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification,
+            object: nil, queue: .main) { notification in
+                MainActor.assumeIsolated {
+                    guard probe.mouseDownHitEditor, !probe.finished, let menu = notification.object as? NSMenu,
+                          menu !== NSApp.mainMenu, !probe.menus.contains(where: { $0 === menu }) else { return }
+                    probe.menus.append(menu)
+                }
+            }
+        let sent = NotificationCenter.default.addObserver(forName: NSMenu.didSendActionNotification,
+            object: nil, queue: .main) { notification in
+                MainActor.assumeIsolated {
+                    if let menu = notification.object as? NSMenu, menu === probe.invokedMenu,
+                       let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item.title == probe.invokedTitle {
+                        probe.actionNotificationObserved = true
+                    }
+                }
+            }
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        // Menu tracking may run a nested AppKit loop. A tracking-mode timer can
+        // inspect the actual populated menu without requiring an async actor job
+        // to resume while that loop is active.
+        let timer = Timer(timeInterval: 0.08, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                guard !probe.finished else { return }
+                probe.items = probe.menus.flatMap { menu in
+                    menu.items.enumerated().map { index, item -> [String: Any] in
+                        ["index": index, "title": item.title, "enabled": item.isEnabled,
+                         "hidden": item.isHidden, "identifier": item.identifier?.rawValue ?? "",
+                         "action": item.action.map(NSStringFromSelector) ?? ""]
+                    }
+                }
+                for menu in probe.menus {
+                    guard let index = menu.items.firstIndex(where: {
+                        $0.title == title && $0.isEnabled && !$0.isHidden && $0.action != nil
+                    }) else { continue }
+                    let item = menu.items[index]
+                    probe.invokedMenu = menu
+                    probe.invokedTitle = item.title
+                    probe.invokedAction = item.action.map(NSStringFromSelector)
+                    probe.finished = true
+                    menu.performActionForItem(at: index)
+                    menu.cancelTrackingWithoutAnimation()
+                    return
+                }
+                if ProcessInfo.processInfo.systemUptime >= deadline {
+                    probe.finished = true
+                    for menu in probe.menus { menu.cancelTrackingWithoutAnimation() }
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .default)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        defer {
+            timer.invalidate()
+            NotificationCenter.default.removeObserver(began)
+            NotificationCenter.default.removeObserver(sent)
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            for menu in probe.menus { menu.cancelTrackingWithoutAnimation() }
+        }
+        window.orderFront(nil)
+        for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        while !probe.finished { try await Task.sleep(for: .milliseconds(80)) }
+        try await Task.sleep(for: .milliseconds(180))
+        diagnostic["nativeRightMouseDownHitEditor"] = probe.mouseDownHitEditor
+        diagnostic["menuTrackingObserved"] = !probe.menus.isEmpty
+        diagnostic["observedItems"] = probe.items
+        diagnostic["invokedTitle"] = probe.invokedTitle ?? ""
+        diagnostic["invokedAction"] = probe.invokedAction ?? ""
+        diagnostic["actionNotificationObserved"] = probe.actionNotificationObserved
+        let passed = probe.mouseDownHitEditor && !probe.menus.isEmpty && probe.invokedTitle == title && probe.actionNotificationObserved
+        try save(passed)
+        return passed
+    }
+
     /// A native text-input-client composition, not a claim that a real system
     /// Chinese input method or candidate window was exercised on this runner.
     static func beginMarkedText(_ text: String, identifier: String, in window: NSWindow,

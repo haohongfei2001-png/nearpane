@@ -87,7 +87,9 @@ import Testing
                 toolOrder: [BuiltinCatalog.memo], notesHeight: notebook.sidebarHeight(width: 240)))
         }
         let idle = try layout()
-        #expect(idle.form == .full && idle.frame.height < 80)
+        // The normal empty state is a small writing surface. The host still owns
+        // the separate 44-point stowed entry when other modules need the room.
+        #expect(idle.form == .full && idle.frame.height >= 100 && idle.frame.height <= 144)
         _ = notebook.beginNote()
         #expect(notebook.updateActiveBody("把今天的新想法记下来。\n下次接着写。"))
         let writing = try layout()
