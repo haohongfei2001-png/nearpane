@@ -1,0 +1,10 @@
+{
+  "file": "Nearpane-ZH-v4-1080p.mp4",
+  "source_picture": "Nearpane-ZH-v3-1080p.mp4",
+  "source_picture_sha256": "1e3ea25dd2cbbd1373741a06c9415bea38fff59dccb02f7071cea1341ebee3ce",
+  "audio": "assets/audio/nearpane-zh-narrated39.wav",
+  "video_packet_hash": "SHA256=017cba910850ef42bc28c9bd168fbf4fb2d075c71589e6d6c51925ddb9a85244",
+  "video_packets_unchanged": true,
+  "music_only": false,
+  "sha256": "d4b6c9bca4a7a1e6ddf16583636dd6135333492639f7e13d6ea5bd8d00f9bcd9"
+}

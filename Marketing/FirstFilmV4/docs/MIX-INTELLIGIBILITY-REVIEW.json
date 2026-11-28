@@ -1,0 +1,64 @@
+[
+  {
+    "key": "closing",
+    "expected_text": "让音乐，留在手边。",
+    "transcription": "讓音樂留在手邊。",
+    "model": "Systran/faster-whisper-small",
+    "revision": "536b0662742c02347bc0e980a01041f333bce120",
+    "expected_transcript_supplied_to_ASR": false,
+    "music_mixed_under_dialogue": true,
+    "language": "zh",
+    "segments": [
+      {
+        "start": 0.0,
+        "end": 1.82,
+        "text": "讓音樂留在手邊。",
+        "avg_logprob": -0.25526228276166046,
+        "words": [
+          {
+            "word": "讓",
+            "start": 0.0,
+            "end": 0.36,
+            "probability": 0.904268741607666
+          },
+          {
+            "word": "音",
+            "start": 0.36,
+            "end": 0.64,
+            "probability": 0.9986206293106079
+          },
+          {
+            "word": "樂",
+            "start": 0.64,
+            "end": 0.88,
+            "probability": 0.994157075881958
+          },
+          {
+            "word": "留",
+            "start": 0.88,
+            "end": 1.16,
+            "probability": 0.9747178554534912
+          },
+          {
+            "word": "在",
+            "start": 1.16,
+            "end": 1.38,
+            "probability": 0.9997838139533997
+          },
+          {
+            "word": "手",
+            "start": 1.38,
+            "end": 1.58,
+            "probability": 0.9954806566238403
+          },
+          {
+            "word": "邊。",
+            "start": 1.58,
+            "end": 1.82,
+            "probability": 0.989656925201416
+          }
+        ]
+      }
+    ]
+  }
+]

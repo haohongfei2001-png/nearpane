@@ -1,0 +1,21 @@
+{
+  "version": 4,
+  "scope": "Chinese landscape audio revision only",
+  "request": "Replace aged/odd voice with common voice and stop repeatedly interrupting song",
+  "voice": {
+    "preset": "zf_001",
+    "type": "Standard Mandarin female preset",
+    "lines": 1,
+    "text": "让音乐，留在手边。",
+    "start": 36.05,
+    "end": 38.01002083333333
+  },
+  "music": {
+    "ducking": false,
+    "cuts": false,
+    "unchanged_master": true
+  },
+  "picture": "Video packets copied from v3, identical hashes",
+  "website": "https://nearpane.com/",
+  "release_label": "Product preview; unified installer not verified"
+}

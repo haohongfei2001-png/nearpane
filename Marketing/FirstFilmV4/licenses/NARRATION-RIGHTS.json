@@ -1,0 +1,21 @@
+{
+  "asset": "assets/audio/narration/raw/closing.wav",
+  "type": "new synthesized closing voice",
+  "text": "让音乐，留在手边。",
+  "text_owner": "HOLDSNOW production copy",
+  "model": "hexgrad/Kokoro-82M-v1.1-zh",
+  "model_revision": "01e7505bd6a7a2ac4975463114c3a7650a9f7218",
+  "model_license": "Apache-2.0",
+  "source_url": "https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh",
+  "runtime_source": "https://github.com/hexgrad/kokoro",
+  "runtime_package": "kokoro==0.9.4",
+  "speaker": "zf_001",
+  "human_voice_clone": false,
+  "third_party_reference_recording_used": false,
+  "model_weights_distributed_in_project": false,
+  "generation_method": "Local CPU inference using the predefined Mandarin female preset, native speed1.0. No style prompt, pitch shift or artificial aging.",
+  "training_source_claim": "The official model card states its Chinese data was permissively supplied by LongMaoData; this is publisher documentation, not independent inspection of individual releases.",
+  "processing": "Edge-silence trim,65Hz highpass, static dialogue loudness at -20LUFS. No voice compressor. Song master stays unchanged at0dB, with no dialogue ducking.",
+  "publication_label": "AI-generated Mandarin closing voice.",
+  "subjective_listening": "No human audition is claimed by this execution environment."
+}
