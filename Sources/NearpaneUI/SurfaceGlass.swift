@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import NearpaneCore
 
@@ -17,7 +18,7 @@ extension PanelGlassSettings {
     func resolvedTransparency(dark: Bool) -> Self {
         var result = self
         if outerTransparency == nil && innerTransparency == nil {
-            result.overallTransparency = overallTransparency ?? (dark ? 22 : 32)
+            result.overallTransparency = overallTransparency ?? 24
             result.outerTransparency = dark ? 68 : 65
             result.innerTransparency = dark ? 7 : 8
         } else {
@@ -68,7 +69,7 @@ struct SurfaceGlassPalette {
         outerOpacity = levels.outerTint
         innerOpacity = levels.innerTint
         let shellColor = dark ? Color(red: 38/255, green: 38/255, blue: 38/255) : .white
-        let cardColor = dark ? Color(red: 34/255, green: 34/255, blue: 34/255) : .white
+        let cardColor = dark ? Color(white: 36/255) : .white
         let solid = dark ? shellColor : Color(red: 241/255, green: 241/255, blue: 241/255)
         func wash(_ top: Color, _ bottom: Color, opacity: Double) -> LinearGradient {
             let colors = reduceTransparency ? [top, top] : [top.opacity(opacity), bottom.opacity(opacity)]
@@ -91,21 +92,22 @@ struct SurfaceGlassPalette {
 
 struct SurfaceCardGeometry {
     static func frame(in section: SurfaceRect, width: Double, settings: DisplaySettings = .init()) -> CGRect {
-        let inset = settings.glass.inset(width: width)
-        return CGRect(x: section.x + min(inset, section.width / 2),
-                      y: section.y,
-                      width: max(0, section.width - 2 * inset),
-                      height: section.height)
+        CGRect(x: section.x, y: section.y, width: max(0, section.width), height: max(0, section.height))
     }
 
-    static func radius(settings: DisplaySettings, width: Double) -> Double {
-        settings.measures[.cornerRadius]?.points(in: width) ?? 16
+    static func radius(settings: DisplaySettings, width: Double, moduleID: String? = nil) -> Double {
+        switch moduleID {
+        case BuiltinCatalog.voice: 20
+        case BuiltinCatalog.lyrics: 18
+        case BuiltinCatalog.memo: 14
+        case BuiltinCatalog.clock: 12
+        default: 16
+        }
     }
 
     static func shellRadius(settings: DisplaySettings, size: CGSize) -> CGFloat {
-        let inset = settings.glass.inset(width: size.width)
-        return min(radius(settings: settings, width: size.width) + inset,
-                   min(size.width, size.height) / 2)
+        // There is no shared shell in V2. Each actual panel owns its clipping.
+        0
     }
 
     static func cardPaths(layout: SurfaceLayout, width: Double, settings: DisplaySettings) -> Path {
@@ -154,31 +156,105 @@ struct SurfaceShell: View {
     }
 }
 
+enum SurfaceGlassRole: Equatable { case tool, space }
+
+/// Neutral fill and native blur share the user's one transparency control.
+/// The Space backing is intentionally lighter; it never contains a desktop image.
+struct SurfaceGlassAppearance {
+    let tint: Color
+    let opacity: Double
+    let materialOpacity: Double
+
+    init(settings: PanelGlassSettings, role: SurfaceGlassRole, dark: Bool, opaque: Bool) {
+        tint = dark ? Color(white: 36.0 / 255) : .white
+        if opaque {
+            opacity = 1
+            materialOpacity = 0
+        } else {
+            let transparency = min(100, max(0, settings.overallTransparency ?? 24))
+            let strength = (100 - transparency) / 76
+            let base = role == .space ? (dark ? 0.44 : 0.36) : 0.76
+            opacity = min(1, base * strength)
+            materialOpacity = min(1, strength)
+        }
+    }
+}
+
+/// One native material per panel leaves the gaps genuinely transparent. It is a
+/// background sibling only: opacity never attenuates text, images or controls.
+private struct SurfaceCardMaterial: NSViewRepresentable {
+    let radius: Double
+    let opacity: Double
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .popover
+        view.blendingMode = .behindWindow
+        view.state = .active
+        view.wantsLayer = true
+        view.layer?.cornerCurve = .continuous
+        view.layer?.masksToBounds = true
+        view.setAccessibilityElement(false)
+        return view
+    }
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.layer?.cornerRadius = radius
+        view.alphaValue = opacity
+    }
+}
+
 /// Decoration only: no synthetic wallpaper or sampled user-window pixels.
 struct SurfaceGlass: View {
     var radius: Double = 16
     var settings = PanelGlassSettings()
+    var role: SurfaceGlassRole = .tool
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.accessibilityReduceTransparency) private var opaque
-    @Environment(\.displayScale) private var scale
 
     var body: some View {
-        let palette = SurfaceGlassPalette(dark: scheme == .dark, increasedContrast: contrast == .increased,
-                                          reduceTransparency: opaque, settings: settings)
+        SurfaceGlassRendering(radius: radius, settings: settings, role: role, dark: scheme == .dark,
+                              increasedContrast: contrast == .increased, reduceTransparency: opaque)
+    }
+}
+
+/// Resolved native material policy. Keeping system preference reading in the
+/// wrapper lets previews and native render verification exercise this same view
+/// without writing read-only accessibility environment values or OS preferences.
+struct SurfaceGlassRendering: View {
+    var radius: Double = 16
+    var settings = PanelGlassSettings()
+    var role: SurfaceGlassRole = .tool
+    var dark = false
+    var increasedContrast = false
+    var reduceTransparency = false
+
+    var body: some View {
+        let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
+        let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        shape.fill(palette.inner)
-            .overlay {
-                shape.strokeBorder(palette.innerRim, lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
+        ZStack {
+            if appearance.materialOpacity > 0 {
+                SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity)
             }
+            shape.fill(appearance.tint.opacity(appearance.opacity))
+        }
+            .clipShape(shape)
+            .overlay {
+                shape.strokeBorder(increasedContrast ? Color.primary.opacity(0.65)
+                    : Color.white.opacity((dark ? 0.22 : 0.52) * edgeStrength),
+                    lineWidth: increasedContrast ? 1 : 0.7)
+            }
+            .overlay { shape.strokeBorder(Color.black.opacity((dark ? 0.16 : 0.06) * edgeStrength), lineWidth: 0.45) }
+            .shadow(color: .black.opacity((dark ? 0.16 : 0.10) * edgeStrength), radius: 4, y: 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }
 
 extension View {
-    func surfaceCard(width: Double, settings: DisplaySettings) -> some View {
-        self.background { SurfaceGlass(radius: SurfaceCardGeometry.radius(settings: settings, width: width), settings: settings.glass) }
-            .padding(.horizontal, settings.glass.inset(width: width))
+    func surfaceCard(width: Double, settings: DisplaySettings, moduleID: String? = nil) -> some View {
+        self.background {
+            SurfaceGlass(radius: SurfaceCardGeometry.radius(settings: settings, width: width, moduleID: moduleID), settings: settings.glass)
+        }
     }
 }

@@ -59,6 +59,8 @@ public struct WorkspaceDisplaySettings: View {
 
     private func settingsContent(_ screen: ScreenGeometry) -> some View {
         let settings = host.configuration.displays[screen.id] ?? .init()
+        let horizontal = (settings.edge ?? host.configuration.edge).isHorizontal
+        let extent = horizontal ? screen.visibleFrame.height : screen.visibleFrame.width
         return VStack(alignment: .leading, spacing: 24) {
             if screens.count > 1 {
                 Picker("应用到", selection: Binding(get: { screen.id }, set: { chosen = $0 })) {
@@ -70,26 +72,27 @@ public struct WorkspaceDisplaySettings: View {
             VStack(alignment: .leading, spacing: 20) {
                 heading("侧栏外观")
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("宽度").font(.system(size: 13, weight: .medium))
+                    Text(horizontal ? "厚度" : "宽度").font(.system(size: 13, weight: .medium))
                     Slider(value: Binding(get: {
-                        WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
+                        horizontal ? WorkbenchVisualPolicy.height(in: extent, settings: settings)
+                            : WorkbenchVisualPolicy.width(in: extent, settings: settings)
                     }, set: { value in
                         update(screen) { next in
-                            next.measures[.panelWidth] = Measure(value.rounded())
+                            next.measures[horizontal ? .panelHeight : .panelWidth] = Measure(value.rounded())
                             next.measures[.reservedWidth] = nil
                         }
-                    }), in: WorkbenchVisualPolicy.widthRange(in: screen.visibleFrame.width), step: 10)
-                        .accessibilityLabel("侧栏宽度").accessibilityIdentifier("sidebar-width")
+                    }), in: horizontal ? WorkbenchVisualPolicy.heightRange(in: extent) : WorkbenchVisualPolicy.widthRange(in: extent), step: 10)
+                        .accessibilityLabel(horizontal ? "侧栏厚度" : "侧栏宽度").accessibilityIdentifier("sidebar-width")
                     HStack { Text("紧凑"); Spacer(); Text("宽松") }
                         .font(.caption).foregroundStyle(.secondary)
-                    Text("所有模块共享宽度，高度随内容自动调整。")
+                    Text(horizontal ? "所有模块共享高度，横向长度随内容自动调整。" : "所有模块共享宽度，高度随内容自动调整。")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Divider().opacity(0.5)
                 PanelGlassEditor(saved: settings.glass, apply: { glass in update(screen) { $0.glass = glass } })
                 Divider().opacity(0.5)
                 AccentSettings(host: host)
-                Text("强调色用于所有显示器和模块。")
+                Text("强调色仅用于少量关键按钮，面板保持中性。")
                     .font(.caption).foregroundStyle(.secondary)
             }
 

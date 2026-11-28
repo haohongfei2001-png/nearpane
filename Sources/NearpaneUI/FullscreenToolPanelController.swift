@@ -89,6 +89,9 @@ private struct ToolPresentation: Equatable {
         self.screen = screen
         controls = obstructions
         display.id = screen.id; display.primaryID = screen.id
+        // This temporary tool surface retains its established upright layout;
+        // it never changes the user's ordinary desktop edge or reservation.
+        display.presentationEdge = .right
         display.referenceHeight = screen.visibleFrame.height
         display.content = .toolsOnly; display.secondary = false; display.sizeForm = .full
         if state != next || geometryChanged {

@@ -22,6 +22,8 @@ struct AppleNativeStageCard: View {
     let currentNativeStripItem: Bool
     let lifetime: (DesktopWindowKey) -> UUID?
     let choose: (DesktopWindowKey?) -> Void
+    var previewSize: CGSize? = nil
+    var glass = PanelGlassSettings()
     @AppleCardState var retained: [DesktopWindowKey: Measurement] = [:]
 
     static func fullFrame(_ window: WindowObservation, currentStage: Bool, on display: DisplayObservation) -> SurfaceRect? {
@@ -58,41 +60,35 @@ struct AppleNativeStageCard: View {
     var body: some View {
         let measured = Self.layoutFrames(group.members, currentStage: group.current, screen: screen, rows: rows,
                                          retained: retained, lifetime: lifetime)
+        let size = previewSize ?? CGSize(width: width, height: (width - 16) * screen.frame.height / max(1, screen.frame.width) + 16)
         Group {
             if group.members.count == 1, let key = group.members.first {
                 CurrentWindowCard(label: badges[key]?.name ?? "窗口", badge: badges[key], size: nil,
                     pictureLimit: CGSize(width: width, height: pictureHeight), target: target(key), key: key,
                     gallery: gallery, permitted: permitted, border: border, fontSize: fontSize, selected: { nil },
-                    describe: { $0 }, select: { choose(nil) }, selectable: interactive, groupHistory: { history(key) })
+                    describe: { $0 }, select: { choose(nil) }, selectable: interactive, groupHistory: { history(key) },
+                    spacePreview: SpacePreviewPresentation(displayFrame: screen.frame, windowFrame: measured[key]?.frame,
+                        size: size, settings: glass, selected: group.current))
             } else {
-                VStack(spacing: 2) {
+                SpacePreviewCard(size: size, settings: glass, selected: group.current,
+                                 selectBackground: interactive ? { choose(nil) } : nil) {
                     if measured.count == group.members.count {
                         layout(measured)
                     } else {
-                        // Rectangles for the system's strip cannot describe the document layout.
-                        HStack(spacing: 2) {
+                        // Unknown native-strip rectangles must not become guessed document geometry.
+                        HStack(spacing: 6) {
                             ForEach(group.members, id: \.self) { key in
-                                member(key).frame(maxWidth: .infinity)
+                                member(key).frame(width: 24, height: 24)
                             }
                         }
-                        .frame(height: min(44, width * 0.45))
+                        .accessibilityValue("窗口位置尚未确认")
                     }
-                    Button { choose(nil) } label: {
-                        Text("\(group.members.count) 扇窗口").font(.caption2)
-                            .frame(maxWidth: .infinity, minHeight: 18).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).disabled(!interactive)
-                    .accessibilityLabel("切换到此窗口组合")
                 }
                 .accessibilityElement(children: .contain)
+                .accessibilityLabel("窗口组合")
+                .accessibilityValue("\(group.members.count) 扇窗口")
             }
         }
-        .overlay {
-            if group.current {
-                RoundedRectangle(cornerRadius: 3).strokeBorder(.tint.opacity(0.6), lineWidth: 1).allowsHitTesting(false)
-            }
-        }
-        .accessibilityAddTraits(group.current ? .isSelected : [])
         .accessibilityIdentifier("apple-stage:" + group.id)
         .onChange(of: measured, initial: true) { _, frames in
             if frames != retained { retained = frames }
@@ -100,19 +96,22 @@ struct AppleNativeStageCard: View {
     }
 
     private func layout(_ measured: [DesktopWindowKey: Measurement]) -> some View {
-        let scale = width / max(1, screen.frame.width)
-        return ZStack(alignment: .topLeading) {
-            Button { choose(nil) } label: { Color.clear.contentShape(Rectangle()) }
-                .buttonStyle(.plain).disabled(!interactive).accessibilityHidden(true)
-            ForEach(group.members.reversed(), id: \.self) { key in
-                if let f = measured[key]?.frame {
-                    member(key).frame(width: f.width * scale, height: f.height * scale)
-                        .offset(x: (f.x - screen.frame.x) * scale, y: (f.y - screen.frame.y) * scale)
+        GeometryReader { proxy in
+            let projection = SpacePreviewGeometry(displayFrame: screen.frame, size: proxy.size)
+            ZStack(alignment: .topLeading) {
+                Button { choose(nil) } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain).disabled(!interactive)
+                    .accessibilityLabel("切换到此窗口组合")
+                ForEach(group.members.reversed(), id: \.self) { key in
+                    if let frame = measured[key]?.frame, let rect = projection.project(frame) {
+                        member(key).frame(width: rect.width, height: rect.height)
+                            .offset(x: rect.minX, y: rect.minY)
+                    }
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .clipped()
         }
-        .frame(width: width, height: screen.frame.height * scale, alignment: .topLeading)
-        .clipped()
     }
 
     private func member(_ key: DesktopWindowKey) -> some View {
@@ -120,7 +119,7 @@ struct AppleNativeStageCard: View {
         return Button { choose(key) } label: {
             if let picture {
                 WindowPanePicture(gallery: gallery, target: picture, permitted: permitted, icon: badges[key]?.icon,
-                                  groupHistory: { history(key) })
+                                  groupHistory: { history(key) }, showsHistoryBadge: false)
             } else if let last = history(key) {
                 Image(decorative: last, scale: 1).resizable().aspectRatio(contentMode: .fit)
                     .accessibilityValue("上次画面")

@@ -71,8 +71,11 @@ public final class EdgeWindowController: NSWindowController {
     private var placement: (screen: ScreenGeometry, primary: String, content: PanelContent)?
     private var placementGeneration: UInt64 = 0
     private var presentedContentHeight: Double?
+    private var presentedContentWidth: Double?
     private var presentedNotesHeight: Double?
+    private var presentedSpaceCount: Int?
     private var savedPanelWidth: Measure?, savedPanelHeight: Measure?
+    private var savedPanelEdge: SurfaceEdge?
     private var folded = false
     private var interactionHidden: Bool?
     private(set) var temporarilyExpanded = false
@@ -102,7 +105,7 @@ public final class EdgeWindowController: NSWindowController {
         material.state = .active
         surface.wantsLayer = true
         surface.layer?.cornerCurve = .continuous
-        surface.layer?.masksToBounds = true
+        surface.layer?.masksToBounds = false
         material.translatesAutoresizingMaskIntoConstraints = false
         surface.addSubview(material)
         let content = SurfaceHostingView(rootView: EdgeSurfaceView(host: host, modules: modules, display: display,
@@ -126,10 +129,12 @@ public final class EdgeWindowController: NSWindowController {
         super.init(window: panel)
         display.updateMaterial = { [weak self] layout, notesHeight in
             guard let self, !folded, let placement, let size = window?.frame.size else { return }
-            if placement.content == .toolsOnly,
-               presentedContentHeight != layout.contentHeight || presentedNotesHeight != notesHeight {
+            if presentedContentHeight != layout.contentHeight || presentedContentWidth != layout.contentWidth
+                || presentedNotesHeight != notesHeight || presentedSpaceCount != display.spaceCount {
                 presentedContentHeight = layout.contentHeight
+                presentedContentWidth = layout.contentWidth
                 presentedNotesHeight = notesHeight
+                presentedSpaceCount = display.spaceCount
                 // A growing note can be compressed into the old viewport without
                 // changing layout.contentHeight. Refit from the intrinsic request.
                 place(on: placement.screen, primary: placement.primary, content: placement.content)
@@ -210,25 +215,32 @@ public final class EdgeWindowController: NSWindowController {
         }
         var config = host.panelPresentationSettings(on: screen.id)
         if display.id != screen.id || display.primaryID != primary || content == .hidden
-            || savedPanelWidth != config.measures[.panelWidth] || savedPanelHeight != config.measures[.panelHeight] {
+            || savedPanelWidth != config.measures[.panelWidth] || savedPanelHeight != config.measures[.panelHeight]
+            || savedPanelEdge != (config.edge ?? host.configuration.edge) {
             temporarilyExpanded = false
         }
         savedPanelWidth = config.measures[.panelWidth]
         savedPanelHeight = config.measures[.panelHeight]
+        savedPanelEdge = config.edge ?? host.configuration.edge
         placement = (screen, primary, content)
         display.id = screen.id; display.primaryID = primary
         display.secondary = screen.id != primary; display.content = content
+        display.displayAspectRatio = screen.frame.width / max(1, screen.frame.height)
         let floating = display.secondary && config.placement == .floating
         presentationAllowed = content != .hidden
         let voice = host.registry.preferences.contains { $0.id == BuiltinCatalog.voice && $0.enabled }
         let tray = host.registry.preferences.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled }
+        let horizontal = (config.edge ?? host.configuration.edge).isHorizontal
+        let notesWidth = horizontal ? 240 : (config.panel(on: screen, fallbackEdge: host.configuration.edge)?.width ?? 240)
         guard let layout = PanelSizeLayout(settings: config, screen: screen, edge: host.configuration.edge,
                                            content: content, voice: voice, tray: tray, floating: floating,
                                            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                                            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-                                           notesHeight: modules?.notebook.sidebarHeight(width: config.panel(on: screen, fallbackEdge: host.configuration.edge)?.width ?? 240) ?? 44,
+                                           notesHeight: modules?.notebook.sidebarHeight(width: notesWidth) ?? 44,
                                            pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
-                                           expanded: host.registry.expandedID != nil) else {
+                                           expanded: host.registry.expandedID != nil,
+                                           spaceCount: display.spaceCountResolved ? display.spaceCount : 1,
+                                           displayAspectRatio: display.displayAspectRatio) else {
             hasPlacement = false; hide(); return
         }
         let form = layout.form
@@ -293,6 +305,7 @@ public final class EdgeWindowController: NSWindowController {
             }
         }
         display.usesDefaultExpandedRim = usesDefaultExpandedRim
+        display.referenceWidth = layout.referenceWidth
         display.referenceHeight = referenceHeight
         updateControls(form: form)
         if let panel = window as? EdgePanel {
@@ -322,6 +335,7 @@ public final class EdgeWindowController: NSWindowController {
         // A settings change can also update the corner without resizing the panel.
         let radius = folded ? CGFloat(DisplayMetric.cornerRadius.factory.value)
             : SurfaceCardGeometry.shellRadius(settings: config, size: window?.frame.size ?? frame.size)
+        window?.hasShadow = folded
         if surface.layer?.cornerRadius != radius { surface.layer?.cornerRadius = radius }
         let size = window?.frame.size ?? frame.size
         let materialLayout = folded ? nil : LayoutComposer.compose(width: size.width,
@@ -329,7 +343,10 @@ public final class EdgeWindowController: NSWindowController {
             pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count, expanded: false,
             settings: config, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-            notesHeight: modules?.notebook.sidebarHeight(width: size.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id))
+            notesHeight: modules?.notebook.sidebarHeight(width: horizontal ? 240 : size.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+            edge: config.edge ?? host.configuration.edge,
+            spaceCount: display.spaceCountResolved ? display.spaceCount : 1,
+            displayAspectRatio: display.displayAspectRatio)
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true
     }

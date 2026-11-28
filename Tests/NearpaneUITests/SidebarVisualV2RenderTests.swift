@@ -1,0 +1,295 @@
+#if canImport(NearpaneVoice)
+import AppKit
+import SwiftUI
+import Testing
+import NearpaneCore
+@testable import NearpaneUI
+@testable import NearpaneVoice
+@testable import SaytileKit
+
+/// Native component rendering in isolated, never-shown NSHostingViews. Fixture
+/// windows and voice events are deliberately synthetic; these tests do not grant
+/// capture, Accessibility or hidden-Space qualification.
+@MainActor @Suite(.serialized)
+struct SidebarVisualV2RenderTests {
+    private func mounted<V: View>(_ content: V, size: CGSize, dark: Bool = false) async throws -> (NSPanel, NSHostingView<AnyView>) {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.backgroundColor = .clear
+        panel.isOpaque = false
+        let view = NSHostingView(rootView: AnyView(content
+            .frame(width: size.width, height: size.height)
+            .environment(\.colorScheme, dark ? .dark : .light)
+            .transaction { $0.disablesAnimations = true }
+            .environment(\.accessibilityEnabled, true)))
+        view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        panel.contentView = view
+        view.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        view.layoutSubtreeIfNeeded()
+        view.displayIfNeeded()
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+        return (panel, view)
+    }
+
+    private func bitmap(_ view: NSView, name: String) throws -> NSBitmapImageRep {
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        #expect(bitmap.pixelsWide > 0 && bitmap.pixelsHigh > 0)
+        if let directory = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let root = URL(fileURLWithPath: directory, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            let bytes = try #require(bitmap.representation(using: .png, properties: [:]))
+            try bytes.write(to: root.appendingPathComponent(name + ".png"))
+        }
+        return bitmap
+    }
+
+    private func accessibility(in root: Any) -> [any NSAccessibilityProtocol] {
+        var visited = Set<ObjectIdentifier>()
+        func visit(_ value: Any, depth: Int) -> [any NSAccessibilityProtocol] {
+            guard depth < 40, let node = value as? any NSAccessibilityProtocol else { return [] }
+            let id = ObjectIdentifier(node)
+            guard visited.insert(id).inserted else { return [] }
+            return [node] + (node.accessibilityChildren() ?? []).flatMap { visit($0, depth: depth + 1) }
+        }
+        return visit(root, depth: 0)
+    }
+
+    private func nativeViews(in root: NSView) -> [NSView] {
+        [root] + root.subviews.flatMap { nativeViews(in: $0) }
+    }
+
+    private func color(_ pixels: NSBitmapImageRep, at point: CGPoint, logicalSize: CGSize) throws -> NSColor {
+        let x = min(pixels.pixelsWide - 1, max(0, Int(point.x * CGFloat(pixels.pixelsWide) / logicalSize.width)))
+        let y = min(pixels.pixelsHigh - 1, max(0, Int(point.y * CGFloat(pixels.pixelsHigh) / logicalSize.height)))
+        return try #require(pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+    }
+
+    @Test func voiceTargetsStayAlignedAndUnclippedWhenStowedOrExpanded() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-v2-voice-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try SaytileStore(directory: directory)
+        var device: V2RenderVoiceInput?
+        let module = VoiceModule(openStore: { store }, makeInput: { _, changed in
+            let input = V2RenderVoiceInput(changed)
+            device = input
+            return input
+        })
+        try module.start()
+        defer { module.stop() }
+        await module.waitForTransition()
+        let recording = try await store.createRecording()
+        let ticket = try await store.beginRecognition(recordingID: recording.id)
+        let text = "把这个想法先记下来。\n让工具退到一旁，正在做的事留在眼前。"
+        _ = try await store.applyRecognition(ticket: ticket, text: text, isFinal: false)
+        await module.refresh()
+        await module.toggle(requestPermission: false)
+        device?.changed(.speaking, 0.65, nil)
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        var expansions = 0
+        let cases: [(String, CGSize, VoiceSurfacePresentation)] = [
+            ("full", CGSize(width: 240, height: 144), .expanded),
+            ("compressed", CGSize(width: 240, height: 80), .expanded),
+            ("stowed", CGSize(width: 240, height: 44), .compact),
+            ("horizontal-stowed", CGSize(width: 128, height: 192), .compact)
+        ]
+        for dark in [false, true] {
+            for (name, size, presentation) in cases {
+                let view = VoiceSurface(module, pasteboard: board, settings: .init(), presentation: presentation,
+                                        onExpand: { expansions += 1 })
+                    .frame(width: size.width, height: size.height)
+                    .background { SurfaceGlass(radius: 20) }
+                    .padding(12)
+                let (panel, hosting) = try await mounted(view, size: CGSize(width: size.width + 24, height: size.height + 24), dark: dark)
+                defer { panel.close() }
+                let nodes = accessibility(in: hosting)
+                let copy = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-copy" })
+                let capture = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-capture-toggle" })
+                let left = copy.accessibilityFrame(), right = capture.accessibilityFrame()
+                #expect(abs(left.width - 30) <= 0.5 && abs(left.height - 26) <= 0.5)
+                #expect(abs(right.width - 54) <= 0.5 && abs(right.height - 26) <= 0.5)
+                #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
+                #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(left))
+                #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(right))
+                if presentation == .expanded {
+                    let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
+                    let container = try #require(transcript.textContainer)
+                    let manager = try #require(transcript.layoutManager)
+                    manager.ensureLayout(for: container)
+                    // The compressed 80pt panel may scroll later lines, but the
+                    // first Chinese line must retain its complete native metrics
+                    // above the fixed footer, including descenders/leading.
+                    let line = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+                        .offsetBy(dx: transcript.textContainerOrigin.x, dy: transcript.textContainerOrigin.y)
+                    #expect(line.height > 14)
+                    #expect(transcript.visibleRect.insetBy(dx: -0.5, dy: -0.5).contains(line))
+                    let screenLine = panel.convertToScreen(transcript.convert(line, to: nil))
+                    #expect(screenLine.minY >= right.maxY + 1)
+                    #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(screenLine))
+                }
+                // Capture the normal copy outline before the action deliberately
+                // changes it into its successful-copy checkmark feedback.
+                _ = try bitmap(hosting, name: "voice-" + name + (dark ? "-dark" : "-light"))
+                #expect(copy.accessibilityPerformPress())
+                for _ in 0..<10 where board.string(forType: .string) != text {
+                    try await Task.sleep(for: .milliseconds(10))
+                }
+                #expect(board.string(forType: .string) == text)
+                if presentation == .compact {
+                    let expand = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-expand" })
+                    let frame = expand.accessibilityFrame()
+                    #expect(frame.width >= 40 && frame.height >= 26)
+                    let before = expansions
+                    #expect(expand.accessibilityPerformPress())
+                    for _ in 0..<10 where expansions == before {
+                        try await Task.sleep(for: .milliseconds(10))
+                    }
+                    #expect(expansions == before + 1 && module.capture == .speaking)
+                }
+                #expect(device?.pauseCount == 0)
+            }
+        }
+        module.stop()
+        await module.waitForTransition()
+    }
+
+    private func windowPixels() throws -> CGImage {
+        let context = try #require(CGContext(data: nil, width: 320, height: 360, bitsPerComponent: 8,
+            bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(red: 0.18, green: 0.45, blue: 0.72, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 320, height: 360))
+        context.setFillColor(CGColor(gray: 0.93, alpha: 1))
+        context.fill(CGRect(x: 0, y: 330, width: 320, height: 30))
+        return try #require(context.makeImage())
+    }
+
+    private func picture(display: SurfaceRect) throws -> (StageGroupDeparture, [UUID: CGImage]) {
+        let identity = NativeSpaceWindow(pid: 999, birth: 1, number: 999)
+        let memberID = UUID(), lifetime = UUID()
+        let window = SurfaceRect(x: display.x, y: display.y, width: display.width / 2, height: display.height)
+        let member = StageGroupDeparture.Member(id: memberID,
+            before: StageWindowState(window: identity, lifetime: lifetime, frame: window, visibility: .visible),
+            appearance: lifetime, layout: SurfaceRect(width: 0.5, height: 1), rank: 0)
+        let departure = StageGroupDeparture(id: UUID(), group: UUID(), generation: UUID(), session: UUID(),
+            scope: .init(display: UUID(), nativeSpace: UUID()), nativeID: 1, topology: "native-render-fixture",
+            area: display, members: [member])
+        return (departure, [memberID: try windowPixels()])
+    }
+
+    @Test func spaceBackingIsNeutralAndWindowPixelsRemainOpaque() async throws {
+        let size = CGSize(width: 240, height: 142)
+        let display = SurfaceRect(width: 1920, height: 1080)
+        let (departure, images) = try picture(display: display)
+        for dark in [false, true] {
+            var contentSamples = [NSColor]()
+            for opaque in [false, true] {
+                let content: AnyView
+                if opaque {
+                    // macOS accessibility preferences are read-only environment
+                    // values. Exercise the production material renderer with an
+                    // explicit policy input; never change the runner's settings.
+                    // This is a rendering-policy fixture, not a system-setting test.
+                    content = AnyView(StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
+                        .frame(width: size.width - 16, height: size.height - 16)
+                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .padding(8)
+                        .background {
+                            SurfaceGlassRendering(radius: 12, settings: .init(), role: .space,
+                                dark: dark, increasedContrast: false, reduceTransparency: true)
+                        })
+                } else {
+                    content = AnyView(SpacePreviewCard(size: size, selected: true) {
+                        StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
+                    })
+                }
+                let (panel, hosting) = try await mounted(content.background(Color(white: 0.5)), size: size, dark: dark)
+                defer { panel.close() }
+                let rep = try bitmap(hosting, name: "space-backing-" + (dark ? "dark" : "light") + (opaque ? "-opaque-policy" : "-glass"))
+                let empty = try color(rep, at: CGPoint(x: 178, y: 71), logicalSize: size)
+                #expect(abs(empty.redComponent - empty.greenComponent) < 0.025)
+                #expect(abs(empty.redComponent - empty.blueComponent) < 0.025)
+                if opaque {
+                    let expected = dark ? 36.0 / 255 : 1.0
+                    #expect(abs(Double(empty.redComponent) - expected) < 0.035)
+                }
+                contentSamples.append(try color(rep, at: CGPoint(x: 64, y: 71), logicalSize: size))
+            }
+            // Changing glass is forbidden from dimming or recoloring actual window pixels.
+            #expect(abs(contentSamples[0].redComponent - contentSamples[1].redComponent) < 0.025)
+            #expect(abs(contentSamples[0].greenComponent - contentSamples[1].greenComponent) < 0.025)
+            #expect(abs(contentSamples[0].blueComponent - contentSamples[1].blueComponent) < 0.025)
+        }
+    }
+
+    @Test func nativeSpaceCardsUseStableGeometryAcrossPressureAndOrientation() async throws {
+        let tools = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.desktop]
+        let scenarios: [(String, Double, Double, SurfaceEdge, Double, PanelContent)] = [
+            ("vertical", 240, 958, .right, 16.0 / 9, .full),
+            ("horizontal", 1888, 192, .bottom, 16.0 / 9, .full),
+            ("portrait-spaces", 1048, 192, .bottom, 9.0 / 16, .spacesOnly)
+        ]
+        for (name, width, height, edge, ratio, content) in scenarios {
+            var firstSize: SurfaceRect?
+            for count in [3, 5, 8] {
+                let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0, expanded: false,
+                    content: content, trayRows: 2, lyricsHeight: 192, toolOrder: tools, edge: edge,
+                    spaceCount: count, displayAspectRatio: ratio)
+                if let firstSize { #expect(layout.spaceCardSize == firstSize) }
+                else { firstSize = layout.spaceCardSize }
+                #expect(layout.isHorizontal == edge.isHorizontal)
+                let cardSize = CGSize(width: layout.spaceCardSize.width, height: layout.spaceCardSize.height)
+                #expect(abs((cardSize.width - 16) / (cardSize.height - 16) - ratio) < 0.0001)
+                if name == "vertical" {
+                    #expect(cardSize == CGSize(width: 240, height: 142))
+                    if count >= 5 {
+                        #expect(layout.collapsedTools.contains(BuiltinCatalog.voice))
+                        #expect(layout.collapsedTools.contains(BuiltinCatalog.screenshots))
+                        #expect(layout.collapsedTools.contains(BuiltinCatalog.lyrics))
+                    }
+                }
+                let display = SurfaceRect(width: 1080 * ratio, height: 1080)
+                let (departure, images) = try picture(display: display)
+                let viewport = CGSize(width: layout.windowArea.width, height: layout.windowArea.height)
+                let scene = ScrollView(edge.isHorizontal ? .horizontal : .vertical) {
+                    let stack = edge.isHorizontal ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 8))
+                    stack {
+                        ForEach(0..<count, id: \.self) { index in
+                            SpacePreviewCard(size: cardSize, selected: index == 0) {
+                                StageGroupHistoryPicture(departure: departure, images: images, displayFrame: display)
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel("Fixture Space \(index + 1)")
+                            .accessibilityIdentifier("v2-space-\(index)")
+                        }
+                    }
+                }.scrollIndicators(.visible)
+                let (panel, hosting) = try await mounted(scene, size: viewport)
+                defer { panel.close() }
+                let nodes = accessibility(in: hosting)
+                let first = try #require(nodes.first { $0.accessibilityIdentifier() == "v2-space-0" })
+                let frame = first.accessibilityFrame()
+                #expect(abs(frame.width - cardSize.width) <= 1 && abs(frame.height - cardSize.height) <= 1)
+                _ = try bitmap(hosting, name: name + "-" + String(count) + "-spaces")
+            }
+        }
+    }
+}
+
+@MainActor private final class V2RenderVoiceInput: VoiceInput {
+    let changed: (CaptureState, Float, String?) -> Void
+    private(set) var pauseCount = 0
+    init(_ changed: @escaping (CaptureState, Float, String?) -> Void) { self.changed = changed }
+    func start(requestPermission: Bool) async throws { changed(.listening, 0, nil) }
+    func pause() async { pauseCount += 1; changed(.paused, 0, nil) }
+    func retry(_ id: UUID) async throws {}
+    func playArchive(_ members: [UUID], id: UUID, ended: @escaping () -> Void) async throws {}
+    func stopArchivePlayback() {}
+    func revokeCloud() {}
+    func configure(_ value: RecognitionConfiguration) async {}
+    func shutdown() async {}
+}
+#endif
