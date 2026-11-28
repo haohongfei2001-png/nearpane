@@ -1,0 +1,26 @@
+{
+  "editors" : [
+    {
+      "attempt" : 0,
+      "identifier" : "quick-notes-task-editor-DBDB1777-AC1D-45FD-81D0-F28DE19492EE",
+      "nativeBounds" : "{{0, 0}, {154, 28}}",
+      "passed" : true,
+      "present" : true,
+      "usedTextRect" : "{{0, 3}, {154, 17}}",
+      "visibleRect" : "{{0, 0}, {154, 28}}"
+    },
+    {
+      "attempt" : 0,
+      "identifier" : "quick-notes-task-editor-C96ED67E-553A-458D-B6C3-0DFF63F87CA4",
+      "nativeBounds" : "{{0, 0}, {154, 28}}",
+      "passed" : true,
+      "present" : true,
+      "usedTextRect" : "{{0, 3}, {152.80155642023345, 17}}",
+      "visibleRect" : "{{0, 0}, {154, 28}}"
+    }
+  ],
+  "evidenceKind" : "Native NSLayoutManager usedRect and NSTextView visibleRect, including ancestor clipping",
+  "frameOrScrollOverride" : false,
+  "passed" : true,
+  "windowFrame" : "{{788, 485}, {220, 237}}"
+}

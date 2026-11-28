@@ -38,6 +38,8 @@ import NearpaneCore
 
         func read(_ request: DesktopReadRequest) throws -> DesktopSnapshot {
             let began = Date(), up = ProcessInfo.processInfo.systemUptime
+            let mainTop = Double(NSScreen.screens.first?.frame.maxY ?? CGFloat(screen.frame.height))
+            let displayOrigin = (x: screen.frame.x, y: mainTop - screen.frame.y - screen.frame.height)
             let live = try OrdinaryProcessImage.read(pid)
             guard live.launch == birth, live.executable == executable,
                   NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.visualdocuments" else {
@@ -60,18 +62,20 @@ import NearpaneCore
                 let observed = SurfaceRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
                 guard observed == document.frame else { throw CocoaError(.fileReadCorruptFile) }
                 observations.append(WindowObservation(id: "owned-document-\(document.number)", displayID: screen.id,
-                    bounds: observed, membership: .unknown, confidence: .unknown,
+                    bounds: .init(x: observed.x - displayOrigin.x, y: observed.y - displayOrigin.y,
+                                  width: observed.width, height: observed.height),
+                    membership: .unknown, confidence: .unknown,
                     metadata: .init(number: document.number, pid: pid, launchMicroseconds: birth, element: nil,
                         globalFrame: observed, frontToBack: index, minimized: false, fullScreen: false,
                         isOnscreen: true, onActiveDesktop: true, hasCatalogGeometry: true, catalogLogicalFrame: observed,
                         overviewIsPresented: true, overviewOrdinaryRole: true)))
             }
-            let mainTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.height
             let display = DisplayObservation(id: screen.id,
-                frame: .init(x: screen.frame.x, y: mainTop - screen.frame.y - screen.frame.height,
+                frame: .init(x: displayOrigin.x, y: displayOrigin.y,
                              width: screen.frame.width, height: screen.frame.height),
                 rotationDegrees: Int(screen.rotationDegrees), backingScale: screen.backingScale,
-                usable: .init(x: screen.visibleFrame.x, y: mainTop - screen.visibleFrame.y - screen.visibleFrame.height,
+                usable: .init(x: screen.visibleFrame.x - screen.frame.x,
+                              y: screen.frame.height - (screen.visibleFrame.y - screen.frame.y) - screen.visibleFrame.height,
                               width: screen.visibleFrame.width, height: screen.visibleFrame.height))
             return DesktopSnapshot.observed(request, from: began, to: Date(),
                 build: ProcessInfo.processInfo.operatingSystemVersionString, topology: screen.id,
@@ -131,12 +135,13 @@ import NearpaneCore
         controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
-        for _ in 0..<40 {
-            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount > 0) { break }
+        let requiredPictures = min(spaceCount, 3)
+        for _ in 0..<60 {
+            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount >= requiredPictures) { break }
             try await Task.sleep(for: .milliseconds(150))
         }
         guard controller.window?.isVisible == true,
-              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount > 0) else {
+              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount >= requiredPictures) else {
             throw NSError(domain: "Nearpane.DesktopVisual", code: 1, userInfo: [NSLocalizedDescriptionKey:
                 "The production gallery did not deliver real document pixels: \(metrics)."])
         }

@@ -52,21 +52,23 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
-    @Test func horizontalIdleNotesYieldWidthToAReadablePausedTranscript() throws {
+    @Test func horizontalIdlePaperAndPausedTranscriptKeepTheirNaturalReadingWidths() throws {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock]
         let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
-            content: .toolsOnly, voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 44,
+            content: .toolsOnly, voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 108,
             toolOrder: order, edge: .bottom, spaceCount: 0)
         #expect(value.voice == .init(width: 192, height: 192))
-        #expect(value.frame(for: BuiltinCatalog.memo)?.width == 64)
-        #expect(value.collapsedTools == [BuiltinCatalog.voice, BuiltinCatalog.memo])
-        #expect(value.contentWidth == 808)
+        #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
+        #expect(value.collapsedTools == [BuiltinCatalog.voice])
+        #expect(value.contentWidth == 920)
         #expect(value.windowArea.width == 0)
         let last = try #require(value.frame(for: BuiltinCatalog.clock))
         #expect(value.contentWidth == last.x + last.width)
     }
 
-    @Test func horizontalNotesUseTheirCurrentContentInsteadOfAConstantEmptySheet() {
+    @Test func horizontalNotesUseTheirCurrentContentAndRetainTheCompressedEntry() {
+        // 108 is the current idle paper; 44 remains a legacy/compressed request,
+        // not the idle state of the owner-approved Notes paper presentation.
         let widths = [44.0: 64.0, 108: 176, 168: 208, 260: 240]
         for (height, width) in widths {
             let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
@@ -81,17 +83,29 @@ struct SidebarVisualV2LayoutTests {
     @Test func horizontalPressureStillStowsToolsBeforeChangingTheSpacesViewport() {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         var card: SurfaceRect?
-        for count in [1, 3, 5, 8] {
+        for count in [1, 2, 3, 5, 8] {
             let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
-                voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 44,
+                voiceCompact: true, trayRows: 2, lyricsHeight: 192, notesHeight: 108,
                 toolOrder: order, edge: .bottom, spaceCount: count)
             if let card { #expect(value.spaceCardSize == card) }
             card = value.spaceCardSize
-            if count <= 3 {
+            if count <= 2 {
                 #expect(value.voice.width == 192)
                 #expect(value.screenshots.width == 216)
+                #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
                 #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
                 #expect(value.windowArea.width == Double(count) * value.spaceCardSize.width + Double(count - 1) * 8)
+                #expect(value.collapsedTools == [BuiltinCatalog.voice])
+            } else if count == 3 {
+                // The full combination no longer fits once the idle paper is
+                // included: tighten Notes and stow the tray, not the Space cards.
+                #expect(value.voice.width == 192)
+                #expect(value.screenshots.width == 64)
+                #expect(value.frame(for: BuiltinCatalog.memo)?.width == 160)
+                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
+                #expect(value.windowArea.width == 3 * value.spaceCardSize.width + 16)
+                #expect(value.collapsedTools == [BuiltinCatalog.voice, BuiltinCatalog.screenshots])
+                #expect(value.contentWidth < 1888)
             } else {
                 #expect(value.voice.width == 128)
                 #expect(value.screenshots.width == 64)

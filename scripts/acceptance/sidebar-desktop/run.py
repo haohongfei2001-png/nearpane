@@ -47,7 +47,7 @@ def main() -> int:
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo), NEARPANE_SIDEBAR_DESKTOP_VISUAL=identifier)
         with (output / "prepare.log").open("w") as log:
-            subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare", identifier],
+            subprocess.run([str(binary), "--verify-bundled-resources", "--native-acceptance-prepare-draft", identifier],
                            cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=45)
         document_directory = session / "visual-documents"
         document_directory.mkdir()

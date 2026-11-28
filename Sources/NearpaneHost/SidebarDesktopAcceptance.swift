@@ -88,6 +88,7 @@ import SaytileKit
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
+            Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
@@ -105,6 +106,7 @@ import SaytileKit
                 "pixels": "Raw WindowServer captures; no image retouching or cacheDisplay fallback",
                 "materials": "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
                 "content": "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
+                "voice": "Real VoiceModule/store/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
                 "qualification": "Visual composition only; playback snapshots are fixtures; no foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
             if let error { receipt["error"] = error }
@@ -125,6 +127,10 @@ import SaytileKit
                 }
                 for module in full + [BuiltinCatalog.desktop] { _ = host.moveModule(module, before: nil) }
                 await modules.voice.waitForTransition()
+                let activeVoice = scene.name != "09a-horizontal-paused-voice"
+                guard await modules.setDesktopVisualVoice(active: activeVoice) else {
+                    throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
+                }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
                 try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
@@ -134,6 +140,8 @@ import SaytileKit
                 var result = try imageReceipt(panelURL)
                 result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
+                result["voiceCaptureSimulated"] = true
+                result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
                 result["panelFrame"] = ["x": panel.frame.minX, "y": panel.frame.minY,
                                         "width": panel.frame.width, "height": panel.frame.height]
                 result["gallery"] = native.metrics
@@ -143,7 +151,7 @@ import SaytileKit
                     result["desktop"] = try imageReceipt(desktopURL)
                 } else {
                     let contextURL = output.appendingPathComponent(scene.name + "-context.png")
-                    let mainTop = NSScreen.screens.first?.frame.maxY ?? screen.frame.height
+                    let mainTop = NSScreen.screens.first?.frame.maxY ?? CGFloat(screen.frame.height)
                     let context = panel.frame.insetBy(dx: -8, dy: -8)
                         .intersection(NSRect(x: screen.frame.x, y: screen.frame.y,
                                              width: screen.frame.width, height: screen.frame.height)).integral

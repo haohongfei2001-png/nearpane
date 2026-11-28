@@ -527,6 +527,92 @@ enum UnifiedWorkbenchAcceptance {
         return method(object, selector)
     }
 
+    private static func accessibilityFrame(_ value: AnyObject) -> NSRect? {
+        if let node = value as? any NSAccessibilityProtocol { return node.accessibilityFrame() }
+        guard let object = value as? NSObject else { return nil }
+        let selector = NSSelectorFromString("accessibilityFrame")
+        guard object.responds(to: selector) else { return nil }
+        typealias FrameMethod = @convention(c) (AnyObject, Selector) -> NSRect
+        let method = unsafeBitCast(object.method(for: selector), to: FrameMethod.self)
+        return method(object, selector)
+    }
+
+    static func containsAccessibilityIdentifier(_ identifier: String, in window: NSWindow) -> Bool {
+        accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
+    }
+
+    /// Inspect the actual semantic button frames; this never moves a control or
+    /// treats an offscreen accessibility node as a visible interaction target.
+    static func visibleAccessibilityControls(_ identifiers: [String], in window: NSWindow,
+                                             diagnostics output: URL, name: String) async throws -> Bool {
+        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
+        var observations: [[String: Any]] = []
+        var passed = false
+        for _ in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            let rows = accessibilityNodes(in: window, includeHitTests: true)
+            observations = identifiers.map { identifier in
+                var result: [String: Any] = ["identifier": identifier, "present": false, "passed": false]
+                for (index, row) in rows.enumerated() where row.identifier == identifier {
+                    var candidate: Int? = index
+                    var depth = 0
+                    while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
+                        candidate = rows[current].parent; depth += 1
+                    }
+                    guard let candidate, interactive.contains(rows[candidate].role) else { continue }
+                    let target = rows[candidate]
+                    guard let frame = accessibilityFrame(target.object) else { continue }
+                    let valid = frame.origin.x.isFinite && frame.origin.y.isFinite && frame.width.isFinite && frame.height.isFinite
+                    let shown = valid && window.isVisible && target.enabled && frame.width > 1 && frame.height > 1 &&
+                        window.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                    result = ["identifier": identifier, "present": true, "role": target.role,
+                        "enabled": target.enabled, "screenFrame": NSStringFromRect(frame), "passed": shown]
+                    if shown { break }
+                }
+                return result
+            }
+            passed = observations.allSatisfy { $0["passed"] as? Bool == true }
+            if passed { break }
+            try await Task.sleep(for: .milliseconds(80))
+        }
+        let diagnostic: [String: Any] = ["passed": passed, "controls": observations,
+            "windowNumber": window.windowNumber, "windowFrame": NSStringFromRect(window.frame),
+            "evidenceKind": "Public native accessibility control frames within the visible production window",
+            "frameOverride": false]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+        return passed
+    }
+
+    static func clickContentCenter(in window: NSWindow, diagnostics output: URL, name: String) async throws -> Bool {
+        guard window.isVisible, let content = window.contentView else { return false }
+        let visible = content.visibleRect.intersection(content.bounds)
+        guard visible.width > 1, visible.height > 1 else { return false }
+        let point = content.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        window.orderFront(nil)
+        let moved = await movePointer(to: window.convertPoint(toScreen: point))
+        var received = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated { if event.window === window { received = true } }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        try await Task.sleep(for: .milliseconds(180))
+        let diagnostic: [String: Any] = ["passed": moved && received, "nativeMouseDownObserved": received,
+            "windowNumber": window.windowNumber, "windowPoint": NSStringFromPoint(point),
+            "evidenceKind": "Real pointer movement and AppKit mouse dispatch into the existing main window"]
+        try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+        return moved && received
+    }
+
     private static func objectValue(_ value: AnyObject, _ name: String) -> Any? {
         guard let object = value as? NSObject else { return nil }
         let selector = NSSelectorFromString(name)
@@ -690,6 +776,141 @@ enum UnifiedWorkbenchAcceptance {
         return succeeded
     }
 
+    @MainActor private final class ContextMenuProbe: NSObject {
+        var mouseDownHitEditor = false
+        var menus: [NSMenu] = []
+        var items: [[String: Any]] = []
+        var invokedMenu: NSMenu?
+        var invokedTitle: String?
+        var invokedAction: String?
+        var actionNotificationObserved = false
+        var finished = false
+
+        // NSMenu posts these synchronously from its main-thread tracking loop.
+        // Selector delivery keeps the native menu and item on that same actor;
+        // a Sendable NotificationCenter block would cross an isolation boundary.
+        @objc func menuDidBeginTracking(_ notification: Notification) {
+            guard mouseDownHitEditor, !finished, let menu = notification.object as? NSMenu,
+                  menu !== NSApp.mainMenu, !menus.contains(where: { $0 === menu }) else { return }
+            menus.append(menu)
+        }
+
+        @objc func menuDidSendAction(_ notification: Notification) {
+            if let menu = notification.object as? NSMenu, menu === invokedMenu,
+               let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item.title == invokedTitle {
+                actionNotificationObserved = true
+            }
+        }
+    }
+
+    /// Open the production editor's menu through AppKit input, then invoke an
+    /// enabled item from that observed menu through NSMenu's public action API.
+    /// This does not construct a menu, call a view closure or write model state.
+    static func pressContextMenuItem(_ title: String, editorIdentifier: String, in window: NSWindow,
+                                     diagnostics output: URL) async throws -> Bool {
+        var editor: NSTextView?
+        for _ in 0..<20 {
+            window.contentView?.layoutSubtreeIfNeeded()
+            var pending = window.contentView.map { [$0] } ?? []
+            while let view = pending.popLast() {
+                if let candidate = view as? NSTextView, candidate.isEditable,
+                   candidate.accessibilityIdentifier() == editorIdentifier { editor = candidate; break }
+                pending.append(contentsOf: view.subviews)
+            }
+            if editor != nil { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        var diagnostic: [String: Any] = ["identifier": editorIdentifier, "requestedTitle": title,
+            "evidenceKind": "AppKit right-click, observed NSMenu tracking and public NSMenu.performActionForItem",
+            "windowNumber": window.windowNumber, "editorFound": editor != nil,
+            "directModelWrite": false, "constructedMenu": false]
+        func save(_ passed: Bool) throws {
+            diagnostic["passed"] = passed
+            let bytes = try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+            try bytes.write(to: output.appendingPathComponent("context-menu-" + editorIdentifier + ".json"), options: .atomic)
+        }
+        guard let editor else { try save(false); return false }
+        let visible = editor.visibleRect.intersection(editor.bounds)
+        let shown = window.isVisible && !editor.isHiddenOrHasHiddenAncestor && visible.width > 1 && visible.height > 1
+        diagnostic["nativeEditorVisible"] = shown
+        guard shown else { try save(false); return false }
+        let point = editor.convert(NSPoint(x: visible.midX, y: visible.midY), to: nil)
+        let probe = ContextMenuProbe()
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.window === window, let content = window.contentView,
+                   let hit = content.hitTest(content.convert(event.locationInWindow, from: nil)) {
+                    probe.mouseDownHitEditor = hit === editor || hit.isDescendant(of: editor)
+                }
+            }
+            return event
+        }
+        NotificationCenter.default.addObserver(probe, selector: #selector(ContextMenuProbe.menuDidBeginTracking(_:)),
+            name: NSMenu.didBeginTrackingNotification, object: nil)
+        NotificationCenter.default.addObserver(probe, selector: #selector(ContextMenuProbe.menuDidSendAction(_:)),
+            name: NSMenu.didSendActionNotification, object: nil)
+        let deadline = ProcessInfo.processInfo.systemUptime + 4
+        // Menu tracking may run a nested AppKit loop. A tracking-mode timer can
+        // inspect the actual populated menu without requiring an async actor job
+        // to resume while that loop is active.
+        let timer = Timer(timeInterval: 0.08, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                guard !probe.finished else { return }
+                probe.items = probe.menus.flatMap { menu in
+                    menu.items.enumerated().map { index, item -> [String: Any] in
+                        ["index": index, "title": item.title, "enabled": item.isEnabled,
+                         "hidden": item.isHidden, "identifier": item.identifier?.rawValue ?? "",
+                         "action": item.action.map(NSStringFromSelector) ?? ""]
+                    }
+                }
+                for menu in probe.menus {
+                    guard let index = menu.items.firstIndex(where: {
+                        $0.title == title && $0.isEnabled && !$0.isHidden && $0.action != nil
+                    }) else { continue }
+                    let item = menu.items[index]
+                    probe.invokedMenu = menu
+                    probe.invokedTitle = item.title
+                    probe.invokedAction = item.action.map(NSStringFromSelector)
+                    probe.finished = true
+                    menu.performActionForItem(at: index)
+                    menu.cancelTrackingWithoutAnimation()
+                    return
+                }
+                if ProcessInfo.processInfo.systemUptime >= deadline {
+                    probe.finished = true
+                    for menu in probe.menus { menu.cancelTrackingWithoutAnimation() }
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .default)
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        defer {
+            timer.invalidate()
+            NotificationCenter.default.removeObserver(probe)
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            for menu in probe.menus { menu.cancelTrackingWithoutAnimation() }
+        }
+        window.orderFront(nil)
+        for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
+            if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        while !probe.finished { try await Task.sleep(for: .milliseconds(80)) }
+        try await Task.sleep(for: .milliseconds(180))
+        diagnostic["nativeRightMouseDownHitEditor"] = probe.mouseDownHitEditor
+        diagnostic["menuTrackingObserved"] = !probe.menus.isEmpty
+        diagnostic["observedItems"] = probe.items
+        diagnostic["invokedTitle"] = probe.invokedTitle ?? ""
+        diagnostic["invokedAction"] = probe.invokedAction ?? ""
+        diagnostic["actionNotificationObserved"] = probe.actionNotificationObserved
+        let passed = probe.mouseDownHitEditor && !probe.menus.isEmpty && probe.invokedTitle == title && probe.actionNotificationObserved
+        try save(passed)
+        return passed
+    }
+
     /// A native text-input-client composition, not a claim that a real system
     /// Chinese input method or candidate window was exercised on this runner.
     static func beginMarkedText(_ text: String, identifier: String, in window: NSWindow,
@@ -725,7 +946,8 @@ enum UnifiedWorkbenchAcceptance {
     /// normal content-driven resize has had a bounded opportunity to settle.
     /// This never changes the window frame, scroll offset or record contents.
     static func fullyVisibleTextEditors(_ identifiers: [String], in window: NSWindow,
-                                        diagnostics output: URL) async throws -> Bool {
+                                        diagnostics output: URL,
+                                        diagnosticName: String = "combined-text-visibility.json") async throws -> Bool {
         var observations: [[String: Any]] = []
         var passed = false
         for attempt in 0..<25 {
@@ -763,8 +985,64 @@ enum UnifiedWorkbenchAcceptance {
             "windowFrame": NSStringFromRect(window.frame), "editors": observations,
             "frameOrScrollOverride": false]
         let bytes = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
-        try bytes.write(to: output.appendingPathComponent("combined-text-visibility.json"), options: .atomic)
+        try bytes.write(to: output.appendingPathComponent(diagnosticName), options: .atomic)
         return passed
+    }
+
+    /// One WindowServer image of the actual display, including the observed
+    /// sidebar and its real popover. There is deliberately no view-render fallback
+    /// or compositing: either this desktop capture succeeds or it is unavailable.
+    static func captureDesktop(including windows: [NSWindow], name: String,
+                               to output: URL) async throws -> [String: Any] {
+        let target = output.appendingPathComponent(name + ".png")
+        if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+        guard let first = windows.first, let screen = first.screen,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            throw Failure("The native context has no actual desktop display.")
+        }
+        let displayID = CGDirectDisplayID(number.uint32Value)
+        let bounds = CGDisplayBounds(displayID).integral
+        guard displayID != kCGNullDirectDisplay, !bounds.isEmpty, !bounds.isInfinite,
+              windows.allSatisfy({
+                  $0.isVisible && ($0.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == number.uint32Value
+              }) else { throw Failure("The native context windows are not visible on one real display.") }
+        for window in windows {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        let visibleRows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        guard windows.allSatisfy({ window in
+            visibleRows.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber &&
+                ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        }) else { throw Failure("WindowServer did not observe every requested native context window.") }
+
+        let temporary = output.appendingPathComponent("desktop-" + UUID().uuidString + ".png")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let region = "\(Int(bounds.minX)),\(Int(bounds.minY)),\(Int(bounds.width)),\(Int(bounds.height))"
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-R" + region, temporary.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0, FileManager.default.fileExists(atPath: temporary.path) else {
+            throw Failure("WindowServer desktop capture was unavailable (exit \(process.terminationStatus)); no rendered substitute was created.")
+        }
+        let data = try Data(contentsOf: temporary)
+        guard let bitmap = NSBitmapImageRep(data: data), bitmap.pixelsWide > 20, bitmap.pixelsHigh > 20 else {
+            throw Failure("WindowServer did not produce a valid desktop image.")
+        }
+        try data.write(to: target, options: .atomic)
+        return ["file": target.lastPathComponent, "method": "WindowServer screencapture of actual desktop",
+                "evidenceKind": "actual-desktop-screenshot", "windowServerVisible": true,
+                "displayID": number.uint32Value, "quartzDisplayBounds": NSStringFromRect(bounds),
+                "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh,
+                "windows": windows.map { ["windowNumber": $0.windowNumber, "frame": NSStringFromRect($0.frame),
+                    "appearance": $0.effectiveAppearance.name.rawValue] as [String: Any] },
+                "composited": false, "renderFallback": false,
+                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
     }
 
     static func capture(_ window: NSWindow, name: String, to output: URL) async throws -> [String: Any] {
