@@ -907,7 +907,8 @@ enum UnifiedWorkbenchAcceptance {
     /// normal content-driven resize has had a bounded opportunity to settle.
     /// This never changes the window frame, scroll offset or record contents.
     static func fullyVisibleTextEditors(_ identifiers: [String], in window: NSWindow,
-                                        diagnostics output: URL) async throws -> Bool {
+                                        diagnostics output: URL,
+                                        diagnosticName: String = "combined-text-visibility.json") async throws -> Bool {
         var observations: [[String: Any]] = []
         var passed = false
         for attempt in 0..<25 {
@@ -945,7 +946,7 @@ enum UnifiedWorkbenchAcceptance {
             "windowFrame": NSStringFromRect(window.frame), "editors": observations,
             "frameOrScrollOverride": false]
         let bytes = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
-        try bytes.write(to: output.appendingPathComponent("combined-text-visibility.json"), options: .atomic)
+        try bytes.write(to: output.appendingPathComponent(diagnosticName), options: .atomic)
         return passed
     }
 

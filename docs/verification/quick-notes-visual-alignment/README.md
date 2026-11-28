@@ -2,6 +2,8 @@
 
 2026-11-29。本文替代首版随手记的外观结论；[首版验收](../quick-notes/README.md) 继续保留原始数据迁移与功能证据。
 
+> **验收更正：** 后续像素检查发现本目录 `04-many-tasks-narrow.png` 中一条待办的第二行被编辑器内部裁切，不能将其归为列表边缘的正常收纳。此前原生检查没有覆盖这条窄宽度换行正文。现已复用 V2 的 `OverlayScrollbars.swift`（`9cf9bff` 中原样文件）修正滚动条占宽，并补充真实正文视口检查；本目录截图暂保留为修正前证据，修正后的原生验收及替换图尚待完成。
+
 ## 交付边界
 
 本次落实所有者给出的纸面式参考：正文优先，右下保留 checklist 与 plus，待办在同一张面板中连续排列。Notes 适应侧栏 V2；没有为它修改 V2 的设计权威、材质、圆角、宽度、模块间距、Spaces 优先级或全局布局。
@@ -59,7 +61,7 @@ Notes 自身的合并资格依据最新 main 基线的完整绿色 CI、上述�
 | 顶部／底部横向 Notes | [horizontal-top.png](native/horizontal-top.png) · [horizontal-bottom.png](native/horizontal-bottom.png) |
 | 临时工具工作台（原生 NSView 渲染，非 WindowServer） | [08-temporary-tools-workspace.png](native/08-temporary-tools-workspace.png) |
 
-除表中明确标注的临时工作台外，上述图片均来自 WindowServer。逐张审查未发现 Notes 关键操作重叠或被裁切；滚动边缘露出的下一条事项属于有界列表。整体浅／深色桌面图来自一次实际显示器截取，没有拼接侧栏与浮层。
+除表中明确标注的临时工作台外，上述图片均来自 WindowServer。整体浅／深色桌面图来自一次实际显示器截取，没有拼接侧栏与浮层。窄栏内部换行裁切见本报告顶部更正；它与外层列表滚动边缘露出下一项必须分别验收。
 
 截图中的记录、歌词及窗口观察来自独立测试资料。实际桌面窗口及 Notes 展开入口是真实运行界面；这些资料不代表用户本人数据，也不证明外部播放器、真实窗口像素或 Spaces 调度已在本轮重新验收。
 

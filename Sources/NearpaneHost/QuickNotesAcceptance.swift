@@ -281,11 +281,26 @@ import NearpaneUI
             _ = openMainWindow()
             try await capture(window, "05-library")
 
+            var overflowTasks: [UUID] = []
             for body in ["整理一份简短的作品清单", "预约周末的图书馆座位", "检查旧记录的迁移结果", "下周试试更紧凑的侧栏", "回看旅行途中记下的想法", "把重要的事情逐一完成"] {
-                try check("overflow-fixture-seeded", modules.seedQuickNotesVerificationTask(body) != nil,
+                let seeded = modules.seedQuickNotesVerificationTask(body)
+                try check("overflow-fixture-seeded", seeded != nil,
                           "Generated overflow fixture created through production persistence; not a native input claim.", kind: "labelled-fixture-setup")
+                if let seeded { overflowTasks.append(seeded) }
             }
             let narrow = try await showSidebar(on: screen, width: 220)
+            // The existing narrower host may legitimately put the third row
+            // beyond the outer list viewport. The first wrapped fixture must
+            // still be complete inside its own editor and visible with the first
+            // task; this catches the interior clip without forcing list height.
+            let firstTasks = [directTask] + Array(overflowTasks.prefix(1))
+            let narrowTasksVisible = try await UnifiedWorkbenchAcceptance.fullyVisibleTextEditors(
+                firstTasks.map { "quick-notes-task-editor-" + $0.uuidString },
+                in: narrow, diagnostics: output, diagnosticName: "narrow-overflow-text-visibility.json")
+            if !narrowTasksVisible { try await capture(narrow, "04-many-tasks-narrow-failed") }
+            try check("narrow-overflow-native-text-visible", narrowTasksVisible,
+                      "At 220 pt, the directly entered task and the first labelled overflow fixture retain their complete laid-out text inside the actual native viewports; no resize or scrolling workaround.",
+                      kind: "native-layout-geometry")
             try await capture(narrow, "04-many-tasks-narrow")
             let wide = try await showSidebar(on: screen, width: 420)
             try await capture(wide, "many-tasks-wide")

@@ -135,6 +135,7 @@ struct QuickNotesCard: View {
                                     }
                                 }
                             }
+                            .overlayScrollbars()
                         }.scrollIndicators(.automatic)
                             .onChange(of: taskFocus) { _, _ in
                                 if let id = focusedTask { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { proxy.scrollTo(id, anchor: .bottom) } }
