@@ -776,7 +776,7 @@ enum UnifiedWorkbenchAcceptance {
         return succeeded
     }
 
-    @MainActor private final class ContextMenuProbe {
+    @MainActor private final class ContextMenuProbe: NSObject {
         var mouseDownHitEditor = false
         var menus: [NSMenu] = []
         var items: [[String: Any]] = []
@@ -785,6 +785,22 @@ enum UnifiedWorkbenchAcceptance {
         var invokedAction: String?
         var actionNotificationObserved = false
         var finished = false
+
+        // NSMenu posts these synchronously from its main-thread tracking loop.
+        // Selector delivery keeps the native menu and item on that same actor;
+        // a Sendable NotificationCenter block would cross an isolation boundary.
+        @objc func menuDidBeginTracking(_ notification: Notification) {
+            guard mouseDownHitEditor, !finished, let menu = notification.object as? NSMenu,
+                  menu !== NSApp.mainMenu, !menus.contains(where: { $0 === menu }) else { return }
+            menus.append(menu)
+        }
+
+        @objc func menuDidSendAction(_ notification: Notification) {
+            if let menu = notification.object as? NSMenu, menu === invokedMenu,
+               let item = notification.userInfo?["MenuItem"] as? NSMenuItem, item.title == invokedTitle {
+                actionNotificationObserved = true
+            }
+        }
     }
 
     /// Open the production editor's menu through AppKit input, then invoke an
@@ -829,26 +845,10 @@ enum UnifiedWorkbenchAcceptance {
             }
             return event
         }
-        let began = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification,
-            object: nil, queue: .main) { notification in
-                let observedMenu = notification.object as? NSMenu
-                MainActor.assumeIsolated {
-                    guard probe.mouseDownHitEditor, !probe.finished, let menu = observedMenu,
-                          menu !== NSApp.mainMenu, !probe.menus.contains(where: { $0 === menu }) else { return }
-                    probe.menus.append(menu)
-                }
-            }
-        let sent = NotificationCenter.default.addObserver(forName: NSMenu.didSendActionNotification,
-            object: nil, queue: .main) { notification in
-                let observedMenu = notification.object as? NSMenu
-                let observedItem = notification.userInfo?["MenuItem"] as? NSMenuItem
-                MainActor.assumeIsolated {
-                    if let menu = observedMenu, menu === probe.invokedMenu,
-                       let item = observedItem, item.title == probe.invokedTitle {
-                        probe.actionNotificationObserved = true
-                    }
-                }
-            }
+        NotificationCenter.default.addObserver(probe, selector: #selector(ContextMenuProbe.menuDidBeginTracking(_:)),
+            name: NSMenu.didBeginTrackingNotification, object: nil)
+        NotificationCenter.default.addObserver(probe, selector: #selector(ContextMenuProbe.menuDidSendAction(_:)),
+            name: NSMenu.didSendActionNotification, object: nil)
         let deadline = ProcessInfo.processInfo.systemUptime + 4
         // Menu tracking may run a nested AppKit loop. A tracking-mode timer can
         // inspect the actual populated menu without requiring an async actor job
@@ -886,8 +886,7 @@ enum UnifiedWorkbenchAcceptance {
         RunLoop.main.add(timer, forMode: .eventTracking)
         defer {
             timer.invalidate()
-            NotificationCenter.default.removeObserver(began)
-            NotificationCenter.default.removeObserver(sent)
+            NotificationCenter.default.removeObserver(probe)
             if let monitor { NSEvent.removeMonitor(monitor) }
             for menu in probe.menus { menu.cancelTrackingWithoutAnimation() }
         }
@@ -987,6 +986,62 @@ enum UnifiedWorkbenchAcceptance {
         let bytes = try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys])
         try bytes.write(to: output.appendingPathComponent("combined-text-visibility.json"), options: .atomic)
         return passed
+    }
+
+    /// One WindowServer image of the actual display, including the observed
+    /// sidebar and its real popover. There is deliberately no view-render fallback
+    /// or compositing: either this desktop capture succeeds or it is unavailable.
+    static func captureDesktop(including windows: [NSWindow], name: String,
+                               to output: URL) async throws -> [String: Any] {
+        let target = output.appendingPathComponent(name + ".png")
+        if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+        guard let first = windows.first, let screen = first.screen,
+              let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else {
+            throw Failure("The native context has no actual desktop display.")
+        }
+        let displayID = CGDirectDisplayID(number.uint32Value)
+        let bounds = CGDisplayBounds(displayID).integral
+        guard displayID != kCGNullDirectDisplay, !bounds.isEmpty, !bounds.isInfinite,
+              windows.allSatisfy({
+                  $0.isVisible && ($0.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == number.uint32Value
+              }) else { throw Failure("The native context windows are not visible on one real display.") }
+        for window in windows {
+            window.contentView?.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+        }
+        try await Task.sleep(for: .milliseconds(400))
+        let visibleRows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        guard windows.allSatisfy({ window in
+            visibleRows.contains { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber &&
+                ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        }) else { throw Failure("WindowServer did not observe every requested native context window.") }
+
+        let temporary = output.appendingPathComponent("desktop-" + UUID().uuidString + ".png")
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let region = "\(Int(bounds.minX)),\(Int(bounds.minY)),\(Int(bounds.width)),\(Int(bounds.height))"
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-R" + region, temporary.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0, FileManager.default.fileExists(atPath: temporary.path) else {
+            throw Failure("WindowServer desktop capture was unavailable (exit \(process.terminationStatus)); no rendered substitute was created.")
+        }
+        let data = try Data(contentsOf: temporary)
+        guard let bitmap = NSBitmapImageRep(data: data), bitmap.pixelsWide > 20, bitmap.pixelsHigh > 20 else {
+            throw Failure("WindowServer did not produce a valid desktop image.")
+        }
+        try data.write(to: target, options: .atomic)
+        return ["file": target.lastPathComponent, "method": "WindowServer screencapture of actual desktop",
+                "evidenceKind": "actual-desktop-screenshot", "windowServerVisible": true,
+                "displayID": number.uint32Value, "quartzDisplayBounds": NSStringFromRect(bounds),
+                "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh,
+                "windows": windows.map { ["windowNumber": $0.windowNumber, "frame": NSStringFromRect($0.frame),
+                    "appearance": $0.effectiveAppearance.name.rawValue] as [String: Any] },
+                "composited": false, "renderFallback": false,
+                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
     }
 
     static func capture(_ window: NSWindow, name: String, to output: URL) async throws -> [String: Any] {

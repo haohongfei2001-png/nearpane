@@ -86,6 +86,22 @@ import NearpaneUI
             pictures.append(try await UnifiedWorkbenchAcceptance.capture(target, name: name, to: output))
             receipt("RUNNING")
         }
+        func captureDesktopContext(_ targets: [NSWindow], name: String, scope: String) async throws {
+            do {
+                pictures.append(try await UnifiedWorkbenchAcceptance.captureDesktop(including: targets, name: name, to: output))
+                presentationScopes[scope] = "PASS"
+            } catch {
+                presentationScopes[scope] = "NOT_AVAILABLE"
+                let diagnostic: [String: Any] = ["status": "NOT_AVAILABLE", "error": error.localizedDescription,
+                    "evidenceKind": "desktop-capture-availability", "requestedFile": name + ".png",
+                    "windowNumbers": targets.map(\.windowNumber), "composited": false, "renderFallback": false]
+                try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: output.appendingPathComponent(name + "-unavailable.json"), options: .atomic)
+                checks.append(["check": scope, "status": "NOT_AVAILABLE",
+                    "detail": error.localizedDescription, "evidenceKind": "qualification-scope"])
+            }
+            receipt("RUNNING")
+        }
         func enableOnly(_ ids: Set<String>) async {
             for row in host.registry.preferences where row.enabled != ids.contains(row.id) {
                 host.handle(.setEnabled(row.id, ids.contains(row.id)))
@@ -395,7 +411,27 @@ import NearpaneUI
                 try check("stowed-notes-same-editor-content", expectedText != nil && notesEditor(in: expanded)?.string == expectedText &&
                           state() == beforeExpansion,
                           "The actual visible popover displays the current record without creating or changing a record identity.")
-                try await capture(expanded, "stowed-notes-expanded")
+                do {
+                    let savedFullAppearance = full.appearance, savedMainAppearance = window.appearance
+                    let savedExpandedAppearance = expanded.appearance
+                    defer {
+                        full.appearance = savedFullAppearance
+                        window.appearance = savedMainAppearance
+                        expanded.appearance = savedExpandedAppearance
+                    }
+                    // These are actual simultaneous windows. Only appearance is
+                    // changed; the host still owns their placement and geometry.
+                    full.appearance = NSAppearance(named: .aqua)
+                    window.appearance = NSAppearance(named: .aqua)
+                    try await capture(expanded, "stowed-notes-expanded")
+                    try await captureDesktopContext([full, expanded], name: "full-sidebar-notes-expanded-light",
+                        scope: "expandedNotesDesktopLight")
+                    full.appearance = NSAppearance(named: .darkAqua)
+                    window.appearance = NSAppearance(named: .darkAqua)
+                    try await capture(expanded, "stowed-notes-expanded-dark", dark: true)
+                    try await captureDesktopContext([full, expanded], name: "full-sidebar-notes-expanded-dark",
+                        scope: "expandedNotesDesktopDark")
+                }
                 let outsideClick = try await UnifiedWorkbenchAcceptance.clickContentCenter(in: window,
                     diagnostics: output, name: "stowed-notes-outside-click")
                 for _ in 0..<25 {
