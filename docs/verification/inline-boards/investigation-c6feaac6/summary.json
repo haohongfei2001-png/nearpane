@@ -1,0 +1,42 @@
+{
+  "status": "HISTORICAL_FAIL",
+  "run": 46230067261,
+  "head": "c6feaac6186a597ae24207007d6cc372840d2b98",
+  "actualCheckout": "24e3e4ca99728f89e10b691dc469ccd2655366b9",
+  "source": {
+    "tests": 1054,
+    "suites": 169,
+    "status": "PASS"
+  },
+  "packagedHost": "PASS",
+  "workbench": {
+    "checks": 57,
+    "status": "PASS"
+  },
+  "desktop": {
+    "scenes": 22,
+    "status": "PASS"
+  },
+  "nativeUI": {
+    "checks": 69,
+    "passed": 68,
+    "failedCheck": "full-sidebar-keeps-direct-note-board"
+  },
+  "rootCause": "A prior native scenario left the shared task region open. A transient AX tree query skipped the closing action, then the next scenario asserted closed.",
+  "repairCommit": "728b743ecad0b054a98b0032069a767947f37651",
+  "repair": "Establish closed state with the real retained AX button in the preceding visible sidebar; require the disclosure control before accepting stable state; preserve all production state/window/input assertions.",
+  "processRecovery": "NOT_RUN after native UI failure; not counted as passed.",
+  "visualReview": "Selected actual WindowServer scenes passed independent review; prior wrapped first task clipping resolved, but visual review does not change UI FAIL.",
+  "files": [
+    {
+      "file": "native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "6d2c57432d55a808b6ff7148aaa4c5dab4e82045fe74744ed261c16f0f97c088"
+    },
+    {
+      "file": "runner-receipt.json",
+      "sourcePath": "quick-notes-evidence/runner-receipt.json",
+      "sha256": "7cb857d6d3e9422f020d0990e3bb5176dd89ccc148a78f730cff79629b511957"
+    }
+  ]
+}

@@ -1,0 +1,303 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "fresh-profile-empty",
+      "detail" : "Fresh Nearpane profile has no note or task and requires no additional setup.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "fresh-profile-task-list-closed",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "idle-entry-starts-editing",
+      "detail" : "Native accessibility press: quick-notes-start",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-multiline-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "native-composition-started",
+      "detail" : "The production NSTextView displays marked Chinese text; this does not claim a real system input-method session.",
+      "evidenceKind" : "native-text-input-client-composition",
+      "passed" : true
+    },
+    {
+      "check" : "new-note-keeps-previous",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "second-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "prior-note-and-marked-text-retained",
+      "detail" : "New-note action retained the old editor's visible composed text on its original identity; the next note kept its own body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "note-to-task-native-context-menu",
+      "detail" : "A real right-click reached the production editor; the observed enabled menu item dispatched through NSMenu's public action API.",
+      "evidenceKind" : "appkit-context-menu-action",
+      "passed" : true
+    },
+    {
+      "check" : "conversion-retains-identity",
+      "detail" : "Type conversion changed one existing identity without losing or duplicating its body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "conversion-does-not-auto-expand-tasks",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-inline-state",
+      "detail" : "The inline task region and its add action appear only after the disclosure action.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "tasks-expand-downwards",
+      "detail" : "The actual task editor is below the board's action row in the same visible native window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "start-note-alongside-tasks",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "combined-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-creation",
+      "detail" : "Native accessibility press: quick-notes-add-task",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-native-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "combined-content-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "combined-native-text-visible",
+      "detail" : "The actual laid-out current note and both short task bodies fit their native visible rectangles after natural reflow; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-inline-state",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-inline-state",
+      "detail" : "The inline task region and its add action appear only after the disclosure action.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "combined-tasks-below-note-actions",
+      "detail" : "The actual task editor is below the board's action row in the same visible native window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "complete-task-native-action",
+      "detail" : "Native accessibility press: quick-notes-toggle-7222E86E-FDE1-4061-BAF5-E23CB3798F4A",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-completion-stored",
+      "detail" : "The original task is completed and records a completion date.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-library-native-hover",
+      "detail" : "The real pointer entered the production Notes card before its hover-only library control was pressed.",
+      "evidenceKind" : "native-pointer",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-opens-selected-record",
+      "detail" : "Native accessibility press: quick-notes-open-library",
+      "evidenceKind" : "native-accessibility",
+      "passed" : false
+    }
+  ],
+  "error" : "sidebar-opens-selected-record: Native accessibility press: quick-notes-open-library",
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+  "mode" : "ui",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "presentationScopes" : {
+
+  },
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 108,
+      "contentWidth" : 240,
+      "file" : "01-idle.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 108,
+      "pixelsWide" : 240,
+      "sha256" : "ba01fdcda9c2f91098187dec373552af7249e629c2137796dc6d816217d6a336",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 130,
+      "contentWidth" : 240,
+      "file" : "02-editing.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 130,
+      "pixelsWide" : 240,
+      "sha256" : "a9eb1386e09e473b421db65cf7d11653760b32c0ea10525eefd0f4de4271aed6",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 108,
+      "contentWidth" : 240,
+      "file" : "02a-converted-task-disclosure-closed.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 108,
+      "pixelsWide" : 240,
+      "sha256" : "259894660313fccba52376ac7736d091f261dc3ef4e63578885607662035ca27",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 199,
+      "contentWidth" : 240,
+      "file" : "tasks-only.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 199,
+      "pixelsWide" : 240,
+      "sha256" : "be16635ab127974d52190896b82a96c9100503c889839e1882de8235b068355e",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "03-note-and-tasks.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 253,
+      "pixelsWide" : 240,
+      "sha256" : "9ba9838c3ea6cad343a70f1d5abf49035cdbd94503a244716ea6a6595bb1e79e",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 130,
+      "contentWidth" : 240,
+      "file" : "03a-note-and-tasks-recollapsed.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 130,
+      "pixelsWide" : 240,
+      "sha256" : "db9c014e271c4c15db58f62187eeede6eaac9e8452d63ef0bda7375405099844",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 207,
+      "contentWidth" : 240,
+      "file" : "task-completed-feedback-settled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 207,
+      "pixelsWide" : 240,
+      "sha256" : "2f97aba7a93b46d2d6bbc51385a1cbd504f99c8ee109ce9f285f8e2f54b3b215",
+      "windowNumber" : 150,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "e5c695b19c9332c51c9e1503bb613025e8de3ac2",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "FAIL"
+}

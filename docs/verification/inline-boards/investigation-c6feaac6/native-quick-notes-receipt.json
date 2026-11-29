@@ -1,0 +1,615 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "fresh-profile-empty",
+      "detail" : "Fresh Nearpane profile has no note or task and requires no additional setup.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "fresh-profile-task-list-closed",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "idle-entry-starts-editing",
+      "detail" : "Native accessibility press: quick-notes-start",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-multiline-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "first-note-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "native-composition-started",
+      "detail" : "The production NSTextView displays marked Chinese text; this does not claim a real system input-method session.",
+      "evidenceKind" : "native-text-input-client-composition",
+      "passed" : true
+    },
+    {
+      "check" : "new-note-keeps-previous",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "second-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "prior-note-and-marked-text-retained",
+      "detail" : "New-note action retained the old editor's visible composed text on its original identity; the next note kept its own body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "note-to-task-native-context-menu",
+      "detail" : "A real right-click reached the production editor; the observed enabled menu item dispatched through NSMenu's public action API.",
+      "evidenceKind" : "appkit-context-menu-action",
+      "passed" : true
+    },
+    {
+      "check" : "conversion-retains-identity",
+      "detail" : "Type conversion changed one existing identity without losing or duplicating its body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "conversion-does-not-auto-expand-tasks",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-inline-state",
+      "detail" : "The inline task region and its add action appear only after the disclosure action.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "explicit-task-disclosure-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "tasks-expand-downwards",
+      "detail" : "The actual task editor is below the board's action row in the same visible native window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "start-note-alongside-tasks",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "combined-note-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-creation",
+      "detail" : "Native accessibility press: quick-notes-add-task",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "direct-task-native-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "combined-content-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "combined-native-text-visible",
+      "detail" : "The actual laid-out current note and both short task bodies fit their native visible rectangles after natural reflow; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-inline-state",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "recollapse-keeps-current-note-and-tasks-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-inline-state",
+      "detail" : "The inline task region and its add action appear only after the disclosure action.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "reopen-same-inline-tasks-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "combined-tasks-below-note-actions",
+      "detail" : "The actual task editor is below the board's action row in the same visible native window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "complete-task-native-action",
+      "detail" : "Native accessibility press: quick-notes-toggle-15F8C3B4-BAA7-400E-8329-F52099A8EB6D",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-completion-stored",
+      "detail" : "The original task is completed and records a completion date.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-library-native-hover",
+      "detail" : "The real pointer entered the card, and its hover-only library control appeared with an enabled, visible native frame before being pressed.",
+      "evidenceKind" : "native-pointer-and-accessibility-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "sidebar-opens-selected-record",
+      "detail" : "Native accessibility press: quick-notes-open-library",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "same-main-window-and-exact-record",
+      "detail" : "The sidebar reused the retained management window and selected its active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "library-native-edit",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "shared-live-record",
+      "detail" : "Library edits changed the same current record shown by the sidebar.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "completed-history-filter",
+      "detail" : "Native accessibility press: notebook-filter-completed",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "completed-history-select",
+      "detail" : "Native accessibility press: notebook-row-15F8C3B4-BAA7-400E-8329-F52099A8EB6D",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "undo-completion-native-action",
+      "detail" : "Native accessibility press: notebook-toggle-completed",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-reopened",
+      "detail" : "Reopening a completed task clears its completion date and preserves its identity.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "all-records-filter",
+      "detail" : "Native accessibility press: notebook-filter-all",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reopened-task-select",
+      "detail" : "Native accessibility press: notebook-row-15F8C3B4-BAA7-400E-8329-F52099A8EB6D",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "task-to-note-native-action",
+      "detail" : "Native accessibility press: notebook-convert",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "reverse-conversion-retains-content",
+      "detail" : "The task became a plain note using its existing identity and body.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "copy-record-native-action",
+      "detail" : "Native accessibility press: notebook-copy",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "clipboard-contains-record",
+      "detail" : "The production copy action placed the selected body on this disposable runner's clipboard.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "select-removal-fixture",
+      "detail" : "Native accessibility press: notebook-row-62D0FFF4-6AFA-4AE2-A11F-C2245E96DBCA",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "delete-opens-confirmation",
+      "detail" : "Native accessibility press: notebook-delete",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "delete-not-premature",
+      "detail" : "Opening deletion confirmation has not removed the record.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "confirm-fixture-deletion",
+      "detail" : "Native accessibility press: notebook-confirm-delete",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "only-selected-record-deleted",
+      "detail" : "The explicitly confirmed fixture was removed while the current record remained intact.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "management-operations-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "overflow-fixture-seeded",
+      "detail" : "Generated overflow fixture created through production persistence; not a native input claim.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "narrow-overflow-native-text-visible",
+      "detail" : "At 220 pt, the directly entered task and the first labelled overflow fixture retain their complete laid-out text inside the actual native viewports; no resize or scrolling workaround.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "horizontal-top-editor-and-controls",
+      "detail" : "The unrotated production editor viewport, disclosure control and inline add action fit the actual horizontal window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "horizontal-top-retains-records",
+      "detail" : "Changing the existing display edge retained every record property and the current record identity.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "horizontal-bottom-editor-and-controls",
+      "detail" : "The unrotated production editor viewport, disclosure control and inline add action fit the actual horizontal window.",
+      "evidenceKind" : "native-layout-geometry",
+      "passed" : true
+    },
+    {
+      "check" : "horizontal-bottom-retains-records",
+      "detail" : "Changing the existing display edge retained every record property and the current record identity.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "horizontal-display-settings-restored",
+      "detail" : "The exact display preferences from before horizontal verification were restored.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "hide-and-window-switch-autosave",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "hide-keeps-active-record",
+      "detail" : "Hiding the sidebar and activating the management window did not drop the draft.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "disabled-history-remains",
+      "detail" : "Disabling the module retained its history and the management window's selected record.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "spaces-outline-fixture-light",
+      "detail" : "Controlled geometry-only window observations feed the production Spaces cards; no real window capture or dispatch.",
+      "evidenceKind" : "labelled-fixture-setup",
+      "passed" : true
+    },
+    {
+      "check" : "full-sidebar-keeps-direct-note-board",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : false
+    }
+  ],
+  "error" : "full-sidebar-keeps-direct-note-board: The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+  "mode" : "ui",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "presentationScopes" : {
+    "horizontalNotes" : "PASS"
+  },
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 108,
+      "contentWidth" : 240,
+      "file" : "01-idle.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 108,
+      "pixelsWide" : 240,
+      "sha256" : "4998e5357d55d0a8605b7135c4dbeb0f6f925f6e771d0a9f339fff15982ae516",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 130,
+      "contentWidth" : 240,
+      "file" : "02-editing.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 130,
+      "pixelsWide" : 240,
+      "sha256" : "e0d9dff03dd084b9457e22099856e4995533f7bd23e9646ecd63a6980b003cd6",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 108,
+      "contentWidth" : 240,
+      "file" : "02a-converted-task-disclosure-closed.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 108,
+      "pixelsWide" : 240,
+      "sha256" : "6b9e5312c00878fa7c999a4e4d670ec8e6fcf6ddf5b461e159790ddbace6b7f6",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 199,
+      "contentWidth" : 240,
+      "file" : "tasks-only.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 199,
+      "pixelsWide" : 240,
+      "sha256" : "d17b678d2a2f9820a3a3c2ee89454db85d52e12ccfa64b5a0c11bca9fea72d5e",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "03-note-and-tasks.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 253,
+      "pixelsWide" : 240,
+      "sha256" : "e43f43bd88ce29d52797afe285911412715e57d83443899c1a9b2d1021a69022",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 130,
+      "contentWidth" : 240,
+      "file" : "03a-note-and-tasks-recollapsed.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 130,
+      "pixelsWide" : 240,
+      "sha256" : "95b36070ee7103cad2b469c19dc7e30f1c1f3ac206ec08840db2bc16bf683818",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 207,
+      "contentWidth" : 240,
+      "file" : "task-completed-feedback-settled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 207,
+      "pixelsWide" : 240,
+      "sha256" : "aa8e0efc11004b31388f9c012389c0f27c62e9e5db71f492b2161879159384fb",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "05-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "c643203b0737a0b19ddf58cf75c426d7cb8ce3b2e2f17af166f16e7aa75b99be",
+      "windowNumber" : 159,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 269,
+      "contentWidth" : 220,
+      "file" : "04-many-tasks-narrow.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 269,
+      "pixelsWide" : 220,
+      "sha256" : "c3b227f89ccc4333567d67d827ad43924fe674c9c4cc9982feca703dfffbde44",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 269,
+      "contentWidth" : 420,
+      "file" : "many-tasks-wide.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 269,
+      "pixelsWide" : 420,
+      "sha256" : "a95507801ec77246f4fe48346c843af1691d91cfb39d69b179140eb5bde21a4b",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 269,
+      "contentWidth" : 420,
+      "file" : "07-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 269,
+      "pixelsWide" : 420,
+      "sha256" : "01e5918194417bcb31b5ea39414aa4900a9ac472a6ded7e4d421b12c5a20c294",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "library-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "02ab6bdc350e0185823d5874dd48844ce01fc0ca447dc90429f43d3a8a719f51",
+      "windowNumber" : 159,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 192,
+      "contentWidth" : 240,
+      "file" : "horizontal-top.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 240,
+      "sha256" : "0906abe3a48fd40e80ae659efcd18e7e880b152cb8e89e9f26493b6085f97f59",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 192,
+      "contentWidth" : 240,
+      "file" : "horizontal-bottom.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 240,
+      "sha256" : "0906abe3a48fd40e80ae659efcd18e7e880b152cb8e89e9f26493b6085f97f59",
+      "windowNumber" : 164,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "library-module-disabled.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "c4ee83d07b9bf2d90d4ddcae6cd8206e4df898a9bad589a1999fbd7e7eb1657e",
+      "windowNumber" : 159,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "24e3e4ca99728f89e10b691dc469ccd2655366b9",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "FAIL"
+}

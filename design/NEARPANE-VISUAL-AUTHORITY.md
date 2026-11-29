@@ -6,7 +6,7 @@
 
 ## 1. 已批准的视觉基线与本轮修订
 
-- [当前完整应用的真实桌面图与精修验收](../docs/verification/sidebar-v21/README.md)：材质以正常系统透明度下的完整桌面图为准，单窗口近图用于控件与间距检查。
+- [V2.1 材质精修证据](../docs/verification/sidebar-v21/README.md)与[当前原位板的完整桌面验收](../docs/verification/inline-boards/README.md)：材质以正常系统透明度下的完整桌面图为准，单窗口近图用于控件与间距检查。旧图中的模块预览交互不再适用。
 
 - [完整图册：16 张效果图 + 3 页原始规范](assets/sidebar-v2-20261128/Nearpane-V2-Design-Atlas.pdf)
 - [原始视觉规范](assets/sidebar-v2-20261128/Nearpane-V2-Visual-Spec.pdf)
@@ -113,4 +113,4 @@ LyricTile 保留已有排版、悬停逻辑、歌曲信息、封面和控制。V
 
 必须检查：浅／深／降低透明度；无Space与1／3／4／5／8组；受压工具原位可操作且不创建模块预览窗；待办初始收起、按钮向下展开、再次收起和资料不变；歌词播放、暂停、悬停、无歌词、无歌曲；左右上下四边；竖屏副屏；更新不覆盖排序或资料；普通窗口的预留厚度不随内容变化。
 
-源码／模型测试、原生 AppKit/SwiftUI 渲染、真实播放器／窗口调度、候选包和正式发行分别记录。设计合成图不是运行证据。当前完整应用的原生运行与视觉复查见 [V2.1 精修验收](../docs/verification/sidebar-v21/README.md)；四边、竖屏及既有状态的版本范围见 [初版 V2 实现记录](../docs/verification/sidebar-visual-v2/README.md)。
+源码／模型测试、原生 AppKit/SwiftUI 渲染、真实播放器／窗口调度、候选包和正式发行分别记录。设计合成图不是运行证据。当前完整应用的原生运行与视觉复查见[原位板与显式待办展开验收](../docs/verification/inline-boards/README.md)，其外观继承 [V2.1 材质精修](../docs/verification/sidebar-v21/README.md)；四边、竖屏及既有状态的版本范围见 [初版 V2 实现记录](../docs/verification/sidebar-visual-v2/README.md)。
