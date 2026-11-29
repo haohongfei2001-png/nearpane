@@ -1,0 +1,6 @@
+take,raw_time_approx_seconds,uptime,song_position_ms,state,cameraVisible,controlsVisible,lyricsHeight,trayRowCount,frontmostBundleID
+B,0.045753,787.7629197916667,156259,paused,True,False,192,1,com.apple.Preview
+B,0.466488,788.183654625,156431,playing,True,False,192,1,com.apple.Preview
+B,3.257576,790.9747422916668,159224,playing,True,True,192,1,com.apple.Preview
+B,3.579255,791.2964213333333,159546,playing,True,False,192,1,com.apple.Preview
+B,12.990784,800.7079508333334,168961,playing,True,False,192,2,com.apple.Preview

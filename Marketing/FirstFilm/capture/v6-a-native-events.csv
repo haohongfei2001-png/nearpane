@@ -1,0 +1,13 @@
+take,raw_time_approx_seconds,uptime,song_position_ms,state,cameraVisible,controlsVisible,lyricsHeight,trayRowCount,frontmostBundleID
+A,0.040313,710.1574795833334,,unknown,False,False,0,1,com.apple.Preview
+A,1.881301,711.9984674583334,,unknown,False,False,0,1,com.apple.Music
+A,7.367563,717.4847296666667,,stopped,False,False,0,1,com.apple.Music
+A,12.54868,722.6658464583334,1242,playing,True,False,104,1,com.apple.Music
+A,12.724797,722.8419640000001,1418,playing,True,False,192,1,com.apple.Music
+A,17.048414,727.1655810000001,144544,playing,True,True,192,1,com.apple.Music
+A,18.905781,729.0229475416667,146403,playing,True,False,192,1,com.apple.Music
+A,19.905752,730.0229184583334,147403,playing,True,False,192,1,com.apple.Preview
+A,35.956764,746.0739302916667,163464,playing,True,True,192,1,com.apple.Preview
+A,39.156663,749.2738296250001,166158,paused,True,True,192,1,com.apple.Preview
+A,39.919342,750.0365086666667,166536,playing,True,True,192,1,com.apple.Preview
+A,43.908105,754.0252717083334,170534,playing,True,False,192,1,com.apple.Preview
