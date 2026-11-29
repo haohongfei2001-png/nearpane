@@ -189,6 +189,7 @@ import SaytileKit
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
                 result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
+                result.merge(native.layoutMetrics) { _, observed in observed }
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"

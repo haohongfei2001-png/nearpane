@@ -97,6 +97,7 @@ import NearpaneCore
     private let screen: ScreenGeometry
     private let host: HostSession
     private let modules: EmbeddedModules
+    private var expectedPanelFrame: NSRect?
 
     public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
                 cohort: URL, support: URL) throws {
@@ -148,6 +149,52 @@ import NearpaneCore
                 "The production gallery did not deliver real document pixels: \(metrics)."])
         }
         try await Task.sleep(for: .milliseconds(500))
+        let enabled = Set(host.registry.preferences.filter(\.enabled).map(\.id))
+        let resolved = host.panelPresentationSettings(on: screen.id)
+        let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
+        guard let expected = PanelSizeLayout(settings: resolved, screen: screen, edge: edge,
+            content: spaceCount > 0 ? .full : .toolsOnly,
+            voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
+            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
+            trayRows: modules.trayRowCount, lyricsHeight: modules.lyricsHeight,
+            notesHeight: modules.notebook.sidebarHeight(width: notesWidth), pinnedCount: host.registry.pinnedModules.count,
+            expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height)) else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,
+                                   width: expected.frame.width, height: expected.frame.height)
+        // A delivered window image is not proof that the NSPanel refitted after
+        // new Spaces arrived. Observe the real frame across native UI turns;
+        // never place or resize it here to manufacture a passing screenshot.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(4))
+        var stableSamples = 0
+        repeat {
+            controller.window?.contentView?.layoutSubtreeIfNeeded()
+            controller.window?.displayIfNeeded()
+            stableSamples = panelFitsExpectedFrame ? stableSamples + 1 : 0
+            if stableSamples >= 3 { break }
+            try await Task.sleep(for: .milliseconds(50))
+        } while ContinuousClock.now < deadline
+        guard stableSamples >= 3 else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 2, userInfo: [NSLocalizedDescriptionKey:
+                "The native panel did not settle at its intrinsic content extent: \(layoutMetrics)."])
+        }
+    }
+
+    private var panelFitsExpectedFrame: Bool {
+        guard let expected = expectedPanelFrame, let actual = controller.window?.frame else { return false }
+        return abs(actual.minX - expected.minX) <= 1 && abs(actual.minY - expected.minY) <= 1
+            && abs(actual.width - expected.width) <= 1 && abs(actual.height - expected.height) <= 1
+    }
+
+    public var layoutMetrics: [String: Any] {
+        func values(_ rect: NSRect?) -> Any {
+            guard let rect else { return NSNull() }
+            return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+        }
+        return ["expectedPanelFrame": values(expectedPanelFrame), "actualPanelFrame": values(controller.window?.frame),
+                "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame]
     }
 
     private var renderedImageCount: Int {

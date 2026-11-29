@@ -104,20 +104,58 @@ final class Documents: NSObject, NSApplicationDelegate {
         let safe = screen.visibleFrame
         let area = NSRect(x: safe.minX + 28, y: safe.minY + (horizontal ? 228 : 28),
                           width: safe.width - (horizontal ? 56 : 300), height: safe.height - (horizontal ? 256 : 56))
+        let frames = documentFrames(in: area, count: windows.count)
         for (index, window) in windows.enumerated() {
-            let slot = index % 3
-            let width = max(420, area.width * [0.68, 0.61, 0.47][slot])
-            let height = max(300, area.height * [0.91, 0.79, 0.70][slot])
-            let x = area.minX + (area.width - width) * [0.0, 1.0, 0.76][slot]
-            let y = area.minY + (area.height - height) * [0.55, 0.9, 0.0][slot]
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            window.setFrame(NSRect(x: x, y: y, width: width, height: height).integral, display: true)
+            window.setFrame(frames[index].integral, display: true)
             if let scroll = window.contentView as? NSScrollView, let text = scroll.documentView as? NSTextView {
                 text.backgroundColor = .textBackgroundColor; text.textColor = .textColor
             }
         }
         for window in windows.reversed() { window.orderFrontRegardless() }
         publish()
+    }
+    func documentFrames(in area: NSRect, count: Int) -> [NSRect] {
+        guard count > 0 else { return [] }
+        let widths: [CGFloat] = [760, 740, 640]
+        let heights: [CGFloat] = [740, 600, 300]
+        if area.width >= 1_200, area.height >= 480 {
+            // Keep the note readable on the left, with code and observations on the right.
+            // Extra real windows expose their own title bars above each column's front document.
+            let depths = (0..<3).map { max(0, (count - 1 - $0) / 3) }
+            let columnsWidth = area.width - CGFloat(depths.max() ?? 0) * 12
+            let leftWidth = min(widths[0], (columnsWidth - 40) * 0.51)
+            let rightWidth = min(widths[1], columnsWidth - leftWidth - 40)
+            let rightX = area.minX + leftWidth + 40
+            let noteHeadroom = max(80, CGFloat(depths[0]) * 30)
+            let noteHeight = min(heights[0], area.height - noteHeadroom)
+            let thirdHeight = count >= 3 ? min(heights[2], area.height * 0.33) : 0
+            let separator = count >= 3 ? 20 + CGFloat(depths[2]) * 30 : 0
+            let codeHeadroom = CGFloat(depths[1]) * 30
+            let codeHeight = min(heights[1], area.height - codeHeadroom - separator - thirdHeight)
+            let codeY = area.maxY - codeHeadroom - codeHeight
+            let thirdWidth = min(widths[2], rightWidth)
+            let fronts = [
+                NSRect(x: area.minX, y: area.maxY - noteHeadroom - noteHeight,
+                       width: leftWidth, height: noteHeight),
+                NSRect(x: rightX, y: codeY, width: rightWidth, height: codeHeight),
+                NSRect(x: rightX + rightWidth - thirdWidth, y: codeY - separator - thirdHeight,
+                       width: thirdWidth, height: thirdHeight)
+            ]
+            return (0..<count).map { index in
+                let depth = CGFloat(index / 3)
+                return fronts[index % 3].offsetBy(dx: depth * 12, dy: depth * 30)
+            }
+        }
+        // Smaller desktops keep a natural cascade, with every real title still exposed.
+        // The existing bottom-edge area reservation also bounds every window in this path.
+        let width = max(1, area.width - CGFloat(count - 1) * 14)
+        return (0..<count).map { index in
+            let top = area.maxY - CGFloat(count - 1 - index) * 30
+            let height = min(heights[index % 3], max(1, top - area.minY))
+            return NSRect(x: area.minX + CGFloat(index) * 14, y: top - height,
+                          width: min(widths[index % 3], width), height: height)
+        }
     }
     func makeWindow(_ index: Int) -> NSWindow {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),

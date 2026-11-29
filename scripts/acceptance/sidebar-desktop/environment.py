@@ -3,11 +3,36 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
 import sys
 import time
+
+
+def wallpaper_options_match(original: dict | None, restored: dict | None) -> bool:
+    if not isinstance(original, dict) or not isinstance(restored, dict) or original.keys() != restored.keys():
+        return False
+    for key, value in original.items():
+        actual = restored[key]
+        if isinstance(value, dict) and value.keys() == {"colorRGBA"}:
+            if not isinstance(actual, dict) or actual.keys() != {"colorRGBA"}:
+                return False
+            expected_rgba, actual_rgba = value["colorRGBA"], actual["colorRGBA"]
+            if (not isinstance(expected_rgba, list) or not isinstance(actual_rgba, list)
+                    or len(expected_rgba) != 4 or len(actual_rgba) != 4):
+                return False
+            # NSColor's device-RGB encode/decode can round through Float precision.
+            # Only its four normalized components receive this absolute roundtrip tolerance.
+            if not all(type(a) in (int, float) and type(b) in (int, float)
+                       and math.isfinite(a) and math.isfinite(b)
+                       and math.isclose(a, b, rel_tol=0.0, abs_tol=1e-6)
+                       for a, b in zip(expected_rgba, actual_rgba)):
+                return False
+        elif type(value) is not type(actual) or value != actual:
+            return False
+    return True
 
 
 def main() -> int:
@@ -184,7 +209,7 @@ def main() -> int:
                 if original_wallpaper and original_wallpaper.get("readable"):
                     if not wallpaper_matches(restored, original_wallpaper):
                         failures.append("Original desktop image was not restored.")
-                    if restored.get("wallpaperOptions") != original.get("wallpaperOptions"):
+                    if not wallpaper_options_match(original.get("wallpaperOptions"), restored.get("wallpaperOptions")):
                         failures.append("Original desktop image options were not restored.")
             except Exception as error:
                 failures.append(str(error))

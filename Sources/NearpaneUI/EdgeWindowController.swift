@@ -74,6 +74,7 @@ public final class EdgeWindowController: NSWindowController {
     private var presentedContentWidth: Double?
     private var presentedNotesHeight: Double?
     private var presentedSpaceCount: Int?
+    private var contentRefitPending = false
     private var savedPanelWidth: Measure?, savedPanelHeight: Measure?
     private var savedPanelEdge: SurfaceEdge?
     private var folded = false
@@ -137,7 +138,7 @@ public final class EdgeWindowController: NSWindowController {
                 presentedSpaceCount = display.spaceCount
                 // A growing note can be compressed into the old viewport without
                 // changing layout.contentHeight. Refit from the intrinsic request.
-                place(on: placement.screen, primary: placement.primary, content: placement.content)
+                scheduleContentRefit()
             }
             var settings = host.panelPresentationSettings(on: placement.screen.id)
             if display.usesDefaultExpandedRim { settings.glass.rimWidth = nil }
@@ -150,6 +151,22 @@ public final class EdgeWindowController: NSWindowController {
             if let exposureDidChange { exposureDidChange() } else { presentIfNeeded() }
         }
         #endif
+    }
+
+    private func scheduleContentRefit() {
+        guard !contentRefitPending else { return }
+        contentRefitPending = true
+        // The callback originates inside SwiftUI's layout-change transaction.
+        // Mutating the native frame and observed display there can leave AppKit
+        // at the preceding tools-only extent. Coalesce a refit after that turn,
+        // and read the newest placement if an edge/content change arrived too.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.contentRefitPending = false
+            guard !self.folded, let placement = self.placement, self.window != nil else { return }
+            // place() updates both the native frame and its final material size.
+            self.place(on: placement.screen, primary: placement.primary, content: placement.content)
+        }
     }
 
     @available(*, unavailable)
