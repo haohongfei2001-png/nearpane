@@ -187,7 +187,8 @@ struct TrayCaptureSessionTests {
         panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false; panel.level = .floating
         let view = NSHostingView(rootView: TrayCaptureControls(module: f.module, cell: size)
             .background { TrayCaptureWindowLevel(active: f.module.captureSelection != nil) }
-            .environment(\.accessibilityEnabled, true).environment(\.accessibilityReduceMotion, true))
+            .environment(\.accessibilityEnabled, true)
+            .transaction { $0.disablesAnimations = true })
         panel.contentView = view; panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close() }
         view.layoutSubtreeIfNeeded()
