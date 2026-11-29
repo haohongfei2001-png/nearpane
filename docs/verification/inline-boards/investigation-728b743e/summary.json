@@ -1,0 +1,47 @@
+{
+  "status": "HISTORICAL_FAIL",
+  "run": 46231140123,
+  "head": "728b743ecad0b054a98b0032069a767947f37651",
+  "actualCheckout": "46d2593a2f5faada6eb364317b284a865697467e",
+  "source": {
+    "tests": 1054,
+    "suites": 169,
+    "status": "PASS",
+    "seconds": 45.734
+  },
+  "packagedHost": "PASS",
+  "workbench": {
+    "checks": 57,
+    "status": "PASS"
+  },
+  "desktop": {
+    "scenes": 22,
+    "status": "PASS"
+  },
+  "nativeUI": {
+    "checks": 78,
+    "passed": 77,
+    "failedCheck": "full-sidebar-direct-edit-retains-identity"
+  },
+  "rootCause": "The earlier task-to-note conversion activates its existing record identity. Native inline input succeeded, but the new assertion still compared the previously active library-note UUID.",
+  "repairCommit": "5516a6f054cf4c5cfb144fe2ecaaecc46f0e9211",
+  "repair": "Read the active identity and require it to equal the converted record; verify exact text/identity and disk state there, with every other record unchanged including the earlier library note. Temporary workspace uses the same identity; no production conversion changes.",
+  "processRecovery": "NOT_RUN after native UI failure; not counted as passed.",
+  "files": [
+    {
+      "file": "native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "fe111ca6063fc15ed30216cee4edb2ddb396b6a13fbd6a69e367adca984295f5"
+    },
+    {
+      "file": "input-quick-notes-editor.json",
+      "sourcePath": "quick-notes-evidence/native/ui/input-quick-notes-editor.json",
+      "sha256": "365c52df88a609a46eefe570440d5c906484c7f9430f449858ac212372d625c5"
+    },
+    {
+      "file": "runner-receipt.json",
+      "sourcePath": "quick-notes-evidence/runner-receipt.json",
+      "sha256": "199a4d96b85e38920d7aa6bc793ae183155ea0410709fecadad855388a5bfdb7"
+    }
+  ]
+}

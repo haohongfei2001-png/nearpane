@@ -1,0 +1,63 @@
+{
+  "status": "HISTORICAL_FAIL",
+  "head": "60e08849d3d13ca41f5f17bbdd0878b32ceb5b87",
+  "checkout": "e5c695b19c9332c51c9e1503bb613025e8de3ac2",
+  "run": 46228158549,
+  "source": {
+    "tests": 1050,
+    "suites": 168,
+    "seconds": 51.976,
+    "result": "FAIL",
+    "reason": "One legacy LayoutTests assertion still expected paused voice to be a 44pt entry; two iterations failed."
+  },
+  "packagedHost": "PASS",
+  "nativeWorkbench": {
+    "result": "PASS",
+    "checks": 57
+  },
+  "desktop": {
+    "result": "PASS",
+    "scenes": 19,
+    "qualification": "Visual composition only; playback snapshots are fixtures; no foreign-window Spaces dispatch qualification"
+  },
+  "notes": {
+    "result": "FAIL",
+    "failed": [
+      {
+        "check": "sidebar-opens-selected-record",
+        "detail": "Native accessibility press: quick-notes-open-library",
+        "evidenceKind": "native-accessibility",
+        "passed": false
+      }
+    ]
+  },
+  "visualReview": {
+    "result": "FAIL",
+    "finding": "At 160x192 horizontal Notes, the first two-line task is partially clipped; repair the board content budget without changing shared dimensions."
+  },
+  "files": [
+    {
+      "file": "horizontal-task-clipping.png",
+      "sha256": "72deada9f0b4354b42174b86e05f9085a2cb9442fcfa732ca629b5ef585186ac",
+      "sourcePath": "sidebar-desktop-evidence/native/11a-horizontal-full-dark-inline-tasks-sidebar.png"
+    },
+    {
+      "file": "library-hover-missing-ax.json",
+      "sha256": "e522122b290f9024494eb57be3e133d806fc5490b19c546f9f1ea13ac7e766db",
+      "sourcePath": "quick-notes-evidence/native/ui/ax-quick-notes-open-library.json"
+    },
+    {
+      "file": "native-quick-notes-receipt.json",
+      "sha256": "c59951dd425d7f9799f03d5048caae8c9d03502cf78b475c5bbaacac603407b9",
+      "sourcePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json"
+    }
+  ],
+  "imageAttribution": "Raw WindowServer capture copied byte-for-byte. Voice/lyrics use isolated fixtures; document pixels are actual native AppKit windows. No microphone/player/Spaces-dispatch qualification.",
+  "subsequentVisualAndLibraryEvidence": {
+    "run": 46230067261,
+    "actualCheckout": "24e3e4ca99728f89e10b691dc469ccd2655366b9",
+    "wrappedTaskText": "Confirmed fully visible in actual WindowServer 11a screenshot and native text bounds test",
+    "libraryHover": "Native hover visibility and exact-record library AX action passed",
+    "overallNextRun": "FAIL at a later distinct scenario precondition; see investigation-c6feaac6"
+  }
+}

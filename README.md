@@ -8,14 +8,14 @@ Nearpane 是可自由组合的 macOS 桌面伴随式工作台：在同一应用�
 
 | 范围 | 当前入口 |
 | --- | --- |
-| 侧栏视觉 V2.1（已实现） | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [桌面精修与当前原生验收](docs/verification/sidebar-v21/README.md) |
+| 侧栏视觉 V2.1 与原位工具板 | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [当前原位板与桌面验收](docs/verification/inline-boards/README.md) · [V2.1 材质精修来源](docs/verification/sidebar-v21/README.md) |
 | 统一主窗口、模块、仓库、设置与动态侧栏 | [设计](docs/design/2026-11-28-unified-workbench.md) · [设置](docs/design/2026-11-28-settings-convergence.md) · [原生 UI 验收](docs/verification/unified-workbench/8c884573/README.md) |
 | Spaces 独立真实窗口调度 | [PR #16（Spaces 引擎专项）](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) · [工程证据](engineering/verification/independent-stage/README.md) |
-| 随手记：统一便签与待办 | [设计与交互](design/QUICK-NOTES.md) · [纸面外观与 V2 原生验收](docs/verification/quick-notes-visual-alignment/README.md) · [首版数据迁移证据](docs/verification/quick-notes/README.md)；[PR #21](https://github.com/haohongfei2001-png/nearpane/pull/21) 精修纸面布局并适应主线 V2，完整构建、原生输入与数据恢复通过；原始图片及边界见报告 |
+| 随手记：统一便签与待办 | [设计与交互](design/QUICK-NOTES.md) · [当前原生截图与验收](docs/verification/inline-boards/README.md) · [首版数据迁移证据](docs/verification/quick-notes/README.md)；[PR #26](https://github.com/haohongfei2001-png/nearpane/pull/26) 将模块恢复为侧栏内直接使用的板，待办由清单按钮初始收起、原位向下展开，移除放大随手记和整个模块预览。 |
 | 全屏临时工具工作台 | [设计与实现范围](docs/design/2026-11-28-fullscreen-workspace.md) |
 | 既有 LyricTile 独立发行 | [已发布 build 49](https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49)；原更新通道仅为兼容保留，不是产品主线 |
 
-侧栏 V2.1 材质与细节精修已通过 1,048 个源码测试、57 项原生工作台检查与 64 项随手记原生 UI 检查，并完成 1920×1080、正常透明度和系统壁纸下的 18 个真实桌面场景。横向窗口随 Spaces 增减正确扩展／恢复，缩略图保持正常尺寸；原始截图、尺寸收据和资料恢复结果见[当前验收记录](docs/verification/sidebar-v21/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
+最新原位板沿用 V2.1 的共享材质、共同厚度、成熟语音／歌词结构与正常 Spaces 卡片尺寸。正文、任务和语音修订在所属板内完成；空间不足时使用既有滚动，不打开第二层模块界面。完整测试、原生输入与恢复、实际桌面截图及精确受测版本见[当前验收记录](docs/verification/inline-boards/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
 
 ## 仓库导航
 

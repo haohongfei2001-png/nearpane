@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "processes": [
+    {
+      "mode": "ui",
+      "label": "native-ui",
+      "session": "37a1eae7-dd01-4fc7-85a7-88a0a1f24623",
+      "pid": 19563,
+      "exit": 3,
+      "exited": true,
+      "passed": false
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration",
+      "session": "155d2ffa-8640-41d1-a9ea-1868402220ef",
+      "pid": 21013,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration-restart",
+      "session": "155d2ffa-8640-41d1-a9ea-1868402220ef",
+      "pid": 21264,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "check": "real-application-termination",
+      "passed": false,
+      "detail": "Requires NSApplication.willTerminateNotification and the production delegate's committed shutdown, with unchanged records on disk.",
+      "receipt": "native/normal-termination.json"
+    },
+    {
+      "check": "restart-and-crash-followups",
+      "status": "NOT_RUN",
+      "detail": "Native input did not complete; do not fabricate recovery success from seeded notes."
+    },
+    {
+      "check": "legacy-backup-and-other-domains",
+      "passed": true,
+      "originalSHA256": "c11674a7830f9440c23096e88d57cb74cfa009fb91e0d2697f120fa71a4b4122",
+      "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."
+    },
+    {
+      "check": "migration-idempotent-relaunch",
+      "passed": true,
+      "detail": "A second independent Host process leaves the v2 file byte-identical."
+    }
+  ],
+  "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+  "sourceCommit": "24e3e4ca99728f89e10b691dc469ccd2655366b9",
+  "candidateExecutableSHA256": "d06bab220a1f31765792ec0589138d149ad0752a95b276a8cd4c11643d9705d4",
+  "fixtureExecutableSHA256": "ad8a980d35f04de82a14c8bdcdc6223340b24fc151e5a33be2ffb682713fee59",
+  "fixtureBundleID": "com.holdsnow.nearpane.alpha",
+  "materialPreference": {
+    "originalReduceTransparency": "1",
+    "normalMaterialRequested": true,
+    "requestError": null,
+    "restored": true
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "evidenceKind" : "Observed native disclosure controls, editor tree and stable window frames; no model state write",
+  "expectedExpanded" : true,
+  "observations" : [
+    {
+      "addTaskPresent" : false,
+      "attempt" : 0,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 1,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 2,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 3,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 4,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 5,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 6,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 7,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 8,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 9,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 10,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 11,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 12,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 13,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 14,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 15,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 16,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 17,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 18,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : false,
+      "attempt" : 19,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : false,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    }
+  ],
+  "passed" : false,
+  "windowNumber" : 179
+}
