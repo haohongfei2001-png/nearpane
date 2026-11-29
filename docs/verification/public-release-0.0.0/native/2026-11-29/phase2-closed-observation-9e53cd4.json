@@ -1,0 +1,93 @@
+{
+  "schema": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "checkedAt": "2026-11-29T09:51:49.672977+00:00",
+  "screenshot": {
+    "fileName": "music-local-reloaded-clock.png",
+    "bytes": 72222,
+    "sha256": "77c1a764257af5966cc8fe18fa480aa0eb224bd9d9408fb6c66fc5e71e91ddeb",
+    "capturedFileModifiedAt": "2026-11-29T09:36:43.340630+00:00",
+    "windowID": 124331,
+    "ownerPID": 53696,
+    "repositoryFile": "real-music-local-clock-9e53cd4.png",
+    "scope": "Actual native candidate window while licensed Good To Go audio played; local LRC clock receipt sample 2. This image does not prove hover controls or the final new-source package."
+  },
+  "preferencesRestore": {
+    "atomicCrossProcessCAS": false,
+    "command": "restore",
+    "counts": {
+      "changedConsidered": 6,
+      "conflicts": 0,
+      "failed": 0,
+      "restored": 6,
+      "unchanged": 2,
+      "writesIssued": 6
+    },
+    "domain": "com.holdsnow.nearpane.alpha",
+    "exitStatus": 0,
+    "finishedAt": "2026-11-29T09:48:50Z",
+    "ok": true,
+    "results": [
+      {
+        "key": "LyricTile.settings.v1",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      },
+      {
+        "key": "NSNavPanelExpandedSizeForOpenMode",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      },
+      {
+        "key": "NSOSPLastRootDirectory",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      },
+      {
+        "key": "NSWindow Frame GoToSheet",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      },
+      {
+        "key": "NSWindow Frame NearpaneMainWindow",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      },
+      {
+        "key": "NearpanePublicWelcomeShown",
+        "result": "restoredAbsence",
+        "scope": "anyHost"
+      }
+    ],
+    "schema": 1,
+    "startedAt": "2026-11-29T09:48:50Z",
+    "writesIssued": 6
+  },
+  "candidateProcessNow": {
+    "ok": false,
+    "reason": "processOwnerOrBirth",
+    "issued": false,
+    "finishedAt": "2026-11-29T09:51:49Z"
+  },
+  "targetAppProcesses": [
+    "75625 /System/Applications/Music.app/Contents/MacOS/Music"
+  ],
+  "candidateExit": {
+    "result": "UNATTRIBUTED_EXIT_OBSERVED",
+    "rootTerminationIssued": false,
+    "newNearpaneDiagnosticReportsObserved": false,
+    "normalExitAcceptanceClaimed": false
+  },
+  "dailyApps": {
+    "initiallyRunningAndStoppedForTest": [
+      "/Applications/Nearpane.app",
+      "/Users/hhf/Applications/LyricTile.app"
+    ],
+    "notYetRelaunched": "Waiting for next same-task candidate; restore required before ending the overall task."
+  },
+  "privacy": {
+    "preferenceValuesIncluded": false,
+    "otherWindowImagesIncluded": false,
+    "TCCReset": false
+  }
+}

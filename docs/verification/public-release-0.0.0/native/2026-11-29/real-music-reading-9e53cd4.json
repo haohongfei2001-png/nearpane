@@ -1,0 +1,520 @@
+{
+  "format": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "recordedAt": "2026-11-29T09:42:06.792Z",
+  "scope": "bounded_real_Apple_Music_metadata_lyric_source_and_cue_clock_readbacks_plus_independent_transport_failure",
+  "result": "PASS_SCOPED_READING_AND_LOCAL_RECOVERY_WITH_TRANSPORT_FAIL",
+  "releaseDecision": "HOLD",
+  "taskRoot": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836",
+  "generation": "d9001482-9dc7-4679-abc2-409ac85aa4fc",
+  "target": {
+    "NearpanePID": 53696,
+    "NearpaneKernelBirthMicros": 1795941475253891,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "MusicPID": 75625,
+    "MusicKernelBirthMicros": 1795796950919740
+  },
+  "sourceDocuments": {
+    "GoOnline": {
+      "recording": {
+        "versionTags": [],
+        "fingerprint": "com.apple.Music:id:3960A29D13DC1058",
+        "title": "Go",
+        "album": "The Simple Life, Part 1",
+        "artists": [
+          "Josh Woodward"
+        ],
+        "platformIDs": [
+          {
+            "value": "3960A29D13DC1058",
+            "namespace": "com.apple.Music.playerTrack"
+          }
+        ],
+        "durationMS": 226453
+      },
+      "cacheFile": "Automatic/ad7acd10be0e809d4996bdc2442dbb9f154e6e59be0c8bcb28993bd90167b26b.json",
+      "cacheFileSHA256": "0e612d1ebad821355802426c26d74e91bb997cf3befbf8fb530f812879c87345",
+      "contentSHA256": "46fe379aeab51350b9f462ebb94a485598661c6576f43d6c9c2dd5797b2a54b9",
+      "providerID": "lrclib",
+      "providerRecordID": "28963053",
+      "sourceURL": "https://lrclib.net/api/get/28963053",
+      "fetchedAtUTC": "2026-11-29T09:32:32.503Z",
+      "format": "lyricsfileV1Draft",
+      "timingLevel": "line",
+      "cueCount": 30
+    },
+    "GoodToGoLocal": {
+      "recording": {
+        "fingerprint": "com.apple.Music:id:C15C802CB78DE1D0",
+        "platformIDs": [
+          {
+            "value": "C15C802CB78DE1D0",
+            "namespace": "com.apple.Music.playerTrack"
+          }
+        ],
+        "artists": [
+          "Josh Woodward"
+        ],
+        "title": "Good To Go",
+        "durationMS": 187451,
+        "versionTags": [],
+        "album": "The Simple Life"
+      },
+      "cacheFile": "Bindings/a96473441a3356b45db2c9a0d43f6d874994cdb9e9a3dbe3b0e3dd649cce53d3.json",
+      "cacheFileSHA256": "48f65b73e82d87d908d32076d3deb1edc823d51cdffb4d0d9cc41dc70190d3d5",
+      "contentSHA256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+      "providerID": "local",
+      "providerRecordID": null,
+      "sourceURL": null,
+      "fetchedAtUTC": "2026-11-29T09:17:42.217Z",
+      "format": "lrc",
+      "timingLevel": "line",
+      "cueCount": 8
+    }
+  },
+  "secondRealTrack": {
+    "result": "PASS_SCOPED_REAL_PLAYBACK_METADATA_ONLINE_SOURCE_AND_TWO_CUE_CLOCK_SAMPLES",
+    "actualFileImportAndPlaybackStartedAt": "2026-11-29T09:32:31Z",
+    "operationObserver": "root",
+    "selectedNativePersistentID": "3960A29D13DC1058",
+    "nativePlaybackReadbacks": [
+      {
+        "file": "music-second-real-readback-1.json",
+        "sha256": "c156ca7faebe7603255e39db736e9a56db13000612372445c92b2349a9fd8758",
+        "at": "2026-11-29T09:32:39.913724+00:00",
+        "state": "playing",
+        "track": "Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 226.453002929688,
+        "positionSeconds": 8.486000061035,
+        "source": "GoOnline",
+        "sourceReadExit": 0,
+        "sidebarWindowID": 124331,
+        "lyricPanelPresent": true,
+        "AXTruncated": false,
+        "expectedCueIndexZeroBased": 0,
+        "cueStartMS": 8460,
+        "cueDisplayEndMS": 12890,
+        "currentAXTextSHA256": "f484c6a6191392c0231f45cfc774cad2f3aab987c8724133ecab815d5e61bf61",
+        "AXTextMatchesExpectedCue": true,
+        "actualClockWithinCueRange": true,
+        "allMatchingCueIndexes": [
+          0
+        ]
+      },
+      {
+        "file": "music-second-real-readback-2.json",
+        "sha256": "fcb5671a63adf1e43ea672817cb9fba6ea8c3fbf1cbef789391e633c9deb1534",
+        "at": "2026-11-29T09:35:11.283465+00:00",
+        "state": "playing",
+        "track": "Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 226.453002929688,
+        "positionSeconds": 155.792007446289,
+        "source": "GoOnline",
+        "sourceReadExit": 0,
+        "sidebarWindowID": 124331,
+        "lyricPanelPresent": true,
+        "AXTruncated": false,
+        "expectedCueIndexZeroBased": 26,
+        "cueStartMS": 154070,
+        "cueDisplayEndMS": 162450,
+        "currentAXTextSHA256": "53e364d1a8b22e6850710373de085f6f7f835c888a4b9c1e4d23f51432aa4258",
+        "AXTextMatchesExpectedCue": true,
+        "actualClockWithinCueRange": true,
+        "allMatchingCueIndexes": [
+          26
+        ]
+      }
+    ],
+    "liveProviderReadback": {
+      "checkedAt": "2026-11-29T09:38:54.190273+00:00",
+      "url": "https://lrclib.net/api/get/28963053",
+      "status": 200,
+      "responseSHA256": "ec0eacf3822e19a92a2845a29294195e3a5a741f70be55b6492a14caa1554ca6",
+      "record": {
+        "id": 28963053,
+        "trackName": "Go",
+        "artistName": "Josh Woodward",
+        "albumName": "The Simple Life, Part 1",
+        "duration": 227,
+        "instrumental": false
+      },
+      "lyricsfileBytes": 3861,
+      "lyricsfileSHA256": "46fe379aeab51350b9f462ebb94a485598661c6576f43d6c9c2dd5797b2a54b9",
+      "matchesObservedCacheContentHash": true,
+      "lyricsBodyIncluded": false
+    },
+    "sourcePage": {
+      "file": "music-second-source-current-readback.json",
+      "sha256": "27f4e53ae4613aa626748ee40af98981b6aa4f8f29c5500903917293f6540b41",
+      "pid": 53696,
+      "processBirth": 1795941475253891,
+      "whitelistedSourceMetadata": [
+        "Go",
+        "Josh Woodward",
+        "lrclib",
+        "lyricsfileV1Draft",
+        "时间信息",
+        "来源",
+        "歌词格式",
+        "逐行时间"
+      ]
+    },
+    "boundary": "Paired real Music clock and sidebar AX samples agree with the provider document. This does not establish complete-song semantic accuracy or listening-based timestamp alignment."
+  },
+  "localRecovery": {
+    "result": "PASS_REAL_UI_IMPORT_RENDERING_PERSISTED_BINDING_RELOAD_AND_SAMPLED_CUE_RESPONSE",
+    "importIntegrityReceipt": "local-import-recovery-9e53cd4.json",
+    "originalReceiptLeftUnchanged": true,
+    "firstSavedSidebarAfterImport": {
+      "file": "music-local-lyrics-controls.json",
+      "sha256": "9c90279d26595ab53139c9467049e9160750b13d988bc8b62884bcbf69e29bde",
+      "receiptModifiedAt": "2026-11-29T09:18:32.166456+00:00",
+      "pid": 53696,
+      "processBirth": 1795941475253891,
+      "lyricPanelPresent": true,
+      "safePlaybackMetadata": {
+        "safeLabels": [
+          "Good To Go",
+          "Josh Woodward",
+          "3:07"
+        ],
+        "sliderValue": 68644
+      },
+      "matches": [
+        {
+          "document": "local",
+          "cueIndexZeroBased": 0,
+          "startMS": 138200,
+          "textSHA256": "16100bfaf47f5f2c35b0613cdf4ecdb74c7669d9140f4bd2b296c16c5e3dd8a3",
+          "role": "AXStaticText",
+          "field": "description"
+        }
+      ]
+    },
+    "laterPausedSidebar": {
+      "file": "music-recovery-reconnect-controls.json",
+      "sha256": "851a45545220fab4a77bdaf88852df9c59c6ed8275fde4c46b91604bb76dcdb2",
+      "receiptModifiedAt": "2026-11-29T09:27:29.251835+00:00",
+      "pid": 53696,
+      "processBirth": 1795941475253891,
+      "lyricPanelPresent": true,
+      "safePlaybackMetadata": {
+        "safeLabels": [
+          "Good To Go",
+          "Josh Woodward",
+          "3:07"
+        ],
+        "sliderValue": 68644
+      },
+      "matches": [
+        {
+          "document": "local",
+          "cueIndexZeroBased": 0,
+          "startMS": 138200,
+          "textSHA256": "16100bfaf47f5f2c35b0613cdf4ecdb74c7669d9140f4bd2b296c16c5e3dd8a3",
+          "role": "AXStaticText",
+          "field": "description"
+        }
+      ]
+    },
+    "sourceBeforeTrackRoundTrip": {
+      "file": "music-sourceclock-after-external-resume.json",
+      "sha256": "cbe4b8e1019295a3dff5f00fad19dd6046fbdf7b0f434b215c0140b43971e5b6",
+      "at": "2026-11-29T09:31:36.054918+00:00",
+      "state": "playing",
+      "track": "Good To Go",
+      "artist": "Josh Woodward",
+      "durationSeconds": 187.45100402832,
+      "positionSeconds": 146.315994262695,
+      "source": "GoodToGoLocal",
+      "sourceReadExit": 0,
+      "sidebarWindowID": 124331,
+      "lyricPanelPresent": true,
+      "AXTruncated": false,
+      "expectedCueIndexZeroBased": 1,
+      "cueStartMS": 141900,
+      "cueDisplayEndMS": 146600,
+      "currentAXTextSHA256": "c8031433eb975c02c5059edb615a361e771f090afe6507bd6b41df09c77ea49a",
+      "AXTextMatchesExpectedCue": true,
+      "actualClockWithinCueRange": true,
+      "allMatchingCueIndexes": [
+        1
+      ]
+    },
+    "rootSelectedOriginalTrackAgainAt": "2026-11-29T09:35:30Z",
+    "currentSourcePage": {
+      "file": "music-return-good-to-go-source-readback.json",
+      "sha256": "87e3e31bb4c78256e74336dea50c0a5169ec23a52c23497c905c16fb157ac5ba",
+      "pid": 53696,
+      "processBirth": 1795941475253891,
+      "whitelistedSourceMetadata": [
+        "Good To Go",
+        "Josh Woodward",
+        "local",
+        "lrc",
+        "时间信息",
+        "本地歌词",
+        "来源",
+        "歌词格式",
+        "逐行时间"
+      ]
+    },
+    "playbackAfterRoundTrip": [
+      {
+        "file": "music-local-reloaded-clock-1.json",
+        "sha256": "437e86bad31f8afadf4f1c847ac67bdabc890db661082e3787461d150a1bb21c",
+        "at": "2026-11-29T09:36:38.231527+00:00",
+        "state": "playing",
+        "track": "Good To Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 187.45100402832,
+        "positionSeconds": 159.208999633789,
+        "source": "GoodToGoLocal",
+        "sourceReadExit": 0,
+        "sidebarWindowID": 124331,
+        "lyricPanelPresent": true,
+        "AXTruncated": false,
+        "expectedCueIndexZeroBased": 4,
+        "cueStartMS": 157800,
+        "cueDisplayEndMS": 162750,
+        "currentAXTextSHA256": "ddd6e434df7c2d6617ccf31960e53543b745612f72ba36eea71b05e8bf90d3aa",
+        "AXTextMatchesExpectedCue": true,
+        "actualClockWithinCueRange": true,
+        "allMatchingCueIndexes": [
+          4
+        ]
+      },
+      {
+        "file": "music-local-reloaded-clock-2.json",
+        "sha256": "8154121c3ca5faeddf71be0c9d8db58929730fcb6860bd16e1c2c76d339e2966",
+        "at": "2026-11-29T09:36:41.324560+00:00",
+        "state": "playing",
+        "track": "Good To Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 187.45100402832,
+        "positionSeconds": 162.876007080078,
+        "source": "GoodToGoLocal",
+        "sourceReadExit": 0,
+        "sidebarWindowID": 124331,
+        "lyricPanelPresent": true,
+        "AXTruncated": false,
+        "expectedCueIndexZeroBased": 5,
+        "cueStartMS": 162750,
+        "cueDisplayEndMS": 168340,
+        "currentAXTextSHA256": "be6c87f3103787bbdfe6d7f7cca7fa02ad6175c37c9fd55d4478f34f45f8aa21",
+        "AXTextMatchesExpectedCue": true,
+        "actualClockWithinCueRange": true,
+        "allMatchingCueIndexes": [
+          5,
+          6,
+          7
+        ]
+      },
+      {
+        "file": "music-local-reloaded-clock-3.json",
+        "sha256": "99b26242b3f693ab6c234cae0dd013e16bf129c716b81c86e760ade23e99cd7e",
+        "at": "2026-11-29T09:36:45.933896+00:00",
+        "state": "playing",
+        "track": "Good To Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 187.45100402832,
+        "positionSeconds": 167.369995117188,
+        "source": "GoodToGoLocal",
+        "sourceReadExit": 0,
+        "sidebarWindowID": 124331,
+        "lyricPanelPresent": true,
+        "AXTruncated": false,
+        "expectedCueIndexZeroBased": 5,
+        "cueStartMS": 162750,
+        "cueDisplayEndMS": 168340,
+        "currentAXTextSHA256": "be6c87f3103787bbdfe6d7f7cca7fa02ad6175c37c9fd55d4478f34f45f8aa21",
+        "AXTextMatchesExpectedCue": true,
+        "actualClockWithinCueRange": true,
+        "allMatchingCueIndexes": [
+          5,
+          6,
+          7
+        ]
+      }
+    ],
+    "selectedLRCSectionOnly": true,
+    "firstCueMS": 138200,
+    "lastCueMS": 177740,
+    "sourceOffsetMS": 0,
+    "repeatedTextLimitation": "The local document repeats the same refrain text in cues 5, 6 and 7. At 162.876s and 167.370s the clock selects cue 5, while the AX text hash alone cannot distinguish those identical texts.",
+    "actualObservedDistinctTransition": "The 159.209s sample matches cue 4 and the 162.876s sample matches the next cue text.",
+    "externalSeekUsed": true,
+    "externalSeekTargetSeconds": 136,
+    "HostSeekMarkedPassed": false
+  },
+  "correctedInitialInterpretation": {
+    "earlierClaim": "The imported local lyrics were not applied and the old online lyrics remained visible.",
+    "status": "RETRACTED_AS_CONTRADICTED_BY_EXISTING_READBACKS",
+    "evidence": [
+      "The first saved sidebar sample at 09:18:32 already matches local cue 0 and no old-online cue.",
+      "The 09:27:29 paused sample again matches local cue 0 and no old-online cue.",
+      "At 09:31:36, before the later track round trip, the real Music position 146.316s and sidebar match local cue 1."
+    ],
+    "sourceExplanation": {
+      "file": "Products/LyricTile/Sources/LyricCore/LyricTimeline.swift",
+      "function": "project(lane:lookup:wordEligible:)",
+      "behavior": "Before the first authored start, the existing projection shows the first cue as an upcoming-line preview. The 68.644s paused display of the local first cue therefore follows existing behavior; it is not stale online text."
+    },
+    "immediateLatencyMeasured": false,
+    "importProductBugEstablished": false,
+    "importSourceChanged": false,
+    "privacy": "Only cue SHA-256 values and indexes are retained; no lyric text is reproduced."
+  },
+  "transport": {
+    "pause": {
+      "result": "PASS_ONE_ACTUAL_HOST_PAUSE_AND_RETAINED_PANEL",
+      "action": {
+        "file": "music-host-pause-action.json",
+        "sha256": "baed5a568a799c1efd2b3bc88faca96d00932dc51a5a92f98f6ab34a1a20a39f",
+        "receiptModifiedAt": "2026-11-29T09:04:51.458218+00:00",
+        "action": {
+          "command": "press",
+          "identifier": "lyric-playback-toggle",
+          "description": "暂停",
+          "role": "AXButton",
+          "issued": true,
+          "ok": true,
+          "axError": 0,
+          "pid": 53696,
+          "processBirth": 1795941475253891,
+          "windowID": 124331,
+          "actionUptime": 907626.6443616668
+        }
+      },
+      "actualMusicReadback": {
+        "file": "music-host-pause-player-readback.json",
+        "sha256": "47f6211bfac210f6812aa61634c67a98b2bfe59eee037836da7268b391cad197",
+        "at": "2026-11-29T09:05:42.752654+00:00",
+        "readExit": 0,
+        "state": "paused",
+        "positionSeconds": 67.263000488281,
+        "title": "Good To Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 187.45100402832
+      },
+      "retainedSidebar": {
+        "file": "music-host-pause-sidebar-readback.json",
+        "sha256": "0fe7146d009669d9ff455182d63ce79e352263c0304789a04f96a0dfc0066726",
+        "receiptModifiedAt": "2026-11-29T09:05:39.792897Z",
+        "lyricPanelPresent": true,
+        "sliderMS": 67263
+      }
+    },
+    "resume": {
+      "result": "FAIL_ACTUAL_HOST_PLAY_ACTION_DID_NOT_RESUME_MUSIC",
+      "action": {
+        "file": "music-host-resume-after-hover.json",
+        "sha256": "00478103581ff115d1465c557dc4c6a1c16f6c4bc1aa71bca48c52b518f2ff18",
+        "receiptModifiedAt": "2026-11-29T09:18:45.142710+00:00",
+        "action": {
+          "command": "press",
+          "identifier": "lyric-playback-toggle",
+          "description": "播放",
+          "role": "AXButton",
+          "issued": true,
+          "ok": true,
+          "axError": 0,
+          "pid": 53696,
+          "processBirth": 1795941475253891,
+          "windowID": 124331,
+          "actionUptime": 908460.3219808751
+        }
+      },
+      "actualMusicReadbacks": [
+        {
+          "file": "music-host-resume-player-readback.json",
+          "sha256": "a4f6e5b6b5a1741a34a2a764e86aaaba73426719233640ccc276585248025970",
+          "at": "2026-11-29T09:18:48.516992+00:00",
+          "readExit": 0,
+          "state": "paused",
+          "positionSeconds": 68.644996643066,
+          "title": "Good To Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 187.45100402832
+        },
+        {
+          "file": "music-host-resume-delayed-readback.json",
+          "sha256": "4e1099a624cb9c259703f77f4974a58a15c5894af2a3235547371137155d4af3",
+          "at": "2026-11-29T09:19:33.778579+00:00",
+          "readExit": 0,
+          "state": "paused",
+          "positionSeconds": 68.644996643066,
+          "title": "Good To Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 187.45100402832
+        }
+      ],
+      "feedback": {
+        "file": "music-command-feedback-readback.json",
+        "sha256": "ed4f4e863d68e0455ca6634126ec0a3f0701599e88b9fbf56fb9f968a97f917d",
+        "receiptModifiedAt": "2026-11-29T09:21:07.351170+00:00",
+        "exactDisplayedMessage": "播放器已退出。",
+        "messageObserved": true
+      },
+      "actualPlayerStillAlive": {
+        "file": "music-process-at-resume-failure.json",
+        "sha256": "cd41b7aa58f1edeac48b26b2478a4b60da502e207450f3890894341f16ccb1e3",
+        "checkedAt": "2026-11-29T09:21:36.299805+00:00",
+        "birthMicros": 919740,
+        "birthSeconds": 1795796950,
+        "bundleID": "com.apple.Music",
+        "bundlePath": "/System/Applications/Music.app",
+        "executablePath": "/System/Applications/Music.app/Contents/MacOS/Music",
+        "liveCDHash": "89b6d6349becfeb80a5474d02b6ca4cf90192960",
+        "liveSignatureValid": true,
+        "pid": 75625,
+        "uid": 501
+      },
+      "observation": "The actual issued Host play action returned AX success, but Music remained paused at 68.644996643066s in both subsequent reads. A later identity-validated native read showed the same Music process and kernel birth still alive.",
+      "rootCause": "Not established by these acceptance observations. Transport reconnect/provenance work is separate.",
+      "laterGuardRefusalsCountedAsTransportFailures": false
+    },
+    "fullTransportAcceptance": "NOT_PASSED",
+    "externalPlaybackAndSeekingCreditedToHost": false
+  },
+  "existingFailureStillOpen": {
+    "sameTrackAutomaticLyrics": "FAIL_GOOD_TO_GO_SOURCE_CONTENT",
+    "reference": "real-music-lyrics-source-mismatch-9e53cd4.json",
+    "unchangedByLocalRecoveryOrSecondTrack": true
+  },
+  "imagesHashOnly": [
+    {
+      "file": "music-second-real-readback-2.png",
+      "byteCount": 79481,
+      "sha256": "3311a481b24dfb6d2f68bf8d1bccf8689b8781120ef686ddd8ed56a7c3f9428b",
+      "imageDecodedOrPublished": false
+    },
+    {
+      "file": "music-local-reloaded-clock.png",
+      "byteCount": 72222,
+      "sha256": "77c1a764257af5966cc8fe18fa480aa0eb224bd9d9408fb6c66fc5e71e91ddeb",
+      "imageDecodedOrPublished": false
+    }
+  ],
+  "notEstablished": [
+    "Complete-song correctness or continuous synchronization throughout either track",
+    "Listening-based phoneme or lyric timestamp alignment",
+    "Host resume recovery, Host seek and complete transport behavior",
+    "Fresh OS-account Automation denial/regrant",
+    "All advertised player compatibility",
+    "Screenshot visual review in this read-only verification"
+  ],
+  "privacyAndMutation": {
+    "lyricsBodyIncluded": false,
+    "otherTrackBodiesRead": false,
+    "onlyTwoAuthorizedTrackIdentities": true,
+    "fullAXTreesPublished": false,
+    "GUIActionsByVerifier": 0,
+    "MusicCommandsByVerifier": 0,
+    "imagesDecodedOrPublished": false,
+    "profileWritesByVerifier": 0,
+    "productSourceChanged": false
+  }
+}

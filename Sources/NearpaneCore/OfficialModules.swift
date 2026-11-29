@@ -49,18 +49,23 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 
 public enum OfficialModuleError: LocalizedError, Equatable {
     case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
+    case bundledArchiveMissing, bundledArchiveIntegrity, bundledArchiveSignature, bundledArchiveFormat
     public var errorDescription: String? {
         switch self {
         case .catalog: "模块目录与当前 Nearpane 不匹配，请重新安装完整应用。"
         case .integrity: "下载未通过完整性校验。请重试，已有资料不会受影响。"
         case .signature: "模块的官方签名未通过验证，已停止安装。请重新下载。"
         case .archive: "模块包格式不完整，请重新下载。"
-        case .notInstalled: "请先下载这个模块。"
+        case .notInstalled: "请先安装这个模块。"
         case .busy: "模块操作正在完成，请稍候。"
         case .unsafePath: "模块目录无法安全访问，请检查资料目录。"
         case .unavailable: "暂时无法下载模块，请检查网络后重试。"
         case .notPublished: "当前版本的模块安装包暂不可用，请稍后重试或更新 Nearpane。"
         case .serverUnavailable: "模块下载服务暂时不可用，请稍后重试。"
+        case .bundledArchiveMissing: "Nearpane 随附的模块安装包缺失或不完整。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
+        case .bundledArchiveIntegrity: "Nearpane 随附的模块包未通过完整性校验。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
+        case .bundledArchiveSignature: "Nearpane 随附模块的官方签名未通过验证，已停止安装。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
+        case .bundledArchiveFormat: "Nearpane 随附的模块包格式不完整。请从 Nearpane 官网重新获取并安装完整应用，已有资料不会被删除。"
         }
     }
 }
@@ -140,7 +145,7 @@ public final class OfficialModuleStore {
                     states[item.id] = .installed(version: item.version)
                 } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
                           let bundledDirectory {
-                    try await installArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                    try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
                 }
             } catch { states[item.id] = .failed(error.localizedDescription) }
         }
@@ -158,7 +163,7 @@ public final class OfficialModuleStore {
                 // Deletion removes the installed capability, never the archive
                 // sealed inside the app. Explicit reinstall works offline and
                 // does not depend on publishing the preinstalled music ZIP.
-                try await installArchive(bundled, item: item)
+                try await installBundledArchive(bundled, item: item)
             } else {
                 let downloaded = try await fetch(item.url)
                 defer { try? FileManager.default.removeItem(at: downloaded) }
@@ -217,6 +222,17 @@ public final class OfficialModuleStore {
               receipt.version == item.version else { throw OfficialModuleError.integrity }
         try Self.checkManifest(installed, item)
         try verifySignature(installed, item)
+    }
+
+    /// A retry cannot repair the same archive sealed into the app. Preserve the
+    /// failed check, but point bundled-package recovery at a complete app copy.
+    /// Cancellation, destination access errors and the network path are unchanged.
+    private func installBundledArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+        guard FileManager.default.fileExists(atPath: archive.path) else { throw OfficialModuleError.bundledArchiveMissing }
+        do { try await installArchive(archive, item: item) }
+        catch OfficialModuleError.integrity { throw OfficialModuleError.bundledArchiveIntegrity }
+        catch OfficialModuleError.signature { throw OfficialModuleError.bundledArchiveSignature }
+        catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
     private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {

@@ -258,8 +258,27 @@ public final class LyricAppModel: ObservableObject {
         Task { await playback.openPlayer(player) }
     }
     public func reconnect() {
-        guard ownsSession else { return }
-        Task { await playback.select(snapshot.player ?? settings.player) }
+        guard ownsSession, !stopping, !isPerformingCommand else { return }
+        let reconnectRun = runID
+        isPerformingCommand = true
+        actionMessage = nil
+        // The same barrier drains before stop releases the session. A late
+        // result may clear its busy state, but cannot update a later run.
+        commandTask = Task { [weak self, playback] in
+            guard let self else { return }
+            defer {
+                self.isPerformingCommand = false
+                self.commandTask = nil
+                if !self.stopping, self.runID == reconnectRun { self.refreshFrame() }
+            }
+            guard self.ownsSession, !self.stopping, self.runID == reconnectRun else { return }
+            do { try await playback.reconnect() }
+            catch {
+                if !Task.isCancelled, self.ownsSession, !self.stopping, self.runID == reconnectRun {
+                    self.actionMessage = error.localizedDescription
+                }
+            }
+        }
     }
     // Explicit native verification only. Reuse the production actor's bounded
     // diagnostic snapshot; ordinary operation does not record player metadata.

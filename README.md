@@ -4,7 +4,7 @@ Nearpane 是可自由组合的 macOS 桌面伴随式工作台：在同一应用�
 
 **唯一产品开发主线：`main`。** 本分支保存最新集成产品；不是对正式发行资格的承诺。产品规格只以 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) 为准，开发遵守 [AGENTS.md](AGENTS.md)。
 
-**0.0.0 首次公开发行：HOLD。** 官网音乐板展示、发行状态与帮助已上线。受测候选 `9e53cd4` 已完成源码/CI、Developer ID 签名、三项 Apple 公证、App/DMG 附票和 Gatekeeper，并归档到工程 Draft；真实音乐恢复播放仍失败并在修复，完整产品验收未结束。公众目前只可取得 Riftlet 纯资源包，正式 App/DMG 下载关闭。首发范围与按层记录的证据见 [0.0.0 发行专项](docs/releases/0.0.0/README.md)。
+**0.0.0 首次公开发行：HOLD。** 官网音乐板展示、发行状态与帮助已上线。受测候选 `9e53cd4` 已完成源码/CI、Developer ID 签名、三项 Apple 公证、App/DMG 附票和 Gatekeeper，并归档到工程 Draft；真实截图生命周期、两首歌的部分歌词响应已有通过证据，音乐恢复播放仍失败并在修复，完整产品验收未结束。公众目前只可取得 Riftlet 纯资源包，正式 App/DMG 下载关闭。首发范围与按层记录的证据见 [0.0.0 发行专项](docs/releases/0.0.0/README.md)。
 
 ## 当前开发与验收
 

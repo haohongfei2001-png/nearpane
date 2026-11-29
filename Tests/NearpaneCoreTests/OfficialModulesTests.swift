@@ -88,6 +88,45 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
+    @Test func firstLaunchWithMissingSeedRequestsACompleteAppWithoutDownloading() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        try FileManager.default.removeItem(at: fixture.seed(fixture.music))
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in
+            probe.fetched()
+            throw OfficialModuleError.unavailable
+        })
+
+        await store.prepare()
+
+        #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveMissing.localizedDescription))
+        #expect(probe.fetches == 0)
+        #expect(!store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func malformedBundledModuleRequestsACompleteAppWithoutDownloading() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in
+            probe.fetched()
+            throw OfficialModuleError.unavailable
+        }, extract: { archive, staging, item in
+            try ModuleInstallFixture.extractValidBundle(archive, staging, item)
+            let required = staging.appendingPathComponent(item.bundleName + "/Contents/Resources/MediaRemote")
+            try FileManager.default.removeItem(at: required)
+        })
+
+        await store.prepare()
+
+        #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveFormat.localizedDescription))
+        #expect(probe.fetches == 0)
+        #expect(!store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
     @Test func missingBundledMusicFallsBackToItsPinnedDownload() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -121,8 +160,9 @@ struct OfficialModulesTests {
         let damaged = shorten ? Data(fixture.archiveBytes.dropLast()) : Data(repeating: 0, count: fixture.archiveBytes.count)
         try damaged.write(to: fixture.seed(fixture.music))
 
-        await #expect(throws: OfficialModuleError.integrity) { try await store.install(BuiltinCatalog.lyrics) }
+        await #expect(throws: OfficialModuleError.bundledArchiveIntegrity) { try await store.install(BuiltinCatalog.lyrics) }
 
+        #expect(store.state(BuiltinCatalog.lyrics) == .failed(OfficialModuleError.bundledArchiveIntegrity.localizedDescription))
         #expect(probe.fetches == 0)
         #expect(!store.isInstalled(BuiltinCatalog.lyrics))
         #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
@@ -211,8 +251,9 @@ struct OfficialModulesTests {
             probe.extracted()
         })
 
-        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.screenshots) }
+        await #expect(throws: OfficialModuleError.integrity) { try await store.install(BuiltinCatalog.screenshots) }
 
+        #expect(store.state(BuiltinCatalog.screenshots) == .failed(OfficialModuleError.integrity.localizedDescription))
         #expect(probe.extractions == 0)
         #expect(!store.isInstalled(BuiltinCatalog.screenshots))
         #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.riftlet).path))
@@ -235,7 +276,7 @@ struct OfficialModulesTests {
         let originalPayload = try Data(contentsOf: fixture.payload(fixture.music))
         probe.rejectNewSignatures()
 
-        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+        await #expect(throws: OfficialModuleError.bundledArchiveSignature) { try await store.install(BuiltinCatalog.lyrics) }
 
         #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: PublicReleasePreset.version))
         #expect(store.permitsStart(BuiltinCatalog.lyrics))

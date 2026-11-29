@@ -28,7 +28,7 @@
 
 ### 音乐恢复播放与状态反馈
 
-发行负责人已实际观察到 Music 可以暂停，暂停时音乐板保留；随后通过 AX 点击板上播放未恢复，Nearpane 报告播放器已退出，但同一 Music PID 仍存活。当前为 **FAIL / 修复中**，后续操作机器收据正在整理，不能用早期 `native-ui-9e53cd4-phase2-early.json` 证明这些新动作。[独立只读 bridge 探针](../../verification/public-release-0.0.0/native/2026-11-29/music-bridge-readonly-probe-9e53cd4.json)确认稳定 PID/内核出生时间、未终止进程、允许的授权预检及同曲 paused 状态，但没有读取宿主内存或执行恢复命令，不能冒充修复后的播放控制验收。
+[真实音乐读取与控制收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)已确认一次实际宿主暂停成功、Music 暂停于 67.263 秒且音乐板保留。另一次板上播放 AX 动作成功发出后，Music 两次仍暂停于 68.645 秒，Nearpane 报告“播放器已退出。”，身份回读却确认原 Music PID/内核出生时间仍存活。因此恢复播放仍为 **FAIL / 修复中**。重连与低敏诊断修复正在进行；[独立只读 bridge 探针](../../verification/public-release-0.0.0/native/2026-11-29/music-bridge-readonly-probe-9e53cd4.json)仅补充存活、授权预检和读取事实，没有读取宿主内存或执行恢复命令，不足以单独定根因。
 
 继续完成具体修复和真实复验：同一真实会话中板上暂停、恢复、切歌、定位、悬停控制都正常；暂停保留、无歌撤下、播放器真正退出后撤下；权限反馈须与实际结果一致。记录每次动作、Music 的状态/曲目/进度、候选 PID 与界面结果。对照实际新包，不注入播放快照或仅以单元测试结案。
 
@@ -36,9 +36,13 @@
 
 [Good To Go 自动歌词诊断](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)确认实际 LRCLIB `10481852` 在匹配的曲名、歌手、专辑与时长下返回错误正文；该曲自动正确性仍为 **FAIL**。不能通过改元数据、改验收曲名、手工写缓存或换第二首歌掩盖这个结果。
 
-[真实 UI 本地 LRC 导入](../../verification/public-release-0.0.0/native/2026-11-29/local-import-recovery-9e53cd4.json)已确认正常入口、当前 recording 身份、原始字节及 8 个绝对时间点保持一致。剩余动作是在实际播放中核对 138.20–177.74 秒的歌声、歌词切换与进度变化；导入绑定通过不等于声画同步通过，也不改变默认在线取词失败。
+[真实 UI 本地 LRC 导入](../../verification/public-release-0.0.0/native/2026-11-29/local-import-recovery-9e53cd4.json)已确认正常入口、当前 recording 身份、原始字节及 8 个绝对时间点保持一致。[后续读取](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)进一步确认导入后首个保存样本 09:18:32 已显示本地 cue 0，09:27:29 仍为本地首句，146.316 秒显示 cue 1。原曲切回后 local/lrc 绑定保留，159.209→162.876 秒出现正确 cue 4→5 文本变化，167.370 秒的文本与期望时钟一致；后两个样本涉及重复副歌文字，哈希本身不能区分同文的 cue 5/6/7。
 
-[第二曲 Go](../../verification/public-release-0.0.0/native/2026-11-29/licensed-second-music-preparation-9e53cd4.json)仅完成合法真实文件准备及精确在线查询，文件为本轮 `media/Second-Go-Josh-Woodward.m4a`，未嵌入歌词。它可用于两首歌曲真实切换与已提供词句的在线路径；其上游 LRC 在 169.77 秒缺完整副歌，不可写成整曲同步完整。默认 Host 获取、实际播放、板上 next/previous 和实际词句时钟均需取得各自收据。
+“本地导入未应用、仍显示旧在线歌词”的早期判断已被上述哈希证据反证并撤回，不再作为待修产品缺陷。首个作者时间点之前显示首句属于既有预览行为；未测量即时替换延迟。仍需核对该 LRC 所覆盖 138.20–177.74 秒的实际歌声与显示时序，以及其余要求的连续同步。导入和采样响应通过不改变默认在线取词失败。
+
+[第二曲 Go 的实际读取](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)已确认真实导入播放、元信息/来源页跟随、LRCLIB `28963053` 的缓存与实际在线响应一致；8.486 / 155.792 秒分别正确显示 cue 0 / 26。其[原始素材核对](../../verification/public-release-0.0.0/native/2026-11-29/licensed-second-music-preparation-9e53cd4.json)保留真实音频、无嵌入歌词及 169.77 秒未展开副歌的限制。该曲不再是“仅准备”；已完成的是两个实际播放采样点，整曲听觉同步仍未验收。
+
+这些读取包含外部播放器选曲和定位，不能算宿主 next/previous 或 seek 通过。剩余应对修复后候选实际操作板上控制并分别记录，不能重复以外部动作替代；歌词读取、控制成功、全曲语义正确和听觉同步应保持各自结论。
 
 ### Riftlet 后续验收
 
@@ -67,7 +71,7 @@
 
 9e 音乐 ZIP 已取得 Apple Accepted，追加发布材料见[准备收据](../../verification/public-release-0.0.0/native/2026-11-29/lyrics-publication-prepared-9e53cd4.json)，但尚未公开。先确认最终候选的已签名目录仍引用该精确 ZIP，再由发行负责人接续发布和匿名 HTTPS 回读；若后续修复产生不同音乐包，先取得其独立签名/公证并更新真实目录。已有公开资产字节变化必须使用新构建号/资源标签，不能覆盖。
 
-随后从正常模块管理完成音乐真实网络重下、校验、启用与资料保留；工程 Draft 的认证下载不算普通用户模块下载。已记录的 GitHub `immutable=false` 不是更换已公开字节的许可；若追加受仓库设置限制，使用新标签及匹配宿主，不修改保护规则。
+最新合入的所有者裁决要求预装音乐删除后显式优先从签名 App 的原装包恢复；正常 UI 显示“重新安装”，不能把它记作网络下载。接续验证原装校验、删除记录防止自动复活、安装后仍停用、启用及资料保留；Riftlet 则继续验证实际官方网络下载。若验证音乐的网络路径，必须先满足该路径确实被使用且目标资产真实公开，工程 Draft 的认证下载不能替代。已记录的 GitHub `immutable=false` 不是更换已公开字节的许可；若追加受仓库设置限制，使用新标签及匹配宿主，不修改保护规则。
 
 ### 修复后候选与最终安装包
 

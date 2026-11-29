@@ -12,4 +12,8 @@ FOUNDATION_EXPORT uint64_t LTPProcessStartMicros(int32_t pid);
 FOUNDATION_EXPORT NSString *LTPSystemBuild(void);
 /// Explicit user action only; call off the main thread. Never launches a player.
 FOUNDATION_EXPORT int32_t LTPAuthorizePlayer(BOOL spotify);
+/// Opt-in, bounded diagnostics containing only control stages and process identity.
+/// Disabled unless NEARPANE_TRANSPORT_DIAGNOSTICS=1; never records media metadata.
+FOUNDATION_EXPORT void LTPRecordTransportDiagnostic(NSString *phase, int32_t pid,
+    uint64_t expectedStart, uint64_t observedStart, int32_t status);
 NS_ASSUME_NONNULL_END
