@@ -142,7 +142,7 @@ import NearpaneCore
         }
 
         private func readyGeometry(_ windows: [DocumentWindow]) -> [[String: Any]] {
-            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
             let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
             func values(_ frame: SurfaceRect) -> [String: Double] {
                 ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]
@@ -173,9 +173,10 @@ import NearpaneCore
             })
         }
 
-        /// Independent WindowServer read at the screenshot boundary. Absolute
-        /// row indices may change with system overlays; only the owned windows'
-        /// actual relative order is compared with the displayed snapshot.
+        /// Independent WindowServer read at the screenshot boundary. Only the
+        /// onscreen list promises front-to-back order; the all-window inventory
+        /// is not a stacking witness. Compare the owned windows' relative order
+        /// so intervening system overlays do not affect the result.
         func physicalCohort() throws -> CaptureState {
             let live = try OrdinaryProcessImage.read(pid)
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
@@ -189,7 +190,7 @@ import NearpaneCore
                 throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
                     "The final physical cohort no longer matches its ready command, attributed owner or window appearance."])
             }
-            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
             let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
             var actual: [PhysicalWindow] = []
             for document in documents.windows {
@@ -235,7 +236,7 @@ import NearpaneCore
                   documents.windows.count >= maximumCount, documents.command == requestedCommand,
                   (documents.command.layout ?? "natural") == documentLayout else { throw CocoaError(.fileReadCorruptFile) }
             let active = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
-            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
             var observations: [WindowObservation] = []
             for (index, document) in documents.windows.prefix(maximumCount).enumerated() {
                 let matches = rows.filter { ($0[kCGWindowNumber as String] as? UInt32) == document.number }
@@ -420,6 +421,7 @@ import NearpaneCore
         var facts: [String: Any] = ["sceneRequestUptime": sceneRequestUptime,
             "documentVisualChangeUptime": documentVisualChangeUptime,
             "documentCommandUnchanged": documentCommandUnchanged,
+            "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
             "physicalFrontToBack": physical.frontToBack.filter { expectedIDs.contains($0) },
             "physicalWindows": expected.map { window in
                 ["number": window.number,
@@ -598,6 +600,7 @@ import NearpaneCore
          "liveStreams": previews.gallery.activeStreamCount,
          "deliveredFrames": previews.gallery.deliveredFrameCount,
          "documentLayout": source.documentLayout,
+         "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
          "documentHandshake": source.documentHandshake,
          "renderReadiness": renderReadiness,
          "windows": previews.currentDesktop?.snapshot?.windows.compactMap { window -> [String: Any]? in

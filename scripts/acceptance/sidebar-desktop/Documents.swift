@@ -233,7 +233,9 @@ final class Documents: NSObject, NSApplicationDelegate {
         for window in windows {
             window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
         }
-        let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        // The onscreen API guarantees front-to-back ordering. An all-window
+        // inventory can describe the same windows without witnessing their stack.
+        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
         let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
         func global(_ rect: NSRect) -> CGRect {
             CGRect(x: rect.minX, y: mainTop - rect.maxY, width: rect.width, height: rect.height)
@@ -268,6 +270,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         let content: [String: Any] = ["pid": getpid(), "executable": Bundle.main.executableURL!.resolvingSymlinksInPath().path,
                                     "ready": ready, "expectedWindowCount": windows.count,
                                     "windowServerOwnRowCount": ownRows.count, "appKitWindows": appKit,
+                                    "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
                                     "command": (try? JSONSerialization.jsonObject(with: previous)) ?? [:],
                                     "geometryReadback": records,
                                     "windows": ready ? records : []]
