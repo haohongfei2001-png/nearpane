@@ -126,6 +126,8 @@ import SaytileKit
         let daily = Array(full.prefix(3))
         struct Scene {
             let name: String, count: Int, dark: Bool, edge: SurfaceEdge, modules: [String], lyrics: String
+            var documentLayout = "natural"
+            var documentCount: Int? = nil
         }
         let scenes = [
             Scene(name: "01-daily-three-spaces-light", count: 3, dark: false, edge: .right, modules: daily, lyrics: "playing"),
@@ -142,7 +144,13 @@ import SaytileKit
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
-            Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited")
+            Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
+            Scene(name: "15-focused-window-light", count: 1, dark: false, edge: .right, modules: daily, lyrics: "playing",
+                  documentLayout: "focused", documentCount: 1),
+            Scene(name: "16-focused-window-dark", count: 1, dark: true, edge: .right, modules: daily, lyrics: "playing",
+                  documentLayout: "focused", documentCount: 1),
+            Scene(name: "17-paired-windows-light", count: 2, dark: false, edge: .right, modules: daily, lyrics: "playing",
+                  documentLayout: "paired", documentCount: 2)
         ]
         func writeReceipt(_ status: String, error: String? = nil) {
             var receipt: [String: Any] = ["schema": 1, "status": status, "screenshots": pictures,
@@ -167,7 +175,8 @@ import SaytileKit
         do {
             for scene in scenes {
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
-                let settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark, "count": max(3, scene.count)]
+                let settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
+                    "count": scene.documentCount ?? max(3, scene.count), "layout": scene.documentLayout]
                 try JSONSerialization.data(withJSONObject: settings, options: .sortedKeys)
                     .write(to: cohortDirectory.appendingPathComponent("command.json"), options: .atomic)
                 try await Task.sleep(for: .milliseconds(500))
@@ -182,13 +191,16 @@ import SaytileKit
                     throw Failure("The strictly scoped, non-microphone voice fixture was unavailable.")
                 }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
-                try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark)
+                try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
+                                         documentLayout: scene.documentLayout)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
                 result["scene"] = scene.name; result["spaceCount"] = scene.count; result["edge"] = scene.edge.rawValue
+                result["documentLayout"] = scene.documentLayout
+                result["previewGrouping"] = "Standalone window previews; paired document geometry is not a verified multi-window Space group"
                 result.merge(native.layoutMetrics) { _, observed in observed }
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true

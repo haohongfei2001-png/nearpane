@@ -266,19 +266,62 @@ struct TrayCaptureStyle: ButtonStyle {
     }
 }
 
+/// A cache hit can finish synchronously while an earlier, smaller decode is
+/// still queued. Bind delivered pixels to this view's latest content and size;
+/// changing geometry must never let that late result blur the restored panel.
+@MainActor
+final class TrayThumbnailPresentation: ObservableObject {
+    struct Request: Equatable {
+        let assetID: UUID
+        let fingerprint: String
+        let pixels: Int
+
+        init(asset: ImportedAsset, pixels: Int) {
+            assetID = asset.id
+            fingerprint = asset.sha256
+            self.pixels = min(768, max(1, pixels))
+        }
+    }
+
+    @Published private(set) var image: CGImage?
+    private var current: Request?
+    private var generation: UInt64 = 0
+
+    func load(_ request: Request, resolve: (@escaping (CGImage?) -> Void) -> Void) {
+        generation &+= 1
+        let token = generation
+        if current?.assetID != request.assetID || current?.fingerprint != request.fingerprint { image = nil }
+        current = request
+        resolve { [weak self] result in
+            guard let self, self.generation == token, self.current == request else { return }
+            self.image = result
+        }
+    }
+
+    func cancel() {
+        generation &+= 1
+        current = nil
+        image = nil
+    }
+}
+
 private struct TrayImage: View {
     let row: AssetRecord
     let size: CGSize
     let module: TrayModule
     @Environment(\.displayScale) private var scale
-    @ViewState private var pixels: CGImage?
+    @StateObject private var thumbnail = TrayThumbnailPresentation()
     private var maxPixels: Int { max(1, Int(ceil(max(size.width, size.height) * scale))) }
+    private var request: TrayThumbnailPresentation.Request { .init(asset: row.image, pixels: maxPixels) }
     var body: some View {
         Group {
-            if let pixels { Image(decorative: pixels, scale: scale).resizable().aspectRatio(contentMode: .fit) }
+            if let pixels = thumbnail.image { Image(decorative: pixels, scale: scale).resizable().aspectRatio(contentMode: .fit) }
             else { Image(systemName: "photo").foregroundStyle(.tertiary) }
         }
-        .task(id: maxPixels) { module.thumbnail(row, pixels: maxPixels) { pixels = $0 } }
+        .task(id: request) {
+            thumbnail.load(request) { completion in module.thumbnail(row, pixels: request.pixels, completion: completion) }
+        }
+        .onDisappear { thumbnail.cancel() }
         .accessibilityHidden(true)
     }
 }

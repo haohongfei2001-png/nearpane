@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "branchHead": "a53db910b06e7350c82757ae0e5820680844af94",
+  "ciCheckoutCommit": "4a24b9ab7ae5e88b660fdd17c4b7421226ba8560",
+  "runID": 46228265783,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46228265783",
+  "sourceArtifactID": 15297640065,
+  "nativeArtifactID": 15297133341,
+  "sourceArtifactSHA256": "acff930497827ba8d5b6687f4b71b9ae0791194fd5baee1475b8dd80aa7a5db1",
+  "nativeArtifactSHA256": "abf175833041a782af6777c26b85b7bd4d4910fe92537ecb198f7b576f244944",
+  "platform": "Version 26.7.2 (Build 25G332)",
+  "display": {
+    "height": 1080,
+    "scale": 1,
+    "width": 1920
+  },
+  "sourceTests": {
+    "count": 1048,
+    "suites": 169,
+    "seconds": 49.894,
+    "status": "PASS",
+    "completeLogSHA256": "5b2cde3a56d17093d4d0268daf8914d21c1cb3a83bb841115c7847f330b79dbe"
+  },
+  "nativeWorkbench": {
+    "checks": 57,
+    "screenshots": 35,
+    "status": "PASS"
+  },
+  "nativeQuickNotesUI": {
+    "checks": 64,
+    "screenshots": 21,
+    "status": "PASS"
+  },
+  "processRecovery": {
+    "processes": 6,
+    "status": "PASS"
+  },
+  "desktopScenes": 18,
+  "rawDesktopAndSidebarPNGs": 36,
+  "allObservedFixtureWindowImagesReady": true,
+  "allActualNativePanelExtentsVerified": true,
+  "candidateZIP_SHA256": "bd9cb32de052f497b7e4484325eacd6a75cdf21ccce6b757aa227883f45cc835",
+  "realWindowGeometry": {
+    "status": "PASS",
+    "scope": "Observed CG geometry of standalone window previews; no Space engine group qualification",
+    "focusedLightDarkFrameMatches": true,
+    "focusedDisplayAreaFractions": [
+      0.715625,
+      0.715625
+    ],
+    "pairedActualGapPoints": 16,
+    "pairedEqualHeightAndAlignedY": true
+  },
+  "evidenceScope": "Visual composition only; playback snapshots are fixtures; no foreign-window Spaces dispatch qualification",
+  "visualReview": {
+    "status": "PASS",
+    "method": "Direct visual inspection of original WindowServer PNGs by primary and independent model reviewers; not an automated aesthetic certification",
+    "scenesReviewed": 18,
+    "trayRestoration": "Scene 04 no longer shows the blurred small-image overwrite observed in iteration 3c4ad41a; title, paragraph and code-line structure are resolved",
+    "horizontalClock": "Scenes 09/09a/10/11 show the day period in a smaller secondary line, without clipped text",
+    "geometryAndStates": "Stable Space card size, natural tool withdrawal, normal scroll viewport boundary, preserved full-display coordinates and mature voice/lyrics structure",
+    "material": "Reviewed complete light/dark desktop scenes; neutral surfaces, environmental transmission and separate panel boundaries; no wallpaper bitmap in previews",
+    "scope": "1920x1080 at 1x on disposable macOS CI; native candidate UI, not Retina physical-machine or real-player/Space-dispatch qualification"
+  },
+  "candidateArtifact": {
+    "id": 15296868957,
+    "outerZIP_SHA256": "2dcdf3604d07f316bd976a801b76190eea1c88f93b61a0b3f79cb7cc4ae3d069",
+    "publishedRelease": false
+  },
+  "testedCompleteTree": "5374997ef56347549eb7c04f7982bd6d5b266979"
+}

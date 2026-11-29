@@ -76,7 +76,7 @@ struct AppleNativeStageCard: View {
                         size: size, settings: glass, selected: group.current))
             } else {
                 SpacePreviewCard(size: size, settings: glass, selected: group.current,
-                                 selectBackground: interactive ? { choose(nil) } : nil) {
+                                 hoverEnabled: interactive, selectBackground: interactive ? { choose(nil) } : nil) {
                     if measured.count == group.members.count {
                         layout(measured)
                     } else {

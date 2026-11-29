@@ -120,7 +120,8 @@ struct CurrentWindowCard: View {
         let source = image != nil ? "窗口画面" : picked != nil ? "所选快照" : previous != nil ? "上次画面" : "窗口轮廓"
         Button(action: select) {
             if let spacePreview {
-                SpacePreviewCard(size: spacePreview.size, settings: spacePreview.settings, selected: spacePreview.selected) {
+                SpacePreviewCard(size: spacePreview.size, settings: spacePreview.settings,
+                                 selected: spacePreview.selected, hoverEnabled: selectable) {
                     GeometryReader { proxy in
                         let geometry = SpacePreviewGeometry(displayFrame: spacePreview.displayFrame, size: proxy.size)
                         if let frame = spacePreview.windowFrame, let rect = geometry.project(frame) {
