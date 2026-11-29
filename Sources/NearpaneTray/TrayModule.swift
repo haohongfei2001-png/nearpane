@@ -496,7 +496,8 @@ public final class TrayModule: HostModule {
     }
 
     public func showRecentHistory(_ show: Bool) {
-        guard active, connected, !pointer.isHolding, showingRecentHistory != show, !show || !recentRows.isEmpty else { return }
+        guard active, connected, captureSelection == nil, !pointer.isHolding,
+              showingRecentHistory != show, !show || !recentRows.isEmpty else { return }
         cancelArrival(); collapseMenu()
         if show { activePageIndex = pageIndex }
         showingRecentHistory = show
@@ -533,6 +534,11 @@ public final class TrayModule: HostModule {
         owner?.cancelCapture()
         captureSelection = nil
         expanded = false
+    }
+    /// Outside taps only dismiss an unstarted mode chooser. A continuous
+    /// capture session keeps its visible cancel target until an explicit exit.
+    public func dismissCaptureMenuIfIdle() {
+        if captureSelection == nil { expanded = false }
     }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     func toggleMenu() {

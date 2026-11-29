@@ -150,6 +150,33 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget() async throws {
+        let f = try CaptureFixture(); try await f.open()
+        f.module.dismissCaptureMenuIfIdle()
+        #expect(!f.module.expanded && !f.controller.isActive)
+        f.module.toggleMenu(); f.module.capture(.region)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try await until { !f.module.visibleIDs.isEmpty }
+        let id = try #require(f.module.visibleIDs.first)
+        let row = try #require(try await f.store.asset(id: id))
+        let ticket = try await f.store.beginTraySelection(assetID: id, expectedRevision: row.visibilityRevision, fromHistory: false)
+        await f.store.endTraySelection(ticket)
+        await f.module.refresh()
+        try #require(f.module.hasRecentHistory)
+        let session = f.controller.activeSessionID
+        f.module.dismissCaptureMenuIfIdle()
+        f.module.showRecentHistory(true)
+        f.module.navigate(up: true)
+        #expect(f.controller.activeSessionID == session && f.controller.isActive)
+        #expect(f.module.expanded && f.module.captureSelection == .region && !f.module.showingRecentHistory)
+        #expect(f.module.slots.contains(.camera))
+        f.module.capture(.region)
+        #expect(!f.controller.isActive && !f.module.expanded)
+        await f.close()
+    }
+
     @Test func cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel() async throws {
         let f = try CaptureFixture(); try await f.open()
         let size = CGSize(width: 96, height: 72)
@@ -164,12 +191,16 @@ struct TrayCaptureSessionTests {
         panel.contentView = view; panel.orderFront(nil)
         defer { panel.orderOut(nil); panel.close() }
         view.layoutSubtreeIfNeeded()
+        try await render(view, name: "capture-controls-idle")
         f.module.capture(.region)
         try await until { view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel }
+        try await render(view, name: "capture-controls-region-cancel")
+        f.module.capture(.defaultMode)
+        try await render(view, name: "capture-controls-default-cancel")
         var cancel: NSObject?
         try await until {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)
-            return cancel != nil
+            return cancel != nil && Self.accessibilityNode("tray-capture-mode-region", in: panel) != nil
         }
         let control = try #require(cancel)
         let frame = Self.accessibilityFrame(control)
@@ -181,6 +212,20 @@ struct TrayCaptureSessionTests {
         #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()
+    }
+
+    /// Optional native component evidence. This renders only the test's actual
+    /// NSHostingView; it is not a WindowServer screenshot or desktop capture.
+    private func render(_ view: NSView, name: String) async throws {
+        guard let path = ProcessInfo.processInfo.environment["NEARPANE_CAPTURE_REVIEW_DIR"] else { return }
+        try await Task.sleep(for: .milliseconds(100))
+        view.layoutSubtreeIfNeeded(); view.displayIfNeeded()
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let data = try #require(bitmap.representation(using: .png, properties: [:]))
+        let directory = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: directory.appendingPathComponent(name + ".png"))
     }
 
     private static func objectValue(_ object: NSObject, _ name: String) -> Any? {

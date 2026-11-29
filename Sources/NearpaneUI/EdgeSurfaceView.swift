@@ -89,7 +89,7 @@ public struct EdgeSurfaceView: View {
             .simultaneousGesture(SpatialTapGesture().onEnded { event in
                 let r = visibleLayout.screenshots
                 if !CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(event.location) {
-                    modules?.tray.collapseMenu()
+                    modules?.tray.dismissCaptureMenuIfIdle()
                 }
             })
             #endif

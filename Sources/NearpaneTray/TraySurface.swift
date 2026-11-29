@@ -104,7 +104,7 @@ public struct TraySurface: View {
                 if module.hasRecentHistory {
                     Button(module.showingRecentHistory ? "返回当前托盘" : "最近截图") {
                         module.showRecentHistory(!module.showingRecentHistory)
-                    }
+                    }.disabled(module.captureSelection != nil)
                 }
                 Button("向前翻页") { module.navigate(up: true) }
                 Button("向后翻页") { module.navigate(up: false) }
