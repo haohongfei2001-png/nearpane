@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "scope": "read_only_review_of_installed_personal_profile_launch_restart_receipts",
+  "reviewedCommit": "6d4361961a591253daba0c1cee499bdec89e9a28",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "status": "PASS_SCOPED_RECEIPT_REVIEW",
+  "publicationDecision": "HOLD",
+  "rootAlias": "native-E",
+  "receipts": [
+    {
+      "name": "installed-personal-launch.json",
+      "bytes": 1798,
+      "sha256": "c1a716d45d15e73e992ae8ac9984135dfc6942df1db8dc72117a67e288732e11"
+    },
+    {
+      "name": "installed-personal-normal-quit.json",
+      "bytes": 1412,
+      "sha256": "ef5d05dc787a4a5eda71c968e5c912fc00d1e7e605585e37dc417f5d8a031500"
+    },
+    {
+      "name": "installed-personal-quit-readback.json",
+      "bytes": 166,
+      "sha256": "f46c74d4ba6d2bb74da9fadfcb951eb13f889a7c53ad24d7b483a509668f8df4"
+    },
+    {
+      "name": "installed-personal-restart.json",
+      "bytes": 1611,
+      "sha256": "45e41aa07b084ecbdd681e057c4180cb637b4fff62b5b3bad965da801a98d0ed"
+    },
+    {
+      "name": "installed-personal-windows.json",
+      "bytes": 317,
+      "sha256": "379171233607ac8675c738412a5129031901557e169ebca09de22e1c1930aea2"
+    },
+    {
+      "name": "installed-personal-restart-window-readback.json",
+      "bytes": 318,
+      "sha256": "6ee88dc45f7e0a58e3acd6f3f19fb6c2b1f4cbb7833e39fdbfff2c476d336535"
+    },
+    {
+      "name": "installed-personal-configuration-diff.json",
+      "bytes": 1579,
+      "sha256": "7c296569539ccd31c2538046cda3b1de7cf3d1bb68b38b90f6b78c7d03055f93"
+    },
+    {
+      "name": "installed-personal-data-comparison.json",
+      "bytes": 225,
+      "sha256": "84f4a0b3a523e8c759a9cc4c9416b852aeb506614b6ca9b1fdbf0153a1d9f0f5"
+    },
+    {
+      "name": "installed-personal-final-readback.json",
+      "bytes": 1101,
+      "sha256": "f12b7e97009314c707266c6cbc76f8d50713c35edcf33b20e1eeba50d2398533"
+    }
+  ],
+  "identity": {
+    "installedApp": "/Applications/Nearpane.app",
+    "hostSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+    "liveCDHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+    "firstPID": 43011,
+    "restartPID": 43523,
+    "homeOverride": false,
+    "openExitCodes": [
+      0,
+      0
+    ]
+  },
+  "normalQuit": {
+    "requestedAt": "2026-11-29T13:29:04Z",
+    "issued": true,
+    "accepted": true,
+    "hostAbsent": true,
+    "writerLockAvailable": true,
+    "kernelExitCode": "NOT_OBSERVED"
+  },
+  "windows": {
+    "initial": {
+      "id": 126009,
+      "onScreen": true,
+      "bounds": [
+        500,
+        209,
+        920,
+        692
+      ]
+    },
+    "restart": {
+      "id": 126013,
+      "onScreen": false,
+      "bounds": [
+        500,
+        209,
+        920,
+        692
+      ]
+    },
+    "restartForegroundVisibilityClaimed": false
+  },
+  "dataComparison": {
+    "scope": "57 existing files compared after first normal personal-profile launch; not a second independent post-restart byte comparison",
+    "sameActiveGeneration": true,
+    "existingFiles": 57,
+    "missing": 0,
+    "byteIdentical": 56,
+    "changedFiles": [
+      "Nearpane/host-configuration.json"
+    ],
+    "moduleCountBefore": 6,
+    "moduleCountAfter": 5,
+    "commonModuleCount": 5,
+    "commonEnabledChoicesPreserved": true,
+    "commonPinnedChoicesPreserved": true,
+    "moduleArrayByteOrStructuralEquality": false,
+    "legacyTasksMemoEnabledORMatched": true,
+    "legacyTasksMemoPinnedORMatched": true
+  },
+  "migrationBasis": {
+    "path": "Sources/NearpaneCore/Configuration.swift",
+    "symbol": "QuickNotesModuleMigration.merge",
+    "rule": "Existing memo/tasks preferences are collapsed to memo with enabled and pinned equal to the respective OR; unrelated module preferences are retained.",
+    "observedConfigurationChanges": [
+      "V2.2 retiredVisualOverrides/visualStyleRevision",
+      "legacy Tasks-to-Memo module normalization"
+    ]
+  },
+  "limits": [
+    "Normal quit request plus process disappearance and writer release is proved; no personal-session kernel exit status was captured.",
+    "Fresh CI kernel-zero exits are separate evidence and are not attributed to this personal session.",
+    "Restart proves a new matching process and existing window plus same personal active generation; no fresh private-file byte audit, post-restart writer-held check or foreground-window claim is added.",
+    "This review does not qualify artwork/lyrics, continuous capture, permission recovery or the remaining 17-gate business scope."
+  ],
+  "rawPrivateContentsPublished": false,
+  "GUIActionsPerformedByReview": false,
+  "filesModifiedByReview": false
+}

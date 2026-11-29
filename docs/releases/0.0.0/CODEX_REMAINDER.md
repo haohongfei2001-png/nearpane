@@ -34,7 +34,7 @@
 | 截图模块下载与系统截图 | 真实模块 UI 下载公开 101 Riftlet、安装和启用意图保留；两张系统 `screencapture` 写入选定任务目录后收录，逐张核对系统截图 metadata、长度、尺寸和 SHA。此项不宣称默认快捷键或产品内 SCK 成图通过。 |
 | 区域选择中的真实取消 | 一次物理 mouseDown / mouseUp 点击 X，选择窗口消失，约 147.7 秒观察期资产集合未增加。只覆盖选择等待阶段，不等同于执行中的 SCK 取消或所有连续截图场景。 |
 | 宿主普通窗口避让与恢复 | `boundary-avoidance-final101.json` 为 `PASS_SCOPED`：一个自有普通窗口 R0→R1→关闭避让恢复→再次开启→Host 正常退出后恢复。正常 terminate accepted 后独立观察 Host/fixture 均消失；本机这两次退出没有退出码记录，不写成 0，也不推及其他窗口。 |
-| 本机最终安装、个人资料启动和重启 | `/Applications/Nearpane.app` 包校验通过；`installed-personal-final-readback.json` 为 `PASS_INSTALLED_NORMAL_LAUNCH_RESTART`，无 home override。个人 active generation 保持，57 份原文件无缺失、56 份字节不变，唯一 host-configuration 文件为 V2.2 正常迁移；原模块选择保留。首次安装窗口实际可见；重启窗口存在但被用户置于后台隐藏，不虚称重启前台可见。原测试偏好已恢复，没有旧安装 App 需删除，31 个历史 trial.lock 目录保留。 |
+| 本机最终安装、个人资料启动和重启 | `/Applications/Nearpane.app` 包校验通过；无 home override。依[原始收据独立复核](../../verification/public-release-0.0.0/native/2026-11-29/native-final-closeout-independent-review.json)，57 文件比较发生在首启后：无缺失、56 份字节不变；唯一 host-configuration 包括 V2.2 与既有 Tasks→Memo 历史归并，模块数组 6→5，5 个共同模块的 enabled/pinned 选择保持。重启单独证明 active generation、进程和窗口状态，不冒称再次比较全部文件；初次窗口实际可见，重启窗存在但被用户置于后台。本机正常退出只证明 terminate accepted→进程消失及 writer 可用，退出码未观察，不借用 CI 的 kernel0。原测试偏好已恢复，31 个历史 trial.lock 目录保留。 |
 
 新 CI 的独立核对见 [clean-install-46266578227-verified.json](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-46266578227-verified.json)。此前 `46262166102` 的 BLOCKED、`46262693805` 的 FAIL、`46263468731` 的 FAIL 均保留为历史结果；新成功没有改写这些记录。**无需再次 dispatch 安装 smoke。** 干净首启已成立，不再列为当前缺口；音乐、截图、浏览器业务和 TCC 拒绝恢复仍须各自证据。
 
@@ -79,7 +79,7 @@
 | `module_disable_delete_reinstall` | 当前音乐删除/重装/再启用、三份资料哈希及旧包升级；未变化共享生命周期按已有证据范围复用，不新增每模块×历史版本矩阵。 |
 | `combined_modules` | 当前 7f 模块下载后的组合 UI、音乐业务和截图收录；不重新要求所有组合排列。 |
 | `four_edges_light_dark` | 继承实际源码 `5b0c60a26ac50d2bcd94790616770d92f8447339` 的 V2.2 原生四边/36视觉场景证据；相关渲染文件到 7f 未变。DEBUG fixture 视觉不冒充真实播放器或所有显示器兼容。 |
-| `restart_and_data_preservation` | fresh CI 资料/模块选择保持，加当前真实个人资料安装启动/正常重启与 57 文件比较。 |
+| `restart_and_data_preservation` | fresh CI 资料/模块选择保持；本机首启后 57 文件比较与个人资料正常重启分别保留证据范围。配置含既有历史模块归并，5 个共同模块选择保持，非整个数组不变。 |
 | `host_avoidance_disable_and_exit_restore` | 当前普通自有窗口 R0→R1→关闭恢复→再开→Host 正常退出恢复，PASS_SCOPED。 |
 | `no_unreleased_services_and_resource_health` | 当前模块清单、包装资源检查和 `resource-health-observation.json` 的一次有限运行观察；不宣称长时性能实测。 |
 | `website_download_readback` | 条件发布之后实际官网下载同包回读；目前仍 NOT_RUN，HOLD不冒充该门禁通过。 |
