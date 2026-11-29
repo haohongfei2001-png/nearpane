@@ -35,6 +35,7 @@ import Testing
     var loseHideTransportAfterAdmission: Bool?
     var afterPrepare: ((StageWindowCommand) -> Void)?
     var onPrimitiveHealth: ((StageWindowCommand) -> Void)?
+    var beforeHealth: (() -> Void)?
     var afterVisibilityWrite: (() -> Void)?
     var prepareReplyLost = false, nextReadFails = false
     var withdrawalAttempts = [StageWindowCommand](), withdrawn = Set<UUID>()
@@ -185,6 +186,7 @@ import Testing
         return !holdReleaseReceipt && c.intent == delayedRelease && writeIntents.contains(c.intent)
     }
     func health(_ owner: StageEngineOwner, intent: UUID) async throws -> StageEngineReply {
+        beforeHealth?()
         if obstructWhenRetired && !visible.isEmpty {
             return .init(status: 2, flags: 0, intent: intent, nativeID: 0, workAreaObstructed: true)
         }
@@ -978,10 +980,14 @@ import Testing
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
-        var sealed = 0
+        var sealed = 0, committedScopes = Set<StageMetadataReadScope>()
         fixture.beforeMetadataEnd = { scope in
             guard scope.purpose == .hide || scope.purpose == .show else { return }
-            #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+            let journal = try? readJournal(profile)
+            if journal?.pending == nil {
+                #expect(store.activeGroup(in: fixture.scope) != nil)
+                committedScopes.insert(scope)
+            } else { #expect(journal?.pending?.entries.last?.after != nil) }
             sealed += 1
         }
         try await activate(groups[0], controller, fixture)
@@ -992,15 +998,183 @@ import Testing
             let phases = fixture.metadataEvents.filter { $0.scope == scope }.map(\.phase)
             #expect(phases.first == "begin" && phases.last == "end")
             #expect(phases.filter { $0 == "op6" }.count == 1 && phases.filter { $0 == "op2" }.count == 1)
-            #expect(phases.filter { $0 == "read" }.count == 3)
+            #expect(phases.filter { $0 == "read" }.count == (committedScopes.contains(scope) ? 4 : 3))
             let write = try #require(phases.firstIndex { $0 == "op3" || $0 == "op4" })
             #expect(phases[..<write].contains("op6") && phases[..<write].contains("read"))
-            #expect(phases[phases.index(after: write)...].filter { $0 == "read" }.count == 2)
+            #expect(phases[phases.index(after: write)...].filter { $0 == "read" }.count == (committedScopes.contains(scope) ? 3 : 2))
         }
+        #expect(committedScopes.count == 2)
         #expect(fixture.metadataEvents.filter { ["op3", "op4"].contains($0.phase) }.allSatisfy { $0.scope != nil })
         fixture.beforeMetadataEnd = nil
         try await controller.release()
         #expect(fixture.metadataActive.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func finalVisibilityBatchUsesThreeDistinctPhysicalReadsAndCommitsBeforeReleasingItsScope(_ scoped: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        let originals = fixture.windows
+        fixture.metadataEnabled = scoped
+        var sequences = [UInt64](), scopes = [StageMetadataReadScope?](), afterImages = [Bool]()
+        var committedBeforeRelease = false
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.effects.count == 1 else { return }
+            sequences.append(fixture.sequence + 1)
+            scopes.append(fixture.metadataActive.first)
+            afterImages.append((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+        }
+        fixture.beforeMetadataEnd = { scope in
+            guard scope.purpose == .hide else { return }
+            committedBeforeRelease = (try? readJournal(profile))?.pending == nil &&
+                store.activeGroup(in: fixture.scope) == groups[0].id
+        }
+        try await activate(groups[0], controller, fixture)
+        #expect(sequences.count == (scoped ? 3 : 5))
+        #expect(sequences == sequences.sorted() && Set(sequences).count == sequences.count)
+        // The primitive still has two independent reads before its durable
+        // after-image. Final reuse removes no primitive or native READBACK.
+        #expect(Array(afterImages.prefix(2)) == [false, false])
+        #expect(afterImages.dropFirst(2).allSatisfy { $0 })
+        #expect(fixture.writtenReadbackIntents.count == 1)
+        if scoped {
+            let scope = try #require(scopes.first ?? nil)
+            #expect(scopes.allSatisfy { $0 == scope } && committedBeforeRelease)
+        } else { #expect(scopes.allSatisfy { $0 == nil } && !committedBeforeRelease) }
+        #expect(fixture.effects.map(\.0) == [3] && fixture.ordinaryEffects.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == groups[0].id && fixture.metadataActive.isEmpty)
+        #expect(try readJournal(profile).pending == nil)
+        fixture.beforeRead = nil; fixture.beforeMetadataEnd = nil
+        try await controller.release()
+        #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["stale", "bystander", "focus", "lifetime", "permission", "owner", "wal"])
+    func theNewThirdSelectionReadCannotReuseOrCommitChangedEvidence(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
+        var postReads = 0, injected = false, external: Data?
+        fixture.beforeRead = { [unowned fixture, unowned controller] in
+            guard fixture.effects.count == 1, !injected else { return }
+            postReads += 1
+            guard postReads == 3 else { return }
+            injected = true
+            #expect(fixture.metadataActive.count == 1)
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+            #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+            switch change {
+            case "stale": fixture.sequence -= 1
+            case "bystander": fixture.windows[bystander]?.frame.x += 15
+            case "focus": fixture.focus = bystander
+            case "lifetime":
+                if let old = fixture.windows[bystander] {
+                    fixture.windows[bystander] = .init(window: old.window, lifetime: UUID(), frame: old.frame, visibility: old.visibility)
+                }
+            case "permission": fixture.health = false
+            case "owner": controller.invalidate()
+            default:
+                if var bytes = try? Data(contentsOf: journalURL) {
+                    bytes.append(0x20); external = bytes
+                    try? bytes.write(to: journalURL, options: .atomic)
+                }
+            }
+        }
+        await #expect(throws: (any Error).self) { try await activate(groups[0], controller, fixture) }
+        #expect(injected && postReads == 3 && fixture.metadataActive.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
+        if let external { #expect(try Data(contentsOf: journalURL) == external) }
+        fixture.beforeRead = nil
+    }
+
+    @Test(arguments: ["superseded", "owner", "wal"])
+    func finalBatchRechecksAuthorityAndDurableWALAfterTheLastHealthAwait(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        var postReads = 0, injected = false, current = true, external: Data?
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
+        fixture.beforeRead = { [unowned fixture] in if fixture.effects.count == 1 { postReads += 1 } }
+        fixture.beforeHealth = { [unowned fixture, unowned controller] in
+            guard postReads == 3, !injected else { return }
+            injected = true
+            #expect(fixture.metadataActive.count == 1)
+            #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit == false)
+            switch change {
+            case "superseded": current = false
+            case "owner": controller.invalidate()
+            default:
+                if var bytes = try? Data(contentsOf: journalURL) {
+                    bytes.append(0x20); external = bytes
+                    try? bytes.write(to: journalURL, options: .atomic)
+                }
+            }
+        }
+        await #expect(throws: (any Error).self) {
+            try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+                consent: true, current: { current }, newerChoice: { !current })
+        }
+        #expect(injected && fixture.metadataActive.isEmpty && store.activeGroup(in: fixture.scope) == nil)
+        #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
+        if let external { #expect(try Data(contentsOf: journalURL) == external) }
+        fixture.beforeRead = nil; fixture.beforeHealth = nil
+    }
+
+    @Test func aTransientFirstPostStackUsesFreshFinalReadsInsteadOfReusingTheUnsettledSample() async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let keys = groups.map { $0.members[0].windowHint }
+        func live(_ key: NativeSpaceWindow) throws -> StageGroupWindow {
+            let state = try #require(fixture.windows[key])
+            return .init(display: fixture.scope.display, identity: key, lifetime: state.lifetime, nativeSpace: fixture.scope.nativeSpace)
+        }
+        try store.join(live(keys[1]), to: live(keys[0]))
+        let mixed = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+        let expected = [keys[0], keys[1]], others = fixture.windows.keys.filter { !expected.contains($0) }
+        fixture.stacking = expected + others
+        fixture.metadataEnabled = true
+        let controller = try await spacesController(profile, store, fixture)
+        var postReads = 0
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.effects.count == 1 else { return }
+            postReads += 1
+            fixture.stacking = (postReads == 1 ? Array(expected.reversed()) : expected) + others
+            if postReads > 2 { #expect(fixture.metadataActive.isEmpty) }
+        }
+        try await controller.activate(mixed.id, member: groups[0].members[0].id, in: fixture.scope, consent: true, current: { true })
+        #expect(postReads == 5 && fixture.ordinaryEffects.isEmpty && fixture.stacking == expected + others)
+        #expect(store.activeGroup(in: fixture.scope) == mixed.id && fixture.metadataActive.isEmpty)
+        fixture.beforeRead = nil
+        try await controller.release()
+    }
+
+    @Test func aRequiredLayoutWriteKeepsTheFinalChecksAfterTheActualPlacement() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let target = groups[0].members[0]
+        try store.saveObservedActivity(nil, in: fixture.scope, expected: store.directory,
+            verifiedLayouts: [target.id: .init(x: 0, y: 0, width: 0.5, height: 1)])
+        fixture.metadataEnabled = true
+        let controller = try await spacesController(profile, store, fixture)
+        var sealedBeforePlacement = false
+        fixture.beforeMetadataEnd = { scope in
+            guard scope.purpose == .hide else { return }
+            sealedBeforePlacement = (try? readJournal(profile))?.pending?.entries.last?.after != nil &&
+                store.activeGroup(in: fixture.scope) == nil && fixture.ordinaryEffects.isEmpty
+        }
+        try await activate(groups[0], controller, fixture)
+        #expect(sealedBeforePlacement && fixture.metadataActive.isEmpty)
+        #expect(fixture.ordinaryEffects == [.place(.init(x: 0, y: 0, width: 600, height: 950))])
+        let journal = try readJournal(profile)
+        #expect(store.activeGroup(in: fixture.scope) == groups[0].id && journal.pending == nil)
+        fixture.beforeMetadataEnd = nil
+        try await controller.release()
     }
 
     @Test(arguments: ["health", "preflight", "cancelDuringAcquire", "freeze"])
@@ -1275,14 +1449,16 @@ import Testing
         let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
         let controller = try await spacesController(profile, store, fixture)
         fixture.metadataEnabled = true
-        fixture.beforeMetadataEnd = { scope in
-            guard scope.purpose == .hide else { return }
-            #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+        fixture.beforeRead = {
+            guard let entry = (try? readJournal(profile))?.pending?.entries.last,
+                  entry.action == .hide, entry.after != nil else { return }
+            // Cancellation is injected after both post reads and the durable
+            // after-image, before the final observation can authorize commit.
             withUnsafeCurrentTask { $0?.cancel() }
         }
         let action = Task { try await activate(groups[0], controller, fixture) }
         await #expect(throws: StageSwitchError.interrupted) { try await action.value }
-        fixture.beforeMetadataEnd = nil
+        fixture.beforeRead = nil
         let pending = try #require(readJournal(profile).pending)
         #expect(pending.focusAtCancellation == preferred && pending.entries.count == 1)
         #expect(pending.entries.first?.action == .hide && pending.entries.first?.after != nil)

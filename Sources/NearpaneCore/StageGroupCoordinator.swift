@@ -163,6 +163,13 @@ public enum StageSwitchError: LocalizedError, Equatable {
     private var epoch = UUID()
     private var coldOpeningRevision = UUID()
     private var groupStacking = [UUID: [NativeSpaceWindow]]()
+    /// Two distinct, already checked post-write observations from one primitive.
+    /// This value never escapes its still-owned metadata scope or grants a write.
+    private struct SelectionConfirmations {
+        let metadata: StageMetadataReadScope
+        let beforeSequence: UInt64
+        let first, second: StageWindowSample
+    }
 
     // A queued card may outlive its parked representation. Only this executor's most
     // recent, fully read-back show prefix can admit that card on its next activation.
@@ -665,11 +672,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 throw StageSwitchError.interrupted
             }
         }
-        func validate(_ next: StageWindowSample) throws -> StageWindowSample {
+        func validate(_ next: StageWindowSample, after sequence: UInt64? = nil) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
-                  next.sequence > last.sequence, next.windows.keys == first.windows.keys,
+                  next.sequence > (sequence ?? last.sequence), next.windows.keys == first.windows.keys,
                   next.windows.allSatisfy({ $0.key == $0.value.window && $0.value.lifetime == first.windows[$0.key]?.lifetime }),
                   enrolled.allSatisfy({ member in
                       guard let state = next.windows[member.windowHint] else { return false }
@@ -685,7 +692,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             } else { next = try await session.read(scope) }
             return try validate(next)
         }
-        func verifySelection() async throws {
+        func verifySelection(reusing confirmations: SelectionConfirmations? = nil) async throws {
             let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
             var confirmation = 0, evaluatedCount = 0, evaluated = [String]()
             var observed: StageWindowSample?
@@ -737,9 +744,29 @@ public enum StageSwitchError: LocalizedError, Equatable {
             guard checked(parkedIDs == expectedParkedIDs, "parked-members", facts: {
                 ["expected": keys(Array(expectedParkedIDs)), "actual": keys(Array(parkedIDs))]
             }) else { throw StageSwitchError.incomplete }
+            if let confirmations {
+                guard owner?.backend == .spaces, confirmations.second.sequence == last.sequence,
+                      confirmations.first.sequence > confirmations.beforeSequence,
+                      confirmations.second.sequence > confirmations.first.sequence,
+                      confirmations.second.windows == last.windows,
+                      confirmations.second.focus == last.focus,
+                      confirmations.second.foreignFocusScope == last.foreignFocusScope,
+                      confirmations.second.frontToBack == last.frontToBack
+                else { throw StageSwitchError.interrupted }
+            }
+            var confirmationSequence = confirmations?.beforeSequence ?? last.sequence
+            var confirmedSequences = [UInt64]()
             for index in 0..<3 {
                 try requireCurrentIntent()
-                let next = try await read()
+                let next: StageWindowSample
+                if let confirmations, index < 2 {
+                    // Both samples were independently read after this exact
+                    // primitive, under the metadata scope still owning this call.
+                    // Re-run every final selection comparison; do not turn the
+                    // coordinator's last state into another physical observation.
+                    next = try validate(index == 0 ? confirmations.first : confirmations.second,
+                                        after: confirmationSequence)
+                } else { next = try await read(within: confirmations?.metadata) }
                 try requireCurrentIntent()
                 try requireFocus(next, preferred.windowHint)
                 confirmation = index + 1; observed = next; evaluated.removeAll(keepingCapacity: true); evaluatedCount = 0
@@ -773,7 +800,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
                               })
                           } ?? true
                       }) else { throw StageSwitchError.incomplete }
-                last = next
+                confirmationSequence = next.sequence
+                confirmedSequences.append(next.sequence)
+                // Rechecking the first two values must not move the current
+                // read sequence backwards, even transiently.
+                if confirmations == nil || index == 2 { last = next }
             }
             if !parked.isEmpty {
                 // The independent AX reads can still show the correct geometry after the
@@ -792,6 +823,15 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 guard session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
                       directory.hasSameWindowGroups(as: store.directory, in: scope) else { throw StageSwitchError.interrupted }
             }
+            if let confirmations, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+                let event: [String: Any] = ["event": "stageSelectionVerificationBatch", "intent": intent.uuidString,
+                    "group": group.uuidString, "metadata": confirmations.metadata.id.uuidString,
+                    "sequences": confirmedSequences, "reusedPostWriteObservations": 2,
+                    "newFinalObservations": 1, "uptime": ProcessInfo.processInfo.systemUptime]
+                if var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) {
+                    data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+                }
+            }
         }
         // Reselecting an intact, focused workset only observes. Its previously committed leases remain authoritative.
         if ownsScope, alreadyVisible, first.focus == preferred.windowHint, first.foreignFocusScope == nil,
@@ -806,6 +846,42 @@ public enum StageSwitchError: LocalizedError, Equatable {
             $0.pending = .init(scope: scope, generation: first.generation, target: group, preferred: preferred.windowHint,
                 originalFocus: first.focus, before: Array(first.windows.values), ownedBefore: originalHeld,
                 owner: owner, intent: intent, nativeID: first.nativeID, workArea: first.workArea)
+        }
+        var verifiedLayouts = alreadyVisible ? targetLayouts : [:]
+        var selectionCommitted = false
+        func commitSelection() throws {
+            try requireCurrentIntent()
+            try update { $0.pending?.verifiedDirectoryCommit = true }
+            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory, verifiedLayouts: verifiedLayouts)
+            try update { $0.pending = nil }
+            selectionCommitted = true
+        }
+        func canFinishSelection(after primitive: UUID, firstPost: StageWindowSample) -> Bool {
+            guard owner?.backend == .spaces, epoch == token, !Task.isCancelled, current(),
+                  !journalCommitUnconfirmed, ledger.owner == owner, (ledger.releases ?? []).isEmpty,
+                  let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                  pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                  pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                  pending.preferred == preferred.windowHint, pending.yieldedFocus == nil,
+                  pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                  !pending.verifiedDirectoryCommit, pending.entries.last?.intent == primitive,
+                  pending.entries.allSatisfy({ $0.after != nil && $0.undoIntent == nil &&
+                      $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                  last.focus == preferred.windowHint, last.foreignFocusScope == nil,
+                  firstPost.windows == last.windows, firstPost.focus == last.focus,
+                  firstPost.foreignFocusScope == last.foreignFocusScope,
+                  expectedStack.map({ last.frontToBack.filter(targets.contains) == $0 &&
+                      firstPost.frontToBack.filter(targets.contains) == $0 }) != false else { return false }
+            let parked = ledger.owned.filter { $0.scope == scope }
+            guard Set(parked.map { $0.hidden.window }) == ids.subtracting(targets),
+                  parked.allSatisfy({ last.windows[$0.hidden.window] == $0.hidden }) else { return false }
+            // These are exactly the conditions of every remaining SHOW, HIDE,
+            // PLACE and FOCUS below. If any write is still needed, retain the
+            // ordinary final verification path after it has actually happened.
+            return activeMembers.allSatisfy { member in
+                guard let state = last.windows[member.windowHint], state.visibility == .visible else { return false }
+                return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
+            }
         }
         func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
                      check: (StageWindowState, StageWindowSample) -> Bool) async throws {
@@ -925,6 +1001,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     throw yielding ? StageSwitchError.superseded : .interrupted
                 }
                 var firstAfter: StageWindowState?
+                var firstPost: StageWindowSample?
                 func requireSettlingIntent() throws {
                     // An already-sent primitive must settle before yielding to a
                     // newer card. Other lost input and cancellation still stop it.
@@ -945,6 +1022,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         throw StageSwitchError.incomplete
                     }
                     firstAfter = value
+                    if confirmation == 0 { firstPost = post }
                     last = post
                 }
                 let confirmed = last.windows[id]!
@@ -960,6 +1038,15 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     try await session.didVerify(command,after:confirmed)
                     try update { $0.pending!.entries[$0.pending!.entries.count-1].guardianPending = nil }
                 }
+                if let metadata, let firstPost, owner?.backend == .spaces,
+                   action == .hide || action == .show, canFinishSelection(after: primitive, firstPost: firstPost) {
+                    // The two post reads and this final read remain inside the
+                    // primitive's original scope. Commit before releasing it,
+                    // then return from activation without another native write.
+                    try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: pre.sequence,
+                                                             first: firstPost, second: last))
+                    try commitSelection()
+                }
             }
             if let engine = session as? StageEngineSession, engine.owner.backend == .spaces,
                action == .hide || action == .show {
@@ -974,20 +1061,22 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     try await perform(.show, id:member.windowHint) { value, _ in
                         value.visibility == .visible && self.matches(value.frame,previous.original.frame)
                     }
+                    if selectionCommitted { return }
                 }
             }
             if last.focus != preferred.windowHint {
                 try await perform(.focus, id: preferred.windowHint) { state, sample in
                     state.visibility == .visible && sample.focus == preferred.windowHint
                 }
+                if selectionCommitted { return }
             }
-            var verifiedLayouts = alreadyVisible ? targetLayouts : [:]
             for m in members where !targets.contains(m.windowHint) && held[m.windowHint] == nil {
                 guard let observed = last.windows[m.windowHint], observed.visibility == .visible,
                       let layout = StageGroupWindow.relativeFrame(observed.frame, in: first.workArea) else { throw StageSwitchError.incomplete }
+                verifiedLayouts[m.id] = layout
                 try await perform(.hide, id: m.windowHint) { value, _ in value.visibility == mechanism &&
                     (mechanism == .stageSpace ? (value.hiddenSpaceID ?? 0) > 0 && value.hiddenSpaceID != first.nativeID : value.hiddenSpaceID == nil) }
-                verifiedLayouts[m.id] = layout
+                if selectionCommitted { return }
             }
             for m in activeMembers {
                 let id = m.windowHint
@@ -995,6 +1084,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     let frame = absolute(relative, work: first.workArea)
                     if let f = last.windows[id]?.frame, !matches(f, frame) {
                         try await perform(.place(frame), id: id) { value, _ in value.visibility == .visible && self.matches(value.frame, frame) }
+                        if selectionCommitted { return }
                     }
                 }
             }
@@ -1005,17 +1095,17 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     try await perform(.focus, id: id) { state, sample in
                         state.visibility == .visible && sample.focus == id
                     }
+                    if selectionCommitted { return }
                 }
             }
             if last.focus != preferred.windowHint {
                 try await perform(.focus, id: preferred.windowHint) { state, sample in
                     state.visibility == .visible && sample.focus == preferred.windowHint
                 }
+                if selectionCommitted { return }
             }
             try await verifySelection()
-            try update { $0.pending?.verifiedDirectoryCommit = true }
-            try store.commitActivity(group, preferred: preferred.id, in: scope, expected: directory, verifiedLayouts: verifiedLayouts)
-            try update { $0.pending = nil }
+            try commitSelection()
         } catch {
             guard !journalCommitUnconfirmed else { throw StageSwitchError.recoveryRequired }
             if ledger.pending?.entries.isEmpty == true { try update { $0.pending = nil } }

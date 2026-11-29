@@ -9,7 +9,26 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current continuation: actual screen order and owned preview teardown
+## Current continuation: fewer repeated reads inside one owned final batch
+
+The eligible final Spaces HIDE/SHOW now keeps its metadata scope through final
+selection verification and commit. Its two actual independent post-write
+Witnesses are fully rechecked as the first two final confirmations, followed
+by one new fresh Witness and the original health check. The original three
+distinct final states, identities, bystanders, layouts, focus, stack, owned
+leases and WAL ordering remain required. No later writer starts before WAL
+settlement. Missing scope, a still-needed window write, or a transient first-
+post stack retains the ordinary path. This removes two repeated Witnesses
+from an eligible final primitive; it is not yet a measured latency claim.
+
+[Exact target source evidence](final-verification-target/README.md) reports
+**422 cases: 421 pass, one skip** on the unchanged R4 filter with the earlier
+reader suites included. The same-boot Release ABBA default baseline is now
+`b7247b3d`, so both versions have capture teardown and actual screen-order
+handling. The next native run must establish real sample counts, latency and
+cleanup before any performance or qualification conclusion.
+
+## Capture ownership and actual screen order
 
 The exact `e2faba34` FAST run reaches ten double physical confirmations and
 records successful real AXRaise calls. Its merged group still fails strict
