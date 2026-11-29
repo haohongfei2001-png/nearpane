@@ -18,7 +18,7 @@ export function qualifiedRelease(value) {
   const prefix = `/haohongfei2001-png/nearpane/releases/download/${tag}/`;
   if (url.origin !== "https://github.com" || url.username || url.password || url.search || url.hash || !url.pathname.startsWith(prefix)) return null;
   const filename = url.pathname.slice(prefix.length);
-  if (!filename.startsWith(`Nearpane-${value.version}-`) || !/^Nearpane-[A-Za-z0-9.-]+-arm64\.dmg$/.test(filename)) return null;
+  if (filename !== `Nearpane-${value.version}-${value.build}-arm64.dmg`) return null;
   if (!value.compatibility || !["players", "browsers", "aiDestinations"].every(key => Array.isArray(value.compatibility[key]) && value.compatibility[key].length > 0 && value.compatibility[key].every(item => typeof item === "string" && item.trim().length > 0))) return null;
   return { ...value, download: { ...asset, url: url.href, filename } };
 }

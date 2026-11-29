@@ -30,6 +30,30 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
+    @Test func newHostRefreshesPreviouslyInstalledBundledMusicOffline() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let previous = fixture.store()
+        await previous.prepare()
+        var receipt = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(fixture.music))) as? [String: Any])
+        receipt["archiveSHA256"] = String(repeating: "0", count: 64)
+        try JSONSerialization.data(withJSONObject: receipt).write(to: fixture.receipt(fixture.music), options: .atomic)
+        let personal = fixture.userData.appendingPathComponent("keep.lrc")
+        let bytes = Data("Personal lyrics".utf8)
+        try bytes.write(to: personal)
+        let probe = ModuleInstallProbe()
+        let upgraded = fixture.store(fetch: { _ in
+            probe.fetched()
+            throw OfficialModuleError.unavailable
+        })
+        await upgraded.prepare()
+        #expect(upgraded.permitsStart(BuiltinCatalog.lyrics))
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .notInstalled)
+        #expect(probe.fetches == 0)
+        #expect(try Data(contentsOf: personal) == bytes)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
     @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }

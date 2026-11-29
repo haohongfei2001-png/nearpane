@@ -141,8 +141,17 @@ public final class OfficialModuleStore {
             do {
                 try safeDirectory(root)
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
-                    try validateInstalled(item)
-                    states[item.id] = .installed(version: item.version)
+                    do {
+                        try validateInstalled(item)
+                        states[item.id] = .installed(version: item.version)
+                    } catch OfficialModuleError.integrity where item.preinstalled &&
+                        !FileManager.default.fileExists(atPath: tombstone(item).path) {
+                        // A new Host seals a different module archive. Refresh the
+                        // installed music payload atomically from the trusted App;
+                        // personal data and explicit removal intent stay untouched.
+                        guard let bundledDirectory else { throw OfficialModuleError.bundledArchiveMissing }
+                        try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                    }
                 } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
                           let bundledDirectory {
                     try await installBundledArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
