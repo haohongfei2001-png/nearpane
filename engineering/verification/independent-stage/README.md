@@ -11,6 +11,23 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+The next independent increment moves only foreground presentation to the original
+read creator's return, retaining management publication and invalid-state revocation
+at the original producer boundary. It also retries an explicit native HEALTH only
+for absent AX transport, inside the original command/caller deadlines, with two
+matching complete original-lease/Space proofs and no new write. Failed owners are
+never revived. [Exact Mac receipts](creator-health-target/README.md): **28 targets;
+452 cases, 451 pass and one skip; 198 Rust pass**, 33 unchanged source pins. The
+Release ABBA uses `03ee9299` as its exact baseline; speedup remains unproven.
+
+The [completed 03ee9299 run](cloud-03ee9299/README.md) obtains **FAST9/9 and
+FULL15/15**, with merge/split PASS. FULL actually exercises the whole-read owner
+retry: the first incomplete census is retained, a fresh second read independently
+completes both censuses, and the Host continues. Yellow and external final return
+still fail. FAST encounters AXMini after the prior selection has ended; FULL has
+already sealed both last-HIDE post-Witnesses when its third final Witness returns
+AX -25204. The later usable-area expansion is not the FULL failure's first cause.
+
 The next bounded reliability change retries one **whole fresh catalogue** when
 one native census cannot resolve any process owner while the other can, with
 otherwise complete agreeing inventories. It never combines partial rows or
@@ -18,7 +35,7 @@ resets the original deadline. Both directions observed in the native failures
 are covered. [Mac source receipts](owner-lookup-retry-target/README.md): **22
 targeted passes; 449 related cases, 448 pass and one skip**, 31 before/after pins.
 An unrelated raw AX front-focus failure now retains its existing error code.
-Native verification of these source changes is still required.
+The whole-read repair now has the real native recovery recorded above.
 
 [The completed fc5aa3a7 run](cloud-fc5aa3a7/README.md) records FAST 9/9 actual
 selections and merge/split PASS, then a hidden window's AX transport failure in

@@ -1075,6 +1075,167 @@ fn a_positive_bad_health_observation_stops_even_after_a_transport_retry() {
 }
 
 #[test]
+fn command_health_only_retries_absent_ax_and_reproves_every_original_lease() {
+    for unavailable in [0, 1, 2] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        assert_eq!(state.run(&request(2, HIDE, 3), &guard).status, PASS);
+        let originals: Vec<_> = state.owned.values().map(|b| (b.lease, b.witness)).collect();
+        let writes = state.sys.moved.len();
+        let destroys = state.sys.destroyed.len();
+        state.sys.minimized_observations.set(0);
+        state.sys.return_binding_observations.set(0);
+        state.sys.cannot_complete_minimized_reads.set(unavailable);
+        state.sys.cannot_complete_read_cost = Duration::from_millis(230);
+        let result = state.run(&request(1, HEALTH, 4), &guard);
+        assert_eq!((result.status, result.detail, result.flags & HEALTHY), (PASS, Why::Health as u32, HEALTHY));
+        assert_eq!(state.sys.minimized_observations.get(), unavailable + if unavailable == 0 { 2 } else { 4 });
+        assert_eq!(state.sys.return_binding_observations.get(), if unavailable == 0 { 4 } else { 8 });
+        assert_eq!(state.owned.values().map(|b| (b.lease, b.witness)).collect::<Vec<_>>(), originals);
+        assert!(!state.failed && state.sys.minimize_writes.is_empty());
+        assert_eq!((state.sys.moved.len(), state.sys.destroyed.len()), (writes, destroys));
+    }
+}
+
+#[test]
+fn command_health_does_not_restart_its_budget_after_preparation_or_a_slow_read() {
+    for preparation in [false, true] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        state.sys.cannot_complete_minimized_reads.set(1);
+        if preparation { state.sys.departure_read_costs.insert(1, AX_UNAVAILABLE_RECOVERY_BUDGET); }
+        else { state.sys.cannot_complete_read_cost = AX_UNAVAILABLE_RECOVERY_BUDGET; }
+        state.sys.minimized_observations.set(0);
+        let started = state.sys.now();
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, HEALTH, 3), &guard);
+        assert_eq!((result.status, result.detail), (UNKNOWN, Why::AXCannotComplete as u32));
+        assert_eq!(state.sys.now() - started, AX_UNAVAILABLE_RECOVERY_BUDGET);
+        assert_eq!(state.sys.minimized_observations.get(), 1, "no new full sample after the original deadline");
+        assert!(state.failed && state.owned.len() == 1);
+        assert_eq!(state.sys.moved.len(), writes);
+    }
+}
+
+#[test]
+fn command_health_persistent_transport_failure_preserves_restore_only_and_original_leases() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    let originals: Vec<_> = state.owned.values().map(|b| (b.lease, b.witness)).collect();
+    state.sys.cannot_complete_minimized_reads.set(u32::MAX);
+    let writes = state.sys.moved.len();
+    let started = state.sys.now();
+    let result = state.run(&request(1, HEALTH, 3), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::AXCannotComplete as u32));
+    assert_eq!(state.sys.now() - started, AX_UNAVAILABLE_RECOVERY_BUDGET);
+    assert_eq!(state.owned.values().map(|b| (b.lease, b.witness)).collect::<Vec<_>>(), originals);
+    state.sys.cannot_complete_minimized_reads.set(0);
+    let result = state.run(&request(1, HEALTH, 4), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::RestoreFirst as u32));
+    assert!(state.failed);
+    assert_eq!(state.sys.moved.len(), writes);
+    assert_eq!(state.run(&request(1, RESTORE, 5), &guard).status, PASS);
+    assert!(state.owned.is_empty() && state.slots.is_empty());
+}
+
+#[test]
+fn command_health_cannot_accept_two_complete_proofs_that_overrun_the_same_budget() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    state.sys.cannot_complete_minimized_reads.set(1);
+    state.sys.cannot_complete_read_cost = Duration::from_millis(300);
+    state.sys.surface_read_cost = Duration::from_millis(175);
+    state.sys.return_binding_observations.set(0);
+    let writes = state.sys.moved.len();
+    let started = state.sys.now();
+    let result = state.run(&request(1, HEALTH, 3), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::AXCannotComplete as u32));
+    assert_eq!(state.sys.return_binding_observations.get(), 4);
+    assert_eq!(state.sys.now() - started, Duration::from_millis(1008));
+    assert!(state.failed && state.owned.len() == 1);
+    assert_eq!(state.sys.moved.len(), writes);
+}
+
+#[test]
+fn command_health_never_retries_positive_minimization_or_identity_membership_and_foreign_changes() {
+    for unavailable in [0, 1] {
+        for change in 0..5 {
+            let (mut state, guard) = setup();
+            assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+            assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+            state.sys.cannot_complete_minimized_reads.set(unavailable);
+            state.sys.minimized_observations.set(0);
+            let why = match change {
+                0 => { state.sys.confirmed_document_minimized = true; Why::MinimizedOrAX }
+                1 => { state.sys.windows.get_mut(&1).unwrap().2 += 1; Why::Identity }
+                2 => { state.sys.windows.get_mut(&1).unwrap().1 = 10; Why::Membership }
+                3 => { state.sys.bystander = true; Why::NotEmpty }
+                _ => { let sid = state.owned.values().next().unwrap().lease.slot; state.sys.spaces.remove(&state.slots[&sid].id); Why::Membership }
+            };
+            let writes = state.sys.moved.len();
+            let result = state.run(&request(1, HEALTH, 3), &guard);
+            assert_eq!((result.status, result.detail), (UNKNOWN, why as u32), "change {change}, unavailable {unavailable}");
+            assert_eq!(state.sys.minimized_observations.get(), unavailable + 1);
+            assert!(state.failed && state.owned.len() == 1);
+            assert_eq!(state.sys.moved.len(), writes);
+        }
+    }
+}
+
+#[test]
+fn command_health_requires_two_matching_whole_proofs_after_transport_recovery() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+    let window = state.sys.windows[&1].0;
+    let sid = state.slots[&state.owned[&window].lease.slot].id;
+    state.sys.move_read_probe = Some(MoveReadProbe {
+        began: Cell::new(Some(state.sys.now())), window: Cell::new(1), target: Cell::new(sid),
+        changed_frame_on_see: Some(3), ..Default::default()
+    });
+    state.sys.cannot_complete_minimized_reads.set(1);
+    let writes = state.sys.moved.len();
+    let result = state.run(&request(1, HEALTH, 3), &guard);
+    assert_eq!((result.status, result.detail), (UNKNOWN, Why::Readback as u32));
+    assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), 4);
+    assert!(state.failed && state.owned.len() == 1);
+    assert_eq!(state.sys.moved.len(), writes);
+}
+
+#[test]
+fn command_health_original_authority_can_expire_between_complete_recovery_proofs() {
+    struct OriginalAuthority { allowed: Rc<Cell<bool>>, status: u32 }
+    impl Authority for OriginalAuthority {
+        fn active(&self) -> Check<()> { self.observation() }
+        fn observation(&self) -> Check<()> {
+            if self.allowed.get() { Ok(()) } else { Err(Fault(self.status, Why::Stale)) }
+        }
+    }
+    for status in [CANCELLED, TIMEOUT] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, HIDE, 2), &guard).status, PASS);
+        let allowed = Rc::new(Cell::new(true));
+        let window = state.sys.windows[&1].0;
+        let sid = state.slots[&state.owned[&window].lease.slot].id;
+        state.sys.move_read_probe = Some(MoveReadProbe {
+            began: Cell::new(Some(state.sys.now())), window: Cell::new(1), target: Cell::new(sid),
+            revoke_on_see: Some((3, allowed.clone())), ..Default::default()
+        });
+        state.sys.cannot_complete_minimized_reads.set(1);
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, HEALTH, 3), &OriginalAuthority { allowed, status });
+        assert_eq!((result.status, result.detail), (status, Why::Stale as u32));
+        assert!(state.failed && state.owned.len() == 1);
+        assert_eq!(state.sys.moved.len(), writes);
+    }
+}
+
+#[test]
 fn return_reobserves_an_unavailable_sample_but_never_accepts_a_replaced_original_witness() {
     for replaced in [false, true] {
         let (mut state, guard) = setup();

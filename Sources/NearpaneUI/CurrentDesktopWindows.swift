@@ -689,6 +689,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         var identity: ReadIdentity
         init(epoch: UUID, revision: UInt64) { identity = .init(epoch: epoch, revision: revision, producer: nil) }
     }
+    @MainActor private final class CreatorReadCompletion {
+        var mayPublish = false, mayNotifyObserver = false
+        var producerFinishedUptime: TimeInterval = 0
+    }
     @ObservationIgnored private var latestReadIdentity: ReadIdentity?
     @ObservationIgnored private var displayedReadIdentity: ReadIdentity?
 
@@ -786,6 +790,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored var didBeginAfterActionRead: ((Date, TimeInterval) -> Void)?
     /// Deterministic test barrier for a late event-loop consumer of a shared read.
     @ObservationIgnored var beforePublishingRead: (@MainActor (UInt64?) async -> Void)?
+    /// Test barrier after the original producer has committed management evidence,
+    /// before only its creator can attempt foreground presentation.
+    @ObservationIgnored var beforeForegroundReadPublication: (@MainActor (UInt64) async -> Void)?
     @ObservationIgnored var didFinishPublishingRead: ((UInt64?) -> Void)?
     @ObservationIgnored var didJoinPendingRead: ((UInt64) -> Void)?
     @ObservationIgnored var beforeFreshAfterActionRead: (@MainActor () async -> Void)?
@@ -1440,6 +1447,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let request = DesktopReadRequest(session: session, revision: revision, parentPID: getpid(),
             fixtureWindows: nil, anchors: [], experimentalSpaces: false, sidebarAuditWindows: audit?.targets)
         let taskCreated = ProcessInfo.processInfo.systemUptime
+        let completion = CreatorReadCompletion()
         let task = Task { [read, weak self] () -> ReadOutcome? in
             let taskStarted = ProcessInfo.processInfo.systemUptime
             IndependentStageTrace.record("desktop-read-task-started", ["readSession": request.session.uuidString,
@@ -1462,15 +1470,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                         self.managementSnapshot = nil
                     } else if !managementStaged {
                         self.managementSnapshot = managementResult
-                        if let displayStamp, self.navigation.isActiveR4DisplayStamp(displayStamp),
-                           self.publishDisplaySnapshot(managementResult, from: identity) {
-                            if managementResult?.native?.windowLimitReached == false { self.departingPictures = nil }
-                            IndependentStageTrace.record("desktop-foreground-published", [
-                                "job": displayStamp.job.uuidString, "navigationEpoch": displayStamp.epoch.uuidString,
-                                "readRevision": identity.revision, "producer": token.uuidString,
-                                "snapshotPresent": managementResult != nil,
-                                "catalogComplete": managementResult?.native?.catalogComplete.map { $0 as Any } ?? NSNull()])
-                        }
+                        completion.mayPublish = true
                     }
                 }
                 // Notification does not require the old job's display right. A
@@ -1479,7 +1479,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 // ordinary observer after the action. The admission gate remains.
                 if let self, displayStamp != nil, self.epoch == expected, self.revision == request.revision,
                    self.pending?.id == token, self.latestReadIdentity == identity,
-                   self.observationRequested, self.events != nil, self.observerNavigationWait == nil { self.changed() }
+                   self.observationRequested, self.events != nil, self.observerNavigationWait == nil {
+                    completion.mayNotifyObserver = true
+                }
                 if self?.stageableRead == token { self?.stageableRead = nil }
                 let totalMS = (ProcessInfo.processInfo.systemUptime - taskStarted) * 1000
                 var fields: [String: Any] = ["readSession": request.session.uuidString, "requestRevision": request.revision,
@@ -1493,6 +1495,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 for (key, value) in nativeTiming { fields[key] = value }
                 if let incompleteCatalogFacts { fields["incompleteCatalog"] = incompleteCatalogFacts }
                 IndependentStageTrace.record("desktop-read-task-exit", fields)
+                completion.producerFinishedUptime = ProcessInfo.processInfo.systemUptime
             }
             guard let self, !Task.isCancelled, self.epoch == expected, self.observationRequested, self.sessionAvailable() else { return nil }
             step = "reader-await"
@@ -1677,7 +1680,45 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             "creatorKind": metadata != nil ? "metadata-owner" : (observer != nil ? "observer" : "direct"),
             "dispatching": navigation.isDispatching])
         let result = await task.value
+        let creatorResumed = ProcessInfo.processInfo.systemUptime
+        if displayStamp != nil, let beforeForegroundReadPublication {
+            await beforeForegroundReadPublication(request.revision)
+        }
         if pending?.id == token { pending = nil; metadataChanged() }
+        // Keep presentation invalidation out of the producer's return turn. Its
+        // caller resumes with management already committed, then continues the
+        // next read/write await while UI work can run. A joining caller never
+        // reaches this creator-only path or acquires the creator's display right.
+        let publicationStarted = ProcessInfo.processInfo.systemUptime
+        let sameProducer = expected == epoch && revision == request.revision && latestReadIdentity == identity
+        let metadataCurrent = metadata.map(hasMetadataReadScope) != false
+        var published = false
+        if completion.mayPublish, sameProducer, metadataCurrent, !Task.isCancelled,
+           observationRequested, events != nil, let displayStamp, navigation.isActiveR4DisplayStamp(displayStamp),
+           result?.snapshot.nativeIsFresh(now: .now, uptime: publicationStarted) != false,
+           publishDisplaySnapshot(result?.snapshot, from: identity) {
+            published = true
+            if result?.snapshot.native?.windowLimitReached == false { departingPictures = nil }
+            IndependentStageTrace.record("desktop-foreground-published", [
+                "job": displayStamp.job.uuidString, "navigationEpoch": displayStamp.epoch.uuidString,
+                "readRevision": identity.revision, "producer": token.uuidString,
+                "snapshotPresent": result != nil,
+                "catalogComplete": result?.snapshot.native?.catalogComplete.map { $0 as Any } ?? NSNull()])
+        }
+        // A revoked/ended creator can still wake the ordinary observer. It may
+        // not replay its sample, nor notify on behalf of a newer producer.
+        if completion.mayNotifyObserver, sameProducer, observationRequested, events != nil,
+           observerNavigationWait == nil { changed() }
+        if displayStamp != nil {
+            let publicationFinished = ProcessInfo.processInfo.systemUptime
+            IndependentStageTrace.record("desktop-read-creator-return", ["requestRevision": request.revision,
+                "producer": token.uuidString, "producerFinishedUptime": completion.producerFinishedUptime,
+                "creatorResumedUptime": creatorResumed, "publicationStartedUptime": publicationStarted,
+                "publicationFinishedUptime": publicationFinished,
+                "producerToCreatorMS": (creatorResumed - completion.producerFinishedUptime) * 1000,
+                "publicationMS": (publicationFinished - publicationStarted) * 1000,
+                "sameProducer": sameProducer, "metadataCurrent": metadataCurrent, "published": published])
+        }
         return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
     }
 

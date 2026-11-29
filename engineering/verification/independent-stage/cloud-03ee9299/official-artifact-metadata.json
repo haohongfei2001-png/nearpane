@@ -1,0 +1,80 @@
+{
+  "artifacts": [
+    {
+      "id": 15325761467,
+      "name": "nearpane-independent-stage-03ee92999d78d6f5c5d0235be74055ba71801c5c-full",
+      "size_in_bytes": 56892839,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325761467",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325761467/zip",
+      "expired": false,
+      "created_at": "2026-11-29T19:18:34Z",
+      "expires_at": "2026-12-29T19:18:27Z",
+      "updated_at": "2026-11-29T19:18:34Z",
+      "digest": "sha256:11061bcca4e9019082d8001433921dc6538352ec89e32cf94f1d5e11622664f6",
+      "workflow_run": {
+        "id": 46298283635,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "03ee92999d78d6f5c5d0235be74055ba71801c5c"
+      }
+    },
+    {
+      "id": 15325450492,
+      "name": "nearpane-independent-stage-03ee92999d78d6f5c5d0235be74055ba71801c5c-diagnostics",
+      "size_in_bytes": 1530877,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325450492",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325450492/zip",
+      "expired": false,
+      "created_at": "2026-11-29T19:01:42Z",
+      "expires_at": "2026-12-29T19:01:40Z",
+      "updated_at": "2026-11-29T19:01:42Z",
+      "digest": "sha256:b84442c1cf9c159354b4b57921d25176e67a77830a0e35192550b453d754ab1e",
+      "workflow_run": {
+        "id": 46298283635,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "03ee92999d78d6f5c5d0235be74055ba71801c5c"
+      }
+    },
+    {
+      "id": 15325186545,
+      "name": "nearpane-independent-stage-03ee92999d78d6f5c5d0235be74055ba71801c5c-r4-fast",
+      "size_in_bytes": 27923712,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325186545",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15325186545/zip",
+      "expired": false,
+      "created_at": "2026-11-29T19:03:01Z",
+      "expires_at": "2026-12-29T19:02:58Z",
+      "updated_at": "2026-11-29T19:03:01Z",
+      "digest": "sha256:5248edab0e8158be1371b8e4a7f1151801def20e1399fd39a740c902fa10dd20",
+      "workflow_run": {
+        "id": 46298283635,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "03ee92999d78d6f5c5d0235be74055ba71801c5c"
+      }
+    },
+    {
+      "id": 15324329924,
+      "name": "nearpane-independent-context-03ee92999d78d6f5c5d0235be74055ba71801c5c-full",
+      "size_in_bytes": 53183,
+      "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15324329924",
+      "archive_download_url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15324329924/zip",
+      "expired": false,
+      "created_at": "2026-11-29T19:07:12Z",
+      "expires_at": "2026-12-29T19:07:10Z",
+      "updated_at": "2026-11-29T19:07:12Z",
+      "digest": "sha256:a3b5bfd2c14af05c8ec09abbb23c2352d0cb906661f5bc92bb25e8de48d3ea83",
+      "workflow_run": {
+        "id": 46298283635,
+        "repository_id": 1450283942,
+        "head_repository_id": 1450283942,
+        "head_branch": "pro/independent-stage-engine-20261126",
+        "head_sha": "03ee92999d78d6f5c5d0235be74055ba71801c5c"
+      }
+    }
+  ]
+}

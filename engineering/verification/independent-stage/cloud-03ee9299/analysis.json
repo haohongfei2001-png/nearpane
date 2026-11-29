@@ -1,0 +1,63 @@
+{
+  "revision": "03ee92999d78d6f5c5d0235be74055ba71801c5c",
+  "run": 46298283635,
+  "qualificationGranted": false,
+  "lanes": {
+    "fast": {
+      "inputs": 9,
+      "confirmed": 9,
+      "groupMergeSplit": "PASS",
+      "yellowButtonRouting": "FAIL",
+      "cleanup": false,
+      "hostShutdown": {
+        "end": 262.66980008333337,
+        "milliseconds": 2.736749999996846,
+        "released": true,
+        "start": 262.6670633333334
+      },
+      "latency": {
+        "samples": 9,
+        "medianMS": 1244.48858333335,
+        "maxMS": 1377.7024583333457,
+        "controlledComparison": false
+      }
+    },
+    "full": {
+      "inputs": 15,
+      "confirmed": 15,
+      "groupMergeSplit": "PASS",
+      "yellowButtonRouting": "FAIL",
+      "cleanup": false,
+      "hostShutdown": {
+        "end": 1260.2167510000002,
+        "milliseconds": 51.40075000008437,
+        "released": false,
+        "start": 1260.16535025
+      },
+      "latency": {
+        "samples": 15,
+        "medianMS": 1529.7009166665703,
+        "maxMS": 2992.373041666724,
+        "controlledComparison": false
+      }
+    }
+  },
+  "source": {
+    "swift": 449,
+    "passed": 448,
+    "skipped": 1,
+    "rust": 191
+  },
+  "ownerLookupRetry": {
+    "nativeHit": true,
+    "requestRevision": 83,
+    "firstCatalogComplete": false,
+    "firstOpeningOwnersUnavailable": 6,
+    "firstIssueCount": 20,
+    "secondCatalogComplete": true,
+    "secondIssueCount": 0,
+    "secondOpeningAndClosingOwnersUnavailable": 0,
+    "bothCensusesAcceptedWindows": 19,
+    "secondReadStartedAfterFirstEndedMS": 1.09275
+  }
+}

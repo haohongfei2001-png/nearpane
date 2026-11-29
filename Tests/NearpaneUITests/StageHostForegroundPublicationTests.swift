@@ -147,6 +147,7 @@ import Testing
         for hold in publicationHolds.values { hold.open() }
         nilHold?.open(); allPublicationsHold?.open()
         feed.beforePublishingRead = nil
+        feed.beforeForegroundReadPublication = nil
         feed.observeManagement(false)
         for value in pending.values { value.reply.resume(throwing: ReaderFailure.unavailable) }
         pending.removeAll()
@@ -155,6 +156,108 @@ import Testing
 }
 
 @MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)))
+    func completedManagementReadWaitsForItsCreatorWithoutGivingAJoinerDisplayRights() async throws {
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        var resumed = Set<UInt64>()
+        race.feed.beforeForegroundReadPublication = { revision in
+            resumed.insert(revision); race.signal()
+            await hold.wait()
+        }
+        let creator = race.action()
+        let request = try await race.nextRequest(after: seed.revision), fresh = race.sample(request)
+        let joiner = race.action(after: false)
+        try await race.until { race.joined.contains(request.revision) }
+        race.deliver(request, fresh)
+        try await race.until { resumed.contains(request.revision) }
+        #expect(await joiner.value == fresh)
+        #expect(race.feed.managementSnapshot == fresh && race.feed.snapshot == seed)
+        #expect(resumed == [request.revision] && race.requested.count == 2 && race.didSample == callbacks)
+        hold.open()
+        #expect(await creator.value == fresh)
+        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["jobEnded", "systemEpoch", "feedEpoch", "metadataRevoked", "cancelled", "sameRevisionFailure"])
+    func creatorRechecksPublicationRightsAfterItsProducerHasAlreadyFinished(_ change: String) async throws {
+        let race = ForegroundPublicationRace(blockHints: true)
+        let creatorHold = ForegroundPublicationHold(), observerHold = ForegroundPublicationHold()
+        let scope = StageMetadataReadScope()
+        defer { creatorHold.open(); observerHold.open(); race.feed.endMetadataReadScope(scope); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        if change == "metadataRevoked" { try await race.feed.acquireMetadataReadScope(scope, current: { true }) }
+        var resumed = false
+        race.feed.beforeForegroundReadPublication = { _ in
+            resumed = true; race.signal()
+            await creatorHold.wait()
+        }
+        race.allPublicationsHold = observerHold
+        let creator = race.action(within: change == "metadataRevoked" ? scope : nil)
+        let request = try await race.nextRequest(after: seed.revision), fresh = race.sample(request)
+        race.deliver(request, fresh)
+        try await race.until { resumed }
+        #expect(race.feed.managementSnapshot == fresh && race.feed.snapshot == seed && race.didSample == callbacks)
+        switch change {
+        case "jobEnded": race.finish(job); try await race.until { race.ended == 1 }
+        case "systemEpoch": race.navigation.setDispatchAvailable(false); race.navigation.setDispatchAvailable(true)
+        case "feedEpoch":
+            race.feed.invalidate(reason: "completed-creator-publication-test")
+            // Invalidation synchronously publishes the new epoch's nil state.
+            // That required callback precedes release of the old creator.
+            #expect(race.feed.snapshot == nil && race.feed.managementSnapshot == nil && race.didSample == callbacks + 1)
+        case "metadataRevoked": race.feed.endMetadataReadScope(scope)
+        case "cancelled": creator.cancel()
+        case "sameRevisionFailure":
+            race.sessionAvailable = false
+            #expect(await race.action(after: false).value == nil && race.feed.revision == request.revision)
+        default: Issue.record("Unhandled fixture")
+        }
+        let callbacksAfterRevocation = race.didSample
+        #expect(callbacksAfterRevocation == callbacks + (change == "feedEpoch" ? 1 : 0))
+        creatorHold.open()
+        let result = await creator.value
+        if change == "feedEpoch" {
+            #expect(result == nil && race.feed.snapshot == nil && race.feed.managementSnapshot == nil)
+        } else {
+            #expect(race.feed.snapshot == seed)
+            #expect(result == (change == "metadataRevoked" ? nil : fresh))
+            #expect(race.feed.managementSnapshot == (change == "sameRevisionFailure" ? nil : fresh))
+        }
+        #expect(race.didSample == callbacksAfterRevocation)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["good", "bad", "nil"])
+    func aFinishedOldCreatorCannotOverwriteANewerProducerAfterResuming(_ kind: String) async throws {
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        var heldRevision: UInt64?, resumed = false
+        race.feed.beforeForegroundReadPublication = { revision in
+            if revision == heldRevision { resumed = true; race.signal(); await hold.wait() }
+        }
+        let creator = race.action()
+        let original = try await race.nextRequest(after: seed.revision), old = race.sample(original)
+        heldRevision = original.revision
+        race.deliver(original, old)
+        try await race.until { resumed }
+        let newer = race.action()
+        let request = try await race.nextRequest(after: original.revision)
+        let latest = kind == "nil" ? nil : race.sample(request, complete: kind != "bad")
+        race.deliver(request, latest)
+        #expect(await newer.value == latest && race.feed.snapshot == latest && race.feed.managementSnapshot == latest)
+        hold.open()
+        #expect(await creator.value == old)
+        #expect(race.feed.snapshot == latest && race.feed.managementSnapshot == latest && race.didSample == callbacks)
+    }
+
     @Test(.timeLimit(.minutes(1)))
     func continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() async throws {
         let race = ForegroundPublicationRace()

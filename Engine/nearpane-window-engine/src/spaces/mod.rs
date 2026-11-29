@@ -1198,6 +1198,84 @@ impl<P: Platform> State<P> {
         for window in gone { self.visible.remove(&window); }
     }
 
+    /// An explicit health command can meet the same temporary AX transport
+    /// failure as the passive tick. Recovery remains inside this command's
+    /// original authority and deadline; no failed owner is ever revived.
+    fn command_health(&mut self, c: i32, a: &impl Authority, began: Instant) -> Check<()> {
+        let leases: Vec<_> = self.owned.values().map(|saved| saved.lease).collect();
+        let deadline = began + AX_UNAVAILABLE_RECOVERY_BUDGET;
+        let mut unavailable = None;
+        let mut previous = None;
+        let mut attempts = 0;
+        let mut confirmed = 0;
+        let result = loop {
+            // Cancellation or an expired caller deadline always wins, including
+            // after a native call returned and between the two complete proofs.
+            if let Err(fault) = a.observation() { break Err(fault); }
+            if unavailable.is_some() && self.sys.now() >= deadline {
+                break Err(unavailable.unwrap());
+            }
+            attempts += 1;
+            let recovering = unavailable.is_some();
+            let sample = (|| -> Check<_> {
+                let mut windows = Vec::with_capacity(leases.len());
+                for &lease in &leases {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let (seen, hidden) = self.read(c, lease, a)?;
+                    if !hidden { return Err(unknown(Why::Membership)); }
+                    windows.push((lease.window, seen.rect));
+                }
+                let mut slots = Vec::with_capacity(self.slots.len());
+                for (&slot, space) in &self.slots {
+                    a.observation()?;
+                    if recovering && self.sys.now() >= deadline { return Err(unavailable.unwrap()); }
+                    let occupants = self.occupants(c, slot, space.id)?;
+                    let inventory = self.sys.all(c)?;
+                    if !inventory.contains(&space.id) { return Err(unknown(Why::Membership)); }
+                    slots.push((slot, space.id, occupants, inventory));
+                }
+                a.observation()?;
+                Ok((windows, slots))
+            })();
+            if let Err(fault) = a.observation() { break Err(fault); }
+            match sample {
+                Err(fault @ Fault(_, Why::AXCannotComplete)) => {
+                    // Only an absent AX transport result is retryable. Every
+                    // retry starts the entire owned-window/Space proof again.
+                    if unavailable.is_none() && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                        eprintln!("{{\"event\":\"spacesCommandHealthRetry\",\"phase\":\"ax-unavailable\",\"elapsedMS\":{},\"budgetMS\":{}}}",
+                            self.sys.now().saturating_duration_since(began).as_millis(), AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis());
+                    }
+                    unavailable = Some(fault);
+                    previous = None;
+                    confirmed = 0;
+                }
+                Ok(proof) if unavailable.is_some() => {
+                    if self.sys.now() >= deadline { break Err(unavailable.unwrap()); }
+                    confirmed += 1;
+                    if let Some(first) = previous {
+                        if first != proof { break Err(unknown(Why::Readback)); }
+                        break Ok(());
+                    }
+                    previous = Some(proof);
+                }
+                // Healthy commands retain one complete pass. Positive bad
+                // identity, minimization, membership or any other failure stops.
+                other => break other.map(|_| ()),
+            }
+            let remaining = deadline.saturating_duration_since(self.sys.now());
+            self.sys.wait(Duration::from_millis(4).min(remaining));
+        };
+        if unavailable.is_some() && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+            eprintln!("{{\"event\":\"spacesCommandHealthRetry\",\"phase\":\"{}\",\"attempts\":{attempts},\"completeObservations\":{confirmed},\"elapsedMS\":{},\"budgetMS\":{},\"status\":{},\"detail\":{}}}",
+                if result.is_ok() { "recovered" } else { "failed" },
+                self.sys.now().saturating_duration_since(began).as_millis(), AX_UNAVAILABLE_RECOVERY_BUDGET.as_millis(),
+                result.as_ref().err().map_or(PASS, |f| f.0), result.as_ref().err().map_or(Why::Health as u32, |f| f.1 as u32));
+        }
+        result
+    }
+
     /// Shutdown is driven by retained leases, so closed windows or a changed UI
     /// roster cannot strand the remaining windows. Each surviving window is still
     /// checked against its process birth, AX reference and hidden Space membership.
@@ -1237,6 +1315,7 @@ impl<P: Platform> State<P> {
     fn run(&mut self, r: &Request, a: &impl Authority) -> Outcome {
         let mut out = Outcome::new(UNKNOWN);
         let mut detail = Why::Ready;
+        let health_began = (r.operation == HEALTH).then(|| self.sys.now());
         let res = (|| -> Check<()> {
             a.observation()?;
             let c = self.connect()?;
@@ -1273,18 +1352,7 @@ impl<P: Platform> State<P> {
                 if self.route.is_none() || self.failed {
                     return Err(unknown(Why::RestoreFirst));
                 }
-                let leases: Vec<_> = self.owned.values().map(|saved| saved.lease).collect();
-                for lease in leases {
-                    if !self.read(c, lease, a)?.1 {
-                        return Err(unknown(Why::Membership));
-                    }
-                }
-                for (&slot, space) in &self.slots {
-                    self.occupants(c, slot, space.id)?;
-                    if !self.sys.all(c)?.contains(&space.id) {
-                        return Err(unknown(Why::Membership));
-                    }
-                }
+                self.command_health(c, a, health_began.unwrap())?;
                 out.flags = HEALTHY;
                 out.status = PASS;
                 detail = Why::Health;

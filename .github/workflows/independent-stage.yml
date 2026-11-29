@@ -34,7 +34,7 @@ jobs:
       group: independent-stage-comparison-${{ github.ref }}-${{ github.run_id }}
       cancel-in-progress: false
     env:
-      BASELINE_SHA: ${{ inputs.performance_baseline || '3d615ea06db5f9a52bc9b28bbf4f19886d10e99f' }}
+      BASELINE_SHA: ${{ inputs.performance_baseline || '03ee92999d78d6f5c5d0235be74055ba71801c5c' }}
       NEARPANE_RUN_ID: comparison-candidate-${{ github.run_id }}
       NEARPANE_HOSTED_PLATFORM_ONLY: '0'
       PYTHONDONTWRITEBYTECODE: '1'
