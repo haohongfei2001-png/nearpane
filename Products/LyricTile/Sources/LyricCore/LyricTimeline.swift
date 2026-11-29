@@ -220,9 +220,16 @@ private struct TimelineLaneIndex: Sendable {
     let tokenIndexes: [TimelineTokenIndex]
     init(lane: LyricDomain.Lane) {
         kind = lane.kind
-        cues = lane.cues.filter { $0.sourceStartMS != nil }.sorted { $0.sourceStartMS! < $1.sourceStartMS! }
-        starts = cues.compactMap(\.sourceStartMS)
-        displayEnds = inferredDisplayEnds(starts: starts, realEnds: cues.map(\.sourceEndMS))
+        let timed = lane.cues.filter { $0.sourceStartMS != nil }.sorted { $0.sourceStartMS! < $1.sourceStartMS! }
+        let sourceStarts = timed.compactMap(\.sourceStartMS)
+        let sourceDisplayEnds = inferredDisplayEnds(starts: sourceStarts, realEnds: timed.map(\.sourceEndMS))
+        // Empty LRC markers may end the previous phrase, but are not a new
+        // readable line. Preserve that boundary before omitting them from the
+        // display index, so holding text never extends its word animation.
+        let readable = timed.indices.filter { !timed[$0].text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        cues = readable.map { timed[$0] }
+        starts = readable.map { sourceStarts[$0] }
+        displayEnds = readable.map { sourceDisplayEnds[$0] }
         prefixMaximumEnd = prefixEnds(displayEnds)
         tokenIndexes = cues.map { TimelineTokenIndex(tokens: $0.tokens) }
     }

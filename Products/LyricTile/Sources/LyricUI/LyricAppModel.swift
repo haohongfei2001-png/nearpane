@@ -502,7 +502,8 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     private func rebuildLeadCues() {
-        let cues = document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? []
+        let cues = (document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? [])
+            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let timedCues = document?.lanes.filter { $0.kind == .lead || $0.kind == .background }.flatMap(\.cues) ?? []
         cueBoundaryCache = Array(Set(timedCues.flatMap {
             [$0.sourceStartMS, $0.sourceEndMS].compactMap { $0 }

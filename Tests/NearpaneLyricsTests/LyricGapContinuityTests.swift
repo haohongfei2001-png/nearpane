@@ -74,6 +74,25 @@ struct LyricGapContinuityTests {
         }
     }
 
+    @Test(arguments: ["", " \n\t"])
+    func blankTimedMarkersKeepThePreviousReadableLineAndItsRealEnd(blank: String) throws {
+        let source = document(lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: [
+            cue("first", start: 0, end: nil),
+            .init(id: "blank", text: blank, sourceStartMS: 3_000, sourceEndMS: nil,
+                  tokens: [], linkedCueID: nil, agentID: nil),
+            cue("next", start: 10_000, end: 12_000)
+        ])])
+        let playback = anchor(at: 5_000)
+        let frame = try LyricTimeline().frame(anchor: playback, at: playback.observedAt,
+                                               document: source, adjustment: nil)
+        #expect(frame.phase == .syncedLine)
+        #expect(frame.presentedCues.map(\.cueID) == ["first"])
+        #expect(frame.presentedCues.first?.displayHoldUntilMS == 10_000)
+        #expect(frame.presentedCues.first?.activeTokenIDs.isEmpty == true)
+        #expect(source.lanes[0].cues[1].text == blank)
+        #expect(source.lanes[0].cues[1].sourceStartMS == 3_000)
+    }
+
     @Test func introAndTailKeepReadableLyricsWithoutFalseSinging() throws {
         let source = document()
         for position in [Int64(0), 9_999, 47_000, 120_000] {
@@ -134,10 +153,18 @@ struct LyricGapContinuityTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let model = LyricAppModel(storageURL: root, defaults: defaults)
         let playback = anchor(at: 30_000, state: .paused)
+        let source = document(lanes: [.init(id: "lead", kind: .lead, languageBCP47: nil, cues: [
+            cue("first", start: 10_000, end: 12_000),
+            .init(id: "blank", text: " \n", sourceStartMS: 13_000, sourceEndMS: nil,
+                  tokens: [], linkedCueID: nil, agentID: nil),
+            cue("next", start: 45_000, end: 47_000)
+        ])])
         model.installVerificationSnapshot(.init(player: .appleMusic, selection: playback.selection,
-            anchor: playback, state: .paused), document: document())
+            anchor: playback, state: .paused), document: source)
         #expect(model.currentCue?.text == "first")
         #expect(model.nextText == "next")
+        #expect(model.leadCues.map(\.id) == ["first", "next"])
+        #expect(model.document?.lanes[0].cues.count == 3)
         #expect(model.panelContent == .lyrics)
         #expect(model.frame.phase == .syncedLine)
         #expect(!model.canAnimateTokens)
