@@ -6,7 +6,8 @@ import NearpaneCore
 /// A direct, single user selection. No frame setters, keyboard shortcuts or Space actions.
 package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner: OrdinaryOwnerIdentity,
                         bundle: String, frame: SurfaceRect, display: String, deadline: TimeInterval, space: String? = nil,
-                        scope: OrdinaryFocusScope? = nil, timing: WindowFocusTiming? = nil, windowlessHelper: Bool = true, permit: () throws -> Void) throws {
+                        scope: OrdinaryFocusScope? = nil, timing: WindowFocusTiming? = nil, windowlessHelper: Bool = true,
+                        requireRaise: Bool = false, raiseResult: ((AXError) -> Void)? = nil, permit: () throws -> Void) throws {
     let app = AXUIElementCreateApplication(id.pid)
     var writes = WindowFocusTiming.Writes(timing, .worker)
     try require(AXUIElementSetMessagingTimeout(app, 0.18) == .success, "无法及时核对应用。")
@@ -90,8 +91,10 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     if focused() {
         try validate(presented: true)
         try require(focused(), "焦点已离开所选窗口。")
-        timing?.confirmed(.worker)
-        return
+        if !requireRaise {
+            timing?.confirmed(.worker)
+            return
+        }
     }
     guard let origin = frontPID() else { throw Refusal("系统未提供当前前台应用。") }
     if origin != id.pid {
@@ -126,11 +129,15 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     // window after activation and never substitute a sibling.
     try validate()
     try require(frontPID() == id.pid, "前台已变化，请重新选择。")
-    if !focused() {
+    // A Stage focus also repairs stacking. Keyboard focus, including focus
+    // obtained by activating the app, does not replace the exact AX raise.
+    if !focused() || requireRaise {
         try permitWrite()
         try require(frontPID() == id.pid, "前台已变化，请重新选择。")
         writes.before(.raise)
-        try require(AXUIElementPerformAction(element, kAXRaiseAction as CFString) == .success, "此窗口不支持置前。")
+        let result = AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        raiseResult?(result)
+        try require(result == .success, "此窗口不支持置前。")
         if !waitFor(0.12, until: focused) {
             try validate()
             try require(frontPID() == id.pid, "前台已变化，请重新选择。")

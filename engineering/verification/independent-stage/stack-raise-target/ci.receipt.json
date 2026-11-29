@@ -1,0 +1,53 @@
+{
+  "purpose": "814 plus exact four-file stack/raise patch; original CI filter including regression",
+  "base": "814dfc81ca9a92badca321d41152ad21aae995e7",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventoryTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-stack-ci.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 92.5045177936554,
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "81af0c33ab951ffa62e8afb6b8a73fc67525943d2b58e7d5a34885ec7e32ba79",
+      "matches": true
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/FocusCurrentWindow.swift",
+      "sha256": "cb853bf4ac5c49e8ed99217c6c446eb41bedcc976a705a89dc3a7034f6b50887",
+      "matches": true
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "34057c6b0197c943cf4a5a6ae92eccd92714117cfc9636ff0f80b13288983bdb",
+      "matches": true
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "540f56bdc9dff77da678d86a7248a68dfde560146f39a71a65a2a7c0585b6e96",
+      "matches": true
+    }
+  ],
+  "logBytes": 165710,
+  "logSHA256": "0425aa4bb60431c3bb4fe455177496d2089cde78e1592a4eeb921b81d089d6e6",
+  "xmlSHA256": "568fbe3b68ab0a4081591885015863d620fcae95a452993b88a0fd85ebc98dcf",
+  "counts": {
+    "tests": 394,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 1
+  },
+  "newRegression": [
+    {
+      "name": "reselectingAFocusedVisibleGroupRepairsOnlyDisplacedStacking(_:)",
+      "failed": false
+    }
+  ]
+}

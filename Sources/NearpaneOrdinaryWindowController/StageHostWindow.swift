@@ -535,8 +535,24 @@ private struct StagePreparedHostWindow: Sendable {
         try permit()
         switch command.action {
         case .focus:
+            let raiseResult: ((AXError) -> Void)?
+            if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+                raiseResult = { result in
+                    // Called only after the actual AXRaise invocation returns,
+                    // including an error. No extra read supplies these facts.
+                    let facts: [String: Any] = ["event": "stageHostFocusRaise", "phase": "returned",
+                        "intent": command.intent.uuidString, "generation": command.generation.uuidString,
+                        "pid": self.id.pid, "birth": self.id.launch, "window": self.id.number,
+                        "primitiveOrdinal": fence.steps, "attempted": true, "axError": result.rawValue,
+                        "uptime": ProcessInfo.processInfo.systemUptime]
+                    if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                        data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+                    }
+                }
+            } else { raiseResult = nil }
             try focusCurrentWindow(id: id, element: monitor.element, owner: owner, bundle: bundle, frame: first.frame,
-                                   display: home.display, deadline: deadline, space: home.record, scope: scope, windowlessHelper: false) {
+                                   display: home.display, deadline: deadline, space: home.record, scope: scope,
+                                   windowlessHelper: false, requireRaise: true, raiseResult: raiseResult) {
                 try permit(); fence.next()
             }
         case .place(let target):

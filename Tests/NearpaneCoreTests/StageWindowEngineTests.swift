@@ -42,6 +42,7 @@ import Testing
     var observationsBeforeFirstWrite = [NativeSpaceWindow]()
     var writtenReadbackIntents = [UUID]()
     var effects: [(UInt32,NativeSpaceWindow)] = [], ordinaryEffects: [StageWindowAction] = [], revokes = 0, closes = 0
+    var ordinaryCommands = [StageWindowCommand]()
     var metadataEnabled = false
     var metadataActive = Set<StageMetadataReadScope>()
     var metadataEvents = [(phase: String, scope: StageMetadataReadScope?)]()
@@ -85,6 +86,7 @@ import Testing
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
         guard valid() else { throw StageSwitchError.interrupted }
         ordinaryEffects.append(c.action)
+        ordinaryCommands.append(c)
         switch c.action {
         case .place(let f): windows[c.before.window]?.frame = f
         case .focus:
@@ -1108,6 +1110,61 @@ import Testing
         try await controller.handoffToSystem()
         #expect(fixture.windows == originals && fixture.nextReadFails)
         #expect(!controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: [false, true])
+    func reselectingAFocusedVisibleGroupRepairsOnlyDisplacedStacking(_ displaced: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let keys = groups.map { $0.members[0].windowHint }
+        func live(_ id: NativeSpaceWindow) throws -> StageGroupWindow {
+            let state = try #require(fixture.windows[id])
+            return .init(display: fixture.scope.display, identity: id, lifetime: state.lifetime,
+                         nativeSpace: fixture.scope.nativeSpace)
+        }
+        try store.join(live(keys[1]), to: live(keys[0]))
+        let mixed = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+        let preferred = try #require(mixed.members.first { $0.windowHint == keys[0] })
+        let expected = [keys[0], keys[1]], others = fixture.windows.keys.filter { !expected.contains($0) }
+        fixture.stacking = expected + others
+        fixture.focus = preferred.windowHint
+        let originals = fixture.windows
+        let controller = try await spacesController(profile, store, fixture)
+        // The second intact activation commits the current incoming layouts.
+        // Without that real commit, a nil stored layout would bypass the old
+        // observation-only branch even when the stack was displaced.
+        for _ in 0..<2 {
+            try await controller.activate(mixed.id, member: preferred.id, in: fixture.scope, consent: true, current: { true })
+        }
+        let active = try #require(store.groups(in: fixture.scope).first { $0.id == mixed.id })
+        #expect(active.verifiedActive == true && active.selectedMember == preferred.id)
+        #expect(active.members.allSatisfy { member in
+            fixture.windows[member.windowHint].map {
+                member.layout == StageGroupWindow.relativeFrame($0.frame, in: fixture.displayArea)
+            } == true
+        })
+        let before = try readJournal(profile)
+        #expect(before.pending == nil && before.owner == controller.session?.owner)
+        #expect(before.activeScopes?.contains(fixture.scope) == true && before.owned.count == 1)
+        let journal = profile.appendingPathComponent("stage-visibility-v1.json")
+        let journalBytes = try Data(contentsOf: journal)
+        let windows = fixture.windows, ordinaryCount = fixture.ordinaryCommands.count, visibilityCount = fixture.effects.count
+        fixture.stacking = (displaced ? [keys[1], keys[0]] : expected) + others
+        #expect(fixture.focus == preferred.windowHint && expected.allSatisfy { fixture.windows[$0]?.visibility == .visible })
+
+        try await controller.activate(mixed.id, member: preferred.id, in: fixture.scope, consent: true, current: { true })
+
+        let commands = Array(fixture.ordinaryCommands.dropFirst(ordinaryCount))
+        #expect(commands.map(\.action) == (displaced ? [.focus, .focus] : []))
+        #expect(commands.map { $0.before.window } == (displaced ? [keys[1], keys[0]] : []))
+        #expect(fixture.effects.count == visibilityCount && fixture.windows == windows)
+        #expect(fixture.stacking == expected + others && fixture.focus == preferred.windowHint)
+        #expect(store.activeGroup(in: fixture.scope) == mixed.id)
+        let after = try readJournal(profile)
+        #expect(after.pending == nil && after.owned == before.owned && !controller.coordinator.requiresRecovery)
+        if !displaced { #expect(try Data(contentsOf: journal) == journalBytes) }
+        try await controller.release()
+        #expect(fixture.windows == originals && !controller.coordinator.hasWindowAuthority)
     }
 
     @Test func returningMixedGroupRepairsCompositorStackingBeforeConfirmingSelectedFocus() async throws {

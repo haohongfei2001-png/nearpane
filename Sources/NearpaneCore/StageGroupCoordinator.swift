@@ -795,7 +795,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         // Reselecting an intact, focused workset only observes. Its previously committed leases remain authoritative.
         if ownsScope, alreadyVisible, first.focus == preferred.windowHint, first.foreignFocusScope == nil,
-           target.selectedMember == preferred.id, activeMembers.allSatisfy({ targetLayouts[$0.id] == $0.layout }) {
+           target.selectedMember == preferred.id, activeMembers.allSatisfy({ targetLayouts[$0.id] == $0.layout }),
+           expectedStack.map({ first.frontToBack.filter(targets.contains) == $0 }) != false {
             try await verifySelection()
             try verifyJournal()
             try store.verifyPersistedDirectory()

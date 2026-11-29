@@ -9,6 +9,37 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
+## Current continuation: exact Stage raise and visible-group stacking repair
+
+The original [814dfc native run](cloud-814dfc-scheduling/README.md) obtained ten
+double physical confirmations but failed the normal merged-group transaction:
+focus53 was correct while expected stack [53,56] was actually [56,53]. The
+original failures, cleanup receipts and measured 1524.088 ms arithmetic-median /
+2040.696 ms maximum are retained. The receipt's lower-middle p50 label is
+1490.056 ms; these are different percentile conventions, not different runs.
+
+Stage focus now explicitly requests an actual AXRaise even when keyboard focus
+is already correct, including after application activation. The default ordinary
+focus contract is unchanged. Its real AX return is traced without extra reads;
+all original binding, scope, input, deadline, owner and primitive fences remain.
+Core also checks group stacking before its observation-only reselect shortcut,
+so a visible, focused but displaced group enters the existing repair transaction.
+The strict physical stack verification is unchanged.
+
+[Target Mac evidence](stack-raise-target/README.md): the new two-case Core
+regression fails on the original production coordinator and passes on the patch;
+the same CI filter reports **394 cases: 393 pass, one skip, zero failures/errors**.
+All four source/test hashes match the tested files. This source result does not
+prove real AXRaise repaired the original native failure. The next exact-commit
+native run must verify that, then exercise in-flight yellow minimize and final
+return. No performance improvement, main integration or release qualification is
+granted by this patch alone.
+
+The continuation checked main `44c9abd6ee30700f83472c1316b7a448bcdd1067` and its
+latest constitution/AGENTS: current use-state layout priority and one-card-per-
+workgroup remain authoritative. This focused engine work does not overwrite
+the unified Host, current sidebar, or PR #27's independent release candidate.
+
 ## 8ce0cf2: source passes; formal R4 still stops before its first window write
 
 [Original run 46261008234](cloud-8ce0cf2-scheduling/README.md) preserves both
