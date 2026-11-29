@@ -62,7 +62,7 @@ import NearpaneUI
                 "platform": ProcessInfo.processInfo.operatingSystemVersionString,
                 "applicationEventLoopRunning": NSApp.isRunning,
                 "evidenceScope": "Real packaged AppKit/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
-                "inputScope": "In-process native AX button presses, observed AppKit context-menu actions and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+                "inputScope": "In-process native AX button presses, observed AppKit context-menu actions, actual NSTextView input after AppKit mouse dispatch and hit-tested AppKit wheel responder dispatch; no model fallback can pass input checks",
                 "spacesScope": "Production Spaces surface only; no real foreign-window dispatch is claimed",
                 "fullscreenScope": "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
                 "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
@@ -125,10 +125,109 @@ import NearpaneUI
                         : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
                       kind: "native-accessibility-and-view-tree")
         }
-        func toggleTasks(_ expanded: Bool, in target: NSWindow, name: String) async throws {
+        func revealTemporaryTaskControls(in target: NSWindow, name: String) async throws {
+            var lastFrame = target.frame, settled = 0
+            for _ in 0..<20 {
+                try await Task.sleep(for: .milliseconds(80))
+                target.contentView?.layoutSubtreeIfNeeded()
+                let frame = target.frame
+                settled = frame == lastFrame ? settled + 1 : 0
+                lastFrame = frame
+                if settled >= 2 { break }
+            }
+            guard settled >= 2 else { throw Failure("The temporary workspace did not settle before wheel input.") }
+            let note = notesEditor(in: target)
+            var ancestor = note?.superview
+            var outer: NSScrollView?
+            while let view = ancestor {
+                if let scroll = view as? NSScrollView { outer = scroll }
+                ancestor = view.superview
+            }
+            guard let outer, outer.window === target, let content = target.contentView,
+                  let mainScreen = NSScreen.screens.first else {
+                throw Failure("The temporary board has no retained native outer scroll view.")
+            }
+            let clip = outer.contentView
+            let visible = clip.visibleRect.intersection(clip.bounds)
+            var candidateY: [CGFloat] = []
+            if let noteViewport = note?.enclosingScrollView {
+                let noteVisible = clip.convert(noteViewport.bounds, from: noteViewport).intersection(visible)
+                if !noteVisible.isEmpty { candidateY.append(noteVisible.midY) }
+            }
+            candidateY += [visible.minY + 8, visible.maxY - 8, visible.midY]
+            var point = NSPoint.zero
+            var hit: NSView? = nil
+            var hitRoutesToOuter = false
+            var hitObservations: [[String: Any]] = []
+            for y in candidateY {
+                point = clip.convert(NSPoint(x: visible.minX + 8, y: y), to: nil)
+                hit = content.hitTest(content.convert(point, from: nil))
+                var ancestor = hit
+                while let view = ancestor, !(view is NSScrollView) { ancestor = view.superview }
+                hitRoutesToOuter = ancestor === outer
+                hitObservations.append(["windowPoint": NSStringFromPoint(point),
+                    "hitView": hit.map { String(reflecting: Swift.type(of: $0)) } ?? "missing",
+                    "nearestScrollIsOuter": hitRoutesToOuter])
+                if hitRoutesToOuter { break }
+            }
+            let screenPoint = target.convertPoint(toScreen: point)
+            let moved = await UnifiedWorkbenchAcceptance.movePointer(to: screenPoint)
+            let beforeFrame = target.frame, beforeOrigin = clip.bounds.origin, beforeRecords = state()
+            var dispatched: [[String: Any]] = []
+            var controlsVisible = false
+            if moved && hitRoutesToOuter, let hit {
+                for _ in 0..<3 {
+                    guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                        wheelCount: 1, wheel1: -120, wheel2: 0, wheel3: 0) else {
+                        throw Failure("Could not construct the native wheel input.")
+                    }
+                    event.location = CGPoint(x: screenPoint.x, y: mainScreen.frame.maxY - screenPoint.y)
+                    guard let wheel = NSEvent(cgEvent: event), wheel.type == .scrollWheel,
+                          wheel.scrollingDeltaY.isFinite, wheel.scrollingDeltaY < 0 else {
+                        throw Failure("Could not construct the public AppKit wheel event.")
+                    }
+                    dispatched.append(["deltaY": wheel.scrollingDeltaY,
+                        "preciseDeltas": wheel.hasPreciseScrollingDeltas,
+                        "responder": String(reflecting: Swift.type(of: hit)),
+                        "targetWindowNumber": hit.window?.windowNumber ?? -1])
+                    // Use the real hit view's public AppKit responder path. This
+                    // is an in-process input test, not system HID injection.
+                    hit.scrollWheel(with: wheel)
+                    try await Task.sleep(for: .milliseconds(250))
+                    target.contentView?.layoutSubtreeIfNeeded()
+                    controlsVisible = ["quick-notes-toggle-tasks", "quick-notes-add-task"].allSatisfy {
+                        guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: target) else { return false }
+                        return target.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                    }
+                    if controlsVisible { break }
+                }
+            }
+            let changed = abs(clip.bounds.origin.y - beforeOrigin.y) > 1
+            let passed = hitRoutesToOuter && !dispatched.isEmpty && changed && controlsVisible &&
+                target.frame == beforeFrame && state() == beforeRecords
+            let diagnostic: [String: Any] = ["passed": passed, "windowNumber": target.windowNumber,
+                "hitView": hit.map { String(reflecting: Swift.type(of: $0)) } ?? "missing",
+                "nearestScrollIsOuter": hitRoutesToOuter, "hitObservations": hitObservations,
+                "nativeWheelDispatches": dispatched, "systemHIDInjection": false,
+                "windowPoint": NSStringFromPoint(point), "beforeOrigin": NSStringFromPoint(beforeOrigin),
+                "afterOrigin": NSStringFromPoint(clip.bounds.origin), "beforeWindowFrame": NSStringFromRect(beforeFrame),
+                "afterWindowFrame": NSStringFromRect(target.frame), "controlsVisible": controlsVisible,
+                "recordsUnchanged": state() == beforeRecords, "frameOrScrollOverride": false,
+                "evidenceKind": "In-process public AppKit wheel responder dispatch at the hit-tested outer gutter; native clip-origin readback"]
+            try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+            try check(name, passed,
+                      "Hit-tested AppKit wheel responder input reveals both task controls through the existing workspace scroller without resizing the window or changing records.",
+                      kind: "in-process-appkit-scroll-input-and-layout")
+        }
+        func toggleTasks(_ expanded: Bool, in target: NSWindow, name: String,
+                         revealTemporaryOverflow: Bool = false) async throws {
             let before = state()
             let visibleWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
             try await press("quick-notes-toggle-tasks", in: target, name: name + "-native-press")
+            if revealTemporaryOverflow {
+                try await revealTemporaryTaskControls(in: target, name: name + "-native-scroll")
+            }
             try await verifyTaskDisclosure(expanded, in: target, name: name + "-inline-state")
             try check(name + "-same-window-and-records", state() == before &&
                       Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)).isSubset(of: visibleWindows) &&
@@ -593,7 +692,8 @@ import NearpaneUI
             }
             try await verifyTaskDisclosure(false, in: temporary, name: "temporary-tools-task-region-closed")
             try await capture(temporary, "08-temporary-tools-workspace")
-            try await toggleTasks(true, in: temporary, name: "temporary-tools-inline-task-disclosure")
+            try await toggleTasks(true, in: temporary, name: "temporary-tools-inline-task-disclosure",
+                                  revealTemporaryOverflow: true)
             try await capture(temporary, "08a-temporary-tools-tasks-open")
             try check("temporary-tools-share-records", state().activeRecordID == fullActiveRecordID &&
                       record(fullActiveRecordID)?.body == fullBody && record(current) == priorLibraryRecord,
