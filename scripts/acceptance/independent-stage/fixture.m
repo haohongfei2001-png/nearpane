@@ -3,6 +3,7 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 #import <libproc.h>
+#import <stdio.h>
 #import <unistd.h>
 
 static NSString *directory, *nonce;
@@ -13,6 +14,8 @@ static NSInteger lastCreatedSequence, lastCreatedIndex = -1;
 static NSInteger pendingFocus = -1, lastFocusSequence;
 static double focusDeadline;
 static BOOL lastActivationRequested;
+static NSArray *lastAuxiliaryWindowFacts;
+static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
 static void completeRequestedFocus(void) {
     if(pendingFocus<0)return;
     if(NSProcessInfo.processInfo.systemUptime>focusDeadline){pendingFocus=-1;return;}
@@ -25,6 +28,37 @@ static uint64_t birth(void) {
     struct proc_bsdinfo p={0};
     return proc_pidinfo(getpid(),PROC_PIDTBSDINFO,0,&p,sizeof(p))==sizeof(p)
         ? p.pbi_start_tvsec*1000000+p.pbi_start_tvusec : 0;
+}
+// Observe this fixture's own AppKit surfaces, including framework-created
+// auxiliary windows. These facts never classify a Host candidate or grant a
+// write. In particular, an absent row is not evidence that a CG surface exited.
+static void traceAuxiliaryWindows(uint64_t launch) {
+    NSArray<NSWindow *> *all=NSApp.windows;
+    NSMutableArray *rows=[NSMutableArray array];
+    NSUInteger count=0;
+    for(NSWindow *w in all) {
+        if([documents containsObject:w])continue;
+        count++;
+        if(rows.count>=32)continue;
+        BOOL visible=w.isVisible;
+        NSRect frame=w.frame;
+        // Do not ask a never-presented auxiliary object to create a backing
+        // window merely to obtain a diagnostic number.
+        id number=NSNull.null;
+        if(visible)number=@(w.windowNumber);
+        [rows addObject:@{@"class":NSStringFromClass(w.class),@"number":number,
+            @"visible":@(visible),@"key":@(w.isKeyWindow),@"miniaturized":@(w.isMiniaturized),
+            @"level":@(w.level),@"styleMask":@(w.styleMask),
+            @"frame":@[@(frame.origin.x),@(frame.origin.y),@(frame.size.width),@(frame.size.height)]}];
+    }
+    if(count==lastAuxiliaryWindowCount && [rows isEqual:lastAuxiliaryWindowFacts])return;
+    lastAuxiliaryWindowCount=count;lastAuxiliaryWindowFacts=[rows copy];
+    NSDictionary *event=@{@"event":@"fixtureAuxiliaryWindowInventory",@"pid":@(getpid()),
+        @"birth":@(launch),@"uptime":@(NSProcessInfo.processInfo.systemUptime),
+        @"commandSequence":@(commandSequence),@"coordinateSystem":@"AppKit-screen",
+        @"count":@(count),@"truncated":@(count>rows.count),@"windows":rows};
+    NSData *data=[NSJSONSerialization dataWithJSONObject:event options:NSJSONWritingSortedKeys error:NULL];
+    if(data){fwrite(data.bytes,1,data.length,stderr);fputc('\n',stderr);fflush(stderr);}
 }
 static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
@@ -42,6 +76,7 @@ static void writeState(void) {
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)};
     NSData *data=[NSJSONSerialization dataWithJSONObject:state options:NSJSONWritingSortedKeys error:NULL];
     [data writeToFile:[directory stringByAppendingPathComponent:@"state.json"] options:NSDataWritingAtomic error:NULL];
+    traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
 }
 static NSWindow *appendDocument(NSRect rect, NSColor *color) {
     NSUInteger index=documents.count;

@@ -37,6 +37,7 @@ import NearpaneOrdinaryWindowRuntime
     private var returnedAppearances = [DesktopWindowKey: UUID]()
     private var pendingDeparture: (target: UUID, after: UInt64)?
     private var metadataScopes = [StageMetadataReadScope: StageEngineOwner]()
+    private let sessionReader = StageHostSessionReader()
     private(set) var departures = [UUID:StageGroupDeparture]()
 
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
@@ -197,15 +198,23 @@ import NearpaneOrdinaryWindowRuntime
         checkedPermit(owner, restoring: restoring).allowed
     }
 
-    private func checkedPermit(_ owner: StageEngineOwner, restoring: Bool,
-                               phaseObserved: ((_ reason: String, _ durationMS: Double) -> Void)? = nil) -> (allowed: Bool, rejection: [String: Any]?) {
+    @MainActor private final class PermitAttempt {
         var rejection: [String: Any]?
+        let phaseObserved: ((_ reason: String, _ durationMS: Double) -> Void)?
+        let availabilityRejection: () -> [String: Any]?
+
+        init(phaseObserved: ((_ reason: String, _ durationMS: Double) -> Void)?,
+             availabilityRejection: @escaping () -> [String: Any]?) {
+            self.phaseObserved = phaseObserved
+            self.availabilityRejection = availabilityRejection
+        }
+
         func checked(_ condition: @autoclosure () -> Bool, _ reason: String) -> Bool {
             let began = phaseObserved.map { _ in ProcessInfo.processInfo.systemUptime }
             let value = condition()
             if !value {
                 rejection = ["reason": reason]
-                if reason == "availability", let facts = availabilityRejection(restoring) {
+                if (reason == "availability" || reason == "availability-after-session"), let facts = availabilityRejection() {
                     rejection?["availability"] = facts
                 }
             }
@@ -214,20 +223,46 @@ import NearpaneOrdinaryWindowRuntime
             }
             return value
         }
+
+        func session(_ value: Bool, durationMS: Double?) -> Bool {
+            if !value { rejection = ["reason": "session"] }
+            if let durationMS { phaseObserved?("session", durationMS) }
+            return value
+        }
+    }
+
+    private func permitAvailability(restoring: Bool, attempt: PermitAttempt, afterSession: Bool = false) -> Bool {
+        let availability = afterSession ? "availability-after-session" : "availability"
+        if restoring {
+            return attempt.checked(restoreAvailable(), availability) &&
+                attempt.checked(releaseInput.map({ $0 == NativeSelectionPermit.inputCounters() }) != false,
+                                afterSession ? "release-input-after-session" : "release-input")
+        }
+        return attempt.checked(available(), availability)
+    }
+
+    private func permitPrefix(_ owner: StageEngineOwner, restoring: Bool, attempt: PermitAttempt) -> Bool {
+        guard attempt.checked(owner.generation == generation, "generation"),
+              attempt.checked(self.owner.map { $0 == owner.backend } != false, "backend-owner") else { return false }
+        return permitAvailability(restoring: restoring, attempt: attempt)
+    }
+
+    private func permitSuffix(_ owner: StageEngineOwner, restoring: Bool, attempt: PermitAttempt) -> Bool {
+        attempt.checked(!StageManagerPreference.ownsWindowDispatch, "native-stage-manager") &&
+            attempt.checked(AXIsProcessTrusted(), "accessibility") &&
+            attempt.checked(restoring || owner.backend == .spaces || WindowVisibilityProvider.corner.requiredPermissions.isSubset(of: StageWindowEngineAttestation.currentPermissions()), "corner-permissions")
+    }
+
+    private func checkedPermit(_ owner: StageEngineOwner, restoring: Bool,
+                               phaseObserved: ((_ reason: String, _ durationMS: Double) -> Void)? = nil) -> (allowed: Bool, rejection: [String: Any]?) {
+        let attempt = PermitAttempt(phaseObserved: phaseObserved, availabilityRejection: { self.availabilityRejection(restoring) })
         // Preserve the original short-circuit order. The rejection describes
         // this invocation; none of these live checks are repeated for logging.
         // The availability phase includes its existing rejection-facts call.
-        guard checked(owner.generation == generation, "generation"),
-              checked(self.owner.map { $0 == owner.backend } != false, "backend-owner") else { return (false, rejection) }
-        if restoring {
-            guard checked(restoreAvailable(), "availability"),
-                  checked(releaseInput.map({ $0 == NativeSelectionPermit.inputCounters() }) != false, "release-input") else { return (false, rejection) }
-        } else if !checked(available(), "availability") { return (false, rejection) }
-        let allowed = checked(WindowContentPreview.sessionAvailable(), "session") &&
-            checked(!StageManagerPreference.ownsWindowDispatch, "native-stage-manager") &&
-            checked(AXIsProcessTrusted(), "accessibility") &&
-            checked(restoring || owner.backend == .spaces || WindowVisibilityProvider.corner.requiredPermissions.isSubset(of: StageWindowEngineAttestation.currentPermissions()), "corner-permissions")
-        return (allowed, rejection)
+        guard permitPrefix(owner, restoring: restoring, attempt: attempt) else { return (false, attempt.rejection) }
+        let allowed = attempt.checked(WindowContentPreview.sessionAvailable(), "session") &&
+            permitSuffix(owner, restoring: restoring, attempt: attempt)
+        return (allowed, attempt.rejection)
     }
 
     static func homeCatalog(_ snapshot: DesktopSnapshot?, display: String, space: UUID, session: UUID,
@@ -1042,6 +1077,13 @@ import NearpaneOrdinaryWindowRuntime
         var physicalBeforeClosing: [String: Any]?
         var unchangedPermitCount = 0, unchangedPermitTotalMS: Double = 0, unchangedPermitMaxMS: Double = 0
         var unchangedPermitPhases = [String: (count: Int, totalMS: Double, maxMS: Double)]()
+        func observePermitPhase(restoring: Bool, reason: String, durationMS: Double) {
+            let key = (restoring ? "restoring/" : "ordinary/") + reason
+            var timing = unchangedPermitPhases[key] ?? (count: 0, totalMS: 0, maxMS: 0)
+            timing.count += 1; timing.totalMS += durationMS
+            timing.maxMS = max(timing.maxMS, durationMS)
+            unchangedPermitPhases[key] = timing
+        }
         func unchangedPermit(restoring: Bool) -> (allowed: Bool, rejection: [String: Any]?) {
             guard tracing else { return checkedPermit(owner, restoring: restoring) }
             let began = ProcessInfo.processInfo.systemUptime
@@ -1051,11 +1093,7 @@ import NearpaneOrdinaryWindowRuntime
                 unchangedPermitMaxMS = max(unchangedPermitMaxMS, elapsed)
             }
             return checkedPermit(owner, restoring: restoring, phaseObserved: { reason, durationMS in
-                let key = (restoring ? "restoring/" : "ordinary/") + reason
-                var timing = unchangedPermitPhases[key] ?? (count: 0, totalMS: 0, maxMS: 0)
-                timing.count += 1; timing.totalMS += durationMS
-                timing.maxMS = max(timing.maxMS, durationMS)
-                unchangedPermitPhases[key] = timing
+                observePermitPhase(restoring: restoring, reason: reason, durationMS: durationMS)
             })
         }
         // This subset overlaps the existing phase timings; do not add it to them.
@@ -1064,7 +1102,8 @@ import NearpaneOrdinaryWindowRuntime
              "maxMS": unchangedPermitMaxMS, "nestedInPhaseDurations": true,
              "phases": unchangedPermitPhases.mapValues { timing -> [String: Any] in
                  ["count": timing.count, "totalMS": timing.totalMS, "maxMS": timing.maxMS]
-             }, "phaseDurationsNestedInPermit": true, "availabilityPhaseIncludesRejectionFacts": true]
+             }, "phaseDurationsNestedInPermit": true, "availabilityPhaseIncludesRejectionFacts": true,
+             "physicalSessionPhaseIncludesQueueAndActorResume": true, "asynchronousPermitDurationsMayOverlap": true]
         }
         defer {
             // This predicate belongs to one initial selection, not the lifetime
@@ -1191,17 +1230,22 @@ import NearpaneOrdinaryWindowRuntime
         let expectedClaims = claims, expectedLeases = Set(leases.keys)
         var expectedHome = home, expectedOwner = self.owner
         let expectedReleaseInput = releaseInput
-        func unchanged() -> Bool {
-            guardRejection = nil
+        func unchangedContextRejection() -> [String: Any]? {
+            var rejection: [String: Any]?
             func checked(_ value: Bool, _ reason: String) -> Bool {
-                if !value { guardRejection = ["reason": reason] }
+                if !value { rejection = ["reason": reason] }
                 return value
             }
             guard checked(!Task.isCancelled, "cancelled"), checked(metadata.map(feed.hasMetadataReadScope) != false, "metadata-scope"),
                   checked(bindings == expectedBindings, "bindings"),
                   checked(claims == expectedClaims, "claims"), checked(Set(leases.keys) == expectedLeases, "leases"),
                   checked(home == expectedHome, "home"), checked(self.owner == expectedOwner, "owner"),
-                  checked(releaseInput == expectedReleaseInput, "release-input") else { return false }
+                  checked(releaseInput == expectedReleaseInput, "release-input") else { return rejection }
+            return nil
+        }
+        func unchanged() -> Bool {
+            guardRejection = unchangedContextRejection()
+            guard guardRejection == nil else { return false }
             let ordinary = unchangedPermit(restoring: false)
             if ordinary.allowed { return true }
             let restoring = unchangedPermit(restoring: true)
@@ -1210,6 +1254,38 @@ import NearpaneOrdinaryWindowRuntime
             if let facts = ordinary.rejection { guardRejection?["ordinary"] = facts }
             if let facts = restoring.rejection { guardRejection?["restoring"] = facts }
             return false
+        }
+        func unchangedForPhysicalRead() async -> (allowed: Bool, rejection: [String: Any]?) {
+            await sessionReader.permits(context: {
+                if let rejection = unchangedContextRejection() { return rejection }
+                guard owner.generation == self.generation,
+                      self.owner.map({ $0 == owner.backend }) != false else { return ["reason": "permission-owner"] }
+                guard metadata.map({ self.metadataScopes[$0] == owner }) != false else { return ["reason": "metadata-owner"] }
+                // New selection intent alone is not owner revocation. The old
+                // job still needs fresh reads to seal a primitive or retire a
+                // superseded prefix through the coordinator's original path.
+                return nil
+            }, attempt: { restoring in
+                let began = tracing ? ProcessInfo.processInfo.systemUptime : nil
+                let check = PermitAttempt(phaseObserved: tracing ? { reason, durationMS in
+                    observePermitPhase(restoring: restoring, reason: reason, durationMS: durationMS)
+                } : nil, availabilityRejection: { self.availabilityRejection(restoring) })
+                return .init(tracing: tracing,
+                    begin: { self.permitPrefix(owner, restoring: restoring, attempt: check) },
+                    session: { check.session($0, durationMS: $1) },
+                    revalidateAvailability: {
+                        // This is an additional live availability check after
+                        // suspension, including its AX trust/freshness checks.
+                        self.permitAvailability(restoring: restoring, attempt: check, afterSession: true)
+                    },
+                    finish: { self.permitSuffix(owner, restoring: restoring, attempt: check) },
+                    rejection: { check.rejection }, ended: {
+                        guard let began else { return }
+                        let elapsed = (ProcessInfo.processInfo.systemUptime - began) * 1000
+                        unchangedPermitCount += 1; unchangedPermitTotalMS += elapsed
+                        unchangedPermitMaxMS = max(unchangedPermitMaxMS, elapsed)
+                    })
+            })
         }
         if initialAttempt, candidate == nil, measured == nil, first.native?.catalogComplete == false {
             first = try await Self.initialOpeningDirectory(first, display: display, scope: scope, session: session,
@@ -1313,29 +1389,34 @@ import NearpaneOrdinaryWindowRuntime
         do {
             observations = try await StagePhysicalReadBatch.read(Array(readingBindings.keys)) { key in
                 var phase = "before"
+                var rejection: [String: Any]?
                 do {
-                    guard let binding = readingBindings[key], unchanged() else { throw StageSwitchError.interrupted }
+                    guard let binding = readingBindings[key] else { throw StageSwitchError.interrupted }
+                    let before = await unchangedForPhysicalRead()
+                    guard before.allowed else { rejection = before.rejection; throw StageSwitchError.interrupted }
                     phase = "await"
                     // Every original receiver performs the same fresh owner, AX,
                     // CG, global-focus and bidirectional membership checks. Only
                     // independent receivers' read-only waits can overlap.
                     let observed = try await binding.monitor.observationAsync(home: desktop)
                     phase = "after"
+                    let after = await unchangedForPhysicalRead()
+                    guard after.allowed else { rejection = after.rejection; throw StageSwitchError.interrupted }
                     let sameBinding = self.bindings[key] == binding ||
                         (self.bindings[key] == nil && candidate?.0 == key && candidate?.1 == binding)
-                    guard unchanged() else { throw StageSwitchError.interrupted }
                     guard sameBinding else {
-                        guardRejection = ["reason": "same-binding"]; throw StageSwitchError.interrupted
+                        rejection = ["reason": "same-binding"]; throw StageSwitchError.interrupted
                     }
                     return observed
                 } catch {
                     // Other children must drain, but cannot overwrite the first
                     // rejection's attribution while doing their cancellation checks.
-                    if physicalFailure == nil { physicalFailure = (key, phase, guardRejection) }
+                    if physicalFailure == nil { physicalFailure = (key, phase, rejection) }
                     throw error
                 }
             }
-            guard unchanged() else { throw StageSwitchError.interrupted }
+            let collected = await unchangedForPhysicalRead()
+            guard collected.allowed else { guardRejection = collected.rejection; throw StageSwitchError.interrupted }
         } catch {
             if let physicalFailure {
                 reading = physicalFailure.window; observationPhase = physicalFailure.phase

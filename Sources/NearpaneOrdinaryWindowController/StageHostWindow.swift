@@ -113,6 +113,7 @@ import NearpaneCore
         let began = tracing ? ProcessInfo.processInfo.systemUptime : 0
         var phase = "access", completed = false, finalNumberRead = false
         var standard: Bool?, finalNumber: UInt32?, candidateCount: Int?
+        var windowListFacts: [String: Any]?
         defer {
             if tracing && !completed {
                 let ended = ProcessInfo.processInfo.systemUptime
@@ -121,6 +122,7 @@ import NearpaneCore
                     "beganUptime": began, "uptime": ended, "durationMS": (ended - began) * 1000]
                 if let standard { facts["standard"] = standard }
                 if let candidateCount { facts["candidateCount"] = candidateCount }
+                if let windowListFacts { facts["windowList"] = windowListFacts }
                 if finalNumberRead {
                     facts["finalNumber"] = finalNumber.map { $0 as Any } ?? NSNull()
                     facts["finalNumberStatus"] = finalNumber == nil ? "unavailable" : "mismatch"
@@ -130,9 +132,10 @@ import NearpaneCore
                 }
             }
         }
-        let originalDiagnostic: ((String, Int?) -> Void)? = tracing ? { stage, count in
+        let originalDiagnostic: ((String, Int?, [String: Any]?) -> Void)? = tracing ? { stage, count, list in
             phase = stage
             if let count { candidateCount = count }
+            if let list { windowListFacts = list }
         } : nil
         try check()
         let (owner, bundle, element) = try Self.original(window, diagnostic: originalDiagnostic)
@@ -180,23 +183,45 @@ import NearpaneCore
     }
 
     nonisolated fileprivate static func original(_ window: NativeSpaceWindow,
-        diagnostic: ((String, Int?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
-        diagnostic?("application", nil)
+        diagnostic: ((String, Int?, [String: Any]?) -> Void)? = nil) throws -> (OrdinaryOwnerIdentity, String, AXUIElement) {
+        diagnostic?("application", nil, nil)
         guard let app = NSRunningApplication(processIdentifier: window.pid) else {
             throw StageSwitchError.ownership
         }
-        diagnostic?("application-bundle", nil)
+        diagnostic?("application-bundle", nil, nil)
         guard let bundle = app.bundleIdentifier else {
             throw StageSwitchError.ownership
         }
         let owner = OrdinaryOwnerIdentity()
-        diagnostic?("owner-before-list", nil)
+        diagnostic?("owner-before-list", nil, nil)
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
-        diagnostic?("window-list", nil)
-        let found = try windows(window.pid).filter { number($0) == window.number }
-        diagnostic?("candidate-count", found.count)
+        diagnostic?("window-list", nil, nil)
+        let listed = try windows(window.pid)
+        let found: [AXUIElement]
+        if let diagnostic {
+            var knownCount = 0, knownPreview = [UInt32](), seen = Set<UInt32>(), duplicates = Set<UInt32>()
+            // Observe each result of the original filter's one number read. A
+            // missing number still fails to match; these facts do not classify it.
+            found = listed.filter { element in
+                guard let value = number(element) else { return false }
+                knownCount += 1
+                if knownPreview.count < 16 { knownPreview.append(value) }
+                if !seen.insert(value).inserted { duplicates.insert(value) }
+                return value == window.number
+            }
+            diagnostic("candidate-count", found.count, [
+                "count": listed.count, "knownNumberCount": knownCount,
+                "unknownNumberCount": listed.count - knownCount, "distinctNumberCount": seen.count,
+                "duplicateNumberOccurrences": knownCount - seen.count,
+                "duplicateNumbers": Array(duplicates.sorted().prefix(16)),
+                "duplicateNumbersTruncated": duplicates.count > 16,
+                "knownNumbers": knownPreview, "knownNumbersTruncated": knownCount > 16,
+                "targetCandidateCount": found.count])
+        } else {
+            found = listed.filter { number($0) == window.number }
+        }
         guard found.count == 1, let element = found.first else { throw StageSwitchError.incomplete }
-        diagnostic?("owner-after-list", nil)
+        diagnostic?("owner-after-list", nil, nil)
         try checkOwner(owner, pid: window.pid, launch: window.birth, bundle: bundle)
         return (owner, bundle, element)
     }

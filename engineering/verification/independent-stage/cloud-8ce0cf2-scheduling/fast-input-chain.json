@@ -1,0 +1,125 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "fast-product.stderr.log.gz",
+  "productReceipt": "fast-product-result.json.gz",
+  "inputChains": [
+    {
+      "input": {
+        "exactMember": false,
+        "group": "305F0D1C-5C3D-448F-B62A-3EDC5BB01802",
+        "inputUptime": 587.0205759583333,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 595.0205759583333,
+        "route": "externalAXPress",
+        "step": "singletonCycle/0",
+        "uptime": 587.0649713333333,
+        "window": 54
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 62,
+        "event": "independentStageProduct",
+        "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 587.028275625
+      },
+      "dequeue": {
+        "originalLine": 63,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "1BC3B84C-DC26-4112-B52E-5DDE63AEC4E9",
+        "event": "independentStageProduct",
+        "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 587.029011875,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 180,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "C8DB01B3-8507-472D-B7D3-E7D7D2F7BF64",
+        "phase": "navigation-user-activity-end",
+        "uptime": 592.231034625
+      },
+      "intervalEnd": 592.231034625,
+      "workerOperationCounts": {},
+      "workerRequestsDuringJob": [],
+      "completeWitnessFocuses": [],
+      "confirmations": [],
+      "milestones": [
+        {
+          "originalLine": 66,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 587.0415353333334,
+          "window": 54
+        },
+        {
+          "originalLine": 85,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 261.22258333327864,
+              "resultPresent": true,
+              "revision": 4,
+              "step": "first-directory"
+            },
+            {
+              "durationMS": 719.6584166666753,
+              "resultPresent": true,
+              "revision": 5,
+              "step": "cold-opening-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": true,
+          "durationMS": 997.6391249999779,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": false,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "revision": 5,
+          "step": "existing-group-binding",
+          "uptime": 588.0396453333334,
+          "window": 54
+        },
+        {
+          "originalLine": 178,
+          "completed": false,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "activate",
+          "phase": "group-choice-exit",
+          "uptime": 592.2297421666667
+        },
+        {
+          "originalLine": 179,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-failed",
+          "reason": "尚未核对完整的窗口组状态。",
+          "uptime": 592.2304202916667
+        }
+      ]
+    }
+  ],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 1,
+    "recordsExcludingExplicitNonordinary": 0,
+    "exclusionCountAcrossRosterCalls": 0,
+    "maxExcludedPerRoster": 0,
+    "roleReadsAcrossRosterCalls": 4,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetricDetails": "Full original metrics remain in the complete host stderr; aggregate counts refer to calls, not unique surfaces.",
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "8ce0cf24cffe4ad0d962b497f1aaf2849450eebb"
+}

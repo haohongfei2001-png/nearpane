@@ -9,6 +9,44 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
+## 8ce0cf2: source passes; formal R4 still stops before its first window write
+
+[Original run 46261008234](cloud-8ce0cf2-scheduling/README.md) preserves both
+formal failures and the independent diagnostics lane. Swift reports **386 cases,
+385 pass and one skip**, with no failures/errors; Rust188 and the complete
+candidate's source/build/signature checks pass. All three independent controllers
+pass. Formal FAST and FULL each issue **one input with zero double physical
+confirmations and zero settled checkpoints**. Qualification remains false.
+
+FAST obtains a complete cold replacement, then its first opening Witness cannot
+find an AX role receiver for an additional CG surface, PID13972/window85. FULL's
+cold catalogue grows 19→20, and its one replacement grows 20→21; it never starts
+a product worker or Witness. The original 66×20 geometry and missing AX role do
+not establish nonordinary status or departure. Both cleanup receipts pass, but
+neither lane reaches the preceding 78bf late minimize/owned-return failure.
+
+The current scheduling change moves only the physical batch's repeated session
+queries onto a dedicated queue. The observed 78bf Witness sequence34 spent
+635.480 ms in a single synchronous `ordinary/session` query on MainActor. Each
+new async attempt still performs its own real query, drains on cancellation,
+and rechecks read ownership/context and current availability after waiting.
+This additional availability check can repeat AX trust evaluation; it is needed
+to reject a newly bad, missing or expired management observation. Public
+synchronous permits and the original write/recovery protocol remain unchanged.
+The native wait still costs time; no end-to-end speedup is claimed before an
+exact-head product measurement.
+
+Two bounded diagnostics retain the original role-list number results and the
+fixture's own auxiliary AppKit window facts. They do not classify an absent AX
+receiver, extend a retry/deadline, or loosen a window-write guard. Fixture
+inventory logging adds observation overhead and cannot prove a CG departure.
+
+[Target Mac verification](session-read-target/README.md) passes the unchanged
+CI filter with the new suite included: **393 cases, 392 pass, one skip, zero
+failures/errors**. The fixture compiles with the original strict flags, without
+launching it. All five changed source/test hashes match before and after. These
+component results do not establish a formal R4 pass or measured speedup.
+
 ## 78bf65d: fifteen real selections, followed by a failed final return
 
 [The exact original run](cloud-78bf65d-scheduling/README.md) preserves all three
@@ -53,9 +91,9 @@ scheduling risk but does not reproduce or uniquely explain the cloud failure.
 The broader baseline's unrelated layout failure and the first compile failure
 are retained alongside the final pass.
 
-## Current diagnostics: identify the revocation and exact return refusal
+## Implemented diagnostics: identify the revocation and exact return refusal
 
-The next narrow change records existing Host/Session revocation sources,
+The 8ce0 change records existing Host/Session revocation sources,
 actual minimize registrations and notices, pending-event deferral, worker close
 and each original return confirmation. It uses already-read facts and preserves
 all queries, short-circuit guards, deadlines and return permissions. The common
@@ -65,9 +103,9 @@ location for stored scheduling facts.
 [Combined target verification](r4-revocation-target/README.md) passes the original
 CI scope: **386 cases, 385 pass, one skip, zero failures/errors**, with all eleven
 combined source/test hashes verified before and after. The original source FAIL
-and native cleanup failure are retained. The next exact-head native run must
-name the actual revocation and return condition before any recovery semantics
-can be changed.
+and native cleanup failure are retained. Its exact-head run stops earlier,
+as recorded above, and does not identify the old owned-return refusal. That
+condition remains unresolved; recovery semantics have not been relaxed.
 
 ## Implemented repair: protect the whole R4 job while publishing real foreground samples
 
