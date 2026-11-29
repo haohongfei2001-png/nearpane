@@ -61,13 +61,14 @@ PUBLISHED_RIFTLET = {
 # a historical pin or infer a new one from the current build number.
 PUBLISHED_RIFTLET_BY_TAG = {
     PUBLISHED_RIFTLET["moduleTag"]: PUBLISHED_RIFTLET,
-    # Original build-101 Developer ID candidate; frozen before resource publication.
+    # Published build-101 bytes from the sole final candidate (Release 462330008).
+    # The retired b0f2deb engineering package was not the published resource seal.
     "nearpane-modules-0.0.0-101": {
         "hostBuild": 101, "moduleTag": "nearpane-modules-0.0.0-101",
-        "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
-        "hostExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
-        "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
-        "byteCount": 284540,
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+        "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+        "byteCount": 284533,
     },
 }
 
