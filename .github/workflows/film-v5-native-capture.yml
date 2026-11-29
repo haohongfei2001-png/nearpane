@@ -1,0 +1,95 @@
+name: Nearpane film V5 native supplemental capture
+on:
+  push:
+    branches: [creative/nearpane-film-v5-capture-20261129]
+    paths:
+      - Marketing/FirstFilmV5/capture/**
+      - Marketing/FirstFilmV5/assets/**
+      - .github/workflows/film-v5-native-capture.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: film-v5-capture-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Identify toolchain
+        id: toolchain
+        run: |
+          python3 - <<'PY'
+          import hashlib,os,subprocess
+          value=subprocess.check_output(['xcrun','swift','--version'])+subprocess.check_output(['xcode-select','-p'])
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:f.write('fingerprint='+hashlib.sha256(value).hexdigest()[:16]+'\n')
+          PY
+      - name: Restore current native dependency cache
+        id: cache
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+          key: workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: |
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock') }}-
+      - name: Build isolated current Host and proven recorder
+        id: build
+        run: |
+          set -o pipefail
+          mkdir -p build/film-v5
+          python3 Marketing/FirstFilmV5/capture/prepare_host_camera.py . "$RUNNER_TEMP/film-v5-repo"
+          (cd "$RUNNER_TEMP/film-v5-repo" && bash scripts/build-app.sh debug) 2>&1 | tee build/film-v5/build.log
+          swiftc -parse-as-library -swift-version 5 -O Marketing/FirstFilmV5/capture/FilmAVCapture.swift -framework AppKit -framework ScreenCaptureKit -framework AVFoundation -framework CoreMedia -o "$RUNNER_TEMP/film-av-capture" 2>&1 | tee build/film-v5/recorder-build.log
+          swiftc -swift-version 5 -O Marketing/FirstFilmV5/capture/FilmNativeWindow.swift -framework AppKit -framework ApplicationServices -o "$RUNNER_TEMP/film-native-window" 2>&1 | tee build/film-v5/window-build.log
+          swiftc -swift-version 5 -O Marketing/FirstFilmV5/capture/FilmHostInput.swift -framework AppKit -framework ApplicationServices -o "$RUNNER_TEMP/film-host-input" 2>&1 | tee build/film-v5/input-build.log
+      - name: Preserve native compilation cache
+        if: ${{ steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        run: ditto "$RUNNER_TEMP/film-v5-repo/.build" .build
+      - name: Save current native build cache
+        if: ${{ steps.build.outcome == 'success' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Prepare licensed real song and true 4K desktop
+        run: |
+          command -v ffmpeg || brew install ffmpeg
+          python3 Marketing/FirstFilmV5/capture/build_good_to_go.py --output "$RUNNER_TEMP/good-to-go.m4a" --source-dir "$RUNNER_TEMP/song-originals" > build/film-v5/audio-source.json
+          python3 Marketing/FirstFilmV5/capture/set_motion_preference.py build/film-v5
+          python3 Marketing/FirstFilmV5/capture/prepare_hidpi.py build/film-v5
+          defaults write com.apple.dock autohide -bool true
+          killall Dock || true
+      - name: Capture actual player reading hover and screenshot draft
+        run: |
+          python3 Marketing/FirstFilmV5/capture/drive_v5_capture.py \
+            --repo "$RUNNER_TEMP/film-v5-repo" --app "$RUNNER_TEMP/film-v5-repo/build/debug/Nearpane.app" \
+            --audio "$RUNNER_TEMP/good-to-go.m4a" \
+            --pdf Marketing/FirstFilmV5/assets/weekend-plan-zh.pdf \
+            --page2 Marketing/FirstFilmV5/assets/weekend-plan-page2-zh.pdf \
+            --wallpaper Marketing/FirstFilmV5/assets/morning-water-photography.jpg \
+            --recorder "$RUNNER_TEMP/film-av-capture" --output build/film-v5 \
+            --native Marketing/FirstFilmV5/capture --a-source 138.20 --b-source 148.20 --a-seconds 40 --b-seconds 32
+      - name: Preserve original videos and honest scoped evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-V5-native-supplement
+          path: build/film-v5
+          retention-days: 30
+          if-no-files-found: warn
