@@ -568,7 +568,8 @@ import NearpaneOrdinaryWindowRuntime
         guard !scopes.isEmpty else { return }
         lastResumeAttempt = now
         let input = NativeSelectionPermit.inputCounters(), version = revision, epoch = navigation.ownershipEpoch
-        navigation.submit(stage: true, userActivity: false, needsInitialObservation: true) { [weak self, weak feed] token in
+        navigation.submit(stage: true, userActivity: false, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true) { [weak self, weak feed] token in
             guard let self, let feed else { return }
             self.resumeEnqueued = true
             defer { self.resumeEnqueued = false }

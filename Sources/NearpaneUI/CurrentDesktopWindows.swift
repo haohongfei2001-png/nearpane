@@ -673,6 +673,32 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         /// Travels with this exact task result even after its action has ended.
         let stagedFor: UUID?
     }
+    private struct ReadIdentity: Equatable, Sendable {
+        let epoch: UUID, revision: UInt64
+        /// Nil only for a failure before any producer was created or joined.
+        let producer: UUID?
+    }
+    @MainActor private final class ObserverReadReceipt {
+        var identity: ReadIdentity
+        init(epoch: UUID, revision: UInt64) { identity = .init(epoch: epoch, revision: revision, producer: nil) }
+    }
+    @ObservationIgnored private var latestReadIdentity: ReadIdentity?
+    @ObservationIgnored private var displayedReadIdentity: ReadIdentity?
+
+    /// Publishing a real sample is not successful selection or window authority.
+    /// In particular, a late good result cannot overwrite a newer nil failure at
+    /// the same request boundary when no producer could be started for that failure.
+    private func publishDisplaySnapshot(_ value: DesktopSnapshot?, from identity: ReadIdentity) -> Bool {
+        guard identity.epoch == epoch, identity.revision == revision,
+              identity.producer == nil || latestReadIdentity == identity else { return false }
+        if let displayed = displayedReadIdentity, displayed.epoch == identity.epoch {
+            guard displayed.revision <= identity.revision,
+                  displayed.revision != identity.revision || displayed.producer != nil || identity.producer == nil else { return false }
+        }
+        displayedReadIdentity = identity
+        snapshot = value
+        return true
+    }
     struct IdleObserverReadContext {
         let current: @MainActor () -> Bool
         let sameOwner: @MainActor () -> Bool
@@ -915,7 +941,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         changed()
     }
 
-    private func resolveIdleObserver(_ outcome: ReadOutcome?, attempt: IdleObserverReadAttempt?) async -> IdleObserverResolution {
+    private func resolveIdleObserver(_ outcome: ReadOutcome?, attempt: IdleObserverReadAttempt?,
+                                     publication: ObserverReadReceipt) async -> IdleObserverResolution {
         guard let attempt, let outcome, outcome.stagedFor == attempt.id,
               let first = attempt.first, outcome.producerID == first.id, outcome.snapshot.revision == first.revision
         else { return .publish(outcome) }
@@ -929,7 +956,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let boundaryDate = Date(), boundaryUptime = ProcessInfo.processInfo.systemUptime
         // Preserve the existing observer's admission across the extra read. A
         // foreground metadata reservation may be waiting for this exact turn.
-        let next = await readOutcome(observer: attempt.observer, idleAttempt: attempt)
+        let next = await readOutcome(observer: attempt.observer, idleAttempt: attempt, publication: publication)
         guard let second = attempt.second else {
             abandonIdleObserver(attempt, request: first); return .discard
         }
@@ -979,6 +1006,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         metadataChanged()
         initialStage = nil
         stageableRead = nil
+        latestReadIdentity = nil
+        displayedReadIdentity = nil
         pending?.task.cancel()
         pending = nil
         snapshot = nil
@@ -1083,10 +1112,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     metadataChanged()
                 }
                 let idleAttempt = idleObserverAttempt(observer)
-                var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt)
+                let publication = ObserverReadReceipt(epoch: expected, revision: revision)
+                var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
-                switch await resolveIdleObserver(outcome, attempt: idleAttempt) {
+                switch await resolveIdleObserver(outcome, attempt: idleAttempt, publication: publication) {
                 case .discard: continue
                 case .publish(let resolved): outcome = resolved
                 }
@@ -1097,7 +1127,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     continue
                 }
                 let next = outcome?.snapshot
-                snapshot = next
+                guard publishDisplaySnapshot(next, from: publication.identity) else {
+                    changed(); continue
+                }
                 if ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
                     let publishedAt = Date(), publicationUptime = ProcessInfo.processInfo.systemUptime
                     func finite(_ value: Double?) -> Any {
@@ -1106,6 +1138,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     }
                     IndependentStageTrace.record("desktop-observer-published", [
                         "observer": observer.uuidString, "epoch": expected.uuidString,
+                        "readRevision": publication.identity.revision,
                         "snapshotPresent": next != nil,
                         "snapshotSession": next.map { $0.sessionID.uuidString as Any } ?? NSNull(),
                         "snapshotRevision": next.map { $0.revision as Any } ?? NSNull(),
@@ -1237,6 +1270,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             step = "session-after-prior"
             guard sessionAvailable() else {
                 revokeManagementObservation()
+                if epoch == expected, revision == boundary {
+                    latestReadIdentity = .init(epoch: expected, revision: boundary, producer: nil)
+                    if navigation.activeR4DisplayStamp != nil, observerNavigationWait == nil { changed() }
+                }
                 departingPictures = nil
                 boundSidebarPair?.revoke(.feedInvalidated)
                 lifetimes.removeAll()
@@ -1272,9 +1309,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func readOutcome(staging: InitialDirectoryStaging? = nil, within metadata: StageMetadataReadScope? = nil,
-                             observer: UUID? = nil, idleAttempt: IdleObserverReadAttempt? = nil) async -> ReadOutcome? {
+                             observer: UUID? = nil, idleAttempt: IdleObserverReadAttempt? = nil,
+                             publication: ObserverReadReceipt? = nil) async -> ReadOutcome? {
         let readCallStarted = ProcessInfo.processInfo.systemUptime
-        let enteringEpoch = epoch
+        let enteringEpoch = epoch, enteringRevision = revision
+        publication?.identity = .init(epoch: enteringEpoch, revision: enteringRevision, producer: nil)
         // Never put a gated request in pending: its own foreground owner must
         // not later join a producer that is waiting for that owner to release.
         while metadata == nil && metadataReservation != nil && (observer == nil || observer != admittedObserver) {
@@ -1289,6 +1328,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let availabilityChecked = ProcessInfo.processInfo.systemUptime
         guard available else {
             revokeManagementObservation()
+            if epoch == enteringEpoch, revision == enteringRevision {
+                // This existing failure has no native producer or new revision.
+                // Fence a same-revision old publisher without publishing UI here.
+                latestReadIdentity = .init(epoch: enteringEpoch, revision: enteringRevision, producer: nil)
+                if observer == nil, navigation.activeR4DisplayStamp != nil, observerNavigationWait == nil { changed() }
+            }
             departingPictures = nil
             boundSidebarPair?.revoke(.feedInvalidated)
             lifetimes.removeAll()
@@ -1303,6 +1348,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             initialStage = stage
         }
         if let pending {
+            publication?.identity = .init(epoch: expected, revision: pending.revision, producer: pending.id)
             bindInitialStage(to: pending.id, revision: pending.revision)
             didJoinPendingRead?(pending.revision)
             let result = await pending.task.value
@@ -1310,6 +1356,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         revision &+= 1
         let token = UUID()
+        let identity = ReadIdentity(epoch: expected, revision: revision, producer: token)
+        latestReadIdentity = identity
+        publication?.identity = identity
+        // Capture on the actual creator turn. A joining R4 caller cannot turn an
+        // older producer into a foreground display publication after the fact.
+        let displayStamp = observer == nil ? navigation.activeR4DisplayStamp : nil
         // Only this creator branch can bind an attempt. Shared waiters cannot
         // retroactively stage another producer or reuse its completed result.
         if let idleAttempt, observer == admittedObserver, observer == idleAttempt.observer,
@@ -1350,8 +1402,24 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                         self.managementSnapshot = nil
                     } else if !managementStaged {
                         self.managementSnapshot = managementResult
+                        if let displayStamp, self.navigation.isActiveR4DisplayStamp(displayStamp),
+                           self.publishDisplaySnapshot(managementResult, from: identity) {
+                            if managementResult?.native?.windowLimitReached == false { self.departingPictures = nil }
+                            IndependentStageTrace.record("desktop-foreground-published", [
+                                "job": displayStamp.job.uuidString, "navigationEpoch": displayStamp.epoch.uuidString,
+                                "readRevision": identity.revision, "producer": token.uuidString,
+                                "snapshotPresent": managementResult != nil,
+                                "catalogComplete": managementResult?.native?.catalogComplete.map { $0 as Any } ?? NSNull()])
+                        }
                     }
                 }
+                // Notification does not require the old job's display right. A
+                // revoked metadata owner may already have cleared management's
+                // pending ID; its still-current drained read must also wake the
+                // ordinary observer after the action. The admission gate remains.
+                if let self, displayStamp != nil, self.epoch == expected, self.revision == request.revision,
+                   self.pending?.id == token, self.latestReadIdentity == identity,
+                   self.observationRequested, self.events != nil, self.observerNavigationWait == nil { self.changed() }
                 if self?.stageableRead == token { self?.stageableRead = nil }
                 let totalMS = (ProcessInfo.processInfo.systemUptime - taskStarted) * 1000
                 var fields: [String: Any] = ["readSession": request.session.uuidString, "requestRevision": request.revision,

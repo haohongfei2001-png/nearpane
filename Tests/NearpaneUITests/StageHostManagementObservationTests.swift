@@ -286,6 +286,9 @@ import Testing
         #expect(await action.value == fresh && race.feed.managementSnapshot == fresh)
         hold.open()
         try await race.until { race.finishedPublishing.contains(old.revision) }
-        #expect(race.feed.snapshot == bad && race.feed.managementSnapshot == fresh)
+        // A later producer also fences the old UI/environment publisher. The
+        // direct read remains management-only outside an opted-in R4 job.
+        #expect(race.feed.snapshot == baseline && race.feed.managementSnapshot == fresh)
+        #expect(!race.published.contains(old.revision))
     }
 }

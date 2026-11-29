@@ -245,7 +245,7 @@ struct DesktopSurface: View {
             guard canNavigate else { return }
             let input = NativeSelectionPermit.inputCounters()
             let epoch = navigation.ownershipEpoch
-            navigation.submit(stage:true, needsInitialObservation: true) { token in
+            navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
                     canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
@@ -340,7 +340,7 @@ struct DesktopSurface: View {
             let input = NativeSelectionPermit.inputCounters(), epoch = navigation.ownershipEpoch
             IndependentStageTrace.record("owned-member-selection-queued", ["window": member.key.number,
                 "group": owned.group.uuidString, "member": owned.member.uuidString, "hostRevision": owned.revision])
-            navigation.submit(stage: true, needsInitialObservation: true) { token in
+            navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
                 try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
                     canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
@@ -364,7 +364,7 @@ struct DesktopSurface: View {
         }
         let input = NativeSelectionPermit.inputCounters()
         let epoch = navigation.ownershipEpoch
-        navigation.submit(stage:true, needsInitialObservation: true) { token in
+        navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
             var prepared = false
             let valid: @MainActor () -> Bool = {
                 canNavigate && navigation.isCurrent(token) &&

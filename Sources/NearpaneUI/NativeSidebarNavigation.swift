@@ -228,6 +228,7 @@ struct CrossSpaceFocusContinuity {
     private struct Job {
         let token: UUID, epoch: UUID, selection: Bool, stage: Bool
         let needsInitialObservation: Bool
+        let holdsObserverAdmissionUntilCompletion: Bool
         let activity: SidebarUserActivity?
         let completion: JobCompletion?
         let run: Work
@@ -235,6 +236,12 @@ struct CrossSpaceFocusContinuity {
     private struct ObservationJob {
         let token: UUID, epoch: UUID
         var waiting: Bool
+        let holdsObserverAdmissionUntilCompletion: Bool
+    }
+    /// Identifies an actual protected R4 job, including its superseded tail.
+    /// It can admit display updates only; it never grants a window operation.
+    struct R4DisplayStamp: Equatable {
+        let job: UUID, epoch: UUID
     }
     private var pending: [Job] = []
     private var running = false
@@ -252,11 +259,25 @@ struct CrossSpaceFocusContinuity {
         observe()
     }
 
-    /// Protect only an opted-in job's initial foreground observation. An already
-    /// prepared active job stays open even if a newer selection is pending.
+    /// Ordinary opted-in jobs protect their initial observation. Explicit R4
+    /// selections can keep new observers out until that actual job finishes.
+    /// An already admitted observer still owns its original read/publication.
     var blocksObserverAdmission: Bool {
-        if let activeObservationJob { return activeObservationJob.waiting }
-        return pending.first?.needsInitialObservation == true
+        if let activeObservationJob {
+            guard dispatchAvailable, activeObservationJob.epoch == ownershipEpoch else { return false }
+            return activeObservationJob.waiting || activeObservationJob.holdsObserverAdmissionUntilCompletion
+        }
+        return dispatchAvailable && pending.first?.needsInitialObservation == true
+    }
+
+    var activeR4DisplayStamp: R4DisplayStamp? {
+        guard dispatchAvailable, let active = activeObservationJob,
+              active.epoch == ownershipEpoch, active.holdsObserverAdmissionUntilCompletion else { return nil }
+        return .init(job: active.token, epoch: active.epoch)
+    }
+
+    func isActiveR4DisplayStamp(_ stamp: R4DisplayStamp) -> Bool {
+        activeR4DisplayStamp == stamp
     }
 
     /// Called only at an explicit foreground read's existing successful boundary.
@@ -268,8 +289,9 @@ struct CrossSpaceFocusContinuity {
         active.waiting = false
         activeObservationJob = active
         IndependentStageTrace.record("navigation-initial-observation-complete", [
-            "job": token.uuidString, "epoch": epoch.uuidString])
-        finishObserverWaits(true)
+            "job": token.uuidString, "epoch": epoch.uuidString,
+            "observerAdmissionBlocked": blocksObserverAdmission])
+        if !blocksObserverAdmission { finishObserverWaits(true) }
         return true
     }
 
@@ -334,6 +356,7 @@ struct CrossSpaceFocusContinuity {
     @discardableResult
     func submit(selection: Bool = true, stage: Bool = false, userActivity: Bool = true,
                 needsInitialObservation: Bool = false,
+                holdsObserverAdmissionUntilCompletion: Bool = false,
                 prepare: (() -> Void)? = nil, outcome: ReportOutcome? = nil,
                 _ work: @escaping Work) -> UUID? {
         let completion = outcome.map { JobCompletion($0) }
@@ -357,7 +380,9 @@ struct CrossSpaceFocusContinuity {
         let activity = userActivity ? SidebarUserActivity(job: generation, end: beginUserActivity()) : nil
         if let prepare { prepare() } else { windowSwitch.cancel() }
         let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
-                            needsInitialObservation: needsInitialObservation, activity: activity,
+                            needsInitialObservation: needsInitialObservation,
+                            holdsObserverAdmissionUntilCompletion: stage && needsInitialObservation && holdsObserverAdmissionUntilCompletion,
+                            activity: activity,
                             completion: completion, run: work)
         pending.append(submitted)
         if !blocksObserverAdmission { finishObserverWaits(true) }
@@ -366,7 +391,8 @@ struct CrossSpaceFocusContinuity {
         Task(priority: .userInitiated) {
             while !pending.isEmpty {
                 let job = pending.removeFirst()
-                activeObservationJob = .init(token: job.token, epoch: job.epoch, waiting: job.needsInitialObservation)
+                activeObservationJob = .init(token: job.token, epoch: job.epoch, waiting: job.needsInitialObservation,
+                    holdsObserverAdmissionUntilCompletion: job.holdsObserverAdmissionUntilCompletion)
                 if !blocksObserverAdmission { finishObserverWaits(true) }
                 runningUserActivity = job.activity
                 var result: Outcome = .failure(StageSwitchError.interrupted)

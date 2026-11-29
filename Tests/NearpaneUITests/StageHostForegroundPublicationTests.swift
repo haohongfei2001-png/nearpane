@@ -1,0 +1,351 @@
+import Foundation
+import NearpaneCore
+import Testing
+@testable import NearpaneUI
+
+@MainActor private final class ForegroundPublicationHold {
+    private var opened = false
+    private var waiters = [CheckedContinuation<Void, Never>]()
+    func wait() async {
+        if !opened { await withCheckedContinuation { waiters.append($0) } }
+    }
+    func open() {
+        opened = true
+        let ready = waiters; waiters.removeAll()
+        for waiter in ready { waiter.resume() }
+    }
+}
+
+private final class ForegroundPublicationHint: @unchecked Sendable {
+    private let condition = NSCondition()
+    private var released = false
+    func wait() { condition.lock(); defer { condition.unlock() }; while !released { condition.wait() } }
+    func release() { condition.lock(); released = true; condition.broadcast(); condition.unlock() }
+}
+
+/// Only the native responses are supplied. The real queue, feed producer,
+/// management commit, observer barriers and publication order run unchanged.
+@MainActor private final class ForegroundPublicationRace {
+    private struct Pending {
+        let request: DesktopReadRequest
+        let reply: CheckedContinuation<DesktopSnapshot, any Error>
+    }
+    let fixture = StageHostGroupProjectionTests()
+    let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
+    private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+    private let hint: ForegroundPublicationHint?
+    private var pending = [UInt64: Pending]()
+    private var holds = [UUID: ForegroundPublicationHold]()
+    private var actions = [Task<DesktopSnapshot?, Never>]()
+    private var closed = false
+    var sessionAvailable = true
+    var started = [UUID](), ended = 0, readFinished = Set<UUID>()
+    var jobResults = [UUID: DesktopSnapshot]()
+    var requested = [UInt64: DesktopReadRequest]()
+    var publicationHolds = [UInt64: ForegroundPublicationHold]()
+    var nilHold: ForegroundPublicationHold?, allPublicationsHold: ForegroundPublicationHold?
+    var publishing = [UInt64?](), finishedPublishing = [UInt64?](), didSample = 0
+    var joined = Set<UInt64>()
+    var observerWaits = 0
+    lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
+        guard let self else { throw ReaderFailure.unavailable }
+        return try await self.read(request)
+    }, sessionAvailable: { [weak self] in self?.sessionAvailable == true },
+       fingerprint: { [hint] in hint?.wait(); return nil }, navigation: navigation)
+
+    init(blockHints: Bool = false) { hint = blockHints ? .init() : nil }
+    func signal() { changes.continuation.yield(()) }
+    func until(_ condition: () -> Bool) async throws {
+        var events = changes.stream.makeAsyncIterator()
+        while !condition() {
+            guard await events.next() != nil else { throw ReaderFailure.unavailable }
+        }
+    }
+    private func read(_ request: DesktopReadRequest) async throws -> DesktopSnapshot {
+        guard !closed else { throw ReaderFailure.unavailable }
+        return try await withCheckedThrowingContinuation { reply in
+            requested[request.revision] = request
+            pending[request.revision] = .init(request: request, reply: reply)
+            signal()
+        }
+    }
+    func nextRequest(after revision: UInt64) async throws -> DesktopReadRequest {
+        try await until { pending.keys.contains { $0 > revision } }
+        let next = try #require(pending.keys.filter { $0 > revision }.min())
+        return try #require(pending[next]?.request)
+    }
+    func sample(_ request: DesktopReadRequest, complete: Bool = true, capped: Bool = false, age: Double = 0) -> DesktopSnapshot {
+        var row = fixture.window(17)
+        row.metadata?.overviewOrdinaryRole = true; row.metadata?.minimized = false; row.metadata?.fullScreen = false
+        var result = fixture.snapshot([row], complete: complete, request: request, accessibility: .partial)
+        let native = result.native!
+        result.sampledFrom = result.sampledFrom.addingTimeInterval(-age)
+        result.sampledTo = result.sampledTo.addingTimeInterval(-age)
+        result.native = .init(population: native.population, accessibility: native.accessibility, spaces: native.spaces,
+            rows: native.rows, windowLimitReached: capped, beganUptime: native.beganUptime - age,
+            endedUptime: native.endedUptime - age, stageManagerEnabled: native.stageManagerEnabled, catalogComplete: complete)
+        if !complete { result.native?.catalogIssues = ["windowRosterChanged"] }
+        return result
+    }
+    func deliver(_ request: DesktopReadRequest, _ value: DesktopSnapshot?) {
+        guard let pending = pending.removeValue(forKey: request.revision) else {
+            Issue.record("The actual native request must be answered once."); return
+        }
+        if let value { pending.reply.resume(returning: value) }
+        else { pending.reply.resume(throwing: ReaderFailure.unavailable) }
+        signal()
+    }
+    func start(age: Double = 0) async throws -> DesktopSnapshot {
+        feed.didSample = { [weak self] in self?.didSample += 1; self?.signal() }
+        feed.didJoinPendingRead = { [weak self] revision in self?.joined.insert(revision); self?.signal() }
+        feed.didWaitForMetadataRead = { [weak self] reason in
+            if reason == "observer-navigation" { self?.observerWaits += 1 }
+            self?.signal()
+        }
+        feed.beforePublishingRead = { [weak self] revision in
+            guard let self else { return }
+            publishing.append(revision); signal()
+            if let allPublicationsHold { await allPublicationsHold.wait() }
+            else if let revision, let hold = publicationHolds[revision] { await hold.wait() }
+            else if revision == nil, let nilHold { await nilHold.wait() }
+        }
+        feed.didFinishPublishingRead = { [weak self] revision in
+            self?.finishedPublishing.append(revision); self?.signal()
+        }
+        feed.observeManagement(true)
+        let seed = try await nextRequest(after: 0), initial = sample(seed, age: age)
+        try #require(initial.isStructurallyValid && initial.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime))
+        deliver(seed, initial)
+        try await until { finishedPublishing.contains(seed.revision) }
+        return try #require(feed.snapshot)
+    }
+    @discardableResult func submit(read: Bool = false) throws -> UUID {
+        let hold = ForegroundPublicationHold()
+        let token = navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true, outcome: { [weak self] _ in
+                self?.ended += 1; self?.signal()
+            }) { [self] token in
+                started.append(token); signal()
+                if read {
+                    if let result = await feed.readAfterAction() { jobResults[token] = result }
+                    readFinished.insert(token); signal()
+                }
+                await hold.wait()
+            }
+        let accepted = try #require(token)
+        holds[accepted] = hold
+        return accepted
+    }
+    func finish(_ token: UUID) { holds[token]?.open() }
+    func action(after: Bool = true, staging: CurrentDesktopWindows.InitialDirectoryStaging? = nil,
+                within scope: StageMetadataReadScope? = nil) -> Task<DesktopSnapshot?, Never> {
+        let task = Task {
+            if after { return await feed.readAfterAction(staging: staging, within: scope) }
+            return await feed.readNow()
+        }
+        actions.append(task)
+        return task
+    }
+    func close() {
+        closed = true
+        navigation.setDispatchAvailable(false)
+        for action in actions { action.cancel() }
+        for hold in holds.values { hold.open() }
+        for hold in publicationHolds.values { hold.open() }
+        nilHold?.open(); allPublicationsHold?.open()
+        feed.beforePublishingRead = nil
+        feed.observeManagement(false)
+        for value in pending.values { value.reply.resume(throwing: ReaderFailure.unavailable) }
+        pending.removeAll()
+        hint?.release(); changes.continuation.finish()
+    }
+}
+
+@MainActor struct StageHostForegroundPublicationTests {
+    @Test(.timeLimit(.minutes(1)))
+    func continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() async throws {
+        let race = ForegroundPublicationRace()
+        defer { race.close() }
+        // Begin with a valid older receipt, then let its real age cross the
+        // unchanged 12-second limit while R4 keeps the UI on newer receipts.
+        let seed = try await race.start(age: 10), callbacks = race.didSample
+        let firstJob = try race.submit(read: true)
+        let first = try await race.nextRequest(after: seed.revision), fresh = race.sample(first)
+        race.deliver(first, fresh)
+        try await race.until { race.readFinished.contains(firstJob) }
+        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
+        let firstStamp = try #require(race.navigation.activeR4DisplayStamp)
+        #expect(race.navigation.completeInitialObservation(for: firstJob, in: firstStamp.epoch))
+        let secondJob = try race.submit(read: true)
+        #expect(!race.navigation.isCurrent(firstJob) && race.navigation.isActiveR4DisplayStamp(firstStamp))
+        let oldJobRead = race.action()
+        let second = try await race.nextRequest(after: first.revision), newer = race.sample(second)
+        race.deliver(second, newer)
+        #expect(await oldJobRead.value == newer && race.feed.snapshot == newer)
+        try await Task.sleep(for: .milliseconds(2100))
+        #expect(!seed.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime))
+        #expect(race.feed.snapshot?.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) == true)
+        #expect(race.didSample == callbacks && race.navigation.blocksObserverAdmission)
+        race.finish(firstJob)
+        let third = try await race.nextRequest(after: second.revision), nextJobSample = race.sample(third)
+        race.deliver(third, nextJobSample)
+        try await race.until { race.readFinished.contains(secondJob) }
+        #expect(!race.navigation.isActiveR4DisplayStamp(firstStamp) && race.feed.snapshot == nextJobSample)
+        #expect(race.didSample == callbacks)
+        race.finish(secondJob)
+        let observer = try await race.nextRequest(after: third.revision)
+        race.deliver(observer, race.sample(observer))
+        try await race.until { race.finishedPublishing.contains(observer.revision) }
+        #expect(race.didSample == callbacks + 1 && !race.navigation.isDispatching)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "capped"])
+    func currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_ kind: String) async throws {
+        let race = ForegroundPublicationRace()
+        defer { race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit(read: true)
+        let request = try await race.nextRequest(after: seed.revision)
+        let result = kind == "missing" ? nil : race.sample(request, complete: kind != "incomplete", capped: kind == "capped")
+        race.deliver(request, result)
+        try await race.until { race.readFinished.contains(job) }
+        #expect(race.feed.snapshot == result && race.feed.managementSnapshot == result)
+        #expect(race.didSample == callbacks && race.navigation.blocksObserverAdmission)
+        #expect(race.feed.snapshot != seed)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aStagedResultIsWithheldFromBothManagementAndR4DisplayPublication() async throws {
+        let race = ForegroundPublicationRace()
+        defer { race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        let staging = CurrentDesktopWindows.InitialDirectoryStaging { $0.native?.catalogComplete == false }
+        let action = race.action(staging: staging)
+        let request = try await race.nextRequest(after: seed.revision), bad = race.sample(request, complete: false)
+        race.deliver(request, bad)
+        #expect(await action.value == bad && staging.stagedRevision == request.revision)
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == seed && race.didSample == callbacks)
+        let final = race.action()
+        let next = try await race.nextRequest(after: request.revision), fresh = race.sample(next)
+        race.deliver(next, fresh)
+        #expect(await final.value == fresh && race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+        #expect(race.didSample == callbacks)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["good", "bad", "nil"])
+    func aLateObserverCannotPublishOrRunItsEnvironmentConsumersAfterTheNewForegroundReceipt(_ kind: String) async throws {
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        race.feed.changed()
+        let old = try await race.nextRequest(after: seed.revision)
+        if kind == "nil" { race.nilHold = hold } else { race.publicationHolds[old.revision] = hold }
+        let oldResult = kind == "nil" ? nil : race.sample(old, complete: kind != "bad")
+        race.deliver(old, oldResult)
+        try await race.until { race.publishing.count == 2 }
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == oldResult)
+        let job = try race.submit(read: true)
+        let newer = try await race.nextRequest(after: old.revision), fresh = race.sample(newer)
+        race.deliver(newer, fresh)
+        try await race.until { race.readFinished.contains(job) }
+        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+        hold.open()
+        try await race.until { race.finishedPublishing.count == 2 }
+        // didSample is after the environment/held/split pipeline. The strict
+        // publication fence returns before that whole original callback path.
+        #expect(race.didSample == callbacks && race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["observer", "direct"])
+    func anR4JoinerCannotRetroactivelyGiveAnOlderProducerItsDisplayStamp(_ origin: String) async throws {
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        var original: Task<DesktopSnapshot?, Never>?
+        if origin == "observer" { race.feed.changed() }
+        else { original = race.action(after: false) }
+        let old = try await race.nextRequest(after: seed.revision)
+        race.publicationHolds[old.revision] = hold
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        let joiner = race.action(after: false)
+        try await race.until { race.joined.contains(old.revision) }
+        let fresh = race.sample(old)
+        race.deliver(old, fresh)
+        #expect(await joiner.value == fresh)
+        if let original { #expect(await original.value == fresh) }
+        #expect(race.feed.managementSnapshot == fresh && race.feed.snapshot == seed && race.didSample == callbacks)
+        if origin == "observer" {
+            try await race.until { race.publishing.contains(old.revision) }
+            hold.open()
+            try await race.until { race.finishedPublishing.contains(old.revision) }
+            #expect(race.feed.snapshot == fresh && race.didSample == callbacks + 1)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["jobEnded", "systemEpoch", "feedEpoch", "metadataRevoked"])
+    func aLateCreatorCannotUseAnEndedJobOrRevokedReadToPublishDirectly(_ change: String) async throws {
+        let race = ForegroundPublicationRace(blockHints: change == "jobEnded"), hold = ForegroundPublicationHold()
+        let scope = StageMetadataReadScope()
+        defer { hold.open(); race.feed.endMetadataReadScope(scope); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        if change == "metadataRevoked" { try await race.feed.acquireMetadataReadScope(scope, current: { true }) }
+        let action = race.action(within: change == "metadataRevoked" ? scope : nil)
+        let request = try await race.nextRequest(after: seed.revision)
+        let stamp = try #require(race.navigation.activeR4DisplayStamp)
+        race.allPublicationsHold = hold
+        switch change {
+        case "jobEnded": race.finish(job); try await race.until { race.ended == 1 }
+        case "systemEpoch": race.navigation.setDispatchAvailable(false); race.navigation.setDispatchAvailable(true)
+        case "feedEpoch": race.feed.invalidate(reason: "foreground-publication-test")
+        default: race.feed.endMetadataReadScope(scope)
+        }
+        let afterInvalidationCallbacks = race.didSample
+        let fresh = race.sample(request)
+        race.deliver(request, fresh)
+        let result = await action.value
+        if change == "feedEpoch" {
+            #expect(result == nil && race.feed.snapshot == nil && race.feed.managementSnapshot == nil)
+        } else if change == "metadataRevoked" {
+            #expect(result == nil && race.feed.snapshot == seed && race.feed.managementSnapshot == nil)
+        } else {
+            #expect(result == fresh && race.feed.snapshot == seed && race.feed.managementSnapshot == fresh)
+            #expect(!race.navigation.isActiveR4DisplayStamp(stamp))
+        }
+        #expect(race.didSample == afterInvalidationCallbacks)
+        if change == "jobEnded" {
+            // The detector is held. Only the completed old creator's ordinary
+            // notification can wake this new observer; its publication is held.
+            try await race.until { race.publishing.count > 1 || race.requested.keys.contains { $0 > request.revision } }
+            #expect(race.didSample == callbacks && race.feed.snapshot == seed)
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aPreProducerFailureFencesTheOlderGoodObserverAtTheSameRevisionWithoutInventingAPublication() async throws {
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        race.feed.changed()
+        let old = try await race.nextRequest(after: seed.revision), good = race.sample(old)
+        race.publicationHolds[old.revision] = hold
+        race.deliver(old, good)
+        try await race.until { race.publishing.contains(old.revision) }
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        race.sessionAvailable = false
+        #expect(await race.action(after: false).value == nil)
+        #expect(race.feed.revision == old.revision && race.feed.managementSnapshot == nil && race.feed.snapshot == seed)
+        hold.open()
+        try await race.until { race.finishedPublishing.contains(old.revision) }
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == nil && race.didSample == callbacks)
+        race.finish(job)
+        try await race.until { race.finishedPublishing.contains(nil) }
+        #expect(race.feed.snapshot == nil && race.feed.managementSnapshot == nil && race.didSample >= callbacks + 1)
+        #expect(race.feed.revision == old.revision)
+    }
+}

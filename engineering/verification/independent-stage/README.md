@@ -9,7 +9,88 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current repair: keep an idle observer's single continuation inside its admission
+## Current repair: protect the whole R4 job while publishing real foreground samples
+
+The original 0c42 FAST seventh input completes its initial foreground read,
+then admits a new background observer between subsequent Witness stages. That
+observer returns an incomplete directory in 20.077 ms, publishes during the
+next metadata drain, and the selection is interrupted. The source scheduling
+boundary, exact original FAIL and complete trace are preserved below.
+
+Formal current, held and owned R4 choices, plus automatic resume, now explicitly
+keep new observer admission closed until the actual job finishes. Already
+admitted observers still drain. System ownership changes open admission and
+revoke the old epoch immediately; ordinary navigation defaults are unchanged.
+
+To keep the sidebar fresh throughout continuous choices, only actual foreground
+creators can publish their new real snapshots at the original management commit.
+The display stamp follows the active job, including its superseded tail, while
+all original selection and window-write checks remain independent. The producer
+does not invoke environment, held, split or tiling callbacks. Staged failures
+stay withheld; bad/nil results preserve their management failure behavior.
+
+Exact read identities fence delayed observer UI and environment callbacks,
+including nil results and same-revision failures before producer creation. A
+normal observer refresh is queued after foreground work and remains subject to
+the job gate. No foreground validation pass, write authority, retry budget or
+freshness/deadline extension is added.
+
+[Target Mac validation](r4-observation-target/README.md) preserves all twelve
+C+D source/test hashes and original XML: **243 functions across 33 suites passed,
+zero failures/errors/skips**. D adds thirteen functions with 28 scenarios. The
+cold preparation change below is a separate parent commit. These component
+results do not establish a formal R4 pass or speed improvement.
+
+## 0c42d9a: same-worker physical prefixes, followed by two distinct failures
+
+[Exact-head evidence](cloud-0c42d9a-observer/README.md) retains all three lanes of
+[run 46251874840](https://github.com/haohongfei2001-png/nearpane/actions/runs/46251874840).
+FULL source passes Rust 188 and Swift 358 with one skip; the complete candidate,
+signature and independent engine controllers pass. Formal R4 remains FAIL.
+
+| Lane | Actual inputs / double physical confirmations | First blocking boundary |
+| --- | --- | --- |
+| FAST | **7 / 6**, one product worker | A newly admitted observer publishes an incomplete directory during foreground metadata drain |
+| FULL | **8 / 7**, one product worker | A final verification opening has seven nil AppKit owner lookups in its second census |
+| Diagnostics | Formal R4 NOT_RUN | Independent controller only |
+
+All three original cleanup receipts are true. Both product workers finish
+released/destroyed/drained with owned=0 and two external home/frame observations.
+FAST records five superseded jobs; FULL records seven, with the last carrying
+the incomplete-state failure. Six or seven physical confirmations must not be
+reported as that many finally settled transactions. The raw per-input latency
+receipts are retained without claiming a controlled cross-runner speedup.
+
+The A idle and B coordinated staging paths both record zero hits in this run.
+The existing held-opening path does run once in FAST; it is recorded separately.
+The new D gate addresses FAST's specific new-admission boundary. FULL's query
+starts before the eighth click and is a foreground metadata-owner read, not an
+observer: `ownersUnavailable=7` means seven nil `NSRunningApplication` results,
+not seven AX role errors or proof of process exit. Its deeper cause and the
+associated interrupted-selection recovery entry remain unresolved.
+
+## Cold preparation: one verified new directory before a Witness exists
+
+The earlier 69293cd FAST first click was rejected before a Witness or worker
+could be created. `prepareGroupSelection` now obtains a real empty Host,
+controller and coordinator read-only continuity permit before its first read.
+Only fully described unknown only-second additions whose census delta exactly
+matches may be staged before consumers. One strictly newer complete directory
+must preserve the original context, protected windows and lifetimes before
+returning to the original binding, management, actual Witness and write checks.
+
+Cold-only nonces prevent configure/activate/freeze ABA without changing the
+existing owner/recovery epochs. The existing Witness still uses its real
+InitialReadState; no nonexistent Witness state is fabricated. Original physical
+rebinding, closing and WAL checks remain. Normal complete reads add no work.
+
+[The separate cold target evidence](cold-opening-target/README.md) records
+**230 functions across 31 suites**, seven matching file hashes, and fourteen
+new functions with 51 scenarios. Its independent commit is
+`7980d4b6e86004382631f553416559b7f6478a90`. Native continuation coverage and overall
+R4 qualification are distinct from these component passes.
+
+## Prior repair: keep an idle observer's single continuation inside its admission
 
 The 67bc, cd6 and ea9319 traces repeatedly show a settled worker being released
 after an idle directory sees an unclassified surface only in its second census.
@@ -35,9 +116,10 @@ are unchanged.
 
 [Target component validation](idle-observer-target/README.md) retains the exact
 five file hashes and original XML: **216 functions across 29 suites passed**,
-including 13 new functions with 41 scenarios. Actual native R4 coverage for this
-patch is still required. The separate cold-preparation and unissued-AXPress
-boundaries from 69293cd below remain open.
+including 13 new functions with 41 scenarios. The later 0c42 run above records
+zero actual A staging hits, so its physical prefixes are not proof of this
+continuation's native effectiveness. Cold preparation is addressed separately
+above; the earlier unissued-AXPress evidence below is retained unchanged.
 
 ## 69293cd: cold preparation and unissued input stop before B
 
@@ -87,8 +169,8 @@ again. The original complete opening roster, all retained AX/CG/membership and
 focus reads, closing roster, exact baseline comparison and WAL verification
 still precede the next window operation. No previous HIDE is repeated. Normal
 complete directories add no native read, and closing, post-confirmation, focus,
-arrival and recovery paths receive no new retry. Idle observer recovery remains
-a separate unfinished path.
+arrival and recovery paths receive no new retry. Idle observer recovery is
+handled separately by A above; its native coverage remains unproven.
 
 [Target validation](coordinated-opening-target/README.md) records 203 passing
 test functions with the eight tested file hashes and original XML. The normal
