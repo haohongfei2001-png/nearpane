@@ -55,17 +55,26 @@ public struct LyricTimeline: LyricTimelineProjecting {
             && anchor.expectedErrorMS.map { $0 >= 0 && $0 <= 250 } == true
         var presented: [LyricDomain.PresentedCue] = []
         var activeLeadIDs: Set<String> = []
-        var leadGap = false
 
         // Main and background lanes can overlap. A display hold never becomes an authored end.
         let laneIndexes = indexCache.indexes(for: document)
         for lane in laneIndexes where lane.kind == .lead || lane.kind == .background {
             let projected = project(lane: lane, lookup: lookup, wordEligible: wordEligible)
-            presented += projected.cues
+            presented += projected
             if lane.kind == .lead {
-                activeLeadIDs.formUnion(projected.cues.map(\.cueID))
-                leadGap = leadGap || projected.isKnownGap
+                activeLeadIDs.formUnion(projected.map(\.cueID))
             }
+        }
+        let hasActiveLead = !activeLeadIDs.isEmpty
+        // An authored line end says when that line finishes, not that the music
+        // has entered an interlude. Keep the last readable lead until the next
+        // line (or the end of this media session), without extending its timing
+        // or highlighting words that are no longer active. A real active lead
+        // in another lane always takes precedence over a held line.
+        if activeLeadIDs.isEmpty {
+            let held = heldLeadCues(lanes: laneIndexes, lookup: lookup)
+            presented += held
+            activeLeadIDs.formUnion(held.map(\.cueID))
         }
         for lane in document.lanes where lane.kind != .lead && lane.kind != .background {
             for cue in lane.cues {
@@ -74,16 +83,15 @@ public struct LyricTimeline: LyricTimelineProjecting {
                 }
             }
         }
-        let phase: LyricDomain.DisplayPhase = leadGap && activeLeadIDs.isEmpty
-            ? .interlude : (wordEligible ? .syncedToken : .syncedLine)
+        let phase: LyricDomain.DisplayPhase = wordEligible && hasActiveLead ? .syncedToken : .syncedLine
         return .init(selection: anchor.selection, phase: phase, playbackState: anchor.state,
                      lookupMS: lookup, presentedCues: presented)
     }
 
     private func project(lane: TimelineLaneIndex, lookup: Int64, wordEligible: Bool)
-        -> (cues: [LyricDomain.PresentedCue], isKnownGap: Bool) {
+        -> [LyricDomain.PresentedCue] {
         let timed = lane.cues
-        guard !timed.isEmpty else { return ([], false) }
+        guard !timed.isEmpty else { return [] }
         var selected: [LyricDomain.PresentedCue] = []
         let upper = upperBound(lane.starts, lookup)
         var index = upper - 1
@@ -98,13 +106,44 @@ public struct LyricTimeline: LyricTimelineProjecting {
             index -= 1
         }
         selected.reverse()
-        // An intro before the first known cue is a truthful wait, not proof of an instrumental gap.
-        if selected.isEmpty, upper == 0, let first = timed.first,
-           let firstStart = first.sourceStartMS, lookup < firstStart {
-            selected.append(.init(cueID: first.id, displayHoldUntilMS: firstStart, activeTokenIDs: []))
+        return selected
+    }
+
+    private func heldLeadCues(lanes: [TimelineLaneIndex], lookup: Int64) -> [LyricDomain.PresentedCue] {
+        var latestStart: Int64?
+        var nextStart: Int64?
+        var held: [LyricDomain.Cue] = []
+        var firstUpcoming: [LyricDomain.Cue] = []
+        for lane in lanes where lane.kind == .lead {
+            let upper = upperBound(lane.starts, lookup)
+            if upper < lane.starts.count {
+                let start = lane.starts[upper]
+                if nextStart == nil || start < nextStart! {
+                    nextStart = start
+                    firstUpcoming.removeAll(keepingCapacity: true)
+                }
+                if start == nextStart {
+                    var end = upper + 1
+                    while end < lane.starts.count, lane.starts[end] == start { end += 1 }
+                    firstUpcoming += lane.cues[upper..<end]
+                }
+            }
+            guard upper > 0 else { continue }
+            let start = lane.starts[upper - 1]
+            if latestStart == nil || start > latestStart! {
+                latestStart = start
+                held.removeAll(keepingCapacity: true)
+            }
+            guard start == latestStart else { continue }
+            var first = upper - 1
+            while first > 0, lane.starts[first - 1] == start { first -= 1 }
+            held += lane.cues[first..<upper]
         }
-        return (selected, selected.isEmpty && upper > 0 && upper < timed.count
-            && timed[upper - 1].sourceEndMS != nil)
+        // Before the first cue, retain the existing intro preview without
+        // treating the future line (or a future background lane) as singing.
+        return (held.isEmpty ? firstUpcoming : held).map {
+            .init(cueID: $0.id, displayHoldUntilMS: nextStart, activeTokenIDs: [])
+        }
     }
 
     private func add(_ left: Int64, _ right: Int64) throws -> Int64 {

@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+@testable import LyricCore
+@testable import LyricPlayback
+@testable import LyricUI
+
+struct LyricGapContinuityTests {
+    private let recording = LyricDomain.RecordingIdentity(fingerprint: "lyric-gap-fixture",
+        platformIDs: [], isrc: nil, title: "Gap continuity fixture", artists: [], album: nil,
+        durationMS: 180_000, versionTags: [])
+
+    private func cue(_ id: String, start: Int64, end: Int64?) -> LyricDomain.Cue {
+        .init(id: id, text: id, sourceStartMS: start, sourceEndMS: end,
+              tokens: [.init(id: id + "-word", text: id,
+                             rangeInCue: .init(location: 0, length: id.utf16.count),
+                             sourceStartMS: start, sourceEndMS: end)],
+              linkedCueID: nil, agentID: nil)
+    }
+
+    private func document(lanes: [LyricDomain.Lane]? = nil, instrumental: Bool = false) -> LyricDomain.Document {
+        let rights = LyricDomain.RightsEvidence(apiAccess: .localFile, apiEvidenceURL: nil,
+            contentRights: .documentedPermission, contentEvidenceURL: nil,
+            reviewedAt: Date(timeIntervalSince1970: 0), evidenceRevision: "test-fixture",
+            territories: [], expiry: nil, cacheMaxAgeSeconds: nil, attributionText: nil)
+        return .init(id: UUID(), schemaVersion: 1, contentHash: UUID().uuidString, recording: recording,
+            source: .init(providerID: "local-test", providerRecordID: nil, sourceURL: nil,
+                          fetchedAt: Date(timeIntervalSince1970: 0), revisionOrETag: nil,
+                          contributorCredit: nil, rights: rights),
+            originalFormat: .ttmlAppleAMLL, timingLevel: .token,
+            sourceTiming: .init(sourceAdvanceMS: nil, interpretation: .absent, rawOffset: nil),
+            lanes: lanes ?? [.init(id: "lead", kind: .lead, languageBCP47: nil,
+                                   cues: [cue("first", start: 10_000, end: 12_000),
+                                          cue("next", start: 45_000, end: 47_000)])],
+            instrumental: instrumental)
+    }
+
+    private func anchor(at position: Int64, state: LyricDomain.PlaybackState = .playing) -> LyricDomain.PlaybackAnchor {
+        .init(selection: .init(playerBundleID: PlayerID.appleMusic.bundleID,
+                               sessionID: UUID(), generation: 1, recording: recording),
+              positionMS: position, observedAt: PlaybackClock.now(), playbackRate: state == .playing ? 1 : 0,
+              state: state, quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+    }
+
+    @Test(arguments: [Int64(12_000), 12_001, 14_000, 24_000, 44_999])
+    func gapsRetainThePreviousLyricWithoutInventingAnInterlude(position: Int64) throws {
+        let source = document()
+        let playback = anchor(at: position)
+        let frame = try LyricTimeline().frame(anchor: playback, at: playback.observedAt,
+                                               document: source, adjustment: nil)
+        #expect(frame.phase == .syncedLine)
+        #expect(frame.presentedCues.map(\.cueID) == ["first"])
+        #expect(frame.presentedCues.first?.displayHoldUntilMS == 45_000)
+        #expect(frame.presentedCues.first?.activeTokenIDs.isEmpty == true)
+        #expect(source.lanes[0].cues[0].sourceEndMS == 12_000)
+        #expect(source.lanes[0].cues[0].tokens[0].sourceEndMS == 12_000)
+    }
+
+    @Test func nextLineStartsOnItsAuthoredBoundaryAndSeekingBackRecomputesTheHold() throws {
+        let source = document()
+        let timeline = LyricTimeline()
+        for position in [Int64(11_000), 30_000, 45_000, 30_000, 45_000] {
+            let playback = anchor(at: position)
+            let frame = try timeline.frame(anchor: playback, at: playback.observedAt,
+                                             document: source, adjustment: nil)
+            let expectedCue = position >= 45_000 ? "next" : "first"
+            #expect(frame.presentedCues.map(\.cueID) == [expectedCue])
+            if position == 30_000 {
+                #expect(frame.phase == .syncedLine)
+                #expect(frame.presentedCues.first?.activeTokenIDs.isEmpty == true)
+            } else {
+                #expect(frame.phase == .syncedToken)
+                #expect(frame.presentedCues.first?.activeTokenIDs == [expectedCue + "-word"])
+            }
+        }
+    }
+
+    @Test func introAndTailKeepReadableLyricsWithoutFalseSinging() throws {
+        let source = document()
+        for position in [Int64(0), 9_999, 47_000, 120_000] {
+            let playback = anchor(at: position, state: .paused)
+            let frame = try LyricTimeline().frame(anchor: playback, at: playback.observedAt,
+                                                   document: source, adjustment: nil)
+            #expect(frame.phase == .syncedLine)
+            #expect(frame.playbackState == .paused)
+            #expect(frame.presentedCues.map(\.cueID) == [position < 10_000 ? "first" : "next"])
+            #expect(frame.presentedCues.first?.activeTokenIDs.isEmpty == true)
+            #expect(frame.presentedCues.first?.displayHoldUntilMS == (position < 10_000 ? 10_000 : nil))
+        }
+    }
+
+    @Test func otherActiveLeadTakesPrecedenceAndTheLatestFinishedLeadIsRetained() throws {
+        let source = document(lanes: [
+            .init(id: "one", kind: .lead, languageBCP47: nil,
+                  cues: [cue("first", start: 10_000, end: 12_000), cue("next", start: 45_000, end: 47_000)]),
+            .init(id: "two", kind: .lead, languageBCP47: nil,
+                  cues: [cue("duet", start: 20_000, end: 25_000)])
+        ])
+        for position in [Int64(15_000), 21_000, 30_000] {
+            let playback = anchor(at: position)
+            let frame = try LyricTimeline().frame(anchor: playback, at: playback.observedAt,
+                                                   document: source, adjustment: nil)
+            #expect(frame.presentedCues.map(\.cueID) == [position < 20_000 ? "first" : "duet"])
+            #expect(frame.phase == (position == 21_000 ? .syncedToken : .syncedLine))
+        }
+    }
+
+    @Test func explicitInstrumentalMissingLyricsAndTrackIdentityKeepTheirMeaning() throws {
+        let playback = anchor(at: 30_000)
+        let timeline = LyricTimeline()
+        let instrumental = try timeline.frame(anchor: playback, at: playback.observedAt,
+            document: document(lanes: [], instrumental: true), adjustment: nil)
+        #expect(instrumental.phase == .instrumental)
+        #expect(instrumental.presentedCues.isEmpty)
+        let missing = try timeline.frame(anchor: playback, at: playback.observedAt, document: nil, adjustment: nil)
+        #expect(missing.phase == .resolving)
+        #expect(missing.presentedCues.isEmpty)
+        let otherRecording = LyricDomain.RecordingIdentity(fingerprint: "another-song", platformIDs: [],
+            isrc: nil, title: "Another song", artists: [], album: nil, durationMS: 180_000, versionTags: [])
+        let changed = LyricDomain.PlaybackAnchor(selection: .init(playerBundleID: PlayerID.appleMusic.bundleID,
+                sessionID: UUID(), generation: 2, recording: otherRecording), positionMS: 30_000,
+            observedAt: playback.observedAt, playbackRate: 1, state: .playing,
+            quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+        #expect(throws: LyricTimelineError.differentRecording) {
+            try timeline.frame(anchor: changed, at: changed.observedAt, document: document(), adjustment: nil)
+        }
+    }
+
+    #if DEBUG
+    @Test @MainActor func gapKeepsTheActualPanelAndItsNeighbouringLinesInPlace() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "nearpane-lyric-gap-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        let playback = anchor(at: 30_000, state: .paused)
+        model.installVerificationSnapshot(.init(player: .appleMusic, selection: playback.selection,
+            anchor: playback, state: .paused), document: document())
+        #expect(model.currentCue?.text == "first")
+        #expect(model.nextText == "next")
+        #expect(model.panelContent == .lyrics)
+        #expect(model.frame.phase == .syncedLine)
+        #expect(!model.canAnimateTokens)
+        model.receive(.empty)
+        #expect(model.currentCue == nil)
+        #expect(model.snapshot.selection == nil)
+    }
+    #endif
+}
