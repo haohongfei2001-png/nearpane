@@ -13,6 +13,9 @@ import NearpaneCore
         let frontToBack: Int?
         let dark: Bool
         let contentSHA256: String
+        let requestedFrame: SurfaceRect
+        let appKitFrame: SurfaceRect
+        let geometryMatchesRequest: Bool
     }
     private struct Documents: Decodable {
         struct Command: Codable, Equatable {
@@ -25,6 +28,7 @@ import NearpaneCore
         let pid: Int32
         let executable: String
         let windows: [DocumentWindow]
+        let geometryReadback: [DocumentWindow]
         let ready: Bool
         let expectedWindowCount: Int
         let command: Command
@@ -101,9 +105,11 @@ import NearpaneCore
                     let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
                     let commandReadback = try JSONSerialization.jsonObject(with: JSONEncoder().encode(documents.command))
                     let sameOwner = documents.pid == pid && documents.executable == executable.path
+                    let geometry = readyGeometry(documents.ready ? documents.windows : documents.geometryReadback)
                     last = ["ready": documents.ready, "expectedWindowCount": documents.expectedWindowCount,
                         "publishedWindowCount": documents.windows.count, "command": commandReadback,
-                        "ownerMatches": sameOwner, "windowNumbers": documents.windows.map(\.number)]
+                        "ownerMatches": sameOwner, "windowNumbers": documents.windows.map(\.number),
+                        "geometryReadback": geometry]
                     guard sameOwner else {
                         throw NSError(domain: "Nearpane.DesktopVisual", code: 4, userInfo: [NSLocalizedDescriptionKey:
                             "Document handshake rejected: published cohort owner differs from the original attributed process."])
@@ -111,14 +117,18 @@ import NearpaneCore
                     if documents.command == command, documents.ready,
                        documents.expectedWindowCount == command.count,
                        documents.windows.count == command.count,
+                       geometry.count == documents.windows.count,
+                       geometry.allSatisfy({ $0["passed"] as? Bool == true }),
                        Set(documents.windows.map(\.number)).count == documents.windows.count,
                        documents.windows.allSatisfy({ $0.number > 0 && $0.frame.geometry.isValid
+                           && $0.geometryMatchesRequest && $0.frame == $0.requestedFrame && $0.appKitFrame == $0.requestedFrame
                            && $0.dark == command.dark && $0.contentSHA256.count == 64
                            && $0.contentSHA256.allSatisfy({ $0.isHexDigit }) }) {
                         requestedCommand = command
                         documentHandshake = ["passed": true, "attempts": attempts, "requested": requested,
                             "observed": last, "fixedDelayUsed": false,
-                            "scope": "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"]
+                            "geometryMatchesRequestedFrames": true,
+                            "scope": "Exact ready document command, requested AppKit bounds and independently re-read WindowServer geometry before pixel inputs are frozen; original frame time floor is retained"]
                         return documents
                     }
                 } catch let error as NSError where error.domain == "Nearpane.DesktopVisual" { throw error }
@@ -129,6 +139,30 @@ import NearpaneCore
                 "observed": last, "fixedDelayUsed": false]
             throw NSError(domain: "Nearpane.DesktopVisual", code: 5, userInfo: [NSLocalizedDescriptionKey:
                 "Document handshake timed out after 6 seconds. Requested: \(requested). Last observed: \(last)."])
+        }
+
+        private func readyGeometry(_ windows: [DocumentWindow]) -> [[String: Any]] {
+            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
+            func values(_ frame: SurfaceRect) -> [String: Double] {
+                ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]
+            }
+            return windows.map { window in
+                let matches = rows.filter { ($0[kCGWindowNumber as String] as? UInt32) == window.number }
+                let row = matches.first
+                let actual = (row?[kCGWindowBounds as String] as? NSDictionary)
+                    .flatMap { CGRect(dictionaryRepresentation: $0) }
+                    .map { SurfaceRect(x: $0.minX, y: $0.minY, width: $0.width, height: $0.height) }
+                let owned = matches.count == 1 && row?[kCGWindowOwnerPID as String] as? Int32 == pid
+                    && row?[kCGWindowLayer as String] as? Int == 0
+                    && row?[kCGWindowIsOnscreen as String] as? Bool == true && publicIDs.contains(window.number)
+                let matchesRequest = owned && window.geometryMatchesRequest && window.frame == window.requestedFrame
+                    && window.appKitFrame == window.requestedFrame && actual == window.requestedFrame
+                return ["number": window.number, "passed": matchesRequest,
+                    "ownedOrdinaryOnscreenWindow": owned, "requestedFrame": values(window.requestedFrame),
+                    "appKitFrame": values(window.appKitFrame), "publishedWindowServerFrame": values(window.frame),
+                    "currentWindowServerFrame": actual.map { values($0) as Any } ?? NSNull()]
+            }
         }
 
         func pixelInputs(_ documents: Documents) -> [UInt32: PixelInput] {

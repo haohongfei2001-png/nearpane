@@ -9,6 +9,7 @@ final class Documents: NSObject, NSApplicationDelegate {
     var windows: [NSWindow] = []
     var timer: Timer?
     var previous = Data()
+    var requestedFrames: [NSRect] = []
     let titles = ["工作札记", "Layout.swift", "本周观察", "材料与边界", "阅读清单", "实验记录", "窗口关系", "明日计划"]
     let texts = [
         """
@@ -111,9 +112,10 @@ final class Documents: NSObject, NSApplicationDelegate {
         if let groups = groupSizes, !groups.isEmpty, groups.allSatisfy({ $0 > 0 }), groups.reduce(0, +) == count {
             frames = groups.flatMap { documentFrames(in: area, count: $0, layout: layout) }
         } else { frames = documentFrames(in: area, count: windows.count, layout: layout) }
+        requestedFrames = frames.map(\.integral)
         for (index, window) in windows.enumerated() {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            window.setFrame(frames[index].integral, display: true)
+            window.setFrame(requestedFrames[index], display: true)
             if let scroll = window.contentView as? NSScrollView, let text = scroll.documentView as? NSTextView {
                 text.backgroundColor = .textBackgroundColor; text.textColor = .textColor
             }
@@ -227,31 +229,47 @@ final class Documents: NSObject, NSApplicationDelegate {
         return window
     }
     func publish() {
+        guard let mainTop = NSScreen.screens.first?.frame.maxY else { return }
+        for window in windows {
+            window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        }
         let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
         let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
-        let records: [[String: Any]] = windows.compactMap { window in
-            window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        func global(_ rect: NSRect) -> CGRect {
+            CGRect(x: rect.minX, y: mainTop - rect.maxY, width: rect.width, height: rect.height)
+        }
+        func values(_ rect: CGRect) -> [String: CGFloat] {
+            ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+        }
+        let records: [[String: Any]] = windows.enumerated().compactMap { index, window in
             let matches = ownRows.filter { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
-            guard window.isVisible, window.windowNumber > 0, matches.count == 1, let row = matches.first,
+            guard requestedFrames.indices.contains(index), window.isVisible, window.windowNumber > 0,
+                  matches.count == 1, let row = matches.first,
                   row[kCGWindowIsOnscreen as String] as? Bool == true,
                   row[kCGWindowLayer as String] as? Int == 0,
                   let raw = row[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0,
                   let scroll = window.contentView as? NSScrollView,
                   let text = scroll.documentView as? NSTextView else { return nil }
+            let requested = global(requestedFrames[index]), appKit = global(window.frame)
             return ["number": window.windowNumber,
                     "dark": window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
                     "contentSHA256": SHA256.hash(data: Data(text.string.utf8)).map { String(format: "%02x", $0) }.joined(),
                     "frontToBack": rows.firstIndex { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber } ?? 0,
-                    "frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]]
+                    "requestedFrame": values(requested), "appKitFrame": values(appKit), "frame": values(frame),
+                    "geometryMatchesRequest": frame == requested && appKit == requested]
         }
-        let ready = !windows.isEmpty && records.count == windows.count
+        // setFrame updates AppKit before WindowServer necessarily publishes the
+        // requested bounds. An existing CG row alone is not a ready new command.
+        let ready = !windows.isEmpty && requestedFrames.count == windows.count && records.count == windows.count
+            && records.allSatisfy { $0["geometryMatchesRequest"] as? Bool == true }
         let appKit: [[String: Any]] = windows.map { ["number": $0.windowNumber, "visible": $0.isVisible,
             "onActiveSpace": $0.isOnActiveSpace, "frame": NSStringFromRect($0.frame)] }
         let content: [String: Any] = ["pid": getpid(), "executable": Bundle.main.executableURL!.resolvingSymlinksInPath().path,
                                     "ready": ready, "expectedWindowCount": windows.count,
                                     "windowServerOwnRowCount": ownRows.count, "appKitWindows": appKit,
                                     "command": (try? JSONSerialization.jsonObject(with: previous)) ?? [:],
+                                    "geometryReadback": records,
                                     "windows": ready ? records : []]
         if let data = try? JSONSerialization.data(withJSONObject: content, options: [.sortedKeys, .prettyPrinted]) {
             try? data.write(to: directory.appendingPathComponent("windows.json"), options: .atomic)
