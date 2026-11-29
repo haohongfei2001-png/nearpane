@@ -166,7 +166,13 @@ struct NearpaneApp {
                 _ = try CloudConnectionVerifier.bundledSample()
                 // Apple Speech uses installed system resources; only optional engines ship catalog manifests.
                 for id in LocalASRID.allCases where id != .apple { _ = try LocalModelManifest.load(id) }
-                _ = try LegacyWebObservationProgram.wrapping(ChatGPTWebPageProgram.load())
+                _ = try ChatGPTWebPageProgram.load()
+                // Current Riftlet input no longer wraps historical observers.
+                // Check the legacy resource separately without executing JS or
+                // claiming that the two programs fit in one current input payload.
+                _ = try LegacyWebObservationProgram.wrapping(WebPageProgram(
+                    sourceID: "nearpane-resource-check-only",
+                    functionSource: "function nearpaneResourceCheck(){return null;}"))
                 print("Packaged Saytile and Riftlet resources verified.")
                 if args.count > 1 {
                     if args.count == 4, args[1] == "--native-zh-assets", ["status", "prepare"].contains(args[3]) {
