@@ -51,6 +51,19 @@ jobs:
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
       - name: Verify public release rejection gates
         run: python3 scripts/test-public-release.py
+      - name: Verify optimized core isolation before the full suite
+        run: |
+          mkdir -p build/public-000-evidence
+          set -o pipefail
+          source scripts/build-paths.sh
+          NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
+          export NEARPANE_ENGINE_ARCHIVE
+          python3 scripts/prepare-domains.py
+          python3 scripts/prepare-update-runtime.py
+          swift build --build-system native -c release --target NearpaneCore --disable-sandbox \
+            --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
+            --config-path "$build_root/config" --security-path "$build_root/security" \
+            2>&1 | tee build/public-000-evidence/optimized-core.log
       - name: Test integrated source
         run: |
           mkdir -p build/public-000-evidence

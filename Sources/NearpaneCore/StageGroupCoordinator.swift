@@ -650,18 +650,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 throw StageSwitchError.interrupted
             }
         }
-        // Keep the captured session actor-bound through nested predicate/autoclosure lowering.
+        // Check the session directly, without capturing it in nested predicates.
         @MainActor func validate(_ next: StageWindowSample) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
                   next.sequence > last.sequence, next.windows.keys == first.windows.keys,
-                  next.windows.allSatisfy({ $0.key == $0.value.window && $0.value.lifetime == first.windows[$0.key]?.lifetime }),
-                  enrolled.allSatisfy({ member in
-                      guard let state = next.windows[member.windowHint] else { return false }
-                      return session.mayManage(state) && store.isBound(member, to: state.lifetime)
-                  }),
-                  otherIDs.allSatisfy({ next.windows[$0] == first.windows[$0] }) else { throw StageSwitchError.interrupted }
+                  next.windows.allSatisfy({ $0.key == $0.value.window && $0.value.lifetime == first.windows[$0.key]?.lifetime })
+            else { throw StageSwitchError.interrupted }
+            for member in enrolled {
+                guard let state = next.windows[member.windowHint],
+                      session.mayManage(state), store.isBound(member, to: state.lifetime)
+                else { throw StageSwitchError.interrupted }
+            }
+            guard otherIDs.allSatisfy({ next.windows[$0] == first.windows[$0] }) else { throw StageSwitchError.interrupted }
             return next
         }
         func read() async throws -> StageWindowSample {
@@ -790,8 +792,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 throw StageSwitchError.incomplete
             }
             catch let proof as UnsubmittedCornerHide {
-                let yielding = epoch == token && !Task.isCancelled && proof.yieldedFocus == nil &&
-                    !current() && newerChoice() && session.qualifiedHiddenState == mechanism
+                let yielding: Bool
+                if epoch == token, !Task.isCancelled, proof.yieldedFocus == nil, !current(), newerChoice() {
+                    yielding = session.qualifiedHiddenState == mechanism
+                } else {
+                    yielding = false
+                }
                 try recordWithdrawal(proof, command: command, transaction: intent, target: group,
                                      owner: session.engineOwner, yieldingToChoice: yielding)
                 throw yielding ? StageSwitchError.superseded : .interrupted
