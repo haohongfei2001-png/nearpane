@@ -1,15 +1,61 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../assets/release.js', import.meta.url), 'utf8');
-const { qualifiedRelease } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+const { qualifiedRelease, displayRelease } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const checked = ['signed','notarized','gatekeeper','cleanInstall','realMusicPlayback','realScreenshotAttachment'];
 const good = {schemaVersion:1,product:'Nearpane',version:'0.0.0',build:101,status:'GO',publishedAt:'2026-11-29T12:00:00Z',sourceCommit:'a'.repeat(40),minimumMacOS:'26.0',architecture:'arm64',releaseURL:'https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0',download:{url:'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg',bytes:24680000,sha256:'b'.repeat(64)},verification:Object.fromEntries(checked.map(name=>[name,true])),compatibility:{players:['Apple Music (local tracks)'],browsers:['Chrome'],aiDestinations:['ChatGPT']}};
-assert(qualifiedRelease(good));
-assert.equal(qualifiedRelease({...good,download:{...good.download,url:good.download.url.replace("-101-arm64.dmg","-100-arm64.dmg")}}),null,"Stale build 100 asset");
 assert.equal(qualifiedRelease(JSON.parse(await readFile(new URL('../release.json',import.meta.url),'utf8'))),null,'Checked-in HOLD must not expose a package');
-for (const check of checked) assert.equal(qualifiedRelease({...good,verification:{...good.verification,[check]:false}}),null,`${check} is required`);
-for (const [key,value] of [['status','HOLD'],['product','LyricTile'],['build',1],['minimumMacOS',null],['sourceCommit',null],['publishedAt',null],['architecture','unknown'],['releaseURL','https://github.com/haohongfei2001-png/nearpane/releases/latest']]) assert.equal(qualifiedRelease({...good,[key]:value}),null,key);
-for (const url of [good.download.url.replace('Nearpane','LyricTile'),good.download.url.replace('/nearpane-v0.0.0/','/lyrictile-v1.0.0-build49/'),good.download.url.replace('github.com','github.com.evil.test'),good.download.url.replace('https:','http:'),good.download.url.replace('/download/nearpane-v0.0.0/','/latest/download/'),good.download.url+'?redirect=1',good.download.url.replace('-101-arm64.dmg','-101-x86_64.dmg'),good.download.url.replace('Nearpane-0.0.0-','Nearpane-5.22-')]) assert.equal(qualifiedRelease({...good,download:{...good.download,url}}),null,url);
-for (const update of [{sha256:''},{sha256:'b'.repeat(63)},{bytes:0},{bytes:-1}]) assert.equal(qualifiedRelease({...good,download:{...good.download,...update}}),null);
-assert.equal(qualifiedRelease({...good,compatibility:{players:[],browsers:[],aiDestinations:[]}}),null);
-console.log('PASS: qualified Nearpane download, HOLD, missing evidence, wrong product/channel/architecture/version and corrupt metadata.');
+for (const status of ['HOLD','READY','DRAFT','go','',null,undefined]) {
+  assert.equal(qualifiedRelease({...good,status}),null,`Unqualified status: ${status}`);
+}
+
+function displayFixture() {
+  const element = (textContent = '') => ({
+    textContent, href:'release-notes.html', hidden:true, attributes:new Map([['target','_blank']]),
+    removeAttribute(name) { this.attributes.delete(name); },
+    setAttribute(name,value) { this.attributes.set(name,value); }
+  });
+  const status = element(), faq = element(), download = element(), releaseLink = element();
+  const notice = element('正式安装包已完成本页所列的签名、公证与发行验收。');
+  const details = element(), hold = element();
+  hold.hidden = false;
+  const nodes = new Map([
+    ['[data-release-status]',[status]], ['[data-download-faq]',[faq]],
+    ['[data-download-link]',[download]], ['[data-release-url]',[releaseLink]],
+    ['[data-release-only]',[notice,details]], ['.document-notice [data-release-only]',[notice]],
+    ['[data-hold-only]',[hold]]
+  ]);
+  return {document:{querySelectorAll:selector=>nodes.get(selector) || []},status,faq,download,releaseLink,notice,details,hold};
+}
+
+for (const status of ['GO','READY_FOR_PUBLIC_READBACK']) {
+  const candidate = {...good,status};
+  const release = qualifiedRelease(candidate);
+  assert(release,`${status} with all evidence should allow the fixed download`);
+  assert.equal(qualifiedRelease({...candidate,download:{...good.download,url:good.download.url.replace('-101-arm64.dmg','-100-arm64.dmg')}}),null,`${status}: stale build 100 asset`);
+  assert.equal(qualifiedRelease({...candidate,verification:undefined}),null,`${status}: absent verification evidence`);
+  for (const check of checked) assert.equal(qualifiedRelease({...candidate,verification:{...good.verification,[check]:false}}),null,`${status}: ${check} is required`);
+  for (const [key,value] of [['product','LyricTile'],['build',1],['minimumMacOS',null],['sourceCommit',null],['publishedAt',null],['architecture','unknown'],['releaseURL','https://github.com/haohongfei2001-png/nearpane/releases/latest']]) assert.equal(qualifiedRelease({...candidate,[key]:value}),null,`${status}: ${key}`);
+  for (const url of [good.download.url.replace('Nearpane','LyricTile'),good.download.url.replace('/nearpane-v0.0.0/','/lyrictile-v1.0.0-build49/'),good.download.url.replace('github.com','github.com.evil.test'),good.download.url.replace('https:','http:'),good.download.url.replace('/download/nearpane-v0.0.0/','/latest/download/'),good.download.url+'?redirect=1',good.download.url.replace('-101-arm64.dmg','-101-x86_64.dmg'),good.download.url.replace('Nearpane-0.0.0-','Nearpane-5.22-')]) assert.equal(qualifiedRelease({...candidate,download:{...good.download,url}}),null,`${status}: ${url}`);
+  for (const update of [{sha256:''},{sha256:'b'.repeat(63)},{bytes:0},{bytes:-1}]) assert.equal(qualifiedRelease({...candidate,download:{...good.download,...update}}),null,`${status}: corrupt download metadata`);
+  assert.equal(qualifiedRelease({...candidate,compatibility:{players:[],browsers:[],aiDestinations:[]}}),null,`${status}: missing compatibility evidence`);
+
+  const view = displayFixture();
+  displayRelease(release,view.document);
+  assert.equal(view.download.href,good.download.url,`${status}: fixed download is active`);
+  assert.equal(view.download.attributes.has('target'),false);
+  assert.equal(view.releaseLink.href,good.releaseURL);
+  assert.equal(view.details.hidden,false,`${status}: integrity and compatibility details remain visible`);
+  assert.equal(view.hold.hidden,true,`${status}: obsolete HOLD notice is hidden`);
+  if (status === 'GO') {
+    assert.match(view.status.textContent,/正式发行/);
+    assert.match(view.faq.textContent,/已正式发行/);
+    assert.equal(view.notice.hidden,false,'GO reveals the completed-acceptance notice');
+  } else {
+    assert.match(view.status.textContent,/发布验证中/);
+    assert.match(view.faq.textContent,/发布验证/);
+    assert.doesNotMatch(view.status.textContent + view.faq.textContent + view.releaseLink.textContent,/正式/);
+    assert.equal(view.notice.hidden,true,'READY must not expose the static completed-acceptance claim');
+  }
+}
+console.log('PASS: GO and READY fixed downloads, truthful transition copy, HOLD/unknown status rejection, required evidence, stale builds and corrupt metadata.');
