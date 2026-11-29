@@ -1,0 +1,154 @@
+{
+  "format": 1,
+  "status": "PASS_ENGINEERING_WITH_PRESERVED_PRIOR_FAILURES",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "version": "0.0.0",
+  "build": 101,
+  "nativeUpdaterTests": {
+    "phase": "native-update-tests",
+    "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "exitCode": 0,
+    "durationSeconds": 17.466,
+    "finishedAt": "2026-11-29T14:26:03.378555+00:00",
+    "logSHA256": "e5ba350787edc9f40900245c2db5ae32c472d1dd3b589ab3b90b032cd4a24035",
+    "receiptName": "native-update-tests-51e81b8.json",
+    "receiptSHA256": "0de5ebd8fc2bccaba2529472455e0c64c5a349412e406072bb881fb952118b5c",
+    "testCount": 16,
+    "suiteCount": 3
+  },
+  "pythonEngineeringTests": {
+    "total": 28,
+    "executedSource": "68d5bba3023a0811c414a0589f6e0f5876d64715",
+    "reuseBoundary": "51e only changes a Swift test expression; these Python scripts and production updater code are unchanged",
+    "groups": [
+      {
+        "phase": "update-runtime-tests",
+        "sourceRevision": "68d5bba3023a0811c414a0589f6e0f5876d64715",
+        "exitCode": 0,
+        "durationSeconds": 0.476,
+        "finishedAt": "2026-11-29T14:22:30.726748+00:00",
+        "logSHA256": "e34bbc677c14b125f9ccb68304940462c5bde90a1c7d9cc7b491e6f2b8053238",
+        "receiptName": "update-runtime-tests-68d5bba.json",
+        "receiptSHA256": "090ed88b490b74db830fbffd9f7d052b96b4e663e7f174840321e598c1851a32",
+        "testCount": 7
+      },
+      {
+        "phase": "release-policy-tests",
+        "sourceRevision": "68d5bba3023a0811c414a0589f6e0f5876d64715",
+        "exitCode": 0,
+        "durationSeconds": 0.366,
+        "finishedAt": "2026-11-29T14:22:31.093799+00:00",
+        "logSHA256": "b98d97a30579f4bb7543e8bde1fe2372ee04d8b02c0cf619d3b918fed1ac8f4e",
+        "receiptName": "release-policy-tests-68d5bba.json",
+        "receiptSHA256": "ad5c1b6df459d38d5f10f5511e1ec6c6bafd570912e41464e36e05e47f828d2e",
+        "testCount": 12
+      },
+      {
+        "phase": "appcast-tests",
+        "sourceRevision": "68d5bba3023a0811c414a0589f6e0f5876d64715",
+        "exitCode": 0,
+        "durationSeconds": 0.294,
+        "finishedAt": "2026-11-29T14:22:31.388795+00:00",
+        "logSHA256": "a2f243794c6d0bb3411a92861920e8af2aa57f8f26a66b669fec6894341696f0",
+        "receiptName": "appcast-tests-68d5bba.json",
+        "receiptSHA256": "b3a7099fa75177aab9af35b92eb13d22a6c11c7d5d76e6e6d6ee1ef783a83d36",
+        "testCount": 9
+      }
+    ]
+  },
+  "signedBuild": {
+    "phase": "signed-build",
+    "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "exitCode": 0,
+    "durationSeconds": 417.733,
+    "finishedAt": "2026-11-29T14:33:01.120832+00:00",
+    "logSHA256": "a5b023d00089b860c3322b2e4b08824e12b5700f0d2acdddd2d0f7e0f34aae85",
+    "receiptName": "signed-build-51e81b8.json",
+    "receiptSHA256": "e10eb91935a75766fa51a8dedee98d7288bc22b9fcafd646617eb631ef3c0983"
+  },
+  "notarizationResume": {
+    "phase": "notarization-resume",
+    "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "exitCode": 0,
+    "elapsedSeconds": 55.451,
+    "completedAt": "2026-11-29T14:41:23.711374+00:00",
+    "logSHA256": "1f40505c8d39718101dbc564dce2b42c95fcb08ea0eacef282240ec462cfba79",
+    "receiptName": "notarization-resume-51e81b8.json",
+    "receiptSHA256": "dfc6ef054b64cc3a282172179ca32029ac61c44764ed16e60ff7b9a9d419aa55"
+  },
+  "preservedPriorFailures": [
+    {
+      "phase": {
+        "phase": "native-update-tests",
+        "sourceRevision": "68d5bba3023a0811c414a0589f6e0f5876d64715",
+        "exitCode": 1,
+        "durationSeconds": 46.41,
+        "finishedAt": "2026-11-29T14:23:17.801044+00:00",
+        "logSHA256": "32b0e39fe19e709b3217ec91a6086958f891c51e20fd6e2b15672e9c15b68916",
+        "receiptName": "native-update-tests-68d5bba.json",
+        "receiptSHA256": "1c5f34bd7e1beb8d85502602d958a461bb706d0edf8f1739a087c732e3ef9b5b"
+      },
+      "reason": "Swift Testing macro compiler failure; 51e rewrites only test expression before exact-source native tests and the only final product build"
+    },
+    {
+      "phase": {
+        "phase": "notarization",
+        "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+        "exitCode": 1,
+        "durationSeconds": 60.618,
+        "finishedAt": "2026-11-29T14:34:01.741270+00:00",
+        "logSHA256": "25455beba764223b1e04ce9dcd122b837b2d8afcff21bec2eb66bf03b3e225ef",
+        "receiptName": "notarization-51e81b8.json",
+        "receiptSHA256": "2103e66336ad1e7fef81e24f81ee820435149905c1677c1a8b97460e224a241a"
+      },
+      "reason": "Initial DMG codesign failed; same signing command retry succeeded, then existing App submission reused and DMG notarization resumed"
+    }
+  ],
+  "notary": {
+    "app": {
+      "archiveSHA256": "aca197e2e3acc9a0004b1e270bbee2a07e19ba09e558268073d4adecff0bd176",
+      "createdDate": "2026-11-29T14:33:08.283Z",
+      "id": "8dfb768e-3eca-4273-bdda-cf2e95f6651d",
+      "message": "Successfully received submission info",
+      "name": "Nearpane-0.0.0-101-arm64.zip",
+      "status": "Accepted"
+    },
+    "installer": {
+      "archiveSHA256": "6efd4620ca4f1ac071bebc8faea81b61aba17cd695880cd6b162d0788b76e73a",
+      "id": "54949200-f2f3-46e7-ac18-c99aa7b75c9d",
+      "message": "Processing complete",
+      "stapledSHA256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+      "status": "Accepted"
+    },
+    "lyrics": {
+      "archiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+      "createdDate": "2026-11-29T12:16:17.728Z",
+      "id": "059bb9fd-c47c-4b13-9685-0af9b5ecb39b",
+      "message": "Successfully received submission info",
+      "name": "Nearpane-0.0.0-101-lyrics.zip",
+      "status": "Accepted"
+    }
+  },
+  "artifacts": {
+    "Nearpane-0.0.0-101-arm64.dmg": {
+      "byteCount": 28538711,
+      "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e"
+    },
+    "Nearpane-0.0.0-101-arm64.zip": {
+      "byteCount": 24727418,
+      "sha256": "f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd"
+    },
+    "Nearpane-0.0.0-101-lyrics.zip": {
+      "byteCount": 66051,
+      "sha256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a"
+    },
+    "Nearpane-0.0.0-101-riftlet.zip": {
+      "byteCount": 284533,
+      "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
+    }
+  },
+  "moduleSourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "publicModuleBytesUnchanged": true,
+  "releaseQualification": "HOLD",
+  "scope": "native targeted tests, unchanged Python packaging tests, exact signed build and Apple/Gatekeeper engineering evidence; separate actual workflow receipts remain required"
+}

@@ -1,6 +1,30 @@
 # Nearpane 0.0.0（101）：冻结候选的有限剩余操作
 
-**当前 Host 仍 HOLD；所有者已要求改为自动更新，7f 手动宿主候选已退役。** 新自动更新宿主的源码、成品与实测结果以 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md) 最新状态为准。下方保留前一轮已完成范围及原三项缺口，不能继续据旧 7f 身份发布；新的自动更新完整链路另由 `application_automatic_update` 验证，原 17 项门禁不减少。历史说明仍保存在 [归档](CODEX_REMAINDER.historical-before-7f-20261129.md)。
+**当前 Host 仍 HOLD；唯一候选已冻结为 51e 自动更新包，7f 手动宿主已退役。** 签名公证、真实自动升级、最终同包干净安装 CI 和本机安装/重启均已完成。`application_automatic_update` 已有通过证据，不再交接该项。原三项业务门禁保持 HOLD。现行共 18 项门禁，当前完整身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md#当前自动更新候选51e)。
+
+## 0. 本次唯一执行输入
+
+| 输入 | 当前值 |
+| --- | --- |
+| 产品源码 / 版本 | `51e81b81f07c683ff26b2f68cb7abdf07932e38e` / 0.0.0（101），arm64，自动更新 |
+| 冻结输出目录 | `/private/tmp/nearpane-auto-update-20261129/public-0.0.0-101-51e81b8` |
+| 已校验本机备用包 | `~/Library/Caches/NearpanePublicAcceptance/automatic101-51e81b8/production`；其中 ZIP/DMG 与本表哈希相同 |
+| 工程 Draft | `462419585`，`nearpane-engineering-0.0.0-101-auto-51e81b8`，draft/prerelease，HOLD |
+| Host ZIP | asset `808710203`，24,727,418 字节；SHA-256 `f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd` |
+| DMG | asset `808710804`，28,538,711 字节；SHA-256 `a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e` |
+| 已安装 App | `/Applications/Nearpane.app`；Host SHA-256 `7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b`；CDHash `129c071964a6c3f9e5f78d0f841c47c497b71b05` |
+
+App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资产认证回读一致。16 项原生定向测试通过；28 项 Python 工程测试通过范围按未变脚本继承。同包 clean-install CI `46276536647`、真实自动下载→正常退出安装→普通重开、最终本机安装和重启的三份独立收据均见 [当前候选](FINAL_CANDIDATE.md#当前自动更新候选51e)。无需重编译、重签、公证、重跑更新或重做已完成的安装 CI。本机音乐现为启用，保留原选择和个人资料；每次动作前重新绑定实际 PID/birth/path/CDHash，不沿用文档内历史 PID。
+
+### 只接续三项本机动作
+
+1. **产品内截图。** 使用自有不透明测试窗口和实际鼠标完成明确选区，按当前屏幕缩放比核对成图像素尺寸、内容、真实收录和排除 Nearpane 自身窗口；补同一短流程中仍未覆盖的连续截图、执行中取消。旧 3616×1566 输出与计划选区不符，仍为 NOT_QUALIFIED，不能改为 PASS。既有两张系统目录收录及等待选择时 X 取消只复用原范围。
+2. **同机真实浏览器草稿。** 在本机允许操作的真实 AI 浏览器新建空白草稿，用两张自有截图检查点按附加、两张附件可见、不自动发送，再做基本拖拽。当前 Pro 的浏览器访问策略曾拒绝这项操作；没有对应可用授权时记录 BLOCKED，不能换云浏览器、模拟页面或绕过 host policy。无需重查架构、重新选择浏览器技术路线或开展兼容性全矩阵。
+3. **一次必要权限拒绝与恢复。** 通过普通 macOS 系统授权界面，验证拒绝→产品明确引导→正常重新授权→功能恢复；不写 TCC 数据库，不降低 Gatekeeper，不批量重置其他 App 权限。
+
+仅为执行这些动作需要时，使用模块管理安装/启用同一已公开 101 Riftlet 原包；不得改写公开 100/101 模块字节。原有未变业务按准确源码/子范围继承，歌词来源错误等历史 FAIL 继续保留，不能把其他成功路径替代它。三项得到真实证据后，按现行 18 项门禁逐项核对；满足发行条件再合并受测产品代码，另建正式 `nearpane-v0.0.0`、开放官网下载并匿名回读冻结哈希，最后发布有效签名 appcast。当前工程 Draft 内有私有升级夹具，**不得直接将该 Draft 公开**。不要因本页、收据或官网文字更新重建另一个 101。
+
+**第 1 节起保留前一轮 7f 的原始范围说明，仅供证据继承；其中的执行身份、手动更新、17 项顶层绑定和“已安装”均不适用于 51e。** 当前命令、成品和门禁以本节及现行 `scripts/public-release.py` 为准，不执行历史 7f 发行指令。历史说明另保存在 [归档](CODEX_REMAINDER.historical-before-7f-20261129.md)。
 
 ## 1. 前一轮输入，仅作历史证据与冻结模块来源
 

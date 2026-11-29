@@ -1,6 +1,30 @@
 # Nearpane 0.0.0（101）：自动更新候选收敛
 
-更新：2026-11-29（北京时间）。**所有者已要求改为自动更新；宿主正式发行仍为 HOLD。** 新宿主正在完成 Sparkle 自动检查、后台下载和正常退出安装，新的产品源码及成品哈希将在构建后冻结。本文件下方 7f 手动候选已退役，仅作旧证据与不可变模块资源来源，不能继续发布为最终宿主。工程 Draft 462329518 已标记 RETIRED，25 项资产保留原字节。原有三项业务缺口继续有效；新增 `application_automatic_update`，共 18 项发行门禁。
+更新：2026-11-29。**唯一当前候选为下述 51e 自动更新宿主，正式发行仍为 HOLD。** 自动更新实现、构建、签名公证及真实自动升级闭环已通过；`application_automatic_update` 取得实际下载、正常退出安装、普通重开和资料保持证据。原有三项业务缺口继续 HOLD；原 17 项加该项，共 18 项发行门禁。
+
+## 当前自动更新候选：51e
+
+- 产品源码：`51e81b81f07c683ff26b2f68cb7abdf07932e38e`；版本 `0.0.0（101）`，arm64，bundle ID `com.holdsnow.nearpane.alpha`。68d 完成自动更新实现；51e 仅修正一处测试表达式，产品代码未变。68d 没有生成 App。
+- [未发布工程 Draft **462419585**](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-64573c5256cdb263f87a)：`nearpane-engineering-0.0.0-101-auto-51e81b8`，target 为上述完整源码，draft=true、prerelease=true、HOLD。11 项资产均已认证下载回读匹配；这不是公开下载验收。
+- 本机冻结输出：`/private/tmp/nearpane-auto-update-20261129/public-0.0.0-101-51e81b8`。持久化回执：同任务目录 `acceptance/engineering-draft-51e81b8/engineering-draft-51e81b8.json`。
+- 已校验的本机备用安装包：`~/Library/Caches/NearpanePublicAcceptance/automatic101-51e81b8/production`；同级 `acceptance` 与 `engineering` 私有保留实际操作、个人资料备份和原始测试日志。只公开安全摘要，不公开个人资料或私有测试地址。
+
+| 当前宿主成品 | Asset ID | 字节数 | SHA-256 |
+| --- | ---: | ---: | --- |
+| Nearpane-0.0.0-101-arm64.zip | 808710203 | 24,727,418 | `f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd` |
+| Nearpane-0.0.0-101-arm64.dmg | 808710804 | 28,538,711 | `a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e` |
+
+App 公证 `8dfb768e-3eca-4273-bdda-cf2e95f6651d`、DMG 公证 `54949200-f2f3-46e7-ac18-c99aa7b75c9d` 均为 Apple **Accepted**；App/DMG 附票及 Gatekeeper **PASS**。音乐 ZIP 复用原 Accepted 记录，Riftlet 为签名纯资源包。公开 `nearpane-modules-0.0.0-101` 的两个 ZIP 及 `OfficialModules.json` 均复用原字节，模块源码来源仍为 7f，与新 Host 源码分开记录。
+
+51e 的 **16 项原生定向测试通过**；**28 项 Python 工程测试在 Mac 通过**，其脚本从 68d 至 51e 未变，按该增量范围继承。[工程收据摘要](../../verification/public-release-0.0.0/automatic-update/2026-11-29/engineering-51e81b8-summary.json)保留先前测试宏编译失败及 DMG 签名首次失败，后续成功不改写历史。最终同一 DMG 的 [CI 46276536647](https://github.com/haohongfei2001-png/nearpane/actions/runs/46276536647) 已通过干净安装、正常首启、两次正常退出及重启，产品构建 job 跳过。默认仅音乐预装启用，Riftlet 未安装且停用，两个退出均有独立内核状态 0。[同包独立核验](../../verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)不借用 7f 的安装结果。
+
+[实机自动升级核验](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)：私有工程前驱 build 100 正常启动，无手动检查动作即自动下载、验签并准备安装；正常退出后被 Sparkle 替换为上述完整 51e App。之后普通重开，活动资料代次与模块选择保持，169 文件无缺失，167 份字节相同；另两份仅刷新歌词访问时间与窗口恢复状态。工程前驱仅用于本次真实链路测试，从自身签名 Info 读取私有通道；它不是两个已退役公开 100 候选，也不证明旧手动 7f 能自行获得更新。没有测试“立即安装并重开”按钮的完整业务链，正常退出没有冒称自动重启。
+
+[最终本机安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)：从同一 DMG 替换 `/Applications/Nearpane.app`，签名、附票、Gatekeeper、整包摘要、正常启动及重启通过；音乐原启用选择保留。运行 Host SHA-256 为 `7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b`，CDHash 为 `129c071964a6c3f9e5f78d0f841c47c497b71b05`。设置实读两个自动更新开关为开启，正式 feed 正确，工程 marker 不存在。旧手动 App 已移出“应用程序”，仅保留私有回退副本。本机正常退出证明请求被接受和进程消失，退出码未观察，不移用 CI 的内核退出码。
+
+当前有限剩余范围：受控产品内截图成功并收录、排除宿主及未覆盖的连续/执行中取消子项；同机授权真实浏览器双附件、不发送及基本拖拽；一次必要权限拒绝与正常恢复。官网最终 Host 下载回读仍为条件发布后的步骤。固定更新地址的签名空 feed 已上线且回读验签通过，**0 个更新条目**；`release.json` 仍 HOLD / download=null，未公开 Host。当前工程 Draft 另存私有升级夹具，不能将它直接改为公开 Release；取得现行门禁资格后另建正式 `nearpane-v0.0.0`，复用本节冻结成品。
+
+**以下 7f 章节均是退役候选的历史记录，保留原 SHA、原结果和适用范围。** 其中“当前/最终”、手动更新及 17 项门禁指当时状态，不是新的执行指令；当前发布只使用本节 51e 和现行 18 项 gate。工程 Draft 462329518 已标记 RETIRED，25 项资产保留原字节；不得重新发行 7f、覆盖公开模块或因历史文字自动另立构建号。
 
 ## 已退役手动候选的身份与不可变模块来源
 
@@ -17,13 +41,13 @@
 | Nearpane-0.0.0-101-lyrics.zip | 66,051 | `74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a` |
 | Nearpane-0.0.0-101-riftlet.zip | 284,533 | `03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81` |
 
-[当前工程草稿 Release **462329518**](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-57a2ddd1db30bb4ec5cf)：`nearpane-engineering-0.0.0-101-7f1a316`，target 为上述完整源码；最终 DMG asset **808295704**。它仍是未公开工程草稿，不是正式 Release。
+[已退役工程草稿 Release **462329518**](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-57a2ddd1db30bb4ec5cf)：`nearpane-engineering-0.0.0-101-7f1a316`，target 为上述完整源码；当时 DMG asset **808295704**。它保留历史资产，不是当前候选或正式 Release。
 
 模块已公开于 [nearpane-modules-0.0.0-101](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-101)，Release **462330008**、target 为上述完整源码、prerelease=true。音乐 asset **808298316**、截图 asset **808298317**；GitHub 返回的 digest/size 与本表一致。公开模块不等于宿主发行，旧 build 100 资源字节保持不变。
 
 `scripts/public-release.py` 的 build 101 pin 只登记上述实际公开 Riftlet seal；旧 `b0f2deb` pin 是被并行证据提交带入的错误候选指向，纠正记录不会替换任何公开资产。
 
-## 当前已观察结果与边界
+## 7f 历史观察结果与边界
 
 - 本轮发行操作者报告：同一 `7f1a316` App、音乐模块和 DMG 均获 Apple Accepted；App 与 DMG 附票和 Gatekeeper 通过。原始收据：`/private/tmp/nearpane-public-000-20261129/native-notarization-7f1a316.json`；工程草稿同名资产 **808295853**，SHA-256 `78c93fab54d4e745690ae3dde213fc8e2bdd2b011f2fe1fd5c870670b0a08c54`。
 - 本机真实业务证据目录：`/Users/hhf/Library/Caches/NearpanePublicAcceptance/final101-7f1a316`。[独立回读收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-transport-7f1a316.json)核对了 19 份原始记录、动作的 PID/birth/path 及同一 Host 哈希：pause 42.405 秒 → 约 65.46 秒后音乐板仍保留 → resume 43.452 秒 → next 到 Go（persistent ID `3960A29D13DC1058`）→ 一次物理 seek 到 139.463 秒 → 后续 pause 148.348 秒。226.453 秒是歌曲总时长，并非第二次跳转。仅这些实际操作通过，不授予整项歌词、播放器退出或首次权限门禁 PASS。

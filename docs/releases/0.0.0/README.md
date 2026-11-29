@@ -1,6 +1,10 @@
 # Nearpane 0.0.0 首次公开发行
 
-**发行裁决：HOLD。所有者已要求 0.0.0（101）改为自动更新；7f 手动候选已退役。** 新宿主正在完成自动检查、后台下载、正常退出安装及必要的实际升级验证，最终身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md)。下方的旧签名、公证、安装与业务结果保留各自源码范围，不能直接授予新宿主整包通过资格。
+**发行裁决：HOLD。唯一当前自动更新候选为 `51e81b81f07c683ff26b2f68cb7abdf07932e38e`，版本 0.0.0（101）；7f 手动候选已退役。** 构建、Developer ID 签名、App/DMG Apple Accepted、附票与 Gatekeeper 已通过。真实自动检查/下载、正常退出安装、普通重开及资料保持已通过；最终同包干净安装 CI `46276536647` 和本机 `/Applications/Nearpane.app` 安装、启动及重启也已通过。
+
+未发布工程 Draft **462419585**（`nearpane-engineering-0.0.0-101-auto-51e81b8`）保持 draft/prerelease/HOLD，11 项资产已认证下载回读；Host ZIP asset **808710203**、DMG asset **808710804** 的完整哈希及公证 ID 见 [当前候选](FINAL_CANDIDATE.md#当前自动更新候选51e)。**16 项原生定向测试**及**28 项 Python 工程测试**通过；Python 范围按 68d 至 51e 未变脚本继承，不替代实际升级或业务验收。
+
+当前剩余业务收敛到：受控产品截图成功/收录/排自身及未覆盖的连续与执行中取消子项、同机真实浏览器双附件/不发送/基本拖拽、一次必要权限拒绝与正常恢复这三项原缺口。新的 [自动升级](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)、[干净安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)和 [本机安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)各自绑定实际 51e 成品；下方 7f 业务只保留原候选和子范围，不增加全矩阵，也不冒充新包全业务通过。官网仍 HOLD / download=null；签名空 feed 含 0 个条目，未公开 Host。工程 Draft 含私有升级夹具，正式发行须另建产品 Release。
 
 更新：2026-11-29。既有 [17 项生产门禁](../../release/0.0.0/ENGINEERING.md#final-evidence-and-publication)保留，新增自动更新完整链路检查，共 18 项。此次用户明确授权宿主功能改变，允许必要的新宿主构建、签名和公证，但只能保留一个当前候选；100／101 已公开模块归档继续按原哈希复用，不重签或覆盖。
 
@@ -8,7 +12,7 @@
 
 | 项目 | 已核实事实与范围 |
 | --- | --- |
-| 应用身份 | Nearpane 0.0.0 / build 101 / `com.holdsnow.nearpane.alpha`；Host SHA-256 `725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1`。完整 App、ZIP、DMG 身份见 [最终候选](FINAL_CANDIDATE.md#冻结身份与不可变字节)。 |
+| 应用身份 | 已退役 7f：Nearpane 0.0.0 / build 101 / `com.holdsnow.nearpane.alpha`；Host SHA-256 `725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1`。原 App、ZIP、DMG 身份见 [历史候选](FINAL_CANDIDATE.md#已退役手动候选的身份与不可变模块来源)。 |
 | 签名与公证 | 同一 7f App、音乐模块、DMG 均 Apple Accepted，App 与 DMG 附票/Gatekeeper 通过。工程 Draft Release **462329518**、最终 DMG asset **808295704**；未公开宿主。无需重建、重签或重复公证。 |
 | 源码验证 | [7f 收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-7f1a316.json)：本机 exact 7f 模块专项 **23 项 / 1 套件，0.589 秒**通过；与 7f 完整 Git tree 相同的 PR merge checkout **1,149 项 / 182 套件，57.686 秒**通过；exact 7f 优化编译通过。两条 workflow 整体仍 **CANCELLED**，后续原生界面步骤未运行。 |
 | 真实音乐控制 | [19 份原始记录的独立回读](../../verification/public-release-0.0.0/native/2026-11-29/real-music-transport-7f1a316.json)：暂停至 42.405 秒、约 65.46 秒后板仍保留、恢复至 43.452 秒、下一首切到 Go、一次物理进度操作至 139.463 秒、后续暂停至 148.348 秒。**226.453 秒是歌曲总时长，不是第二次 seek。** 这些结果不授予整个音乐、歌词或首次权限门禁通过。 |
@@ -32,7 +36,7 @@
 
 [nearpane.com](https://nearpane.com) 的原首页及新增音乐展示保留，当前清单为 **build 101 / HOLD / download=null**，[最后线上回读](../../verification/public-release-0.0.0/website/2026-11-29/current-site-hold-readback.json)确认原首屏之后仍首先展示音乐板。已有 [线上回读](../../verification/public-release-0.0.0/website/2026-11-29/online-verification-build101.json)不代表普通用户已可下载 App。后续只需在生产门禁满足后完成正式下载过渡及实际回读，不重新设计官网。
 
-## 当前尚缺的真实闭环
+## 7f 历史待验描述（本轮接续范围以上文为准）
 
 - **音乐剩余项：**真实上一首换曲、暂停态 seek、播放器选择与重连规则、相应间隔/连续控制，以及本候选真实封面、歌词来源与同步。已有六项控制及一次真实 Music 退出撤板结果按原范围保留；其他播放器未验证的支持不对外宣传。
 - **截图与文件：**目录选择、两张指定路径系统窗口截图收录和选择阶段 X 取消已有证据；仍须补默认系统截图路径、区域/全屏及跨屏 SCK、Host 排除、连续截图、鼠标 X/Escape 与取消后的迟到结果检查；历史/仓库/翻页、失败恢复和启停/删除保资料/重下仍须绑定 7f。现有 [自有目标工具](../../../scripts/acceptance/public-000-sck-README.md)只是工具准备；两块已知显示器均为 2×，没有混合 1×/2× 实测证据。
