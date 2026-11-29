@@ -81,3 +81,33 @@
     $("#desk-windows").animate([{opacity:.85},{opacity:1}],{duration:260,easing:"ease-out"});
   }));
 })();
+
+// Switch between two original native screenshots; this does not control a player.
+(() => {
+  const scene = document.querySelector("#music-scene");
+  if (!scene) return;
+  const views = {
+    controls: {
+      image: "assets/music/desktop-controls.webp",
+      alt: "真实原生开发画面：前台为预览中的文稿，右侧音乐板显示 Josh Woodward 的 Good To Go、原专辑封面、当前歌词和悬停播放控制。",
+      caption: "切去文稿。封面、歌词和播放控制，仍在这一侧。"
+    },
+    reading: {
+      image: "assets/music/desktop-reading.webp",
+      alt: "真实原生开发画面：在预览中阅读文稿时，右侧音乐板继续显示 Good To Go 的本地同步歌词。",
+      caption: "回到阅读。移开指针，让正在唱的那一句留下。"
+    }
+  };
+  document.querySelectorAll("[data-music-view]").forEach(button => button.addEventListener("click", () => {
+    const view = views[button.dataset.musicView];
+    if (!view) return;
+    scene.src = view.image;
+    scene.alt = view.alt;
+    document.querySelector("#music-caption-text").textContent = view.caption;
+    document.querySelectorAll("[data-music-view]").forEach(candidate => {
+      const selected = candidate === button;
+      candidate.classList.toggle("is-selected", selected);
+      candidate.setAttribute("aria-pressed", String(selected));
+    });
+  }));
+})();
