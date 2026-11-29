@@ -1,0 +1,284 @@
+{
+  "format": 1,
+  "recordedAt": "2026-11-29T12:11:59.778890+00:00",
+  "sourceHead": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "status": "CI_PASS_RELEASE_HOLD",
+  "public": {
+    "runID": 46259316908,
+    "jobID": 141335107215,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46259316908/job/141335107215",
+    "conclusion": "success",
+    "apiHeadSHA": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "actualCheckoutSHA": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "startedAt": "2026-11-29T11:51:48Z",
+    "completedAt": "2026-11-29T12:04:46Z",
+    "jobSeconds": 778.0,
+    "sourceTests": {
+      "result": "PASS",
+      "tests": 1148,
+      "suites": 182,
+      "seconds": 48.2,
+      "testingLibraryVersion": 1902
+    },
+    "log": {
+      "retrievedVia": "gh run view --repo haohongfei2001-png/nearpane --job JOB --log",
+      "byteCount": 1987901,
+      "lineCount": 13751,
+      "sha256": "ac636ea281e9bd36154da4bc0801527e94272f0a5f395a13a64ad191fa9decd6"
+    },
+    "steps": [
+      {
+        "name": "Verify public release rejection gates",
+        "conclusion": "success",
+        "durationSeconds": 0.0
+      },
+      {
+        "name": "Verify optimized application compilation before the full suite",
+        "conclusion": "success",
+        "durationSeconds": 372.0
+      },
+      {
+        "name": "Test integrated source",
+        "conclusion": "success",
+        "durationSeconds": 260.0
+      },
+      {
+        "name": "Build the complete native application",
+        "conclusion": "success",
+        "durationSeconds": 17.0
+      },
+      {
+        "name": "Package both modules and the public Host preset",
+        "conclusion": "success",
+        "durationSeconds": 78.0
+      },
+      {
+        "name": "Inspect the actual packaged application",
+        "conclusion": "success",
+        "durationSeconds": 0.0
+      }
+    ],
+    "runner": {
+      "os": "macOS 26.7.2",
+      "build": "25G332",
+      "image": "macos-26-arm64",
+      "imageVersion": "20261123.0526.1",
+      "swiftDriverVersion": "1.148.6"
+    },
+    "rejectionTests": {
+      "result": "PASS",
+      "tests": 9,
+      "seconds": 0.026
+    },
+    "compilation": {
+      "optimizedEntireApplicationSeconds": 348.7,
+      "sourceTestBuildSeconds": 204.13,
+      "incrementalAppBuildSeconds": 1.09
+    },
+    "relevantSuites": [
+      {
+        "suite": "FilteredScreenshotCaptureTests",
+        "result": "PASS",
+        "seconds": 0.01
+      },
+      {
+        "suite": "TrayCaptureSessionTests",
+        "result": "PASS",
+        "seconds": 1.681
+      },
+      {
+        "suite": "NotebookLayoutIsolationTests",
+        "result": "PASS",
+        "seconds": 0.038
+      }
+    ],
+    "packaging": {
+      "version": "0.0.0",
+      "build": 101,
+      "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+      "result": "PASS engineering package integrity",
+      "signing": "ADHOC_ENGINEERING_ONLY",
+      "decision": "HOLD",
+      "notarization": "NOT_RUN",
+      "gatekeeper": "NOT_RUN",
+      "twoOfficialModuleResourcesPackaged": true
+    },
+    "scope": "Optimized application compilation, complete source tests, native App build, two-module public-preset packaging and package integrity. No final Developer ID/notarized installation or actual music/SCK/browser business qualification."
+  },
+  "quickNotes": {
+    "runID": 46259316879,
+    "jobID": 141335107227,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46259316879/job/141335107227",
+    "conclusion": "success",
+    "apiHeadSHA": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "actualCheckoutSHA": "fb851e0cc294c32b0e57478ffcde83f2c5d1d4a2",
+    "startedAt": "2026-11-29T11:51:48Z",
+    "completedAt": "2026-11-29T12:08:36Z",
+    "jobSeconds": 1008.0,
+    "sourceTests": {
+      "result": "PASS",
+      "tests": 1148,
+      "suites": 182,
+      "seconds": 57.003,
+      "testingLibraryVersion": 1902
+    },
+    "log": {
+      "retrievedVia": "gh run view --repo haohongfei2001-png/nearpane --job JOB --log",
+      "byteCount": 2629438,
+      "lineCount": 17048,
+      "sha256": "2f728d146708f33c903ecbbf8dad64cda07f3e1d2f8ff6a32840221b852437a9"
+    },
+    "steps": [
+      {
+        "name": "Run complete product test suite",
+        "conclusion": "success",
+        "durationSeconds": 460.0
+      },
+      {
+        "name": "Compile and verify complete packaged Host",
+        "conclusion": "success",
+        "durationSeconds": 239.0
+      },
+      {
+        "name": "Exercise existing native workbench regression suite",
+        "conclusion": "success",
+        "durationSeconds": 39.0
+      },
+      {
+        "name": "Capture complete native desktop and actual window thumbnails",
+        "conclusion": "success",
+        "durationSeconds": 132.0
+      },
+      {
+        "name": "Exercise Quick Notes native input, screenshots and process recovery",
+        "conclusion": "success",
+        "durationSeconds": 72.0
+      }
+    ],
+    "compilation": {
+      "sourceTestBuildSeconds": 364.32,
+      "completeDebugAppBuildSeconds": 207.84
+    },
+    "checkoutMode": "refs/remotes/pull/27/merge",
+    "native": {
+      "workbench": {
+        "status": "PASS",
+        "sourceCommit": "fb851e0cc294c32b0e57478ffcde83f2c5d1d4a2",
+        "scope": "Packaged native UI / isolated fixture data / no real Spaces qualification"
+      },
+      "desktop": {
+        "status": "PASS",
+        "scope": "Disposable GitHub Actions login session; real native desktop/window thumbnails with generated fixture content. Runner-only display/material changes, not the user Mac."
+      },
+      "quickNotes": {
+        "status": "PASS",
+        "sourceCommit": "fb851e0cc294c32b0e57478ffcde83f2c5d1d4a2",
+        "scope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+        "processes": [
+          {
+            "mode": "ui",
+            "label": "native-ui",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "readback",
+            "label": "normal-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "crash-write",
+            "label": "crash-write",
+            "exit": -9,
+            "exited": true,
+            "passed": true,
+            "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
+            "readyMarkerObserved": true
+          },
+          {
+            "mode": "crash-readback",
+            "label": "crash-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "migration",
+            "label": "legacy-migration",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "migration",
+            "label": "legacy-migration-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          }
+        ],
+        "checks": [
+          {
+            "check": "real-application-termination",
+            "passed": true,
+            "detail": "Requires NSApplication.willTerminateNotification and the production delegate's committed shutdown, with unchanged records on disk."
+          },
+          {
+            "check": "legacy-backup-and-other-domains",
+            "passed": true,
+            "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."
+          },
+          {
+            "check": "migration-idempotent-relaunch",
+            "passed": true,
+            "detail": "A second independent Host process leaves the v2 file byte-identical."
+          }
+        ],
+        "reduceTransparencyPreferenceRestored": true
+      }
+    },
+    "scope": "Actual packaged AppKit/SwiftUI and native input/restart/crash/migration checks use dedicated acceptance entry points, executable-bound isolated profiles and generated library/playback contents. This does not qualify real players, AI draft attachment, SCK capture, real Spaces or a clean final public install."
+  },
+  "sourceRelationship": {
+    "publicExactHead": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "quickNotesMergeCheckout": "fb851e0cc294c32b0e57478ffcde83f2c5d1d4a2",
+    "gitCompare": "https://github.com/haohongfei2001-png/nearpane/compare/b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb...fb851e0cc294c32b0e57478ffcde83f2c5d1d4a2",
+    "compareStatus": "ahead",
+    "aheadCommits": 1,
+    "changedFiles": [],
+    "publicTree": "e64e5c45497302a51d57f882235cc41ec98cff11",
+    "quickNotesTree": "e64e5c45497302a51d57f882235cc41ec98cff11",
+    "fullTreeIdentical": true,
+    "meaning": "QuickNotes ran the PR merge commit, whose complete tree is identical to the public candidate head. Commit identities remain recorded separately."
+  },
+  "acceptanceBoundary": {
+    "sourceTests": "PASS",
+    "optimizedNativeBuild": "PASS",
+    "engineeringPackaging": "PASS",
+    "isolatedNativeFixtureUI": "PASS",
+    "realMusicPlaybackAndTransport": "NOT_TESTED_BY_THESE_RUNS",
+    "realSCKCrossDisplayCaptureAndCancellation": "NOT_TESTED_BY_THESE_RUNS",
+    "realAIDraftAttachment": "NOT_TESTED_BY_THESE_RUNS",
+    "cleanFinalDMGInstallation": "NOT_TESTED_BY_THESE_RUNS",
+    "developerIDNotarizationGatekeeper": "NOT_TESTED_BY_THESE_RUNS",
+    "publicReleaseDecision": "HOLD"
+  },
+  "actionsTakenByReviewer": {
+    "readOnlyGitHubMetadataAndFinalLogs": true,
+    "workflowRerun": false,
+    "productSourceChanges": false,
+    "userMacGUIOrInput": false,
+    "userMacCapture": false
+  },
+  "evidenceHashes": {
+    "Public-job.json": "83b907be2f808c025b58bed92842475d7da874501e37fb4e95f389b266592ce9",
+    "QuickNotes-job.json": "d6c555ae71bb77d9eed5cef4cbcf0b4b9340d184d513500dc77e41b91b88e87c",
+    "head-vs-quicknotes-merge.json": "f688f6a3f9b9794ef8caefd7212fc8614da1697ba6fa6218bc255ca90cf121c2",
+    "Workbench-native.json": "1b81e05f74069bd728705c0f3f6b3537e5172b97156ee9092efb38a837a8bcbc",
+    "Desktop-native.json": "e3cc6e6c32d5b9e360685599e085ce1271bb1f71fd9c6b2fd233cd1fd64781e3",
+    "QuickNotes-native.json": "7cc1289e58a327704d3c36976bc261d86b6d8a39038b3e971e5421f56967c22d"
+  }
+}

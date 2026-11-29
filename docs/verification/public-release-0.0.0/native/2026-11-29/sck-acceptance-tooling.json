@@ -1,0 +1,103 @@
+{
+  "format": 1,
+  "recordedAt": "2026-11-29T12:04:19.389765+00:00",
+  "scope": "Acceptance tooling preparation only; not Nearpane capture acceptance",
+  "baseline": "c2715c8276286b70157228354c96c50e640836c6",
+  "productSourceModified": false,
+  "compiler": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1); target arm64-apple-macosx27.0.0",
+  "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+  "files": {
+    "scripts/acceptance/public-000-sck-input.swift": "5923a9d35a364620c41d6aa2136ac281efce2489229eeb61c931514a2765576f",
+    "scripts/acceptance/public-000-sck-target.swift": "7b35448f2d087fd22a7f2d79f127d0b35d179c244d281019666df548ced5ca37",
+    "scripts/acceptance/public-000-sck-README.md": "7218e6509c14f88bcf2482fe35425ce609482b1c6ad363ca401011cfb1882192"
+  },
+  "input": {
+    "compile": "PASS",
+    "compiledAt": "2026-11-29T12:02:42.047282+00:00",
+    "binaryPath": "/tmp/nearpane-public-000-20261129/public-000-sck-input",
+    "binarySHA256": "415f1f42e69796eacce74bcebe950d327373ef00f22a35c07d6af14ba118aed0",
+    "executed": false,
+    "preflightExecuted": false,
+    "inputIssued": false,
+    "actions": [
+      "drag-cross",
+      "full-click",
+      "cancel-click",
+      "escape"
+    ],
+    "scopeBinding": "Task-root Nearpane public host identity; fixed owned target bundle identity/path; fresh caller-pinned kernel birth/live CDHash; no browser scope",
+    "releaseSafety": "All guards/allocation precede down; fixed balanced event batch has no later throwing operations; defer can release only this invocation's unmatched left down or Escape down. No all-keys release, retry or cursor restore. Cannot guarantee cleanup after process kill/crash or OS delivery failure."
+  },
+  "target": {
+    "compile": "PASS",
+    "compiledAt": "2026-11-29T11:43:04.968179+00:00",
+    "sourceSHA256": "7b35448f2d087fd22a7f2d79f127d0b35d179c244d281019666df548ced5ca37",
+    "binarySHA256": "8953a421b33d8dd69bbb3b6ec5c69f225afe1cfecd9ed2cbbfedf62a2c799f45",
+    "bundleID": "com.holdsnow.nearpane.acceptance.sck-target.20261129",
+    "bundlePath": "/private/tmp/nearpane-public-000-20261129/OwnedFilteredCaptureTarget-20261129.app",
+    "signature": "ad-hoc; codesign --verify --strict PASS; acceptance fixture only",
+    "executedModes": [
+      "--screens (read-only, zero windows)"
+    ],
+    "windowsLaunched": false,
+    "captureIssued": false,
+    "inputIssued": false,
+    "staticCodeDirectoryHashAtPreparation": "84d8d476798764b428f9cc1f8e37e3664772225d"
+  },
+  "pixelMetadataRead": {
+    "recordedAt": "2026-11-29T11:54:35Z",
+    "windowsCreated": 0,
+    "captureIssued": false,
+    "inputIssued": false,
+    "displays": [
+      {
+        "id": 3,
+        "quartzBounds": [
+          0,
+          0,
+          1920,
+          1080
+        ],
+        "modeSize": [
+          1920,
+          1080
+        ],
+        "modePixelSize": [
+          3840,
+          2160
+        ],
+        "CGDisplayPixels": [
+          1920,
+          1080
+        ],
+        "backingScale": 2,
+        "rotation": 0
+      },
+      {
+        "id": 2,
+        "quartzBounds": [
+          -800,
+          0,
+          800,
+          1280
+        ],
+        "modeSize": [
+          800,
+          1280
+        ],
+        "modePixelSize": [
+          1600,
+          2560
+        ],
+        "CGDisplayPixels": [
+          800,
+          1280
+        ],
+        "backingScale": 2,
+        "rotation": 90
+      }
+    ],
+    "interpretation": "Current mode pixel ratio supports the implementation's explicit 2x sizing; no actual screenshot or SCK pixel contract has yet been measured here. Both displays are 2x; no mixed-density claim."
+  },
+  "actualValidation": "NOT_EXECUTED; root must bind fresh observations and wait for user inactivity before deciding each operation."
+}
