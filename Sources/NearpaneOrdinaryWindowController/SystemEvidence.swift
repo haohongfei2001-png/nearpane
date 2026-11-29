@@ -190,6 +190,7 @@ package struct FrontFocus {
     package let pid: pid_t
     package let element: AXUIElement?
     private let image: OrdinaryProcessImage
+    private static let nativeReadTracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
     private final class PIDReadTrace {
         var reads = [[String: Any]]()
         var rejection: String?
@@ -247,7 +248,20 @@ package struct FrontFocus {
             facts?["focusedWindowAttributeSupported"] = supported.map { $0 as Any } ?? NSNull()
             guard namesError == .success, supported == true else { throw Refusal("前台窗口焦点未知。") }
             element = nil
-        } else { throw Refusal("当前前台窗口焦点不可核对。") }
+        } else {
+            // A physical Witness uses the ordinary initializer, not verifiedPID's
+            // optional focus-action trace. Preserve its existing failed AX result
+            // before the public refusal erases the native error code. No re-read.
+            if trace == nil, Self.nativeReadTracing {
+                let rejected: [String: Any] = ["event": "stageFrontFocusReadRejected", "phase": phase,
+                    "pid": front, "birth": before.launch, "focusedWindowError": error.rawValue,
+                    "returnedValue": value != nil, "uptime": ProcessInfo.processInfo.systemUptime]
+                if var bytes = try? JSONSerialization.data(withJSONObject: rejected, options: [.sortedKeys]) {
+                    bytes.append(0x0a); try? FileHandle.standardError.write(contentsOf: bytes)
+                }
+            }
+            throw Refusal("当前前台窗口焦点不可核对。")
+        }
         step = "workspace-continuity"
         let workspaceAfter = NSWorkspace.shared.frontmostApplication?.processIdentifier
         facts?["workspaceAfterPID"] = workspaceAfter.map { $0 as Any } ?? NSNull()

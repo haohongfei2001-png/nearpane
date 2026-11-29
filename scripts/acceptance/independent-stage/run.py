@@ -387,7 +387,8 @@ def source_checks(out, env):
     # The filtered run uses real Core/Host/UI code. It does not grant WindowServer qualification.
     pattern = "|".join(("IndependentStage", "StageGroup", "StageWindow", "StageHost", "EngineABI",
                         "NativeMinimize", "AppleStageMinimize", "OrdinaryDesktopMembership", "StageCreationFocus", "StagePhysicalReadBatch",
-                        "SpaceInventory", "OverviewWindowOrderTests", "SpacesWorkerLifecycleTests", "NativeSidebarNavigationTests",
+                        "SpaceInventory", "OverviewWindowOrderTests", "OverviewOwnerLookupRetryTests", "OverviewRoleSchedulingTests",
+                        "SpacesWorkerLifecycleTests", "NativeSidebarNavigationTests",
                         "DesktopPreviewContinuityTests", "DesktopReaderFrameTests", "DesktopOverviewReaderTests",
                         "MissionControlReaderSchedulingTests", "SystemWindowDispatchTests"))
     checks["swift"] = execute(["bash", "scripts/test.sh", "--jobs", "4", "--filter", pattern,

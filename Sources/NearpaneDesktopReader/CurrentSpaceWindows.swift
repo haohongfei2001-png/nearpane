@@ -1,5 +1,6 @@
 import AppKit
 import CReadOnlySpaces
+import Darwin
 import NearpaneCore
 import WindowGeometryCore
 
@@ -90,14 +91,123 @@ extension Reader {
         return order.compactMap { pid in numbers[pid].map { .init(pid: pid, numbers: $0) } }
     }
 
+    struct OverviewIssues {
+        var count = 0, rosterChanges = 0, missingFirstRows = 0
+        var otherFailure = false
+
+        mutating func record(_ reason: String, missingFirstRow: Bool = false) {
+            count += 1
+            if reason == "windowRosterChanged" { rosterChanges += 1 }
+            else if reason == "windowIdentityOrBounds" && missingFirstRow { missingFirstRows += 1 }
+            else { otherFailure = true }
+        }
+    }
+
+    struct OverviewAttempt {
+        enum UnavailableOwners: String { case opening, closing }
+        let snapshot: DesktopSnapshot
+        let unavailableOwners: UnavailableOwners?
+        let issueCount: Int
+        let ownerLookupsComplete: Bool
+    }
+
+    /// The two observed all-owner lookup failures permit another *whole* read,
+    /// never an identity, row or role borrowed from the successful half. Classify
+    /// every internal failure before the bounded public diagnostics are truncated.
+    nonisolated static func unavailableOverviewOwners(first: List, second: List, issues: OverviewIssues,
+        snapshot: DesktopSnapshot, activeBefore: Set<UInt32>?, activeAfter: Set<UInt32>?,
+        rolesComplete: Bool) -> OverviewAttempt.UnavailableOwners? {
+        guard snapshot.isStructurallyValid, snapshot.topologyConsistent, snapshot.freshness == .fresh,
+              snapshot.windows.isEmpty, let native = snapshot.native,
+              native.population == .workWindows, native.accessibility == .available,
+              native.spaces == .observed, native.stageManagerEnabled == false,
+              native.catalogComplete == false, !native.windowLimitReached,
+              !snapshot.scopes.isEmpty, snapshot.scopes.allSatisfy({ scope in
+                  scope.records.first(where: \.isCurrent)?.ordinaryUUID != nil
+              }), !first.limited, !second.limited, first.backgroundCollectionComplete, second.backgroundCollectionComplete,
+              first.observedOnscreen != nil, first.observedOnscreen == second.observedOnscreen,
+              first.observedAcrossSpaces != nil, first.observedAcrossSpaces == second.observedAcrossSpaces,
+              activeBefore != nil, activeBefore == activeAfter, rolesComplete,
+              issues.count <= 32, issues.rosterChanges == 1, !issues.otherFailure,
+              let left = first.census, let right = second.census,
+              left.publicRows == right.publicRows, left.expandedRows == right.expandedRows,
+              left.eligibleSurfaceRows == right.eligibleSurfaceRows, left.parentExcludedRows == right.parentExcludedRows,
+              left.ownersChecked == right.ownersChecked else { return nil }
+
+        func allUnavailable(_ list: List, _ facts: CatalogCensusFacts.Sample) -> Bool {
+            list.windows.isEmpty && facts.acceptedWindows == 0 && facts.ownersChecked > 0 &&
+                facts.ownersUnavailable == facts.ownersChecked && facts.ownersAccepted == 0 &&
+                facts.ownersNotRegular == 0 && facts.ownersMissingBundle == 0 && facts.ownersExcludedBundle == 0 &&
+                facts.ownerRejectedRows + facts.parentExcludedRows == facts.eligibleSurfaceRows
+        }
+        func ordinaryOwners(_ list: List, _ facts: CatalogCensusFacts.Sample) -> Bool {
+            !list.windows.isEmpty && facts.acceptedWindows == list.windows.count && facts.ownersAccepted > 0 &&
+                facts.ownersUnavailable == 0 && facts.ownersMissingBundle == 0 && facts.ownersExcludedBundle == 0 &&
+                facts.ownersAccepted + facts.ownersNotRegular == facts.ownersChecked &&
+                facts.acceptedWindows + facts.ownerRejectedRows + facts.parentExcludedRows == facts.eligibleSurfaceRows &&
+                Set(list.windows.map { $0.process.pid }).count == facts.ownersAccepted &&
+                Set(list.windows.map(\.windowID)).count == list.windows.count && list.windows.allSatisfy {
+                    $0.process.hasLifecycleEvidence && $0.frame.isValid && min($0.frame.width, $0.frame.height) > 1
+                }
+        }
+        if allUnavailable(first, left), ordinaryOwners(second, right),
+           issues.missingFirstRows == second.windows.count, issues.count == second.windows.count + 1 { return .opening }
+        if ordinaryOwners(first, left), allUnavailable(second, right),
+           issues.missingFirstRows == 0, issues.count == 1 { return .closing }
+        return nil
+    }
+
+    /// One IPC request and its original absolute budgets enclose both attempts.
+    /// This is also the test seam: no retry loop, row merge or cached AX receiver.
+    static func completeOverview(_ request: DesktopReadRequest,
+        read: (Double?) throws -> OverviewAttempt,
+        observeRetry: ((Int, OverviewAttempt?) -> Void)? = nil) throws -> DesktopSnapshot {
+        let first = try read(nil)
+        guard first.unavailableOwners != nil else { return first.snapshot }
+        observeRetry?(1, first)
+        guard getppid() == request.parentPID, first.snapshot.sessionID == request.session,
+              first.snapshot.revision == request.revision, let initial = first.snapshot.native else {
+            throw DesktopActionError.unsupported
+        }
+        let second: OverviewAttempt
+        do { second = try read(initial.beganUptime) }
+        catch { observeRetry?(2, nil); throw error }
+        observeRetry?(2, second)
+        let old = first.snapshot, new = second.snapshot
+        guard getppid() == request.parentPID, new.isStructurallyValid,
+              new.sessionID == request.session, new.revision == request.revision,
+              new.freshness == .fresh, new.source == old.source, new.sourceBuild == old.sourceBuild,
+              new.topologyConsistent, new.topologyFingerprint == old.topologyFingerprint,
+              new.displays == old.displays, new.scopes == old.scopes, new.separateSpaces == old.separateSpaces,
+              new.sampledFrom > old.sampledTo, let latest = new.native, latest.beganUptime > initial.endedUptime,
+              latest.population == initial.population, latest.stageManagerEnabled == initial.stageManagerEnabled,
+              latest.catalogComplete != true || (second.ownerLookupsComplete && latest.accessibility == .available &&
+                  latest.spaces == .observed && latest.stageManagerEnabled == false && !latest.windowLimitReached &&
+                  second.issueCount == 0 && (latest.catalogIssues?.isEmpty ?? true)) else {
+            throw DesktopActionError.unsupported
+        }
+        // An incomplete second attempt remains the latest real bad observation.
+        // Its own full catalogue/AX checks, and the Host's retained AX checks,
+        // still decide authority. Neither half of the first attempt is published.
+        return new
+    }
+
     /// A read-only catalogue for this screen's window roster, independent of AX responsiveness.
-    func windowOverview(diagnostic: ((String) -> Void)? = nil) throws -> DesktopSnapshot {
+    func windowOverview(diagnostic: ((String) -> Void)? = nil,
+                        observeRetry: ((Int, OverviewAttempt?) -> Void)? = nil) throws -> DesktopSnapshot {
+        try Self.completeOverview(request, read: { budgetStart in
+            try windowOverviewAttempt(roleBudgetStart: budgetStart, diagnostic: diagnostic)
+        }, observeRetry: observeRetry)
+    }
+
+    private func windowOverviewAttempt(roleBudgetStart: Double?, diagnostic: ((String) -> Void)?) throws -> OverviewAttempt {
         diagnostic?("session-and-request")
         guard WindowServerSession.available, request.fixtureWindows == nil, request.anchors.isEmpty else {
             throw DesktopActionError.unsupported
         }
         diagnostic?("opening-topology")
         let start = clock.systemUptime, from = Date(), topology = try Topology()
+        let roleBudgetStart = roleBudgetStart ?? start
         diagnostic?("catalog-availability")
         let canRead = NPProbeReadOnlyCatalog() == 1 && (topology.displays.count == 1 || topology.separateSpaces)
         diagnostic?("opening-stage-preference")
@@ -131,13 +241,13 @@ extension Reader {
         let sharedSpaces = topology.displays.count > 1 && !topology.separateSpaces
         let otherNumbers = Set(others.flatMap(\.numbers)).subtracting(currentNumbers)
         diagnostic?("current-window-roles")
-        let roles = trusted ? OverviewWindowRole.read(targets: targets, revision: request.revision, deadline: start + 0.8,
+        let roles = trusted ? OverviewWindowRole.read(targets: targets, revision: request.revision, deadline: roleBudgetStart + 0.8,
                                                      frameNumbers: sharedSpaces ? currentNumbers : fullscreenNumbers) : [:]
         // Preserve the entire current-desktop budget. Spend a separate bounded slice
         // on known background members for the other Space cards.
         diagnostic?("background-window-roles")
         let otherRoles = trusted ? OverviewWindowRole.read(targets: others, revision: request.revision,
-                                                           deadline: min(start + 1, clock.systemUptime + 0.2)) : [:]
+                                                           deadline: min(roleBudgetStart + 1, clock.systemUptime + 0.2)) : [:]
         diagnostic?("last-logical")
         let lastLogical = Dictionary(uniqueKeysWithValues: ids.compactMap { id in Self.logicalFrame(id).map { (id, $0) } })
         diagnostic?("second-window-list")
@@ -168,10 +278,15 @@ extension Reader {
         // Absence only proves emptiness when every eligible CG surface was accounted for.
         let hasBackground = inventory?.scopes.flatMap(\.records).contains { !$0.isCurrent && $0.ordinaryUUID != nil } == true
         var complete = true
+        var issues = OverviewIssues()
         var catalogIssues = [String]()
         var catalogIssueWindows = [CatalogIssueWindowFacts]()
         func incomplete(_ reason: String, window: CGWindowMetadata? = nil) {
             complete = false
+            issues.record(reason, missingFirstRow: window.map {
+                previous[$0.windowID] == nil && $0.process.hasLifecycleEvidence &&
+                    $0.frame.isValid && min($0.frame.width, $0.frame.height) > 1
+            } == true)
             guard catalogIssues.count < 32 else { return }
             catalogIssues.append(window.map { "\(reason):pid=\($0.process.pid),window=\($0.windowID)" } ?? reason)
             guard let window, catalogIssueWindows.count < CatalogIssueWindowFacts.limit else { return }
@@ -348,7 +463,26 @@ extension Reader {
                 return .init(key, flags: flags)
             }
         }
-        return result
+        let ownerLookupsComplete = [first.census, second.census].allSatisfy {
+            $0?.ownersUnavailable == 0 && $0?.ownersMissingBundle == 0
+        }
+        guard !complete else {
+            return .init(snapshot: result, unavailableOwners: nil, issueCount: issues.count, ownerLookupsComplete: ownerLookupsComplete)
+        }
+        func completeRoles(_ targets: [OverviewWindowRole.Target], _ owners: [Int32: OverviewWindowRole.Owner],
+                           current: Bool) -> Bool {
+            targets.allSatisfy { target in
+                guard let owner = owners[target.pid], owner.everyNumberKnown, owner.allRolesRead else { return false }
+                return target.numbers.allSatisfy { number in
+                    guard let role = owner.windows[number] else { return !current }
+                    return role.ordinary == true && role.minimized != nil
+                }
+            }
+        }
+        let retry = Self.unavailableOverviewOwners(first: first, second: second, issues: issues, snapshot: result,
+            activeBefore: activeBeforeRead, activeAfter: activeAfterRead,
+            rolesComplete: completeRoles(targets, roles, current: true) && completeRoles(others, otherRoles, current: false))
+        return .init(snapshot: result, unavailableOwners: retry, issueCount: issues.count, ownerLookupsComplete: ownerLookupsComplete)
     }
 }
 

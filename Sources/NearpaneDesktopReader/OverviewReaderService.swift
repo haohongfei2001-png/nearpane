@@ -77,7 +77,10 @@ import NearpaneCore
                     phase = "native/" + $0
                     advance($0)
                 } : nil
-                let snapshot = try Reader(request: request).windowOverview(diagnostic: diagnostic)
+                let retryDiagnostic: ((Int, Reader.OverviewAttempt?) -> Void)? = tracing ? {
+                    Self.traceOwnerLookupRetry(request, index: $0, attempt: $1)
+                } : nil
+                let snapshot = try Reader(request: request).windowOverview(diagnostic: diagnostic, observeRetry: retryDiagnostic)
                 if tracing { advance("snapshot-validation") }
                 if tracing { receivedSnapshot = snapshot }
                 phase = "snapshot-validation-and-parent"
@@ -109,6 +112,35 @@ import NearpaneCore
                               snapshotValidated: snapshotValidated)
             FileHandle.standardError.write(Data("Read-only desktop sample unavailable.\n".utf8))
             exit(3)
+        }
+    }
+
+    /// The original bad observation and the independent retry stay visible even
+    /// when only the new result can be replied to the Host. No extra native read.
+    private static func traceOwnerLookupRetry(_ request: DesktopReadRequest, index: Int, attempt: Reader.OverviewAttempt?) {
+        var facts: [String: Any] = ["event": "desktopOverviewOwnerLookupRetry", "attempt": index,
+            "readSession": request.session.uuidString, "requestRevision": request.revision,
+            "completed": attempt != nil, "uptime": ProcessInfo.processInfo.systemUptime]
+        if let attempt, let native = attempt.snapshot.native {
+            facts["unavailableOwners"] = attempt.unavailableOwners.map { $0.rawValue as Any } ?? NSNull()
+            facts["beganUptime"] = native.beganUptime
+            facts["endedUptime"] = native.endedUptime
+            facts["catalogComplete"] = native.catalogComplete.map { $0 as Any } ?? NSNull()
+            facts["accessibility"] = native.accessibility.rawValue
+            facts["windowCount"] = attempt.snapshot.windows.count
+            facts["ownerLookupsComplete"] = attempt.ownerLookupsComplete
+            facts["catalogIssueCount"] = attempt.issueCount
+            facts["catalogIssues"] = native.catalogIssues ?? []
+            facts["catalogIssuesTruncated"] = attempt.issueCount > (native.catalogIssues?.count ?? 0)
+            if let census = native.catalogCensus, let data = try? JSONEncoder().encode(census) {
+                facts["catalogCensus"] = try? JSONSerialization.jsonObject(with: data)
+            }
+            if let rows = native.catalogIssueWindows, let data = try? JSONEncoder().encode(rows) {
+                facts["catalogIssueWindows"] = try? JSONSerialization.jsonObject(with: data)
+            }
+        }
+        if var bytes = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+            bytes.append(0x0a); try? FileHandle.standardError.write(contentsOf: bytes)
         }
     }
 

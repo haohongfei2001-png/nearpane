@@ -11,6 +11,24 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+The next bounded reliability change retries one **whole fresh catalogue** when
+one native census cannot resolve any process owner while the other can, with
+otherwise complete agreeing inventories. It never combines partial rows or
+resets the original deadline. Both directions observed in the native failures
+are covered. [Mac source receipts](owner-lookup-retry-target/README.md): **22
+targeted passes; 449 related cases, 448 pass and one skip**, 31 before/after pins.
+An unrelated raw AX front-focus failure now retains its existing error code.
+Native verification of these source changes is still required.
+
+[The completed fc5aa3a7 run](cloud-fc5aa3a7/README.md) records FAST 9/9 actual
+selections and merge/split PASS, then a hidden window's AX transport failure in
+final native health, yellow FAIL and incomplete final return. FULL stops at
+6/7 selections on the all-owner-unavailable catalogue case; cleanup passes.
+Release ABBA is **INCOMPLETE**: 6/10, 10/10, 10/10, 10/10, all four cleanup gates
+pass. Common successful warm steps have medians **1123.576 ms baseline** and
+**1195.610 ms candidate**. There is no demonstrated speedup. Each candidate
+avoids 41 native session queries; final-health yield is never exercised.
+
 Two bounded performance changes are now source-verified on the common
 `3d615ea0` baseline. Session-query receivers already waiting on the serial queue
 share its next native read; every receiver retains its own permission and
@@ -23,11 +41,10 @@ Witnesses and second health in that narrow case.
 [The source receipts](final-health-yield-target/README.md) include 94 targeted
 passes and the exact common-base filter: **438 cases, 437 pass, one skip**.
 [Session freshness tests](session-batch-target/README.md) separately establish
-the admission boundary. The pending native Release ABBA compares against the
-exact common baseline. Fewer source-level calls do not yet establish an
-end-to-end improvement.
+the admission boundary. The native Release ABBA compares against the exact
+common baseline; its incomplete result above preserves the original failures.
 
-The latest [cdf4379c original native receipts](cloud-cdf4379c/README.md) stop
+The earlier [cdf4379c original native receipts](cloud-cdf4379c/README.md) stop
 before group editing or yellow minimize. FAST obtains 6 of 7 physical selections;
 the seventh fails the existing 0.9-second front-application verification before
 AXRaise. FULL obtains 2 of 3 selections; an already admitted background read

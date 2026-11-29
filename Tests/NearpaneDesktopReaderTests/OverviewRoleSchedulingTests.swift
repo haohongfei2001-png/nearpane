@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import Testing
 import NearpaneCore
 import WindowGeometryCore
@@ -65,5 +66,240 @@ struct OverviewRoleSchedulingTests {
         #expect(planned == [.init(pid: 42, numbers: [13]), .init(pid: 44, numbers: [15])])
         let publicOnly = Reader.roleTargets(list, active: [13,16], currentIDs: nil, memberships: [:])
         #expect(publicOnly == [.init(pid: 42, numbers: [13])])
+    }
+}
+
+@MainActor
+struct OverviewOwnerLookupRetryTests {
+    private struct Fixture {
+        let request = DesktopReadRequest(session: UUID(), revision: 57, parentPID: getppid(),
+            fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        var first: Reader.List, second: Reader.List
+        var issues = Reader.OverviewIssues()
+        var snapshot: DesktopSnapshot
+        var activeBefore: Set<UInt32>? = [10, 11], activeAfter: Set<UInt32>? = [10, 11]
+        var rolesComplete = true
+
+        init(closing: Bool = false) {
+            var good = Reader.List(), census = CatalogCensusFacts.Sample()
+            // The two real FULL failures: 0 -> 19 windows in rev57, and
+            // 19 -> 0 in rev110. Only the normal non-regular owner count differs.
+            census.publicRows = closing ? 34 : 33; census.expandedRows = closing ? 38 : 37
+            census.eligibleSurfaceRows = closing ? 25 : 23; census.acceptedWindows = 19
+            census.ownerRejectedRows = closing ? 6 : 4
+            census.ownersChecked = closing ? 7 : 6; census.ownersAccepted = 3
+            census.ownersNotRegular = closing ? 4 : 3
+            good.windows = (0..<19).map { i in
+                .init(process: .init(pid: Int32(41 + i % 3), launchEpochMicroseconds: 100),
+                      windowID: UInt32(10 + i), title: nil, frame: Rect(10, 10, 100, 100),
+                      isOnscreen: true, frontToBackIndex: i)
+            }
+            good.census = census; good.backgroundCollectionComplete = true
+            good.observedOnscreen = [10, 11]; good.observedAcrossSpaces = Set(10...28)
+            var bad = good
+            bad.windows = []
+            bad.census?.acceptedWindows = 0; bad.census?.ownersAccepted = 0; bad.census?.ownersNotRegular = 0
+            bad.census?.ownersUnavailable = census.ownersChecked
+            bad.census?.ownerRejectedRows = census.eligibleSurfaceRows
+            first = closing ? good : bad; second = closing ? bad : good
+            issues.record("windowRosterChanged")
+            if !closing { for _ in good.windows { issues.record("windowIdentityOrBounds", missingFirstRow: true) } }
+            snapshot = .observed(request, from: Date(timeIntervalSince1970: 100), to: Date(timeIntervalSince1970: 100.05),
+                build: "fixture", topology: "topology", consistent: true, separateSpaces: true,
+                displays: [.init(id: "display", frame: .init(width: 1000, height: 800), rotationDegrees: 0,
+                                 backingScale: 2, usable: .init(width: 1000, height: 780))],
+                scopes: [.init(id: "scope", displayID: "display", records: [.init(id: "home", isCurrent: true,
+                    ordinaryUUID: UUID())])], windows: [], evidence: Self.evidence(complete: false, begin: 10, end: 10.05))
+            snapshot.native?.catalogIssues = closing ? ["windowRosterChanged"] :
+                ["windowRosterChanged"] + Array(repeating: "windowIdentityOrBounds", count: 19)
+        }
+
+        static func evidence(complete: Bool, begin: Double = 10.1, end: Double = 10.15,
+                             stage: Bool? = false, limited: Bool = false) -> DesktopReadEvidence {
+            .init(population: .workWindows, accessibility: .available, spaces: .observed, rows: [],
+                  windowLimitReached: limited, beganUptime: begin, endedUptime: end,
+                  stageManagerEnabled: stage, catalogComplete: complete)
+        }
+
+        func attempt() -> Reader.OverviewAttempt {
+            var value = snapshot
+            value.native?.catalogCensus = .init(first: first.census!, second: second.census!)
+            let retry = Reader.unavailableOverviewOwners(first: first, second: second, issues: issues, snapshot: value,
+                activeBefore: activeBefore, activeAfter: activeAfter, rolesComplete: rolesComplete)
+            return .init(snapshot: value, unavailableOwners: retry, issueCount: issues.count, ownerLookupsComplete: false)
+        }
+
+        func next(complete: Bool = true) -> Reader.OverviewAttempt {
+            var value = snapshot
+            value.sampledFrom = Date(timeIntervalSince1970: 100.1); value.sampledTo = Date(timeIntervalSince1970: 100.15)
+            value.native = Self.evidence(complete: complete)
+            let frame = SurfaceRect(x: 20, y: 30, width: 140, height: 160)
+            value.windows = [.init(id: "55/999/777", displayID: "display", bounds: frame,
+                membership: .known(recordIDs: ["home"]), confidence: .unknown,
+                metadata: .init(number: 777, pid: 55, launchMicroseconds: 999, element: nil, globalFrame: frame,
+                    frontToBack: 0, minimized: false, fullScreen: false, isOnscreen: true, onActiveDesktop: true,
+                    overviewSpaceID: "home", hasCatalogGeometry: true, overviewIsPresented: true,
+                    overviewOrdinaryRole: complete ? true : nil))]
+            if !complete {
+                value.native?.accessibility = .partial
+                value.native?.catalogIssues = ["membershipChanged"]
+            }
+            return .init(snapshot: value, unavailableOwners: nil, issueCount: complete ? 0 : 1, ownerLookupsComplete: true)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func eachObservedAllOwnerFailureGetsOneWholeNewAttempt(_ closing: Bool) throws {
+        let fixture = Fixture(closing: closing), first = fixture.attempt(), next = fixture.next()
+        #expect(first.unavailableOwners == (closing ? .closing : .opening))
+        #expect(first.snapshot.isStructurallyValid && next.snapshot.isStructurallyValid)
+        var calls = 0, budgets = [Double?](), observed = [Int]()
+        let result = try Reader.completeOverview(fixture.request, read: { budget in
+            calls += 1; budgets.append(budget)
+            return calls == 1 ? first : next
+        }, observeRetry: { index, attempt in
+            observed.append(index)
+            #expect(attempt?.snapshot == (index == 1 ? first.snapshot : next.snapshot))
+        })
+        #expect(calls == 2 && budgets.count == 2 && budgets[0] == nil && budgets[1] == 10)
+        #expect(observed == [1, 2] && result == next.snapshot)
+        #expect(result.windows.map { $0.metadata?.number } == [777])
+        #expect(result.windows.first?.metadata?.launchMicroseconds == 999) // No row or role from the good half.
+    }
+
+    @Test(arguments: ["partialOwner", "bothUnavailable", "bothNormal", "extraIssue", "truncatedIssues", "identity",
+                      "censusChanged", "limited", "background", "onscreen", "allSpaces", "active", "permission", "roles", "stage"])
+    func unrelatedOrIncompleteEvidenceDoesNotRetry(_ reason: String) throws {
+        var fixture = Fixture()
+        switch reason {
+        case "partialOwner": fixture.first.census?.ownersUnavailable -= 1; fixture.first.census?.ownersNotRegular += 1
+        case "bothUnavailable": fixture.second = fixture.first
+        case "bothNormal": fixture.first = fixture.second
+        case "extraIssue": fixture.issues.record("membershipChanged")
+        case "truncatedIssues":
+            for _ in 0..<32 { fixture.issues.record("windowIdentityOrBounds", missingFirstRow: true) }
+            fixture.issues.record("membershipChanged")
+            #expect(fixture.issues.otherFailure) // Kept even beyond the public issue cap.
+        case "identity":
+            let row = fixture.second.windows[0]
+            fixture.second.windows[0] = .init(process: .init(pid: row.process.pid, launchEpochMicroseconds: nil),
+                windowID: row.windowID, title: nil, frame: row.frame, isOnscreen: row.isOnscreen, frontToBackIndex: 0)
+        case "censusChanged": fixture.second.census?.publicRows += 1
+        case "limited": fixture.first.limited = true
+        case "background": fixture.second.backgroundCollectionComplete = false
+        case "onscreen": fixture.second.observedOnscreen = [10]
+        case "allSpaces": fixture.second.observedAcrossSpaces = nil
+        case "active": fixture.activeAfter = nil
+        case "permission": fixture.snapshot.native?.accessibility = .denied
+        case "roles": fixture.rolesComplete = false
+        case "stage": fixture.snapshot.native = Fixture.evidence(complete: false, begin: 10, end: 10.05, stage: true)
+        default: Issue.record("Unhandled fixture")
+        }
+        let first = fixture.attempt()
+        #expect(first.unavailableOwners == nil)
+        var calls = 0
+        let result = try Reader.completeOverview(fixture.request, read: { _ in calls += 1; return first },
+            observeRetry: { _, _ in Issue.record("A nonretryable attempt emitted retry diagnostics") })
+        #expect(calls == 1 && result == first.snapshot)
+    }
+
+    @Test func secondBadObservationIsReturnedWholeWithoutThirdAttempt() throws {
+        let fixture = Fixture(), first = fixture.attempt(), bad = fixture.next(complete: false)
+        // Even a second census failure that independently qualifies cannot loop.
+        let repeatable = Reader.OverviewAttempt(snapshot: bad.snapshot, unavailableOwners: .closing,
+            issueCount: bad.issueCount, ownerLookupsComplete: false)
+        var calls = 0
+        let result = try Reader.completeOverview(fixture.request, read: { _ in calls += 1; return calls == 1 ? first : repeatable })
+        #expect(calls == 2 && result == bad.snapshot)
+        #expect(result.native?.accessibility == .partial && result.native?.catalogComplete == false)
+        #expect(result.windows.first?.metadata?.overviewOrdinaryRole == nil)
+    }
+
+    @Test func normalCompletionAndNativeThrowRemainSingleAttempts() throws {
+        let fixture = Fixture(), good = fixture.next()
+        var calls = 0
+        let result = try Reader.completeOverview(fixture.request, read: { _ in calls += 1; return good },
+            observeRetry: { _, _ in Issue.record("A normal read emitted retry diagnostics") })
+        #expect(calls == 1 && result == good.snapshot)
+        calls = 0
+        #expect(throws: DesktopActionError.self) {
+            try Reader.completeOverview(fixture.request, read: { _ in
+                calls += 1
+                throw DesktopActionError.unsupported
+            }, observeRetry: { _, _ in Issue.record("A native throw became a retry") })
+        }
+        #expect(calls == 1)
+    }
+
+    @Test(arguments: ["session", "revision", "topology", "display", "home", "separateSpaces", "wallTime", "uptime", "stage",
+                      "bothOwnersUnavailable", "partialAX", "publicIssue", "internalIssue", "windowLimit"])
+    func aCompleteRetryCannotCrossTheOriginalContext(_ change: String) throws {
+        let fixture = Fixture(), first = fixture.attempt()
+        var next = fixture.next().snapshot
+        switch change {
+        case "session": next.sessionID = UUID()
+        case "revision": next.revision += 1
+        case "topology": next.topologyFingerprint = "changed"
+        case "display": next.displays[0].usable = .init(width: 1000, height: 779)
+        case "home": next.scopes = [.init(id: "scope", displayID: "display", records: [.init(id: "home", isCurrent: true, ordinaryUUID: UUID())])]
+        case "separateSpaces": next.separateSpaces = false
+        case "wallTime": next.sampledFrom = first.snapshot.sampledTo
+        case "uptime": next.native = Fixture.evidence(complete: true, begin: 10.05, end: 10.15)
+        case "stage": next.native = Fixture.evidence(complete: true, stage: true)
+        case "bothOwnersUnavailable": next.windows = []
+        case "partialAX": next.native?.accessibility = .partial
+        case "publicIssue": next.native?.catalogIssues = ["membershipChanged"]
+        case "internalIssue": break
+        case "windowLimit": next.native = Fixture.evidence(complete: true, limited: true)
+        default: Issue.record("Unhandled fixture")
+        }
+        var calls = 0, observed = [Int]()
+        #expect(throws: DesktopActionError.self) {
+            try Reader.completeOverview(fixture.request, read: { _ in
+                calls += 1
+                return calls == 1 ? first : .init(snapshot: next, unavailableOwners: nil, issueCount: change == "internalIssue" ? 1 : 0,
+                    ownerLookupsComplete: change != "bothOwnersUnavailable")
+            }, observeRetry: { index, _ in observed.append(index) })
+        }
+        #expect(calls == 2 && observed == [1, 2])
+    }
+
+    @Test(arguments: [1, 2])
+    func hardFailureOrCancellationPropagatesWithoutRestartingTheBudget(_ failingAttempt: Int) throws {
+        let fixture = Fixture(), first = fixture.attempt()
+        var calls = 0, observed = [Int](), budgets = [Double?]()
+        #expect(throws: CancellationError.self) {
+            try Reader.completeOverview(fixture.request, read: { budget in
+                calls += 1; budgets.append(budget)
+                if calls == failingAttempt { throw CancellationError() }
+                return first
+            }, observeRetry: { index, attempt in
+                observed.append(index)
+                if index == 2 { #expect(attempt == nil) }
+            })
+        }
+        #expect(calls == failingAttempt)
+        #expect(observed == (failingAttempt == 1 ? [] : [1, 2]))
+        #expect(budgets[0] == nil)
+        if failingAttempt == 2 { #expect(budgets[1] == 10) }
+    }
+
+    @Test func exhaustedRoleTimeCannotBecomeAFreshRetryBudget() throws {
+        let fixture = Fixture(), first = fixture.attempt()
+        var calls = 0, roleReads = 0
+        let result = try Reader.completeOverview(fixture.request, read: { budget in
+            calls += 1
+            if calls == 1 { return first }
+            let original = try #require(budget)
+            let roles = OverviewWindowRole.schedule([.init(pid: 55, numbers: [777])], deadline: original + 0.8,
+                now: { 10.9 }, readOwner: { _, _ in roleReads += 1; return .init() })
+            #expect(roles.isEmpty)
+            var value = fixture.next(complete: false).snapshot
+            value.sampledFrom = Date(timeIntervalSince1970: 100.9); value.sampledTo = Date(timeIntervalSince1970: 100.95)
+            value.native = Fixture.evidence(complete: false, begin: 10.9, end: 10.95)
+            value.native?.accessibility = .partial
+            return .init(snapshot: value, unavailableOwners: nil, issueCount: 1, ownerLookupsComplete: true)
+        })
+        #expect(calls == 2 && roleReads == 0 && result.native?.accessibility == .partial)
     }
 }
