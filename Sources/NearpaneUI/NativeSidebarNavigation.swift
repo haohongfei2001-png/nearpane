@@ -226,6 +226,9 @@ struct CrossSpaceFocusContinuity {
         windowSwitch.cancel()
         ownershipEpoch = UUID()
         generation = UUID()
+        let displayCompletions = r4DisplayCompletions.values
+        r4DisplayCompletions.removeAll()
+        for completion in displayCompletions { completion.finish(false) }
         // The revoked job can still be finishing recovery. Keep its actual
         // identity, with admission open, until its own defer reaches dequeue.
         activeObservationJob?.waiting = false
@@ -263,6 +266,7 @@ struct CrossSpaceFocusContinuity {
     }
     private struct ObservationJob {
         let token: UUID, epoch: UUID
+        let stage: Bool
         var waiting: Bool
         let holdsObserverAdmissionUntilCompletion: Bool
     }
@@ -270,6 +274,25 @@ struct CrossSpaceFocusContinuity {
     /// It can admit display updates only; it never grants a window operation.
     struct R4DisplayStamp: Equatable {
         let job: UUID, epoch: UUID
+    }
+    private struct R4DisplayCompletion {
+        let stamp: R4DisplayStamp
+        let finish: @MainActor (Bool) -> Void
+    }
+    @ObservationIgnored private var r4DisplayCompletions = [UUID: R4DisplayCompletion]()
+
+    /// One latest presentation callback per feed, not a window operation or a
+    /// retained metadata scope. Completion runs before the original stamp ends.
+    @discardableResult
+    func onR4DisplayCompletion(for publisher: UUID, stamp: R4DisplayStamp,
+                               finish: @escaping @MainActor (Bool) -> Void) -> Bool {
+        guard activeObservationJob?.stage == true, isActiveR4DisplayStamp(stamp) else { return false }
+        r4DisplayCompletions[publisher] = .init(stamp: stamp, finish: finish)
+        return true
+    }
+
+    func cancelR4DisplayCompletion(for publisher: UUID) {
+        r4DisplayCompletions.removeValue(forKey: publisher)
     }
     private var pending: [Job] = []
     private var running = false
@@ -323,8 +346,23 @@ struct CrossSpaceFocusContinuity {
         return true
     }
 
-    private func finishObservationJob(_ job: Job) {
+    private func finishObservationJob(_ job: Job, outcome: Outcome) {
         guard activeObservationJob?.token == job.token, activeObservationJob?.epoch == job.epoch else { return }
+        let stamp = R4DisplayStamp(job: job.token, epoch: job.epoch)
+        let completions = r4DisplayCompletions.filter { $0.value.stamp == stamp }
+        for publisher in completions.keys { r4DisplayCompletions.removeValue(forKey: publisher) }
+        let succeeded: Bool
+        if case .success = outcome {
+            succeeded = !Task.isCancelled && dispatchAvailable && job.epoch == ownershipEpoch &&
+                (!job.selection || isCurrent(job.token))
+        } else { succeeded = false }
+        for completion in completions.values {
+            // Publishing one feed can synchronously notify an observer that
+            // submits another choice. That first callback cannot lend its old
+            // success/current decision to any remaining publisher.
+            completion.finish(succeeded && !Task.isCancelled && dispatchAvailable && job.epoch == ownershipEpoch &&
+                (!job.selection || isCurrent(job.token)))
+        }
         activeObservationJob = nil
         finishObserverWaits(true)
     }
@@ -423,7 +461,7 @@ struct CrossSpaceFocusContinuity {
         Task(priority: .userInitiated) {
             while !pending.isEmpty {
                 let job = pending.removeFirst()
-                activeObservationJob = .init(token: job.token, epoch: job.epoch, waiting: job.needsInitialObservation,
+                activeObservationJob = .init(token: job.token, epoch: job.epoch, stage: job.stage, waiting: job.needsInitialObservation,
                     holdsObserverAdmissionUntilCompletion: job.holdsObserverAdmissionUntilCompletion)
                 if !blocksObserverAdmission { finishObserverWaits(true) }
                 runningUserActivity = job.activity
@@ -432,7 +470,7 @@ struct CrossSpaceFocusContinuity {
                 defer {
                     captureSuspension?.resume()
                     runningCaptureSuspension = nil
-                    finishObservationJob(job)
+                    finishObservationJob(job, outcome: result)
                     runningUserActivity = nil
                     job.activity?.completeJob()
                     job.completion?.finish(result)

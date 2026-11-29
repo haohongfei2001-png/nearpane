@@ -11,6 +11,15 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+Good foreground display results now coalesce within their original R4 job;
+management/lifetimes and bad-result revocation remain immediate. The latest
+creator may publish once only after successful current-job completion, exact
+receipt/epoch/producer checks and fresh data. New scope/producer/cancel/failure
+discards it; closed metadata never becomes write authority.
+[Exact Mac receipts](coalesced-presentation-target/README.md):63 targets pass;
+475 related cases(474 pass,one skip),36 unchanged source pins. The real Release
+ABBA baseline is exactlyd9031822; end-to-end improvement is still unproven.
+
 The [a1408 native run](cloud-a1408ca4/README.md) retains FAST9/9+merge PASS,
 yellow/return FAIL, and FULL5/6 with genuine return/cleanup PASS. Its FAST
 original-object probe has no observation, then a real AXMini arrives26ms after

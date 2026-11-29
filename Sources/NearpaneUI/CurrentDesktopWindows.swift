@@ -41,6 +41,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func revokeManagementObservation() {
+        discardForegroundDisplay()
         managementPendingReadID = nil
         managementSnapshot = nil
     }
@@ -691,8 +692,20 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
     @MainActor private final class CreatorReadCompletion {
         var mayPublish = false, mayNotifyObserver = false
+        var publishedFailure = false
         var producerFinishedUptime: TimeInterval = 0
     }
+    private struct ForegroundDisplay {
+        let snapshot: DesktopSnapshot
+        let identity: ReadIdentity
+        let stamp: NativeSidebarNavigation.R4DisplayStamp
+        let metadata: StageMetadataReadScope?
+        // This records an ended scope, not permission to use it again. The
+        // original job must still finish successfully and pass every UI fence.
+        var metadataEnded: Bool
+    }
+    @ObservationIgnored private let foregroundPublisher = UUID()
+    @ObservationIgnored private var foregroundDisplay: ForegroundDisplay?
     @ObservationIgnored private var latestReadIdentity: ReadIdentity?
     @ObservationIgnored private var displayedReadIdentity: ReadIdentity?
 
@@ -709,6 +722,62 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         displayedReadIdentity = identity
         snapshot = value
         return true
+    }
+
+    private func discardForegroundDisplay() {
+        foregroundDisplay = nil
+        navigation.cancelR4DisplayCompletion(for: foregroundPublisher)
+    }
+
+    private func isGoodForegroundDisplay(_ value: DesktopSnapshot?) -> Bool {
+        guard let value, value.isStructurallyValid, value.topologyConsistent,
+              let native = value.native, native.catalogComplete == true,
+              native.accessibility == .available, native.spaces == .observed,
+              native.stageManagerEnabled == false, !native.windowLimitReached,
+              native.catalogIssues?.isEmpty != false else { return false }
+        return true
+    }
+
+    @discardableResult
+    private func publishForegroundDisplay(_ value: DesktopSnapshot?, from identity: ReadIdentity,
+                                          stamp: NativeSidebarNavigation.R4DisplayStamp, coalesced: Bool) -> Bool {
+        guard publishDisplaySnapshot(value, from: identity) else { return false }
+        if value?.native?.windowLimitReached == false { departingPictures = nil }
+        didPublishForegroundRead?(value?.revision)
+        IndependentStageTrace.record("desktop-foreground-published", [
+            "job": stamp.job.uuidString, "navigationEpoch": stamp.epoch.uuidString,
+            "readRevision": identity.revision, "producer": identity.producer.map { $0.uuidString as Any } ?? NSNull(),
+            "snapshotPresent": value != nil, "coalesced": coalesced,
+            "catalogComplete": value?.native?.catalogComplete.map { $0 as Any } ?? NSNull()])
+        return true
+    }
+
+    private func deferForegroundDisplay(_ value: DesktopSnapshot, from identity: ReadIdentity,
+                                        stamp: NativeSidebarNavigation.R4DisplayStamp, metadata: StageMetadataReadScope?) -> Bool {
+        guard managementPendingReadID == nil, managementSnapshot == value,
+              metadata.map(hasMetadataReadScope) != false else { return false }
+        foregroundDisplay = .init(snapshot: value, identity: identity, stamp: stamp,
+                                  metadata: metadata, metadataEnded: metadata == nil)
+        guard navigation.onR4DisplayCompletion(for: foregroundPublisher, stamp: stamp, finish: { [weak self] succeeded in
+            self?.finishForegroundDisplay(stamp, succeeded: succeeded)
+        }) else { foregroundDisplay = nil; return false }
+        return true
+    }
+
+    private func finishForegroundDisplay(_ stamp: NativeSidebarNavigation.R4DisplayStamp, succeeded: Bool) {
+        guard let candidate = foregroundDisplay, candidate.stamp == stamp else { return }
+        foregroundDisplay = nil
+        // A completed management receipt can outlive the scope that produced
+        // it for presentation only. A new scope/producer, failure or epoch wins;
+        // this callback neither keeps a scope open nor authorizes a window write.
+        let now = foregroundPublicationClock?() ?? (Date(), ProcessInfo.processInfo.systemUptime)
+        guard succeeded, !Task.isCancelled, observationRequested, events != nil,
+              candidate.identity.epoch == epoch, candidate.identity.revision == revision,
+              latestReadIdentity == candidate.identity, pending == nil, managementPendingReadID == nil,
+              candidate.metadataEnded, metadataReservation == nil,
+              managementSnapshot == candidate.snapshot, navigation.isActiveR4DisplayStamp(stamp),
+              candidate.snapshot.nativeIsFresh(now: now.0, uptime: now.1) else { return }
+        publishForegroundDisplay(candidate.snapshot, from: candidate.identity, stamp: stamp, coalesced: true)
     }
     struct IdleObserverReadContext {
         let current: @MainActor () -> Bool
@@ -793,6 +862,9 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Test barrier after the original producer has committed management evidence,
     /// before only its creator can attempt foreground presentation.
     @ObservationIgnored var beforeForegroundReadPublication: (@MainActor (UInt64) async -> Void)?
+    @ObservationIgnored var didPublishForegroundRead: ((UInt64?) -> Void)?
+    /// Tests advance only the deferred display freshness boundary, not a native read.
+    @ObservationIgnored var foregroundPublicationClock: (@MainActor () -> (Date, TimeInterval))?
     @ObservationIgnored var didFinishPublishingRead: ((UInt64?) -> Void)?
     @ObservationIgnored var didJoinPendingRead: ((UInt64) -> Void)?
     @ObservationIgnored var beforeFreshAfterActionRead: (@MainActor () async -> Void)?
@@ -848,6 +920,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Close ordinary admission first. Every already-admitted producer and the
     /// exact observer publication turn finish normally before foreground reads.
     func acquireMetadataReadScope(_ scope: StageMetadataReadScope, current: @MainActor () -> Bool) async throws {
+        discardForegroundDisplay()
         let expected = epoch, started = ProcessInfo.processInfo.systemUptime
         func valid() -> Bool {
             !Task.isCancelled && expected == epoch && events != nil && observationRequested && current()
@@ -881,6 +954,14 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
 
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {
         if let reservation = metadataReservation, reservation.scope == scope {
+            if var candidate = foregroundDisplay, candidate.metadata == scope {
+                if !Task.isCancelled, reservation.epoch == epoch, reservation.ready, pending == nil,
+                   managementPendingReadID == nil, latestReadIdentity == candidate.identity,
+                   managementSnapshot == candidate.snapshot, navigation.isActiveR4DisplayStamp(candidate.stamp) {
+                    candidate.metadataEnded = true
+                    foregroundDisplay = candidate
+                } else { discardForegroundDisplay() }
+            }
             metadataReservation = nil
             // An owner cancelled/frozen while its read awaited the helper. Its
             // late result cannot mutate the feed after this scope was revoked.
@@ -1022,6 +1103,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     func invalidate(preservingOriginalWindows: Bool = false, reason: String = "invalidate") {
+        discardForegroundDisplay()
         if let id = observerNavigationWait { navigation.cancelObserverWait(id); observerNavigationWait = nil }
         if preservingOriginalWindows { holdDisplayedRoster() }
         else { departingPictures = nil }
@@ -1421,6 +1503,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
         }
         nativeRequestRevision &+= 1
+        discardForegroundDisplay()
         revision = nativeRequestRevision
         let token = UUID()
         let identity = ReadIdentity(epoch: expected, revision: revision, producer: token)
@@ -1471,6 +1554,16 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     } else if !managementStaged {
                         self.managementSnapshot = managementResult
                         completion.mayPublish = true
+                        // Only good presentation is coalesced. A real missing,
+                        // incomplete or denied result remains visible at its
+                        // original producer boundary, alongside management's
+                        // existing lifetime and environment invalidation.
+                        if !self.isGoodForegroundDisplay(managementResult), let displayStamp,
+                           self.navigation.isActiveR4DisplayStamp(displayStamp) {
+                            self.discardForegroundDisplay()
+                            completion.publishedFailure = self.publishForegroundDisplay(managementResult,
+                                from: identity, stamp: displayStamp, coalesced: false)
+                        }
                     }
                 }
                 // Notification does not require the old job's display right. A
@@ -1685,25 +1778,22 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             await beforeForegroundReadPublication(request.revision)
         }
         if pending?.id == token { pending = nil; metadataChanged() }
-        // Keep presentation invalidation out of the producer's return turn. Its
-        // caller resumes with management already committed, then continues the
-        // next read/write await while UI work can run. A joining caller never
-        // reaches this creator-only path or acquires the creator's display right.
+        // Keep only this creator's latest good display receipt until its actual
+        // R4 job succeeds. Management is already committed; a joining caller
+        // never reaches this path or acquires the creator's display right.
         let publicationStarted = ProcessInfo.processInfo.systemUptime
         let sameProducer = expected == epoch && revision == request.revision && latestReadIdentity == identity
         let metadataCurrent = metadata.map(hasMetadataReadScope) != false
-        var published = false
-        if completion.mayPublish, sameProducer, metadataCurrent, !Task.isCancelled,
+        var published = completion.publishedFailure, deferred = false
+        if completion.mayPublish, !completion.publishedFailure, sameProducer, metadataCurrent, !Task.isCancelled,
            observationRequested, events != nil, let displayStamp, navigation.isActiveR4DisplayStamp(displayStamp),
-           result?.snapshot.nativeIsFresh(now: .now, uptime: publicationStarted) != false,
-           publishDisplaySnapshot(result?.snapshot, from: identity) {
-            published = true
-            if result?.snapshot.native?.windowLimitReached == false { departingPictures = nil }
-            IndependentStageTrace.record("desktop-foreground-published", [
-                "job": displayStamp.job.uuidString, "navigationEpoch": displayStamp.epoch.uuidString,
-                "readRevision": identity.revision, "producer": token.uuidString,
-                "snapshotPresent": result != nil,
-                "catalogComplete": result?.snapshot.native?.catalogComplete.map { $0 as Any } ?? NSNull()])
+           result?.snapshot.nativeIsFresh(now: .now, uptime: publicationStarted) != false {
+            if let sample = result?.snapshot, isGoodForegroundDisplay(sample) {
+                deferred = deferForegroundDisplay(sample, from: identity, stamp: displayStamp, metadata: metadata)
+            } else {
+                discardForegroundDisplay()
+                published = publishForegroundDisplay(result?.snapshot, from: identity, stamp: displayStamp, coalesced: false)
+            }
         }
         // A revoked/ended creator can still wake the ordinary observer. It may
         // not replay its sample, nor notify on behalf of a newer producer.
@@ -1717,7 +1807,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 "publicationFinishedUptime": publicationFinished,
                 "producerToCreatorMS": (creatorResumed - completion.producerFinishedUptime) * 1000,
                 "publicationMS": (publicationFinished - publicationStarted) * 1000,
-                "sameProducer": sameProducer, "metadataCurrent": metadataCurrent, "published": published])
+                "sameProducer": sameProducer, "metadataCurrent": metadataCurrent, "published": published, "deferred": deferred])
         }
         return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
     }

@@ -38,6 +38,7 @@ import Testing
     var publicationHolds = [UInt64: ForegroundPublicationHold]()
     var nilHold: ForegroundPublicationHold?, allPublicationsHold: ForegroundPublicationHold?
     var publishing = [UInt64?](), finishedPublishing = [UInt64?](), didSample = 0
+    var foregroundPublished = [UInt64?]()
     var joined = Set<UInt64>()
     var observerWaits = 0
     lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
@@ -67,10 +68,11 @@ import Testing
         let next = try #require(pending.keys.filter { $0 > revision }.min())
         return try #require(pending[next]?.request)
     }
-    func sample(_ request: DesktopReadRequest, complete: Bool = true, capped: Bool = false, age: Double = 0) -> DesktopSnapshot {
+    func sample(_ request: DesktopReadRequest, complete: Bool = true, capped: Bool = false, age: Double = 0,
+                accessibility: AXReadStatus = .available) -> DesktopSnapshot {
         var row = fixture.window(17)
         row.metadata?.overviewOrdinaryRole = true; row.metadata?.minimized = false; row.metadata?.fullScreen = false
-        var result = fixture.snapshot([row], complete: complete, request: request, accessibility: .partial)
+        var result = fixture.snapshot([row], complete: complete, request: request, accessibility: accessibility)
         let native = result.native!
         result.sampledFrom = result.sampledFrom.addingTimeInterval(-age)
         result.sampledTo = result.sampledTo.addingTimeInterval(-age)
@@ -90,6 +92,7 @@ import Testing
     }
     func start(age: Double = 0) async throws -> DesktopSnapshot {
         feed.didSample = { [weak self] in self?.didSample += 1; self?.signal() }
+        feed.didPublishForegroundRead = { [weak self] revision in self?.foregroundPublished.append(revision); self?.signal() }
         feed.didJoinPendingRead = { [weak self] revision in self?.joined.insert(revision); self?.signal() }
         feed.didWaitForMetadataRead = { [weak self] reason in
             if reason == "observer-navigation" { self?.observerWaits += 1 }
@@ -112,7 +115,7 @@ import Testing
         try await until { finishedPublishing.contains(seed.revision) }
         return try #require(feed.snapshot)
     }
-    @discardableResult func submit(read: Bool = false) throws -> UUID {
+    @discardableResult func submit(read: Bool = false, fail: Bool = false) throws -> UUID {
         let hold = ForegroundPublicationHold()
         let token = navigation.submit(stage: true, needsInitialObservation: true,
             holdsObserverAdmissionUntilCompletion: true, outcome: { [weak self] _ in
@@ -124,6 +127,7 @@ import Testing
                     readFinished.insert(token); signal()
                 }
                 await hold.wait()
+                if fail { throw StageSwitchError.interrupted }
             }
         let accepted = try #require(token)
         holds[accepted] = hold
@@ -157,6 +161,28 @@ import Testing
 
 @MainActor struct StageHostForegroundPublicationTests {
     @Test(.timeLimit(.minutes(1)))
+    func eachPublisherRechecksTheJobAfterAnEarlierPublicationSubmitsANewerChoice() async throws {
+        let race = ForegroundPublicationRace()
+        defer { race.close() }
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        let stamp = try #require(race.navigation.activeR4DisplayStamp)
+        var completions = [Bool](), successor: UUID?
+        for _ in 0..<2 {
+            #expect(race.navigation.onR4DisplayCompletion(for: UUID(), stamp: stamp) { succeeded in
+                completions.append(succeeded)
+                if completions.count == 1 { successor = try? race.submit() }
+                race.signal()
+            })
+        }
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        // Dictionary order is irrelevant: whichever publisher runs first
+        // synchronously supersedes the job before the second one is admitted.
+        #expect(successor != nil && completions == [true, false])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
     func completedManagementReadWaitsForItsCreatorWithoutGivingAJoinerDisplayRights() async throws {
         let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
         defer { hold.open(); race.close() }
@@ -179,7 +205,11 @@ import Testing
         #expect(resumed == [request.revision] && race.requested.count == 2 && race.didSample == callbacks)
         hold.open()
         #expect(await creator.value == fresh)
-        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
+        #expect(race.foregroundPublished.isEmpty)
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == fresh && race.foregroundPublished == [fresh.revision])
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["jobEnded", "systemEpoch", "feedEpoch", "metadataRevoked", "cancelled", "sameRevisionFailure"])
@@ -252,24 +282,27 @@ import Testing
         let request = try await race.nextRequest(after: original.revision)
         let latest = kind == "nil" ? nil : race.sample(request, complete: kind != "bad")
         race.deliver(request, latest)
-        #expect(await newer.value == latest && race.feed.snapshot == latest && race.feed.managementSnapshot == latest)
+        #expect(await newer.value == latest && race.feed.snapshot == (kind == "good" ? seed : latest) && race.feed.managementSnapshot == latest)
         hold.open()
         #expect(await creator.value == old)
-        #expect(race.feed.snapshot == latest && race.feed.managementSnapshot == latest && race.didSample == callbacks)
+        #expect(race.feed.snapshot == (kind == "good" ? seed : latest) && race.feed.managementSnapshot == latest && race.didSample == callbacks)
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == latest && race.foregroundPublished == [latest?.revision])
     }
 
     @Test(.timeLimit(.minutes(1)))
-    func continuousR4JobsShowTheirActualFreshSamplesWithoutCallingTheObserverConsumers() async throws {
+    func continuousR4JobsPublishOnlyTheLatestSuccessfulJobWithoutCallingTheObserverConsumers() async throws {
         let race = ForegroundPublicationRace()
         defer { race.close() }
-        // Begin with a valid older receipt, then let its real age cross the
-        // unchanged 12-second limit while R4 keeps the UI on newer receipts.
+        // A deferred candidate remains a real receipt across multiple frames;
+        // it does not refresh the age of the older displayed or pending sample.
         let seed = try await race.start(age: 10), callbacks = race.didSample
         let firstJob = try race.submit(read: true)
         let first = try await race.nextRequest(after: seed.revision), fresh = race.sample(first)
         race.deliver(first, fresh)
         try await race.until { race.readFinished.contains(firstJob) }
-        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == fresh && race.didSample == callbacks)
         let firstStamp = try #require(race.navigation.activeR4DisplayStamp)
         #expect(race.navigation.completeInitialObservation(for: firstJob, in: firstStamp.epoch))
         let secondJob = try race.submit(read: true)
@@ -277,37 +310,128 @@ import Testing
         let oldJobRead = race.action()
         let second = try await race.nextRequest(after: first.revision), newer = race.sample(second)
         race.deliver(second, newer)
-        #expect(await oldJobRead.value == newer && race.feed.snapshot == newer)
+        #expect(await oldJobRead.value == newer && race.feed.snapshot == seed && race.feed.managementSnapshot == newer)
         try await Task.sleep(for: .milliseconds(2100))
         #expect(!seed.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime))
-        #expect(race.feed.snapshot?.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) == true)
+        #expect(newer.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime))
         #expect(race.didSample == callbacks && race.navigation.blocksObserverAdmission)
         race.finish(firstJob)
         let third = try await race.nextRequest(after: second.revision), nextJobSample = race.sample(third)
         race.deliver(third, nextJobSample)
         try await race.until { race.readFinished.contains(secondJob) }
-        #expect(!race.navigation.isActiveR4DisplayStamp(firstStamp) && race.feed.snapshot == nextJobSample)
+        #expect(!race.navigation.isActiveR4DisplayStamp(firstStamp) && race.feed.snapshot == seed)
+        #expect(race.foregroundPublished.isEmpty && race.feed.managementSnapshot == nextJobSample)
         #expect(race.didSample == callbacks)
         race.finish(secondJob)
+        try await race.until { race.ended == 2 }
+        #expect(race.feed.snapshot == nextJobSample && race.foregroundPublished == [nextJobSample.revision])
         let observer = try await race.nextRequest(after: third.revision)
         race.deliver(observer, race.sample(observer))
         try await race.until { race.finishedPublishing.contains(observer.revision) }
         #expect(race.didSample == callbacks + 1 && !race.navigation.isDispatching)
     }
 
-    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "capped"])
+    @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "capped", "permission"])
     func currentForegroundFailuresNeverLeaveTheOldGoodSnapshotAsTheCurrentObservation(_ kind: String) async throws {
-        let race = ForegroundPublicationRace()
-        defer { race.close() }
+        let race = ForegroundPublicationRace(), hold = ForegroundPublicationHold()
+        defer { hold.open(); race.close() }
         let seed = try await race.start(), callbacks = race.didSample
+        var creatorResumed = false
+        race.feed.beforeForegroundReadPublication = { _ in
+            creatorResumed = true; race.signal(); await hold.wait()
+        }
         let job = try race.submit(read: true)
         let request = try await race.nextRequest(after: seed.revision)
-        let result = kind == "missing" ? nil : race.sample(request, complete: kind != "incomplete", capped: kind == "capped")
+        let result = kind == "missing" ? nil : race.sample(request, complete: kind != "incomplete", capped: kind == "capped",
+                                                          accessibility: kind == "permission" ? .denied : .available)
         race.deliver(request, result)
-        try await race.until { race.readFinished.contains(job) }
+        try await race.until { creatorResumed }
+        // A bad producer replaces presentation before its creator can resume,
+        // even though good results now wait for successful job completion.
+        #expect(!race.readFinished.contains(job))
         #expect(race.feed.snapshot == result && race.feed.managementSnapshot == result)
         #expect(race.didSample == callbacks && race.navigation.blocksObserverAdmission)
         #expect(race.feed.snapshot != seed)
+        hold.open()
+        try await race.until { race.readFinished.contains(job) }
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == result && race.foregroundPublished == [result?.revision])
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func completedMetadataReadsCoalesceUntilTheOriginalJobSucceedsAfterItsScopeEnds() async throws {
+        let race = ForegroundPublicationRace(blockHints: true), scope = StageMetadataReadScope()
+        defer { race.feed.endMetadataReadScope(scope); race.close() }
+        let seed = try await race.start(), callbacks = race.didSample
+        let job = try race.submit()
+        try await race.until { race.started.contains(job) }
+        try await race.feed.acquireMetadataReadScope(scope, current: { true })
+        var previous = seed.revision, latest = seed
+        for _ in 0..<3 {
+            let action = race.action(within: scope)
+            let request = try await race.nextRequest(after: previous), fresh = race.sample(request)
+            race.deliver(request, fresh)
+            #expect(await action.value == fresh)
+            #expect(race.feed.hasMetadataReadScope(scope) && race.feed.managementSnapshot == fresh)
+            #expect(race.feed.snapshot == seed && race.foregroundPublished.isEmpty && race.didSample == callbacks)
+            previous = request.revision; latest = fresh
+        }
+        #expect(race.requested.count == 4)
+        race.feed.endMetadataReadScope(scope)
+        #expect(!race.feed.hasMetadataReadScope(scope) && race.feed.snapshot == seed)
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == latest && race.feed.managementSnapshot == latest)
+        #expect(race.foregroundPublished == [latest.revision] && race.didSample == callbacks)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["failedJob", "scopeStillOpen", "newScope", "pendingRevoked", "expired", "ownerEpoch", "feedEpoch"])
+    func aQueuedGoodDisplayCannotSurviveItsActualCompletionFences(_ change: String) async throws {
+        let race = ForegroundPublicationRace(blockHints: true)
+        let scope = StageMetadataReadScope(), nextScope = StageMetadataReadScope()
+        defer {
+            race.feed.endMetadataReadScope(scope); race.feed.endMetadataReadScope(nextScope); race.close()
+        }
+        let seed = try await race.start()
+        let job = try race.submit(fail: change == "failedJob")
+        try await race.until { race.started.contains(job) }
+        try await race.feed.acquireMetadataReadScope(scope, current: { true })
+        let action = race.action(within: scope)
+        let request = try await race.nextRequest(after: seed.revision), fresh = race.sample(request)
+        race.deliver(request, fresh)
+        #expect(await action.value == fresh && race.feed.managementSnapshot == fresh)
+        #expect(race.feed.snapshot == seed && race.foregroundPublished.isEmpty)
+        if change != "scopeStillOpen" && change != "pendingRevoked" { race.feed.endMetadataReadScope(scope) }
+        switch change {
+        case "newScope":
+            // No newer native reply is needed: starting a different scope is
+            // enough to discard the old completed display receipt permanently.
+            try await race.feed.acquireMetadataReadScope(nextScope, current: { true })
+            race.feed.endMetadataReadScope(nextScope)
+        case "pendingRevoked":
+            let later = race.action(within: scope)
+            let next = try await race.nextRequest(after: request.revision)
+            race.feed.endMetadataReadScope(scope)
+            race.deliver(next, race.sample(next))
+            #expect(await later.value == nil && race.feed.managementSnapshot == nil)
+        case "expired":
+            race.feed.foregroundPublicationClock = {
+                (Date().addingTimeInterval(30), ProcessInfo.processInfo.systemUptime + 30)
+            }
+        case "ownerEpoch":
+            race.navigation.setDispatchAvailable(false)
+            race.navigation.setDispatchAvailable(true)
+        case "feedEpoch": race.feed.invalidate(reason: "queued-good-display-test")
+        default: break
+        }
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.foregroundPublished.isEmpty)
+        #expect(race.feed.snapshot == (change == "feedEpoch" ? nil : seed))
+        // Closing after a failed flush cannot replay the already-consumed job.
+        race.feed.endMetadataReadScope(scope)
+        #expect(race.foregroundPublished.isEmpty)
     }
 
     @Test(.timeLimit(.minutes(1)))
@@ -326,8 +450,11 @@ import Testing
         let final = race.action()
         let next = try await race.nextRequest(after: request.revision), fresh = race.sample(next)
         race.deliver(next, fresh)
-        #expect(await final.value == fresh && race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+        #expect(await final.value == fresh && race.feed.snapshot == seed && race.feed.managementSnapshot == fresh)
         #expect(race.didSample == callbacks)
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == fresh && race.foregroundPublished == [fresh.revision])
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["good", "bad", "nil"])
@@ -346,12 +473,15 @@ import Testing
         let newer = try await race.nextRequest(after: old.revision), fresh = race.sample(newer)
         race.deliver(newer, fresh)
         try await race.until { race.readFinished.contains(job) }
-        #expect(race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+        #expect(race.feed.snapshot == seed && race.feed.managementSnapshot == fresh)
         hold.open()
         try await race.until { race.finishedPublishing.count == 2 }
         // didSample is after the environment/held/split pipeline. The strict
         // publication fence returns before that whole original callback path.
-        #expect(race.didSample == callbacks && race.feed.snapshot == fresh && race.feed.managementSnapshot == fresh)
+        #expect(race.didSample == callbacks && race.feed.snapshot == seed && race.feed.managementSnapshot == fresh)
+        race.finish(job)
+        try await race.until { race.ended == 1 }
+        #expect(race.feed.snapshot == fresh && race.foregroundPublished == [fresh.revision])
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["observer", "direct"])
