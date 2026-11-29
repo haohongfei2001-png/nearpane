@@ -1,0 +1,41 @@
+{
+  "controls" : [
+    {
+      "enabled" : true,
+      "identifier" : "tray-capture-mode-region",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{1815, 876}, {27, 29}}"
+    },
+    {
+      "enabled" : true,
+      "identifier" : "tray-capture-mode-window",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{1787, 876}, {27, 29}}"
+    },
+    {
+      "enabled" : true,
+      "identifier" : "tray-capture-mode-fullScreen",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{1843, 876}, {27, 29}}"
+    },
+    {
+      "enabled" : true,
+      "identifier" : "tray-capture-mode-system",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{1871, 876}, {27, 29}}"
+    }
+  ],
+  "evidenceKind" : "Public native accessibility control frames within the visible production window",
+  "frameOverride" : false,
+  "passed" : true,
+  "windowFrame" : "{{1664, 94}, {240, 940}}",
+  "windowNumber" : 44
+}

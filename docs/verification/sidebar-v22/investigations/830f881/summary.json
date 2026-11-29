@@ -1,0 +1,19 @@
+{
+  "status": "FAILED — retained as investigation, not acceptance",
+  "head": "830f881bede5a827286cefbe096488a963183438",
+  "checkout": "25d18ebacab4c0e5f0d590cd0994fe33f664bed5",
+  "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46239651534",
+  "nativeArtifact": {
+    "id": 15301708511,
+    "sha256": "6da62625758210eb32ace2172d2786c51a8b9bbd71f7063e14b9bda2ae787ec6"
+  },
+  "sourceResult": {
+    "tests": 1058,
+    "suites": 169,
+    "passed": true
+  },
+  "nativeScenesCaptured": 36,
+  "failure": "Exact window-coordinate equality after 8→3 group scrolling rejected a legal 6pt native scroll range. Fixed-size cards require442pt; tool minima460pt+gaps44pt leave436pt in940pt panel. Product refinement will allow existing lyric viewport to yield continuously192→160 while internal mature content remains192.",
+  "additionalVisualFinding": "Scene23 overlap shows obsolete white narrow code image and wrong apparent stack versus current native desktop; gallery renderedImageCount1 for2 members. Must be corrected and recollected, not qualified as passing.",
+  "scope": "These are unaltered captures and raw receipt from the rejected run, not final evidence."
+}

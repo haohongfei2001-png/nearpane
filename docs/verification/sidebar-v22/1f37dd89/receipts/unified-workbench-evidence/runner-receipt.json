@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "sourceCommit": "5b0c60a26ac50d2bcd94790616770d92f8447339",
+  "status": "PASS",
+  "scope": "Packaged native UI / isolated fixture data / no real Spaces qualification",
+  "fixtureSession": "824224f9-4b07-4a08-bdc5-4e6ff9cce592",
+  "candidateSHA256": "18bcbfc1e02def0cb8f7009c0cd473e713f95851d63c37e858ad1f1287e58979",
+  "fixtureExecutableSHA256": "b8eb78327dec96af125973aa36d5df0f835b14fdeb14746ed3d229824fec977f",
+  "fixtureBundleID": "com.holdsnow.nearpane.alpha"
+}

@@ -1,0 +1,86 @@
+{
+  "appKitWindows" : [
+    {
+      "frame" : "{{28, 306}, {924, 716}}",
+      "number" : 87,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{968, 306}, {924, 716}}",
+      "number" : 155,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 306}, {1864, 716}}",
+      "number" : 160,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 306}, {1864, 716}}",
+      "number" : 161,
+      "onActiveSpace" : true,
+      "visible" : true
+    }
+  ],
+  "command" : {
+    "count" : 4,
+    "dark" : true,
+    "edge" : "bottom",
+    "groupSizes" : [
+      2,
+      1,
+      1
+    ],
+    "layout" : "group-halves"
+  },
+  "executable" : "\/Users\/runner\/work\/nearpane\/nearpane\/build\/sidebar-desktop.0d3d23af-c764-4179-a37b-16ddcdcb22f1\/Visual Documents.app\/Contents\/MacOS\/VisualDocuments",
+  "expectedWindowCount" : 4,
+  "pid" : 16539,
+  "ready" : true,
+  "windows" : [
+    {
+      "frame" : {
+        "height" : 716,
+        "width" : 924,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 8,
+      "number" : 87
+    },
+    {
+      "frame" : {
+        "height" : 716,
+        "width" : 924,
+        "x" : 968,
+        "y" : 58
+      },
+      "frontToBack" : 5,
+      "number" : 155
+    },
+    {
+      "frame" : {
+        "height" : 716,
+        "width" : 1864,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 4,
+      "number" : 160
+    },
+    {
+      "frame" : {
+        "height" : 716,
+        "width" : 1864,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 3,
+      "number" : 161
+    }
+  ],
+  "windowServerOwnRowCount" : 4
+}

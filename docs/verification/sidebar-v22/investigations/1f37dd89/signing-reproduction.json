@@ -1,0 +1,65 @@
+{
+  "scope": "Signing-only reproduction; no application launched; no TCC/system changes",
+  "artifact": 15305520371,
+  "source": {
+    "actual": {
+      "NearpaneDesktopReaderSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+      "NearpaneSpaceActionSHA256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6",
+      "NearpaneOrdinaryWindowControllerSHA256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+    },
+    "expected": {
+      "NearpaneDesktopReaderSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+      "NearpaneSpaceActionSHA256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6",
+      "NearpaneOrdinaryWindowControllerSHA256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+    },
+    "matches": {
+      "NearpaneDesktopReaderSHA256": true,
+      "NearpaneSpaceActionSHA256": true,
+      "NearpaneOrdinaryWindowControllerSHA256": true
+    }
+  },
+  "variants": {
+    "deep": {
+      "signExit": 0,
+      "verifyExit": 0,
+      "signError": "",
+      "verifyError": "",
+      "actual": {
+        "NearpaneDesktopReaderSHA256": "02b5d3f676eb7905fe79793fed4a82ad462095d001ab6c6be12984950fd50934",
+        "NearpaneSpaceActionSHA256": "0861c36e48d71571ace7ab2d3287520ad0be2240c3397a4e3130cc7d4cc1e95b",
+        "NearpaneOrdinaryWindowControllerSHA256": "bc4cbb5e538cd58b5eab01ca740b0f1826aafcb4ed52d40b4733ae64306c0de1"
+      },
+      "expected": {
+        "NearpaneDesktopReaderSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+        "NearpaneSpaceActionSHA256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6",
+        "NearpaneOrdinaryWindowControllerSHA256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+      },
+      "matches": {
+        "NearpaneDesktopReaderSHA256": false,
+        "NearpaneSpaceActionSHA256": false,
+        "NearpaneOrdinaryWindowControllerSHA256": false
+      }
+    },
+    "outer-only": {
+      "signExit": 0,
+      "verifyExit": 0,
+      "signError": "",
+      "verifyError": "",
+      "actual": {
+        "NearpaneDesktopReaderSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+        "NearpaneSpaceActionSHA256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6",
+        "NearpaneOrdinaryWindowControllerSHA256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+      },
+      "expected": {
+        "NearpaneDesktopReaderSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+        "NearpaneSpaceActionSHA256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6",
+        "NearpaneOrdinaryWindowControllerSHA256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+      },
+      "matches": {
+        "NearpaneDesktopReaderSHA256": true,
+        "NearpaneSpaceActionSHA256": true,
+        "NearpaneOrdinaryWindowControllerSHA256": true
+      }
+    }
+  }
+}
