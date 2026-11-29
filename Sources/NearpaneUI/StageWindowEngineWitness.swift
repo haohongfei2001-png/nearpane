@@ -468,6 +468,107 @@ import NearpaneOrdinaryWindowRuntime
         return fresh // The original role, retained AX, closing roster and coordinator checks still follow.
     }
 
+    struct CoordinatedOpeningCandidate {
+        let catalog: NativeSpaceCatalog
+        let identities: [UInt32: NativeSpaceWindow]
+        let rows: [UInt32: WindowObservation]
+        let extra: NativeSpaceWindow, frame: SurfaceRect
+    }
+
+    /// The exact failed read positively classified one unowned surface, but did
+    /// not prove its membership. These facts permit only a new whole directory.
+    static func coordinatedOpeningCandidate(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                            session: UUID, topology: String, nativeID: UInt64,
+                                            retained: Set<NativeSpaceWindow>, authorized: Set<NativeSpaceWindow>,
+                                            expected: [NativeSpaceWindow: StageWindowState],
+                                            clock: @MainActor () -> (date: Date, uptime: Double)) -> CoordinatedOpeningCandidate? {
+        let checked = clock()
+        guard !retained.isEmpty, Set(expected.keys) == retained, !authorized.isEmpty,
+              authorized.isSubset(of: retained), Set(retained.map(\.number)).count == retained.count,
+              first.sessionID == session, first.topologyFingerprint == topology,
+              UUID(uuidString: display) == scope.display, first.native?.stageManagerEnabled == false,
+              first.native?.catalogComplete == false,
+              let catalog = NativeSpaceCatalog(first, displayID: display, now: checked.date, uptime: checked.uptime),
+              nativeID > 0, catalog.current.id == String(nativeID), catalog.current.ordinaryUUID == scope.nativeSpace,
+              let issues = first.native?.catalogIssues, issues.count == 1,
+              let details = first.native?.catalogIssueWindows, details.count == 1, let facts = details.first,
+              facts.issueIndex == 0, facts.number > 0,
+              !retained.union(authorized).contains(where: { $0.number == facts.number }),
+              let before = facts.first, before.pid > 1, let birth = before.birth, birth > 0,
+              facts.second.pid == before.pid, facts.second.birth == birth,
+              before.frameValid, facts.second.frameValid, let frame = before.frame,
+              min(frame.width, frame.height) > 1, facts.second.frame == frame,
+              issues[0] == "membershipChanged:pid=\(before.pid),window=\(facts.number)",
+              facts.left.state == .known, !facts.left.truncated, facts.left.recordCount == 1,
+              facts.left.recordIDs == [catalog.current.id], facts.right.state == .unknown,
+              !facts.right.truncated, facts.right.recordCount == 0, facts.right.recordIDs.isEmpty,
+              facts.role.firstPID == before.pid, facts.role.source == .current,
+              facts.role.ownerRead, facts.role.windowRead, facts.role.everyNumberKnown == true,
+              facts.role.allRolesRead == true, facts.role.ordinary == false,
+              facts.role.minimized == false, facts.role.fullscreen == false,
+              let census = first.native?.catalogCensus,
+              census.first.acceptedWindows == census.second.acceptedWindows,
+              census.second.acceptedWindows > first.windows.count else { return nil }
+        guard Set(first.windows.compactMap { $0.metadata?.number }).count == first.windows.count else { return nil }
+        let identities = directoryIdentities(first)
+        guard identities.count == first.windows.count, identities[facts.number] == nil,
+              heldRowsMatch(first, display: display, home: catalog.current.id, expected: expected),
+              (try? ordinaryRoster(first.windows, on: display, current: catalog.current.id, role: { _ in false })) != nil
+        else { return nil }
+        let rows = Dictionary(uniqueKeysWithValues: first.windows.compactMap { w in w.metadata.map { ($0.number, w) } })
+        guard first.windows.allSatisfy({ row in
+            guard row.displayID == display, row.metadata?.overviewOrdinaryRole == true,
+                  case .known(let records) = row.membership, records.contains(catalog.current.id),
+                  let number = row.metadata?.number else { return true }
+            return identities[number].map(retained.contains) == true
+        }) else { return nil }
+        return .init(catalog: catalog, identities: identities, rows: rows,
+                     extra: .init(pid: before.pid, birth: birth, number: facts.number), frame: frame)
+    }
+
+    /// Only the coordinator's still-unappended primitive can request this one
+    /// replacement opening. Closing and post-command confirmations never use it.
+    static func coordinatedOpeningDirectory(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                            session: UUID, topology: String, nativeID: UInt64,
+                                            retained: Set<NativeSpaceWindow>, authorized: Set<NativeSpaceWindow>,
+                                            expected: [NativeSpaceWindow: StageWindowState],
+                                            current: @MainActor () -> Bool, read: @MainActor () async -> DesktopSnapshot?,
+                                            clock: @MainActor () -> (date: Date, uptime: Double) = { (.now, ProcessInfo.processInfo.systemUptime) },
+                                            retrying: @MainActor () -> Void = {}) async throws -> DesktopSnapshot {
+        guard let candidate = coordinatedOpeningCandidate(first, display: display, scope: scope, session: session,
+            topology: topology, nativeID: nativeID, retained: retained, authorized: authorized, expected: expected, clock: clock)
+        else { return first }
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        retrying()
+        let boundary = clock()
+        guard let fresh = await read(), !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
+        let finished = clock()
+        guard fresh.sessionID == session, fresh.revision > first.revision,
+              fresh.topologyFingerprint == topology, fresh.displays == first.displays, fresh.scopes == first.scopes,
+              fresh.separateSpaces == first.separateSpaces, fresh.native?.stageManagerEnabled == false,
+              let native = fresh.native, native.catalogComplete == true, native.catalogIssues?.isEmpty != false,
+              fresh.sampledFrom > boundary.date, native.beganUptime > boundary.uptime,
+              let closing = NativeSpaceCatalog(fresh, displayID: display, now: finished.date, uptime: finished.uptime),
+              closing.current == candidate.catalog.current else { throw StageSwitchError.incomplete }
+        guard Set(fresh.windows.compactMap { $0.metadata?.number }).count == fresh.windows.count else { throw StageSwitchError.ownership }
+        let after = directoryIdentities(fresh)
+        guard after.count == fresh.windows.count,
+              heldRowsMatch(fresh, display: display, home: closing.current.id, expected: expected) else { throw StageSwitchError.ownership }
+        let rows = Dictionary(uniqueKeysWithValues: fresh.windows.compactMap { w in w.metadata.map { ($0.number, w) } })
+        guard candidate.identities.allSatisfy({ number, key in
+            guard let row = rows[number] else { return true }
+            return after[number] == key && row.displayID == candidate.rows[number]?.displayID &&
+                row.membership == candidate.rows[number]?.membership && row.metadata?.globalFrame == candidate.rows[number]?.metadata?.globalFrame
+        }) else { throw StageSwitchError.ownership }
+        if let row = rows[candidate.extra.number] {
+            guard after[candidate.extra.number] == candidate.extra, row.displayID == display,
+                  row.metadata?.globalFrame == candidate.frame, row.membership == .known(recordIDs: [closing.current.id]),
+                  row.metadata?.overviewOrdinaryRole == false, row.metadata?.minimized == false, row.metadata?.fullScreen == false
+            else { throw StageSwitchError.ownership }
+        }
+        return fresh // Every ordinary roster, physical/focus and closing check still follows.
+    }
+
     private func roster(_ snapshot: DesktopSnapshot, access: StageHostAccess,
                         rejected: (([String: Any]) -> Void)? = nil,
                         metrics: (([String: Any]) -> Void)? = nil,
@@ -723,6 +824,13 @@ import NearpaneOrdinaryWindowRuntime
         try await read(requested, owner: owner, candidate: nil, heldPreparationCurrent: current)
     }
 
+    func readPreparingCoordinatedDispatch(_ requested: StageGroupScope, owner: StageEngineOwner,
+                                         baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                         current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        try await read(requested, owner: owner, candidate: nil, within: metadata,
+                       coordinatedOpening: (baseline, current))
+    }
+
     func beginMetadataReadScope(owner: StageEngineOwner,
                                 purpose: StageMetadataReadScope.Purpose = .witness) async throws -> StageMetadataReadScope? {
         guard owner.backend == .spaces else { return nil }
@@ -761,7 +869,8 @@ import NearpaneOrdinaryWindowRuntime
     private func read(_ requested: StageGroupScope, owner: StageEngineOwner,
                       candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)? = nil,
                       within supplied: StageMetadataReadScope? = nil,
-                      heldPreparationCurrent: (@MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
+                      heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
+                      coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         let metadata: StageMetadataReadScope?
         if let supplied {
             guard metadataScopes[supplied] == owner, feed?.hasMetadataReadScope(supplied) == true
@@ -771,7 +880,8 @@ import NearpaneOrdinaryWindowRuntime
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
         return try await withTaskCancellationHandler {
             try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
-                                   within: metadata, heldPreparationCurrent: heldPreparationCurrent)
+                                   within: metadata, heldPreparationCurrent: heldPreparationCurrent,
+                                   coordinatedOpening: coordinatedOpening)
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -780,7 +890,8 @@ import NearpaneOrdinaryWindowRuntime
     private func readObserved(_ requested: StageGroupScope, owner: StageEngineOwner,
                               candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)?,
                               within metadata: StageMetadataReadScope?,
-                              heldPreparationCurrent: (@MainActor () -> Bool)?) async throws -> StageWindowSample {
+                              heldPreparationCurrent: (@MainActor () -> Bool)?,
+                              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
@@ -858,8 +969,26 @@ import NearpaneOrdinaryWindowRuntime
                   heldPreparationCurrent() else { return false }
             return permits(owner, restoring: false)
         }
+        func coordinatedContextCurrent() -> Bool {
+            guard let coordinatedOpening, heldPreparationCurrent == nil, let metadata, !Task.isCancelled,
+                  metadataScopes[metadata] == owner, feed.hasMetadataReadScope(metadata),
+                  owner.backend == .spaces, heldOwner == .spaces, self.owner == heldOwner,
+                  !initialAttempt, candidate == nil, measured == nil, releaseInput == nil,
+                  sequence == heldSequence, heldSequence > 0, lastStates == heldStates,
+                  lastSample?.sequence == heldSample?.sequence, lastSnapshot?.revision == heldSnapshot?.revision,
+                  bindings == heldBindings, claims == heldClaims, Set(leases.keys) == heldLeases, home == heldHome,
+                  let sample = heldSample, sample.windows == heldStates, Set(heldStates.keys) == Set(heldBindings.keys),
+                  heldBindings.allSatisfy({ heldStates[$0.key]?.lifetime == $0.value.lifetime }),
+                  sample.scope == coordinatedOpening.baseline.scope, sample.generation == coordinatedOpening.baseline.generation,
+                  sample.sequence == coordinatedOpening.baseline.sequence, sample.nativeID == coordinatedOpening.baseline.nativeID,
+                  sample.workArea == coordinatedOpening.baseline.workArea, sample.windows == coordinatedOpening.baseline.windows,
+                  sample.focus == coordinatedOpening.baseline.focus, sample.foreignFocusScope == coordinatedOpening.baseline.foreignFocusScope,
+                  sample.frontToBack == coordinatedOpening.baseline.frontToBack, coordinatedOpening.current() else { return false }
+            return permits(owner, restoring: false)
+        }
         var staging: CurrentDesktopWindows.InitialDirectoryStaging?
         var heldStaging: CurrentDesktopWindows.InitialDirectoryStaging?
+        var coordinatedStaging: CurrentDesktopWindows.InitialDirectoryStaging?
         if initialAttempt, owner.backend == .spaces, candidate == nil, measured == nil,
            home == nil, enrolledTopology == nil, releaseInput == nil, initialSelectionCurrent != nil {
             let initialLeases = Set(leases.keys)
@@ -892,6 +1021,19 @@ import NearpaneOrdinaryWindowRuntime
                         expected: heldStates, clock: { (.now, ProcessInfo.processInfo.systemUptime) }) != nil
             }
             heldStaging = token; staging = token
+        }
+        if coordinatedOpening != nil, heldPreparationCurrent == nil, !initialAttempt,
+           candidate == nil, measured == nil, let original = heldSnapshot, let native = heldSample?.nativeID,
+           heldHome?.record == String(native), heldHome?.uuid == scope.nativeSpace {
+            let token = CurrentDesktopWindows.InitialDirectoryStaging.coordinatedOpening { sample in
+                coordinatedContextCurrent() && sample.scopes == original.scopes && sample.displays == original.displays &&
+                    sample.separateSpaces == original.separateSpaces &&
+                    Self.coordinatedOpeningCandidate(sample, display: self.display, scope: self.scope,
+                        session: self.session, topology: self.topology, nativeID: native,
+                        retained: Set(heldBindings.keys), authorized: Set(self.authorizedLifetimes.keys),
+                        expected: heldStates, clock: { (.now, ProcessInfo.processInfo.systemUptime) }) != nil
+            }
+            coordinatedStaging = token; staging = token
         }
         let openingRead: DesktopSnapshot?
         if let staging {
@@ -967,6 +1109,27 @@ import NearpaneOrdinaryWindowRuntime
                     step = "held-opening-directory-retry"
                     rejectedRoster = failedOpening
                     IndependentStageTrace.record("witness-held-opening-directory-retry", ["revision": failedOpening.revision, "sequence": self.sequence])
+                })
+            directoryReady = ProcessInfo.processInfo.systemUptime
+        }
+        if let coordinatedStaging, coordinatedStaging.stagedRevision == first.revision,
+           let original = heldSnapshot, let native = heldSample?.nativeID {
+            let failedOpening = first
+            first = try await Self.coordinatedOpeningDirectory(failedOpening, display: display, scope: scope,
+                session: session, topology: topology, nativeID: native,
+                retained: Set(heldBindings.keys), authorized: Set(authorizedLifetimes.keys), expected: heldStates,
+                current: {
+                    coordinatedContextCurrent() && unchanged() && failedOpening.scopes == original.scopes &&
+                        failedOpening.displays == original.displays && failedOpening.separateSpaces == original.separateSpaces
+                }, read: {
+                    let fresh = await feed.readAfterAction(within: metadata)
+                    if let fresh { rejectedRoster = fresh }
+                    return fresh
+                }, retrying: {
+                    step = "coordinated-opening-directory-retry"
+                    rejectedRoster = failedOpening
+                    IndependentStageTrace.record("witness-coordinated-directory-retry", ["revision": failedOpening.revision,
+                        "sequence": self.sequence])
                 })
             directoryReady = ProcessInfo.processInfo.systemUptime
         }

@@ -632,7 +632,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let stagedFor: UUID?
     }
     @MainActor final class InitialDirectoryStaging {
-        fileprivate enum Purpose: Equatable { case initial, heldPreparation }
+        fileprivate enum Purpose: Equatable { case initial, heldPreparation, coordinatedOpening }
         fileprivate let id = UUID()
         fileprivate var registered = false
         fileprivate let purpose: Purpose
@@ -647,6 +647,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         static func heldPreparation(eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) -> InitialDirectoryStaging {
             .init(heldPreparation: eligible)
+        }
+        private init(coordinatedOpening eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) {
+            self.eligible = eligible; purpose = .coordinatedOpening
+        }
+        static func coordinatedOpening(eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) -> InitialDirectoryStaging {
+            .init(coordinatedOpening: eligible)
         }
     }
     private struct InitialStage {
@@ -1269,7 +1275,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                !stage.token.cancellation.isCancelled, stage.token.eligible(result), !stage.token.cancellation.isCancelled {
                 stage.token.stagedRevision = result.revision
                 managementStaged = true
-                step = stage.token.purpose == .initial ? "initial-directory-staged" : "held-opening-directory-staged"
+                switch stage.token.purpose {
+                case .initial: step = "initial-directory-staged"
+                case .heldPreparation: step = "held-opening-directory-staged"
+                case .coordinatedOpening: step = "coordinated-opening-directory-staged"
+                }
                 completed = true
                 IndependentStageTrace.record(step, ["revision": result.revision,
                     "boundaryRevision": stage.boundaryRevision, "token": stage.token.id.uuidString])

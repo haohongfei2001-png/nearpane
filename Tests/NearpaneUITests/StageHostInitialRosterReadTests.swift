@@ -599,6 +599,100 @@ import Testing
     }
 }
 
+@MainActor struct StageHostCoordinatedDirectoryStagingTests {
+    private func staging(_ race: InitialDirectoryRace, within metadata: StageMetadataReadScope) throws -> CurrentDesktopWindows.InitialDirectoryStaging {
+        let baseline = try #require(race.baseline)
+        let states = try Dictionary(uniqueKeysWithValues: baseline.windows.map { row in
+            let meta = try #require(row.metadata), birth = try #require(meta.launchMicroseconds)
+            let key = NativeSpaceWindow(pid: meta.pid, birth: birth, number: meta.number)
+            let lifetime = try #require(race.feed.lifetime(of: race.key(meta.number)))
+            return (key, StageWindowState(window: key, lifetime: lifetime, frame: meta.globalFrame, visibility: .visible))
+        })
+        return .coordinatedOpening { sample in
+            race.current && race.feed.hasMetadataReadScope(metadata) &&
+                StageWindowEngineWitness.coordinatedOpeningCandidate(sample, display: race.fixture.display, scope: race.scope,
+                    session: baseline.sessionID, topology: baseline.topologyFingerprint, nativeID: 4,
+                    retained: Set(states.keys), authorized: race.authorized, expected: states,
+                    clock: { (.now, ProcessInfo.processInfo.systemUptime) }) != nil
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aCoordinatedOpeningKeepsItsFailureOutOfEveryConsumerBeforeOneFreshDirectory() async throws {
+        let race = InitialDirectoryRace(), metadata = StageMetadataReadScope(purpose: .hide)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        try await race.start(); try await race.acquire(metadata)
+        let token = try staging(race, within: metadata)
+        let displayed = race.feed.snapshot, management = race.feed.managementSnapshot, directory = race.feed.groups.directory
+        let bystander = race.feed.lifetime(of: race.key(90)), beforeCount = race.requestCount
+        let firstRead = Task { await race.feed.readAfterAction(staging: token, within: metadata) }
+        defer { firstRead.cancel() }
+        let first = try await race.freshRequest(boundary: 0)
+        race.feed.changed()
+        try await race.until { race.metadataWaits.contains("observer") }
+        let failed = CoordinatedOpeningFixture.failure(race.sample(first, complete: true))
+        race.deliver(failed)
+        #expect(await firstRead.value == failed && token.stagedRevision == first.revision)
+        #expect(race.feed.snapshot == displayed && race.feed.managementSnapshot == management)
+        #expect(race.feed.groups.directory == directory && race.feed.lifetime(of: race.key(90)) == bystander)
+        #expect(race.feed.lifetime(of: race.key(93)) == nil && !race.published.contains(first.revision))
+
+        let nextRead = Task { await race.feed.readAfterAction(within: metadata) }
+        defer { nextRead.cancel() }
+        let next = try await race.freshRequest(boundary: 1)
+        let complete = race.sample(next, complete: true)
+        race.deliver(complete)
+        #expect(await nextRead.value == complete && race.requestCount == beforeCount + 2)
+        #expect(race.feed.managementSnapshot == complete && race.feed.snapshot == displayed)
+        #expect(race.feed.lifetime(of: race.key(90)) == bystander)
+        race.feed.endMetadataReadScope(metadata)
+        let observer = try await race.nextRequest(after: next.revision)
+        race.answer(observer, complete: true)
+        try await race.until { race.published.contains(observer.revision) }
+        #expect(!race.published.contains(first.revision) && race.feed.snapshot?.revision == observer.revision)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSecondFailedDirectoryReplacesManagementEvidenceAndCannotBeStagedAgain() async throws {
+        let race = InitialDirectoryRace(), metadata = StageMetadataReadScope(purpose: .show)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        try await race.start(); try await race.acquire(metadata)
+        let token = try staging(race, within: metadata), original = race.feed.managementSnapshot
+        let firstRead = Task { await race.feed.readAfterAction(staging: token, within: metadata) }
+        defer { firstRead.cancel() }
+        let first = try await race.freshRequest(boundary: 0)
+        let bad = CoordinatedOpeningFixture.failure(race.sample(first, complete: true))
+        race.deliver(bad)
+        #expect(await firstRead.value == bad && race.feed.managementSnapshot == original)
+        let nextRead = Task { await race.feed.readAfterAction(staging: token, within: metadata) }
+        defer { nextRead.cancel() }
+        let next = try await race.freshRequest(boundary: 1)
+        let secondBad = CoordinatedOpeningFixture.failure(race.sample(next, complete: true))
+        race.deliver(secondBad)
+        #expect(await nextRead.value == secondBad && token.stagedRevision == first.revision)
+        #expect(race.feed.managementSnapshot?.revision == next.revision)
+        #expect(race.feed.managementSnapshot?.native?.catalogComplete == false)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["current", "tokenCancellation", "noToken"])
+    func anUnavailablePreflightPermitLeavesTheOriginalBadReadVisibleToManagement(_ change: String) async throws {
+        let race = InitialDirectoryRace(), metadata = StageMetadataReadScope(purpose: .hide)
+        defer { race.feed.endMetadataReadScope(metadata); race.close() }
+        try await race.start(); try await race.acquire(metadata)
+        let token = try staging(race, within: metadata)
+        let read = Task { await race.feed.readAfterAction(staging: change == "noToken" ? nil : token, within: metadata) }
+        defer { read.cancel() }
+        let request = try await race.freshRequest(boundary: 0)
+        if change == "current" { race.current = false }
+        if change == "tokenCancellation" { token.cancellation.cancel() }
+        let bad = CoordinatedOpeningFixture.failure(race.sample(request, complete: true))
+        race.deliver(bad)
+        #expect(await read.value == bad && token.stagedRevision == nil)
+        #expect(race.feed.managementSnapshot?.revision == request.revision)
+        #expect(race.feed.managementSnapshot?.native?.catalogComplete == false)
+    }
+}
+
 @MainActor struct StageHostInitialDirectoryStagingTests {
     @Test(.timeLimit(.minutes(1)), arguments: [false, true])
     func sharedPendingFailureCannotMutateOrReplayOverTheFreshDirectory(latePublisher: Bool) async throws {

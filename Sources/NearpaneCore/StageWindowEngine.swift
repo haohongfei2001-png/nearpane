@@ -15,6 +15,9 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func read(_ scope: StageGroupScope, owner: StageEngineOwner, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
                                     current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
+    func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                         baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                         current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope?
     func endMetadataReadScope(_ scope: StageMetadataReadScope)
     func cancelMetadataReadScopes()
@@ -34,6 +37,12 @@ public extension StageEngineWindowWitness {
     func readPreparingHeldSelection(_ scope: StageGroupScope, owner: StageEngineOwner,
                                     current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
         try await read(scope, owner: owner)
+    }
+    /// Adapters without the specific opening-directory proof keep their ordinary read.
+    func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                         baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                         current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        try await read(scope, owner: owner, within: metadata)
     }
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? { nil }
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {}
@@ -189,12 +198,17 @@ struct PreparedSpacesDispatch {
     }
 
     func read(_ scope: StageGroupScope, within metadata: StageMetadataReadScope?,
-              heldPreparationCurrent: (@MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
+              heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
+              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         preparedDispatch = nil
         defer { preparedDispatch = nil }
         guard !closed else { throw StageSwitchError.unavailable }
         let sample: StageWindowSample
-        if let heldPreparationCurrent {
+        if let coordinatedOpening {
+            guard heldPreparationCurrent == nil, let metadata else { throw StageSwitchError.interrupted }
+            sample = try await witness.readPreparingCoordinatedDispatch(scope, owner: owner,
+                baseline: coordinatedOpening.baseline, within: metadata, current: coordinatedOpening.current)
+        } else if let heldPreparationCurrent {
             guard metadata == nil else { throw StageSwitchError.interrupted }
             sample = try await witness.readPreparingHeldSelection(scope, owner: owner, current: heldPreparationCurrent)
         } else { sample = try await witness.read(scope, owner: owner, within: metadata) }
@@ -305,7 +319,8 @@ struct PreparedSpacesDispatch {
     /// preflight. The baseline still comes from the same activation and every
     /// bystander, focus, lifetime and desktop must survive the asynchronous work.
     func prepareCoordinatedDispatch(_ c: StageWindowCommand, after baseline: StageWindowSample,
-                                    within metadata: StageMetadataReadScope? = nil) async throws -> PreparedSpacesDispatch {
+                                    within metadata: StageMetadataReadScope? = nil,
+                                    openingCurrent: (@MainActor () -> Bool)? = nil) async throws -> PreparedSpacesDispatch {
         preparedDispatch = nil
         guard owner.backend == .spaces, !c.restoring, c.generation == owner.generation,
               (c.nativeID ?? 0) > 0, baseline.scope == c.scope, baseline.generation == c.generation,
@@ -326,7 +341,16 @@ struct PreparedSpacesDispatch {
             try requireHealthy(health, intent: c.intent)
         } catch { stopAfterBackendFailure(current: intentIsCurrent() && permitted()); throw error }
         try requireCurrent()
-        let fresh = try await read(c.scope, within: metadata)
+        let fresh: StageWindowSample
+        if let openingCurrent, let metadata, c.action == .hide || c.action == .show,
+           !recovering, openingCurrent() {
+            var openingActive = true
+            defer { openingActive = false }
+            fresh = try await read(c.scope, within: metadata, coordinatedOpening: (baseline, {
+                openingActive && !Task.isCancelled && !self.closed && !self.frozen && !self.recovering &&
+                    self.intentIsCurrent() && permitted() && openingCurrent()
+            }))
+        } else { fresh = try await read(c.scope, within: metadata) }
         try requireCurrent()
         guard fresh.sequence > baseline.sequence, fresh.scope == baseline.scope,
               fresh.generation == baseline.generation, fresh.nativeID == baseline.nativeID,

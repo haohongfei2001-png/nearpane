@@ -2,6 +2,13 @@ import Foundation
 import Testing
 @testable import NearpaneCore
 
+@MainActor private struct CoordinatedOpeningProbe {
+    let owner: StageEngineOwner
+    let baseline: StageWindowSample
+    let metadata: StageMetadataReadScope
+    let current: @MainActor () -> Bool
+}
+
 @MainActor private final class EngineFixture: StageEngineWindowWitness, StageEngineTransport {
     func checkRetirementSurface(_ scope: StageGroupScope, nativeID: UInt64, bottomOnly: Bool, owner: StageEngineOwner) throws {
         guard scope == self.scope && nativeID == 22 else { throw StageSwitchError.unavailable }
@@ -39,6 +46,8 @@ import Testing
     var metadataActive = Set<StageMetadataReadScope>()
     var metadataEvents = [(phase: String, scope: StageMetadataReadScope?)]()
     var afterMetadataBegin: (() -> Void)?, beforeMetadataEnd: ((StageMetadataReadScope) -> Void)?
+    var coordinatedOpenings = 0
+    var onCoordinatedOpening: (@MainActor (CoordinatedOpeningProbe) async throws -> Void)?
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? {
         guard metadataEnabled else { return nil }
         let scope = StageMetadataReadScope(purpose: purpose)
@@ -54,6 +63,16 @@ import Testing
         if let metadata, !metadataActive.contains(metadata) { throw StageSwitchError.interrupted }
         if metadataEnabled { metadataEvents.append(("read", metadata)) }
         return try await read(scope, owner: owner)
+    }
+    func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                         baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                         current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
+        coordinatedOpenings += 1
+        guard metadataActive.contains(metadata), current() else { throw StageSwitchError.interrupted }
+        let probe = CoordinatedOpeningProbe(owner: owner, baseline: baseline, metadata: metadata, current: current)
+        try await onCoordinatedOpening?(probe)
+        guard current() else { throw StageSwitchError.interrupted }
+        return try await read(scope, owner: owner, within: metadata)
     }
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool { restoring ? recovery : health }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample {
@@ -439,6 +458,214 @@ import Testing
                                witness: fixture, transport: fixture)
         }
         return controller
+    }
+
+    @Test func aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        let original = fixture.windows
+        var latestCommand: StageWindowCommand?, probes = [CoordinatedOpeningProbe]()
+        var observedIntents = Set<UUID>(), sawFocusAndHide = false
+        fixture.onPrimitiveHealth = { latestCommand = $0 }
+        fixture.onCoordinatedOpening = { [unowned fixture] probe in
+            let command = try #require(latestCommand)
+            let journal = try readJournal(profile), pending = try #require(journal.pending)
+            #expect(probe.current() && fixture.metadataActive.contains(probe.metadata))
+            #expect(command.action == .hide || command.action == .show)
+            #expect(probe.metadata.purpose == (command.action == .hide ? .hide : .show))
+            #expect(journal.owner == probe.owner && pending.owner == probe.owner)
+            #expect(pending.scope == probe.baseline.scope && pending.generation == probe.baseline.generation)
+            #expect(pending.nativeID == probe.baseline.nativeID && !pending.verifiedDirectoryCommit)
+            #expect(pending.entries.allSatisfy { $0.after != nil && $0.intent != command.intent })
+            #expect(!fixture.writeIntents.contains(command.intent))
+            #expect(probe.baseline.windows == fixture.windows && probe.baseline.focus == fixture.focus)
+            if pending.entries.contains(where: { $0.action == .focus }) &&
+                pending.entries.contains(where: { $0.action == .hide }) { sawFocusAndHide = true }
+            #expect(observedIntents.insert(command.intent).inserted)
+            probes.append(probe)
+            await Task.yield()
+            #expect(probe.current())
+        }
+        fixture.afterVisibilityWrite = {
+            // A retained callback from preparation cannot request another read
+            // after the Session returns and the next WAL/write has begun.
+            #expect(probes.allSatisfy { !$0.current() })
+        }
+        defer {
+            fixture.onCoordinatedOpening = nil; fixture.onPrimitiveHealth = nil
+            fixture.afterVisibilityWrite = nil
+        }
+        try await activate(groups[1], controller, fixture)
+        #expect(sawFocusAndHide && fixture.coordinatedOpenings == 2)
+        #expect(fixture.effects.map(\.0) == [3, 3] && fixture.ordinaryEffects == [.focus])
+        #expect(fixture.writeIntents == observedIntents)
+        try await activate(groups[0], controller, fixture)
+        #expect(fixture.effects.map(\.0) == [3, 3, 4, 3] && fixture.coordinatedOpenings == 4)
+        #expect(fixture.writeIntents == observedIntents && probes.allSatisfy { !$0.current() })
+        #expect(try readJournal(profile).pending == nil)
+        fixture.onPrimitiveHealth = nil; fixture.onCoordinatedOpening = nil
+        let count = fixture.coordinatedOpenings
+        try await controller.release()
+        #expect(fixture.coordinatedOpenings == count && fixture.windows == original)
+    }
+
+    @Test(arguments: ["current", "epoch", "freeze", "cancel"])
+    func anOpeningAfterASealedHideStillNeedsTheSameLiveTransaction(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        var current = true, interrupted = false, writeCount = 0
+        var saved: CoordinatedOpeningProbe?
+        fixture.onCoordinatedOpening = { [unowned fixture, unowned controller] probe in
+            let pending = try #require(try readJournal(profile).pending)
+            guard pending.entries.contains(where: { $0.action == .hide && $0.after != nil }) else { return }
+            #expect(!interrupted && pending.entries.contains { $0.action == .focus && $0.after != nil })
+            #expect(probe.current())
+            interrupted = true; saved = probe; writeCount = fixture.effects.count
+            await Task.yield()
+            switch change {
+            case "current": current = false
+            case "epoch": controller.coordinator.invalidate()
+            case "freeze": controller.session?.freeze()
+            default: withUnsafeCurrentTask { $0?.cancel() }
+            }
+            #expect(!probe.current())
+        }
+        defer { fixture.onCoordinatedOpening = nil }
+        let action = Task {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id,
+                in: fixture.scope, consent: true, current: { current })
+        }
+        await #expect(throws: StageSwitchError.self) { try await action.value }
+        #expect(interrupted && writeCount == 1 && fixture.effects.count == writeCount)
+        #expect(saved?.current() == false && fixture.metadataActive.isEmpty)
+        let journal = try readJournal(profile), pending = try #require(journal.pending)
+        #expect(pending.entries.count == 2 && pending.entries.allSatisfy { $0.after != nil })
+        #expect(controller.coordinator.requiresRecovery && store.activeGroup(in: fixture.scope) == nil)
+    }
+
+    @Test(arguments: ["recovering", "scope"])
+    func aRecoveryTransitionOrRevokedMetadataScopeCannotFinishTheOpening(_ change: String) async throws {
+        let (session, fixture, baseline, focus) = try await focusPreflight()
+        fixture.metadataEnabled = true
+        let command = StageWindowCommand(intent: UUID(), group: focus.group, member: focus.member,
+            generation: focus.generation, scope: focus.scope, nativeID: focus.nativeID,
+            action: .hide, before: focus.before, restoring: false, restoreFrame: nil)
+        var saved: CoordinatedOpeningProbe?
+        fixture.onCoordinatedOpening = { [unowned fixture, unowned session] probe in
+            #expect(probe.current())
+            saved = probe
+            await Task.yield()
+            if change == "recovering" {
+                session.beginRelease()
+                #expect(!probe.current())
+            } else {
+                // Exact scope readiness belongs to the witness, beyond the
+                // Session's live-transaction callback.
+                fixture.endMetadataReadScope(probe.metadata)
+                #expect(!fixture.metadataActive.contains(probe.metadata))
+            }
+        }
+        defer { fixture.onCoordinatedOpening = nil }
+        await #expect(throws: StageSwitchError.interrupted) {
+            try await session.withMetadataReadScope(purpose: .hide) { metadata in
+                _ = try await session.prepareCoordinatedDispatch(command, after: baseline,
+                    within: metadata, openingCurrent: { true })
+            }
+        }
+        #expect(fixture.coordinatedOpenings == 1 && saved?.current() == false)
+        #expect(fixture.metadataActive.isEmpty && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test(arguments: ["focus", "bystander", "lifetime", "roster"])
+    func theOpeningCapabilityCannotReplaceTheCompleteBaselineComparison(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 4 })
+        var changed = false, writes = 0
+        fixture.onCoordinatedOpening = { [unowned fixture] probe in
+            let pending = try #require(try readJournal(profile).pending)
+            guard pending.entries.contains(where: { $0.action == .hide && $0.after != nil }) else { return }
+            #expect(probe.current() && !changed)
+            changed = true; writes = fixture.effects.count
+            switch change {
+            case "focus": fixture.focus = bystander
+            case "bystander": fixture.windows[bystander]?.frame.x += 7
+            case "lifetime":
+                let before = try #require(fixture.windows[bystander])
+                fixture.windows[bystander] = .init(window: bystander, lifetime: UUID(), frame: before.frame,
+                    visibility: before.visibility, hiddenSpaceID: before.hiddenSpaceID)
+            default: fixture.windows.removeValue(forKey: bystander)
+            }
+        }
+        defer { fixture.onCoordinatedOpening = nil }
+        await #expect(throws: StageSwitchError.interrupted) { try await activate(groups[1], controller, fixture) }
+        #expect(changed && writes == 1 && fixture.effects.count == writes)
+        #expect(controller.coordinator.requiresRecovery && fixture.metadataActive.isEmpty)
+        #expect(try readJournal(profile).pending?.entries.count == 2)
+    }
+
+    @Test func aChangedJournalStillStopsAtTheOriginalAppendBeforeTheNextWindowWrite() async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        let file = profile.appendingPathComponent("stage-visibility-v1.json")
+        var changed = false, writes = 0
+        fixture.onCoordinatedOpening = { [unowned fixture] probe in
+            let pending = try #require(try readJournal(profile).pending)
+            guard pending.entries.contains(where: { $0.action == .hide && $0.after != nil }) else { return }
+            #expect(!changed && probe.current())
+            var bytes = try Data(contentsOf: file)
+            bytes.append(0x20) // Valid JSON, different durable bytes owned by this transaction.
+            try bytes.write(to: file, options: .atomic)
+            changed = true; writes = fixture.effects.count
+            // Eligibility grants only a read. The existing WAL append remains
+            // responsible for comparing the actual file before any native write.
+        }
+        defer { fixture.onCoordinatedOpening = nil }
+        await #expect(throws: StageSwitchError.recoveryRequired) { try await activate(groups[1], controller, fixture) }
+        #expect(changed && writes == 1 && fixture.effects.count == writes)
+        #expect(fixture.metadataActive.isEmpty && controller.coordinator.requiresRecovery)
+        #expect(try readJournal(profile).pending?.entries.count == 2)
+    }
+
+    @Test(arguments: ["focus", "ordinary", "held", "noProof", "noMetadata", "falseProof", "recovering", "restoring"])
+    func ordinaryAndRecoveryReadsDoNotReceiveTheNewOpeningCapability(_ kind: String) async throws {
+        let (session, fixture, baseline, focus) = try await focusPreflight()
+        fixture.metadataEnabled = true
+        let command = StageWindowCommand(intent: UUID(), group: focus.group, member: focus.member,
+            generation: focus.generation, scope: focus.scope, nativeID: focus.nativeID,
+            action: kind == "focus" ? .focus : .hide, before: focus.before,
+            restoring: kind == "restoring", restoreFrame: nil)
+        if kind == "recovering" { session.beginRelease() }
+        if kind == "ordinary" { _ = try await session.read(fixture.scope) }
+        else if kind == "held" { _ = try await session.readPreparingHeldSelection(fixture.scope, current: { true }) }
+        else if kind == "noMetadata" {
+            _ = try await session.prepareCoordinatedDispatch(command, after: baseline, openingCurrent: { true })
+        } else {
+            let openingCurrent: (@MainActor () -> Bool)?
+            if kind == "noProof" { openingCurrent = nil }
+            else { openingCurrent = { @MainActor in kind != "falseProof" } }
+            try await session.withMetadataReadScope(purpose: .hide) { metadata in
+                if kind == "restoring" {
+                    await #expect(throws: StageSwitchError.ownership) {
+                        try await session.prepareCoordinatedDispatch(command, after: baseline,
+                            within: metadata, openingCurrent: { true })
+                    }
+                } else {
+                    _ = try await session.prepareCoordinatedDispatch(command, after: baseline, within: metadata,
+                        openingCurrent: openingCurrent)
+                }
+            }
+        }
+        #expect(fixture.coordinatedOpenings == 0 && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
     }
 
     @Test func spacesCoordinatorConfirmsEachVisibilityWriteWithTwoDistinctHostReadsAndRustReadback() async throws {

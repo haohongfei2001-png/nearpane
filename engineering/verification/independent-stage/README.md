@@ -9,7 +9,74 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current repair: hand completed foreground observations to management
+## Current repair: one complete opening read before the next coordinated write
+
+The ea9319 FAST second click has already sealed FOCUS and HIDE before the next
+HIDE's opening directory fails on one positively nonordinary unowned surface's
+home-to-unknown membership change. The next primitive is not yet appended to
+the journal or dispatched. That precise read failure now permits one new whole
+opening directory while the same coordinator, transaction, owner, epoch,
+baseline, journal bytes and metadata scope remain current.
+
+The feed stages that failed read before lifetime, group and management consumers.
+The replacement must be complete, have a greater revision and begin after the
+new wall/native-time boundary. It cannot retain stale authority or be staged
+again. The original complete opening roster, all retained AX/CG/membership and
+focus reads, closing roster, exact baseline comparison and WAL verification
+still precede the next window operation. No previous HIDE is repeated. Normal
+complete directories add no native read, and closing, post-confirmation, focus,
+arrival and recovery paths receive no new retry. Idle observer recovery remains
+a separate unfinished path.
+
+[Target validation](coordinated-opening-target/README.md) records 203 passing
+test functions with the eight tested file hashes and original XML. The normal
+WAL append still verifies disk bytes before a write; the new in-memory continuity
+proof only permits the extra read. These component results require their own
+exact-head native R4 run before any product qualification claim.
+
+The original Dock children guard also now reports which AX/count/type boundary
+returned UNKNOWN, without an additional query or changed decision. This addresses
+the ambiguity of the ea9319 FULL first failure documented below.
+
+## ea9319: foreground handoff observed; formal R4 remains incomplete
+
+[Exact-head evidence](cloud-ea9319-management/README.md) retains all three lanes
+of [run 46245543905](https://github.com/haohongfei2001-png/nearpane/actions/runs/46245543905)
+at `ea9319e8e684196d360a3ce590517f1313adc80f`, including source summary/XML,
+candidate, original runtime/product receipts, every product worker trace, all
+six actual AXPress receipts and hash manifest. Source passes Rust 188 and Swift
+330 functions with one skip; the complete candidate and independent engine
+controllers pass. **Product qualification remains false.**
+
+FULL records four inputs and three external double physical confirmations.
+The first three use the same worker and exercise outgoing HIDE, two SHOW
+restores and matching focus changes. Their receipt latencies are 1604.144583,
+1294.691458 and 1064.753583 ms. The first transaction is superseded by the second;
+the second explicitly completes; the third is interrupted afterward. A fresh
+Dock result is consumed UNKNOWN at 1378.327608458, first revoking Host authority
+and cancelling the active metadata read. The parallel identity-only window
+description finishes later at 1378.645491333 after 687.719 ms, exceeding the
+health preparation bound. The fourth input starts a new worker and separately
+fails cold `panel-init` at 323.438 ms despite 0.058 ms main-queue admission.
+Later automatic activation does not replace that input.
+
+FAST records two inputs and one double confirmation. It directly demonstrates
+the management handoff: rejection reads actual foreground revision 65 rather
+than UI publication 52 or selection revision 42. That new catalog is incomplete
+because an explicitly nonordinary window's membership becomes unknown, before
+candidate filtering. Earlier, an unclassified window appearing only in the
+second census already caused release of the first worker; its small size alone
+does not classify it.
+
+Original cleanup is true in all three lanes; both product lanes externally
+confirm return and all their workers end drained with owned=0. Diagnostics is
+`FOREIGN_ENGINE_PASS` with R4 `NOT_RUN`. The new paired-window timing event has
+a FULL maximum of 25.840 ms; it is separate from the identity-only 687.719 ms
+description. No Dock expiry occurs in this sample, but the consumed UNKNOWN is
+a real failure. These results neither establish an overall speed improvement
+across different runners nor qualify stability or release.
+
+## Prior repair: hand completed foreground observations to management
 
 The cd6 FAST trace exposes a split between selection and management: the actual
 click receives a fresh complete revision 5, while the independently published UI

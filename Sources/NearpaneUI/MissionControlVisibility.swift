@@ -97,9 +97,25 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         let attribute = kAXChildrenAttribute as CFString
         var count = 0
         var raw: CFArray?
-        guard AXUIElementGetAttributeValueCount(root, attribute, &count) == .success, (1...16).contains(count),
-              AXUIElementCopyAttributeValues(root, attribute, 0, count, &raw) == .success,
-              let children = raw as? [AXUIElement], children.count == count else { return (.unknown, "missingOrUnboundedDockChildren") }
+        // Keep the original short-circuit query order and UNKNOWN decisions,
+        // but identify the failed boundary without another AX request.
+        let countResult = AXUIElementGetAttributeValueCount(root, attribute, &count)
+        guard countResult == .success else {
+            return (.unknown, "missingOrUnboundedDockChildren:countRead:ax=\(countResult.rawValue)")
+        }
+        guard (1...16).contains(count) else {
+            return (.unknown, "missingOrUnboundedDockChildren:countOutOfBounds:count=\(count)")
+        }
+        let childrenResult = AXUIElementCopyAttributeValues(root, attribute, 0, count, &raw)
+        guard childrenResult == .success else {
+            return (.unknown, "missingOrUnboundedDockChildren:childrenRead:ax=\(childrenResult.rawValue)")
+        }
+        guard let children = raw as? [AXUIElement] else {
+            return (.unknown, "missingOrUnboundedDockChildren:childrenType")
+        }
+        guard children.count == count else {
+            return (.unknown, "missingOrUnboundedDockChildren:childCountMismatch:expected=\(count),actual=\(children.count)")
+        }
         var states = [MissionControlVisibility.Child]()
         for child in children {
             guard Self.owned(child, by: pid), ContinuousClock.now - began < .milliseconds(240) else { return (.unknown, "childOwnerOrDeadlineUnconfirmed") }

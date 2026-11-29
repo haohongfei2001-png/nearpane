@@ -489,7 +489,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope,
                          consent: Bool, session: StageWindowSession,
                          resumingFrom: StageWindowSample? = nil,
-                         current: @MainActor () -> Bool = { true },
+                         current: @escaping @MainActor () -> Bool = { true },
                          newerChoice: @MainActor () -> Bool = { false }) async throws {
         var entryStep = "entry", reachedBackend = false
         defer {
@@ -804,7 +804,34 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 let prepared: PreparedSpacesDispatch?
                 let pre: StageWindowSample
                 if let engine = session as? StageEngineSession, engine.owner.backend == .spaces {
-                    let receipt = try await engine.prepareCoordinatedDispatch(command, after: last, within: metadata)
+                    let baseline = last, sealedJournal = bytes
+                    // This continuity check only permits another read. The original
+                    // append below still verifies the on-disk journal before any write.
+                    func openingCurrent() -> Bool {
+                        guard action == .hide || action == .show, metadata != nil,
+                              busy, epoch == token, !Task.isCancelled, current(), !journalCommitUnconfirmed,
+                              let sealedJournal, bytes == sealedJournal, (ledger.releases ?? []).isEmpty,
+                              ledger.owner == owner, session.engineOwner == owner,
+                              let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+                              pending.scope == scope, pending.generation == first.generation, pending.target == group,
+                              pending.nativeID == first.nativeID, pending.workArea == first.workArea,
+                              !pending.verifiedDirectoryCommit, pending.yieldedFocus == nil,
+                              pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                              pending.entries.allSatisfy({ entry in
+                                  if case .place = entry.action { return false }
+                                  return entry.after != nil && entry.intent != nil && entry.intent != primitive &&
+                                      entry.undoIntent == nil && entry.undoBefore == nil &&
+                                      entry.measuredReturnIntent == nil && entry.guardianPending == nil
+                              }), last.sequence == baseline.sequence, last.scope == baseline.scope,
+                              last.generation == baseline.generation, last.nativeID == baseline.nativeID,
+                              last.windows == baseline.windows, last.focus == baseline.focus,
+                              last.foreignFocusScope == baseline.foreignFocusScope, last.workArea == baseline.workArea,
+                              last.frontToBack == baseline.frontToBack,
+                              directory.hasSameWindowGroups(as: store.directory, in: scope) else { return false }
+                        return true
+                    }
+                    let receipt = try await engine.prepareCoordinatedDispatch(command, after: baseline,
+                        within: metadata, openingCurrent: openingCurrent)
                     prepared = receipt
                     pre = try validate(receipt.sample)
                 } else {
