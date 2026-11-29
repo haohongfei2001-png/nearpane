@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "status": "PASS_WEBSITE_HOLD_COPY_CORRECTION",
+  "observedAt": "2026-11-29T13:39:10.285800+00:00",
+  "mainCommit": "68bd69fc8c2f3e6cf8a2c1b3a8d2dfa54a20d415",
+  "workflowRun": 46268295436,
+  "workflowConclusion": "success",
+  "onlyChangedSource": "website/release-notes.html",
+  "websiteTests": "PASS",
+  "releaseStatus": "HOLD",
+  "build": 101,
+  "download": null,
+  "compatibility": {
+    "players": [],
+    "browsers": [],
+    "aiDestinations": []
+  },
+  "normalURLReadback": {
+    "release-notes.html": {
+      "url": "https://nearpane.com/release-notes.html",
+      "httpStatus": 200,
+      "bytes": 6471,
+      "sha256": "80e8513b5deb028d06a950fc5a34d1f9eb7acdecfeb104970576ebf498115fee",
+      "expectedBytesMatched": true
+    },
+    "release.json": {
+      "url": "https://nearpane.com/release.json",
+      "httpStatus": 200,
+      "bytes": 530,
+      "sha256": "efa729d8e615d4068a7f6fbc66e7940c58741faeb84b95fd2cd63f8a2658512f",
+      "expectedBytesMatched": true
+    },
+    "assets/release.js": {
+      "url": "https://nearpane.com/assets/release.js",
+      "httpStatus": 200,
+      "bytes": 4359,
+      "sha256": "5b4c9e3ef30b9e7f632f03337440846fe770061e940f58230fec358af79a623b",
+      "expectedBytesMatched": true
+    },
+    "index.html": {
+      "url": "https://nearpane.com/",
+      "httpStatus": 200,
+      "bytes": 19084,
+      "sha256": "b534de3b191f657aeb6e321e2fe5310dd9aea1b3126eb759595e33738696fc86",
+      "expectedBytesMatched": true
+    }
+  },
+  "downloadOpened": false,
+  "hostBuildDispatched": false
+}
