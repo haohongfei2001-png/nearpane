@@ -36,6 +36,7 @@ public struct StageMetadataReadScope: Hashable, Sendable {
                                          baseline: StageWindowSample, within metadata: StageMetadataReadScope,
                                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope?
+    func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool
     func endMetadataReadScope(_ scope: StageMetadataReadScope)
     func cancelMetadataReadScopes()
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample
@@ -62,6 +63,7 @@ public extension StageEngineWindowWitness {
         try await read(scope, owner: owner, within: metadata)
     }
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? { nil }
+    func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool { false }
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {}
     func cancelMetadataReadScopes() {}
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample {
@@ -262,6 +264,12 @@ struct PreparedSpacesDispatch {
             enrolledLifetimes = sample.windows.mapValues(\.lifetime)
         }
         return sample
+    }
+
+    /// A lexical wrapper is insufficient after an await: cancellation or the
+    /// owning feed can already have withdrawn its exact reservation.
+    func hasMetadataReadScope(_ metadata: StageMetadataReadScope) -> Bool {
+        !closed && !frozen && witness.hasMetadataReadScope(metadata, owner: owner)
     }
 
     /// Used for one primitive only. The current witness's own reads explicitly

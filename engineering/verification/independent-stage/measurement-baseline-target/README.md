@@ -6,6 +6,11 @@ this check. Its receipt verifies **23 source pins before and after** compilation
 the preceding native/minimization implementation plus two focus diagnostic
 files and two measurement/configuration files. This is the common baseline;
 it does not include the pending session batching or final-health yield change.
+The Mac manifest retains the parent's `run.py` driver, which `scripts/test.sh`
+does not execute. The four updated Python runner/comparison files are pinned
+and tested separately in `python-unittest.receipt.json`; that receipt covers
+their published versions. The compiled Swift/native source pins match the
+common baseline.
 
 ## Verification performed
 

@@ -1025,6 +1025,10 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
+    func hasMetadataReadScope(_ metadata: StageMetadataReadScope, owner: StageEngineOwner) -> Bool {
+        metadataScopes[metadata] == owner && feed?.hasMetadataReadScope(metadata) == true
+    }
+
     func endMetadataReadScope(_ metadata: StageMetadataReadScope) {
         guard metadataScopes.removeValue(forKey: metadata) != nil else { return }
         feed?.endMetadataReadScope(metadata)

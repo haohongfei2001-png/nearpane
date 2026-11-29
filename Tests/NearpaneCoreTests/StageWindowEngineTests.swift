@@ -13,7 +13,8 @@ import Testing
     func checkRetirementSurface(_ scope: StageGroupScope, nativeID: UInt64, bottomOnly: Bool, owner: StageEngineOwner) throws {
         guard scope == self.scope && nativeID == 22 else { throw StageSwitchError.unavailable }
     }
-    func mayManage(_ state: StageWindowState) -> Bool { true }
+    var canManage = true
+    func mayManage(_ state: StageWindowState) -> Bool { canManage }
     let scope = StageGroupScope(display:UUID(),nativeSpace:UUID()), epoch = UUID()
     let displayArea = SurfaceRect(width:1200,height:950)
     var sequence: UInt64 = 0, windows = [NativeSpaceWindow:StageWindowState](), focus: NativeSpaceWindow?
@@ -27,6 +28,7 @@ import Testing
     var systemClose = false, systemReturnConfirmed = true
     var obstructWhenRetired = false
     var beforeRead: (() -> Void)?
+    var duringRead: (@MainActor () async throws -> Void)?
     var beforeCloseRead: (() -> Void)?
     var prepared = Set<UUID>(), confirmed = Set<UUID>(), confirmationFailure: UInt32?
     var delayedRelease: UUID?, holdReleaseReceipt = false, lateReleaseReads = [UUID]()
@@ -36,6 +38,8 @@ import Testing
     var afterPrepare: ((StageWindowCommand) -> Void)?
     var onPrimitiveHealth: ((StageWindowCommand) -> Void)?
     var beforeHealth: (() -> Void)?
+    var duringHealth: (@MainActor () async throws -> Void)?
+    var healthCalls = 0
     var afterVisibilityWrite: (() -> Void)?
     var prepareReplyLost = false, nextReadFails = false
     var withdrawalAttempts = [StageWindowCommand](), withdrawn = Set<UUID>()
@@ -46,6 +50,8 @@ import Testing
     var ordinaryCommands = [StageWindowCommand]()
     var metadataEnabled = false
     var metadataActive = Set<StageMetadataReadScope>()
+    var metadataOwners = [StageMetadataReadScope: StageEngineOwner]()
+    var attestsMetadataScope = true
     var metadataEvents = [(phase: String, scope: StageMetadataReadScope?)]()
     var afterMetadataBegin: (() -> Void)?, beforeMetadataEnd: ((StageMetadataReadScope) -> Void)?
     var coordinatedOpenings = 0
@@ -53,11 +59,16 @@ import Testing
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? {
         guard metadataEnabled else { return nil }
         let scope = StageMetadataReadScope(purpose: purpose)
-        metadataActive.insert(scope); metadataEvents.append(("begin", scope)); afterMetadataBegin?()
+        metadataActive.insert(scope); metadataOwners[scope] = owner
+        metadataEvents.append(("begin", scope)); afterMetadataBegin?()
         return scope
+    }
+    func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool {
+        attestsMetadataScope && metadataActive.contains(scope) && metadataOwners[scope] == owner
     }
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {
         guard metadataActive.remove(scope) != nil else { return }
+        metadataOwners.removeValue(forKey: scope)
         beforeMetadataEnd?(scope); metadataEvents.append(("end", scope))
     }
     func cancelMetadataReadScopes() { for scope in Array(metadataActive) { endMetadataReadScope(scope) } }
@@ -79,6 +90,7 @@ import Testing
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool { restoring ? recovery : health }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample {
         beforeRead?()
+        try await duringRead?()
         if nextReadFails { nextReadFails = false; throw StageSwitchError.incomplete }
         sequence += 1
         return .init(scope:self.scope,generation:epoch,sequence:sequence,workArea:displayArea,windows:windows,focus:focus,nativeID:22,
@@ -186,7 +198,9 @@ import Testing
         return !holdReleaseReceipt && c.intent == delayedRelease && writeIntents.contains(c.intent)
     }
     func health(_ owner: StageEngineOwner, intent: UUID) async throws -> StageEngineReply {
+        healthCalls += 1
         beforeHealth?()
+        try await duringHealth?()
         if obstructWhenRetired && !visible.isEmpty {
             return .init(status: 2, flags: 0, intent: intent, nativeID: 0, workAreaObstructed: true)
         }
@@ -1124,6 +1138,188 @@ import Testing
         #expect((try? readJournal(profile))?.pending?.verifiedDirectoryCommit != true)
         if let external { #expect(try Data(contentsOf: journalURL) == external) }
         fixture.beforeRead = nil; fixture.beforeHealth = nil
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aNewChoiceDuringFinalHealthRetiresOnlyTheFullyVerifiedScopedPrefix(_ attested: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        let session = try #require(controller.session), originals = fixture.windows
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        fixture.attestsMetadataScope = attested
+        // This warm selection really SHOWs the formerly held member, focuses
+        // it, and finally HIDEs the outgoing member before entering the gate.
+        let finalWriteCount = fixture.effects.count + 2
+        var current = true, sequences = [UInt64](), scopes = [StageMetadataReadScope?]()
+        var afterImages = [Bool](), retiredBeforeScopeEnd = false
+        let entered = AsyncStream<Void>.makeStream()
+        var release: CheckedContinuation<Void, Never>?
+        fixture.beforeRead = { [unowned fixture] in
+            guard fixture.effects.count == finalWriteCount else { return }
+            sequences.append(fixture.sequence + 1); scopes.append(fixture.metadataActive.first)
+            afterImages.append((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+        }
+        fixture.duringHealth = {
+            guard sequences.count == 3 else { return }
+            await withCheckedContinuation { continuation in
+                release = continuation; entered.continuation.yield(())
+            }
+        }
+        fixture.beforeMetadataEnd = { scope in
+            guard scope.purpose == .hide, fixture.effects.count == finalWriteCount else { return }
+            retiredBeforeScopeEnd = (try? readJournal(profile))?.pending == nil &&
+                store.activeGroup(in: fixture.scope) == nil
+        }
+        let action = Task {
+            defer { entered.continuation.finish() }
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, current: { current }, newerChoice: { !current })
+        }
+        defer { release?.resume(); action.cancel(); entered.continuation.finish() }
+        var starts = entered.stream.makeAsyncIterator()
+        _ = try #require(await starts.next())
+        let pending = try #require(readJournal(profile).pending), finalScope = try #require(fixture.metadataActive.first)
+        #expect(sequences.count == 3 && pending.entries.allSatisfy { $0.after != nil })
+        #expect(!pending.verifiedDirectoryCommit && store.activeGroup(in: fixture.scope) == groups[0].id)
+        let owned = try readJournal(profile).owned, healthAtGate = fixture.healthCalls
+        let writesAtGate = fixture.effects.count, ordinaryAtGate = fixture.ordinaryEffects.count
+        current = false
+        let continuation = release; release = nil; continuation?.resume()
+        await #expect(throws: StageSwitchError.superseded) { try await action.value }
+        #expect(sequences.count == (attested ? 3 : 5))
+        #expect(Set(sequences).count == sequences.count && sequences == sequences.sorted())
+        #expect(Array(afterImages.prefix(2)) == [false, false] && afterImages.dropFirst(2).allSatisfy { $0 })
+        #expect(scopes.prefix(3).allSatisfy { $0 == finalScope })
+        #expect(fixture.healthCalls == healthAtGate + (attested ? 0 : 1))
+        #expect(retiredBeforeScopeEnd == attested && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.count == writesAtGate && fixture.ordinaryEffects.count == ordinaryAtGate)
+        #expect(try readJournal(profile).owned == owned && readJournal(profile).pending == nil)
+        #expect(store.activeGroup(in: fixture.scope) == nil && !controller.coordinator.requiresRecovery)
+        #expect(controller.session === session && session.qualifiedHiddenState == .stageSpace)
+        fixture.beforeRead = nil; fixture.duringHealth = nil; fixture.beforeMetadataEnd = nil
+        // A saved SHOW prefix is never a new write permit. Even the same held
+        // member needs a subsequent distinct sample matching the full roster.
+        let fresh = try await session.read(fixture.scope)
+        let member = groups[1].members[0], lifetime = try #require(fresh.windows[member.windowHint]?.lifetime)
+        #expect(fresh.sequence > (sequences.last ?? 0))
+        #expect(controller.coordinator.confirmsYieldedHeldMember(group: groups[1].id, member: member.id,
+            window: member.windowHint, lifetime: lifetime, owner: session.owner, observed: fresh))
+        var changed = fresh.windows
+        let bystander = try #require(changed.keys.first { $0.number == 3 })
+        changed[bystander]?.frame.x += 10
+        let different = StageWindowSample(scope: fresh.scope, generation: fresh.generation, sequence: fresh.sequence + 1,
+            workArea: fresh.workArea, windows: changed, focus: fresh.focus, nativeID: fresh.nativeID, frontToBack: fresh.frontToBack)
+        #expect(!controller.coordinator.confirmsYieldedHeldMember(group: groups[1].id, member: member.id,
+            window: member.windowHint, lifetime: lifetime, owner: session.owner, observed: different))
+        try await controller.activate(groups[1].id, member: member.id, in: fixture.scope, consent: true,
+            resumingFrom: fresh, current: { true })
+        #expect(store.activeGroup(in: fixture.scope) == groups[1].id && fixture.effects.count == writesAtGate)
+        try await controller.release()
+        #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["scope", "owner", "permission", "member", "wal", "directory", "cancel", "minimized"])
+    func changedAuthorityDuringFinalHealthCannotRetireUsingTheEarlierProof(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        var current = true, postReads = 0, retiredInOriginalScope = false
+        let entered = AsyncStream<Void>.makeStream()
+        var release: CheckedContinuation<Void, Never>?
+        fixture.beforeRead = { [unowned fixture] in if fixture.effects.count == 1 { postReads += 1 } }
+        fixture.duringHealth = {
+            guard postReads == 3 else { return }
+            await withCheckedContinuation { continuation in
+                release = continuation; entered.continuation.yield(())
+            }
+        }
+        fixture.beforeMetadataEnd = { _ in retiredInOriginalScope = (try? readJournal(profile))?.pending == nil }
+        let action = Task {
+            defer { entered.continuation.finish() }
+            try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+                consent: true, current: { current }, newerChoice: { !current })
+        }
+        defer { release?.resume(); action.cancel(); entered.continuation.finish() }
+        var starts = entered.stream.makeAsyncIterator()
+        _ = try #require(await starts.next())
+        let owned = try readJournal(profile).owned, healthAtGate = fixture.healthCalls
+        let journalURL = profile.appendingPathComponent("stage-visibility-v1.json")
+        var external: Data?
+        current = false
+        switch change {
+        case "scope": fixture.cancelMetadataReadScopes()
+        case "owner": controller.invalidate()
+        case "permission": fixture.health = false
+        case "member": fixture.canManage = false
+        case "wal":
+            var data = try Data(contentsOf: journalURL); data.append(0x20); external = data
+            try data.write(to: journalURL, options: .atomic)
+        case "directory": try store.rename(groups[0], in: fixture.scope, to: "New name")
+        case "cancel": action.cancel()
+        default: controller.session?.minimizationPending = { true }
+        }
+        let continuation = release; release = nil; continuation?.resume()
+        await #expect(throws: (any Error).self) { try await action.value }
+        #expect(!retiredInOriginalScope && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.map(\.0) == [3] && fixture.ordinaryEffects.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        #expect(try readJournal(profile).owned == owned)
+        if change == "scope" || change == "directory" {
+            // Both may still retire through the original two fresh observations
+            // and a second health query, outside the withdrawn/changed proof.
+            #expect(postReads == 5 && fixture.healthCalls == healthAtGate + 1)
+            #expect(try readJournal(profile).pending == nil)
+        } else {
+            #expect(try readJournal(profile).pending != nil && readJournal(profile).pending?.verifiedDirectoryCommit == false)
+            #expect(fixture.healthCalls == healthAtGate)
+        }
+        if let external { #expect(try Data(contentsOf: journalURL) == external) }
+        fixture.beforeRead = nil; fixture.duringHealth = nil; fixture.beforeMetadataEnd = nil
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func supersedingDuringTheThirdReadStillRequiresTheOriginalFreshHandoff(_ changed: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        var current = true, postReads = 0, retiredInOriginalScope = false
+        let entered = AsyncStream<Void>.makeStream()
+        var release: CheckedContinuation<Void, Never>?
+        fixture.beforeRead = { [unowned fixture] in if fixture.effects.count == 1 { postReads += 1 } }
+        fixture.duringRead = {
+            guard postReads == 3 else { return }
+            await withCheckedContinuation { continuation in
+                release = continuation; entered.continuation.yield(())
+            }
+        }
+        fixture.beforeMetadataEnd = { _ in retiredInOriginalScope = (try? readJournal(profile))?.pending == nil }
+        let action = Task {
+            defer { entered.continuation.finish() }
+            try await controller.activate(groups[0].id, member: groups[0].members[0].id, in: fixture.scope,
+                consent: true, current: { current }, newerChoice: { !current })
+        }
+        defer { release?.resume(); action.cancel(); entered.continuation.finish() }
+        var starts = entered.stream.makeAsyncIterator()
+        _ = try #require(await starts.next())
+        let healthAtGate = fixture.healthCalls
+        current = false
+        if changed {
+            let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+            fixture.windows[bystander]?.frame.x += 10
+        }
+        let continuation = release; release = nil; continuation?.resume()
+        await #expect(throws: (any Error).self) { try await action.value }
+        #expect(!retiredInOriginalScope && fixture.metadataActive.isEmpty)
+        #expect(postReads == (changed ? 3 : 5))
+        #expect(fixture.healthCalls == healthAtGate + (changed ? 0 : 1))
+        #expect(try (readJournal(profile).pending != nil) == changed)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        #expect(fixture.effects.map(\.0) == [3] && fixture.ordinaryEffects.isEmpty)
+        fixture.beforeRead = nil; fixture.duringRead = nil; fixture.beforeMetadataEnd = nil
     }
 
     @Test func aTransientFirstPostStackUsesFreshFinalReadsInsteadOfReusingTheUnsettledSample() async throws {

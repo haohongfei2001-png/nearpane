@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="16" failures="0" skipped="0" time="0.016769833">
+    <testcase classname="NearpaneUITests.StagePhysicalReadBatchTests" name="duplicateIdentitiesCannotEnterAnyReceiver()" time="0.006810209" />
+    <testcase classname="NearpaneUITests.StagePhysicalReadBatchTests" name="independentReadsOverlapWithinTheBoundAndReturnEveryFreshObservation()" time="0.008550208" />
+    <testcase classname="NearpaneUITests.StagePhysicalReadBatchTests" name="retainedWindowsMayOutnumberTheVisibleDirectoryWithoutANewCapacityLimit()" time="0.011044416" />
+    <testcase classname="NearpaneUITests.StagePhysicalReadBatchTests" name="failureOrCancellationDrainsNativeReadsBeforeReturningAndStopsTheQueue(_:)" time="0.008126417" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="recoveryAlwaysMakesItsOwnFreshSessionQuery(_:)" time="0.00215475" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="aBlockingNativeQueryLeavesTheInputActorResponsive()" time="0.007341833" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="ordinaryAndRestoringAvailabilityAreReadAgainAfterTheNativeWait(_:)" time="0.000796459" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="cancelledPhysicalBatchesDrainEveryAlreadyEnqueuedRequest()" time="0.000505125" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="concurrentReceiversKeepTheirOwnRejectionFacts()" time="0.00026475" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="aRevokedReadContextCannotConsumeTheDelayedSessionResult()" time="0.00042225" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="onlyRequestsAlreadyWaitingShareTheNextFreshQuery()" time="0.000455625" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="aRunningQueryClosesItsBatchBeforeLaterCallersArrive()" time="0.000498208" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="physicalBeforeAfterAndCollectionEachRequireALaterNativeBatch()" time="0.000971708" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="aRejectedPrefixDoesNotStartAnySessionQuery()" time="0.000338667" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="coalescedOrdinaryFailuresStillNeedAFreshRestoringBatch()" time="0.000559792" />
+    <testcase classname="NearpaneUITests.StageHostSessionSchedulingTests" name="sharedNativeEvidenceNeverSharesCallerAuthorityOrCancellation()" time="0.000447833" />
+  </testsuite>
+</testsuites>

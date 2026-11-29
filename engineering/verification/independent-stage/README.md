@@ -11,6 +11,22 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+Two bounded performance changes are now source-verified on the common
+`3d615ea0` baseline. Session-query receivers already waiting on the serial queue
+share its next native read; every receiver retains its own permission and
+context checks, and running/completed reads cannot admit later callers.
+Separately, a newer selection can retire an old sealed prefix after its three
+complete final comparisons and last health query, only while its exact scope,
+owner, permissions, directory and WAL remain valid. It retains all leases and
+requires fresh proof for the successor, avoiding the original duplicate two
+Witnesses and second health in that narrow case.
+[The source receipts](final-health-yield-target/README.md) include 94 targeted
+passes and the exact common-base filter: **438 cases, 437 pass, one skip**.
+[Session freshness tests](session-batch-target/README.md) separately establish
+the admission boundary. The pending native Release ABBA compares against the
+exact common baseline. Fewer source-level calls do not yet establish an
+end-to-end improvement.
+
 The latest [cdf4379c original native receipts](cloud-cdf4379c/README.md) stop
 before group editing or yellow minimize. FAST obtains 6 of 7 physical selections;
 the seventh fails the existing 0.9-second front-application verification before

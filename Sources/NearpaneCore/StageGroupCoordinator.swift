@@ -695,7 +695,26 @@ public enum StageSwitchError: LocalizedError, Equatable {
             } else { next = try await session.read(scope) }
             return try validate(next)
         }
+        func retireObservedPrefix(_ pending: Transaction) throws {
+            var layouts = [UUID: SurfaceRect]()
+            for entry in pending.entries where entry.action == .hide {
+                guard let member = entry.member, let frame = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
+                      ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope && $0.member == member &&
+                          $0.original == entry.before && $0.hidden == entry.after }) else { throw StageSwitchError.recoveryRequired }
+                layouts[member] = frame
+            }
+            try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
+            try update { $0.pending = nil }
+            let resumed = resumingFrom == nil ? nil : previous
+            let shown = Set(pending.entries.filter { $0.action == .show && $0.group == group }.compactMap(\.member))
+                .union(resumed?.shown ?? [])
+            if let owner, !shown.isEmpty {
+                yieldedRestore = .init(group: group, owner: owner, sample: last,
+                    formerLeases: resumed?.formerLeases ?? originalHeld.filter { $0.group == group && $0.owner == owner }, shown: shown)
+            }
+        }
         func verifySelection(reusing confirmations: SelectionConfirmations? = nil) async throws {
+            let sealedJournal = bytes, sealedDirectory = store.directory
             let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
             var confirmation = 0, evaluatedCount = 0, evaluated = [String]()
             var observed: StageWindowSample?
@@ -821,6 +840,36 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         try update { $0.pending?.focusAtSurfaceInterruption = last.focus }
                     }
                     throw StageSwitchError.workAreaObstructed
+                }
+                if let confirmations, let sealedJournal, let engine = session as? StageEngineSession,
+                   !current(), newerChoice(), epoch == token, !Task.isCancelled, !engine.minimizationPending(),
+                   engine.hasMetadataReadScope(confirmations.metadata),
+                   session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                   !journalCommitUnconfirmed, bytes == sealedJournal, ledger.owner == owner,
+                   store.directory == sealedDirectory, directory.hasSameWindowGroups(as: sealedDirectory, in: scope),
+                   (ledger.releases ?? []).isEmpty, let pending = ledger.pending,
+                   pending.intent == intent, pending.owner == owner, !pending.verifiedDirectoryCommit,
+                   pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+                   pending.entries.allSatisfy({ $0.after != nil && $0.undoIntent == nil &&
+                       $0.measuredReturnIntent == nil && $0.guardianPending == nil }),
+                   enrolled.allSatisfy({ member in
+                       guard let state = last.windows[member.windowHint] else { return false }
+                       return session.mayManage(state) && store.isBound(member, to: state.lifetime)
+                   }) {
+                    // The three complete final comparisons and the owning worker's
+                    // last health query have already passed, just as for a normal
+                    // commit. A newer choice only retires that sealed prefix here:
+                    // no window write, old activity commit, or lease release follows.
+                    // This does not assert that the samples postdate the new input;
+                    // the successor must still prove its own fresh physical state.
+                    try verifyJournal()
+                    try store.verifyPersistedDirectory()
+                    try retireObservedPrefix(pending)
+                    StageEngineLifecycleTrace.record("selection-yielded-after-final-verification", [
+                        "intent": intent.uuidString, "group": group.uuidString,
+                        "metadata": confirmations.metadata.id.uuidString, "sequences": confirmedSequences,
+                        "owned": ledger.owned.count])
+                    throw StageSwitchError.superseded
                 }
                 try requireCurrentIntent()
                 guard session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
@@ -1191,22 +1240,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     guard newerChoice(), !Task.isCancelled, epoch == token, session.engineOwner == owner,
                           session.qualifiedHiddenState == mechanism else { throw StageSwitchError.recoveryRequired }
                 }
-                var layouts = [UUID: SurfaceRect]()
-                for entry in pending.entries where entry.action == .hide {
-                    guard let member = entry.member, let frame = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
-                          ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope && $0.member == member &&
-                              $0.original == entry.before && $0.hidden == entry.after }) else { throw StageSwitchError.recoveryRequired }
-                    layouts[member] = frame
-                }
-                try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
-                try update { $0.pending = nil }
-                let resumed = resumingFrom == nil ? nil : previous
-                let shown = Set(pending.entries.filter { $0.action == .show && $0.group == group }.compactMap(\.member))
-                    .union(resumed?.shown ?? [])
-                if let owner, !shown.isEmpty {
-                    yieldedRestore = .init(group: group, owner: owner, sample: last,
-                        formerLeases: resumed?.formerLeases ?? originalHeld.filter { $0.group == group && $0.owner == owner }, shown: shown)
-                }
+                try retireObservedPrefix(pending)
             } else if (error as? StageSwitchError) == .interrupted, Task.isCancelled,
                       epoch == token, current(), let owner, owner.backend == .spaces,
                       session.engineOwner == owner, let pending = ledger.pending,
