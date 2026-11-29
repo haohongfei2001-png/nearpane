@@ -376,6 +376,64 @@ struct DesktopWindowTarget: Equatable {
                 "logicalWidth": still.capture.logicalSize.width, "logicalHeight": still.capture.logicalSize.height,
                 "source": "Current accepted SCStream frame; never previousImage"]
     }
+
+    /// Failure diagnostics only. These values never admit pixels or refresh a
+    /// frame's timestamp; they distinguish the production image lookup from the
+    /// additional DEBUG provenance binding used by desktop acceptance.
+    func desktopVisualFrameDiagnostic(for target: DesktopWindowTarget) -> [String: Any] {
+        let now = ProcessInfo.processInfo.systemUptime
+        let live = streams[target.key], still = stills.peek(.current(target.key)), stamp = desktopVisualFrames[target.key]
+        let currentLifetime = lifetime(target.key)
+        let mounted = cards[target.display]?[target.key]?.owners.count ?? 0
+        let productionImage = image(for: target, permitted: true) != nil
+        let eligibility = live.map { target.pictureEligibility(needsMembership: $0.needsMembership, owner: $0.owner, audit: nil).rawValue }
+        let checks: [(String, Bool)] = [
+            ("permitted", permitsWindow(target.key)), ("mounted", mounted > 0), ("storedFramePresent", still != nil),
+            ("liveStreamPresent", live != nil), ("liveStreamActive", live.map { !$0.cancelled && $0.sequence > 0 } == true),
+            ("publishedEpochCurrent", live.map { $0.publishedEpoch == $0.stream.epoch } == true),
+            ("storedFrameMatches", live.flatMap { stream in still.map { $0.matches(target, lifetime: currentLifetime, now: now, confirmedAt: stream.confirmedAt) } } == true),
+            ("sessionAvailable", WindowContentPreview.sessionAvailable()), ("screenPermission", WindowPermissionProbe.screen.allowed()),
+            ("pictureEligibility", eligibility == PreviewPipelineAudit.Reason.allowed.rawValue),
+            ("productionImageAvailable", productionImage), ("realFrameStampPresent", stamp != nil),
+            ("stampStreamMatches", live.flatMap { stream in stamp.map { $0.stream == stream.identity } } == true),
+            ("stampEpochMatches", live.flatMap { stream in stamp.map { $0.epoch == stream.stream.epoch } } == true),
+            ("stampSequenceMatches", live.flatMap { stream in stamp.map { $0.sequence == stream.sequence } } == true),
+            ("stampPublicationMatches", still.flatMap { stored in stamp.map { $0.published == stored.time } } == true),
+            ("liveTargetMatches", live.map { $0.target.samePicture(as: target) } == true),
+            ("storedTargetMatches", still.map { $0.target.samePicture(as: target) } == true)
+        ]
+        func frame(_ value: SurfaceRect) -> [String: Double] {
+            ["x": value.x, "y": value.y, "width": value.width, "height": value.height]
+        }
+        var result: [String: Any] = ["observedUptime": now, "number": target.key.number,
+            "pid": target.key.pid, "birth": target.key.birth, "targetFrame": frame(target.frame),
+            "mountedOwners": mounted, "galleryRunActive": operations[target.display] != nil,
+            "capturesInFlight": capturesInFlight, "captureRequests": captureRequests,
+            "activeStreamCount": activeStreamCount, "deliveredFrameCount": deliveredFrameCount,
+            "productionImageAvailable": productionImage, "checks": Dictionary(uniqueKeysWithValues: checks),
+            "rejection": checks.first(where: { !$0.1 })?.0 ?? "none",
+            "pictureEligibility": eligibility ?? "no-live-stream", "windowLifetime": currentLifetime?.uuidString ?? "absent"]
+        if let live {
+            result["stream"] = ["identity": live.identity.uuidString, "sequence": live.sequence,
+                "epoch": live.stream.epoch, "publishedEpoch": live.publishedEpoch.map { $0 as Any } ?? NSNull(),
+                "acquiredUptime": live.acquired, "confirmedUptime": live.confirmedAt.map { $0 as Any } ?? NSNull(),
+                "cancelled": live.cancelled, "needsMembership": live.needsMembership,
+                "logicalWidth": live.stream.logicalSize.width, "logicalHeight": live.stream.logicalSize.height,
+                "lifetimeMatches": live.incarnation == currentLifetime, "runMatches": live.run == operations[target.display],
+                "targetFrame": frame(live.target.frame)] as [String: Any]
+        }
+        if let still {
+            result["storedFrame"] = ["publishedUptime": still.time, "use": String(describing: still.use),
+                "lifetimeMatches": still.lifetime == currentLifetime, "targetFrame": frame(still.target.frame),
+                "logicalWidth": still.capture.logicalSize.width, "logicalHeight": still.capture.logicalSize.height,
+                "pixelWidth": still.capture.image.width, "pixelHeight": still.capture.image.height] as [String: Any]
+        }
+        if let stamp {
+            result["realFrameStamp"] = ["stream": stamp.stream.uuidString, "epoch": stamp.epoch,
+                "sequence": stamp.sequence, "receivedUptime": stamp.received, "publishedUptime": stamp.published] as [String: Any]
+        }
+        return result
+    }
     #endif
 
     func frameSequence(for target: DesktopWindowTarget) -> UInt64 {

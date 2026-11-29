@@ -398,11 +398,19 @@ import NearpaneCore
             "panelVisible": controller.window?.isVisible == true,
             "panelFitPassed": panelFitsExpectedFrame, "groupCardSizePassed": groupCardsFitExpectedSize]
         var frames: [[String: Any]] = []
+        func reject(_ message: String, details: [String: Any] = [:]) throws -> Never {
+            facts.merge(details) { _, observed in observed }
+            facts["passed"] = false
+            facts["currentFrames"] = frames
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 6,
+                userInfo: [NSLocalizedDescriptionKey: message, "captureReadiness": facts])
+        }
         if source.maximumCount > 0 {
+            facts["displayedWindowCount"] = previews.currentDesktop?.snapshot?.windows.count ?? 0
+            facts["displayedSnapshotBeganUptime"] = previews.currentDesktop?.snapshot?.native?.beganUptime ?? 0
             guard let snapshot = previews.currentDesktop?.snapshot, let native = snapshot.native,
                   native.beganUptime >= sceneRequestUptime, snapshot.windows.count == source.maximumCount else {
-                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                    "Current displayed snapshot is absent, belongs to an earlier command or has the wrong window count."])
+                try reject("Current displayed snapshot is absent, belongs to an earlier command or has the wrong window count.")
             }
             let sampled = snapshot.windows.compactMap { window -> PhysicalWindow? in
                 guard let metadata = window.metadata, metadata.pid == source.pid,
@@ -410,25 +418,47 @@ import NearpaneCore
                 return .init(number: metadata.number, frame: metadata.globalFrame)
             }
             guard sampled == expected else {
-                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                    "Displayed snapshot does not match the independently read current owned window geometry."])
+                try reject("Displayed snapshot does not match the independently read current owned window geometry.")
             }
             let sampledOrder = snapshot.windows.sorted {
                 ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max)
             }.compactMap { $0.metadata?.number }
             let actualOrder = physical.frontToBack.filter { expectedIDs.contains($0) }
             guard sampledOrder == actualOrder else {
-                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                    "Displayed relative window order \(sampledOrder) differs from current WindowServer order \(actualOrder)."])
+                try reject("Displayed relative window order \(sampledOrder) differs from current WindowServer order \(actualOrder).")
             }
+            facts["snapshotBeganUptime"] = native.beganUptime
+            facts["snapshotRevision"] = snapshot.revision
+            facts["snapshotFrontToBack"] = sampledOrder
             for window in snapshot.windows {
-                guard let number = window.metadata?.number, let requirement = frameRequirements[number],
-                      physical.pixelInputs[number] == requirement.input,
-                      let target = DesktopWindowTarget.preview(window, in: snapshot),
-                      var frame = previews.gallery.desktopVisualFrameReceipt(for: target),
-                      let received = frame["receivedUptime"] as? TimeInterval, received >= requirement.receivedFloor else {
-                    throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                        "A current post-command SCStream image is unavailable for owned window \(window.metadata?.number ?? 0); previousImage is not screenshot evidence."])
+                guard let number = window.metadata?.number, let requirement = frameRequirements[number] else {
+                    try reject("The displayed window has no attributed per-window pixel requirement.")
+                }
+                guard physical.pixelInputs[number] == requirement.input else {
+                    try reject("The actual pixel inputs changed after the ready document command for window \(number).",
+                        details: ["window": number, "expectedPixelState": requirement.input.json,
+                            "physicalPixelState": physical.pixelInputs[number]?.json ?? [:]])
+                }
+                guard let target = DesktopWindowTarget.preview(window, in: snapshot) else {
+                    try reject("The displayed window \(number) has no eligible production preview target.")
+                }
+                let requirementFacts: [String: Any] = ["window": number,
+                    "requiredReceivedUptime": requirement.receivedFloor,
+                    "reusedUnchangedPixelState": requirement.reusedUnchangedPixelState,
+                    "expectedPixelState": requirement.input.json]
+                guard var frame = previews.gallery.desktopVisualFrameReceipt(for: target) else {
+                    var details = requirementFacts
+                    let diagnostic = previews.gallery.desktopVisualFrameDiagnostic(for: target)
+                    details["frameDiagnostic"] = diagnostic
+                    try reject("Current frame provenance rejected owned window \(number): \(diagnostic["rejection"] ?? "unknown").",
+                        details: details)
+                }
+                guard let received = frame["receivedUptime"] as? TimeInterval, received >= requirement.receivedFloor else {
+                    var details = requirementFacts
+                    details["actualCurrentFrame"] = frame
+                    details["frameDiagnostic"] = previews.gallery.desktopVisualFrameDiagnostic(for: target)
+                    try reject("The current real frame for window \(number) precedes its required pixel-state change: actual \(frame["receivedUptime"] ?? "missing"), required \(requirement.receivedFloor).",
+                        details: details)
                 }
                 frame["pixelState"] = requirement.input.json
                 frame["requiredReceivedUptime"] = requirement.receivedFloor
@@ -436,14 +466,10 @@ import NearpaneCore
                 frame["receivedAfterSceneRequest"] = received >= sceneRequestUptime
                 frames.append(frame)
             }
-            facts["snapshotBeganUptime"] = native.beganUptime
-            facts["snapshotRevision"] = snapshot.revision
-            facts["snapshotFrontToBack"] = sampledOrder
         }
         guard controller.window?.isVisible == true, panelFitsExpectedFrame,
               groupCardsFitExpectedSize, frames.count == source.maximumCount else {
-            throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
-                "Native panel/card geometry or the complete current-frame cohort is not ready."])
+            try reject("Native panel/card geometry or the complete current-frame cohort is not ready.")
         }
         facts["passed"] = true
         facts["currentFrames"] = frames
@@ -471,10 +497,12 @@ import NearpaneCore
                 }
             } catch {
                 stable = 0; previous = nil
-                renderReadiness = ["passed": false, "sceneRequestUptime": sceneRequestUptime,
+                renderReadiness = (error as NSError).userInfo["captureReadiness"] as? [String: Any] ??
+                    ["passed": false, "sceneRequestUptime": sceneRequestUptime,
                     "documentVisualChangeUptime": documentVisualChangeUptime,
-                    "documentCommandUnchanged": documentCommandUnchanged,
-                    "error": error.localizedDescription, "stableSamples": 0]
+                    "documentCommandUnchanged": documentCommandUnchanged]
+                renderReadiness["error"] = error.localizedDescription
+                renderReadiness["stableSamples"] = 0
             }
             try await Task.sleep(for: .milliseconds(150))
         } while ContinuousClock.now < deadline

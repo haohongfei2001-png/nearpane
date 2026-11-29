@@ -120,6 +120,8 @@ import SaytileKit
         window.orderOut(nil)
         native.seedNotes()
         var pictures: [[String: Any]] = []
+        var currentScene = "setup"
+        var failureDiagnostics: [String: Any] = [:]
         let initialAppearance = NSApp.appearance
         defer { NSApp.appearance = initialAppearance }
         let full = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.memo, BuiltinCatalog.clock]
@@ -207,6 +209,7 @@ import SaytileKit
                 "qualification": "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
             if let error { receipt["error"] = error }
+            if !failureDiagnostics.isEmpty { receipt["failureDiagnostics"] = failureDiagnostics }
             if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys, .prettyPrinted]) {
                 try? data.write(to: output.appendingPathComponent("native-desktop-visual-receipt.json"), options: .atomic)
             }
@@ -214,6 +217,7 @@ import SaytileKit
         do {
             var tasksExpanded = false
             for scene in scenes {
+                currentScene = scene.name
                 // Scene setup uses the retained real disclosure button. The
                 // dedicated Notes suite separately checks its unassisted frame
                 // growth, same-window editing and durable data transitions.
@@ -342,6 +346,26 @@ import SaytileKit
                 .write(to: output.appendingPathComponent("dynamic-group-layout.json"), options: .atomic)
             writeReceipt("PASS")
         } catch {
+            // Preserve the rejected state for diagnosis without admitting it as
+            // a passing scene. These raw screenshots may contain transitional
+            // or missing pixels; they never count toward the 36-scene evidence.
+            failureDiagnostics = ["passed": false, "scene": currentScene,
+                "gallery": native.metrics, "layout": native.layoutMetrics,
+                "scope": "Rejected native state, for diagnosis only; not accepted screenshot evidence"]
+            if let panel = native.controller.window, panel.isVisible {
+                let target = output.appendingPathComponent("failed-" + currentScene + "-sidebar.png")
+                do {
+                    try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), target.path], target: target)
+                    failureDiagnostics["sidebar"] = try imageReceipt(target)
+                } catch { failureDiagnostics["sidebarCaptureError"] = error.localizedDescription }
+            }
+            if fullDesktop {
+                let target = output.appendingPathComponent("failed-" + currentScene + "-desktop.png")
+                do {
+                    try capture(arguments: ["-x", "-D", "1", target.path], target: target)
+                    failureDiagnostics["desktop"] = try imageReceipt(target)
+                } catch { failureDiagnostics["desktopCaptureError"] = error.localizedDescription }
+            }
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
         }
