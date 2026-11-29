@@ -169,7 +169,13 @@ def fill_actual_draft(text):
 
 def show_preview(document,label,actual_size=False):
     subprocess.run(['open','-a','Preview',str(document.resolve())],check=True);time.sleep(.6)
-    native_window('com.apple.Preview',label+'-position.json',window_x,112,1352,838)
+    for attempt in range(3):
+        native_window('com.apple.Preview',label+'-position.json',window_x,112,1352,838,'--focused')
+        try:
+            placement=json.loads((out/(label+'-position.json')).read_text())
+            if document.stem in placement.get('chosenWindowTitle',''):break
+        except (OSError,ValueError):pass
+        time.sleep(.4)
     native_window('com.apple.Preview',label+'-sidebar.json','--key','hide-sidebar')
     native_window('com.apple.Preview',label+'-size.json','--key','actual-size' if actual_size else 'fit')
     event('real-preview-front',document=document.name)
@@ -202,7 +208,11 @@ try:
     native_window('com.apple.Music','music-main-position.json',window_x,112,1352,838)
     apple('tell application "Music" to reveal current track',required=False);time.sleep(1.5);snap('actual-music-cover-prepared.png')
     show_preview(a.pdf,'reading-warmup');snap('reading-prepared.png')
-    subprocess.run([sys.executable,str(a.native/'prepare_real_ai_page.py'),'--output',str(base/'ai-page'),'--native-window',str(Path(os.environ['RUNNER_TEMP'])/'film-native-window'),'--x',str(window_x),'--y','112','--width','1352','--height','838','--display-index',os.environ['NEARPANE_FILM_SCREEN_INDEX']],check=False,timeout=240)
+    try:
+        subprocess.run([sys.executable,str(a.native/'prepare_real_ai_page.py'),'--output',str(base/'ai-page'),'--native-window',str(Path(os.environ['RUNNER_TEMP'])/'film-native-window'),'--x',str(window_x),'--y','112','--width','1352','--height','838','--display-index',os.environ['NEARPANE_FILM_SCREEN_INDEX']],check=False,timeout=240)
+    except (OSError,subprocess.TimeoutExpired) as error:
+        blocked=base/'ai-page';blocked.mkdir(exist_ok=True)
+        (blocked/'ai-page-status.json').write_text(json.dumps({'status':'BLOCKED','reason':'Optional real browser preparation exceeded its bound','error':str(error),'messagesSent':False})+'\n')
     ai=json.loads((base/'ai-page/ai-page-status.json').read_text()) if (base/'ai-page/ai-page-status.json').exists() else {'status':'BLOCKED','reason':'No real-page readiness report'}
     ai_ready=ai.get('status')=='READY_FOR_NATIVE_ATTEMPT';summary['realAIPage']=ai;summary_save()
     # Actual quit, not visual hiding. The next native Host starts without a

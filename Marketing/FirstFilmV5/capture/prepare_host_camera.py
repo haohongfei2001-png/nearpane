@@ -8,6 +8,22 @@ src=a.source.resolve();dest=a.destination.resolve();here=Path(__file__).resolve(
 assert not dest.exists()
 subprocess.run(['git','worktree','add','--detach',str(dest),'HEAD'],cwd=src,check=True)
 if (src/'.build').exists():shutil.move(str(src/'.build'),str(dest/'.build'))
+relocated=[]
+# Swift/Clang PCM caches embed absolute build paths. A cache restored from main
+# cannot be moved to a disposable worktree and then consumed as compiled code.
+# Retain verified package/dependency downloads; rebuild only incompatible output.
+for name in ('native','app-native'):
+    cache=dest/'.build'/name
+    if not cache.is_dir():continue
+    marker=cache/'film-native-build-location.txt'
+    origin=marker.read_text().strip() if marker.exists() else ''
+    if origin != str(cache):
+        for entry in cache.iterdir():
+            if entry.name in {'checkouts','repositories','artifacts'}:continue
+            relocated.append(str(entry.relative_to(dest)))
+            if entry.is_symlink() or entry.is_file():entry.unlink()
+            elif entry.is_dir():shutil.rmtree(entry)
+        marker.write_text(str(cache)+'\n')
 modified=[]
 def write(path,text,scope='capture-only'):
     target=dest/path;target.parent.mkdir(parents=True,exist_ok=True)
@@ -39,4 +55,4 @@ fix='                            if ([raw isKindOfClass:SBObject.class]) raw = [
 assert fix not in text
 write(path,text.replace(marker,marker+fix),'Unreleased real artwork descriptor fix previously proved on actual Music; original 8 MiB and track identity guards unchanged')
 out=src/'build/film-v5';out.mkdir(parents=True,exist_ok=True)
-(out/'isolated-source-manifest.json').write_text(json.dumps({'sourceCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip(),'productBaseline':'e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5','worktree':str(dest),'productionCheckoutModified':False,'adaptations':modified,'realPlayback':True,'fakeSnapshots':False,'syntheticScreenshots':False,'productAttachmentExecutor':True,'userMessagesSent':False,'geometry':'native width280; lyrics actual height; tray actual LayoutComposer/rowCount76 or144; current production surfaceCard; no scaleEffect'},indent=2)+'\n')
+(out/'isolated-source-manifest.json').write_text(json.dumps({'sourceCommit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip(),'productBaseline':'e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5','worktree':str(dest),'productionCheckoutModified':False,'adaptations':modified,'incompatibleRelocatedBuildOutputsRemoved':relocated,'realPlayback':True,'fakeSnapshots':False,'syntheticScreenshots':False,'productAttachmentExecutor':True,'userMessagesSent':False,'geometry':'native width280; lyrics actual height; tray actual LayoutComposer/rowCount76 or144; current production surfaceCard; no scaleEffect'},indent=2)+'\n')

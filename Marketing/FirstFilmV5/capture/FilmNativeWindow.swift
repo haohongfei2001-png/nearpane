@@ -28,6 +28,7 @@ if let app=NSRunningApplication.runningApplications(withBundleIdentifier:bundle)
         if args.contains("--focused"),let focused=attr(root,kAXFocusedWindowAttribute),CFGetTypeID(focused)==AXUIElementGetTypeID(){chosen=(focused as! AXUIElement)}
         if chosen == nil {chosen=windows.max { a,b in let aa=bounds(a);let bb=bounds(b);return (aa?["width"] ?? 0)*(aa?["height"] ?? 0)<(bb?["width"] ?? 0)*(bb?["height"] ?? 0)}}
         if let window=chosen {
+            report["chosenWindowTitle"]=attr(window,kAXTitleAttribute) as? String ?? ""
             report["before"]=bounds(window)
             var position=CGPoint(x:x,y:y);var size=CGSize(width:w,height:h)
             if let value=AXValueCreate(.cgPoint,&position){report["positionResult"]=AXUIElementSetAttributeValue(window,kAXPositionAttribute as CFString,value).rawValue}
