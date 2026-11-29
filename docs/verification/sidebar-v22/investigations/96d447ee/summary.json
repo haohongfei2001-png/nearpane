@@ -1,0 +1,15 @@
+{
+  "run": 46238326614,
+  "branchCommit": "96d447ee4ef6e39a3271ddf1b10bfca4dee7f536",
+  "checkoutCommit": "ff079ac7f407dc706c8063f6814cbf3ebe86ed24",
+  "nativeArtifact": 15301032549,
+  "nativeArtifactSHA256": "8c03444f1e607452313223bb824bdfd5d2d75a8b711253d3f6199c0375daf5ab",
+  "status": "FAIL",
+  "lastCompletedScene": "20-group-two-halves-dark",
+  "completedScenes": 25,
+  "failedScene": "21-group-horizontal-dark",
+  "error": "NSCocoaErrorDomain Code259 fileReadCorruptFile",
+  "sourceTests": 1058,
+  "sourceSuites": 169,
+  "diagnosis": "The new grouped presentation read the document cohort once after a fixed delay. Two→four window transition can publish an incomplete/older handshake before WindowServer attribution settles. Final archived cohort is ready with all four windows. Replace one-shot read with bounded matching-command readiness checks; keep identity and image gates."
+}

@@ -1,0 +1,11 @@
+{
+  "status": "FAIL",
+  "runID": 46248045540,
+  "branchCommit": "1f37dd89437f79357c6a7337f83ca679fd61c21d",
+  "sourceTests": "1063/170 PASS",
+  "completedScenes": 27,
+  "failedScene": "23-group-overlapping-windows",
+  "error": "ReaderFailure.unavailable at the actual packaged-reader call",
+  "visualObservation": "Current raw failed-state image has correct overlapping depth; both current frames and actual onscreen geometry/order passed. This is not an accepted scene because production readback did not return.",
+  "signingReproduction": "Exact candidate artifact downloaded and both outer/inner ZIP hashes checked. Original three helper hashes match Info.plist. Original deep-resigning changes all three and leaves expected hashes unchanged. Outer-only signing preserves all three and passes strict/deep signature verification. Reproduction launches no application. The original CI did not preserve its staged helper digest; the fix adds an explicit before/after byte-preservation check."
+}

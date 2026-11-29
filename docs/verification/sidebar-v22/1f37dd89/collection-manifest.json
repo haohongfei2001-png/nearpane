@@ -1,0 +1,849 @@
+{
+  "schema": 3,
+  "inputZIPs": [
+    {
+      "artifact": "source",
+      "inputFile": "eighth-source.zip",
+      "bytes": 432529,
+      "sha256": "1a98c0f38ae5cdceb92fda88f7d630704bbf5c168cb1be2f9309dace29d65db3",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "native",
+      "inputFile": "eighth-native.zip",
+      "bytes": 42771836,
+      "sha256": "cd369bc62a3c3995dc54a09fa8de671122657eab9382db1702d43e1d5ad15f98",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "desktopReplay",
+      "inputFile": "replay-desktop.zip",
+      "bytes": 46671551,
+      "sha256": "3f58803bde0c1bf41ea2f6ad98e8f7ef97d5b0a9f8594eed6467449a80c286e7",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    }
+  ],
+  "originalMembers": [
+    {
+      "path": "native/18-group-single-work-area-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/18-group-single-work-area-desktop.png",
+      "sha256": "f28bbfe3f6fd3e1853774a29d43ad3908673d1737c5e06fbc98b49e78ecb5199",
+      "bytes": 874669
+    },
+    {
+      "path": "native/19-group-two-halves-light-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/19-group-two-halves-light-desktop.png",
+      "sha256": "7ad5cae2c93dc127943c6f7718a31b6327169c9d6c06150c695123cad4a2b9b2",
+      "bytes": 984588
+    },
+    {
+      "path": "native/19-group-two-halves-light-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/19-group-two-halves-light-sidebar.png",
+      "sha256": "487115b48c3df1c73fbc7c4e5d96047a119217e4fab21af31860471f253986f2",
+      "bytes": 60025
+    },
+    {
+      "path": "native/20-group-two-halves-dark-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/20-group-two-halves-dark-desktop.png",
+      "sha256": "e532b73ff346249b348424025a4d78a1f7ed4dd671c2a0b6a145a4211dc39aa2",
+      "bytes": 969433
+    },
+    {
+      "path": "native/20-group-two-halves-dark-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/20-group-two-halves-dark-sidebar.png",
+      "sha256": "2364bbbfd4c2968f01bb3277a2db3a97e8af492f7799a65daa8929344fc9abb3",
+      "bytes": 55538
+    },
+    {
+      "path": "native/21-group-horizontal-dark-capture-menu-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-capture-menu-sidebar.png",
+      "sha256": "96ffd3a3ea578e083d5ee203311bb191d5570eeb5800a30c30482e5b55b8d4a2",
+      "bytes": 94029
+    },
+    {
+      "path": "native/21-group-horizontal-dark-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-desktop.png",
+      "sha256": "4011682271c006832b00604e9a45c50e289711eed7e0e48c9819f9a251fe60e1",
+      "bytes": 891792
+    },
+    {
+      "path": "native/22-group-manual-proportions-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/22-group-manual-proportions-sidebar.png",
+      "sha256": "b6b5e89db17af9864a3203fc37df4de6650cfcd178f03a2fb74a93ec4a90af23",
+      "bytes": 59628
+    },
+    {
+      "path": "native/23-group-overlapping-windows-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/23-group-overlapping-windows-desktop.png",
+      "sha256": "92cdff494fbdbcd25ab0fddfbc0b03028bea0ccccb35ff18aa62f26830aeb9ce",
+      "bytes": 1546863
+    },
+    {
+      "path": "native/23-group-overlapping-windows-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/23-group-overlapping-windows-sidebar.png",
+      "sha256": "b08f6803f73eb199f125809d0a0e3ad0f138766848049fa3ee3b8953fab77e43",
+      "bytes": 53458
+    },
+    {
+      "path": "native/24-group-three-windows-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/24-group-three-windows-sidebar.png",
+      "sha256": "5b4a977643f06a8560c3e82d5002fc79c067a0657414a9a9ecc4cc7b7fa47137",
+      "bytes": 60970
+    },
+    {
+      "path": "native/25-group-four-windows-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/25-group-four-windows-sidebar.png",
+      "sha256": "e303f2a815593003190cadad91a629727376701ade8736ec4acd615ac88f7b8f",
+      "bytes": 61659
+    },
+    {
+      "path": "native/26-dynamic-tools-before-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/26-dynamic-tools-before-sidebar.png",
+      "sha256": "f647e8cf4b7177a6b5feca65ef1f78f02c7b40a82ffc0420f3a7cb1a4d2032ad",
+      "bytes": 62089
+    },
+    {
+      "path": "native/27-dynamic-three-groups-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/27-dynamic-three-groups-desktop.png",
+      "sha256": "d7e3f72216f21ccfd0d6bc9501b3a81c428e0a8449cd19520efb27176b31a13d",
+      "bytes": 784149
+    },
+    {
+      "path": "native/28-dynamic-eight-groups-desktop.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-desktop.png",
+      "sha256": "ed944ab2e95aa584c79dbcc545eafac252d14a5a89f9586984fa64b215df5370",
+      "bytes": 781405
+    },
+    {
+      "path": "native/28-dynamic-eight-groups-lyrics-viewport-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-lyrics-viewport-sidebar.png",
+      "sha256": "c87f02aa14681e4d49eb4b39405a9f0dbf407f1651d93d84a4852bd77b9ce314",
+      "bytes": 65676
+    },
+    {
+      "path": "native/28-dynamic-eight-groups-scrolled-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-scrolled-sidebar.png",
+      "sha256": "e7c07a5d4ad2808fca4e7da6591f45642af558f6092cbae03b6c63abd8ec3ad0",
+      "bytes": 67175
+    },
+    {
+      "path": "native/28a-dynamic-three-after-scroll-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28a-dynamic-three-after-scroll-sidebar.png",
+      "sha256": "32becea4beba75cbf278d695666ce13dcbcbe680d8c726745442b350d9eccf05",
+      "bytes": 71839
+    },
+    {
+      "path": "native/29-dynamic-tools-restored-sidebar.png",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/29-dynamic-tools-restored-sidebar.png",
+      "sha256": "027d601358ea3a14ca8b367384088ddc3e2e0e882640cd2c132f30e1bdbe3454",
+      "bytes": 62220
+    },
+    {
+      "path": "receipts/quick-notes-evidence/legacy/migration/ax-quick-notes-toggle-tasks.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/ax-quick-notes-toggle-tasks.json",
+      "sha256": "6fec7caf049bcef2e5749065532126a28ca13d92faefcf438e7c7157e715f03e",
+      "bytes": 27334
+    },
+    {
+      "path": "receipts/quick-notes-evidence/legacy/migration/migrated-tasks-do-not-auto-expand-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/migrated-tasks-do-not-auto-expand-disclosure.json",
+      "sha256": "519ad9d368841e8f0d8882b0e9a7b6861e8b4c4427ee9ca694bafa4a7be148e6",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/quick-notes-evidence/legacy/migration/migration-explicit-task-disclosure-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/migration-explicit-task-disclosure-inline-state-disclosure.json",
+      "sha256": "667a63460da8bcbb9b8e535d7abd721856b26e11a0837f5f71e3d1b1220b51df",
+      "bytes": 1042
+    },
+    {
+      "path": "receipts/quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
+      "sha256": "dcb9b6a24d949538f7eef772bb97614a8e4f555b3950b8bb2cd572d27a4847b5",
+      "bytes": 3733
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-expected.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-expected.json",
+      "sha256": "5dd837e1c28bc2557491f53045240c513a7384f0f2669710b8e5a9ce473b7dd5",
+      "bytes": 2094
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
+      "sha256": "498e6c42767be584043b95d6492cc3fd45bbbd8be71190008b2071cb530565b4",
+      "bytes": 2525
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sha256": "c86876f2627b4311bce6a122480128ea60af2965ff67cf4036eb13f22cd69a1e",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-write/ax-quick-notes-new.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-write/ax-quick-notes-new.json",
+      "sha256": "818906336beb2459f0ff586a7559e136caf4fa4c13878bd75b1522afb7b8bbdb",
+      "bytes": 27316
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-write/input-quick-notes-editor.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-write/input-quick-notes-editor.json",
+      "sha256": "34c1a18b4bf39570b7d287b5c7e94c314e21cffe3f48e509c557796a46318b23",
+      "bytes": 355
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
+      "sha256": "72b1669880acca67171044cf923f9ab51dde53b5349f2f5c832c6d8731954e04",
+      "bytes": 2216
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/expected.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/expected.json",
+      "sha256": "c99fa478c3c55f16ba4d518addfdc2d06e7a304d68928b0f0d79253778059b73",
+      "bytes": 1851
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/normal-termination.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/normal-termination.json",
+      "sha256": "dad9c8797157fdf9d32000fc5d88a0d8f49b4ba8e3e332095b93aa71be58aba8",
+      "bytes": 338
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
+      "sha256": "a52e46b474d31923c090eab871d0b4195d820c4eb0041b847e975d8cb74b27b6",
+      "bytes": 2511
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sha256": "04d2c9b0d3e02e4e401dadc5d360596a8704ef60b4080be192c31ffdc32ad493",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-confirm-delete.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-confirm-delete.json",
+      "sha256": "d81fe6f8260265d380008a4bf32c57a8eb6016d7b8e3c1a536c2bebb56f37358",
+      "bytes": 69064
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-convert.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-convert.json",
+      "sha256": "c6f0bff7382bb462a024ccaf69450ccaec14e4bef3c073ad5cb6faf0849dcac1",
+      "bytes": 65246
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-copy.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-copy.json",
+      "sha256": "61be932a38d571897d4bef85faf44be6d887ee303e849e6b2e7a1530393cf78e",
+      "bytes": 63833
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-delete.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-delete.json",
+      "sha256": "a06ff369ed8c0b7863d058ccb4482413a872154cfa6f1f629b366071ee506c79",
+      "bytes": 64477
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-filter-all.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-filter-all.json",
+      "sha256": "37317575c3490fffd671fec6357f0ecf198d7a0d8ba106f4d4c590782bee2c0d",
+      "bytes": 62566
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-filter-completed.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-filter-completed.json",
+      "sha256": "5642ae755ee2f06f29bec5335f31a1d0568bf193bb78dc528048312586bb0567",
+      "bytes": 63746
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-row-A59DD0CD-170E-490B-A44D-4B7652E27B86.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-row-A59DD0CD-170E-490B-A44D-4B7652E27B86.json",
+      "sha256": "19d56a50c30d6350c4fb4a4827d3115d577d8bf5fb4a0a982c88ec95d71232b5",
+      "bytes": 71461
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-row-CCEF0046-F7D0-4CBC-BA9B-037E29185E9C.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-row-CCEF0046-F7D0-4CBC-BA9B-037E29185E9C.json",
+      "sha256": "23cc5d5c8432fe64d3fe8033312c05d637e97e2c3e7c339fcca5abdf8b3d4fdc",
+      "bytes": 70109
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-notebook-toggle-completed.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-notebook-toggle-completed.json",
+      "sha256": "4cf77ab0c02ccd42ce01376b4b81d923fdd0ae9930d51efee73db73631351908",
+      "bytes": 65255
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-add-task.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-add-task.json",
+      "sha256": "0723b10152dd8395c371e003fd647d0af644a13a670c6fba1217216664c396b7",
+      "bytes": 45726
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-new.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-new.json",
+      "sha256": "186adb18ba14a62be1fe3a377b8705eaca5f3a1d3749495c95a533321223b5de",
+      "bytes": 40429
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-open-library.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-open-library.json",
+      "sha256": "9da6ee247e0260e95b485d08eb0884f1bcd659004cbaa524573844fe4bc4aea7",
+      "bytes": 43169
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-start.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-start.json",
+      "sha256": "2ca41e32023a1d3bceefec6faa4a2fa99541225aece7657f536247a3e37302ac",
+      "bytes": 22053
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-toggle-A59DD0CD-170E-490B-A44D-4B7652E27B86.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-toggle-A59DD0CD-170E-490B-A44D-4B7652E27B86.json",
+      "sha256": "7067b48bbb9a6df472b21c08729f936a2a64d182c3fd5b7afcddf05e6a669c72",
+      "bytes": 51156
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/ax-quick-notes-toggle-tasks.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/ax-quick-notes-toggle-tasks.json",
+      "sha256": "b2edddf022f764fb43cc50bc709b133723193a481f7905b44df3d9f8f7df76cc",
+      "bytes": 68470
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/close-task-region-before-lifecycle-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/close-task-region-before-lifecycle-inline-state-disclosure.json",
+      "sha256": "b0828fcc5335e3a338819a3db8afb558f5541284cf92fb62204b27719e691ddb",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/combined-tasks-below-note-actions.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/combined-tasks-below-note-actions.json",
+      "sha256": "95f64e857e205863217c87b227b70fd1e70ce10098bd6bd99fbf65d8acea9687",
+      "bytes": 317
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/combined-text-visibility.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/combined-text-visibility.json",
+      "sha256": "488449e3f1be197329fbad6d66d91b497df8b4c214d44448ff8d27e9c21ce1d5",
+      "bytes": 1141
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/composition-quick-notes-editor.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/composition-quick-notes-editor.json",
+      "sha256": "5c9c7380286fcddfd69b89c0867350724fada02c6bbc5dfb3cad1e1875c81d9f",
+      "bytes": 281
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/context-menu-quick-notes-editor.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/context-menu-quick-notes-editor.json",
+      "sha256": "63ea839c3f4794859587e3d88e6b85eadb29efeb0aec91ad28cefb6a245a1e8c",
+      "bytes": 4266
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/conversion-does-not-auto-expand-tasks-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/conversion-does-not-auto-expand-tasks-disclosure.json",
+      "sha256": "aa723a7ae59f817e3f855c3cae0c438796a011331dc08f8fbaa2033db0c1dd02",
+      "bytes": 1049
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/explicit-task-disclosure-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/explicit-task-disclosure-inline-state-disclosure.json",
+      "sha256": "9e837a5bcf4d89f08c01dcbb66138c1891d860e4092caa804f5c7fd9282710bd",
+      "bytes": 1045
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/fresh-profile-task-list-closed-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/fresh-profile-task-list-closed-disclosure.json",
+      "sha256": "aa723a7ae59f817e3f855c3cae0c438796a011331dc08f8fbaa2033db0c1dd02",
+      "bytes": 1049
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/full-sidebar-inline-controls.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-inline-controls.json",
+      "sha256": "ef967167deea3aacc169e49c15abc940ee407963d74c59846a2a3bdaaf7d08d3",
+      "bytes": 849
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/full-sidebar-keeps-direct-note-board-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-keeps-direct-note-board-disclosure.json",
+      "sha256": "68be5e1c04c08367e971db18da2ab7649e2a2dc3dc9b94d20fd4f1a407c123eb",
+      "bytes": 1319
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/full-sidebar-open-tasks-in-place-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-open-tasks-in-place-inline-state-disclosure.json",
+      "sha256": "b6a2021b76567c2865a1cba5dee74328d2a5cdf77b3e88394393a3553cf126dd",
+      "bytes": 1039
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/full-sidebar-recollapse-same-board-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-recollapse-same-board-inline-state-disclosure.json",
+      "sha256": "b4c6c9584c0345c16142692f20bbc7737a1d23f61f9868a1a8da2d9ca0b541d1",
+      "bytes": 1043
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/full-sidebar-tasks-expand-downwards.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-tasks-expand-downwards.json",
+      "sha256": "d14114cf78105859abd90c3562e5aba379279630abe9ab6c171b29a95a29310c",
+      "bytes": 316
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/horizontal-bottom-controls.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-bottom-controls.json",
+      "sha256": "1681500e325ebd430905431f526a5bdecc5014c1bcf9ca3e7307657724f32e0f",
+      "bytes": 848
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/horizontal-bottom-viewport.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-bottom-viewport.json",
+      "sha256": "244d11fedc2938b83d83fde110486b4bfcae67ff79cc5922a79cfbe90114542f",
+      "bytes": 338
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/horizontal-top-controls.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-top-controls.json",
+      "sha256": "1f5251726f521f6a080dd5c3dbe7bcfec709c7c3bc06332a4abe544a681caecb",
+      "bytes": 850
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/horizontal-top-viewport.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-top-viewport.json",
+      "sha256": "de823f8082058bbe5161c31feb1931b93a8be118902b632a975b5058bf2d6bf6",
+      "bytes": 336
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/hover-keeps-task-region-closed-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/hover-keeps-task-region-closed-disclosure.json",
+      "sha256": "b4c6c9584c0345c16142692f20bbc7737a1d23f61f9868a1a8da2d9ca0b541d1",
+      "bytes": 1043
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/inline-tasks-outside-click.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/inline-tasks-outside-click.json",
+      "sha256": "250f1b71d8133a61fe0a9bbf2add97c0165b2bf868c6a014ff90f2c416ca96e2",
+      "bytes": 213
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/input-notebook-editor.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/input-notebook-editor.json",
+      "sha256": "fd4a02c2e03424bb683aaa66177db168e1425edadf9074181f8a610039e0e914",
+      "bytes": 352
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/input-quick-notes-editor.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/input-quick-notes-editor.json",
+      "sha256": "78224265e98c4787222cbf9aa4c61f33b76515d5288916640f5f53419322f523",
+      "bytes": 355
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/input-quick-notes-task-editor-84F9FDE8-702D-482A-AFD8-E8C68A9E76F9.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/input-quick-notes-task-editor-84F9FDE8-702D-482A-AFD8-E8C68A9E76F9.json",
+      "sha256": "a156aa48ad990286ae25f8ea1ac49651eaea89ded15ae0c4a3e060064901584a",
+      "bytes": 397
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "sha256": "5e4b99e19b1e4143a714c66103dc8a10701bf205c64655925a69fbcab6f46384",
+      "bytes": 866
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "3fde0aff3e467d0d50b7344d19981c85bf769afbf58456e708b84ec74b069b4f",
+      "bytes": 37386
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/outside-click-keeps-inline-tasks-open-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/outside-click-keeps-inline-tasks-open-disclosure.json",
+      "sha256": "b6a2021b76567c2865a1cba5dee74328d2a5cdf77b3e88394393a3553cf126dd",
+      "bytes": 1039
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/pre-lifecycle-retains-open-task-region-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/pre-lifecycle-retains-open-task-region-disclosure.json",
+      "sha256": "45087377104d28c7e57a7633d8874de0e45af2eb01ab57257cd3535ddad084b8",
+      "bytes": 1042
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/recollapse-keeps-current-note-and-tasks-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/recollapse-keeps-current-note-and-tasks-inline-state-disclosure.json",
+      "sha256": "b4df49b4d9b27c994cea39ef778f490de30576b2ecacec449e50f7c51281af12",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/reopen-same-inline-tasks-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/reopen-same-inline-tasks-inline-state-disclosure.json",
+      "sha256": "9f4f21d70318890fae7e056bbdad53a64c0f7943ee69e4cc6b6ca88203866210",
+      "bytes": 1042
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/sidebar-library-hover-control.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/sidebar-library-hover-control.json",
+      "sha256": "15749632bf35c8c4c431104415fa3b1c6015ae89439d912e980d447093907a77",
+      "bytes": 448
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/tasks-expand-downwards.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/tasks-expand-downwards.json",
+      "sha256": "c9a505d2070453d2e7a7d203887060fc88fedc7c2a5b13c9fd0076947f42253d",
+      "bytes": 317
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-disclosure.json",
+      "sha256": "c3bd74b5427bcdea1d4d6e5385de03af65b929e4eb6f64579b1524c1981fc085",
+      "bytes": 1039
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-native-scroll.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-native-scroll.json",
+      "sha256": "a2ba5a10bf972ef3b7cee37956e276db0380d84923461c599d51568da220bcc3",
+      "bytes": 975
+    },
+    {
+      "path": "receipts/quick-notes-evidence/native/ui/temporary-tools-task-region-closed-disclosure.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/temporary-tools-task-region-closed-disclosure.json",
+      "sha256": "41ff64b79a56f9027ec881892d38f58eab950e86d450078b06a57a273c9bc542",
+      "bytes": 1046
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/cohort/command.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "1ac639a87e8cb8d4ab08ba7d4ae0532835144dc5f1fd30cfaa325b82b7057740",
+      "bytes": 80
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/cohort/windows.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "1fb66b1f7103303f5d98415bea2edc7c733f2ea3ff73f6c11c6d77bce0dee864",
+      "bytes": 3106
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/environment.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/environment.json",
+      "sha256": "5a165222240e1bf99f8ecc51b62a2366ba7a9d609ac055977bbb6d5db7257905",
+      "bytes": 30848
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/native/21-group-horizontal-dark-capture-menu-controls.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/21-group-horizontal-dark-capture-menu-controls.json",
+      "sha256": "c2fde54b2f34ac3a317f22a1aad50d51ef5b34d1c43432a0aa9940cd09ed1225",
+      "bytes": 1072
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/native/ax-quick-notes-toggle-tasks.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/ax-quick-notes-toggle-tasks.json",
+      "sha256": "09af8221036a5d2b42c57b843d0f35991119621f43a3c97e5d050b4cdd2c9463",
+      "bytes": 113615
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/native/ax-tray-camera-entry.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/ax-tray-camera-entry.json",
+      "sha256": "4fe62fba4753f153114d4ec70bc728d98475914ca0e9bf2e704cf9a813b73c04",
+      "bytes": 95699
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "582379bb395628722ad2b326576e352c294f5dbafaad5dc56bf883459a529aba",
+      "bytes": 554502
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/native/voice-fixture.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/voice-fixture.json",
+      "sha256": "12adfb3fba79567286568f25b828251de002b1d7a1fecd15e6b73a8a869468fc",
+      "bytes": 539
+    },
+    {
+      "path": "receipts/prior-desktop-attempt/sidebar-desktop-evidence/runner-receipt.json",
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "d2ac8b05b36bc8c13047f5f4818d2184a26d0ff595ee06f76d5ebdc479f89722",
+      "bytes": 715
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-lyric-playback-toggle.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-lyric-playback-toggle.json",
+      "sha256": "63af9af9bd675de0ae878fa5ad35fc339f536234a99718f07a1fc19fc2e197c0",
+      "bytes": 40573
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-main-back-to-modules.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-main-back-to-modules.json",
+      "sha256": "5b3a5c487aa08c8fc9154714a949788f2311d8978913a738ff83392e840601e2",
+      "bytes": 42694
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-main-nav-library.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-main-nav-library.json",
+      "sha256": "037f8deb6eb4da33ae2c95d40293751959f5de0d47f95ecce52163445f37eefd",
+      "bytes": 76104
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-main-nav-modules.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-main-nav-modules.json",
+      "sha256": "97d70e245724a76c96b51b59b83d5903db511f8d6466108830c62ce33111864a",
+      "bytes": 78520
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-main-nav-settings.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-main-nav-settings.json",
+      "sha256": "e1424862c36fb36ae96aad8353ed45de6a4457d4350bd20706c844af59520572",
+      "bytes": 35922
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-module-enabled-com.holdsnow.nearpane.memo.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-module-enabled-com.holdsnow.nearpane.memo.json",
+      "sha256": "9b5c26c5cae08611d7325516190177b1d0b6becba87bb65ff30ecb04b2256dcc",
+      "bytes": 89158
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/ax-module-open-com.holdsnow.nearpane.riftlet.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/ax-module-open-com.holdsnow.nearpane.riftlet.json",
+      "sha256": "f071fd89165b3e9c24305f544cdc211d088d7bae490198651564f61710ee9c96",
+      "bytes": 104728
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/native/native-workbench-receipt.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "sha256": "7a0103cd7f00af234591779c2db9e53bc7666fa6c377ce2145b26d69a623d98f",
+      "bytes": 27814
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/runner-receipt.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/runner-receipt.json",
+      "sha256": "553d361f6def738796a9957c75d91c6092bbcc1a22bd0f2e6ff5ff90a4251ac8",
+      "bytes": 486
+    },
+    {
+      "path": "receipts/unified-workbench-evidence/status-menu.json",
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/status-menu.json",
+      "sha256": "343869a73935e0a0411ec79bdd1f31d253e9bef80cea478cf0864663f645ab1b",
+      "bytes": 175
+    },
+    {
+      "path": "receipts/desktop-replay/candidate-equivalence.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "candidate-equivalence.json",
+      "sha256": "106557adc80951b46960f1d14ef9c94c0349dc31ee07ddb55c8cb3d96eeaa26c",
+      "bytes": 310
+    },
+    {
+      "path": "receipts/desktop-replay/cohort/command.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "cohort/command.json",
+      "sha256": "0682dd758f71476f167cbf5b6a4e9a49b935cf3bba9240a97264e2a6ce0c91d5",
+      "bytes": 84
+    },
+    {
+      "path": "receipts/desktop-replay/cohort/windows.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "cohort/windows.json",
+      "sha256": "6de3044720fe210ddf689a0b6529e33327e2090571f3272dc2b0344dbc9ce1fd",
+      "bytes": 6843
+    },
+    {
+      "path": "receipts/desktop-replay/environment.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "environment.json",
+      "sha256": "4674ba7deaa6fbf569aa17a92827be5d4703cdafcd67031aca514383e30f786b",
+      "bytes": 34131
+    },
+    {
+      "path": "receipts/desktop-replay/native/21-group-horizontal-dark-capture-menu-controls.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-capture-menu-controls.json",
+      "sha256": "d581334dce3bbd8d8d52a019e7ede3ba64ed13fa33269582781d4c5baa194592",
+      "bytes": 1071
+    },
+    {
+      "path": "receipts/desktop-replay/native/28-dynamic-eight-groups-capture-menu-controls.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-capture-menu-controls.json",
+      "sha256": "4f763dfd50f278d29c1d95ef02d3d3c0a0ca821010f2b8a71f91354e9be3ad6c",
+      "bytes": 1076
+    },
+    {
+      "path": "receipts/desktop-replay/native/28-dynamic-eight-groups-lyrics-viewport.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-lyrics-viewport.json",
+      "sha256": "f66fd83fb2606ed1350d030141e60f4b9c21a7a6c0b04811e13614c4222e3103",
+      "bytes": 2195
+    },
+    {
+      "path": "receipts/desktop-replay/native/ax-quick-notes-toggle-tasks.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/ax-quick-notes-toggle-tasks.json",
+      "sha256": "6717f0a9f925de53df9ff615d1730a1b62b5b628398fedf3cb4c012d50b39732",
+      "bytes": 113611
+    },
+    {
+      "path": "receipts/desktop-replay/native/ax-tray-camera-entry.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/ax-tray-camera-entry.json",
+      "sha256": "7e26ba875533e764758a4cd4ee8bf2786e3cd110928d9c213bc9521d32e53390",
+      "bytes": 137622
+    },
+    {
+      "path": "receipts/desktop-replay/native/dynamic-group-layout.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/dynamic-group-layout.json",
+      "sha256": "17f40c7e7c144331c2d3ea12cf8fddb702691dacc27d42e11d2c2570017eb98a",
+      "bytes": 889
+    },
+    {
+      "path": "receipts/desktop-replay/native/native-desktop-visual-receipt.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/native-desktop-visual-receipt.json",
+      "sha256": "e4f6d1e2a21ac7fd6526e36efffd001228a2bb6f00afa0c7d9f185edfe7dbfd1",
+      "bytes": 896014
+    },
+    {
+      "path": "receipts/desktop-replay/native/voice-fixture.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "native/voice-fixture.json",
+      "sha256": "133b1196de45bb697b23b7c3613582dc993baf65171553727afd91917a139be4",
+      "bytes": 539
+    },
+    {
+      "path": "receipts/desktop-replay/runner-receipt.json",
+      "artifact": "desktopReplay",
+      "artifactPath": "runner-receipt.json",
+      "sha256": "0903886d53635e35e448e48972ae7b9a9b8e107fb5a590775c35d5a9a813c0d0",
+      "bytes": 3360
+    },
+    {
+      "path": "receipts/quick-notes-evidence/runner-receipt.json",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/runner-receipt.json",
+      "sha256": "52336c3b133ad5d9a645ad2d65c5e21374464c996ec2c6ed7273daaecf4df6a3",
+      "bytes": 2773
+    },
+    {
+      "path": "receipts/quick-notes-evidence/package-verification.log",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/package-verification.log",
+      "sha256": "cfc2dca7b5af38e5b3be12c3c06cd82006d3cc69c509a69dc998c233777d3a98",
+      "bytes": 227
+    },
+    {
+      "path": "receipts/quick-notes-evidence/candidate.sha256",
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/candidate.sha256",
+      "sha256": "89b9518715ce0dce72a800a21406086773cd32d89939321faab8cb490a35c7c9",
+      "bytes": 101
+    }
+  ],
+  "derivedFiles": {
+    "receipts/source-tests.log.gz": {
+      "kind": "lossless gzip",
+      "decodedSHA256": "be599a2319cdd47b1fe2804714a1c7be49a7f7be8aecc7d8565c7b19a41015c9"
+    }
+  }
+}

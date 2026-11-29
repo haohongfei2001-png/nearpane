@@ -1,0 +1,173 @@
+{
+  "schema": 3,
+  "status": "PASS",
+  "branchHead": "1f37dd89437f79357c6a7337f83ca679fd61c21d",
+  "ciCheckoutCommit": "5b0c60a26ac50d2bcd94790616770d92f8447339",
+  "captureCheckoutCommit": "de3b18ea14cb20e9723c144312e9cb0e78bf92f8",
+  "runID": 46248045540,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46248045540",
+  "sourceArtifactID": 15304883654,
+  "nativeArtifactID": 15305435838,
+  "sourceArtifactSHA256": "1a98c0f38ae5cdceb92fda88f7d630704bbf5c168cb1be2f9309dace29d65db3",
+  "nativeArtifactSHA256": "cd369bc62a3c3995dc54a09fa8de671122657eab9382db1702d43e1d5ad15f98",
+  "providedArtifactHashesVerified": true,
+  "inputZIPs": [
+    {
+      "artifact": "source",
+      "inputFile": "eighth-source.zip",
+      "bytes": 432529,
+      "sha256": "1a98c0f38ae5cdceb92fda88f7d630704bbf5c168cb1be2f9309dace29d65db3",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "native",
+      "inputFile": "eighth-native.zip",
+      "bytes": 42771836,
+      "sha256": "cd369bc62a3c3995dc54a09fa8de671122657eab9382db1702d43e1d5ad15f98",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "desktopReplay",
+      "inputFile": "replay-desktop.zip",
+      "bytes": 46671551,
+      "sha256": "3f58803bde0c1bf41ea2f6ad98e8f7ef97d5b0a9f8594eed6467449a80c286e7",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    }
+  ],
+  "platform": "Version 26.7.2 (Build 25G332)",
+  "display": {
+    "height": 1080,
+    "scale": 1,
+    "width": 1920
+  },
+  "sourceTests": {
+    "count": 1063,
+    "suites": 170,
+    "seconds": 53.146,
+    "status": "PASS",
+    "completeLogSHA256": "be599a2319cdd47b1fe2804714a1c7be49a7f7be8aecc7d8565c7b19a41015c9"
+  },
+  "nativeWorkbench": {
+    "checks": 57,
+    "screenshots": 35,
+    "status": "PASS"
+  },
+  "nativeQuickNotesUI": {
+    "checks": 104,
+    "screenshots": 23,
+    "status": "PASS"
+  },
+  "processRecovery": {
+    "processes": 6,
+    "checks": 3,
+    "status": "PASS"
+  },
+  "desktopScenes": 36,
+  "rawDesktopAndSidebarPNGs": 72,
+  "additionalNativeCheckPNGs": 4,
+  "curatedNativePNGs": 19,
+  "allArtifactPNGsManifested": 279,
+  "allAttributedImagesReady": true,
+  "nativeGroupScaleVerified": true,
+  "priorDesktopAttemptPNGsManifestedOnly": 61,
+  "nativeFrameAndScrollRestoreVerified": true,
+  "captureTargetsVerified": true,
+  "realWindowGeometry": {
+    "status": "PASS",
+    "singleWorkAreaFraction": 0.715625,
+    "twoWindowSingleCard": true,
+    "equalPairGapPoints": 16,
+    "lightDarkSameGeometry": true,
+    "manualWidthFraction": 0.6398753894080997,
+    "overlapWidthPoints": 552,
+    "overlapHeightPoints": 605,
+    "overlapFrontToBackWindowNumbers": [
+      34,
+      114
+    ],
+    "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
+    "scope": "Real attributed CG window geometry and explicit visual group membership; no native group dispatch proof"
+  },
+  "captureFreshness": {
+    "status": "PASS",
+    "stableNativeCohorts": 36,
+    "mainCaptureBoundaries": 36,
+    "additionalCaptureBoundaries": 4,
+    "currentFrameSamples": 86,
+    "newPixelStates": 69,
+    "unchangedPixelStates": 17,
+    "retainedRealFramesFromBeforeUnchangedScene": 0,
+    "independentCurrentCGGeometryAndOrder": true,
+    "previousImageFallbackAdmitted": false
+  },
+  "lyricViewport": {
+    "status": "PASS",
+    "viewportPoints": 160,
+    "matureContentPoints": 192,
+    "nativeWheelToBottomAndRestored": true,
+    "disabledControlsFullyVisible": true,
+    "playbackQualification": false
+  },
+  "productionOverviewOrder": {
+    "status": "PASS",
+    "entryPoint": "NativeDesktopProvider.packagedReader(overview: true)",
+    "helperSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "readAttempts": 1,
+    "ownedWindowNumbersFrontToBack": [
+      34,
+      114
+    ],
+    "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
+    "physicalCohortUnchanged": true,
+    "displayUUIDEqualityRequired": false,
+    "dispatchQualification": false
+  },
+  "candidateSigning": {
+    "status": "PASS",
+    "helperEntries": 5,
+    "helpersBeforeSHA256": "f72fa27228b3463a12fe2972974e8f6948fc70c9dbb8aa9aead2913076871dd4",
+    "helpersAfterSHA256": "f72fa27228b3463a12fe2972974e8f6948fc70c9dbb8aa9aead2913076871dd4",
+    "helperBytesPreserved": true,
+    "originalReaderSealPreserved": true,
+    "readerSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "strictDeepVerificationPassed": true
+  },
+  "candidateZIP_SHA256": "605216fa538263920e05111438a9606f0d266ce4fb6ca5c000037e59893741e4",
+  "documentSourcePIDAndBirth": [
+    3966,
+    1795946183867164
+  ],
+  "evidenceScope": "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
+  "visualReview": {
+    "status": "PASS",
+    "record": "visual-review.md",
+    "scope": "Original desktop and sidebar images; independent workgroup and tool/pressure reviews completed.",
+    "nonBlockingDetail": "At the 160 pt reading viewport, a secondary next lyric line reaches the scroll clipping edge; the active lyric and reachable playback controls remain complete.",
+    "engineDispatchQualified": false,
+    "realPlaybackQualified": false
+  },
+  "desktopReplay": {
+    "runID": 46249755871,
+    "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46249755871",
+    "artifactID": 15305851156,
+    "artifactSHA256": "3f58803bde0c1bf41ea2f6ad98e8f7ef97d5b0a9f8594eed6467449a80c286e7",
+    "candidateArtifactID": 15305520371,
+    "candidateEquivalence": {
+      "candidateSourceCommit": "5b0c60a26ac50d2bcd94790616770d92f8447339",
+      "captureCheckout": "de3b18ea14cb20e9723c144312e9cb0e78bf92f8",
+      "candidateArtifactID": "15305520371",
+      "candidateZIP_SHA256": "605216fa538263920e05111438a9606f0d266ce4fb6ca5c000037e59893741e4",
+      "nativeBuildInputsUnchanged": true
+    },
+    "scope": "Desktop scenes only; source, Workbench, Notes and recovery remain attributed to the original native run",
+    "priorDesktopAttempt": {
+      "status": "FAIL",
+      "runnerStatus": "FAIL",
+      "sceneCount": 27,
+      "acceptedAsCurrentDesktopEvidence": false
+    }
+  }
+}

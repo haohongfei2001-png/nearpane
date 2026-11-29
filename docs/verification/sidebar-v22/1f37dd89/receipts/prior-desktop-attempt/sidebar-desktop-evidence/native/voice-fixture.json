@@ -1,0 +1,13 @@
+{
+  "audioFrames" : 19200,
+  "audioState" : "available",
+  "ingress" : "AudioDiagnostics.exerciseCaptureFixture \/ VAD \/ PCMJournal \/ SQLite",
+  "microphoneUsed" : false,
+  "recognitionState" : "completed",
+  "recognizerUsed" : false,
+  "recordingID" : "66A36064-FA1A-41CA-9737-50A1E2B8A506",
+  "recoveryVerified" : true,
+  "signal" : "Saytile LocalModelRoutingTests 120\/660 Hz test signal; 3200 input frames at 16000 Hz",
+  "synthetic" : true,
+  "transcript" : "Explicit sample text published through begin\/apply\/finishRecognition"
+}

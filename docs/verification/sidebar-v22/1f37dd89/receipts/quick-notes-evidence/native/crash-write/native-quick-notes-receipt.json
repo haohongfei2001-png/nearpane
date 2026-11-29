@@ -1,0 +1,56 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "crash-trial-new-note",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-native-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-body",
+      "detail" : "The current production record contains the final text.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-already-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses, observed AppKit context-menu actions, actual NSTextView input after AppKit mouse dispatch and hit-tested AppKit wheel responder dispatch; no model fallback can pass input checks",
+  "mode" : "crash-write",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "presentationScopes" : {
+
+  },
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 130,
+      "contentWidth" : 240,
+      "file" : "before-process-kill.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 130,
+      "pixelsWide" : 240,
+      "sha256" : "83e1f530a6fb28d5f9322fb15a8fb8ae806dbf6ee3c0705fe49c687191b2bde2",
+      "windowNumber" : 241,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "5b0c60a26ac50d2bcd94790616770d92f8447339",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "READY_FOR_SIGKILL"
+}

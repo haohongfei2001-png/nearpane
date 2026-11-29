@@ -106,15 +106,11 @@ struct NativeWindowGroupCard: View {
     var previewSize = CGSize(width: 240, height: 142)
     var glass = PanelGlassSettings()
     var selected = false
-    @Environment(\.colorScheme) private var scheme
-
     var body: some View {
-        let ordered = windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
-        let canvas: SurfaceRect? = display.frame
         let choices = StageGroupMemberChoice.rows(windows, source: destination, lifetime: feed.lifetime(of:),
                                                   name: { badges[$0.id]?.name ?? "窗口" })
         let byKey = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0) })
-        let unplaced = choices.filter { projectedFrame($0.window, canvas: canvas) == nil }
+        let unplaced = choices.filter { SpacePreviewGeometry.frame(of: $0.window, on: display) == nil }
         SpacePreviewCard(size: previewSize, settings: glass, selected: selected,
                          hoverEnabled: selectGroup != nil, selectBackground: selectGroup) {
             ZStack(alignment: .topLeading) {
@@ -124,29 +120,16 @@ struct NativeWindowGroupCard: View {
                         .accessibilityLabel(name.map { "切换到窗口组合 " + $0 } ?? "切换到此窗口组合")
                         .accessibilityIdentifier("stage-group-select:" + id.uuidString)
                 }
-                GeometryReader { proxy in
-                    let projection = SpacePreviewGeometry(displayFrame: display.frame, size: proxy.size)
-                    ZStack(alignment: .topLeading) {
-                        ForEach(DesktopWindowRow.rows(ordered).reversed()) { row in
-                            let window = row.window
-                            if let frame = projectedFrame(window, canvas: canvas), let rect = projection.project(frame) {
-                                Group {
-                                    if let choice = byKey[row.id] {
-                                        miniature(choice, icon: badges[window.id]?.icon,
-                                                  width: rect.width, height: rect.height)
-                                    } else if feed.departingPictures != nil, let target = DesktopWindowTarget(window, in: snapshot) {
-                                        WindowPanePicture(gallery: gallery, target: target, permitted: permitted,
-                                                          icon: badges[window.id]?.icon, showsHistoryBadge: false)
-                                            .frame(width: rect.width, height: rect.height)
-                                    }
-                                }
-                                .offset(x: rect.minX, y: rect.minY)
-                            }
-                        }
+                SpacePreviewGroupCanvas(windows: windows, display: display) { window, size in
+                    if let key = DesktopWindowKey(window), let choice = byKey[key] {
+                        miniature(choice, icon: badges[window.id]?.icon,
+                                  width: size.width, height: size.height)
+                    } else if feed.departingPictures != nil, let target = DesktopWindowTarget(window, in: snapshot) {
+                        WindowPanePicture(gallery: gallery, target: target, permitted: permitted,
+                                          icon: badges[window.id]?.icon, showsHistoryBadge: false)
+                            .modifier(SpaceWindowSurface())
                     }
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
                 }
-                .clipped()
                 if !unplaced.isEmpty {
                     HStack {
                         Spacer()
@@ -179,11 +162,6 @@ struct NativeWindowGroupCard: View {
         }
     }
 
-    private func projectedFrame(_ window: WindowObservation, canvas: SurfaceRect?) -> SurfaceRect? {
-        guard canvas != nil else { return nil }
-        return SpacePreviewGeometry.frame(of: window, on: display)
-    }
-
     private func miniature(_ choice: StageGroupMemberChoice, icon: NSImage?,
                            width: CGFloat, height: CGFloat) -> some View {
         let member = choice.member
@@ -191,7 +169,7 @@ struct NativeWindowGroupCard: View {
         let target = DesktopWindowTarget.preview(choice.window, in: snapshot)
         return Button { select(member, choice.lifetime) } label: {
             ZStack {
-                RoundedRectangle(cornerRadius: 2).fill(DesktopWindowCard.windowBacking(for: scheme))
+                Color.clear
                 if let target {
                     WindowPanePicture(gallery:gallery,target:target,permitted:permitted,icon:icon,groupHistory:{
                         gallery?.observedImage(member.key,group:id,snapshot:snapshot,permitted:permitted)
@@ -200,8 +178,7 @@ struct NativeWindowGroupCard: View {
                     Image(nsImage: icon).resizable().scaledToFit().frame(width: min(16, width), height: min(16, height))
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 2))
-            .overlay { RoundedRectangle(cornerRadius: 2).strokeBorder(.primary.opacity(0.20), lineWidth: 0.5) }
+            .modifier(SpaceWindowSurface())
             .frame(width: width, height: height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)

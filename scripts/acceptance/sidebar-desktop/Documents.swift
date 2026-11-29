@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 
 // Disposable native documents. These are real AppKit windows containing original
@@ -8,6 +9,7 @@ final class Documents: NSObject, NSApplicationDelegate {
     var windows: [NSWindow] = []
     var timer: Timer?
     var previous = Data()
+    var requestedFrames: [NSRect] = []
     let titles = ["工作札记", "Layout.swift", "本周观察", "材料与边界", "阅读清单", "实验记录", "窗口关系", "明日计划"]
     let texts = [
         """
@@ -95,9 +97,9 @@ final class Documents: NSObject, NSApplicationDelegate {
         // its geometry. Re-read that handshake even when the command is unchanged.
         guard data != previous else { publish(); return }
         previous = data
-        let count = min(8, max(1, command["count"] as? Int ?? 3))
+        let count = min(16, max(1, command["count"] as? Int ?? 3))
         let dark = command["dark"] as? Bool ?? false
-        let horizontal = command["edge"] as? String == "bottom"
+        let horizontal = ["bottom", "top"].contains(command["edge"] as? String ?? "right")
         let layout = command["layout"] as? String ?? "natural"
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         while windows.count > count { windows.removeLast().close() }
@@ -105,10 +107,15 @@ final class Documents: NSObject, NSApplicationDelegate {
         let safe = screen.visibleFrame
         let area = NSRect(x: safe.minX + 28, y: safe.minY + (horizontal ? 228 : 28),
                           width: safe.width - (horizontal ? 56 : 300), height: safe.height - (horizontal ? 256 : 56))
-        let frames = documentFrames(in: area, count: windows.count, layout: layout)
+        let groupSizes = command["groupSizes"] as? [Int]
+        let frames: [NSRect]
+        if let groups = groupSizes, !groups.isEmpty, groups.allSatisfy({ $0 > 0 }), groups.reduce(0, +) == count {
+            frames = groups.flatMap { documentFrames(in: area, count: $0, layout: layout) }
+        } else { frames = documentFrames(in: area, count: windows.count, layout: layout) }
+        requestedFrames = frames.map(\.integral)
         for (index, window) in windows.enumerated() {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-            window.setFrame(frames[index].integral, display: true)
+            window.setFrame(requestedFrames[index], display: true)
             if let scroll = window.contentView as? NSScrollView, let text = scroll.documentView as? NSTextView {
                 text.backgroundColor = .textBackgroundColor; text.textColor = .textColor
             }
@@ -121,8 +128,35 @@ final class Documents: NSObject, NSApplicationDelegate {
         // These change the actual owned NSWindow frames, not the thumbnail's
         // projection. They make full work-area and split-window density reviewable
         // without inventing a Space membership or dispatching another app's window.
-        if layout == "focused", count == 1 { return [area] }
-        if layout == "paired", count == 2 {
+        if (layout == "focused" || layout.hasPrefix("group-")), count == 1 { return [area] }
+        if layout == "group-unequal", count == 2 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) * 0.64
+            return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
+                    NSRect(x: area.minX + width + gap, y: area.minY, width: area.width - width - gap, height: area.height)]
+        }
+        if layout == "group-overlap", count == 2 {
+            return [NSRect(x: area.minX + area.width * 0.12, y: area.minY + area.height * 0.08,
+                           width: area.width * 0.60, height: area.height * 0.78),
+                    NSRect(x: area.minX + area.width * 0.38, y: area.minY + area.height * 0.20,
+                           width: area.width * 0.62, height: area.height * 0.80)]
+        }
+        if layout.hasPrefix("group-"), count == 3 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) / 2, height = (area.height - gap) / 2
+            return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
+                    NSRect(x: area.minX + width + gap, y: area.minY + height + gap, width: width, height: height),
+                    NSRect(x: area.minX + width + gap, y: area.minY, width: width, height: height)]
+        }
+        if layout.hasPrefix("group-"), count == 4 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) / 2, height = (area.height - gap) / 2
+            return (0..<4).map { index in
+                NSRect(x: area.minX + CGFloat(index % 2) * (width + gap),
+                       y: area.maxY - height - CGFloat(index / 2) * (height + gap), width: width, height: height)
+            }
+        }
+        if (layout == "paired" || layout.hasPrefix("group-")), count == 2 {
             let gap: CGFloat = 16
             let width = (area.width - gap) / 2
             return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
@@ -172,7 +206,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = titles[index]
+        window.title = titles[index % titles.count]
         window.tabbingMode = .disallowed
         window.isMovable = false
         let scroll = NSScrollView(frame: .zero)
@@ -195,26 +229,50 @@ final class Documents: NSObject, NSApplicationDelegate {
         return window
     }
     func publish() {
-        let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
-        let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
-        let records: [[String: Any]] = windows.compactMap { window in
+        guard let mainTop = NSScreen.screens.first?.frame.maxY else { return }
+        for window in windows {
             window.contentView?.layoutSubtreeIfNeeded(); window.displayIfNeeded()
+        }
+        // The onscreen API guarantees front-to-back ordering. An all-window
+        // inventory can describe the same windows without witnessing their stack.
+        let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+        let ownRows = rows.filter { ($0[kCGWindowOwnerPID as String] as? Int32) == getpid() }
+        func global(_ rect: NSRect) -> CGRect {
+            CGRect(x: rect.minX, y: mainTop - rect.maxY, width: rect.width, height: rect.height)
+        }
+        func values(_ rect: CGRect) -> [String: CGFloat] {
+            ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
+        }
+        let records: [[String: Any]] = windows.enumerated().compactMap { index, window in
             let matches = ownRows.filter { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber }
-            guard window.isVisible, window.windowNumber > 0, matches.count == 1, let row = matches.first,
+            guard requestedFrames.indices.contains(index), window.isVisible, window.windowNumber > 0,
+                  matches.count == 1, let row = matches.first,
                   row[kCGWindowIsOnscreen as String] as? Bool == true,
                   row[kCGWindowLayer as String] as? Int == 0,
                   let raw = row[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0 else { return nil }
+                  let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0,
+                  let scroll = window.contentView as? NSScrollView,
+                  let text = scroll.documentView as? NSTextView else { return nil }
+            let requested = global(requestedFrames[index]), appKit = global(window.frame)
             return ["number": window.windowNumber,
-                    "frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]]
+                    "dark": window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                    "contentSHA256": SHA256.hash(data: Data(text.string.utf8)).map { String(format: "%02x", $0) }.joined(),
+                    "frontToBack": rows.firstIndex { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber } ?? 0,
+                    "requestedFrame": values(requested), "appKitFrame": values(appKit), "frame": values(frame),
+                    "geometryMatchesRequest": frame == requested && appKit == requested]
         }
-        let ready = !windows.isEmpty && records.count == windows.count
+        // setFrame updates AppKit before WindowServer necessarily publishes the
+        // requested bounds. An existing CG row alone is not a ready new command.
+        let ready = !windows.isEmpty && requestedFrames.count == windows.count && records.count == windows.count
+            && records.allSatisfy { $0["geometryMatchesRequest"] as? Bool == true }
         let appKit: [[String: Any]] = windows.map { ["number": $0.windowNumber, "visible": $0.isVisible,
             "onActiveSpace": $0.isOnActiveSpace, "frame": NSStringFromRect($0.frame)] }
         let content: [String: Any] = ["pid": getpid(), "executable": Bundle.main.executableURL!.resolvingSymlinksInPath().path,
                                     "ready": ready, "expectedWindowCount": windows.count,
                                     "windowServerOwnRowCount": ownRows.count, "appKitWindows": appKit,
+                                    "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
                                     "command": (try? JSONSerialization.jsonObject(with: previous)) ?? [:],
+                                    "geometryReadback": records,
                                     "windows": ready ? records : []]
         if let data = try? JSONSerialization.data(withJSONObject: content, options: [.sortedKeys, .prettyPrinted]) {
             try? data.write(to: directory.appendingPathComponent("windows.json"), options: .atomic)

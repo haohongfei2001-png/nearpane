@@ -1,0 +1,2542 @@
+{
+  "schema": 2,
+  "inputZIPs": [
+    {
+      "artifact": "source",
+      "inputFile": "eighth-source.zip",
+      "bytes": 432529,
+      "sha256": "1a98c0f38ae5cdceb92fda88f7d630704bbf5c168cb1be2f9309dace29d65db3",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "native",
+      "inputFile": "eighth-native.zip",
+      "bytes": 42771836,
+      "sha256": "cd369bc62a3c3995dc54a09fa8de671122657eab9382db1702d43e1d5ad15f98",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    },
+    {
+      "artifact": "desktopReplay",
+      "inputFile": "replay-desktop.zip",
+      "bytes": 46671551,
+      "sha256": "3f58803bde0c1bf41ea2f6ad98e8f7ef97d5b0a9f8594eed6467449a80c286e7",
+      "providedHashVerified": true,
+      "originalZIPUnmodified": true
+    }
+  ],
+  "images": [
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-dark-0.png",
+      "sha256": "cfa62d23f2f73d34d95fdd181dc4a3282c6771fa52e3eaea6025ba126a3c35f9",
+      "bytes": 8846,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-dark-100.png",
+      "sha256": "5bf037a707a7824f6b62253e1ff92a791666e3b7dea2c165c067e1fde860db74",
+      "bytes": 4869,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-light-0.png",
+      "sha256": "50b454e920d4c4b5b83927037d8882bc85a43d503e87ebef7dd85644cebd2795",
+      "bytes": 8971,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-light-100.png",
+      "sha256": "32cd177a59cef4090a658765dd10dfdd4126560213963dbd6a5eb15de48ce67a",
+      "bytes": 4938,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/historical-group-complete.png",
+      "sha256": "6aaeb6759a8a7589dac6373d09920bde05af3216975abfcd09d162d3e8dbc8be",
+      "bytes": 1057,
+      "pixelsWide": 200,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/historical-group-partial.png",
+      "sha256": "ae5d2806073bb7b6c133cac68c8435b94fd88f71f8b6d63804609e83ef61f435",
+      "bytes": 1116,
+      "pixelsWide": 200,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-false-true-1.png",
+      "sha256": "f277173b81559221d9368ca764ea3906c1e7a722bbcc5422a119ed7494b3a8b3",
+      "bytes": 5450,
+      "pixelsWide": 220,
+      "pixelsHigh": 180,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-true-false-1.png",
+      "sha256": "f277173b81559221d9368ca764ea3906c1e7a722bbcc5422a119ed7494b3a8b3",
+      "bytes": 5450,
+      "pixelsWide": 220,
+      "pixelsHigh": 180,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-true-true-1.png",
+      "sha256": "847a769964fcc0621340b138bedaaafa3a9c062b8750e33e23cc63fafcae2514",
+      "bytes": 8645,
+      "pixelsWide": 220,
+      "pixelsHigh": 224,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-false-false-true-1.png",
+      "sha256": "b5fc7f32814188260831ba0c2aca6222e509e4c61d8f155182ad134371259015",
+      "bytes": 9145,
+      "pixelsWide": 220,
+      "pixelsHigh": 336,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-false-true-6.png",
+      "sha256": "52682859ef7b6e1df6dc255c51b84060dac0abe339326c087fedb7dabbe8949e",
+      "bytes": 26332,
+      "pixelsWide": 220,
+      "pixelsHigh": 1356,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-true-true-18.png",
+      "sha256": "dcf0fa62c8e74de8d9ec1d12e6e8139ae347dcb2a42478064fad448fa26edddb",
+      "bytes": 30495,
+      "pixelsWide": 220,
+      "pixelsHigh": 1408,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-true-true-6.png",
+      "sha256": "02bb3e63aa3bf6b3f7cb4963b0bf6601cd471699ae8f30d20b23e860652ca5af",
+      "bytes": 29497,
+      "pixelsWide": 220,
+      "pixelsHigh": 1396,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-3-spaces.png",
+      "sha256": "ac0dcc9f9b7bb54cfd6e61d0b237eb47273ff33204111de421ba973659574c83",
+      "bytes": 11276,
+      "pixelsWide": 1003,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-5-spaces.png",
+      "sha256": "fe8f0a8e528e901fe32480b15bd614e775d7d84bf622e391f03635ea0de8d650",
+      "bytes": 12763,
+      "pixelsWide": 1284,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-8-spaces.png",
+      "sha256": "fe8f0a8e528e901fe32480b15bd614e775d7d84bf622e391f03635ea0de8d650",
+      "bytes": 12763,
+      "pixelsWide": 1284,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-3-spaces.png",
+      "sha256": "ef383ff324e86ed147809c0d0993e21b5e35109284503b979606a04b0d2ce9a9",
+      "bytes": 8376,
+      "pixelsWide": 361,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-5-spaces.png",
+      "sha256": "87aa308b6a4a33bfb2152baa10b31cd9b3742eba744a5649e746d4977955516f",
+      "bytes": 10186,
+      "pixelsWide": 607,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-8-spaces.png",
+      "sha256": "f10b7db542917899870246bcb5c506ba1764da99ecf60291bd75f0961f3b670f",
+      "bytes": 12960,
+      "pixelsWide": 976,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-dark-glass.png",
+      "sha256": "7bf6f58ee0365379bb9cde097731ceb87414bfdceb0e2483c6188317c85a6b83",
+      "bytes": 5347,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-dark-opaque-policy.png",
+      "sha256": "37f75cad5c2b90c1b6f0cfe4f4da4ea311237d738490e29feaa95bcb73ef5cf9",
+      "bytes": 5226,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-light-glass.png",
+      "sha256": "62ac51708f2d8b58e2651f9061f9f882ffa1bfcd39773de89bcc165014aad65f",
+      "bytes": 5409,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-light-opaque-policy.png",
+      "sha256": "705675f9224210ad26122730e9f1bf32bddd04696aee4df3b8c3bf55d69b131f",
+      "bytes": 5222,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-transparency100-native.png",
+      "sha256": "b27cb47706263ad75b65ed21adf61499fdb7377085754fd79c8912cc2a0f07aa",
+      "bytes": 4576,
+      "pixelsWide": 160,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/space-window-pixels-reference-native.png",
+      "sha256": "1fa8ec3d9883c559d1d291265984682db76724fd14893f58b7c1052ca2be7969",
+      "bytes": 3271,
+      "pixelsWide": 120,
+      "pixelsHigh": 60,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-3-spaces.png",
+      "sha256": "489272f0367320e3cb6b285d6f63afd816d296f19ad1a28385fb1010923fae14",
+      "bytes": 10922,
+      "pixelsWide": 240,
+      "pixelsHigh": 442,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-5-spaces.png",
+      "sha256": "82b8bc12ce65dc5f272c6c39573b15b1e6d48bdb291d38d8bccada9782d609a1",
+      "bytes": 14358,
+      "pixelsWide": 240,
+      "pixelsHigh": 614,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-8-spaces.png",
+      "sha256": "82b8bc12ce65dc5f272c6c39573b15b1e6d48bdb291d38d8bccada9782d609a1",
+      "bytes": 14358,
+      "pixelsWide": 240,
+      "pixelsHigh": 614,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-compressed-dark.png",
+      "sha256": "b2fb8ef8d373b6bbda0379d606f3eba878a7c6016fa75a2b99836cd8236c7985",
+      "bytes": 13412,
+      "pixelsWide": 264,
+      "pixelsHigh": 104,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-compressed-light.png",
+      "sha256": "2f05ef579ffa8fd59510dfaf5f7f7e2e378fa6c0cd5aa278e1ee18718320e885",
+      "bytes": 13078,
+      "pixelsWide": 264,
+      "pixelsHigh": 104,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-full-dark.png",
+      "sha256": "d16adbc2b6310539f6ae63bde333b0310f395cc0bc2157717c722838c7f2c44b",
+      "bytes": 15751,
+      "pixelsWide": 264,
+      "pixelsHigh": 168,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-full-light.png",
+      "sha256": "7b08a002a4f1c297791c961302119f70a9b67a336a3bf186af516611225f1fad",
+      "bytes": 15309,
+      "pixelsWide": 264,
+      "pixelsHigh": 168,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-dark.png",
+      "sha256": "6fbc412e809c24c8c723f82b5e071001156580b25064ae491f070eac3becfe47",
+      "bytes": 16030,
+      "pixelsWide": 216,
+      "pixelsHigh": 216,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-light.png",
+      "sha256": "f222cc0019a6a0b8eb6afb69399cb823e9ffc40145c71fc7323edbbec3d5f9da",
+      "bytes": 15539,
+      "pixelsWide": 216,
+      "pixelsHigh": 216,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-thin-dark.png",
+      "sha256": "37b3dde9fd3085f396fd0414f8149c28902945688b7f7c3a9d8f613117be4f12",
+      "bytes": 15675,
+      "pixelsWide": 216,
+      "pixelsHigh": 184,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "source",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-thin-light.png",
+      "sha256": "cfe9aab553edaddbe316df4b313c7323bd5d96bcd39954575e46c2f4bb9e8c97",
+      "bytes": 15254,
+      "pixelsWide": 216,
+      "pixelsHigh": 184,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-dark-0.png",
+      "sha256": "cfa62d23f2f73d34d95fdd181dc4a3282c6771fa52e3eaea6025ba126a3c35f9",
+      "bytes": 8846,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-dark-100.png",
+      "sha256": "5bf037a707a7824f6b62253e1ff92a791666e3b7dea2c165c067e1fde860db74",
+      "bytes": 4869,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-light-0.png",
+      "sha256": "50b454e920d4c4b5b83927037d8882bc85a43d503e87ebef7dd85644cebd2795",
+      "bytes": 8971,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/card-light-100.png",
+      "sha256": "32cd177a59cef4090a658765dd10dfdd4126560213963dbd6a5eb15de48ce67a",
+      "bytes": 4938,
+      "pixelsWide": 288,
+      "pixelsHigh": 156,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/historical-group-complete.png",
+      "sha256": "6aaeb6759a8a7589dac6373d09920bde05af3216975abfcd09d162d3e8dbc8be",
+      "bytes": 1057,
+      "pixelsWide": 200,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/historical-group-partial.png",
+      "sha256": "ae5d2806073bb7b6c133cac68c8435b94fd88f71f8b6d63804609e83ef61f435",
+      "bytes": 1116,
+      "pixelsWide": 200,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-false-true-1.png",
+      "sha256": "f277173b81559221d9368ca764ea3906c1e7a722bbcc5422a119ed7494b3a8b3",
+      "bytes": 5450,
+      "pixelsWide": 220,
+      "pixelsHigh": 180,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-true-false-1.png",
+      "sha256": "f277173b81559221d9368ca764ea3906c1e7a722bbcc5422a119ed7494b3a8b3",
+      "bytes": 5450,
+      "pixelsWide": 220,
+      "pixelsHigh": 180,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-false-false-true-true-1.png",
+      "sha256": "847a769964fcc0621340b138bedaaafa3a9c062b8750e33e23cc63fafcae2514",
+      "bytes": 8645,
+      "pixelsWide": 220,
+      "pixelsHigh": 224,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-false-false-true-1.png",
+      "sha256": "b5fc7f32814188260831ba0c2aca6222e509e4c61d8f155182ad134371259015",
+      "bytes": 9145,
+      "pixelsWide": 220,
+      "pixelsHigh": 336,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-false-true-6.png",
+      "sha256": "52682859ef7b6e1df6dc255c51b84060dac0abe339326c087fedb7dabbe8949e",
+      "bytes": 26332,
+      "pixelsWide": 220,
+      "pixelsHigh": 1356,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-true-true-18.png",
+      "sha256": "dcf0fa62c8e74de8d9ec1d12e6e8139ae347dcb2a42478064fad448fa26edddb",
+      "bytes": 30495,
+      "pixelsWide": 220,
+      "pixelsHigh": 1408,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/current-render-samples/roster-true-true-true-true-6.png",
+      "sha256": "02bb3e63aa3bf6b3f7cb4963b0bf6601cd471699ae8f30d20b23e860652ca5af",
+      "bytes": 29497,
+      "pixelsWide": 220,
+      "pixelsHigh": 1396,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/legacy-migration-library.png",
+      "sha256": "3de0cc964136cf617111696492a8998b3ad2ea4b4e0485b9e4d3f8a563e6c08c",
+      "bytes": 62505,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/legacy-migration-sidebar.png",
+      "sha256": "e682d9dae5a09f23e11be0696a3494c802941277f46464437d98b32b940539dc",
+      "bytes": 10509,
+      "pixelsWide": 240,
+      "pixelsHigh": 128,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/legacy/migration/legacy-migration-tasks-open.png",
+      "sha256": "5c6a9dd4cea3fbffbbf63f32f9feb86d46fc4d159b5ebaf93149122b2cbaf571",
+      "bytes": 15414,
+      "pixelsWide": 240,
+      "pixelsHigh": 205,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-readback/10-killed-process-restart.png",
+      "sha256": "8174b2f4e6d667acd7259bac93107bfda57951beb98acc9fccef970c64b9fd5e",
+      "bytes": 14624,
+      "pixelsWide": 240,
+      "pixelsHigh": 130,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-readback/restored-library.png",
+      "sha256": "6e810a78502ab74b12f315ed6dec646a4ec958a77a35f5014a89652ecca65c37",
+      "bytes": 88185,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/crash-write/before-process-kill.png",
+      "sha256": "83e1f530a6fb28d5f9322fb15a8fb8ae806dbf6ee3c0705fe49c687191b2bde2",
+      "bytes": 14591,
+      "pixelsWide": 240,
+      "pixelsHigh": 130,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/readback/09-normal-restart.png",
+      "sha256": "b1fec838f085e00007830bd87afe63750d7333d15df573b0377a033722a0f4a0",
+      "bytes": 13860,
+      "pixelsWide": 240,
+      "pixelsHigh": 130,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/readback/restored-library.png",
+      "sha256": "a4c679e765e8d4b77b2c0ef39be902322f411507b6f2cf91b36ef624bb23c3ca",
+      "bytes": 82743,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/01-idle.png",
+      "sha256": "4998e5357d55d0a8605b7135c4dbeb0f6f925f6e771d0a9f339fff15982ae516",
+      "bytes": 8480,
+      "pixelsWide": 240,
+      "pixelsHigh": 108,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/02-editing.png",
+      "sha256": "30dbb45fea52dbd7d89a2e6d432617f68546fe74b7803bb474755224412950a9",
+      "bytes": 13881,
+      "pixelsWide": 240,
+      "pixelsHigh": 130,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/02a-converted-task-disclosure-closed.png",
+      "sha256": "6b9e5312c00878fa7c999a4e4d670ec8e6fcf6ddf5b461e159790ddbace6b7f6",
+      "bytes": 9265,
+      "pixelsWide": 240,
+      "pixelsHigh": 108,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/03-note-and-tasks.png",
+      "sha256": "e43f43bd88ce29d52797afe285911412715e57d83443899c1a9b2d1021a69022",
+      "bytes": 21089,
+      "pixelsWide": 240,
+      "pixelsHigh": 253,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/03a-note-and-tasks-recollapsed.png",
+      "sha256": "95b36070ee7103cad2b469c19dc7e30f1c1f3ac206ec08840db2bc16bf683818",
+      "bytes": 12453,
+      "pixelsWide": 240,
+      "pixelsHigh": 130,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/04-many-tasks-narrow.png",
+      "sha256": "c3b227f89ccc4333567d67d827ad43924fe674c9c4cc9982feca703dfffbde44",
+      "bytes": 20876,
+      "pixelsWide": 220,
+      "pixelsHigh": 269,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/05-library.png",
+      "sha256": "ae800109b9f0ccc2bbf68b822fe762c5df0846f57e48ad871960048ea0b860ca",
+      "bytes": 74003,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/06-full-sidebar-tasks-closed.png",
+      "sha256": "f5266f1e03028a4f52e0243e8bfcb141dfc2e493dcea1a36c1491f5f062ddcf3",
+      "bytes": 40977,
+      "pixelsWide": 240,
+      "pixelsHigh": 643,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/06a-full-sidebar-tasks-open.png",
+      "sha256": "e33fd5dcc2c983b7a899f272daeded96f95c84d055aa614efdefc49b85e959ea",
+      "bytes": 43739,
+      "pixelsWide": 240,
+      "pixelsHigh": 643,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/07-dark.png",
+      "sha256": "01e5918194417bcb31b5ea39414aa4900a9ac472a6ded7e4d421b12c5a20c294",
+      "bytes": 24618,
+      "pixelsWide": 420,
+      "pixelsHigh": 269,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/08-temporary-tools-workspace.png",
+      "sha256": "30043a22900004371864049eab961fe933c34e193b70df3e9fa7d3c447a58ee2",
+      "bytes": 44625,
+      "pixelsWide": 240,
+      "pixelsHigh": 598,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/08a-temporary-tools-tasks-open.png",
+      "sha256": "2241c1ea185ef5640cdc02c6912fab0fa98448e8fc21e84c7fe029e215506d6b",
+      "bytes": 48340,
+      "pixelsWide": 240,
+      "pixelsHigh": 659,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-inline-dark-desktop.png",
+      "sha256": "24a603b3b6f9b06f97902d8a56689717e58ebd578f0d5b9ec4358ed8ceea5c6b",
+      "bytes": 188371,
+      "pixelsWide": 1024,
+      "pixelsHigh": 768,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-inline-dark.png",
+      "sha256": "d68351cf2881a6b84b43306bd201e10b0f6fb7324000a1ae2d068bfdb1fc5000",
+      "bytes": 42170,
+      "pixelsWide": 240,
+      "pixelsHigh": 643,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-inline-light-desktop.png",
+      "sha256": "c216d4cf479dbaf8120f83bb5d5b5d7d32d375740febb0c7c985bac07ef49dfe",
+      "bytes": 185344,
+      "pixelsWide": 1024,
+      "pixelsHigh": 768,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/full-sidebar-tasks-recollapsed.png",
+      "sha256": "3529394b4d1e6f09f7efeec2920b3555fb4ec4189b7f3235f9e94665ab6ba552",
+      "bytes": 39007,
+      "pixelsWide": 240,
+      "pixelsHigh": 643,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-bottom.png",
+      "sha256": "0906abe3a48fd40e80ae659efcd18e7e880b152cb8e89e9f26493b6085f97f59",
+      "bytes": 14801,
+      "pixelsWide": 240,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/horizontal-top.png",
+      "sha256": "0906abe3a48fd40e80ae659efcd18e7e880b152cb8e89e9f26493b6085f97f59",
+      "bytes": 14801,
+      "pixelsWide": 240,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/library-dark.png",
+      "sha256": "a28b15a7573fc1405103306a2d43b1c6b3ecf4ad98d59ce583467530b39fad2a",
+      "bytes": 180004,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/library-module-disabled.png",
+      "sha256": "e668fa4982e4caa414773e1ed89d62db3f62c110aae19cf3456fa6d083beed82",
+      "bytes": 87131,
+      "pixelsWide": 920,
+      "pixelsHigh": 678,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/many-tasks-wide.png",
+      "sha256": "a95507801ec77246f4fe48346c843af1691d91cfb39d69b179140eb5bde21a4b",
+      "bytes": 24300,
+      "pixelsWide": 420,
+      "pixelsHigh": 269,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/task-completed-feedback-settled.png",
+      "sha256": "aa8e0efc11004b31388f9c012389c0f27c62e9e5db71f492b2161879159384fb",
+      "bytes": 17086,
+      "pixelsWide": 240,
+      "pixelsHigh": 207,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "quick-notes-evidence/native/ui/tasks-only.png",
+      "sha256": "d17b678d2a2f9820a3a3c2ee89454db85d52e12ccfa64b5a0c11bca9fea72d5e",
+      "bytes": 14763,
+      "pixelsWide": 240,
+      "pixelsHigh": 199,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/environment-desktop.png",
+      "sha256": "ba647009c79f27b0d4429cdcc62120a55b9f728425be0a4cdde05b9bc78e686a",
+      "bytes": 130550,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/01-daily-three-spaces-light-desktop.png",
+      "sha256": "fa2bd9b765e37aab5b3484551c3f871acc9df7b37397a35c37c038073e2a7572",
+      "bytes": 1375347,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/01-daily-three-spaces-light-sidebar.png",
+      "sha256": "182c4ab845853e85591d8beb5a4ac7559ad7976eb5bd14b9fb9d6371e1e83016",
+      "bytes": 64517,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/02-daily-three-spaces-dark-desktop.png",
+      "sha256": "24f1ce1925072a94a930adc03f2b1f0cdc5eea42abe6a48d850f33f19a71016d",
+      "bytes": 1372366,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/02-daily-three-spaces-dark-sidebar.png",
+      "sha256": "446f46cc1488c066e5aea95c86abd23dfec4d97481f2cecfea6fc6e14db94f5e",
+      "bytes": 61226,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/03-lightweight-tools-desktop.png",
+      "sha256": "5b8012e187f7d7d8c313c3bcb24c90f22edadae60e8c89a92ff2939e7c30a0d3",
+      "bytes": 1547013,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/03-lightweight-tools-sidebar.png",
+      "sha256": "ec3b1cdad240d2f02526179552045d96f6086feda0c5329ffdebcbb5acae646d",
+      "bytes": 51468,
+      "pixelsWide": 240,
+      "pixelsHigh": 496,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/04-full-one-space-desktop.png",
+      "sha256": "d493ba027b94ac045f40906b98ee270bec3e03935c5b08ab70ac8836565d1e2f",
+      "bytes": 1422016,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/04-full-one-space-sidebar.png",
+      "sha256": "6ae11ad5f44b61adade2d64da1fea613445945393793e939d199e1e2e53976a9",
+      "bytes": 67450,
+      "pixelsWide": 240,
+      "pixelsHigh": 826,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/04a-full-one-space-inline-tasks-desktop.png",
+      "sha256": "d5f7906ed7c0673e5ed922eda6e9024b00165bc5a80d177e1a1e52a89ab67d8c",
+      "bytes": 1392990,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/04a-full-one-space-inline-tasks-sidebar.png",
+      "sha256": "838ea363762a2b0c2a67595d6e9c42b362b67c55e6648c3cd91214baef111ec6",
+      "bytes": 70516,
+      "pixelsWide": 240,
+      "pixelsHigh": 903,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/05-full-three-spaces-desktop.png",
+      "sha256": "9cdae34997a662d08eb39952b6383cb5738ef499d18a2b3a15a85d0580ff14eb",
+      "bytes": 1382387,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/05-full-three-spaces-sidebar.png",
+      "sha256": "ccce1d1845ae7f99e2a3fc00e703a19fb0925af45e02c9b4b02c6849f249f48e",
+      "bytes": 64242,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/06-full-five-spaces-desktop.png",
+      "sha256": "47c1bc3b1c23df2cbb612ecf5b70b7445344158edb65faf4a8028f83a33b46a9",
+      "bytes": 1373779,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/06-full-five-spaces-sidebar.png",
+      "sha256": "53a02c5100a097d3de76d01870a7babf17e07f55c50855cc468e87a038f58b87",
+      "bytes": 63868,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/07-full-eight-spaces-desktop.png",
+      "sha256": "d92620955744f33b0e06a306a5a69513310d1005848f6d9c927cec0ce04f2356",
+      "bytes": 1365269,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/07-full-eight-spaces-sidebar.png",
+      "sha256": "1a3fe32bec2fb1b287fd6e42eb3587e60452606057ce83161c1aa47891fce227",
+      "bytes": 63362,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/08-full-dark-desktop.png",
+      "sha256": "a4585a8be2efe15fc4b36f92318c3f0f737039eb9a255464562b9365b966e2e8",
+      "bytes": 1384295,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/08-full-dark-sidebar.png",
+      "sha256": "8ff1953c5393ea52fcdcdd0fd4db0e235de621f8b29aa6f6630ca1936b9df340",
+      "bytes": 63552,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/08a-full-dark-inline-tasks-desktop.png",
+      "sha256": "274c16d18ecb7224192d9d66622561bac392f550fe68cba220ca7c50f3cec14f",
+      "bytes": 1386314,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/08a-full-dark-inline-tasks-sidebar.png",
+      "sha256": "dc7952fd0b5861df447190a8c7cbc83e9fa42fb04b981c512e97928ddd86c376",
+      "bytes": 65457,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09-horizontal-tools-desktop.png",
+      "sha256": "744bb99fba781f4a6da844b7c5e084524285306fda4e99f86dab69d7fb59b93f",
+      "bytes": 1784172,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09-horizontal-tools-sidebar.png",
+      "sha256": "352e3d27db8d8ba72370d8ffd799d0ba42264e7c8e098817766339d757ead433",
+      "bytes": 69474,
+      "pixelsWide": 1001,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09a-horizontal-paused-voice-desktop.png",
+      "sha256": "75a4ff11eb99c5e7415ce5e3ff94e0825c28d1123917f3b83355f91f7465800b",
+      "bytes": 1801804,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09a-horizontal-paused-voice-sidebar.png",
+      "sha256": "93cd7a95e74cf969ad04f3738258907f8776a516fbc31f2d2d41bda1bf5353bc",
+      "bytes": 69195,
+      "pixelsWide": 952,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09b-horizontal-inline-tasks-desktop.png",
+      "sha256": "9e3437c114da0d9ceb3cb102eca50a346e1ac504a9b5981d4a014356f25c4675",
+      "bytes": 1777044,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/09b-horizontal-inline-tasks-sidebar.png",
+      "sha256": "08130d6c06b80acea865f95494648c01d2dacf7fc373b09c2f079381914116d4",
+      "bytes": 74788,
+      "pixelsWide": 1032,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/10-horizontal-full-desktop.png",
+      "sha256": "7c3132e87032dd11d86cc1091ea0a8dbfd9a35f4732982332ebeab4c65455fc7",
+      "bytes": 1478605,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/10-horizontal-full-sidebar.png",
+      "sha256": "c368b15838a4b09e61a65f96be6599de67c2ece00646fe43e8f107f7e748b57a",
+      "bytes": 88205,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/11-horizontal-full-dark-desktop.png",
+      "sha256": "0f998aeefc81f153eb2b8d087792e69421ce95d000443b86257e367774b3984c",
+      "bytes": 1476782,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/11-horizontal-full-dark-sidebar.png",
+      "sha256": "bc4ee73072a65fcacb9e56abd610fc70f9db19293e2431b0782d715d9524f586",
+      "bytes": 84299,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/11a-horizontal-full-dark-inline-tasks-desktop.png",
+      "sha256": "46f2ce16d35d046caac5b4b2aae7940149256236071eb808c5112f9457c7f64d",
+      "bytes": 1482578,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/11a-horizontal-full-dark-inline-tasks-sidebar.png",
+      "sha256": "384cff78be9dfe146f22b7728cae4d5f29b96e3c170481c54ed8dba1006aa7c3",
+      "bytes": 89048,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/12-lyrics-paused-desktop.png",
+      "sha256": "f51354d19a18f0d931f2b9895ff7215d97651130ad384083ef3d719202b561d9",
+      "bytes": 1548002,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/12-lyrics-paused-sidebar.png",
+      "sha256": "fa732715d0a64286eb367d3a6b50cb8c72ed521e784a664bc5279d054e73fd16",
+      "bytes": 52189,
+      "pixelsWide": 240,
+      "pixelsHigh": 496,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/13-lyrics-no-lyrics-desktop.png",
+      "sha256": "cf3952646477c800389700a708b8d0d6f05394ab81244f82ea1720e87a6a1812",
+      "bytes": 1594008,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/13-lyrics-no-lyrics-sidebar.png",
+      "sha256": "60501e4a448bfc4df5bde926a82c7b745aa49483241555340b866cee68638877",
+      "bytes": 46636,
+      "pixelsWide": 240,
+      "pixelsHigh": 408,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/14-lyrics-no-song-desktop.png",
+      "sha256": "f077205d5cecb442b2fdf0a362ec0d5bb86ded259a8bf6c3ede91e2696b6fd3b",
+      "bytes": 1627176,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/14-lyrics-no-song-sidebar.png",
+      "sha256": "a12f1dc016277ec51d6e9e95014dbc459f66ee65dfbc1b1fa784510f43455e07",
+      "bytes": 34053,
+      "pixelsWide": 240,
+      "pixelsHigh": 296,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/15-focused-window-light-desktop.png",
+      "sha256": "88fce28d9c48ecb0620dea8db9eb1c74c4d95249c7a455d03d83ad44fac96e36",
+      "bytes": 874458,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/15-focused-window-light-sidebar.png",
+      "sha256": "a800cf8ce947e884d8ad18049f14002f4af2a650ff7161e1486c6844be0acb91",
+      "bytes": 57022,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/16-focused-window-dark-desktop.png",
+      "sha256": "8bbbe059262c327d7cd332cc1ed0e47b391aac8eb6cda4ff252a586fe0866658",
+      "bytes": 868568,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/16-focused-window-dark-sidebar.png",
+      "sha256": "bb05db5fb1c7d74021ba5680c094d06d213e53f404090065c610455dba11cafa",
+      "bytes": 53170,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/17-paired-windows-light-desktop.png",
+      "sha256": "627e7d84033a98207a0fcf8fe78ef06763c5940fdb4e96e41ae668d730441c10",
+      "bytes": 922613,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/17-paired-windows-light-sidebar.png",
+      "sha256": "5417bdb6b34d062c65f0f0cc94b338aa49611fa2ba37eb2b9f5ff76e9c0e4135",
+      "bytes": 62987,
+      "pixelsWide": 240,
+      "pixelsHigh": 800,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/18-group-single-work-area-desktop.png",
+      "sha256": "f6b33a5adecec28f52aa06c3732a4c5f0c11adadc7597f53f1a542f202e4aba2",
+      "bytes": 874702,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/18-group-single-work-area-sidebar.png",
+      "sha256": "fdb106f2b24039c612451a66f3da4afc4e47c11b524631d17f46b39abc8672b2",
+      "bytes": 57565,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/19-group-two-halves-light-desktop.png",
+      "sha256": "fdad6c75bef15dd285dc75acf8126b285a16f2ca0c9b17bb942c9776e5744c8c",
+      "bytes": 984564,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/19-group-two-halves-light-sidebar.png",
+      "sha256": "487115b48c3df1c73fbc7c4e5d96047a119217e4fab21af31860471f253986f2",
+      "bytes": 60025,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/20-group-two-halves-dark-desktop.png",
+      "sha256": "b88fff07f1c1e671750b087e4484a9f76669841c478955d9037d73ea3a5788e7",
+      "bytes": 969413,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/20-group-two-halves-dark-sidebar.png",
+      "sha256": "2364bbbfd4c2968f01bb3277a2db3a97e8af492f7799a65daa8929344fc9abb3",
+      "bytes": 55538,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/21-group-horizontal-dark-capture-menu-sidebar.png",
+      "sha256": "ea5552749e806630aa877e1208a2e58389283b5d734ad9d891aee0a8f845074d",
+      "bytes": 94029,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/21-group-horizontal-dark-desktop.png",
+      "sha256": "73c9b0549c59f4823a0f7902e6b5245133220fce06102e82a36aeaa1c948ec72",
+      "bytes": 891953,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/21-group-horizontal-dark-sidebar.png",
+      "sha256": "4eabd4a5a407f223c50fefbf4890c86da9f38485014bafe1e95171496c0a8ee3",
+      "bytes": 93498,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/22-group-manual-proportions-desktop.png",
+      "sha256": "86c4c35faa9a055590cfd86a871376b86138f6223cc34bceeafc51e0c2b0b4c4",
+      "bytes": 983664,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/22-group-manual-proportions-sidebar.png",
+      "sha256": "b6b5e89db17af9864a3203fc37df4de6650cfcd178f03a2fb74a93ec4a90af23",
+      "bytes": 59628,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-23-group-overlapping-windows-desktop.png",
+      "sha256": "60aaa7ab6123ca17974697ced57c89facac0fbe0e054b7698ecb9aa3e971409f",
+      "bytes": 1546868,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-23-group-overlapping-windows-sidebar.png",
+      "sha256": "b08f6803f73eb199f125809d0a0e3ad0f138766848049fa3ee3b8953fab77e43",
+      "bytes": 53458,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/source-window-captures/document-1.png",
+      "sha256": "e5de95f9148a5d00a4b07467f3e97336df692d784dd7f46504ffa287c913d035",
+      "bytes": 75711,
+      "pixelsWide": 760,
+      "pixelsHigh": 740,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/source-window-captures/document-2.png",
+      "sha256": "42b999eca15858fb8990566ba1843143961aa30516b5fe9f46cdc9b4c80261f8",
+      "bytes": 66722,
+      "pixelsWide": 740,
+      "pixelsHigh": 596,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-desktop-evidence/source-window-captures/document-3.png",
+      "sha256": "dbdffcf0874d69b9d7c73852b9bd76cfe3f5be3d2ad180dae386b9df09bb86ed",
+      "bytes": 33281,
+      "pixelsWide": 640,
+      "pixelsHigh": 300,
+      "priorDesktopAttemptOnly": true
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-3-spaces.png",
+      "sha256": "ac0dcc9f9b7bb54cfd6e61d0b237eb47273ff33204111de421ba973659574c83",
+      "bytes": 11276,
+      "pixelsWide": 1003,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-5-spaces.png",
+      "sha256": "fe8f0a8e528e901fe32480b15bd614e775d7d84bf622e391f03635ea0de8d650",
+      "bytes": 12763,
+      "pixelsWide": 1284,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/horizontal-8-spaces.png",
+      "sha256": "fe8f0a8e528e901fe32480b15bd614e775d7d84bf622e391f03635ea0de8d650",
+      "bytes": 12763,
+      "pixelsWide": 1284,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-3-spaces.png",
+      "sha256": "ef383ff324e86ed147809c0d0993e21b5e35109284503b979606a04b0d2ce9a9",
+      "bytes": 8376,
+      "pixelsWide": 361,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-5-spaces.png",
+      "sha256": "87aa308b6a4a33bfb2152baa10b31cd9b3742eba744a5649e746d4977955516f",
+      "bytes": 10186,
+      "pixelsWide": 607,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/portrait-spaces-8-spaces.png",
+      "sha256": "f10b7db542917899870246bcb5c506ba1764da99ecf60291bd75f0961f3b670f",
+      "bytes": 12960,
+      "pixelsWide": 976,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-dark-glass.png",
+      "sha256": "7bf6f58ee0365379bb9cde097731ceb87414bfdceb0e2483c6188317c85a6b83",
+      "bytes": 5347,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-dark-opaque-policy.png",
+      "sha256": "37f75cad5c2b90c1b6f0cfe4f4da4ea311237d738490e29feaa95bcb73ef5cf9",
+      "bytes": 5226,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-light-glass.png",
+      "sha256": "62ac51708f2d8b58e2651f9061f9f882ffa1bfcd39773de89bcc165014aad65f",
+      "bytes": 5409,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-backing-light-opaque-policy.png",
+      "sha256": "705675f9224210ad26122730e9f1bf32bddd04696aee4df3b8c3bf55d69b131f",
+      "bytes": 5222,
+      "pixelsWide": 240,
+      "pixelsHigh": 142,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-transparency100-native.png",
+      "sha256": "b27cb47706263ad75b65ed21adf61499fdb7377085754fd79c8912cc2a0f07aa",
+      "bytes": 4576,
+      "pixelsWide": 160,
+      "pixelsHigh": 100,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/space-window-pixels-reference-native.png",
+      "sha256": "1fa8ec3d9883c559d1d291265984682db76724fd14893f58b7c1052ca2be7969",
+      "bytes": 3271,
+      "pixelsWide": 120,
+      "pixelsHigh": 60,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-3-spaces.png",
+      "sha256": "489272f0367320e3cb6b285d6f63afd816d296f19ad1a28385fb1010923fae14",
+      "bytes": 10922,
+      "pixelsWide": 240,
+      "pixelsHigh": 442,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-5-spaces.png",
+      "sha256": "82b8bc12ce65dc5f272c6c39573b15b1e6d48bdb291d38d8bccada9782d609a1",
+      "bytes": 14358,
+      "pixelsWide": 240,
+      "pixelsHigh": 614,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/vertical-8-spaces.png",
+      "sha256": "82b8bc12ce65dc5f272c6c39573b15b1e6d48bdb291d38d8bccada9782d609a1",
+      "bytes": 14358,
+      "pixelsWide": 240,
+      "pixelsHigh": 614,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-compressed-dark.png",
+      "sha256": "b2fb8ef8d373b6bbda0379d606f3eba878a7c6016fa75a2b99836cd8236c7985",
+      "bytes": 13412,
+      "pixelsWide": 264,
+      "pixelsHigh": 104,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-compressed-light.png",
+      "sha256": "2f05ef579ffa8fd59510dfaf5f7f7e2e378fa6c0cd5aa278e1ee18718320e885",
+      "bytes": 13078,
+      "pixelsWide": 264,
+      "pixelsHigh": 104,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-full-dark.png",
+      "sha256": "d16adbc2b6310539f6ae63bde333b0310f395cc0bc2157717c722838c7f2c44b",
+      "bytes": 15751,
+      "pixelsWide": 264,
+      "pixelsHigh": 168,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-full-light.png",
+      "sha256": "7b08a002a4f1c297791c961302119f70a9b67a336a3bf186af516611225f1fad",
+      "bytes": 15309,
+      "pixelsWide": 264,
+      "pixelsHigh": 168,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-dark.png",
+      "sha256": "6fbc412e809c24c8c723f82b5e071001156580b25064ae491f070eac3becfe47",
+      "bytes": 16030,
+      "pixelsWide": 216,
+      "pixelsHigh": 216,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-light.png",
+      "sha256": "f222cc0019a6a0b8eb6afb69399cb823e9ffc40145c71fc7323edbbec3d5f9da",
+      "bytes": 15539,
+      "pixelsWide": 216,
+      "pixelsHigh": 216,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-thin-dark.png",
+      "sha256": "37b3dde9fd3085f396fd0414f8149c28902945688b7f7c3a9d8f613117be4f12",
+      "bytes": 15675,
+      "pixelsWide": 216,
+      "pixelsHigh": 184,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "sidebar-visual-v2-evidence/voice-horizontal-thin-light.png",
+      "sha256": "cfe9aab553edaddbe316df4b313c7323bd5d96bcd39954575e46c2f4bb9e8c97",
+      "bytes": 15254,
+      "pixelsWide": 216,
+      "pixelsHigh": 184,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/01-modules-light.png",
+      "sha256": "7c2c72667cac40e779e61876c7e8647f3a5fa38248176e4cc2ad5dd634dd5ac4",
+      "bytes": 108882,
+      "pixelsWide": 920,
+      "pixelsHigh": 674,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/02-modules-dark.png",
+      "sha256": "6df5b2f2e6a02865b5ac52679d8c22af39ccc2c298bbd14e73a4cffe28b8b264",
+      "bytes": 90625,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/03-modules-compact.png",
+      "sha256": "74ad26b683cec96b8430c1c59d7dbf116413c371e8558816d083a9dddca28ab3",
+      "bytes": 87839,
+      "pixelsWide": 740,
+      "pixelsHigh": 552,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/04-screenshot-module.png",
+      "sha256": "6b92d676671e446580fe1d7588a81b176366ba6b4845c21935dafb20061d7040",
+      "bytes": 55032,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/05-voice-library.png",
+      "sha256": "eebcb20836ce43f7acb678f7d82254d493ffed11bea7b8961c1fcc8164754397",
+      "bytes": 46170,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/06-screenshot-library.png",
+      "sha256": "32ce6f5cdcb5c92d6cfe442e0a76e17a9b5481c96e253775bfd648f1b23fa838",
+      "bytes": 56601,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/07-screenshot-library-dark.png",
+      "sha256": "c70c3bd691d6db0ea30664d08655417b6ac64c0072ff4df6045762182a8fc000",
+      "bytes": 57405,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/08-settings-general.png",
+      "sha256": "59e23a3d694aade88973130d45ac823d77898bd2b23eb5af4b588421bc217c38",
+      "bytes": 70030,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/09-settings-appearance.png",
+      "sha256": "d5c16495368ce2092a70477679d9b4cb7696f81984def87f333e398d3057b288",
+      "bytes": 64393,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-about-and-updates.png",
+      "sha256": "61e212de27a2330a492c3c5ed41a2a873db2636a2ac073e0343d268b0937cc5e",
+      "bytes": 56408,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-display-placement-settings.png",
+      "sha256": "489e09a0cdeeb787da476d3a4ca9c7f9483036c6d14448e885d4840aa4158806",
+      "bytes": 68374,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-permissions-explanation.png",
+      "sha256": "4df1c4f1b8da72608d662af8e16351d8d36a56523ea6cde619138005cbd497ba",
+      "bytes": 63973,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-settings-compact-dark.png",
+      "sha256": "1324fea34dd6c5dafe357b54762f72efbe722b47e95dc5c064483572c3bce751",
+      "bytes": 57596,
+      "pixelsWide": 740,
+      "pixelsHigh": 552,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-spaces-module-settings.png",
+      "sha256": "1641ba92873bcdd29e243144e97b592be87d8676f91b6184c5073241efbbb89c",
+      "bytes": 64636,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/10-voice-module-settings.png",
+      "sha256": "e60cca84ff71a3755ff60786a79672f17ec2eb58af8fe87ad49abd11772eb9e1",
+      "bytes": 58915,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/11-sidebar-voice-screenshots.png",
+      "sha256": "a28830c8c994310f7f522614cb734ad462daa34d0066eba2c7f79cafa50271ca",
+      "bytes": 32315,
+      "pixelsWide": 240,
+      "pixelsHigh": 296,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/12-sidebar-screenshots-notes.png",
+      "sha256": "e7de68924918948b03f56d1a6c0d92f9b77518350386f66b5805154377ba2502",
+      "bytes": 25993,
+      "pixelsWide": 240,
+      "pixelsHigh": 260,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/13-all-tools-clock-spaces-layout.png",
+      "sha256": "8f9f6a437890efabff58e4f3456539cf1f484246fb02121a62a084ab3a1d25ef",
+      "bytes": 57002,
+      "pixelsWide": 240,
+      "pixelsHigh": 645,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/13-sidebar-screenshots-dark.png",
+      "sha256": "bc052558f342dd910de41469724b40a69f56d77f125ec05bd87dd53ff234d61c",
+      "bytes": 17552,
+      "pixelsWide": 240,
+      "pixelsHigh": 144,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/13-sidebar-screenshots.png",
+      "sha256": "4bef5846cf82f9bbdc0b37c408a75ff387b308bed45a3d306ddbf8edd65f2d3d",
+      "bytes": 20792,
+      "pixelsWide": 240,
+      "pixelsHigh": 144,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/14-voice-library-module-disabled.png",
+      "sha256": "eebcb20836ce43f7acb678f7d82254d493ffed11bea7b8961c1fcc8164754397",
+      "bytes": 46170,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/15-screenshot-library-module-disabled.png",
+      "sha256": "32ce6f5cdcb5c92d6cfe442e0a76e17a9b5481c96e253775bfd648f1b23fa838",
+      "bytes": 56601,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-adjustment.png",
+      "sha256": "c03f15db58dd35b9961fa9062734811681badb0b19fd29e6aacfc6400fa9e702",
+      "bytes": 60248,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-fullLyrics.png",
+      "sha256": "8eb9a4becb668af847f34410c0d2150bfd6f7424ab0de7214461326a4a78889b",
+      "bytes": 62464,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-noLyrics-sidebar.png",
+      "sha256": "f07df9c04cc012edca3694090c56c60d22a756d361fd20540226f998c73b9d36",
+      "bytes": 17399,
+      "pixelsWide": 240,
+      "pixelsHigh": 188,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-paused-native-hover.png",
+      "sha256": "4282e6a410847e3bc32f1064dcdfe6d2fb7d30d083308b3de82928100de17c70",
+      "bytes": 19188,
+      "pixelsWide": 240,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-paused-sidebar.png",
+      "sha256": "8e2f605bcb10cf2626d098eef22c228d84f27a2d40611257d32e0917bf1becc8",
+      "bytes": 33578,
+      "pixelsWide": 240,
+      "pixelsHigh": 344,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-playing-sidebar.png",
+      "sha256": "b0fd0e7862aee394df3ea56e8c4502c5df44fb75a0cb6c4d6bc9f948c6ac09d3",
+      "bytes": 34076,
+      "pixelsWide": 240,
+      "pixelsHigh": 344,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-settings.png",
+      "sha256": "6c16f8fd1e928da44aa18237ae8c0a929acdf36854ffe477140d3e123a5e555a",
+      "bytes": 66330,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/lyrics-source.png",
+      "sha256": "b3699290d01c05418a2d5e6dffba9274b2450d7b9f96250d086dd539db261438",
+      "bytes": 57838,
+      "pixelsWide": 920,
+      "pixelsHigh": 677,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/sidebar-native-bottom-dark.png",
+      "sha256": "3f8e2be24ec3cee8e4dc6e55981b36e73f7e2d8aa905fcd8846063be7421e098",
+      "bytes": 57116,
+      "pixelsWide": 920,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/sidebar-native-bottom.png",
+      "sha256": "90efa4878e9e468af6e512844938e103cfe33513ae8f3ab3b508193f8d97acf1",
+      "bytes": 61660,
+      "pixelsWide": 920,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/sidebar-native-left.png",
+      "sha256": "7b6901d0942094dfa3766e4796d5ecee7e62a282c134a5e6151673d7d484c029",
+      "bytes": 56973,
+      "pixelsWide": 240,
+      "pixelsHigh": 645,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/sidebar-native-right.png",
+      "sha256": "7b6901d0942094dfa3766e4796d5ecee7e62a282c134a5e6151673d7d484c029",
+      "bytes": 56973,
+      "pixelsWide": 240,
+      "pixelsHigh": 645,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "native",
+      "artifactPath": "unified-workbench-evidence/native/sidebar-native-top.png",
+      "sha256": "80b4d9c1ae03688fab742a4a23b0daad322cd2cf837830b2bff444d23c2ccc0e",
+      "bytes": 61694,
+      "pixelsWide": 920,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "environment-desktop.png",
+      "sha256": "13e62ae848ddc75120144cb9baf94223cedb597c8a0afcf0ecf8934b9cb77fe5",
+      "bytes": 130890,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/01-daily-three-spaces-light-desktop.png",
+      "sha256": "707eba305aba1544a8d0749453061711f45527f47e372f4c7818c6aa68035c18",
+      "bytes": 1375547,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/01-daily-three-spaces-light-sidebar.png",
+      "sha256": "e34245ce7dd49bdea0783b410e35b4b76f00c47d45ed46381cb37172a862f4a9",
+      "bytes": 64514,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/02-daily-three-spaces-dark-desktop.png",
+      "sha256": "e88a2573f8dcfccc2a48c2ff6a286f2418dc9fdb5d89bb3f55e5926dccf1523e",
+      "bytes": 1372520,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/02-daily-three-spaces-dark-sidebar.png",
+      "sha256": "446f46cc1488c066e5aea95c86abd23dfec4d97481f2cecfea6fc6e14db94f5e",
+      "bytes": 61226,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/03-lightweight-tools-desktop.png",
+      "sha256": "7500bb926f91e7df6bbfd3a571364171fcf95030cc121911b3523961c8ff8f12",
+      "bytes": 1547134,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/03-lightweight-tools-sidebar.png",
+      "sha256": "ec3b1cdad240d2f02526179552045d96f6086feda0c5329ffdebcbb5acae646d",
+      "bytes": 51468,
+      "pixelsWide": 240,
+      "pixelsHigh": 496,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/04-full-one-space-desktop.png",
+      "sha256": "d1ddbecf56b48cbe2710598595c4974be01fa239dc356c5321935d6a2fa8f2c8",
+      "bytes": 1422190,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/04-full-one-space-sidebar.png",
+      "sha256": "3bcd6c0094505e229dd7aa7fd64755bff8443736beedf8fdf5f060379980709c",
+      "bytes": 67538,
+      "pixelsWide": 240,
+      "pixelsHigh": 826,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/04a-full-one-space-inline-tasks-desktop.png",
+      "sha256": "2df5e111a83e8d5436ee06d6085006679ba386946b416f271ef1b9d8e5c34e85",
+      "bytes": 1393172,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/04a-full-one-space-inline-tasks-sidebar.png",
+      "sha256": "bac5a9295d1818e3b27f56ef598df01de473d4583a1da7aa7b72b70669900ba1",
+      "bytes": 70595,
+      "pixelsWide": 240,
+      "pixelsHigh": 903,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/05-full-three-spaces-desktop.png",
+      "sha256": "1690ba7ca2579207d41d32fcb79106c82f315162556a410a020bb8f5eceaffa6",
+      "bytes": 1382453,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/05-full-three-spaces-sidebar.png",
+      "sha256": "1ed7ae873f879df120674cb14f0e7348db1c5ba07d1137b57592917e0dbc9f18",
+      "bytes": 64311,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/06-full-five-spaces-desktop.png",
+      "sha256": "5a862843ce2a3f21bc7810db76b4d3a21582dda6468438d343e417ff834820ee",
+      "bytes": 1374102,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/06-full-five-spaces-sidebar.png",
+      "sha256": "6b15ac6c0f1875a0d36f02a2cdf889bd29a7555c1a478cd5f4a54628e049f29c",
+      "bytes": 63939,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/07-full-eight-spaces-desktop.png",
+      "sha256": "b63a796a2ebdd86b220ba1a0225b25700cf1f642f4f03d0144943fd3d094447d",
+      "bytes": 1365466,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/07-full-eight-spaces-sidebar.png",
+      "sha256": "53a3b40db6c8dc460b22d89e62d5a0234ada641c1795067c259c39ec2ec590b3",
+      "bytes": 63430,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/08-full-dark-desktop.png",
+      "sha256": "8ff5d6a9ef9280bdb9266bd46ceb6615d8028edd2c2e1dcd444b313c7ddc8455",
+      "bytes": 1384653,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/08-full-dark-sidebar.png",
+      "sha256": "872e47e625df8da6644a6fa81c711cfb048c2878c67d8392ec79e4aa1aef8ba2",
+      "bytes": 63632,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/08a-full-dark-inline-tasks-desktop.png",
+      "sha256": "ec35a74858787638b928424920518a2c7dffce23c65378927517f8651d2bd764",
+      "bytes": 1386576,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/08a-full-dark-inline-tasks-sidebar.png",
+      "sha256": "fa044fd7c2ce3e9856eff96a72801dfa2bd205c628a31622d0be8006d5763f3e",
+      "bytes": 65548,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09-horizontal-tools-desktop.png",
+      "sha256": "e768c70569bc453b088cfe8fa5d470842210cf9e796a9224d629fd2042f313dd",
+      "bytes": 1784123,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09-horizontal-tools-sidebar.png",
+      "sha256": "c560808d3cd603f35b5066b456b8203a77e23612cf841b26dfc37c234e123a52",
+      "bytes": 69423,
+      "pixelsWide": 1001,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09a-horizontal-paused-voice-desktop.png",
+      "sha256": "9011397b782db9a2ac534244a7a633a1027245e8086a059181858109c3cc1549",
+      "bytes": 1801682,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09a-horizontal-paused-voice-sidebar.png",
+      "sha256": "0caea0bb3a84524b0f81f94a1e4ca90687315439ad619da20dc42ee5cabbd20a",
+      "bytes": 69157,
+      "pixelsWide": 952,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09b-horizontal-inline-tasks-desktop.png",
+      "sha256": "252a07262817d925e1765e64c2186d4df1864ed995bf54e34dcf72d99a5ca59a",
+      "bytes": 1777002,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/09b-horizontal-inline-tasks-sidebar.png",
+      "sha256": "045a377049ea9cf0e24f1e7d8f2b20a071f98921c94a11d375629e2d6a24f8ac",
+      "bytes": 74775,
+      "pixelsWide": 1032,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/10-horizontal-full-desktop.png",
+      "sha256": "cda2418151dc23f84c5933c50e813e0e24188f1f468f7e1039d35c9868324e5b",
+      "bytes": 1478369,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/10-horizontal-full-sidebar.png",
+      "sha256": "19ef0f1278f4a22e9a0e436c7f4a4fe30cffa6b21ea6efbccd7070b69660a91d",
+      "bytes": 88295,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/11-horizontal-full-dark-desktop.png",
+      "sha256": "9e0dfe755a00b009a0d396f212337ab4f9663d8527242fbceb3ade9d40ce3a3d",
+      "bytes": 1476587,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/11-horizontal-full-dark-sidebar.png",
+      "sha256": "b8a26b7d4988a6ccfd8db79623367391f648c287bfaee59dae2ba590c9997965",
+      "bytes": 84279,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/11a-horizontal-full-dark-inline-tasks-desktop.png",
+      "sha256": "1e9ff383a5c1c7923f8e7712ac851e6b64e1d11f08842eb749cb4709b4357862",
+      "bytes": 1482309,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/11a-horizontal-full-dark-inline-tasks-sidebar.png",
+      "sha256": "7238550a6aca9c74371d25bf9de34cef191e184c0f9d49afe928ec3c9e4c4324",
+      "bytes": 89032,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/12-lyrics-paused-desktop.png",
+      "sha256": "03af054a02e41bf011291bb1465f46529c673ee448d91850898e2fba22f692f0",
+      "bytes": 1547928,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/12-lyrics-paused-sidebar.png",
+      "sha256": "fa732715d0a64286eb367d3a6b50cb8c72ed521e784a664bc5279d054e73fd16",
+      "bytes": 52189,
+      "pixelsWide": 240,
+      "pixelsHigh": 496,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/13-lyrics-no-lyrics-desktop.png",
+      "sha256": "d65f368cd31b1d753cc32a51428a8d49a017f6be35918f13bbd23c6feb1a176a",
+      "bytes": 1593953,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/13-lyrics-no-lyrics-sidebar.png",
+      "sha256": "60501e4a448bfc4df5bde926a82c7b745aa49483241555340b866cee68638877",
+      "bytes": 46636,
+      "pixelsWide": 240,
+      "pixelsHigh": 408,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/14-lyrics-no-song-desktop.png",
+      "sha256": "0a5f50a6647445e566e21caffc0c0d5a287ff6c069df5b8138da76cac4261e11",
+      "bytes": 1627051,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/14-lyrics-no-song-sidebar.png",
+      "sha256": "a12f1dc016277ec51d6e9e95014dbc459f66ee65dfbc1b1fa784510f43455e07",
+      "bytes": 34053,
+      "pixelsWide": 240,
+      "pixelsHigh": 296,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/15-focused-window-light-desktop.png",
+      "sha256": "d0868f8394903e225965ae9b1a2862f4d630ea7b8eab734b12ae95a6d91c4f41",
+      "bytes": 874409,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/15-focused-window-light-sidebar.png",
+      "sha256": "a800cf8ce947e884d8ad18049f14002f4af2a650ff7161e1486c6844be0acb91",
+      "bytes": 57022,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/16-focused-window-dark-desktop.png",
+      "sha256": "5298f754a0f20c088693c289362f6abed6f98858042ee7eb01691cf93bd1388b",
+      "bytes": 868517,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/16-focused-window-dark-sidebar.png",
+      "sha256": "bb05db5fb1c7d74021ba5680c094d06d213e53f404090065c610455dba11cafa",
+      "bytes": 53170,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/17-paired-windows-light-desktop.png",
+      "sha256": "31ea1bf6fcc3a366017acbbf6ddbbdd2280cf4c062f58f0bab4c622dd25eace9",
+      "bytes": 922609,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/17-paired-windows-light-sidebar.png",
+      "sha256": "5417bdb6b34d062c65f0f0cc94b338aa49611fa2ba37eb2b9f5ff76e9c0e4135",
+      "bytes": 62987,
+      "pixelsWide": 240,
+      "pixelsHigh": 800,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/18-group-single-work-area-desktop.png",
+      "sha256": "f28bbfe3f6fd3e1853774a29d43ad3908673d1737c5e06fbc98b49e78ecb5199",
+      "bytes": 874669,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/18-group-single-work-area-sidebar.png",
+      "sha256": "fdb106f2b24039c612451a66f3da4afc4e47c11b524631d17f46b39abc8672b2",
+      "bytes": 57565,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/19-group-two-halves-light-desktop.png",
+      "sha256": "7ad5cae2c93dc127943c6f7718a31b6327169c9d6c06150c695123cad4a2b9b2",
+      "bytes": 984588,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/19-group-two-halves-light-sidebar.png",
+      "sha256": "487115b48c3df1c73fbc7c4e5d96047a119217e4fab21af31860471f253986f2",
+      "bytes": 60025,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/20-group-two-halves-dark-desktop.png",
+      "sha256": "e532b73ff346249b348424025a4d78a1f7ed4dd671c2a0b6a145a4211dc39aa2",
+      "bytes": 969433,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/20-group-two-halves-dark-sidebar.png",
+      "sha256": "2364bbbfd4c2968f01bb3277a2db3a97e8af492f7799a65daa8929344fc9abb3",
+      "bytes": 55538,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-capture-menu-sidebar.png",
+      "sha256": "96ffd3a3ea578e083d5ee203311bb191d5570eeb5800a30c30482e5b55b8d4a2",
+      "bytes": 94029,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-desktop.png",
+      "sha256": "4011682271c006832b00604e9a45c50e289711eed7e0e48c9819f9a251fe60e1",
+      "bytes": 891792,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/21-group-horizontal-dark-sidebar.png",
+      "sha256": "1eea314f79be2b44d26500ee99e16791de3ee9762ae76f43e660987f4f417891",
+      "bytes": 93466,
+      "pixelsWide": 1888,
+      "pixelsHigh": 192,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/22-group-manual-proportions-desktop.png",
+      "sha256": "ceffb4d3a76dd75ab886dcc5648937f4b2d18c60f6dc9c5d3a5618fa51860256",
+      "bytes": 983663,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/22-group-manual-proportions-sidebar.png",
+      "sha256": "b6b5e89db17af9864a3203fc37df4de6650cfcd178f03a2fb74a93ec4a90af23",
+      "bytes": 59628,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/23-group-overlapping-windows-desktop.png",
+      "sha256": "92cdff494fbdbcd25ab0fddfbc0b03028bea0ccccb35ff18aa62f26830aeb9ce",
+      "bytes": 1546863,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/23-group-overlapping-windows-sidebar.png",
+      "sha256": "b08f6803f73eb199f125809d0a0e3ad0f138766848049fa3ee3b8953fab77e43",
+      "bytes": 53458,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/24-group-three-windows-desktop.png",
+      "sha256": "d27136ba91b2e47483eba6ad8e4fd037ea5c917398deec213189143892cfaad6",
+      "bytes": 1059326,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/24-group-three-windows-sidebar.png",
+      "sha256": "5b4a977643f06a8560c3e82d5002fc79c067a0657414a9a9ecc4cc7b7fa47137",
+      "bytes": 60970,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/25-group-four-windows-desktop.png",
+      "sha256": "4bcf914bfaac911e69b0bd909944e481911f2ad79bc84eb76cf398deeb56c465",
+      "bytes": 1107054,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/25-group-four-windows-sidebar.png",
+      "sha256": "e303f2a815593003190cadad91a629727376701ade8736ec4acd615ac88f7b8f",
+      "bytes": 61659,
+      "pixelsWide": 240,
+      "pixelsHigh": 650,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/26-dynamic-tools-before-desktop.png",
+      "sha256": "5c387f7d34ada37ca8b243f0c3b05d582fcb28fcb35270795093b485bb381a31",
+      "bytes": 871168,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/26-dynamic-tools-before-sidebar.png",
+      "sha256": "f647e8cf4b7177a6b5feca65ef1f78f02c7b40a82ffc0420f3a7cb1a4d2032ad",
+      "bytes": 62089,
+      "pixelsWide": 240,
+      "pixelsHigh": 672,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/27-dynamic-three-groups-desktop.png",
+      "sha256": "d7e3f72216f21ccfd0d6bc9501b3a81c428e0a8449cd19520efb27176b31a13d",
+      "bytes": 784149,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/27-dynamic-three-groups-sidebar.png",
+      "sha256": "30910d109f1ae7bc2035a30bdc0b89aa52b848426d5a8edeccb77f3959eb157f",
+      "bytes": 71757,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-capture-menu-sidebar.png",
+      "sha256": "6299c60177e3fd3f22174220fcaf90076805c4aa8224d8868178dbbae910cc71",
+      "bytes": 67232,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-desktop.png",
+      "sha256": "ed944ab2e95aa584c79dbcc545eafac252d14a5a89f9586984fa64b215df5370",
+      "bytes": 781405,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-lyrics-viewport-sidebar.png",
+      "sha256": "c87f02aa14681e4d49eb4b39405a9f0dbf407f1651d93d84a4852bd77b9ce314",
+      "bytes": 65676,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-scrolled-sidebar.png",
+      "sha256": "e7c07a5d4ad2808fca4e7da6591f45642af558f6092cbae03b6c63abd8ec3ad0",
+      "bytes": 67175,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28-dynamic-eight-groups-sidebar.png",
+      "sha256": "af538cac93244a12832f2a905ea46ee027105f9b468502e23951a7825197847f",
+      "bytes": 66644,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28a-dynamic-three-after-scroll-desktop.png",
+      "sha256": "f64d17858adfe718d5b77dd76f46eabb46a7430b84c0f98f1edf2910801013e6",
+      "bytes": 784706,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/28a-dynamic-three-after-scroll-sidebar.png",
+      "sha256": "32becea4beba75cbf278d695666ce13dcbcbe680d8c726745442b350d9eccf05",
+      "bytes": 71839,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/29-dynamic-tools-restored-desktop.png",
+      "sha256": "7b21442018c7015ff1de353527296f83edcdcd84705aae001cad997e4b3b3d89",
+      "bytes": 871327,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/29-dynamic-tools-restored-sidebar.png",
+      "sha256": "027d601358ea3a14ca8b367384088ddc3e2e0e882640cd2c132f30e1bdbe3454",
+      "bytes": 62220,
+      "pixelsWide": 240,
+      "pixelsHigh": 672,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/30-dynamic-three-returned-desktop.png",
+      "sha256": "f64d17858adfe718d5b77dd76f46eabb46a7430b84c0f98f1edf2910801013e6",
+      "bytes": 784706,
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "native/30-dynamic-three-returned-sidebar.png",
+      "sha256": "32becea4beba75cbf278d695666ce13dcbcbe680d8c726745442b350d9eccf05",
+      "bytes": 71839,
+      "pixelsWide": 240,
+      "pixelsHigh": 940,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "source-window-captures/document-1.png",
+      "sha256": "e5de95f9148a5d00a4b07467f3e97336df692d784dd7f46504ffa287c913d035",
+      "bytes": 75711,
+      "pixelsWide": 760,
+      "pixelsHigh": 740,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "source-window-captures/document-2.png",
+      "sha256": "42b999eca15858fb8990566ba1843143961aa30516b5fe9f46cdc9b4c80261f8",
+      "bytes": 66722,
+      "pixelsWide": 740,
+      "pixelsHigh": 596,
+      "priorDesktopAttemptOnly": false
+    },
+    {
+      "artifact": "desktopReplay",
+      "artifactPath": "source-window-captures/document-3.png",
+      "sha256": "dbdffcf0874d69b9d7c73852b9bd76cfe3f5be3d2ad180dae386b9df09bb86ed",
+      "bytes": 33281,
+      "pixelsWide": 640,
+      "pixelsHigh": 300,
+      "priorDesktopAttemptOnly": false
+    }
+  ]
+}

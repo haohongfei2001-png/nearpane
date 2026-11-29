@@ -144,6 +144,12 @@ final class HostLyrics: HostModule {
         module.model.setControlsVisible(false)
         return true
     }
+
+    func showVerificationControls() -> Bool {
+        guard verificationOnly, !module.model.ownsSession else { return false }
+        module.model.setControlsVisible(true)
+        return true
+    }
     #endif
 
     private func updateVisibility() {
@@ -158,8 +164,9 @@ struct HostLyricsCard: View {
     var body: some View {
         GeometryReader { geometry in
             // Preserve the mature lyric/control geometry at small horizontal
-            // thicknesses. All interaction remains on this board; scroll the
-            // excess within it instead of replacing it with a preview button.
+            // thicknesses or under vertical Space pressure. All interaction
+            // remains on this board; scroll the excess within it instead of
+            // replacing it with a preview button.
             ScrollView(.vertical) {
                 lyrics.module.view
                     .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))

@@ -185,6 +185,7 @@ struct DesktopSplitViewCard: View {
     @ViewBuilder private func pane(_ window: WindowObservation, frame: SurfaceRect, scale: CGFloat) -> some View {
         if let target = DesktopWindowTarget.preview(window, in: snapshot, now: now, uptime: uptime) {
             WindowPanePicture(gallery: gallery, target: target, permitted: permitted, icon: badges[target.key]?.icon)
+                .modifier(SpaceWindowSurface())
                 .frame(width: frame.width * scale, height: frame.height * scale)
                 .modifier(GalleryCardExposure(gallery: gallery, target: target))
                 .accessibilityElement(children: .ignore)

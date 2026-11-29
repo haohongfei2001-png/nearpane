@@ -104,7 +104,7 @@ struct WorkbenchLayoutTests {
                     for (a, b) in zip(regions, regions.dropFirst()) { #expect(a.y + a.height < b.y) }
                     #expect(layout.windowArea.height >= 95.99)
                     #expect(layout.additionalTools[BuiltinCatalog.clock]?.height == 32)
-                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+                    #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == (viewport == 220 ? 160 : 192))
                     #expect(layout.collapsedTools.isEmpty)
                     #expect(layout.moduleRail == nil)
                     if viewport == 220 { #expect(layout.contentHeight > viewport) }

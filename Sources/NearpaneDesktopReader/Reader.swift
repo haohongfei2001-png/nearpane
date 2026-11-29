@@ -38,6 +38,7 @@ struct Reader {
         var orderedAcrossSpaces = Set<UInt32>()
         var observedAcrossSpaces: Set<UInt32>?
         var observedOnscreen: Set<UInt32>?
+        var observedOnscreenOrder: [UInt32]?
         var unhiddenOwners = Set<Int32>()
     }
 
@@ -62,12 +63,16 @@ struct Reader {
         }
         if overview {
             auditRows("publicCG", in: list)
-            // IsOnscreen is an optional CG dictionary key. A separate complete
-            // onscreen enumeration supplies negative visibility evidence without
-            // treating a missing key as false.
+            // IsOnscreen is an optional CG dictionary key. The separate complete
+            // onscreen enumeration supplies negative visibility evidence and its
+            // documented front-to-back order. The all-window inventory above
+            // includes hidden members but does not establish their stacking.
             if let onscreen = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
                 let numbers = onscreen.compactMap { $0[kCGWindowNumber as String] as? NSNumber }
-                if numbers.count == onscreen.count { result.observedOnscreen = Self.windowNumberSet(numbers) }
+                if numbers.count == onscreen.count, let order = Self.windowNumberOrder(numbers) {
+                    result.observedOnscreenOrder = order
+                    result.observedOnscreen = Set(order)
+                }
             }
             // The WindowServer enumeration and AppKit's ordered window numbers are
             // independent during a stage transition. Resolve a missing number against
@@ -186,11 +191,15 @@ struct Reader {
     }
 
     nonisolated static func windowNumberSet(_ raw: [NSNumber]?) -> Set<UInt32>? {
+        windowNumberOrder(raw).map { Set($0) }
+    }
+
+    nonisolated static func windowNumberOrder(_ raw: [NSNumber]?) -> [UInt32]? {
         guard let raw, raw.count <= 16_384 else { return nil }
         let numbers = raw.compactMap { SpaceInventory.integer($0).flatMap { UInt32($0.stringValue) } }
         let active = Set(numbers)
         guard numbers.count == raw.count, active.count == raw.count, !active.contains(0) else { return nil }
-        return active
+        return numbers
     }
 
     func sample() throws -> DesktopSnapshot {
