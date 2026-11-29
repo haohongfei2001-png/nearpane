@@ -215,7 +215,6 @@ public final class OfficialModuleStore {
             try signature(unpacked, item)
         }.value
         try Task.checkCancellation()
-        let unpacked = staging.appendingPathComponent(item.bundleName)
         let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
         // The receipt is a sibling of the signed bundle. No sealed contents change.
         try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
@@ -240,6 +239,9 @@ public final class OfficialModuleStore {
     }
 
     nonisolated private static func checkManifest(_ bundle: URL, _ item: OfficialModuleArtifact) throws {
+        guard bundle.standardizedFileURL.path == bundle.resolvingSymlinksInPath().standardizedFileURL.path else {
+            throw OfficialModuleError.unsafePath
+        }
         guard let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any],
               info["CFBundleIdentifier"] as? String == item.bundleIdentifier,
               info["CFBundleShortVersionString"] as? String == item.version else { throw OfficialModuleError.archive }

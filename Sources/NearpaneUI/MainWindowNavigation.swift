@@ -85,7 +85,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             if page.section == .settings { lastSettings = page }
         }
     }
-    private var lastLibrary = SettingsPage.voiceArchive
+    private var lastLibrary = PublicReleasePreset.isActive ? SettingsPage.screenshotArchive : .voiceArchive
     private var lastSettings = SettingsPage.general
     private var genericModuleID: String?
     private(set) var lyricsPage = "settings"

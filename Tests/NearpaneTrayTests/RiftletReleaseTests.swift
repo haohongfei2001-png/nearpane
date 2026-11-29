@@ -45,6 +45,7 @@ import RiftletCore
             let row = try #require(tray.rows.first(where: { $0.id == image.id }))
             let press = try #require(tray.beginPress(row))
             await tray.finishPress(press)
+            #expect(tray.issue?.contains("前台打开") == true)
             #expect(!tray.visibleIDs.contains(image.id))
             #expect(try await store.asset(id: image.id)?.visibilityReason == .traySelection)
             #expect(try await store.asset(id: image.id)?.activeOperationID == nil)

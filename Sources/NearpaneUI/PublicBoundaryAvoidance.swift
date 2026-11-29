@@ -1,0 +1,406 @@
+import AppKit
+import ApplicationServices
+import Darwin
+import Foundation
+import NearpaneCore
+import Observation
+
+/// The public Host's boundary service. No Spaces engine or tiling coordinator is
+/// constructed. Permission requests are explicit actions in the sole main window.
+@Observable @MainActor
+public final class PublicBoundaryAvoidance {
+    public private(set) var enabled = true
+    public private(set) var needsPermission = false
+    public private(set) var status = "为侧栏留出桌面边缘；可在这里关闭。"
+    public private(set) var managedCount = 0
+    public private(set) var pendingRecoveryCount = 0
+    @ObservationIgnored private weak var host: HostSession?
+    @ObservationIgnored private var timer: Task<Void, Never>?
+    @ObservationIgnored private let directory: URL
+    @ObservationIgnored private let worker: PublicBoundaryWorker
+    @ObservationIgnored private var preferenceIssue: String?
+    @ObservationIgnored private var finishing = false
+
+    private struct Preferences: Codable { var format = 1; var enabled: Bool }
+
+    public init(support: URL) {
+        directory = support.appendingPathComponent("PublicBoundary", isDirectory: true)
+        worker = PublicBoundaryWorker(directory: directory)
+        let file = directory.appendingPathComponent("preferences.json")
+        if FileManager.default.fileExists(atPath: file.path) {
+            do {
+                let data = try Data(contentsOf: file)
+                guard data.count <= 4096 else { throw CocoaError(.fileReadCorruptFile) }
+                let saved = try JSONDecoder().decode(Preferences.self, from: data)
+                guard saved.format == 1 else { throw CocoaError(.fileReadCorruptFile) }
+                enabled = saved.enabled
+            } catch { preferenceIssue = "无法读取窗口避让设置，原文件已保留。"; status = preferenceIssue! }
+        }
+    }
+
+    public func start(host: HostSession) {
+        guard timer == nil else { return }
+        finishing = false
+        self.host = host
+        timer = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, !self.finishing else { return }
+                await self.refresh()
+                do { try await Task.sleep(for: .milliseconds(650)) } catch { return }
+            }
+        }
+    }
+
+    public func setEnabled(_ value: Bool) {
+        guard !finishing else { return }
+        do {
+            guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+                throw CocoaError(.fileWriteNoPermission)
+            }
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try JSONEncoder().encode(Preferences(enabled: value)).write(to: directory.appendingPathComponent("preferences.json"), options: .atomic)
+            enabled = value; preferenceIssue = nil
+            Task { await refresh() }
+        } catch { status = "无法保存避让设置，当前设置未更改。" }
+    }
+
+    public func requestPermission() {
+        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        needsPermission = !AXIsProcessTrusted()
+        Task { await refresh() }
+    }
+
+    public func openPermissionSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func processes() -> [PublicBoundaryProcess] {
+        NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.processIdentifier != getpid(), app.activationPolicy == .regular,
+                  !app.isTerminated, let bundle = app.bundleIdentifier else { return nil }
+            return .init(pid: app.processIdentifier, bundle: bundle)
+        }
+    }
+
+    private func refresh() async {
+        guard !finishing, let host else { return }
+        if let preferenceIssue { status = preferenceIssue; return }
+        do {
+            let screens = SystemScreens.geometry()
+            let reservation = try PublicBoundaryPolicy.reservation(configuration: host.configuration, screens: screens)
+            let trusted = AXIsProcessTrusted()
+            needsPermission = enabled && !trusted
+            let report = await worker.tick(processes: processes(), reservation: reservation, visibleAreas: visibleAreas(screens), enabled: enabled, trusted: trusted)
+            guard !finishing else { return }
+            apply(report)
+        } catch { status = error.localizedDescription }
+    }
+
+    private func visibleAreas(_ screens: [ScreenGeometry]) -> [SurfaceRect] {
+        guard let first = screens.first else { return [] }
+        return screens.map { screen in
+            let rect = screen.visibleFrame
+            return .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
+        }
+    }
+
+    private func apply(_ report: PublicBoundaryReport) {
+        managedCount = report.managed; pendingRecoveryCount = report.pending; status = report.message
+    }
+
+    /// False means the durable recovery journal still contains windows that
+    /// could not be restored. The Host must retain its termination recovery UI.
+    public func finish() async -> Bool {
+        guard !finishing else { return pendingRecoveryCount == 0 }
+        finishing = true
+        timer?.cancel(); timer = nil
+        let report = await worker.finish(processes: processes(), visibleAreas: visibleAreas(SystemScreens.geometry()), trusted: AXIsProcessTrusted())
+        apply(report)
+        if report.pending > 0 {
+            // Allow a subsequent quit attempt after the user re-authorizes or
+            // returns from fullscreen; do not claim recovery completed.
+            finishing = false
+            if let host { start(host: host) }
+            return false
+        }
+        return true
+    }
+}
+
+private struct PublicBoundaryProcess: Sendable { let pid: Int32; let bundle: String }
+private struct PublicBoundaryReport: Sendable { let managed: Int; let pending: Int; let message: String }
+
+/// AX and disk I/O stay off the main actor. Every write has a durable before/after
+/// record, a process-birth check, a retained AX element and real geometry readback.
+private actor PublicBoundaryWorker {
+    private struct Journal: Codable { var format = 1; var windows: [PublicBoundaryRecord] }
+    private struct Window {
+        let pid: Int32, launch: UInt64, number: UInt32, bundle: String
+        let element: AXUIElement
+        let frame: SurfaceRect
+        let onScreen: Bool
+        var id: String { "\(pid):\(launch):\(number)" }
+    }
+    private struct Surface {
+        let pid: Int32, number: UInt32
+        let frame: SurfaceRect
+        let onScreen: Bool
+    }
+    private let directory: URL
+    private var journal: URL { directory.appendingPathComponent("recovery.json") }
+    private var entries: [String: PublicBoundaryRecord] = [:]
+    private var retained: [String: AXUIElement] = [:]
+    private var previous: [String: SurfaceRect] = [:]
+    private var lastReservation: PublicBoundaryReservation?
+    private var lease: Int32 = -1
+    private var loaded = false
+    private var recoverFirst = true
+    private var issue: String?
+    private var unmatchedVisibleFrames: [SurfaceRect] = []
+
+    init(directory: URL) { self.directory = directory }
+    deinit { if lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease) } }
+
+    private func load() throws {
+        guard !loaded else { return }
+        guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else { throw CocoaError(.fileReadNoPermission) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW, mode_t(0o600))
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { _ = Darwin.close(fd); throw CocoaError(.fileLocking) }
+        lease = fd
+        defer { if !loaded && lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1 } }
+        if FileManager.default.fileExists(atPath: journal.path) {
+            guard !journal.resolvingSymlinksInPath().path.isEmpty, journal == journal.resolvingSymlinksInPath() else { throw CocoaError(.fileReadNoPermission) }
+            let data = try Data(contentsOf: journal)
+            guard data.count <= 512 * 1024 else { throw CocoaError(.fileReadCorruptFile) }
+            let saved = try JSONDecoder().decode(Journal.self, from: data)
+            guard saved.format == 1, saved.windows.count <= 512, saved.windows.allSatisfy(\.valid),
+                  Set(saved.windows.map(\.id)).count == saved.windows.count else { throw CocoaError(.fileReadCorruptFile) }
+            entries = Dictionary(uniqueKeysWithValues: saved.windows.map { ($0.id, $0) })
+        }
+        loaded = true
+    }
+
+    private func save() throws {
+        guard lease >= 0 else { throw CocoaError(.fileLocking) }
+        try JSONEncoder().encode(Journal(windows: entries.values.sorted { $0.id < $1.id })).write(to: journal, options: .atomic)
+        // Flush the committed journal before changing a user's window.
+        let fd = Darwin.open(journal.path, O_RDONLY | O_NOFOLLOW)
+        guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
+        defer { _ = Darwin.close(fd) }
+        guard fsync(fd) == 0 else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    func tick(processes: [PublicBoundaryProcess], reservation: PublicBoundaryReservation?, visibleAreas: [SurfaceRect], enabled: Bool, trusted: Bool) -> PublicBoundaryReport {
+        do { try load() } catch { return report("无法打开避让恢复记录，已停止调整窗口。" + error.localizedDescription) }
+        guard trusted else {
+            return report(enabled ? "窗口避让需要辅助功能授权。音乐与截图仍可使用；可暂不开启避让。" :
+                entries.isEmpty ? "窗口避让已关闭。" : "请恢复辅助功能授权，以还原尚未恢复的窗口。")
+        }
+        if !enabled && entries.isEmpty { return report("窗口避让已关闭。") }
+        let windows = snapshot(processes)
+        do {
+            if recoverFirst || !enabled || reservation != lastReservation {
+                try restore(windows: windows, processes: processes, visibleAreas: visibleAreas)
+                recoverFirst = false
+                lastReservation = reservation
+                previous.removeAll()
+            }
+            guard enabled, let reservation else { return report(entries.isEmpty ? "窗口避让已关闭，已还原 Nearpane 调整的窗口。" : "部分窗口暂不可恢复，恢复记录已保留。") }
+            // Never fight the user while dragging/resizing a window.
+            guard !CGEventSource.buttonState(.combinedSessionState, button: .left) else { return report("正在移动窗口，松开后继续避让。") }
+            var unavailable = unmatchedVisibleFrames.filter {
+                (try? PublicBoundaryPolicy.correction($0, reservation: reservation)) != nil
+            }.count
+            if unavailable > 0 { issue = "部分窗口的系统信息不足，暂时无法确认其普通窗口身份。" }
+            for window in windows where window.onScreen {
+                if Task.isCancelled { break }
+                let prior = previous[window.id]
+                previous[window.id] = window.frame
+                guard let prior, PublicBoundaryPolicy.close(prior, window.frame) else { continue }
+                guard ordinary(window.element, forRecovery: false) else { continue }
+                guard let target = try PublicBoundaryPolicy.correction(window.frame, reservation: reservation, minimum: minimum(window.element)) else {
+                    if let record = entries[window.id], !record.owns(window.frame) {
+                        entries.removeValue(forKey: window.id); retained.removeValue(forKey: window.id); try save()
+                    }
+                    continue
+                }
+                guard settable(window.element, from: window.frame, to: target) else {
+                    unavailable += 1; issue = "应用未允许调整这扇窗口。"; continue
+                }
+                do { try adjust(window, to: target); previous[window.id] = target }
+                catch { unavailable += 1; issue = error.localizedDescription }
+            }
+            let live = Set(windows.map(\.id))
+            previous = previous.filter { live.contains($0.key) }
+            return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
+                "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。")
+        } catch { return report("窗口恢复记录未能保存，已停止调整。" + error.localizedDescription) }
+    }
+
+    func finish(processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect], trusted: Bool) -> PublicBoundaryReport {
+        do {
+            try load()
+            guard entries.isEmpty || trusted else { return report("退出前需要恢复辅助功能授权，以还原窗口。") }
+            try restore(windows: snapshot(processes), processes: processes, visibleAreas: visibleAreas)
+            if entries.isEmpty, lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1; loaded = false }
+            return report(entries.isEmpty ? "窗口已还原，避让已停止。" : "仍有 \(entries.count) 扇窗口等待恢复；请退出原生全屏或恢复授权后重试。")
+        } catch { return .init(managed: entries.count, pending: max(1, entries.count), message: "窗口恢复尚未完成：" + error.localizedDescription) }
+    }
+
+    private func report(_ message: String) -> PublicBoundaryReport { .init(managed: entries.count, pending: entries.count, message: message) }
+
+    private func adjust(_ window: Window, to target: SurfaceRect) throws {
+        try verifyProcess(window.pid, launch: window.launch, bundle: window.bundle)
+        guard !CGEventSource.buttonState(.combinedSessionState, button: .left),
+              let current = frame(window.element), PublicBoundaryPolicy.close(current, window.frame),
+              ordinary(window.element, forRecovery: false), liveSurfaceMatches(window) else { throw CocoaError(.featureUnsupported) }
+        let existing = entries[window.id]
+        let original = existing?.owns(current) == true ? existing!.original : current
+        entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
+            original: original, applied: target, pendingFrames: [current,
+                .init(x: current.x, y: current.y, width: target.width, height: target.height)])
+        retained[window.id] = window.element
+        try save()
+        do {
+            try write(window.element, target)
+            guard let actual = frame(window.element) else { throw CocoaError(.featureUnsupported) }
+            entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
+            try save()
+            guard PublicBoundaryPolicy.close(actual, target) else {
+                throw NSError(domain: "Nearpane.Boundary", code: 1, userInfo: [NSLocalizedDescriptionKey: "应用限制了窗口的最小尺寸或位置。"])
+            }
+        } catch {
+            if let actual = frame(window.element) { entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []; try? save() }
+            throw error
+        }
+    }
+
+    private func restore(windows: [Window], processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect]) throws {
+        let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        let liveProcesses = Set(processes.map(\.pid))
+        for (key, record) in entries {
+            if !liveProcesses.contains(record.pid) || (try? OrdinaryProcessImage.read(record.pid).launch) != record.launch {
+                entries.removeValue(forKey: key); retained.removeValue(forKey: key); continue
+            }
+            guard let element = matches[key]?.element ?? retained[key] else { continue }
+            guard ordinary(element, forRecovery: true), let current = frame(element) else { continue }
+            // A user's later move/resize takes precedence over our older geometry.
+            guard record.owns(current) else { entries.removeValue(forKey: key); retained.removeValue(forKey: key); continue }
+            do {
+                try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
+                guard let target = PublicBoundaryPolicy.recoveryTarget(record.original, visibleAreas: visibleAreas) else { continue }
+                try write(element, target)
+                if let actual = frame(element), PublicBoundaryPolicy.close(actual, target) {
+                    entries.removeValue(forKey: key); retained.removeValue(forKey: key)
+                }
+            } catch { issue = error.localizedDescription }
+        }
+        try save()
+    }
+
+    private func verifyProcess(_ pid: Int32, launch: UInt64, bundle: String) throws {
+        let owner = OrdinaryOwnerIdentity()
+        try owner.verify(pid, launch: launch, bundle: bundle)
+    }
+
+    private func liveSurfaceMatches(_ window: Window) -> Bool {
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, window.number) as? [[String: Any]], rows.count == 1,
+              let row = rows.first, (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == window.pid,
+              (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
+              let bounds = row[kCGWindowBounds as String] as? [String: Any],
+              let rectangle = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
+        return PublicBoundaryPolicy.close(window.frame, .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height), tolerance: 2)
+    }
+
+    private func snapshot(_ processes: [PublicBoundaryProcess]) -> [Window] {
+        unmatchedVisibleFrames = []
+        guard let raw = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] else { return [] }
+        let surfaces: [Surface] = raw.compactMap { row in
+            guard (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+                  let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                  let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
+                  let bounds = row[kCGWindowBounds as String] as? [String: Any],
+                  let rectangle = CGRect(dictionaryRepresentation: bounds as CFDictionary), rectangle.width > 0, rectangle.height > 0 else { return nil }
+            return .init(pid: pid, number: number, frame: .init(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height),
+                         onScreen: (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true)
+        }
+        var result: [Window] = []
+        for process in processes {
+            if Task.isCancelled { break }
+            guard let birth = try? OrdinaryProcessImage.read(process.pid).launch else { continue }
+            let app = AXUIElementCreateApplication(process.pid)
+            AXUIElementSetMessagingTimeout(app, 0.15)
+            let owned = surfaces.filter { $0.pid == process.pid }
+            guard let elements = attribute(app, kAXWindowsAttribute) as? [AXUIElement] else {
+                unmatchedVisibleFrames += owned.filter { $0.onScreen }.map(\.frame); continue
+            }
+            var used = Set<UInt32>()
+            for element in elements.prefix(128) {
+                AXUIElementSetMessagingTimeout(element, 0.15)
+                guard let rectangle = frame(element) else { continue }
+                let candidates = owned.filter { PublicBoundaryPolicy.close($0.frame, rectangle, tolerance: 2) }
+                guard candidates.count == 1, let candidate = candidates.first else { continue }
+                if attribute(element, kAXSubroleAttribute) as? String != kAXStandardWindowSubrole ||
+                    (attribute(element, "AXFullScreen") as? Bool) == true {
+                    used.insert(candidate.number); continue
+                }
+                guard ordinary(element, forRecovery: true), used.insert(candidate.number).inserted else { continue }
+                result.append(.init(pid: process.pid, launch: birth, number: candidate.number, bundle: process.bundle,
+                    element: element, frame: rectangle, onScreen: candidate.onScreen))
+            }
+            unmatchedVisibleFrames += owned.filter { $0.onScreen && !used.contains($0.number) }.map(\.frame)
+        }
+        return result
+    }
+
+    private func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, key as CFString, &value) == .success else { return nil }
+        return value
+    }
+    private func ordinary(_ element: AXUIElement, forRecovery: Bool) -> Bool {
+        guard attribute(element, kAXRoleAttribute) as? String == kAXWindowRole,
+              attribute(element, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+              (attribute(element, "AXFullScreen") as? Bool) == false else { return false }
+        return forRecovery || (attribute(element, kAXMinimizedAttribute) as? Bool) == false
+    }
+    private func settable(_ element: AXUIElement, from: SurfaceRect, to: SurfaceRect) -> Bool {
+        var position = DarwinBoolean(false), size = DarwinBoolean(false)
+        let canPosition = (from.x == to.x && from.y == to.y) ||
+            (AXUIElementIsAttributeSettable(element, kAXPositionAttribute as CFString, &position) == .success && position.boolValue)
+        let canSize = (from.width == to.width && from.height == to.height) ||
+            (AXUIElementIsAttributeSettable(element, kAXSizeAttribute as CFString, &size) == .success && size.boolValue)
+        return canPosition && canSize
+    }
+    private func frame(_ element: AXUIElement) -> SurfaceRect? {
+        guard let p = attribute(element, kAXPositionAttribute), CFGetTypeID(p) == AXValueGetTypeID(),
+              let s = attribute(element, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero, size = CGSize.zero
+        guard AXValueGetValue(p as! AXValue, .cgPoint, &point), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+        let result = SurfaceRect(x: point.x, y: point.y, width: size.width, height: size.height)
+        return result.geometry.isValid ? result : nil
+    }
+    private func minimum(_ element: AXUIElement) -> SurfaceRect {
+        guard let value = attribute(element, "AXMinSize"), CFGetTypeID(value) == AXValueGetTypeID() else { return .init(width: 1, height: 1) }
+        var size = CGSize.zero
+        guard AXValueGetValue(value as! AXValue, .cgSize, &size), size.width > 0, size.height > 0 else { return .init(width: 1, height: 1) }
+        return .init(width: size.width, height: size.height)
+    }
+    private func write(_ element: AXUIElement, _ rect: SurfaceRect) throws {
+        var size = CGSize(width: rect.width, height: rect.height), point = CGPoint(x: rect.x, y: rect.y)
+        guard let current = frame(element), let s = AXValueCreate(.cgSize, &size), let p = AXValueCreate(.cgPoint, &point) else { throw CocoaError(.featureUnsupported) }
+        if current.width != rect.width || current.height != rect.height {
+            guard AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, s) == .success else { throw CocoaError(.featureUnsupported) }
+        }
+        guard let afterSize = frame(element) else { throw CocoaError(.featureUnsupported) }
+        if afterSize.x != rect.x || afterSize.y != rect.y {
+            guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw CocoaError(.featureUnsupported) }
+        }
+    }
+}

@@ -397,7 +397,8 @@ public final class HostSession {
     private func persistModulePreferences() {
         // Keep retired sample settings in their old slots for an Alpha rollback.
         // Those IDs have no factory or action route in the ordinary candidate.
-        let inactive = Set(BuiltinCatalog.manifests.map(\.id)).subtracting(registry.manifests.map(\.id))
+        let remembered = isPublicRelease ? configuration.modules.map(\.id) : BuiltinCatalog.manifests.map(\.id)
+        let inactive = Set(remembered).subtracting(registry.manifests.map(\.id))
         var current = registry.preferences.makeIterator()
         configuration.modules = configuration.modules.compactMap { inactive.contains($0.id) ? $0 : current.next() } + Array(current)
         save()

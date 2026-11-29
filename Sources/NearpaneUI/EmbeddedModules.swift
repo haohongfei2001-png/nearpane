@@ -12,6 +12,7 @@ import AppKit
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
     public let installation: OfficialModuleStore?
+    public let boundary: PublicBoundaryAvoidance?
     private let supportDirectory: URL
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
@@ -120,6 +121,7 @@ public final class EmbeddedModules {
     public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
                 installation: OfficialModuleStore? = nil) {
         self.installation = installation
+        boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
         self.supportDirectory = support
         #if canImport(NearpaneLyricsModule)
         #if DEBUG
@@ -222,6 +224,7 @@ public final class EmbeddedModules {
     }
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
+        if let boundary, !(await boundary.finish()) { return false }
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         return await engine.prepareForShutdown()
     }

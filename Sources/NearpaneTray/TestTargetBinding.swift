@@ -67,41 +67,41 @@ enum GuardedDraftProgram {
 
         let prepare = "  let file, transfer, setter;"
         try replace(prepare, """
-          const receiver = nearpaneCheck(true, op.binding, () => op.discoveryDeadline,
+          const nearpaneReceiver = nearpaneCheck(true, op.binding, () => op.discoveryDeadline,
             (input, own) => !usableInput(input) || otherOwner(input, op.binding, own));
         """ + "\n" + prepare)
-        try replace("const run = () => {", "const run = () => receiver.monitor(() => {")
+        try replace("const run = () => {", "const run = () => nearpaneReceiver.monitor(() => {")
         try replace("return discoverThroughEntry(op, prepared ? [prepared.opener] : entries, execute, retire);\n  };",
                     "return discoverThroughEntry(op, prepared ? [prepared.opener] : entries, execute, retire);\n  });")
-        try replace("const entries = entryControls(op.binding);", "const entries = receiver.bind(entryControls(op.binding));")
-        try replace("entries = entryControls(binding);", "entries = receiver.entries(entryControls(binding));")
+        try replace("const entries = entryControls(op.binding);", "const entries = nearpaneReceiver.bind(entryControls(op.binding));")
+        try replace("entries = entryControls(binding);", "entries = nearpaneReceiver.entries(entryControls(binding));")
         let activate = "const activated = await activate(next);"
         let refused = "return retire('targetInvalidBeforeInput', 'picker', 'targetChanged');"
-        try replace(activate, "if (!receiver.activate(next)) " + refused + "\n          " + activate)
-        try replace("return callback(control);", "return receiver.fire(control, callback);")
+        try replace(activate, "if (!nearpaneReceiver.activate(next)) " + refused + "\n          " + activate)
+        try replace("return callback(control);", "return nearpaneReceiver.fire(control, callback);")
         let owned = "const owned = insideControl ||"
-        try replace(owned, "if (!receiver.capture(input)) return false;\n      " + owned)
+        try replace(owned, "if (!nearpaneReceiver.capture(input)) return false;\n      " + owned)
         let fallback = "if (!intercept(this, method)) return Reflect.apply(original, this, args);"
         try replace(fallback, """
                 if (!intercept(this, method)) {
-                  if (this.type === 'file') { receiver.refuse(); return; }
+                  if (this.type === 'file') { nearpaneReceiver.refuse(); return; }
                   return Reflect.apply(original, this, args);
                 }
         """)
         try replace("if (!event.defaultPrevented && capture(node, 'event')) event.preventDefault();",
-                    "if (!event.defaultPrevented) { if (!capture(node, 'event')) receiver.refuse(); event.preventDefault(); }")
+                    "if (!event.defaultPrevented) { if (!capture(node, 'event')) nearpaneReceiver.refuse(); event.preventDefault(); }")
         let ended = "const ended = Date.now() >= deadline;"
-        try replace(ended, "if (receiver.denied) " + refused + "\n        " + ended)
+        try replace(ended, "if (nearpaneReceiver.denied) " + refused + "\n        " + ended)
         let confirm = "op.oldErrorMembers = failureShellBeforeInput(op.name);"
-        try replace(confirm, "if (!receiver.choose(input, invoked)) " + refused + "\n    " + confirm)
+        try replace(confirm, "if (!nearpaneReceiver.choose(input, invoked)) " + refused + "\n    " + confirm)
         let count = "op.inputCount = 1; op.inputSequence = tick(); op.inputTime = performance.now();"
         // Only internal bookkeeping separates this last proof from the native setter. If it fails,
         // the domain still reports zero inputs. Once entered, a rejected event must remain UNKNOWN.
-        try replace(count, "const inputTime = performance.now();\n      if (!receiver.ready(input)) " + refused +
-                    "\n      op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;")
-        for effect in ["input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));",
-                       "input.dispatchEvent(new Event('change', {bubbles: true}));"] {
-            try replace(effect, "receiver.require(input);\n      " + effect)
+        try replace(count, "const inputTime = performance.now();\n        if (!nearpaneReceiver.ready(input)) { handoffRefused = true; return; }" +
+                    "\n        op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;")
+        for effect in ["notifyInput(new Event('input', {bubbles: true, composed: true}))",
+                       "notifyChange(new Event('change', {bubbles: true}))"] {
+            try replace(effect, "(nearpaneReceiver.require(input), " + effect + ")")
         }
         // Install our source last so none of the upstream anchors can match inside the guard.
         let checkEntry = product ? "if (command.action !== 'discard') nearpaneCheck(false);" :

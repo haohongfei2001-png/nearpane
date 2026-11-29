@@ -243,6 +243,7 @@ public struct SettingsView: View {
            let preference = host.registry.preferences.first(where: { $0.id == id }) {
             if let installation = domains?.installation {
                 OfficialModuleControls(host: host, modules: domains, switches: moduleSwitches, installation: installation, id: id)
+                    .accessibilityIdentifier("module-detail-enabled-" + id)
             } else {
             Toggle(preference.enabled ? "已启用" : "启用", isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == id })?.enabled == true
@@ -251,8 +252,8 @@ public struct SettingsView: View {
             }))
             .toggleStyle(.switch).controlSize(.small).fixedSize()
             .disabled(moduleSwitches.changing.contains(id))
-            }
             .accessibilityIdentifier("module-detail-enabled-" + id)
+            }
         } else if navigation.page == .voiceArchive {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.borderless).help("语音设置").accessibilityLabel("语音设置")
@@ -324,6 +325,23 @@ public struct SettingsView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if !availablePages.contains(navigation.page) {
+            MainWindowEmptyState(symbol: "square.grid.2x2", title: "此版本未提供这个模块",
+                                 message: "请在「模块」中选择可用的工具。已有资料会继续保留。")
+        } else if host.isPublicRelease, let id = navigation.moduleID,
+                  domains?.installation?.isInstalled(id) != true {
+            MainWindowEmptyState(symbol: "arrow.down.circle", title: "下载后即可使用",
+                                 message: "点击右上角「下载」。Nearpane 会校验官方模块，安装完成后即可启用。")
+        } else if host.isPublicRelease, let id = navigation.moduleID,
+                  host.registry.preferences.first(where: { $0.id == id })?.enabled != true {
+            MainWindowEmptyState(symbol: "pause.circle", title: "模块已停用",
+                                 message: "点击右上角重新启用。原有资料仍可在「仓库」中查看。")
+        } else {
+            pageContent
+        }
+    }
+
+    @ViewBuilder private var pageContent: some View {
         switch navigation.page {
         case .voiceArchive:
             #if canImport(NearpaneVoice)
@@ -337,7 +355,7 @@ public struct SettingsView: View {
             #else
             EmptyView()
             #endif
-        case .general: MainWindowGeneralSettings(host: host, menuVisibilityChanged: menuVisibilityChanged)
+        case .general: MainWindowGeneralSettings(host: host, boundary: domains?.boundary, menuVisibilityChanged: menuVisibilityChanged)
         case .modules: ModuleManagementView(host: host, modules: domains, switches: moduleSwitches, open: { navigation.showModule($0) })
         case .module: genericModule
         case .lyrics:
@@ -414,6 +432,8 @@ public struct SettingsView: View {
                             if let notice = tray.attachmentAccessNotice { Text(notice).foregroundStyle(.secondary) }
                             if let feedback = tray.attachmentFeedback { Text(feedback).font(.callout) }
                             Text("在 Chrome 或 Microsoft Edge 中打开目标 ChatGPT 草稿后点击缩略图。Nearpane 只附加截图，结果待核对时会保留原操作。")
+                            Text("首次使用时，请在浏览器菜单「查看 → 开发者」中勾选「允许 Apple 事件中的 JavaScript」。暂不授权也可拖拽截图到草稿。")
+                                .font(.callout).foregroundStyle(.secondary)
                         } else { Text("当前仅收录截图。附加到草稿须使用已绑定的专用测试会话。") }
                     } else {
                         Button(tray.connecting ? "正在连接…" : (domains?.candidate == true ? "重新连接截图托盘" : "连接已有 Riftlet 资料库")) {
@@ -498,6 +518,7 @@ public struct SettingsView: View {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
                 if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
+                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))

@@ -2,6 +2,7 @@ import AppKit
 import NearpaneCore
 import Observation
 import RiftletCore
+import RiftletAdapters
 import RiftletCapture
 import RiftletUI
 
@@ -12,6 +13,7 @@ struct TrayPress {
     let epoch: UUID
     let target: Task<TargetLease, Error>
     var fromHistory = false
+    var targetFailureNotice: String? = nil
 }
 
 /// An ephemeral view of Riftlet's durable visibility/operations, not a Host queue.
@@ -179,7 +181,7 @@ public final class TrayModule: HostModule {
 
     public func collect(from selected: URL) async { await collect(from: selected, provider: captureLocation()) }
     func collect(from selected: URL, provider: any CaptureLocationProviding, restoring: CaptureFolderConsent? = nil) async {
-        guard let owner, collection == nil else { return }
+        guard active, connected, let owner, collection == nil else { return }
         let ticket = UUID()
         collectionAttempt = ticket
         await collectionDrain?.value
@@ -187,21 +189,31 @@ public final class TrayModule: HostModule {
         do {
             guard try await !owner.store.capturePaused() else { issue = "Riftlet 已暂停截图收录。"; return }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
+            let currentSource: URL
+            do { currentSource = try await provider.currentDirectory() }
+            catch { throw CaptureFolderFailure.unreadableSystemLocation }
+            guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
+            _ = try CaptureFolderFailure.directoryIdentity(currentSource)
+            guard selected.standardizedFileURL.path == currentSource.standardizedFileURL.path else {
+                throw CaptureFolderFailure.wrongSystemLocation
+            }
             let consent = try restoring ?? (productAttachments ? CaptureFolderConsent(selected: selected) : nil)
-            let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] in
+            let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
-                self.issue = self.hasSavedCollection ? "截图目录或访问条件已改变。收录已暂停，可重新核对原目录或选择新目录。" : "截图目录或访问条件已改变，请重新选择目录。"
+                self.issue = notice
             }
             collection = current
-            try await current.binding.start()
+            try await current.start()
             guard collection === current, collectionAttempt == ticket else { return }
             if let consent, restoring == nil { try consent.save(in: owner.root) }
             hasSavedCollection = consent != nil
             collectionEnabled = true; issue = nil
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
-                haltCollection(); issue = "未能收录系统截图，请重新选择当前系统截图目录。"
+                haltCollection()
+                issue = (error as? CaptureFolderFailure)?.localizedDescription
+                    ?? CaptureDiagnostic.classify(error, context: .source).userMessage
             }
         }
     }
@@ -213,7 +225,11 @@ public final class TrayModule: HostModule {
             hasSavedCollection = true
             let selected = try consent.directory()
             await collect(from: selected, provider: captureLocation(), restoring: consent)
-        } catch { hasSavedCollection = true; issue = "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。" }
+        } catch {
+            hasSavedCollection = true
+            issue = (error as? CaptureFolderFailure)?.localizedDescription
+                ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。"
+        }
     }
 
     public func recheckCollection() async {
@@ -230,8 +246,9 @@ public final class TrayModule: HostModule {
     }
     private func haltCollection() {
         collectionAttempt = UUID()
+        collectionEnabled = false
         guard let current = collection else { return }
-        collection = nil; collectionEnabled = false
+        collection = nil
         let pin = owner, previous = collectionDrain
         collectionDrain = Task { await previous?.value; await current.finish(); withExtendedLifetime(pin) {} }
     }
@@ -628,10 +645,21 @@ public final class TrayModule: HostModule {
             issue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
             return nil
         } catch {
-            issue = "请打开 Chrome 或 Edge 中可编辑的 ChatGPT 草稿。截图可从最近记录拖入草稿。"
+            let notice: String
+            switch error as? WebAdapterError {
+            case .nativeEventFailed(-1743):
+                notice = "请在系统设置的「隐私与安全性 → 自动化」中允许 Nearpane 控制浏览器，然后重新检查权限。截图仍在本机。"
+            case .nativeEventFailed(-1744):
+                notice = "请在 Nearpane 的截图与文件设置中允许附加到浏览器草稿。截图仍在本机。"
+            case .nativeEventFailed(12):
+                notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，再从最近截图重试；也可拖入原图。"
+            default:
+                notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，再从「最近截图」重试；也可拖入原图。"
+            }
+            issue = notice
             guard productAttachments else { return nil }
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
-                         target: Task { throw error }, fromHistory: history)
+                         target: Task { throw error }, fromHistory: history, targetFailureNotice: notice)
         }
     }
     func finishPress(_ press: TrayPress) async {
@@ -684,7 +712,7 @@ public final class TrayModule: HostModule {
             owner.authority.cancel(id: click)
             abandonPressTarget(press.target)
             guard interaction == press.epoch else { return }
-            issue = "未能确认附加；请检查原草稿。截图和原操作均已保留。"
+            issue = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
             await refresh()
         }
         if let ticket { await owner.store.endTraySelection(ticket) }

@@ -29,8 +29,13 @@ private actor Location: CaptureLocationProviding {
     private var changed: (@Sendable () async -> Void)?
     private(set) var starts = 0
     private(set) var stops = 0
+    private var readDenied = false
     init(_ url: URL) { self.url = url }
-    func currentDirectory() async throws -> URL { url }
+    func currentDirectory() async throws -> URL {
+        guard !readDenied else { throw CocoaError(.fileReadNoPermission) }
+        return url
+    }
+    func denyRead() { readDenied = true }
     func start(onChange: @escaping @Sendable () async -> Void) async throws { starts += 1; changed = onChange }
     func stop() async { stops += 1; changed = nil }
     func update(_ next: URL) async { url = next; await changed?() }
@@ -274,7 +279,12 @@ struct TrayDomainTests {
             (true, 12, true, NSCocoaErrorDomain, false)
         ] {
             (script, status, thrown, domain) = (isScript, code, isThrown, errorDomain)
-            #expect(module.beginPress(row) == nil)
+            let press = module.beginPress(row)
+            // A denied JavaScript entry is diagnosed immediately. Other target
+            // failures can complete a v1.0.11 click into recent history, but a
+            // cancelled mouse-down still creates no operation or visibility change.
+            #expect((press == nil) == specific)
+            if let press { module.cancelPress(press) }
             let message = try #require(module.issue)
             #expect(message.contains("JavaScript") == specific)
             #expect(module.visibleIDs == [image.id])
@@ -842,6 +852,35 @@ extension TrayDomainTests {
 }
 
 @Suite @MainActor struct CaptureConsentTests {
+    @Test func firstUseDistinguishesMissingWrongAndUnreadableScreenshotLocations() async throws {
+        let fm = FileManager.default, base = root()
+        defer { try? fm.removeItem(at: base) }
+        let library = base.appendingPathComponent("library"), source = base.appendingPathComponent("screenshots")
+        let alternate = base.appendingPathComponent("another-folder"), absent = base.appendingPathComponent("unavailable-folder")
+        for directory in [source, alternate] { try fm.createDirectory(at: directory, withIntermediateDirectories: true) }
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        let tray = TrayModule(productAttachments: true) { change, error in
+            TrayOwner(store: store, root: library, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
+                pin: { throw LibraryError.incompatible }, permission: { _,_ in .denied }, notify: change, report: error)
+        }
+        try tray.start(); await tray.connect()
+        let missing = Location(absent)
+        await tray.collect(from: absent, provider: missing)
+        #expect(tray.issue?.contains("不存在") == true && !tray.collectionEnabled && !tray.hasSavedCollection)
+        #expect(await missing.starts == 0)
+        let wrong = Location(source)
+        await tray.collect(from: alternate, provider: wrong)
+        #expect(tray.issue?.contains("保存位置不同") == true && !tray.collectionEnabled)
+        #expect(await wrong.starts == 0)
+        let denied = Location(source)
+        await denied.denyRead()
+        await tray.collect(from: source, provider: denied)
+        #expect(tray.issue?.contains("无法读取 macOS") == true && !tray.collectionEnabled)
+        #expect(await denied.starts == 0)
+        #expect(try CaptureFolderConsent.read(in: library) == nil)
+        tray.stop(); await tray.finishStopping()
+    }
+
     @Test func restartRestoresOnlyTheSelectedSystemFolderAndStopRevokesConsent() async throws {
         let fm = FileManager.default, base = root()
         defer { try? fm.removeItem(at: base) }

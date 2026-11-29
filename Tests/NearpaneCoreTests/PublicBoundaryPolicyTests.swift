@@ -1,0 +1,61 @@
+import Testing
+@testable import NearpaneCore
+
+struct PublicBoundaryPolicyTests {
+    private let screen = ScreenGeometry(id: "display", frame: .init(width: 1440, height: 900),
+                                        visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
+
+    @Test func emptyContentAndHiddenSidebarKeepTheSameReservation() throws {
+        var configuration = HostConfiguration()
+        let ordinary = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        configuration.surfaceHidden = true
+        configuration.modules = []
+        let hidden = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        #expect(ordinary == hidden)
+        #expect(ordinary.ordinary.width < ordinary.usable.width)
+    }
+
+    @Test func allFourEdgesUseCommittedThicknessWithoutTilingSiblings() throws {
+        for edge in SurfaceEdge.allCases {
+            var configuration = HostConfiguration(); configuration.edge = edge
+            let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+            let corrected = try #require(PublicBoundaryPolicy.correction(reservation.usable, reservation: reservation))
+            #expect(corrected == reservation.ordinary)
+            #expect(try PublicBoundaryPolicy.correction(corrected, reservation: reservation) == nil)
+            if edge.isHorizontal { #expect(corrected.width == reservation.usable.width) }
+            else { #expect(corrected.height == reservation.usable.height) }
+        }
+    }
+
+    @Test func anotherDisplayIsNotDraggedIntoTheReservedDisplay() throws {
+        let configuration = HostConfiguration()
+        let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        #expect(try PublicBoundaryPolicy.correction(.init(x: -900, y: 100, width: 600, height: 500), reservation: reservation) == nil)
+    }
+
+    @Test func spanningWindowAlsoLeavesTheReservedStripClear() throws {
+        let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: HostConfiguration(), screens: [screen]))
+        let crossing = SurfaceRect(x: 1350, y: 100, width: 600, height: 500)
+        let corrected = try #require(PublicBoundaryPolicy.correction(crossing, reservation: reservation))
+        #expect(corrected.x >= 1440)
+        #expect(corrected.width == crossing.width)
+    }
+
+    @Test func disconnectedDisplayIsNotUsedAsRecoveryDestination() throws {
+        let offscreen = SurfaceRect(x: -2000, y: 20, width: 900, height: 600)
+        let visible = SurfaceRect(x: 0, y: 30, width: 1440, height: 840)
+        let rescued = try #require(PublicBoundaryPolicy.recoveryTarget(offscreen, visibleAreas: [visible]))
+        #expect(rescued.x >= visible.x && rescued.y >= visible.y)
+        #expect(PublicBoundaryPolicy.recoveryTarget(visible, visibleAreas: [visible]) == visible)
+    }
+
+    @Test func recoveryDoesNotOverwriteALaterUserMove() {
+        let original = SurfaceRect(x: 0, y: 0, width: 1200, height: 800)
+        let adjusted = SurfaceRect(x: 0, y: 30, width: 1000, height: 770)
+        let record = PublicBoundaryRecord(pid: 100, launch: 1, window: 22, bundle: "test.app", original: original, applied: adjusted)
+        #expect(record.valid)
+        #expect(record.owns(adjusted))
+        #expect(!record.owns(.init(x: 200, y: 130, width: 800, height: 600)))
+        #expect(record.id != PublicBoundaryRecord(pid: 100, launch: 2, window: 22, bundle: "test.app", original: original, applied: adjusted).id)
+    }
+}

@@ -746,6 +746,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
         await session.start()
+        if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
         guard !Task.isCancelled else { return }
         if candidate, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
@@ -954,6 +955,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await feedback?.resumeAfterDeferredUpdate()
                 #endif
                 settingsNavigation.showNotebookLibrary()
+                showSettings()
+                terminationTask = nil
+                sender.reply(toApplicationShouldTerminate: false)
+                return
+            }
+            guard await modules?.prepareStageWindowShutdown() != false else {
+                #if canImport(SaytileKit)
+                await feedback?.resumeAfterDeferredUpdate()
+                #endif
+                settingsNavigation.showGeneral()
                 showSettings()
                 terminationTask = nil
                 sender.reply(toApplicationShouldTerminate: false)
