@@ -1,0 +1,84 @@
+{
+  "revision": 5,
+  "scope": "Chinese landscape, 35 seconds",
+  "source_branch": "https://github.com/haohongfei2001-png/nearpane/tree/feature/film-v5/Marketing/FirstFilm",
+  "native_evidence": "docs/NATIVE-EVIDENCE-V5.json",
+  "files": [
+    {
+      "file": "Nearpane-v5-Chinese-Production-Project.zip",
+      "library_file_id": "libfile_a66261a7fefc8191a31d154cc429264f",
+      "url": "https://chatgpt.com/library?file_id=libfile_a66261a7fefc8191a31d154cc429264f&account_id=personal"
+    },
+    {
+      "file": "Nearpane-ZH-v5-1080p.mp4",
+      "library_file_id": "libfile_bfe1ffc43a188191b509ad3d44873864",
+      "url": "https://chatgpt.com/library?file_id=libfile_bfe1ffc43a188191b509ad3d44873864&account_id=personal",
+      "bytes": 4998421,
+      "sha256": "ef77e36440479f8a2ee1f4f79b1cbd32d3e93de42d150ea997c9cd6d874d8305"
+    },
+    {
+      "file": "Nearpane-ZH-v5-4K.mp4",
+      "library_file_id": "libfile_7ee08fad12e88191aac75fb5e5b5a257",
+      "url": "https://chatgpt.com/library?file_id=libfile_7ee08fad12e88191aac75fb5e5b5a257&account_id=personal",
+      "bytes": 11303918,
+      "sha256": "bdb8091f346b16681787de5000889aff8fd34673eecfdde8a40f0999201493ef"
+    },
+    {
+      "file": "Nearpane-ZH-v5-Music-Only-1080p.mp4",
+      "library_file_id": "libfile_d82224be42148191b43e4e8da8c90a29",
+      "url": "https://chatgpt.com/library?file_id=libfile_d82224be42148191b43e4e8da8c90a29&account_id=personal",
+      "bytes": 4998553,
+      "sha256": "7d7bcf27421c1573e41a5c6add1c49db2bdba07bbd2ad9e72385026181771341"
+    },
+    {
+      "file": "Nearpane-v5-Publication-Credits.txt",
+      "library_file_id": "libfile_5ffc7b0e18c081919f7e503ea5559a65",
+      "url": "https://chatgpt.com/library?file_id=libfile_5ffc7b0e18c081919f7e503ea5559a65&account_id=personal",
+      "bytes": 3052,
+      "sha256": "6ec229be0637f1c3b8fd4edaa0c897eb341ac38e51e233166ecdf7ad1f93fe13"
+    },
+    {
+      "file": "Nearpane-v5-Acceptance.md",
+      "library_file_id": "libfile_247ae50956dc8191a70b5ccadbacf242",
+      "url": "https://chatgpt.com/library?file_id=libfile_247ae50956dc8191a70b5ccadbacf242&account_id=personal",
+      "bytes": 4532,
+      "sha256": "9e266c86da0c9b5de5a38cf80445aceed9f52f9eb9de918bddedef1e3d8b8d55"
+    },
+    {
+      "file": "Nearpane-v5-core-proof-1080p.mp4",
+      "library_file_id": "libfile_fa98447825ec8191bd57d38bd5dd55b4",
+      "url": "https://chatgpt.com/library?file_id=libfile_fa98447825ec8191bd57d38bd5dd55b4&account_id=personal",
+      "bytes": 680960,
+      "sha256": "8a061657970aa0bf7b5f747aed64a2000e7b9cd964f21948739f2eeb4071c62a"
+    },
+    {
+      "file": "Nearpane-v5-Closing-Voice.srt",
+      "library_file_id": "libfile_5e4be5c59ca881918f403e28055f09d0",
+      "url": "https://chatgpt.com/library?file_id=libfile_5e4be5c59ca881918f403e28055f09d0&account_id=personal",
+      "bytes": 60,
+      "sha256": "188a9c079d71b55e5a5b69ab77be7b37cb5cd87ae82879430f6c2ea53ba69799"
+    },
+    {
+      "file": "Nearpane-v5-cover-4K.png",
+      "library_file_id": "libfile_0e5c06e6e4788191bd5f515859e41016",
+      "url": "https://chatgpt.com/library?file_id=libfile_0e5c06e6e4788191bd5f515859e41016&account_id=personal",
+      "bytes": 402303,
+      "sha256": "29af20d85a3865246a0625430ed9b8f947646bb138f302c60aaf9904857866f2"
+    },
+    {
+      "file": "Nearpane-v5-keyframes.jpg",
+      "library_file_id": "libfile_6e940e99da1481919323998d4807df2e",
+      "url": "https://chatgpt.com/library?file_id=libfile_6e940e99da1481919323998d4807df2e&account_id=personal",
+      "bytes": 402271,
+      "sha256": "d4dcb14dc0ccc340cc4c71117bae14310bf58eff2af409b24f78ddd4a4ac3f09"
+    },
+    {
+      "file": "Nearpane-v5-keyframes-and-cover.zip",
+      "library_file_id": "libfile_b608ed21e77081919c161ec7a7360705",
+      "url": "https://chatgpt.com/library?file_id=libfile_b608ed21e77081919c161ec7a7360705&account_id=personal",
+      "bytes": 9940910,
+      "sha256": "4bcd742babbefdfd1c2ab69a67c13523132940ad0124788741d1dca66e9088a1"
+    }
+  ],
+  "package_note": "The production ZIP cannot include its own hash. Its final digest is retained by the external delivery receipt and Git media index."
+}

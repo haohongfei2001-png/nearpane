@@ -1,0 +1,527 @@
+[
+  {
+    "path": ".gitignore",
+    "bytes": 277,
+    "sha256": "b4b9df775aab377df169b03e1ce419ec08597131af5fcba913484d93b1ce68a8"
+  },
+  {
+    "path": "README.md",
+    "bytes": 3311,
+    "sha256": "d6cdd76b463e6d19a3a1bde86978dc461c7080b96309c0574475b04328ef8c77"
+  },
+  {
+    "path": "assets/audio/narration/processed/closing-trim.wav",
+    "bytes": 282346,
+    "sha256": "354c67080006c0b9b274c4e60049fd037c362f5faac2c55c4bfd0879e8f77435"
+  },
+  {
+    "path": "assets/audio/narration/processed/closing.wav",
+    "bytes": 564588,
+    "sha256": "1992c48fa27cae9e09b3683d32754da6fa296b9fdf820105313c9c8bfe016834"
+  },
+  {
+    "path": "assets/audio/narration/raw/closing.json",
+    "bytes": 589,
+    "sha256": "cefd49b6019b2b27732e6102b71829555291e335e3204e51b2687f71d64a3ac6"
+  },
+  {
+    "path": "assets/audio/narration/raw/closing.wav",
+    "bytes": 192644,
+    "sha256": "b04122dbc983f7a46fd12e6e2a200839f0be925e4121959e86eae74ed9b743ba"
+  },
+  {
+    "path": "assets/audio/v5/closing-voice.srt",
+    "bytes": 60,
+    "sha256": "188a9c079d71b55e5a5b69ab77be7b37cb5cd87ae82879430f6c2ea53ba69799"
+  },
+  {
+    "path": "assets/audio/v5/dialogue-stem.wav",
+    "bytes": 10080102,
+    "sha256": "9e02b40d1d40aab45dd7dccac96b788b6e29998fc4395874267e293ea80a77bb"
+  },
+  {
+    "path": "assets/audio/v5/mix-receipt.json",
+    "bytes": 1239,
+    "sha256": "2ea5d57db7f270c8d8a882e0c24bf34c4b88f107f8234eeae04a8a08882a9325"
+  },
+  {
+    "path": "assets/audio/v5/music-stem.wav",
+    "bytes": 10080102,
+    "sha256": "317057154593cf638636bff7dfc322149598925af4aaba222168edb458146b36"
+  },
+  {
+    "path": "assets/audio/v5/nearpane-v5-master.wav",
+    "bytes": 10080102,
+    "sha256": "f76dddedfdc10401761c3aeb12bd3eba5852e2b0421f955a7b7b0c1cf2fed92c"
+  },
+  {
+    "path": "assets/environment/morning-water.png",
+    "bytes": 1787355,
+    "sha256": "fa78d5e57fa430f7a1ebd9be9126647eb5639e4181b4bfc04368a3d0e6885ba6"
+  },
+  {
+    "path": "assets/fonts/InterVariable.ttf",
+    "bytes": 879708,
+    "sha256": "4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf"
+  },
+  {
+    "path": "assets/fonts/NotoSansCJK-Bold.ttc",
+    "bytes": 20050760,
+    "sha256": "faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb"
+  },
+  {
+    "path": "assets/fonts/NotoSansCJK-Regular.ttc",
+    "bytes": 19484784,
+    "sha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a"
+  },
+  {
+    "path": "assets/music-source/candidates/good-to-go.ogg",
+    "bytes": 10870303,
+    "sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64"
+  },
+  {
+    "path": "assets/music-source/candidates/simple-life-cover.jpg",
+    "bytes": 486932,
+    "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682"
+  },
+  {
+    "path": "assets/music-source/evidence/cc-by-3-us.html",
+    "bytes": 37461,
+    "sha256": "a5285930c404a709b131b1ef371143dd160596102e6c139764920ba0fc48d37f"
+  },
+  {
+    "path": "assets/music-source/evidence/good-to-go-official-performance.json",
+    "bytes": 22734,
+    "sha256": "2b73b53d861979c1a8534852a2f2ebe09bf2d17928be87e50cd5dbbdf510f284"
+  },
+  {
+    "path": "assets/music-source/evidence/good-to-go.html",
+    "bytes": 89882,
+    "sha256": "25786ac8a309fd85891e1c705b780ff3f57b31a33ea977634a1a4f24ebf366b5"
+  },
+  {
+    "path": "assets/music-source/evidence/im-letting-go-official-video.json",
+    "bytes": 23641,
+    "sha256": "25b0d736575110342c649f3026c4088b33f0c46c61171d71435fab271db171bf"
+  },
+  {
+    "path": "assets/music-source/evidence/simple-life-cover.html",
+    "bytes": 90637,
+    "sha256": "72b59ad996a2c8c8aa296de450e7daeced43aebc3773f93ac5fcb53e6c8e6c78"
+  },
+  {
+    "path": "assets/music-source/lyrics/good-to-go-official.txt",
+    "bytes": 955,
+    "sha256": "f541176b859db17aa9a5df0fd4c00e74fabecdfe61aa3fcbd60ca6c025bae2cb"
+  },
+  {
+    "path": "assets/music-source/player-ready/build_good_to_go.py",
+    "bytes": 3095,
+    "sha256": "5c7dcce7de2fabebe972689630d13c23a7d6c63678d826caeb1a9ecaccc0c4c5"
+  },
+  {
+    "path": "assets/music-source/player-ready/good-to-go-lrc-provenance.json",
+    "bytes": 3442,
+    "sha256": "5fbcc47796c66378daf8537740e9814151f1ccc628cf0101f84eeee45d02a21c"
+  },
+  {
+    "path": "assets/music-source/player-ready/good-to-go-selected-sourceclock.lrc",
+    "bytes": 345,
+    "sha256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d"
+  },
+  {
+    "path": "assets/music-source/player-ready/good-to-go.m4a",
+    "bytes": 36603965,
+    "sha256": "76b0671ea0db8ac01f28595f003b9ad7de2b2d98d3959e53700a3a5cd82dbda9"
+  },
+  {
+    "path": "assets/music-source/qq-compatibility/build_qq_compatibility.py",
+    "bytes": 1702,
+    "sha256": "73f2f18bd3152ea40bab3a48a9398eef419e9920ac824f0168d82dc9b47e04a3"
+  },
+  {
+    "path": "assets/music-source/qq-compatibility/good-to-go-source2.mp3",
+    "bytes": 7594602,
+    "sha256": "b08e24a04d9d4beb741cde21dbd5f050a46e2c30c7070c556404fb9510e2679b"
+  },
+  {
+    "path": "assets/music-source/qq-compatibility/mp3-compatibility.json",
+    "bytes": 5566,
+    "sha256": "01338559d9a78482fe11c0481149dd69ef0c5d0034e1afd3c464c03464488c55"
+  },
+  {
+    "path": "assets/music-source/qq-compatibility/simple-life-apic-600.jpg",
+    "bytes": 92605,
+    "sha256": "f336ae854d232439d62fe7376223e0da66843fbb46d0fc7d8d85b0a19252e2e2"
+  },
+  {
+    "path": "assets/native/qqmusic/capture-audio-alignment.json",
+    "bytes": 11911,
+    "sha256": "0d9bb40b294247d0a315653b1bcb0a03c2ecde34d6c01c93d9e44e4a73d176e9"
+  },
+  {
+    "path": "assets/native/qqmusic/native-state-timeline.json",
+    "bytes": 231471,
+    "sha256": "09d92a0be832e366d50a44fab34eca06490b3124a5360ed0e43d08beca5ce6ff"
+  },
+  {
+    "path": "assets/native/qqmusic/source-manifest.json",
+    "bytes": 7106,
+    "sha256": "2b332f6a3ba24ea333bed3d20302d778c6348ca0042438254fb7f42fbcd52338"
+  },
+  {
+    "path": "assets/native/qqmusic/source2-fullscreen.mov",
+    "bytes": 10077131,
+    "sha256": "b157956f42d21e1db3a8cd246a253dad81bfaa0945632ed212f9c42d804a273b"
+  },
+  {
+    "path": "assets/native/v5/A/A-fullscreen.mov",
+    "bytes": 42394371,
+    "sha256": "9ba226ee07b3896e1dd9c6c8fb4fe3a3afb14bf3010b79d8a57de6154d61752a"
+  },
+  {
+    "path": "assets/native/v5/A/audio-alignment-v5.json",
+    "bytes": 3448,
+    "sha256": "f13a8e5fc88babc98c5c09e555d3a580c2beaa2a1e8da31712cb2e44fdb5512b"
+  },
+  {
+    "path": "assets/native/v5/A/camera-geometry.json",
+    "bytes": 914,
+    "sha256": "ed4b33cc52658f12109f91b995f0bfc66c15b67488b25b0bc7520f1a62a19d1b"
+  },
+  {
+    "path": "assets/native/v5/A/capture-completed.json",
+    "bytes": 474,
+    "sha256": "5aa0fc025c290147b324b679ef39838c92b5e86204e8fbe6f41b17ca0a17aac0"
+  },
+  {
+    "path": "assets/native/v5/A/capture-first-frame.json",
+    "bytes": 120,
+    "sha256": "326840c8c3e0d8db8c59430c84a6b280b49d9a67b6f149c0726dd869b516e45e"
+  },
+  {
+    "path": "assets/native/v5/A/capture-sample-pts.jsonl",
+    "bytes": 115217,
+    "sha256": "d5e04050a5aa01b3f1b1ff9c2b26085d9b5d447704440da0a7452823545968a0"
+  },
+  {
+    "path": "assets/native/v5/A/driver-events.json",
+    "bytes": 9431,
+    "sha256": "1a0485b6460d7c3d993beeafb6e9ada7cfd416349b05f2f381a7ea3f5b7216f0"
+  },
+  {
+    "path": "assets/native/v5/A/host-state-timeline.json",
+    "bytes": 692343,
+    "sha256": "1409084e1c6d2aec13cde0cee1cc9f40d970506233140b9b3d2adb84112ac4aa"
+  },
+  {
+    "path": "assets/native/v5/A/media-probe.json",
+    "bytes": 4700,
+    "sha256": "fc0aa03de87a5b191483a7616f1f2fb4bc033f7ca9bd345138a1dd3cfe15c7f0"
+  },
+  {
+    "path": "assets/native/v5/B/B-fullscreen.mov",
+    "bytes": 36576825,
+    "sha256": "09c23e125ce755fad7b40c5a5b551b98044d13844b14e798679c7f2449526b94"
+  },
+  {
+    "path": "assets/native/v5/B/actual-captured-schedule.png",
+    "bytes": 89822,
+    "sha256": "99c2c704102f8f7fa03b892301cdb665f0459a85f8ce94248942aa31f46b27fa"
+  },
+  {
+    "path": "assets/native/v5/B/audio-alignment-v5.json",
+    "bytes": 3192,
+    "sha256": "7a9dfb492b032cf3fbf6060a13ca6579118de0df4def01d0be674e61d71d87f7"
+  },
+  {
+    "path": "assets/native/v5/B/camera-geometry.json",
+    "bytes": 913,
+    "sha256": "363f0845d0a4733c199c7c45dc5a2a94225adbeb41b4681e7f2e32725891418d"
+  },
+  {
+    "path": "assets/native/v5/B/capture-completed.json",
+    "bytes": 487,
+    "sha256": "4e99190192e38dc6a1917a8b81a8fe8c9a1c3e3e1d54b1736b103d71880ac95c"
+  },
+  {
+    "path": "assets/native/v5/B/capture-first-frame.json",
+    "bytes": 120,
+    "sha256": "568ec348b0b90ed621caad709acd9640704ffaddf4a43d3396dac8d712125fff"
+  },
+  {
+    "path": "assets/native/v5/B/capture-sample-pts.jsonl",
+    "bytes": 108811,
+    "sha256": "78a0ef61bd15384a0009499d3c44db04a37b4387f5253e53ea8c3951b4413799"
+  },
+  {
+    "path": "assets/native/v5/B/driver-events.json",
+    "bytes": 12134,
+    "sha256": "2ee0d0e01ce654ed8fa3ec523e872248ed1ad3ec971a596cc40ea55c3fbd0964"
+  },
+  {
+    "path": "assets/native/v5/B/host-state-timeline.json",
+    "bytes": 640666,
+    "sha256": "f93a07f3d81f5cef37d44d59c62d2b510686428668edb064356b244f2106a55f"
+  },
+  {
+    "path": "assets/native/v5/B/media-probe.json",
+    "bytes": 4698,
+    "sha256": "a33414a1fdaa8bd9f90a3c57cbf0dd85c8868083d1002f974f4c31fd90608712"
+  },
+  {
+    "path": "assets/native/v5/FINAL-NATIVE-AUDIT.json",
+    "bytes": 3608,
+    "sha256": "8660572e2c710ea435e049c2837b6787953c528fa42539f5cbbf20482434e0d8"
+  },
+  {
+    "path": "assets/workspace/fonts/Inter-Reading-Subset.ttf",
+    "bytes": 24008,
+    "sha256": "a67322f1e34c57fddbb8ad0ee187fca64e90348bee529141309d93b90387eec6"
+  },
+  {
+    "path": "assets/workspace/fonts/Inter-Regular.ttf",
+    "bytes": 342336,
+    "sha256": "f46a130a4202904ca6f2a4c0c23478bec917183acaa4c6b59e619a49cf92606f"
+  },
+  {
+    "path": "assets/workspace/fonts/NotoSansSC-Reading-Subset.otf",
+    "bytes": 788692,
+    "sha256": "2833383b5d962118732fb570a226ce76b66c4826649d0bacc8f45e8cf43db02e"
+  },
+  {
+    "path": "assets/workspace/fonts/NotoSansSC-Regular.otf",
+    "bytes": 16437340,
+    "sha256": "09a54bde17ee19834b79e199784fe7e08525127001bfcf43e38b7900e08b039a"
+  },
+  {
+    "path": "assets/workspace/fonts/v5/Reading-Bold.otf",
+    "bytes": 893652,
+    "sha256": "aefd9a190aaaa17862184807ffdbd27295a7c82c334bdbb36f54c5b628228e68"
+  },
+  {
+    "path": "assets/workspace/fonts/v5/Reading-Latin.ttf",
+    "bytes": 45996,
+    "sha256": "9a180272f1dcd45f346d5239b05b4a7b7372d8fdedddf151c2188f46301ae101"
+  },
+  {
+    "path": "assets/workspace/fonts/v5/Reading-Regular.otf",
+    "bytes": 891400,
+    "sha256": "b4e9f4aae0f004bbfebfa9060a925ca84fc279d04b093908a1696ef8c86a8895"
+  },
+  {
+    "path": "assets/workspace/weekend-plan-page2-zh.pdf",
+    "bytes": 526178,
+    "sha256": "5cb8b7ce9ebf52dca8d1cbd91ec29b0dcfe57e26e1a17ad22e872817676c77fe"
+  },
+  {
+    "path": "assets/workspace/weekend-plan-preview-1.png",
+    "bytes": 83236,
+    "sha256": "251c3ca5f1e2a0908c9ffa420d028326488a8fd97706e1d1102e126b682514be"
+  },
+  {
+    "path": "assets/workspace/weekend-plan-preview-2.png",
+    "bytes": 68552,
+    "sha256": "4f6edc8b2e2c2fde8b804f1329d3a7cb7e95c6ec5cfcbbcab32c518c6aff5921"
+  },
+  {
+    "path": "assets/workspace/weekend-plan-preview-3.png",
+    "bytes": 72824,
+    "sha256": "ff81f687434152c520b0461632943c947a50916696b44a490b6994ab7a81ca9c"
+  },
+  {
+    "path": "assets/workspace/weekend-plan-zh.pdf",
+    "bytes": 532114,
+    "sha256": "285a8460a53088bf519efd1dc879f09ace4981354e4b3d446c5014c9d96b5968"
+  },
+  {
+    "path": "config/core-proof-v5.json",
+    "bytes": 2523,
+    "sha256": "2c0cd3ee20c9069d90e10014c8015a7a2787cd789663c33771e6cf6b6ec5237b"
+  },
+  {
+    "path": "config/film-zh-v5.json",
+    "bytes": 5129,
+    "sha256": "81e7a793cb8c4ec7d88878dee2984e4db3585c2e1439d320f0ce23c607a12d48"
+  },
+  {
+    "path": "config/narration-zh.json",
+    "bytes": 677,
+    "sha256": "18aa78df08ef4ab35fafb1275f3cc1b68c07dc6aa8f79cc643bc3e3a64329cc2"
+  },
+  {
+    "path": "docs/ACCEPTANCE.md",
+    "bytes": 4532,
+    "sha256": "9e266c86da0c9b5de5a38cf80445aceed9f52f9eb9de918bddedef1e3d8b8d55"
+  },
+  {
+    "path": "docs/CLOSING-MIX-ASR.json",
+    "bytes": 363,
+    "sha256": "5549fad9b6109d99e7e8562df69282b5f28c8d12bb6938a714eb206ebd8fc86f"
+  },
+  {
+    "path": "docs/DELIVERY-INDEX.json",
+    "bytes": 4122,
+    "sha256": "39836691d3c68f63b3ec9c9f11f524dda1d462dd98b66ce4ead273d2cdc9a417"
+  },
+  {
+    "path": "docs/FINAL-AUDIO-CONTINUITY.json",
+    "bytes": 317,
+    "sha256": "695e9809809c60c9b304dba4d659b3f3cc57997eb9252c20d3eee0443eaa2f6f"
+  },
+  {
+    "path": "docs/FINAL-COLOR-METADATA.json",
+    "bytes": 1275,
+    "sha256": "027e4cd5ca69ec13db56376bb402a5453a6011ab96714d3f68fd8466aae24226"
+  },
+  {
+    "path": "docs/FINAL-VIDEO-QA.json",
+    "bytes": 3725,
+    "sha256": "a560ef616181dab0a2c981a2ab93f2411393a5f65383836e87c1cf6921839405"
+  },
+  {
+    "path": "docs/HOLDSNOW-FILM-LANGUAGE.md",
+    "bytes": 2869,
+    "sha256": "dcfe05793803968e2036f1beefb2de2c0991d013e6fa9a902719b75778b09150"
+  },
+  {
+    "path": "docs/MUSIC-ONLY-PICTURE-CHECK.json",
+    "bytes": 396,
+    "sha256": "f40adbb808f1442f0485f72cf2575f580d9bb107c777310865761d3c5eb09b2f"
+  },
+  {
+    "path": "docs/NARRATION.md",
+    "bytes": 1835,
+    "sha256": "1f944c96e3dfd5cc8088601a0d26af0d71e7d6f6c3f9875eec966b9e6c518601"
+  },
+  {
+    "path": "docs/NATIVE-CAPTURE-PLAN-V5.md",
+    "bytes": 1958,
+    "sha256": "4ba7a8792ef3553ab33fb7be0aef9058abf019c0db2c3cfb46e98bc7e5a04f39"
+  },
+  {
+    "path": "docs/NATIVE-EVIDENCE-V5.json",
+    "bytes": 1711,
+    "sha256": "02b787478991a76371fdf72de546b2a8981755f501d6019025c18a411885e353"
+  },
+  {
+    "path": "docs/RENDERING.md",
+    "bytes": 2477,
+    "sha256": "9f595c2d26bf93f3b6f844b635f266eb5aa96f6374d46d3b6680250ffa0bb590"
+  },
+  {
+    "path": "docs/REVISION-SCOPE.json",
+    "bytes": 1465,
+    "sha256": "6658f8861cf38732d22e97c210685fd00f8549a99dc2b284f33b8db9f4c1897e"
+  },
+  {
+    "path": "licenses/Inter-LICENSE.txt",
+    "bytes": 4380,
+    "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
+  },
+  {
+    "path": "licenses/KOKORO-APACHE-2.0.txt",
+    "bytes": 11357,
+    "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+  },
+  {
+    "path": "licenses/KOKORO-MODEL-CARD.md",
+    "bytes": 6006,
+    "sha256": "02ed578bdd24c42f3e4ed0d88d33e923365b41e6a37e86d3a5055f75d456f8e6"
+  },
+  {
+    "path": "licenses/KOKORO-MODEL-PROVENANCE.json",
+    "bytes": 1024,
+    "sha256": "687f47cd7d2c844ea80b61b09dd98d4d55f26928196245ca9d829aec080cd628"
+  },
+  {
+    "path": "licenses/NARRATION-RIGHTS.json",
+    "bytes": 1431,
+    "sha256": "6a907e8db4bfb0c1e1a72d6260d519d976803479d57986a41298ca4acc62ea4f"
+  },
+  {
+    "path": "licenses/NotoSansCJK-LICENSE.txt",
+    "bytes": 14712,
+    "sha256": "849f4ea9c214fa4ac3593b770c699f387534b11ce671264c1b10d85bdcb5997b"
+  },
+  {
+    "path": "licenses/PUBLISHING_CREDITS.txt",
+    "bytes": 3052,
+    "sha256": "6ec229be0637f1c3b8fd4edaa0c897eb341ac38e51e233166ecdf7ad1f93fe13"
+  },
+  {
+    "path": "licenses/RIGHTS_LEDGER.json",
+    "bytes": 12960,
+    "sha256": "abd333a2a7764ae311a105b948ca6e20ce2cecb2ee955ebb10702b5339c897bc"
+  },
+  {
+    "path": "requirements.txt",
+    "bytes": 238,
+    "sha256": "5500a54666fe9757a796a65d275a9723adcefccff1194f86f7bf7aba4bdee316"
+  },
+  {
+    "path": "src/align_native_audio_v5.py",
+    "bytes": 4393,
+    "sha256": "af014d3354e4cd4b18598eb758c52e3eb29b1efe12d9648a375f3737e09b81a5"
+  },
+  {
+    "path": "src/audio_utils.py",
+    "bytes": 2249,
+    "sha256": "d3b013db11efda2c6d870a7cb12d43de00bd4563ef2efb98dfa2f6dc6dffce1c"
+  },
+  {
+    "path": "src/build_audio_v5.py",
+    "bytes": 3325,
+    "sha256": "4130143a64ab0e3a84fbcd5619876f015125ab41a38e9791afb1db41a5562cba"
+  },
+  {
+    "path": "src/create_reading_document_v5.py",
+    "bytes": 7202,
+    "sha256": "94e0db0ed3bcdcc3d8ae962c29dbeed5ccf06b22589c3740a79519486d135192"
+  },
+  {
+    "path": "src/download_voice_v4.py",
+    "bytes": 1219,
+    "sha256": "ec625f0aa5988cddde5e8ca9cd9c6b32fc752a25463672f7d74dcee670514d2a"
+  },
+  {
+    "path": "src/export_frames_v5.py",
+    "bytes": 1512,
+    "sha256": "c18c782b68e76ef3322e51fa7ddb79b026c09c9efd9e162ddbf12a16156faee3"
+  },
+  {
+    "path": "src/film_style_v5.py",
+    "bytes": 3746,
+    "sha256": "a1b4542c14b387b666d6b26b4a82a1c452942c090ac657e2d071648c5de54347"
+  },
+  {
+    "path": "src/finalize_metadata_v5.py",
+    "bytes": 1222,
+    "sha256": "bb00909ac8ee424e79590dbf1e2cb7a6060ce3ba48fa8adc9427bafbfb4685ac"
+  },
+  {
+    "path": "src/package_v5.py",
+    "bytes": 3148,
+    "sha256": "fae006464f03f0a896495c91e26ba96802d4e0e48d1f11adcf10a0f921acc52a"
+  },
+  {
+    "path": "src/render_camera_v5.py",
+    "bytes": 3457,
+    "sha256": "70191745f49b192df1c661e4be4b6c650c53b9bcc7797733055d2993253f35c4"
+  },
+  {
+    "path": "src/render_film_v5.py",
+    "bytes": 6373,
+    "sha256": "fb8dad8232677fece22e21972f1fd6c3d0b4d391e59b8136c87b5a998c585d84"
+  },
+  {
+    "path": "src/synthesize_voice_v4.py",
+    "bytes": 2451,
+    "sha256": "5e08dc9758a710d68f373f608062f13deac89d824573a2d1afe334a0b1addef8"
+  },
+  {
+    "path": "src/verify_video.py",
+    "bytes": 2047,
+    "sha256": "ec9068b582ee0e064b6f7c35f2d2cc7609842464e51d5257972bf5e07c289848"
+  }
+]

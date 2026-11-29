@@ -1,0 +1,31 @@
+{
+  "revision": 5,
+  "scope": "Chinese 16:9; 4K and1080p; same original song and authentic artwork",
+  "picture_changes": [
+    "New current-mainA2/B2 native materials and actual280pt width; retained olderQQ session separately documented",
+    "Opening actual album-cover and lyric/control close-up",
+    "Original multi-page reading document and native scroll",
+    "Actual screenshot of meaningful document content",
+    "Lyric foreground close-ups and uniform continuous editorial camera",
+    "Large Chinese captions placed outside functional controls",
+    "Brand ending retains authentic product imagery"
+  ],
+  "sound_changes": [
+    "Earlier continuous original song passage",
+    "One standard Mandarin female closing line reused fromv4",
+    "No voice-dependent music ducking; one endpoint fade"
+  ],
+  "conditional_claims": {
+    "AI_attachment": "Not observed and excluded",
+    "reorder": "Not observed and excluded",
+    "release": "Product preview; unified consumer build/download unverified"
+  },
+  "historical_picture_version": "https://github.com/haohongfei2001-png/nearpane/commit/4c2ad1f6d3ee800292508bfb1c3245c8676e4f71",
+  "status": "Complete: final picture/audio rendered and reviewed; full decode, color, source-clock, music continuity and packet-identity checks passed.",
+  "excluded_from_final": [
+    "Failed first no-session opening take",
+    "No observed reorder",
+    "No realAI attachment",
+    "Unshipped module catalog rows"
+  ]
+}

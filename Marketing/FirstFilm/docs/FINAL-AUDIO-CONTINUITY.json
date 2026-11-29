@@ -1,0 +1,14 @@
+{
+  "before_voice_sample_identical": true,
+  "maximum_residual_after_subtracting_stems": 0.0,
+  "no_internal_music_edits": true,
+  "voice_start": 32.4,
+  "voice_duration": 1.9600208333333333,
+  "rms_music_last_seconds": {
+    "30": -16.51,
+    "31": -17.76,
+    "32": -18.04,
+    "33": -17.94,
+    "34": -24.12
+  }
+}

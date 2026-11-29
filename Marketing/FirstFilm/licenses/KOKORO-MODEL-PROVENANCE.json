@@ -1,0 +1,36 @@
+{
+  "repo": "hexgrad/Kokoro-82M-v1.1-zh",
+  "revision": "01e7505bd6a7a2ac4975463114c3a7650a9f7218",
+  "files": [
+    {
+      "path": "config.json",
+      "bytes": 3228,
+      "sha256": "bc333efa5ce4ceff433c8c8e5d027a1eca0166001e4e4a62bea2d26ff7a46890"
+    },
+    {
+      "path": "kokoro-v1_1-zh.pth",
+      "bytes": 327247856,
+      "sha256": "b1d8410fa44dfb5c15471fd6c4225ea6b4e9ac7fa03c98e8bea47a9928476e2b"
+    },
+    {
+      "path": "voices/zf_001.pt",
+      "bytes": 523331,
+      "sha256": "9bdc9a87e13e9bb1ea3e7803259c2ecbfebaeeb2ff80b5d0c76df1a464c1c962"
+    },
+    {
+      "path": "voices/zf_002.pt",
+      "bytes": 523331,
+      "sha256": "2c8cf221ff2e0915fc807cac5f233f42798ee8e2bd58bc5ad0259fd95e405a26"
+    },
+    {
+      "path": "voices/zf_003.pt",
+      "bytes": 523331,
+      "sha256": "ac28a59eefaa7e37b2aabffc792d40081392aa89d679b579859debf5209441a1"
+    },
+    {
+      "path": "README.md",
+      "bytes": 6006,
+      "sha256": "02ed578bdd24c42f3e4ed0d88d33e923365b41e6a37e86d3a5055f75d456f8e6"
+    }
+  ]
+}

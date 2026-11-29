@@ -25,7 +25,7 @@ def render(scene,out,width,height):
  vf=f'[0:v]fps={FPS}:start_time=0,trim=start_frame={first}:end_frame={first+frames},setpts=N/({FPS}*TB),crop={w}:{h}:{x}:{y},'
  x0=f'((W-W/({z}))*({ax}))';y0=f'((H-H/({z}))*({ay}))'
  x1=f'({x0}+W/({z}))';y1=f'({y0}+H/({z}))'
- vf+=f"perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}':sense=source:eval=frame:interpolation=cubic,scale={width}:{height}:flags=lanczos,setsar=1,format=yuv420p[v0]"
+ vf+=f"perspective=x0='{x0}':y0='{y0}':x1='{x1}':y1='{y0}':x2='{x0}':y2='{y1}':x3='{x1}':y3='{y1}':sense=source:eval=frame:interpolation=cubic,scale={width}:{height}:flags=lanczos:in_color_matrix=bt709:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p[v0]"
  inputs=['-threads','1','-i',str(src)];last='v0';filters=[vf]
  for i,c in enumerate(scene.get('labels',[])):
   overlay=out.parent/(out.stem+f'-label{i}.png')

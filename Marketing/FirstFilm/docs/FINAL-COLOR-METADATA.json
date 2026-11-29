@@ -1,0 +1,26 @@
+[
+  {
+    "file": "Nearpane-ZH-v5-4K.mp4",
+    "before_sha256": "99c723bc0fce7d0f193d18c2f7048d0de4d916c322cf130fd693c7300f9191e9",
+    "after_sha256": "bdb8091f346b16681787de5000889aff8fd34673eecfdde8a40f0999201493ef",
+    "operation": "SDR709 metadata normalization only; no picture or audio re-encoding."
+  },
+  {
+    "file": "Nearpane-ZH-v5-1080p.mp4",
+    "before_sha256": "f0562780a82eb7d349d62b2e07ae26851ae70852be5d5f1bd25bcd0e07c0ba98",
+    "after_sha256": "ef77e36440479f8a2ee1f4f79b1cbd32d3e93de42d150ea997c9cd6d874d8305",
+    "operation": "SDR709 metadata normalization only; no picture or audio re-encoding."
+  },
+  {
+    "file": "Nearpane-ZH-v5-Music-Only-1080p.mp4",
+    "before_sha256": "2db47a07723091bbd356762e331fd05588a142484003183ac95837441511c5f3",
+    "after_sha256": "7d7bcf27421c1573e41a5c6add1c49db2bdba07bbd2ad9e72385026181771341",
+    "operation": "SDR709 metadata normalization only; no picture or audio re-encoding."
+  },
+  {
+    "file": "Nearpane-v5-core-proof-1080p.mp4",
+    "before_sha256": "17055359557c2b05fa23b82382ecf23a21b2aa7634b256e31e85c8eb7f795cff",
+    "after_sha256": "8a061657970aa0bf7b5f747aed64a2000e7b9cd964f21948739f2eeb4071c62a",
+    "operation": "SDR709 metadata normalization only; no picture or audio re-encoding."
+  }
+]

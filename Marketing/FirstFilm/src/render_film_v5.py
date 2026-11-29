@@ -16,7 +16,7 @@ def render_brand(scene,out,width,height):
          f"fps=30:start_time=0,select='eq(n,{round(scene['in']*FPS)})'",'-frames:v','1',str(frame)])
     poster=out.with_suffix('.png')
     end_frame(Image.open(frame),width,height,tuple(scene['photo_box'])).convert('RGB').save(poster)
-    run(['ffmpeg','-hide_banner','-loglevel','warning','-y','-loop','1','-framerate','30','-i',str(poster),
+    run(['ffmpeg','-hide_banner','-loglevel','warning','-y','-loop','1','-framerate','30','-i',str(poster),'-vf','scale=iw:ih:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709',
          '-frames:v',str(round(scene['duration']*FPS)),'-an','-c:v','libx264','-threads','3',
          '-crf','17','-preset','fast','-pix_fmt','yuv420p','-colorspace','bt709','-color_primaries','bt709',
          '-color_trc','bt709','-color_range','tv','-movflags','+faststart',str(out)])
@@ -32,7 +32,7 @@ def render_detail(scene,out,width,height):
     if abs(pw/ph-w/h)>.005:raise ValueError('Native product photo must remain uniformly scaled')
     filters=f'[0:v]fps=30:start_time=0,trim=start_frame={first}:end_frame={first+frames},setpts=N/(30*TB),crop={w}:{h}:{x}:{y},scale={pw}:{ph}:flags=lanczos,format=rgb24[photo];'
     filters+='[photo][2:v]alphamerge[rounded];[1:v][rounded]overlay='+f'{px}:{py}:shortest=1[stage];'
-    filters+='[3:v]format=rgba,fade=t=in:st=0.12:d=0.4:alpha=1[caption];[stage][caption]overlay=0:0:shortest=1,format=yuv420p[v]'
+    filters+='[3:v]format=rgba,fade=t=in:st=0.12:d=0.4:alpha=1[caption];[stage][caption]overlay=0:0:shortest=1:format=rgb,scale=iw:ih:out_color_matrix=bt709:out_range=tv,setsar=1,format=yuv420p,setparams=range=limited:color_primaries=bt709:color_trc=bt709:colorspace=bt709[v]'
     run(['ffmpeg','-hide_banner','-loglevel','warning','-y','-threads','1','-i',str(source),
         '-loop','1','-framerate','30','-i',str(background),'-loop','1','-framerate','30','-i',str(alpha),
         '-loop','1','-framerate','30','-i',str(caption),'-filter_complex_threads','2','-filter_complex',filters,
@@ -42,10 +42,11 @@ def render_detail(scene,out,width,height):
 def build(config,out,width,height,resume=False,music_only=False):
     cfg=json.loads(Path(config).read_text()); out=Path(out);out.parent.mkdir(parents=True,exist_ok=True)
     stage=out.parent/f'stages-{width}';stage.mkdir(parents=True,exist_ok=True)
+    renderer_digest=hashlib.sha256(b''.join((ROOT/'src'/name).read_bytes() for name in ['render_film_v5.py','render_camera_v5.py','film_style_v5.py'])).hexdigest()
     clips=[];boundaries=[];framecount=0
     for i,scene in enumerate(cfg['scenes']):
         clip=stage/f'{i:02}-{scene["id"]}.mp4'
-        key=hashlib.sha256(json.dumps({'scene':scene,'size':[width,height]},sort_keys=True).encode()).hexdigest()
+        key=hashlib.sha256(json.dumps({'scene':scene,'size':[width,height],'renderer':renderer_digest},sort_keys=True).encode()).hexdigest()
         keyfile=clip.with_suffix('.key')
         if not(resume and clip.exists() and keyfile.exists() and keyfile.read_text()==key):
             if scene.get('type','native')=='brand':render_brand(scene,clip,width,height)
@@ -61,8 +62,9 @@ def build(config,out,width,height,resume=False,music_only=False):
     playlist.write_text(''.join("file '"+str(p.resolve()).replace("'","'\\''")+"'\n" for p in clips))
     audio=ROOT/'assets/audio/v5'/('music-stem.wav' if music_only else 'nearpane-v5-master.wav')
     run(['ffmpeg','-hide_banner','-loglevel','warning','-y','-f','concat','-safe','0','-i',str(playlist),'-i',str(audio),
-         '-map','0:v:0','-map','1:a:0','-c:v','copy','-c:a','aac','-b:a','320k','-ar','48000',
-         '-t',str(framecount/FPS),'-movflags','+faststart',str(out)])
+         '-map','0:v:0','-map','1:a:0','-c:v','copy','-bsf:v','h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1:video_full_range_flag=0','-c:a','aac','-b:a','320k','-ar','48000',
+         '-color_primaries','bt709','-color_trc','bt709','-colorspace','bt709','-color_range','tv',
+         '-t',str(framecount/FPS),'-movflags','+faststart+write_colr',str(out)])
     receipt={'revision':5,'duration':framecount/FPS,'frames':framecount,'canvas':[width,height],'fps':FPS,
         'source_config':str(Path(config).name),'boundaries':boundaries,'audio':str(audio.relative_to(ROOT)),
         'picture_method':'Uniform crop and subpixel camera only; native PTS conformed before trimming; no synthetic interface, cursor, artwork, card expansion or reorder.',

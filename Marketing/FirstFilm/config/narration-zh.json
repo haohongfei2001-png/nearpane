@@ -1,0 +1,25 @@
+{
+  "language": "Chinese",
+  "model": "hexgrad/Kokoro-82M-v1.1-zh",
+  "revision": "01e7505bd6a7a2ac4975463114c3a7650a9f7218",
+  "speaker": "zf_001",
+  "model_license": "Apache-2.0",
+  "seed": 1129,
+  "speed": 1.0,
+  "clips": [
+    {
+      "key": "closing",
+      "text": "让音乐，留在手边。",
+      "target_start": 32.4,
+      "target_end": 34.3600208333
+    }
+  ],
+  "music_ducking": false,
+  "notes": [
+    "The song leads the complete product demonstration.",
+    "One ordinary Mandarin female preset line only on the final brand card.",
+    "Do not reuse the older Uncle_Fu voice or the six dialogue ducks."
+  ],
+  "film_revision": 5,
+  "generation_revision": 4
+}

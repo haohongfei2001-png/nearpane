@@ -26,7 +26,7 @@ def layer(width,height,copy,kicker='',position='bottom',dark=False):
  elif position=='right_bottom':
   x,y,size=2210,1760,104
  else:
-  x,y,size=240,2000,104
+  x,y,size=240,2010,104
  lines=copy.split('\n');lineheight=size*1.35
  if kicker:text(im,kicker,(x*s,(y-100)*s),40*s,color)
  for i,line in enumerate(lines):text(im,line,(x*s,(y+i*lineheight)*s),size*s,color,True)

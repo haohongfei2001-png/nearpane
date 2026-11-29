@@ -3,8 +3,8 @@
 import argparse,hashlib,json,shutil,zipfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-SOURCES=["audio_utils.py","film_style_v5.py","render_camera_v5.py","render_film_v5.py","build_audio_v5.py","align_native_audio_v5.py","create_reading_document_v5.py","export_frames_v5.py","package_v5.py","synthesize_voice_v4.py","download_voice_v4.py"]
-DOCS=["ACCEPTANCE.md","HOLDSNOW-FILM-LANGUAGE.md","REVISION-SCOPE.json","NATIVE-CAPTURE-PLAN-V5.md","NARRATION.md","RENDERING.md","NATIVE-EVIDENCE-V5.json","FINAL-VIDEO-QA.json","DELIVERY-INDEX.json"]
+SOURCES=["audio_utils.py","film_style_v5.py","render_camera_v5.py","render_film_v5.py","build_audio_v5.py","align_native_audio_v5.py","create_reading_document_v5.py","export_frames_v5.py","finalize_metadata_v5.py","verify_video.py","package_v5.py","synthesize_voice_v4.py","download_voice_v4.py"]
+DOCS=["ACCEPTANCE.md","HOLDSNOW-FILM-LANGUAGE.md","REVISION-SCOPE.json","NATIVE-CAPTURE-PLAN-V5.md","NARRATION.md","RENDERING.md","NATIVE-EVIDENCE-V5.json","FINAL-VIDEO-QA.json","FINAL-COLOR-METADATA.json","FINAL-AUDIO-CONTINUITY.json","CLOSING-MIX-ASR.json","MUSIC-ONLY-PICTURE-CHECK.json","DELIVERY-INDEX.json"]
 def make(destination):
  out=Path(destination);out.mkdir(parents=True,exist_ok=True)
  dest=out/"Nearpane-v5-Chinese-Production-Project"
@@ -19,9 +19,9 @@ def make(destination):
  for name in ["README.md","requirements.txt",".gitignore"]:copy(name)
  for name in SOURCES:copy("src/"+name)
  for name in DOCS:copy("docs/"+name)
- for name in ["film-zh-v5.json","narration-zh.json"]:copy("config/"+name)
+ for name in ["film-zh-v5.json","core-proof-v5.json","narration-zh.json"]:copy("config/"+name)
  for name in ["licenses","assets/fonts","assets/environment","assets/music-source","assets/workspace/fonts","assets/audio/narration/raw","assets/audio/narration/processed","assets/audio/v5"]:copy(name)
- for name in ["weekend-plan-zh.pdf","weekend-plan-preview-1.png","weekend-plan-preview-2.png","weekend-plan-preview-3.png"]:copy("assets/workspace/"+name)
+ for name in ["weekend-plan-zh.pdf","weekend-plan-page2-zh.pdf","weekend-plan-preview-1.png","weekend-plan-preview-2.png","weekend-plan-preview-3.png"]:copy("assets/workspace/"+name)
  cfg=json.loads((ROOT/"config/film-zh-v5.json").read_text())
  native_dirs=sorted({str(Path(s["file"]).parent) for s in cfg["scenes"]})
  for name in native_dirs:copy(name)

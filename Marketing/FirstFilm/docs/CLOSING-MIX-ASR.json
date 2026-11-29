@@ -1,0 +1,13 @@
+{
+  "model": "whisper-small",
+  "language": "zh",
+  "actual_final_mix_transcript": [
+    {
+      "start": 31.2,
+      "end": 34.2,
+      "text": "让音乐留在手边"
+    }
+  ],
+  "expected_copy": "让音乐，留在手边。",
+  "scope": "Single final-mix recognition check; not human audition, timbre approval or a guarantee of subjective intelligibility."
+}

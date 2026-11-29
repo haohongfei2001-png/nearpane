@@ -1,0 +1,116 @@
+{
+  "revision": 5,
+  "duration_seconds": 35,
+  "scope": "Chinese landscape",
+  "source_branch": "feature/film-v5",
+  "media_storage": "External durable file links; original binaries are excluded from Git",
+  "package_integrity": {
+    "bytes": 213849054,
+    "sha256": "62b0398de35f633ebdbb56609475e85936b5dfa0889e8309e3e33389d33f73ec",
+    "files": 106,
+    "manifest_verified": true,
+    "zip_crc_verified": true,
+    "all_timeline_sources_present": true
+  },
+  "files": [
+    {
+      "file": "Nearpane-v5-Chinese-Production-Project.zip",
+      "bytes": 213849054,
+      "sha256": "62b0398de35f633ebdbb56609475e85936b5dfa0889e8309e3e33389d33f73ec",
+      "library_file_id": "libfile_a66261a7fefc8191a31d154cc429264f",
+      "file_id": "file_00000000877881f6a25e6e17ea6945b7",
+      "version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_a66261a7fefc8191a31d154cc429264f&account_id=personal"
+    },
+    {
+      "file": "Nearpane-ZH-v5-1080p.mp4",
+      "bytes": 4998421,
+      "sha256": "ef77e36440479f8a2ee1f4f79b1cbd32d3e93de42d150ea997c9cd6d874d8305",
+      "library_file_id": "libfile_bfe1ffc43a188191b509ad3d44873864",
+      "file_id": "file_00000000f56081f688d3721b22dcb054",
+      "version": 4,
+      "url": "https://chatgpt.com/library?file_id=libfile_bfe1ffc43a188191b509ad3d44873864&account_id=personal"
+    },
+    {
+      "file": "Nearpane-ZH-v5-4K.mp4",
+      "bytes": 11303918,
+      "sha256": "bdb8091f346b16681787de5000889aff8fd34673eecfdde8a40f0999201493ef",
+      "library_file_id": "libfile_7ee08fad12e88191aac75fb5e5b5a257",
+      "file_id": "file_00000000beac81f68abac43e6c867a1f",
+      "version": 4,
+      "url": "https://chatgpt.com/library?file_id=libfile_7ee08fad12e88191aac75fb5e5b5a257&account_id=personal"
+    },
+    {
+      "file": "Nearpane-ZH-v5-Music-Only-1080p.mp4",
+      "bytes": 4998553,
+      "sha256": "7d7bcf27421c1573e41a5c6add1c49db2bdba07bbd2ad9e72385026181771341",
+      "library_file_id": "libfile_d82224be42148191b43e4e8da8c90a29",
+      "file_id": "file_00000000d08481f6b2b41387053e1b2f",
+      "version": 1,
+      "url": "https://chatgpt.com/library?file_id=libfile_d82224be42148191b43e4e8da8c90a29&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-Publication-Credits.txt",
+      "bytes": 3052,
+      "sha256": "6ec229be0637f1c3b8fd4edaa0c897eb341ac38e51e233166ecdf7ad1f93fe13",
+      "library_file_id": "libfile_5ffc7b0e18c081919f7e503ea5559a65",
+      "file_id": "file_00000000ca9c81f6b96e9f9b167d72de",
+      "version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_5ffc7b0e18c081919f7e503ea5559a65&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-Acceptance.md",
+      "bytes": 4532,
+      "sha256": "9e266c86da0c9b5de5a38cf80445aceed9f52f9eb9de918bddedef1e3d8b8d55",
+      "library_file_id": "libfile_247ae50956dc8191a70b5ccadbacf242",
+      "file_id": "file_000000006efc81f6b07807b67c166431",
+      "version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_247ae50956dc8191a70b5ccadbacf242&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-core-proof-1080p.mp4",
+      "bytes": 680960,
+      "sha256": "8a061657970aa0bf7b5f747aed64a2000e7b9cd964f21948739f2eeb4071c62a",
+      "library_file_id": "libfile_fa98447825ec8191bd57d38bd5dd55b4",
+      "file_id": "file_00000000553881f69a72b7f09525e2ef",
+      "version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_fa98447825ec8191bd57d38bd5dd55b4&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-Closing-Voice.srt",
+      "bytes": 60,
+      "sha256": "188a9c079d71b55e5a5b69ab77be7b37cb5cd87ae82879430f6c2ea53ba69799",
+      "library_file_id": "libfile_5e4be5c59ca881918f403e28055f09d0",
+      "file_id": "file_00000000ea8881f6a4174b6e84e262fe",
+      "version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_5e4be5c59ca881918f403e28055f09d0&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-cover-4K.png",
+      "bytes": 402303,
+      "sha256": "29af20d85a3865246a0625430ed9b8f947646bb138f302c60aaf9904857866f2",
+      "library_file_id": "libfile_0e5c06e6e4788191bd5f515859e41016",
+      "file_id": "file_000000000b3881f6b78167fb60106ac3",
+      "version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_0e5c06e6e4788191bd5f515859e41016&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-keyframes.jpg",
+      "bytes": 402271,
+      "sha256": "d4dcb14dc0ccc340cc4c71117bae14310bf58eff2af409b24f78ddd4a4ac3f09",
+      "library_file_id": "libfile_6e940e99da1481919323998d4807df2e",
+      "file_id": "file_0000000063a481f68c59541137ba7781",
+      "version": 4,
+      "url": "https://chatgpt.com/library?file_id=libfile_6e940e99da1481919323998d4807df2e&account_id=personal"
+    },
+    {
+      "file": "Nearpane-v5-keyframes-and-cover.zip",
+      "bytes": 9940910,
+      "sha256": "4bcd742babbefdfd1c2ab69a67c13523132940ad0124788741d1dca66e9088a1",
+      "library_file_id": "libfile_b608ed21e77081919c161ec7a7360705",
+      "file_id": "file_00000000809081f6aaaff43655681043",
+      "version": 1,
+      "url": "https://chatgpt.com/library?file_id=libfile_b608ed21e77081919c161ec7a7360705&account_id=personal"
+    }
+  ]
+}

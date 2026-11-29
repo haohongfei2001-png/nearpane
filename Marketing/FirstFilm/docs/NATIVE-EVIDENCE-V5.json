@@ -1,0 +1,44 @@
+{
+  "product_baseline": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "capture_commit": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "capture_documentation_commit": "bb91c0af06bdf91982647e611d55dfa7c81fb861",
+  "capture_run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46228495847",
+  "current_capture_archive": "https://chatgpt.com/library?file_id=libfile_a5c1e4dfcb1c8191b3041e9b7e169f63&account_id=personal",
+  "geometry": {
+    "width_pt": 280,
+    "photography_scale": 1,
+    "backing_scale": 2,
+    "lyrics_height_pt": 192,
+    "riftlet_height_empty_pt": 76,
+    "riftlet_height_filled_pt": 144,
+    "gap_pt": 8,
+    "top_pt": 52,
+    "right_pt": 28
+  },
+  "native_screenshot_change": {
+    "last_empty_frame_seconds": 23.45,
+    "first_filled_frame_seconds": 23.5,
+    "interpolated_height": false
+  },
+  "source_offsets": {
+    "A2": 137.60952812311672,
+    "B2": 148.16762957870583,
+    "retained_QQ": 160.5450016285
+  },
+  "not_observed": [
+    "No-session first appearance in finalA2 take",
+    "Actual successful module reorder",
+    "AI composer attachment",
+    "FreshQQ take on current baseline"
+  ],
+  "ai_block": "The installed Chrome GPU helper failed strict/deep signature integrity because of resource-fork/Finder metadata. Browser was not launched and no attachment or message was sent.",
+  "passed": [
+    "Actual Music playback and original cover",
+    "Native lyrics follow real source clock",
+    "Actual Music-to-Preview switch and document scroll",
+    "Actual hover cover/controls/progress",
+    "Actual complete document-region screenshot",
+    "Actual76pt-to144pt tray change with original icons"
+  ],
+  "raw_audit": "assets/native/v5/FINAL-NATIVE-AUDIT.json"
+}

@@ -1,0 +1,177 @@
+{
+  "revision": 5,
+  "title": "让音乐，留在手边。",
+  "scope": "Chinese 16:9 only",
+  "duration": 35.0,
+  "fps": 30,
+  "product_baseline": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "capture_commit": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "release_stage": "Product preview; no verified unified public consumer download",
+  "scenes": [
+    {
+      "id": "opening",
+      "type": "detail",
+      "file": "assets/native/v5/A/A-fullscreen.mov",
+      "in": 3.9904718768832765,
+      "duration": 2.3,
+      "source_crop": [
+        3104,
+        72,
+        736,
+        736
+      ],
+      "photo": [
+        2256,
+        408,
+        1344,
+        1344
+      ],
+      "headline": "让音乐，\n留在手边。",
+      "kicker": "Nearpane",
+      "provenance": "Real Music playback and original cover in native hover state; then actual pointer leave. Editorial crop of the original desktop only."
+    },
+    {
+      "id": "work",
+      "type": "native",
+      "file": "assets/native/v5/A/A-fullscreen.mov",
+      "in": 6.290471876883288,
+      "duration": 13.366666666666667,
+      "zoom": [
+        [
+          0,
+          1
+        ],
+        [
+          6.5,
+          1
+        ],
+        [
+          13.366666666666667,
+          1.025
+        ]
+      ],
+      "labels": [
+        {
+          "text": "切换窗口，歌词继续。",
+          "position": "bottom",
+          "dark": false,
+          "start": 1.0,
+          "end": 6.5,
+          "fade": 0.35
+        }
+      ],
+      "provenance": "Continuous native Music-to-Preview recording, actual original multi-page document and real scroll. Song clock retained from opening."
+    },
+    {
+      "id": "controls",
+      "type": "detail",
+      "file": "assets/native/v5/A/A-fullscreen.mov",
+      "in": 19.657138543549934,
+      "duration": 6.333333333333333,
+      "source_crop": [
+        3104,
+        72,
+        736,
+        736
+      ],
+      "photo": [
+        2256,
+        408,
+        1344,
+        1344
+      ],
+      "headline": "不必切回\n播放器。",
+      "kicker": "Apple Music",
+      "provenance": "Actual pointer enters native lyric card and actual artwork/play controls/progress appear. No playback pause or seek is claimed."
+    },
+    {
+      "id": "qqmusic",
+      "type": "native",
+      "file": "assets/native/qqmusic/source2-fullscreen.mov",
+      "in": 3.0549983715000053,
+      "duration": 2.6666666666666665,
+      "zoom": [
+        [
+          0,
+          1
+        ],
+        [
+          3,
+          1
+        ]
+      ],
+      "labels": [
+        {
+          "text": "也支持 QQ 音乐。",
+          "kicker": "多种播放器",
+          "position": "macro_left",
+          "dark": true,
+          "start": 0.05,
+          "end": 2.5666666666666664,
+          "fade": 0.2
+        }
+      ],
+      "provenance": "Existing verified real QQ Music native session from the previous filming baseline; source-clock matched. This is a separate session, not automatic gapless player handoff. Earlier filming scale is preserved and not represented as current-main capture."
+    },
+    {
+      "id": "screenshot",
+      "type": "native",
+      "file": "assets/native/v5/B/B-fullscreen.mov",
+      "in": 18.099037087960824,
+      "duration": 6.533333333333333,
+      "zoom": [
+        [
+          0,
+          1
+        ],
+        [
+          6.533333333333333,
+          1
+        ]
+      ],
+      "labels": [
+        {
+          "text": "也能搭配截图助手。",
+          "position": "bottom",
+          "dark": false,
+          "start": 0.1,
+          "end": 6.413333333333333,
+          "fade": 0.25
+        }
+      ],
+      "provenance": "Actual original document selection and screenshot intake. Real76pt empty tray becomes144pt filled tray on observed native frame. No generated intermediate height. No AI-attachment success claim."
+    },
+    {
+      "id": "brand",
+      "type": "brand",
+      "file": "assets/native/v5/B/B-fullscreen.mov",
+      "in": 24.633333333333333,
+      "duration": 3.8,
+      "photo_box": [
+        3152,
+        72,
+        3840,
+        1092
+      ],
+      "provenance": "Explicit editorial freeze of the actual two-card desktop immediately following the preceding shot; product-preview CTA."
+    }
+  ],
+  "audio": {
+    "source": "assets/music-source/candidates/good-to-go.ogg",
+    "source_start": 141.6,
+    "entrance_fade": 0.008,
+    "ending_fade": 1.2,
+    "music_lufs": -17,
+    "closing_voice_start": 32.4,
+    "opening_boundary_note": "Starts at141.60, just before the accepted approximate141.62 phrase boundary, to retain the opening And syllable."
+  },
+  "frame_conformance": "Native VFR PTS conformed from origin before trim. Global cuts chosen on30fps boundaries. Independent source inpoints rounded to nearest frame; native rate unchanged.",
+  "not_claimed": [
+    "First appearance from no-session state",
+    "Successful AI draft attachment",
+    "Observed module reorder",
+    "Fresh current-main QQ verification",
+    "Shipped unified Nearpane download or first-install preset",
+    "Automatic online lyric matching; selected actual LRC was imported"
+  ]
+}

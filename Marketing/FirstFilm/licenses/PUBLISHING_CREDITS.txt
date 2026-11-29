@@ -1,0 +1,32 @@
+NEARPANE — V5 PUBLICATION CREDITS
+
+Music and lyrics: “Good To Go” by Josh Woodward, from The Simple Life (2008).
+Original album artwork: The Simple Life, Josh Woodward.
+Music, words and original artwork used under Creative Commons Attribution 3.0 United States.
+
+Artist: https://www.joshwoodward.com/
+License: https://creativecommons.org/licenses/by/3.0/us/
+Recording: https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg
+Artwork: https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg
+Canonical lyric evidence published by the artist: https://www.youtube.com/watch?v=lqzEFoG2XUE
+
+Editorial changes: continuous35-second excerpt from original141.60–176.60seconds;8ms technical entrance ramp,1.2second endpoint fade,48kHz stereo preparation and static loudness normalization. No internal song edit, loop, dialogue ducking, speed or pitch change. Music uses the original cover; QQ Music uses the previously documented600×600 compatibility thumbnail from the original1425×1424 image. No artist endorsement is implied.
+
+—— 中文发布署名 ——
+音乐与歌词：《Good To Go》，Josh Woodward，选自The Simple Life（2008）。
+原专辑封面：Josh Woodward，《The Simple Life》。音乐、歌词及封面依据CC BY3.0 US使用。
+本片连续节选原曲141.60—176.60秒（35秒），作8毫秒技术入淡、最后1.2秒淡出及响度处理；未改变速度或音高，没有因旁白反复压低歌曲。QQ音乐中的封面为原图的兼容缩略和重编码版本。艺人未参与或代言本产品。
+艺人：https://www.joshwoodward.com/
+授权：https://creativecommons.org/licenses/by/3.0/us/
+录音来源：https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg
+封面来源：https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg
+
+—— 片尾语音 ——
+“让音乐，留在手边。”为AI合成普通话女声，使用Kokoro的zf_001通用预设；未使用第三方参考录音克隆真实人物。V5保留V4生成的原始短句，调整其在本片中的位置。
+模型：https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+运行时：https://github.com/hexgrad/kokoro
+固定模型版本与Apache-2.0许可记录见NARRATION-RIGHTS.json及相邻归档。
+
+Keep the complete applicable credit with every public film/social post or accompanying page, including creator, title, license, source and changes. Do not register the third-party recording as exclusive ContentID material. The version without narration uses the same licensed song and still requires attribution.
+
+Editorial typography: Inter and Noto Sans CJK, SIL OFL1.1; license files included. The reading proposal is original production copy. The seascape is the original generated production environment retained from prior production, genuinely used as the native desktop wallpaper; no product UI is generated. Native macOS and third-party app pixels are contextual demonstrations, not endorsements.

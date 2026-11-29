@@ -1,0 +1,84 @@
+{
+  "revision": 5,
+  "title": "让音乐，留在手边。",
+  "scope": "Chinese 16:9 only",
+  "duration": 7.5,
+  "fps": 30,
+  "product_baseline": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "capture_commit": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "release_stage": "Product preview; no verified unified public consumer download",
+  "scenes": [
+    {
+      "id": "opening",
+      "type": "detail",
+      "file": "assets/native/v5/A/A-fullscreen.mov",
+      "in": 3.9904718768832765,
+      "duration": 2.3,
+      "source_crop": [
+        3104,
+        72,
+        736,
+        736
+      ],
+      "photo": [
+        2256,
+        408,
+        1344,
+        1344
+      ],
+      "headline": "让音乐，\n留在手边。",
+      "kicker": "Nearpane",
+      "provenance": "Real Music playback and original cover in native hover state; then actual pointer leave. Editorial crop of the original desktop only."
+    },
+    {
+      "id": "work",
+      "type": "native",
+      "file": "assets/native/v5/A/A-fullscreen.mov",
+      "in": 6.290471876883288,
+      "duration": 5.2,
+      "zoom": [
+        [
+          0,
+          1
+        ],
+        [
+          6.5,
+          1
+        ],
+        [
+          13.366666666666667,
+          1.025
+        ]
+      ],
+      "labels": [
+        {
+          "text": "切换窗口，歌词继续。",
+          "position": "bottom",
+          "dark": false,
+          "start": 1.0,
+          "end": 5.1,
+          "fade": 0.35
+        }
+      ],
+      "provenance": "Continuous native Music-to-Preview recording, actual original multi-page document and real scroll. Song clock retained from opening."
+    }
+  ],
+  "audio": {
+    "source": "assets/music-source/candidates/good-to-go.ogg",
+    "source_start": 141.6,
+    "entrance_fade": 0.008,
+    "ending_fade": 1.2,
+    "music_lufs": -17,
+    "closing_voice_start": 32.4,
+    "opening_boundary_note": "Starts at141.60, just before the accepted approximate141.62 phrase boundary, to retain the opening And syllable."
+  },
+  "frame_conformance": "Native VFR PTS conformed from origin before trim. Global cuts chosen on30fps boundaries. Independent source inpoints rounded to nearest frame; native rate unchanged.",
+  "not_claimed": [
+    "First appearance from no-session state",
+    "Successful AI draft attachment",
+    "Observed module reorder",
+    "Fresh current-main QQ verification",
+    "Shipped unified Nearpane download or first-install preset",
+    "Automatic online lyric matching; selected actual LRC was imported"
+  ]
+}

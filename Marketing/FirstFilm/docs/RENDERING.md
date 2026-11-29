@@ -17,6 +17,8 @@ python src/render_film_v5.py config/film-zh-v5.json --out out/Nearpane-ZH-v5-Mus
 
 若只需要1080p分发件，可由4K最终母版直接缩小，以保持相同剪辑。
 
+最终H.264流与MP4均显式标记有限范围BT.709。`finalize_metadata_v5.py`可对已渲染文件补齐这些色彩标记，复制现有画面和声音数据而不重编码。当前交付文件已完成此步骤并重新完整解码检查。
+
 ## 摄影与时间规则
 
 `render_camera_v5.py`使用原始录屏的PTS从起点先转为30fps，再按帧选取内容。不能先seek后重建起点，否则原生可变帧率中的静止时段可能被压缩。
