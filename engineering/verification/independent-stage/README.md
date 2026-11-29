@@ -11,6 +11,19 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+[d092dabf native evidence](cloud-d092dabf/README.md) keeps its original failures:
+FAST9/9+merge but yellow/return fail; FULL13/14, yellow not reached, three-window
+return and all cleanup pass. Ordinary Release ABBA is INCOMPLETE(10,10,3,10),
+with no demonstrated speedup. A separate same-code trace-overhead experiment
+uses identical sealed Release bytes and unchanged physical/cleanup gates.
+
+The FULL census failure now admits one whole fresh read when every ordinary
+owner is unavailable while a nonregular lookup succeeds; no accepted ordinary
+row may survive in that failed half. All identity and independent full-read
+requirements remain. [Exact Mac receipts](ordinary-owner-retry-target/README.md):
+12 targeted passes;466 related cases(465 pass,one skip),35 unchanged pins.
+This new native recovery and the late-AXNotice minimize race remain unqualified.
+
 The original-window minimize transition now covers the last-HIDE second and
 third reads and the idle original AX-notice boundary. Two fresh whole-state
 proofs, original receiver/owner/WAL continuity and healthy leases remain

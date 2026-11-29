@@ -167,12 +167,43 @@ struct OverviewOwnerLookupRetryTests {
         #expect(result.windows.first?.metadata?.launchMicroseconds == 999) // No row or role from the good half.
     }
 
-    @Test(arguments: ["partialOwner", "bothUnavailable", "bothNormal", "extraIssue", "truncatedIssues", "identity",
+    @Test(arguments: [false, true])
+    func aResolvedNonregularOwnerDoesNotMaskLossOfAllOrdinaryOwners(_ closing: Bool) throws {
+        var fixture = Fixture(closing: closing)
+        // FULL d092: five of six application lookups are unavailable, the sixth
+        // is non-regular, and no ordinary window is accepted. Mirror both sides.
+        if closing {
+            fixture.second.census?.ownersUnavailable -= 1
+            fixture.second.census?.ownersNotRegular = 1
+        } else {
+            fixture.first.census?.ownersUnavailable -= 1
+            fixture.first.census?.ownersNotRegular = 1
+        }
+        let first = fixture.attempt(), next = fixture.next()
+        #expect(first.unavailableOwners == (closing ? .closing : .opening))
+        var calls = 0, budgets = [Double?]()
+        let result = try Reader.completeOverview(fixture.request, read: { budget in
+            calls += 1; budgets.append(budget)
+            return calls == 1 ? first : next
+        })
+        #expect(calls == 2 && budgets.count == 2 && budgets[0] == nil && budgets[1] == 10)
+        #expect(result == next.snapshot)
+        #expect(result.windows.map { $0.metadata?.number } == [777])
+        #expect(result.windows.first?.metadata?.launchMicroseconds == 999)
+    }
+
+    @Test(arguments: ["partialOwner", "missingBundle", "excludedBundle", "ownerAccounting", "bothUnavailable", "bothNormal", "extraIssue", "truncatedIssues", "identity",
                       "censusChanged", "limited", "background", "onscreen", "allSpaces", "active", "permission", "roles", "stage"])
     func unrelatedOrIncompleteEvidenceDoesNotRetry(_ reason: String) throws {
         var fixture = Fixture()
         switch reason {
-        case "partialOwner": fixture.first.census?.ownersUnavailable -= 1; fixture.first.census?.ownersNotRegular += 1
+        case "partialOwner":
+            fixture.first.windows = [fixture.second.windows[0]]
+            fixture.first.census?.ownersUnavailable -= 1; fixture.first.census?.ownersAccepted = 1
+            fixture.first.census?.acceptedWindows = 1; fixture.first.census?.ownerRejectedRows -= 1
+        case "missingBundle": fixture.first.census?.ownersUnavailable -= 1; fixture.first.census?.ownersMissingBundle = 1
+        case "excludedBundle": fixture.first.census?.ownersUnavailable -= 1; fixture.first.census?.ownersExcludedBundle = 1
+        case "ownerAccounting": fixture.first.census?.ownersUnavailable -= 1
         case "bothUnavailable": fixture.second = fixture.first
         case "bothNormal": fixture.first = fixture.second
         case "extraIssue": fixture.issues.record("membershipChanged")

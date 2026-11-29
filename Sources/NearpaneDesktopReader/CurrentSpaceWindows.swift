@@ -111,7 +111,7 @@ extension Reader {
         let ownerLookupsComplete: Bool
     }
 
-    /// The two observed all-owner lookup failures permit another *whole* read,
+    /// Loss of every ordinary owner's lookup permits another *whole* read,
     /// never an identity, row or role borrowed from the successful half. Classify
     /// every internal failure before the bounded public diagnostics are truncated.
     nonisolated static func unavailableOverviewOwners(first: List, second: List, issues: OverviewIssues,
@@ -134,10 +134,11 @@ extension Reader {
               left.eligibleSurfaceRows == right.eligibleSurfaceRows, left.parentExcludedRows == right.parentExcludedRows,
               left.ownersChecked == right.ownersChecked else { return nil }
 
-        func allUnavailable(_ list: List, _ facts: CatalogCensusFacts.Sample) -> Bool {
+        func allOrdinaryUnavailable(_ list: List, _ facts: CatalogCensusFacts.Sample) -> Bool {
             list.windows.isEmpty && facts.acceptedWindows == 0 && facts.ownersChecked > 0 &&
-                facts.ownersUnavailable == facts.ownersChecked && facts.ownersAccepted == 0 &&
-                facts.ownersNotRegular == 0 && facts.ownersMissingBundle == 0 && facts.ownersExcludedBundle == 0 &&
+                facts.ownersUnavailable > 0 && facts.ownersAccepted == 0 &&
+                facts.ownersUnavailable + facts.ownersNotRegular == facts.ownersChecked &&
+                facts.ownersMissingBundle == 0 && facts.ownersExcludedBundle == 0 &&
                 facts.ownerRejectedRows + facts.parentExcludedRows == facts.eligibleSurfaceRows
         }
         func ordinaryOwners(_ list: List, _ facts: CatalogCensusFacts.Sample) -> Bool {
@@ -150,9 +151,12 @@ extension Reader {
                     $0.process.hasLifecycleEvidence && $0.frame.isValid && min($0.frame.width, $0.frame.height) > 1
                 }
         }
-        if allUnavailable(first, left), ordinaryOwners(second, right),
+        // A non-regular application's successful lookup cannot restore a missing
+        // ordinary window. These counts choose one independent whole read only;
+        // they never identify an owner or make the incomplete attempt authoritative.
+        if allOrdinaryUnavailable(first, left), ordinaryOwners(second, right),
            issues.missingFirstRows == second.windows.count, issues.count == second.windows.count + 1 { return .opening }
-        if ordinaryOwners(first, left), allUnavailable(second, right),
+        if ordinaryOwners(first, left), allOrdinaryUnavailable(second, right),
            issues.missingFirstRows == 0, issues.count == 1 { return .closing }
         return nil
     }
