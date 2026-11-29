@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Same-runner ABBA measurements through the unchanged full native R4 acceptance.
+"""Same-runner ABBA measurements through an explicit native R4 scenario.
 
 Each donor retains its own clean source pin and embedded worker. The current
 checkout supplies one common external harness. Original failures remain failures;
@@ -17,6 +17,7 @@ import re
 import statistics
 import subprocess
 import sys
+import uuid
 
 from run import ROOT, atomic, runtime_checks, select_toolchain
 
@@ -131,7 +132,48 @@ def cleanup_gate(result, directory):
                 failures.append("persistedLedgerNotReleased:" + str(path.relative_to(directory)))
         except (OSError, ValueError):
             failures.append("persistedLedgerUnreadable:" + str(path.relative_to(directory)))
+    # A Host release flag cannot substitute for the exact worker's terminal
+    # ownership record. Match every lifecycle association, never an arbitrary
+    # closed line from another generation or an earlier point in the log.
+    workers = []
+    lifecycles = [p for profile in profiles for p in profile.rglob("spaces-lifecycle-*.json")]
+    if product.get("actualR4Inputs", 0) > 0 and not lifecycles:
+        failures.append("workerLifecycleMissing")
+    for path in lifecycles:
+        try:
+            record = json.loads(path.read_text())
+            nonce = str(uuid.UUID(record["nonce"]))
+            generation = str(uuid.UUID(record["owner"]["generation"]))
+            diagnostic = path.parent / ("spaces-worker-" + nonce + ".jsonl")
+            if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
+                    or record.get("schema") != 1 or record["owner"].get("backend") != "spaces"
+                    or path.name != "spaces-lifecycle-" + generation + ".json"
+                    or record.get("diagnostic") != diagnostic.name or diagnostic.is_symlink()
+                    or not diagnostic.resolve().is_relative_to(directory.resolve())):
+                raise ValueError("workerLifecycleIdentity")
+            with diagnostic.open("rb") as source:
+                source.seek(max(0, diagnostic.stat().st_size - 65536))
+                tail = source.read()
+            if not tail.endswith(b"\n"): raise ValueError("workerTerminalIncomplete")
+            terminal = json.loads(tail.splitlines()[-1])
+            worker, host = record["worker"], record["host"]
+            if (terminal.get("event") != "spacesWorker" or terminal.get("phase") not in ("closed", "released")
+                    or str(uuid.UUID(terminal["lifecycleNonce"])) != nonce
+                    or any(type(stamp.get(key)) is not int or stamp[key] <= 0
+                           for stamp in (worker, host) for key in ("pid", "birth"))
+                    or terminal.get("pid") != worker["pid"] or terminal.get("birth") != worker["birth"]
+                    or terminal.get("parentPID") != host["pid"] or terminal.get("parentBirth") != host["birth"]
+                    or terminal.get("transport") != 0 or terminal.get("status") != 0 or terminal.get("owned") != 0
+                    or type(terminal.get("flags")) is not int or terminal["flags"] & 128
+                    or terminal.get("engineDestroyed") is not True or terminal.get("pendingDrained") is not True):
+                raise ValueError("workerTerminalNotReleased")
+            workers.append({"path": str(path.relative_to(directory)), "sha256": digest(path),
+                            "diagnostic": str(diagnostic.relative_to(directory)), "diagnosticSHA256": digest(diagnostic),
+                            "nonce": nonce, "pid": worker["pid"], "birth": worker["birth"]})
+        except (OSError, ValueError, TypeError, KeyError, IndexError):
+            failures.append("workerTerminalUnconfirmed:" + str(path.relative_to(directory)))
     return {"confirmed": not failures, "failures": failures,
+            "workers": workers,
             "ledgers": [{"path": str(p.relative_to(directory)), "sha256": digest(p)} for p in ledgers
                         if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(directory.resolve())]}
 
@@ -155,13 +197,18 @@ def distribution(values):
             "p95MS": ordered[math.ceil(len(ordered) * .95) - 1], "maxMS": ordered[-1]}
 
 
-def comparison(runs, order, iterations):
+def comparison(runs, order, iterations, product_scenario="full"):
     expected = {f"singletonCycle/{index}" for index in range(1 + iterations * 3)}
     common = set.intersection(*(set(r["measurement"]["samples"]) for r in runs)) if runs else set()
     complete = (len(runs) == len(order) and common == expected and
                 all(r["cleanup"]["confirmed"] and r.get("conditions") == runs[0].get("conditions") for r in runs)
-                and bool(runs[0].get("conditions")))
+                and bool(runs[0].get("conditions")) and product_scenario in ("full", "switching")
+                and all(r.get("productScenario", "full") == product_scenario for r in runs)
+                and (product_scenario == "full" or all(
+                    r.get("productStatus") == "MEASUREMENT_COMPLETE" and r.get("actualR4Inputs") == len(expected)
+                    and r.get("productQualificationGranted") is False for r in runs)))
     result = {"status": "COMPARABLE" if complete else "INCOMPLETE", "qualificationGranted": False,
+              "productScenario": product_scenario,
               "sharedSteps": sorted(common, key=lambda s: int(s.rsplit("/", 1)[1])),
               "expectedSamplesPerRun": len(expected), "completedRuns": len(runs),
               "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
@@ -178,8 +225,10 @@ def comparison(runs, order, iterations):
     return result
 
 
-def collect(output, env, archive, bundles, order, iterations, initial_host):
+def collect(output, env, archive, bundles, order, iterations, initial_host, product_scenario="full"):
+    if product_scenario not in ("full", "switching"): raise ValueError("unknownProductScenario")
     report = {"schema": 1, "order": order, "iterations": iterations, "qualificationGranted": False,
+              "productScenario": product_scenario,
               "host": initial_host, "harnessRevision": bundles["B"]["revision"],
               "externalControllerArchiveSHA256": digest(archive), "bundles": bundles, "runs": [],
               "hostSampling": "disabledByRequest", "comparison": {"status": "NOT_RUN"}}
@@ -196,26 +245,30 @@ def collect(output, env, archive, bundles, order, iterations, initial_host):
         print(f"comparison {ordinal}/{len(order)} {label} {donor['revision']}", flush=True)
         try:
             result = runtime_checks(directory, env, archive, Path(donor["app"]), iterations,
-                                    donor["revision"], host_sampling=False)
+                                    donor["revision"], host_sampling=False, product_scenario=product_scenario)
             product = result.get("productReceipt") or {}
             gate = cleanup_gate(result, directory)
             run = {"ordinal": ordinal, "label": label, "revision": donor["revision"], "directory": directory.name,
                    "runtimeSummarySHA256": digest(directory / "summary.json"),
                    "productStatus": product.get("status"), "productReason": product.get("reason"),
+                   "productScenario": product.get("productScenario", "full"),
+                   "actualR4Inputs": product.get("actualR4Inputs"), "productQualificationGranted": product.get("qualificationGranted"),
                    "originalOverall": result.get("overall"), "cleanup": gate, "conditions": fixture_conditions(directory),
                    "measurement": singleton_samples(product, iterations)}
             atomic(directory / "comparison-run.json", run)
             report["runs"].append(run)
-            report["comparison"] = comparison(report["runs"], order, iterations)
+            report["comparison"] = comparison(report["runs"], order, iterations, product_scenario)
             atomic(output / "comparison.json", report)
             if not gate["confirmed"]:
                 report["stoppedReason"] = "cleanupUnconfirmed"; break
+            if run["productScenario"] != product_scenario:
+                report["stoppedReason"] = "productScenarioMismatch"; break
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
             report["stoppedReason"] = type(error).__name__ + ": " + str(error)
             # runtime_checks owns native cleanup. Never issue another run after
             # an exception whose cleanup outcome this orchestrator cannot prove.
             break
-    report["comparison"] = comparison(report["runs"], order, iterations)
+    report["comparison"] = comparison(report["runs"], order, iterations, product_scenario)
     atomic(output / "comparison.json", report)
     return report
 
@@ -228,6 +281,8 @@ def main():
         parser.add_argument("--" + label + "-revision", required=True)
     parser.add_argument("--archive", type=Path, required=True, help="common external harness archive; products keep their own worker")
     parser.add_argument("--order", choices=("ABBA", "BAAB", "AB", "BA"), default="ABBA")
+    parser.add_argument("--product-scenario", choices=("full", "switching"), default="full",
+                        help="same explicit scenario for both donors; switching grants measurement only")
     parser.add_argument("--iterations", type=int, choices=range(1, 11), default=3)
     args = parser.parse_args()
     os.umask(0o077)
@@ -251,7 +306,7 @@ def main():
         archive = args.archive.resolve(strict=True)
         toolchain = select_toolchain(env)
         if toolchain["status"] != "AVAILABLE": raise ValueError("installedCargoUnavailable")
-        report = collect(output, env, archive, bundles, args.order, args.iterations, host_identity())
+        report = collect(output, env, archive, bundles, args.order, args.iterations, host_identity(), args.product_scenario)
         return 0 if report["comparison"]["status"] == "COMPARABLE" else 1
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         atomic(output / "comparison.json", {"schema": 1, "status": "BLOCKED", "qualificationGranted": False,

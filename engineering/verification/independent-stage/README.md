@@ -11,6 +11,38 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+The latest [cdf4379c original native receipts](cloud-cdf4379c/README.md) stop
+before group editing or yellow minimize. FAST obtains 6 of 7 physical selections;
+the seventh fails the existing 0.9-second front-application verification before
+AXRaise. FULL obtains 2 of 3 selections; an already admitted background read
+returns an incomplete catalogue and revokes the owner before another window
+write. Both CG censuses contain the same number of rows, but the first census
+cannot obtain any of six application owners; the second classifies them again.
+This is neither a successful stale read nor proof that those processes exited.
+The strict rejection remains. Both lanes confirm all three windows returned,
+empty WALs and their original workers' terminal cleanup. They grant no full
+R4 qualification and contain no screen-change diagnostic event.
+
+The common measurement baseline records the actual existing front-focus reads and setter
+results in one bounded per-attempt summary. It adds no native query and keeps
+all activation decisions, short-circuit order and wait thresholds. An explicit
+`switching` measurement scenario also ends after the unchanged singleton cycle
+and its original final settlement, then uses the same production shutdown and
+double physical return. It can report only `MEASUREMENT_COMPLETE`; the default
+`full` scenario and formal evaluator retain all original checks. Controlled
+comparison additionally requires each exact worker's terminal cleanup, empty
+WAL, common measurement source, identical fixture conditions, sealed complete
+Release donors and one runner/boot. This separates latency evidence from the
+still-open later lifecycle checks without granting their qualification.
+Its [exact source and parser receipts](measurement-baseline-target/README.md)
+pass 18 Mac targets, 430 linked cases (429 pass, one skip), and 35 Python tests.
+The pending performance changes are absent from this baseline's source pins.
+
+FAST now uses the existing `--iterations 1`: all three singleton routes and
+the unchanged five subsequent merge/split selections still run before yellow.
+FULL retains `--iterations 3`. FAST's shorter prelude cannot establish FULL's
+complete repeated-series acceptance.
+
 The original [b7247b3d native evidence](cloud-b7247b3d/README.md) and
 [f3bc9aca native evidence](cloud-f3bc9aca/README.md) each record **15 inputs / 15
 double physical confirmations in both FAST and FULL**. The actual group merge,

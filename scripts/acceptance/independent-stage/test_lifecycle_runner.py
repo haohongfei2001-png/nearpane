@@ -231,21 +231,67 @@ class LifecycleRunnerTests(unittest.TestCase):
             root = Path(directory)
             archive = root / "engine.a"
             archive.touch()
-            for disabled in (False, True):
-                output = root / ("disabled" if disabled else "enabled")
+            for disabled, scenario in ((False, "full"), (True, "full"), (True, "switching")):
+                output = root / (("disabled-" if disabled else "enabled-") + scenario)
                 argv = ["run.py", str(output), "--scope", "runtime", "--archive", str(archive),
                         "--product-host", str(root / "Nearpane.app")]
                 if disabled:
                     argv.append("--no-host-sampling")
+                if scenario == "switching": argv += ["--product-scenario", "switching"]
                 with patch.object(sys, "argv", argv), patch("run.platform.system", return_value="Darwin"), \
                         patch("run.os.umask"), patch("run.select_toolchain", return_value={"status": "AVAILABLE"}), \
                         patch("run.subprocess.check_output", return_value="fixture-revision\n"), \
-                        patch("run.runtime_checks", return_value={"status": "PASS", "R4ProductPath": "PASS"}) as runtime, \
+                        patch("run.runtime_checks", return_value={"status": "PASS", "R4ProductPath":
+                            "MEASUREMENT_COMPLETE" if scenario == "switching" else "PASS"}) as runtime, \
                         patch("builtins.print"):
-                    self.assertEqual(main(), 0)
+                    self.assertEqual(main(), 1 if scenario == "switching" else 0)
                 self.assertEqual(runtime.call_args.kwargs["host_sampling"], not disabled)
+                self.assertEqual(runtime.call_args.kwargs["product_scenario"], scenario)
                 receipt = json.loads((output / "summary.json").read_text())
                 self.assertEqual(receipt["hostSampling"], "disabledByRequest" if disabled else "enabled")
+                self.assertEqual(receipt["productScenario"], scenario)
+
+    def test_switching_receipt_cannot_launch_crash_or_lifecycle_or_claim_full_pass(self):
+        apps = {name: {"executable": name} for name in ("FixtureA", "FixtureB", "Controller", "SplitViewHelper")}
+        for change, status in (({}, "MEASUREMENT_COMPLETE"), ({"status": "FAIL", "reason": "focus"}, "FAIL"),
+                               ({"status": "PRODUCT_R4_PASS"}, "UNKNOWN"), ({"nonce": "wrong"}, "UNKNOWN"),
+                               ({"purpose": "lifecycle"}, "UNKNOWN"), ({"productScenario": "full"}, "UNKNOWN"),
+                               ({"cleanup": False}, "UNKNOWN"), ({"qualificationGranted": True}, "UNKNOWN")):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as temporary:
+                directory = Path(temporary) / "runtime"
+                pids = iter((601, 602))
+                commands = []
+                def execute_product(command, out, name, env, *args, **kwargs):
+                    commands.append(name)
+                    if name == "engine":
+                        config = json.loads((out / "config.json").read_text())
+                        (out / "engine-result.json").write_text(json.dumps({"cleanup": True, "nonce": config["nonce"]}))
+                    else:
+                        self.assertEqual(name, "product")
+                        config = json.loads(Path(command[-1]).read_text())
+                        self.assertEqual(config["productScenario"], "switching")
+                        receipt = dict(status="MEASUREMENT_COMPLETE", cleanup=True, nonce=config["nonce"], purpose="product",
+                                       productScenario="switching", qualificationGranted=False, actualR4Inputs=4, foreignWindowReadback=True)
+                        receipt.update(change)
+                        (Path(config["output"]) / "product-result.json").write_text(json.dumps(receipt))
+                    return {"status": "PASS", "exit": 0}
+                def fixture(directory, child, nonce, count):
+                    return {"pid": child.pid, "birth": 1, "windows": [{"number": index + 1} for index in range(count)]}
+                with patch("run.build", return_value=apps), patch("run.wait_fixture", side_effect=fixture), \
+                        patch("run.close_fixture", return_value={"exit": 0}), patch("run.candidate_copy", return_value="host"), \
+                        patch("run.execute", side_effect=execute_product), \
+                        patch("run.subprocess.Popen", side_effect=lambda *a, **k: type("Fixture", (), {"pid": next(pids)})()), \
+                        patch("run.run_host_crash") as crash:
+                    result = runtime_checks(directory, {}, Path(temporary) / "engine.a", "host", 1, "revision",
+                                            host_sampling=False, product_scenario="switching")
+                crash.assert_not_called()
+                self.assertEqual(commands, ["engine", "product"])
+                self.assertEqual(result["productReceipt"]["status"], status)
+                self.assertEqual(result["productReceipt"]["hostCrashRecovery"], "NOT_RUN")
+                self.assertEqual(result["productReceipt"]["lifecycleReceipt"]["reason"], "switchingMeasurementOnly")
+                self.assertEqual(result["overall"], "INCOMPLETE")
+                self.assertFalse(result["qualificationGranted"])
+                if status == "FAIL": self.assertEqual(result["productReceipt"]["reason"], "focus")
 
     def test_disabled_sampling_runs_the_product_command_and_records_explicit_disabled_receipts(self):
         real_popen = subprocess.Popen

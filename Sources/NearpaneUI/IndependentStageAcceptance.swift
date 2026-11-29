@@ -19,6 +19,7 @@ import Security
         }
         let schema: Int, nonce: UUID, output: String, profile: String, iterations: Int
         let purpose: String?
+        let productScenario: String?
         let systemHelper: String?
         let r4Controller: String?
         let fixtures: [Fixture]
@@ -40,6 +41,14 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
+    enum ProductScenario: String { case full, switching }
+
+    static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
+        guard let scenario = ProductScenario(rawValue: value ?? "full"),
+              scenario == .full || purpose == nil || purpose == "product" else { return nil }
+        return scenario
+    }
+
     static func configurationDirectoriesMatch(configuration: URL, output: URL, profile: URL) -> Bool {
         func canonical(_ url: URL) -> URL { url.resolvingSymlinksInPath().standardizedFileURL }
         func parent(_ url: URL) -> String { canonical(canonical(url).deletingLastPathComponent()).path }
@@ -58,6 +67,7 @@ import Security
         let output = URL(fileURLWithPath: config.output).standardizedFileURL
         var report: [String: Any] = ["schema": 1, "status": "BLOCKED", "reason": "preflight",
             "nonce": config.nonce.uuidString.lowercased(), "purpose": config.purpose ?? "product",
+            "productScenario": config.productScenario ?? "full",
             "actualR4Inputs": 0, "foreignWindowReadback": false, "cleanup": true,
             "missionControl": "NOT_RUN", "desktopGestures": "NOT_RUN", "fullScreenSplitView": "NOT_RUN",
             "nativeFullScreen": "NOT_RUN", "nativeDesktopSwitch": "NOT_RUN", "appExpose": "NOT_RUN",
@@ -75,6 +85,9 @@ import Security
             if let data = try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: output.appendingPathComponent("product-result.json"), options: .atomic)
             }
+        }
+        guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
+            report["reason"] = "invalidProductScenario"; save(); return 2
         }
         let pids = Set(config.fixtures.map(\.pid))
         guard IndependentStagePolicy.candidateRequested, config.schema == 1,
@@ -132,6 +145,7 @@ import Security
         var externalR4ClientConfirmed = false
         var switchLatenciesMS = [Double]()
         var productPassed = false
+        var switchingMeasured = false
         var startedWrites = false
         var lifecycleCreated: Target?
         var lifecycleCreationUnresolved = false
@@ -589,6 +603,15 @@ import Security
                                    requireSettlement: step == cyclePath.count - 1)
             }
             report["foreignWindowReadback"] = true
+            if productScenario == .switching {
+                // The original cycle and final settlement are unchanged. Leave
+                // through the common shutdown and double physical return below.
+                // This deliberately grants no full R4 or lifecycle qualification.
+                switchingMeasured = true
+                report["status"] = "MEASUREMENT_PENDING_RETURN"
+                report["reason"] = "switchingReadBackAwaitingProductionReturn"
+                break scenario
+            }
 
             // Invoke the same production handlers as the held-card context menu.
             // These edits are explicitly recorded as handler inputs; the subsequent
@@ -839,6 +862,10 @@ import Security
             report["switchLatencyMS"] = summary
         }
         report["cleanup"] = clean
+        if switchingMeasured && clean {
+            report["status"] = "MEASUREMENT_COMPLETE"
+            report["reason"] = "switchingReadBackAndProductionReturnConfirmed"
+        }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
         if let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
@@ -846,7 +873,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return productPassed && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

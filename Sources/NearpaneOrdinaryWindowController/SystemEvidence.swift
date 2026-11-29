@@ -190,33 +190,93 @@ package struct FrontFocus {
     package let pid: pid_t
     package let element: AXUIElement?
     private let image: OrdinaryProcessImage
-    package init() throws {
-        guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier else { throw Refusal("前台身份未知。") }
+    private final class PIDReadTrace {
+        var reads = [[String: Any]]()
+        var rejection: String?
+        var imageContinuous: Bool?, focusContinuous: Bool?
+    }
+    package init() throws { try self.init(trace: nil, phase: "single") }
+
+    private init(trace: PIDReadTrace?, phase: String) throws {
+        let began = trace.map { _ in ProcessInfo.processInfo.systemUptime }
+        var facts: [String: Any]? = trace.map { _ in ["phase": phase] }
+        var step = "workspace-before", completed = false
+        defer {
+            if var facts, let began {
+                facts["completed"] = completed
+                facts["durationMS"] = (ProcessInfo.processInfo.systemUptime - began) * 1000
+                if !completed { facts["rejection"] = step; trace?.rejection = phase + ":" + step }
+                trace?.reads.append(facts)
+            }
+        }
+        let workspaceBefore = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        facts?["workspaceBeforePID"] = workspaceBefore.map { $0 as Any } ?? NSNull()
+        guard let front = workspaceBefore else { throw Refusal("前台身份未知。") }
+        step = "process-before"
         let before = try OrdinaryProcessImage.read(front)
+        facts?["processBeforePID"] = before.pid; facts?["processBeforeBirth"] = before.launch
         let app = AXUIElementCreateApplication(front)
         var value: CFTypeRef?
-        try require(AXUIElementSetMessagingTimeout(app,0.2) == .success, "焦点读取时限不可用。")
+        step = "messaging-timeout"
+        let timeout = AXUIElementSetMessagingTimeout(app,0.2)
+        facts?["messagingTimeoutError"] = timeout.rawValue
+        try require(timeout == .success, "焦点读取时限不可用。")
+        step = "focused-window-read"
         let error = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &value)
-        if error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() {
+        facts?["focusedWindowError"] = error.rawValue; facts?["focusedWindowReturnedValue"] = value != nil
+        func isElement(_ value: CFTypeRef) -> Bool {
+            let result = CFGetTypeID(value) == AXUIElementGetTypeID()
+            facts?["focusedWindowIsAXElement"] = result
+            return result
+        }
+        if error == .success, let value, isElement(value) {
             let window = value as! AXUIElement
             var owner: pid_t = 0
-            try require(AXUIElementGetPid(window, &owner) == .success && owner == front, "前台焦点窗口的应用身份不符。")
+            step = "focused-window-owner"
+            let ownerError = AXUIElementGetPid(window, &owner)
+            facts?["focusedWindowOwnerError"] = ownerError.rawValue; facts?["focusedWindowOwnerPID"] = owner
+            try require(ownerError == .success && owner == front, "前台焦点窗口的应用身份不符。")
             element = window
         }
         else if error == .noValue {
             var names: CFArray?
-            guard AXUIElementCopyAttributeNames(app,&names) == .success,
-                  (names as? [String])?.contains(kAXFocusedWindowAttribute) == true else { throw Refusal("前台窗口焦点未知。") }
+            step = "focused-window-attribute-names"
+            let namesError = AXUIElementCopyAttributeNames(app,&names)
+            facts?["attributeNamesError"] = namesError.rawValue
+            let supported = namesError == .success ? (names as? [String])?.contains(kAXFocusedWindowAttribute) : nil
+            facts?["focusedWindowAttributeSupported"] = supported.map { $0 as Any } ?? NSNull()
+            guard namesError == .success, supported == true else { throw Refusal("前台窗口焦点未知。") }
             element = nil
         } else { throw Refusal("当前前台窗口焦点不可核对。") }
-        try require(NSWorkspace.shared.frontmostApplication?.processIdentifier == front &&
-                    (try OrdinaryProcessImage.read(front)) == before, "读取焦点时前台进程已变化。")
+        step = "workspace-continuity"
+        let workspaceAfter = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        facts?["workspaceAfterPID"] = workspaceAfter.map { $0 as Any } ?? NSNull()
+        try require(workspaceAfter == front, "读取焦点时前台进程已变化。")
+        // Preserve the original short circuit: no second kernel image is read
+        // when NSWorkspace already changed. Diagnostics only retain these reads.
+        step = "process-after"
+        let after = try OrdinaryProcessImage.read(front)
+        facts?["processAfterPID"] = after.pid; facts?["processAfterBirth"] = after.launch
+        step = "process-continuity"
+        let processContinuous = after == before
+        facts?["processContinuous"] = processContinuous
+        try require(processContinuous, "读取焦点时前台进程已变化。")
         pid = front; image = before
+        completed = true
     }
-    package func check() throws {
-        let now = try Self()
-        try require(image == now.image && ((element == nil && now.element == nil) ||
-                    (element != nil && now.element != nil && CFEqual(element!, now.element!))), "前台应用或窗口焦点已变化。")
+    package func check() throws { try check(trace: nil) }
+
+    private func check(trace: PIDReadTrace?) throws {
+        let now = try Self(trace: trace, phase: "closing")
+        let imageContinuous = image == now.image
+        trace?.imageContinuous = imageContinuous
+        // CFEqual remains conditional on the same process image and two actual
+        // AX elements, exactly as in the ordinary continuity check.
+        let focusContinuous = imageContinuous && ((element == nil && now.element == nil) ||
+            (element != nil && now.element != nil && CFEqual(element!, now.element!)))
+        if imageContinuous { trace?.focusContinuous = focusContinuous }
+        if !focusContinuous { trace?.rejection = "cross-read-continuity" }
+        try require(focusContinuous, "前台应用或窗口焦点已变化。")
     }
 
     /// Finder can expose an AXScrollArea as AXFocusedWindow. Accept a non-window
@@ -288,9 +348,22 @@ package struct FrontFocus {
     /// The global AXFocusedApplication attribute can fail on a live console even
     /// when this application's exact focused window is readable. A PID alone is
     /// insufficient: bracket its AX observation with process and focus continuity.
-    package static func verifiedPID() throws -> pid_t {
-        let first = try Self()
-        try first.check()
+    package static func verifiedPID(observe: (([String: Any]) -> Void)? = nil) throws -> pid_t {
+        let trace = observe.map { _ in PIDReadTrace() }
+        let began = observe.map { _ in ProcessInfo.processInfo.systemUptime }
+        var result: pid_t?
+        defer {
+            if let trace, let began {
+                observe?(["verifiedPID": result.map { $0 as Any } ?? NSNull(), "reads": trace.reads,
+                    "rejection": trace.rejection.map { $0 as Any } ?? NSNull(),
+                    "imageContinuous": trace.imageContinuous.map { $0 as Any } ?? NSNull(),
+                    "focusContinuous": trace.focusContinuous.map { $0 as Any } ?? NSNull(),
+                    "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1000])
+            }
+        }
+        let first = try Self(trace: trace, phase: "opening")
+        try first.check(trace: trace)
+        result = first.pid
         return first.pid
     }
 }

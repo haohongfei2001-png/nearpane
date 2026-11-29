@@ -8,6 +8,42 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
                         bundle: String, frame: SurfaceRect, display: String, deadline: TimeInterval, space: String? = nil,
                         scope: OrdinaryFocusScope? = nil, timing: WindowFocusTiming? = nil, windowlessHelper: Bool = true,
                         requireRaise: Bool = false, raiseResult: ((AXError) -> Void)? = nil, permit: () throws -> Void) throws {
+    let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+    let began = tracing ? ProcessInfo.processInfo.systemUptime : nil
+    let attempt = tracing ? (timing?.id ?? UUID()).uuidString : nil
+    var phase = "initial-focus", completed = false
+    var setters = [[String: Any]](), waits = [[String: Any]]()
+    var frontReads = 0, rejectedFrontReads = 0, frontResultOverflow = 0
+    var frontResults = [String: Int](), frontRejections = [String: Int]()
+    var firstFrontRead: [String: Any]?, lastFrontRead: [String: Any]?, lastFrontRejection: [String: Any]?
+    defer {
+        if let began, let attempt {
+            let ended = ProcessInfo.processInfo.systemUptime
+            let facts: [String: Any] = ["event": "stageCurrentWindowFocus", "attempt": attempt,
+                "pid": id.pid, "birth": id.launch, "window": id.number, "requiresRaise": requireRaise,
+                "phase": phase, "completed": completed, "setters": setters, "waits": waits,
+                "frontPIDReads": frontReads, "rejectedFrontPIDReads": rejectedFrontReads,
+                "frontPIDResults": frontResults, "frontPIDResultOverflow": frontResultOverflow,
+                "frontPIDRejections": frontRejections,
+                "firstFrontRead": firstFrontRead.map { $0 as Any } ?? NSNull(),
+                "lastFrontRead": lastFrontRead.map { $0 as Any } ?? NSNull(),
+                "lastFrontRejection": lastFrontRejection.map { $0 as Any } ?? NSNull(),
+                "began": began, "uptime": ended, "durationMS": (ended - began) * 1000]
+            if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+            }
+        }
+    }
+    func observedWrite(_ action: WindowFocusTiming.Write, _ write: () -> AXError) -> AXError {
+        guard tracing else { return write() }
+        let began = ProcessInfo.processInfo.systemUptime
+        let result = write()
+        let ended = ProcessInfo.processInfo.systemUptime
+        setters.append(["action": action.rawValue, "executed": true, "returned": true,
+                        "axError": result.rawValue, "began": began, "uptime": ended,
+                        "durationMS": (ended - began) * 1000])
+        return result
+    }
     let app = AXUIElementCreateApplication(id.pid)
     var writes = WindowFocusTiming.Writes(timing, .worker)
     try require(AXUIElementSetMessagingTimeout(app, 0.18) == .success, "无法及时核对应用。")
@@ -67,11 +103,38 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     // The exact front application's AX window and process birth are observable even
     // when global AXFocusedApplication fails. Keep pumping the main run loop below
     // so NSWorkspace also observes a newly activated application.
-    func frontPID() -> pid_t? { try? FrontFocus.verifiedPID() }
-    func waitFor(_ seconds: Double, until condition: () -> Bool) -> Bool {
-        let end = min(deadline, ProcessInfo.processInfo.systemUptime + seconds)
+    func frontPID() -> pid_t? {
+        guard tracing else { return try? FrontFocus.verifiedPID() }
+        return try? FrontFocus.verifiedPID { observed in
+            frontReads += 1
+            if firstFrontRead == nil { firstFrontRead = observed }
+            lastFrontRead = observed
+            let result = (observed["verifiedPID"] as? pid_t).map { String($0) } ?? "unverified"
+            if frontResults[result] != nil || frontResults.count < 16 { frontResults[result, default: 0] += 1 }
+            else { frontResultOverflow += 1 }
+            if let reason = observed["rejection"] as? String {
+                rejectedFrontReads += 1; frontRejections[reason, default: 0] += 1
+                lastFrontRejection = observed
+            }
+        }
+    }
+    func waitFor(_ seconds: Double, phase waitPhase: String, until condition: () -> Bool) -> Bool {
+        let started = ProcessInfo.processInfo.systemUptime
+        let end = min(deadline, started + seconds)
+        let readsBefore = frontReads, rejectionsBefore = rejectedFrontReads
+        var attempts = 0, matched = false
+        defer {
+            if tracing {
+                waits.append(["phase": waitPhase, "budgetMS": seconds * 1000, "attempts": attempts,
+                    "matched": matched, "durationMS": (ProcessInfo.processInfo.systemUptime - started) * 1000,
+                    "frontPIDReads": frontReads - readsBefore, "rejectedFrontPIDReads": rejectedFrontReads - rejectionsBefore,
+                    "lastVerifiedPID": frontReads > readsBefore ? lastFrontRead?["verifiedPID"] ?? NSNull() : NSNull(),
+                    "lastRejection": frontReads > readsBefore ? lastFrontRead?["rejection"] ?? NSNull() : NSNull()])
+            }
+        }
         while true {
-            if condition() { return true }
+            attempts += 1
+            if condition() { matched = true; return true }
             let remaining = end - ProcessInfo.processInfo.systemUptime
             guard remaining > 0 else { return false }
             // The command pipe is re-enabled only after this handler returns.
@@ -80,33 +143,39 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
     }
     func focused() -> Bool { frontPID() == id.pid && exact(kAXFocusedWindowAttribute) }
     if scope == nil, space != nil, attribute(element, kAXMinimizedAttribute) as? Bool == true {
+        phase = "unminimize"
         try validate(allowMinimized: true)
         try permitWrite()
         writes.before(.unminimize)
-        try require(AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse) == .success &&
-                    waitFor(0.7) { attribute(element, kAXMinimizedAttribute) as? Bool == false },
+        try require(observedWrite(.unminimize) { AXUIElementSetAttributeValue(element, kAXMinimizedAttribute as CFString, kCFBooleanFalse) } == .success &&
+                    waitFor(0.7, phase: "unminimize") { attribute(element, kAXMinimizedAttribute) as? Bool == false },
                     "应用未能展开这扇最小化的窗口。")
         try validate()
     }
     if focused() {
+        phase = "already-focused-validation"
         try validate(presented: true)
         try require(focused(), "焦点已离开所选窗口。")
         if !requireRaise {
             timing?.confirmed(.worker)
+            completed = true; phase = "confirmed"
             return
         }
     }
+    phase = "origin"
     guard let origin = frontPID() else { throw Refusal("系统未提供当前前台应用。") }
     if origin != id.pid {
         if !exact(kAXMainWindowAttribute) {
+            phase = "main-window-setter"
             try validate()
             try permitWrite()
             try require(frontPID() == origin, "前台已变化，请重新选择。")
             writes.before(.main)
-            try require(AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue) == .success,
+            try require(observedWrite(.main) { AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue) } == .success,
                         "应用未允许选中这扇窗口。")
         }
-        let mainIsTarget = waitFor(0.35) { exact(kAXMainWindowAttribute) }
+        phase = "main-window-wait"
+        let mainIsTarget = waitFor(0.35, phase: "main-window") { exact(kAXMainWindowAttribute) }
         try validate()
         // Admission binds this window. A sibling on a different Space neither authorizes
         // the selected window nor prevents selecting it after its desktop is current.
@@ -116,52 +185,60 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         let before = frontPID()
         try require(before == origin || before == id.pid, "前台已变化，请重新选择。")
         if before != id.pid {
+            phase = "frontmost-setter"
             try validate()
             try permitWrite()
             try require(frontPID() == origin && exact(kAXMainWindowAttribute), "前台已变化，请重新选择。")
             writes.before(.frontmost)
-            try require(AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success,
+            try require(observedWrite(.frontmost) { AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) } == .success,
                         "系统未允许所选应用成为前台。")
         }
-        try require(waitFor(0.9) { frontPID() == id.pid }, "macOS 未将所选应用带到前台。")
+        phase = "frontmost-wait"
+        try require(waitFor(0.9, phase: "frontmost") { frontPID() == id.pid }, "macOS 未将所选应用带到前台。")
     }
     // Activation can restore the app's previous key window. Select the requested
     // window after activation and never substitute a sibling.
+    phase = "post-activation-validation"
     try validate()
     try require(frontPID() == id.pid, "前台已变化，请重新选择。")
     // A Stage focus also repairs stacking. Keyboard focus, including focus
     // obtained by activating the app, does not replace the exact AX raise.
     if !focused() || requireRaise {
+        phase = "raise"
         try permitWrite()
         try require(frontPID() == id.pid, "前台已变化，请重新选择。")
         writes.before(.raise)
-        let result = AXUIElementPerformAction(element, kAXRaiseAction as CFString)
+        let result = observedWrite(.raise) { AXUIElementPerformAction(element, kAXRaiseAction as CFString) }
         raiseResult?(result)
         try require(result == .success, "此窗口不支持置前。")
-        if !waitFor(0.12, until: focused) {
+        if !waitFor(0.12, phase: "raised-focus", until: focused) {
             try validate()
             try require(frontPID() == id.pid, "前台已变化，请重新选择。")
             var writable = DarwinBoolean(false)
             if AXUIElementIsAttributeSettable(app, kAXFocusedWindowAttribute as CFString, &writable) == .success && writable.boolValue {
+                phase = "focused-window-setter"
                 try validate()
                 try permitWrite()
                 try require(frontPID() == id.pid, "前台已变化，请重新选择。")
                 writes.before(.focusedWindow)
-                try require(AXUIElementSetAttributeValue(app, kAXFocusedWindowAttribute as CFString, element) == .success,
+                try require(observedWrite(.focusedWindow) { AXUIElementSetAttributeValue(app, kAXFocusedWindowAttribute as CFString, element) } == .success,
                             "应用拒绝将焦点交给所选窗口。")
             } else if !exact(kAXMainWindowAttribute) {
+                phase = "fallback-main-window-setter"
                 try validate()
                 try permitWrite()
                 try require(frontPID() == id.pid, "前台已变化，请重新选择。")
                 writes.before(.main)
-                try require(AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue) == .success,
+                try require(observedWrite(.main) { AXUIElementSetAttributeValue(element, kAXMainAttribute as CFString, kCFBooleanTrue) } == .success,
                             "应用未允许选中这扇窗口。")
             }
         }
     }
-    let confirmed = waitFor(0.65, until: focused)
-    let presented = confirmed && scope == nil && space != nil && waitFor(0.8) { (try? validate(presented: true)) != nil }
+    phase = "final-focus-wait"
+    let confirmed = waitFor(0.65, phase: "final-focus", until: focused)
+    let presented = confirmed && scope == nil && space != nil && waitFor(0.8, phase: "presented") { (try? validate(presented: true)) != nil }
     if !presented { try validate(presented: true) }
     try require(confirmed && focused(), "应用已在前台，但系统未确认这扇窗口获得焦点。")
     timing?.confirmed(.worker)
+    completed = true; phase = "confirmed"
 }

@@ -497,7 +497,9 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
-def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True):
+def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full"):
+    if product_scenario not in ("full", "switching"):
+        raise ValueError("unknownProductScenario")
     out.mkdir()
     env = dict(env, NP_SPACES_TOPOLOGY_TRACE="1", NP_SPACES_LAUNCH_TRACE="1")
     sampling_policy = "enabled" if host_sampling else "disabledByRequest"
@@ -509,7 +511,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   "reason": type(error).__name__ + ": " + str(error),
                   "engine": "NOT_RUN", "R4ProductPath": "NOT_RUN", "platformForeignMechanism": "NOT_RUN",
                   "fixtureProcessesStarted": 0, "foreignWindowWrites": 0, "qualificationGranted": False,
-                  "hostSampling": sampling_policy,
+                  "hostSampling": sampling_policy, "productScenario": product_scenario,
                   "buildLog": "kit-build.log", "buildStderr": "kit-build.stderr.log"}
         atomic(out / "summary.json", result)
         return result
@@ -585,7 +587,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 phase = "productCandidate"
                 product_dir = out / "product"
                 product_dir.mkdir(mode=0o700)
-                product_config = dict(config, output=str(product_dir), profile=str(product_dir / "profile"))
+                product_config = dict(config, output=str(product_dir), profile=str(product_dir / "profile"),
+                                      productScenario=product_scenario)
                 atomic(product_dir / "config.json", product_config)
                 if not host_sampling:
                     for stem in HOST_SAMPLE_REASONS:
@@ -602,8 +605,20 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 product["hostSampling"] = sampling_policy
                 product["hostCrashRecovery"] = "NOT_RUN"
                 product.update({key: "NOT_RUN" for key in LIFECYCLE_CHECKS})
-                product["lifecycleReceipt"] = {"status": "NOT_RUN", "reason": "mainR4AndCrashRestartCleanupRequired"}
-                if product.get("status") == "PRODUCT_R4_PASS" and product.get("cleanup") is True:
+                product["lifecycleReceipt"] = {"status": "NOT_RUN", "reason":
+                    "switchingMeasurementOnly" if product_scenario == "switching" else "mainR4AndCrashRestartCleanupRequired"}
+                if product_scenario == "switching":
+                    # Preserve actual failures. A claimed completion must belong
+                    # to this explicit measurement; a full-pass receipt cannot
+                    # promote this lane or start crash/lifecycle work.
+                    if product.get("status") == "PRODUCT_R4_PASS" or (product.get("status") == "MEASUREMENT_COMPLETE" and
+                            (product.get("nonce") != nonce or product.get("purpose") != "product"
+                             or product.get("productScenario") != "switching" or product.get("qualificationGranted") is not False
+                             or product.get("actualR4Inputs") != 1 + iterations * 3
+                             or product.get("foreignWindowReadback") is not True or product.get("cleanup") is not True)):
+                        product = dict(product, originalStatus=product.get("status"), originalReason=product.get("reason"),
+                                       status="UNKNOWN", reason="switchingMeasurementReceiptUnconfirmed")
+                if product_scenario == "full" and product.get("status") == "PRODUCT_R4_PASS" and product.get("cleanup") is True:
                     phase = "productCrash"
                     crash = run_host_crash(executable, apps["Controller"]["executable"], config, engine,
                                            out / "product-crash", product_env)
@@ -646,6 +661,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 workspace_cleanup = ci_workspace(apps, out, env, "cleanup")
     result = evaluate(engine, product, platform_diagnostic)
     result.update(engineReceipt=engine, productReceipt=product, fixtureCleanup=cleanup, hostSampling=sampling_policy,
+                  productScenario=product_scenario,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -662,6 +678,8 @@ def main():
     p.add_argument("--scope", choices=("source", "runtime", "all"), default="all")
     p.add_argument("--archive", type=Path, help="existing production Rust static archive; built if omitted")
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
+    p.add_argument("--product-scenario", choices=("full", "switching"), default="full",
+                   help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
     p.add_argument("--no-host-sampling", action="store_true",
                    help="run the unchanged product acceptance without diagnostic Host sampling")
@@ -675,6 +693,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     summary = {"schema": 1, "revision": revision, "buildRunID": env["NEARPANE_RUN_ID"], "toolchain": toolchain,
                "hostSampling": "disabledByRequest" if a.no_host_sampling else "enabled",
+               "productScenario": a.product_scenario,
                "source": "NOT_RUN", "runtime": "NOT_RUN",
                "candidate": {"status": "SUPPLIED", "completeApp": str(a.product_host)} if a.product_host else {"status": "NOT_RUN"}}
     print("revision", revision, "buildRunID", env["NEARPANE_RUN_ID"], "scope", a.scope, flush=True)
@@ -699,7 +718,8 @@ def main():
                 archive = Path((out / "build-engine.log").read_text().splitlines()[-1])
         if archive and archive.is_file():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
-                                                  a.iterations, revision, host_sampling=not a.no_host_sampling)
+                                                  a.iterations, revision, host_sampling=not a.no_host_sampling,
+                                                  product_scenario=a.product_scenario)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
