@@ -34,7 +34,8 @@
 - [真实浏览器访问阻塞原始收据](../../verification/public-release-0.0.0/native/2026-11-29/browser-attachment-blocker-7f1a316.json)：连接的 Edge 访问 ChatGPT 被浏览器宿主安全策略拒绝、未授予站点访问；宿主到真实草稿附加、连续附加、拖拽和不发送仍 **NOT_RUN/BLOCKED**。不改记产品 FAIL 或 PASS，不借其他通道绕过。
 - **最终包的干净安装、首次启动、正常退出及重启通过。** [实际收据](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-pass.json) / [run 46266578227](https://github.com/haohongfei2001-png/nearpane/actions/runs/46266578227)：driver `11694c141d928d20c432e46406a363829c5651d3`，受测仍是同一冻结 7f DMG；macOS 26.7.2 / arm64，固定下载字节、Developer ID/附票/Gatekeeper、正常一次 Open、原 App 与 AppTranslocation 副本身份均通过。首次与重启后退出均有 kernel waitStatus=0；正常 HOME、无旧产品资料、无 fixture/TCC 修改/去 quarantine；同一 profile 和预装音乐收据保持，Riftlet 未安装且停用。主窗 920×674 有实际 WindowServer 记录，紧邻 Open 的截图不证明主窗内容。原始 ZIP 和两份小收据已保全在同一 Draft；[持久化回读](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-draft-persistence.json)另存。前三次失败/阻塞不改写；此 PASS 不包含真实播放器、截图、首次权限拒绝恢复或官网下载。
 - [宿主避让与本机退出增量](../../verification/public-release-0.0.0/native/2026-11-29/real-host-boundary-exit-increment-7f1a316.json)：任务自有普通窗口启用时 x1650→1414，关闭后恢复，再启用后随 Host 普通退出恢复，尺寸 250×202 始终不变、journal 清空。本机只记录接受正常退出请求和进程消失，没有 kernel exit status；与上述 CI 的两次 kernel0 分开。未知关联的第三张 applicationScreenshot 保持 UNATTRIBUTED，不给 SCK 成图通过。
-- 仍须补真实封面/歌词与支持范围、默认系统截图路径、完整 SCK 产图/取消/排除宿主、Riftlet 启停删除重下/历史恢复、真实 AI 附加和拖拽、首次 TCC 拒绝恢复、实际组合与四边浅深色，以及正式官网下载回读。已有通过子项不重跑，未完成项不预填。
+- [最终原生增量汇总](../../verification/public-release-0.0.0/native/2026-11-29/native-final-safe-summary-7f1a316.json)补充同一冻结 DMG 的 `/Applications/Nearpane.app` 安装与个人资料下正常启动/重启：57 份原文件无缺失，56 份字节相同，唯一 host-configuration 文件发生 V2.2 预期迁移；原模块选择与 active generation 保持。初次主窗实际可见；重启窗存在但被用户置于后台，不宣称重启前台可见。其私有原始文件保持本机，公开材料仅含范围与哈希。这不替代每种模块删除状态跨升级或全部资料场景。
+- 下一步优先补产品内受控截图成图/收录/排除宿主、真实 AI 两附件与拖拽且不发送、必要权限拒绝与正常恢复。其余项目按 [具体接续说明](CODEX_REMAINDER.md) 的 17 项映射复用已有且适用的证据；未取得当前范围证据的门禁保持未完成，历史/DEBUG/局部结果不自动升级为最终业务 PASS。官网最终安装包下载回读仍需在满足预发布门禁后完成。
 - 历史 Good To Go 在线歌词来源错误仍保留其来源范围；本地导入或另一首歌曲成功不覆盖该记录。
 
 ## 接续纪律
@@ -42,6 +43,7 @@
 1. 本轮只验收、复用和分发上述已冻结字节。源码不变的证据可按子范围复用，保留原 SHA、结果与适用性。
 2. 冻结后的文档、验收工具或公开资源 pin 元数据提交不是新的 App 源码，不要求 App 重构建、公证或换哈希。本次元数据修正使用 `[skip ci]` 避免重复候选编译；这不替代或跳过最终 `7f1a316` 自身 CI、原有发行门禁和实际验收。
 3. 不改生产门禁、不伪造 PASS、不将旧包公证移植给新包。原有 gate 顶层仍绑定上述源码及可执行文件哈希。
-4. 仅在全部必要门禁成立后发布 `nearpane-v0.0.0` 并开放官网。当前 [nearpane.com](https://nearpane.com) 继续 HOLD / download=null；更新机制仍按真实手动通道说明。
+4. [官网最小修复 PR #34](https://github.com/haohongfei2001-png/nearpane/pull/34)已合入 main `cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f`，Pages run 46268589016 成功。[线上回读](../../verification/public-release-0.0.0/website/2026-11-29/website-download-gate-deployment.json)核实脚本可区分 READY_FOR_PUBLIC_READBACK（发布验证中）与 GO（正式发行），完整资格检查保留，当前清单仍 HOLD / download=null。只有其他真实门禁全部通过后才能使用该过渡；这不是已完成正式安装包的官网下载回读。
+5. 仅在全部必要门禁成立后发布 `nearpane-v0.0.0` 并开放官网。当前 [nearpane.com](https://nearpane.com) 继续 HOLD / download=null；更新机制仍按真实手动通道说明。
 
 若后续真实验收确认必须修改生产源码，先明确退役本候选并递增构建号，使用新的模块资源标签；不得在已公开的 build 101 URL 覆盖字节。保留现有证据的原始范围，重新验证实际受影响部分。

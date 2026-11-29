@@ -38,11 +38,11 @@
 
 新 CI 的独立核对见 [clean-install-46266578227-verified.json](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-46266578227-verified.json)。此前 `46262166102` 的 BLOCKED、`46262693805` 的 FAIL、`46263468731` 的 FAIL 均保留为历史结果；新成功没有改写这些记录。**无需再次 dispatch 安装 smoke。** 干净首启已成立，不再列为当前缺口；音乐、截图、浏览器业务和 TCC 拒绝恢复仍须各自证据。
 
-## 3. 只补真实未完成项
+## 3. 优先接续的三项本机动作
 
 ### 产品内截图与自身窗口排除
 
-接续现有自有不透明目标和真实选区交互，完成一次**受控产品内成功截图→实际收录→排除 Nearpane 自身窗口**。选区、最终像素尺寸和目标内容必须相符；不要再用瞬时合成 gesture 的 `issued=true` 代替真实成图结果。连续/取消已有足够证据沿用；若本次成功成片路径仍缺连续或执行中取消，在同一短流程补齐即可，不追加跨屏全矩阵。
+接续现有自有不透明目标和真实选区交互，完成一次**受控产品内成功截图→实际收录→排除 Nearpane 自身窗口**。选区、最终像素尺寸和目标内容必须相符；不要再用瞬时合成 gesture 的 `issued=true` 代替真实成图结果。已有两张指定目录收录与选择等待阶段 X 取消仅沿用各自范围，不证明产品内连续成片或执行中取消；若成功成片路径仍缺相应证据，在同一短流程补齐即可，不追加跨屏全矩阵。
 
 本轮后续确实出现一条 `applicationScreenshot` 资产，但输出为 **3616×1566**，与计划 **300×400 点**的区域不符，当前为 **NOT_QUALIFIED**，不能用作选区准确性或自身排除 PASS。该图片仅留本机，不打包或公开。早先物理 X 取消的有效记录仍保留其自己的时间范围。
 
@@ -58,7 +58,7 @@
 
 必要的按需授权拒绝、重新授权和恢复尚未实测；完成一次真实的**必要权限拒绝→正常重新授权→功能恢复**，通过正常系统授权界面操作，不写 TCC 数据库或降低 Gatekeeper。
 
-以上三项是当前实质业务缺口。继续复用已完成的音乐操作、模块旧包升级与删除重装、Riftlet 下载、两张收录及资料哈希证据；不再追加上一首/暂停 seek 规则、历史翻页、删除跨重启、全曲/全播放器/全浏览器/全显示器或动态四边主题矩阵，也不新增资源长时专项。历史 Good To Go 在线歌词来源正文错误仍按原记录保留为 FAIL，不能用换曲或本地导入覆盖；也不能从它外推全部歌词失败。
+以上三项是优先接续的本机动作，不表示其余 17 项门禁已经自动通过。继续复用已完成的音乐操作、模块旧包升级与删除重装、Riftlet 下载、两张收录及资料哈希证据；按下表核对每项原始证据的源码、包身份与实际覆盖范围，只补仍未被证据覆盖的必要子项，不扩展成全曲、全播放器、全浏览器、全显示器或历史版本矩阵。历史 Good To Go 在线歌词来源正文错误仍按原记录保留为 FAIL，不能用换曲或本地导入覆盖；也不能从它外推全部歌词失败。
 
 ## 4. 满足门禁后的唯一发行过渡
 
@@ -70,7 +70,7 @@
 | `first_launch_no_unrelated_permissions` | 同包 fresh 正常首启、音乐预装默认启用；结合既有未发行服务/权限资源检查，不与权限拒绝恢复混同。 |
 | `real_music_playback` | 7f 真实 Music 播放业务回读，按实际播放器范围。 |
 | `real_music_pause_resume_seek_switch_exit` | 当前 pause/resume/next/一次播放态 seek/播放器正常退出；不新增全部控制排列。 |
-| `real_artwork_and_lyrics` | 已取得的音乐显示、暂停保留和合法歌词资料证据按各自来源复用；错误源词限制保留，不推定所有来源通过。 |
+| `real_artwork_and_lyrics` | 已取得的音乐显示、暂停保留和合法歌词资料证据按各自来源复用，但 transport 成功或资料哈希保持不能证明真实封面与当前曲目相符、歌词来源正确及跨句同步；这些子项须有适用的真实业务证据，缺项保持未完成。错误源词限制保留，不推定所有来源通过。 |
 | `riftlet_download_install` | 真实模块 UI 下载公开 101 ZIP、校验安装并保留启用意图。 |
 | `system_screenshot_collection` | 两张系统截图只验证指定目录 watcher；产品内成功成图、收录和排自身由剩余第 1 项补齐。 |
 | `real_browser_attachment` | 剩余第 2 项；当前 BLOCKED，不以云浏览器或夹具替代。 |
@@ -87,6 +87,8 @@
 V2.2 的具体证据为 `docs/verification/sidebar-v22/1f37dd89/verification-summary.json` 及同目录的 native/runner receipts；目录名不是实际 CI checkout SHA。
 
 沿用 [发行工程](../../release/0.0.0/ENGINEERING.md#final-evidence-and-publication)与 `scripts/public-release.py` 的现有生产门禁。本轮安全汇总不是自动填满 17 项 `REQUIRED_CHECKS` 的替代品；每一项仍须真实证据及 SHA，顶层绑定 7f 与固定 Host 哈希。后续文档中若残留 b0 原资源说明，以本页与 FINAL_CANDIDATE 的实际 7f 冻结字节为准，不能据此重建。
+
+官网 [PR #34](https://github.com/haohongfei2001-png/nearpane/pull/34) 已合入 main `cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f`，Pages run 46268589016 成功。[线上回读](../../verification/public-release-0.0.0/website/2026-11-29/website-download-gate-deployment.json)核实完整资格检查保持：READY_FOR_PUBLIC_READBACK 可显示固定下载但仅标为“发布验证中”，GO 才显示“正式发行”；当前清单仍 HOLD / download=null。该网站验证不是最终安装包官网下载回读。
 
 真实门禁全部成立后，整合受测产品变更进入 main；保留当前侧栏、官网设计和手动更新机制。`gate --prepublish` 只允许官网最终下载回读暂为 NOT_RUN，返回 `READY_FOR_PUBLIC_READBACK`，不是 GO。随后用同一不可变 App/DMG 创建正式 `nearpane-v0.0.0` 并启用已有官网下载入口，实际从官网回读最终包的长度、SHA、签名及公证，补齐原完整 gate 后才宣布 GO。
 
