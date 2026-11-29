@@ -18,6 +18,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/corner/patch_site.h");
     println!("cargo:rerun-if-changed=src/spaces/binding-attributes.h");
     println!("cargo:rerun-if-changed=src/spaces/departure-identity.h");
+    println!("cargo:rerun-if-changed=src/spaces/minimized-surface.h");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }

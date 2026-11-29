@@ -86,6 +86,7 @@ jobs:
           name: nearpane-independent-comparison-${{ github.sha }}
           path: |
             ${{ runner.temp }}/independent-comparison/**/*.json
+            ${{ runner.temp }}/independent-comparison/**/*.jsonl
             ${{ runner.temp }}/independent-comparison/**/*.log
             ${{ runner.temp }}/independent-comparison/**/*.xml
             !${{ runner.temp }}/independent-comparison/**/*.app/**

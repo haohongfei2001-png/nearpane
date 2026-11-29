@@ -17,6 +17,7 @@
 #import <stdlib.h>
 #import "binding-attributes.h"
 #import "departure-identity.h"
+#import "minimized-surface.h"
 
 static const char *sky_path = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
 typedef CFArrayRef (*CopyManaged)(int);
@@ -610,6 +611,77 @@ int32_t np_stage_check_bound_status(void *handle,uint32_t n,int32_t pid,uint64_t
 }
 int32_t np_stage_adopt_minimized(void *handle,uint32_t n,int32_t pid,uint64_t started) {
     return np_stage_check_bound_minimized(handle,n,pid,started,0)==1 && np_stage_is_minimized(handle)==1;
+}
+typedef struct {
+    AXUIElementRef original;
+    uint32_t number;
+    int32_t pid, connection;
+    uint64_t started, target, other;
+    unsigned samples;
+    const char *phase;
+} NPMinimizedSurfaceContext;
+static int minimizedSurfaceMatches(int32_t connection,uint64_t space,uint32_t number) {
+    uint64_t members[8192];
+    int count=np_stage_occupants(connection,space,members,8192), matches=0;
+    if(count<0)return -1;
+    for(int i=0;i<count;i++)if(members[i]==number)matches++;
+    return matches;
+}
+static bool readMinimizedSurfaceSample(void *opaque,NPStageMinimizedSurfaceSample *sample) {
+    NPMinimizedSurfaceContext *context=opaque;
+    context->samples++;
+    context->phase="original-binding";
+    sample->birth_before=birth(context->pid);
+    sample->original_binding=np_stage_check_bound_minimized((void *)context->original,context->number,
+        context->pid,context->started,0)==1;
+    if(!sample->original_binding)return false;
+    context->phase="original-ax-geometry";
+    static AXNumber number;static dispatch_once_t once;
+    dispatch_once(&once,^{number=(AXNumber)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");});
+    pid_t pid=0;CGWindowID window=0;
+    if(!number || AXUIElementGetPid(context->original,&pid)!=kAXErrorSuccess ||
+       number(context->original,&window)!=kAXErrorSuccess)return false;
+    sample->ax_pid=pid;sample->ax_number=window;
+    sample->minimized_before=np_stage_is_minimized((void *)context->original);
+    CFTypeRef position=NULL,size=NULL;
+    AXError p=AXUIElementCopyAttributeValue(context->original,kAXPositionAttribute,&position);
+    AXError s=AXUIElementCopyAttributeValue(context->original,kAXSizeAttribute,&size);
+    CGPoint origin=CGPointZero;CGSize dimensions=CGSizeZero;
+    BOOL geometry=p==kAXErrorSuccess && s==kAXErrorSuccess && position && size &&
+        CFGetTypeID(position)==AXValueGetTypeID() && CFGetTypeID(size)==AXValueGetTypeID() &&
+        AXValueGetType(position)==kAXValueCGPointType && AXValueGetType(size)==kAXValueCGSizeType &&
+        AXValueGetValue(position,kAXValueCGPointType,&origin) && AXValueGetValue(size,kAXValueCGSizeType,&dimensions);
+    if(position)CFRelease(position);if(size)CFRelease(size);
+    if(!geometry)return false;
+    sample->rect[0]=origin.x;sample->rect[1]=origin.y;sample->rect[2]=dimensions.width;sample->rect[3]=dimensions.height;
+    context->phase="empty-description-and-onscreen";
+    NPStageWindow row={0};sample->description=np_stage_window(context->number,&row);
+    sample->onscreen=screenContains(context->number);
+    context->phase="exclusive-membership";
+    uint64_t memberships[2]={0};
+    sample->forward_count=np_stage_membership(context->connection,context->number,memberships,2);
+    sample->forward=memberships[0];
+    sample->target_matches=minimizedSurfaceMatches(context->connection,context->target,context->number);
+    sample->other_matches=context->other?minimizedSurfaceMatches(context->connection,context->other,context->number):0;
+    context->phase="closing-original-identity";
+    sample->minimized_after=np_stage_is_minimized((void *)context->original);
+    sample->birth_after=birth(context->pid);
+    pid_t finalPID=0;CGWindowID finalNumber=0;
+    return same(context->connection) && AXUIElementGetPid(context->original,&finalPID)==kAXErrorSuccess &&
+        number(context->original,&finalNumber)==kAXErrorSuccess && finalPID==pid && finalNumber==window;
+}
+int32_t np_stage_minimized_surface(void *handle,uint32_t n,int32_t pid,uint64_t started,
+    int32_t connection,uint64_t target,uint64_t other,double rect[4]) {
+    @autoreleasepool { @try {
+        if(!handle || !same(connection) || !target || target==other)return 0;
+        NPMinimizedSurfaceContext context={.original=(AXUIElementRef)handle,.number=n,.pid=pid,
+            .connection=connection,.started=started,.target=target,.other=other,.phase="arguments"};
+        BOOL confirmed=np_stage_read_minimized_surface(n,pid,started,target,&context,readMinimizedSurfaceSample,rect);
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))
+            fprintf(stderr,"{\"event\":\"spacesMinimizedSurface\",\"window\":%u,\"pid\":%d,\"target\":%llu,\"other\":%llu,\"confirmed\":%s,\"samples\":%u,\"phase\":\"%s\"}\n",
+                n,pid,(unsigned long long)target,(unsigned long long)other,confirmed?"true":"false",context.samples,context.phase);
+        return confirmed?1:0;
+    } @catch(NSException *e) { return 0; } }
 }
 int32_t np_stage_is_minimized(void *handle) {
     if (!handle) return -1;

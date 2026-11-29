@@ -52,6 +52,19 @@ import Testing
         let across = SurfaceRect(x:1198,y:-345,width:495,height:350)
         #expect(throws:StageSwitchError.self) { try read(sample(across,4,visible:true),.init(backend:.corner,frame:across,member:4)) }
     }
+    @Test func anUnlistedRetainedOriginalRequiresPositiveMinimizedHomeEvidence() throws {
+        let frame = SurfaceRect(x: 20, y: 20, width: 500, height: 350)
+        func unlisted(_ observation: StageWindowPhysicalObservation) throws -> StageWindowState.Visibility {
+            try StageWindowEngineWitness.classify(observation, claim: nil, home: 4,
+                display: display, displays: [display, other], listedAtHome: false)
+        }
+        #expect(try unlisted(sample(frame, 4, visible: false, minimized: true)) == .minimized)
+        #expect(throws: StageSwitchError.self) { try unlisted(sample(frame, 4, visible: true)) }
+        #expect(throws: StageSwitchError.self) { try unlisted(sample(frame, 4, visible: false)) }
+        #expect(throws: StageSwitchError.self) { try unlisted(sample(frame, 99, visible: false, minimized: true)) }
+        #expect(throws: StageSwitchError.self) { try unlisted(sample(frame, 4, visible: true, minimized: true)) }
+    }
+
     @Test func shutdownReturnsFalseForUnresolvedJournalAndTrueForNewIsolatedProfile() async throws {
         let p = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at:p,withIntermediateDirectories:false)

@@ -1,0 +1,67 @@
+{
+  "base": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "IndependentStage|StageGroup|StageWindow|StageHost|EngineABI|NativeMinimize|AppleStageMinimize|OrdinaryDesktopMembership|StageCreationFocus|StagePhysicalReadBatch|SpaceInventory|OverviewWindowOrderTests|SpacesWorkerLifecycleTests|NativeSidebarNavigationTests|DesktopPreviewContinuityTests|DesktopReaderFrameTests|DesktopOverviewReaderTests|MissionControlReaderSchedulingTests|SystemWindowDispatchTests",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-minimize-combined-ci2.xml"
+  ],
+  "exitCode": 1,
+  "elapsedSeconds": 107.495108127594,
+  "files": [
+    {
+      "path": "Sources/NearpaneCore/StageGroupCoordinator.swift",
+      "sha256": "938f1a903f51f64629d9979bc891e3619cacf2e6ce5b0fe147832d8b35f3513f",
+      "afterSHA256": "938f1a903f51f64629d9979bc891e3619cacf2e6ce5b0fe147832d8b35f3513f"
+    },
+    {
+      "path": "Sources/NearpaneCore/StageWindowEngine.swift",
+      "sha256": "8a68170659a2770da3e4cdce1366a2ca8125be0627f60740b78d6921bedaeeef",
+      "afterSHA256": "8a68170659a2770da3e4cdce1366a2ca8125be0627f60740b78d6921bedaeeef"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageHostWindow.swift",
+      "sha256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b",
+      "afterSHA256": "f0bcb274f2210b845602b360f2d5a7a4ef82b59c42c5bd10e131271626e94a1b"
+    },
+    {
+      "path": "Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift",
+      "sha256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8",
+      "afterSHA256": "0bcb4cc923bbf5361c876a2b073f19bbe3337863225d41064eaf7889eb5824c8"
+    },
+    {
+      "path": "Sources/NearpaneUI/IndependentStageMinimizeObserver.swift",
+      "sha256": "b3faa929168b1b11a48bb92e04777bdddbd5b4d83bc4810d27982d21ebe9ab8f",
+      "afterSHA256": "b3faa929168b1b11a48bb92e04777bdddbd5b4d83bc4810d27982d21ebe9ab8f"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "sha256": "2f50b0e20e86942dbe512f0ee6e0e176a05a00c6c5adf4270300d20946219e13",
+      "afterSHA256": "2f50b0e20e86942dbe512f0ee6e0e176a05a00c6c5adf4270300d20946219e13"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "sha256": "96fefdd3366ec903905dd2ee1bb404990a04e388c981fda436ed469d3e285986",
+      "afterSHA256": "96fefdd3366ec903905dd2ee1bb404990a04e388c981fda436ed469d3e285986"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/StageWindowEngineTests.swift",
+      "sha256": "4316fcf4c9ec8ecbf721828b388c72ddd9ef64274a4837e07fedefe52bc7e1b8",
+      "afterSHA256": "4316fcf4c9ec8ecbf721828b388c72ddd9ef64274a4837e07fedefe52bc7e1b8"
+    },
+    {
+      "path": "Tests/NearpaneOrdinaryWindowControllerTests/StageHostMinimizedPhysicalReadTests.swift",
+      "sha256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b",
+      "afterSHA256": "73a5d37d45cadde6e11093303d686c6c9193eeda77b1c93ec45fbb0f21bbf46b"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageWindowEngineWitnessTests.swift",
+      "sha256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd",
+      "afterSHA256": "b051c5515e60da3de7f7fe576455c15b437f9377c93aa11357affd58baf57bbd"
+    }
+  ]
+}

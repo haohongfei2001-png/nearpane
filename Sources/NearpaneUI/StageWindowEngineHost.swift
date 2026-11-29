@@ -95,6 +95,14 @@ import NearpaneOrdinaryWindowRuntime
     @ObservationIgnored private let minimizeObserver = IndependentStageMinimizeObserver()
     @ObservationIgnored private var minimizeTask: Task<Void, Never>?
     private var pendingMinimized = [DesktopWindowKey]()
+    private struct PendingMinimization {
+        let intent: StageWindowMinimization, owner: StageEngineOwner, revision: UInt64
+        let navigation: UUID, input: [UInt32]
+        var confirmed = false
+    }
+    private var minimizations = [DesktopWindowKey: PendingMinimization]()
+    private var minimizationWaiters = [UUID: CheckedContinuation<Void, Never>]()
+    private var watchedTopology: DesktopDisplayTopology?
     @ObservationIgnored private var coldReturnTask: Task<Void, Never>?
     private var coldReturnPending = false
     private var lastColdReturnAttempt: TimeInterval = 0
@@ -348,6 +356,7 @@ import NearpaneOrdinaryWindowRuntime
 
     private func watchSystem() {
         guard watchers.isEmpty else { return }
+        watchedTopology = try? DesktopDisplayTopology()
         let workspace = NSWorkspace.shared.notificationCenter
         watchers.append((workspace, workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                 object: nil, queue: .main) { [weak self] notification in
@@ -374,8 +383,13 @@ import NearpaneOrdinaryWindowRuntime
         let app = NotificationCenter.default
         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue)
-                self?.needsReassessment = true; self?.feed?.changed()
+                guard let self else { return }
+                let current = try? DesktopDisplayTopology()
+                let unchanged = current != nil && current == self.watchedTopology
+                self.traceLifecycle("screen-parameters-observed", fields: ["unchanged": unchanged,
+                    "readable": current != nil, "previousReadable": self.watchedTopology != nil])
+                if !unchanged { self.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }
+                self.needsReassessment = true; self.feed?.changed()
             }
         }
         watchers.append((app,observer))
@@ -383,6 +397,7 @@ import NearpaneOrdinaryWindowRuntime
 
     private func stopWatching() {
         minimizeObserver.stop()
+        watchedTopology = nil
         for (center,observer) in watchers { center.removeObserver(observer) }
         watchers.removeAll()
     }
@@ -536,6 +551,7 @@ import NearpaneOrdinaryWindowRuntime
         if wallpaperPaused {
             groupProjection = nil
             minimizeObserver.stop()
+            clearMinimizations()
             witness?.cancelArrivals()
             heldRefresh?.cancel()
             return
@@ -548,7 +564,7 @@ import NearpaneOrdinaryWindowRuntime
         minimizeObserver.stop()
         traceLifecycle("minimize-pending-cleared", source: source, file: file, line: line,
                        fields: ["reason": "freeze"])
-        pendingMinimized.removeAll()
+        clearMinimizations()
         witness?.cancelArrivals()
         consentRequest = nil
         granted = nil
@@ -673,7 +689,7 @@ import NearpaneOrdinaryWindowRuntime
         minimizeObserver.stop()
         traceLifecycle("minimize-pending-cleared", source: source, file: file, line: line,
                        fields: ["reason": "release"])
-        pendingMinimized.removeAll()
+        clearMinimizations()
         witness?.cancelArrivals()
         releaseInput = NativeSelectionPermit.inputCounters()
         let returning = witness
@@ -967,6 +983,9 @@ import NearpaneOrdinaryWindowRuntime
             }
             self.witness = witness
             returnedWitnesses.removeValue(forKey: scope)
+            // A newly admitted owner uses its own current topology baseline;
+            // listeners may have survived the preceding owner's release.
+            watchedTopology = try? DesktopDisplayTopology()
             watchSystem()
             guard let profile else { SpacesWorkerLifecycle.trace("group-choice-profile-missing"); return nil }
             let owner = qualification.map { StageEngineOwner(qualification: $0, generation: witness.generation) }
@@ -974,6 +993,13 @@ import NearpaneOrdinaryWindowRuntime
             let created = StageEngineSession(owner: owner, witness: witness, profile: profile) { [weak self] terminal in
                 self?.guardianExited(releasing: terminal, owner: owner)
             }
+            created?.minimizationPending = { [weak self] in
+                self?.minimizations.values.contains(where: {
+                    self?.minimizationIsCurrent($0.intent, owner: owner, requireConfirmation: false) == true
+                }) == true
+            }
+            created?.confirmedMinimization = { [weak self] in await self?.confirmedMinimization(owner: owner) }
+            created?.minimizationIsCurrent = { [weak self] intent in self?.minimizationIsCurrent(intent, owner: owner) == true }
             SpacesWorkerLifecycle.trace("group-choice-session-created", ["created": created != nil])
             return created
         }
@@ -992,6 +1018,7 @@ import NearpaneOrdinaryWindowRuntime
             "permitted": currentAfterConfiguration])
         guard available, currentAfterConfiguration else { throw StageSwitchError.unavailable }
         do {
+            guard await prepareMinimizeObserver(in: feed, current: permitted), permitted() else { throw StageSwitchError.interrupted }
             phase = "activate"
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
@@ -1002,6 +1029,10 @@ import NearpaneOrdinaryWindowRuntime
             resumeScopes.remove(scope)
             completed = true
             return true
+        } catch is StageSelectionYieldedToMinimization {
+            projectHeld(feed.groups, in: scope)
+            drainMinimized()
+            throw StageSwitchError.interrupted
         } catch StageSwitchError.superseded {
             if let token = successor(), let card = heldGroups.first(where: { $0.id == group && $0.scope == scope }) {
                 heldSuccessor = (token, card)
@@ -1068,7 +1099,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func beginHeldRefresh(feed: CurrentDesktopWindows) {
-        guard minimizeTask == nil, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
+        guard minimizeTask == nil, pendingMinimized.isEmpty, let witness, heldRefresh == nil, let engine, engine.canObserve, let session = engine.session,
               engine.coordinator.retainedOwner == session.owner,
               ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
         let token = revision, scope = witness.scope
@@ -1077,6 +1108,7 @@ import NearpaneOrdinaryWindowRuntime
             defer { captures?.resume() }
             guard let self, let feed else { return }
             defer { heldRefresh = nil }
+            var healthConfirmed = false
             do {
                 guard await captures?.drain() ?? true,
                       !Task.isCancelled, token == revision, self.engine?.session === session else {
@@ -1084,6 +1116,7 @@ import NearpaneOrdinaryWindowRuntime
                 }
                 do {
                     try await session.checkHealth()
+                    healthConfirmed = true
                     let sample = try await session.read(scope)
                     guard engine.coordinator.observesActiveGroup(sample, owner: session.owner, mayManage: session.mayManage,
                         requiringActiveFocus: !(wallpaperReturnedWithoutFocus && sample.focus == nil)) else {
@@ -1122,6 +1155,10 @@ import NearpaneOrdinaryWindowRuntime
                 await armArrivals(in: feed, revision: token)
             } catch {
                 guard !Task.isCancelled, token == revision else { return }
+                if healthConfirmed, self.engine?.session === session, session.qualifiedHiddenState == .stageSpace,
+                   minimizations.values.contains(where: {
+                    self.minimizationIsCurrent($0.intent, owner: session.owner, requireConfirmation: false)
+                }) { feed.changed(); return }
                 freeze()
                 ordinaryContextObserved()
             }
@@ -1137,19 +1174,96 @@ import NearpaneOrdinaryWindowRuntime
     private func armArrivals(in feed: CurrentDesktopWindows, revision token: UInt64) async {
         guard !wallpaperPaused, let session = engine?.session, let granted, let witness else { return }
         if session.owner.backend == .spaces {
-            let presented = granted.lifetimes.keys.filter {
-                guard let state = witness.state(of: $0) else { return false }
-                return state.visibility == .visible || state.visibility == .minimized
-            }
+            let presented = granted.lifetimes.keys
             let targets = presented.map { DesktopWindowKey(pid:$0.pid,birth:$0.birth,number:$0.number) }
             traceLifecycle("minimize-observer-arm-requested", fields: ["targetCount": targets.count,
                 "targets": targets.prefix(16).map { Self.traceKey($0) }, "targetsTruncated": targets.count > 16])
             minimizeObserver.update(targets: targets,
-                minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() })
+                minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() },
+                noticeRead: { [weak self] key, event, confirmed in self?.minimizationNotice(key, event: event, confirmed: confirmed) })
         }
         await witness.armArrivals(in: feed.groups, authorized: granted.lifetimes) { [weak self] in
             self?.canObserveArrivals(session, revision: token) == true
         }
+    }
+
+    private func prepareMinimizeObserver(in feed: CurrentDesktopWindows,
+                                        current: @escaping @MainActor () -> Bool) async -> Bool {
+        guard let session = engine?.session else { return false }
+        guard session.owner.backend == .spaces else { return true }
+        guard let granted, witness != nil else { return false }
+        let targets = granted.lifetimes.keys.map { DesktopWindowKey(pid: $0.pid, birth: $0.birth, number: $0.number) }
+        return await minimizeObserver.prepare(targets: targets,
+            minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() },
+            noticeRead: { [weak self] key, event, confirmed in self?.minimizationNotice(key, event: event, confirmed: confirmed) },
+            current: current)
+    }
+
+    private func minimizationsChanged() {
+        let waiting = minimizationWaiters; minimizationWaiters.removeAll()
+        for waiter in waiting.values { waiter.resume() }
+    }
+
+    private func clearMinimizations() {
+        pendingMinimized.removeAll(); minimizations.removeAll(); minimizationsChanged()
+    }
+
+    private func minimizationNotice(_ key: DesktopWindowKey, event: UUID, confirmed: Bool?) {
+        if let confirmed {
+            guard var pending = minimizations[key], pending.intent.event == event else { return }
+            if confirmed {
+                pending.confirmed = true; minimizations[key] = pending
+                traceLifecycle("minimize-notice-confirmed", fields: ["key": Self.traceKey(key), "event": event.uuidString])
+            } else {
+                minimizations.removeValue(forKey: key); pendingMinimized.removeAll { $0 == key }
+                traceLifecycle("minimize-notice-rejected", fields: ["key": Self.traceKey(key), "event": event.uuidString])
+            }
+            minimizationsChanged(); feed?.changed()
+            if confirmed { drainMinimized() }
+            return
+        }
+        let window = NativeSpaceWindow(pid: key.pid, birth: key.birth, number: key.number)
+        guard let session = engine?.session, session.owner.backend == .spaces, !session.isFrozen,
+              !releasing, !terminationOwnsLane, let witness,
+              let lifetime = granted?.lifetimes[window], witness.lifetime(of: window) == lifetime else { return }
+        if let state = witness.state(of: window), state.lifetime == lifetime,
+           state.visibility == .visible, state.hiddenSpaceID == nil {
+            minimizeObserver.rememberVisibleOriginal(key)
+        }
+        let intent = StageWindowMinimization(event: event, window: window, lifetime: lifetime)
+        minimizations[key] = .init(intent: intent, owner: session.owner, revision: revision,
+            navigation: NativeSidebarNavigation.shared.generation, input: NativeSelectionPermit.inputCounters())
+        if !pendingMinimized.contains(key) { pendingMinimized.append(key) }
+        traceLifecycle("minimize-notice-pending", fields: ["key": Self.traceKey(key), "event": event.uuidString])
+        minimizationsChanged()
+    }
+
+    private func minimizationIsCurrent(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+                                       requireConfirmation: Bool = true) -> Bool {
+        let key = DesktopWindowKey(pid: intent.window.pid, birth: intent.window.birth, number: intent.window.number)
+        guard let pending = minimizations[key], pending.intent == intent, pending.owner == owner,
+              !requireConfirmation || pending.confirmed,
+              pending.revision == revision, engine?.session?.owner == owner, engine?.session?.isFrozen == false,
+              !releasing, !recoveryRequested, !terminationOwnsLane, !wallpaperPaused,
+              pending.navigation == NativeSidebarNavigation.shared.generation,
+              pending.input == NativeSelectionPermit.inputCounters(), granted?.lifetimes[intent.window] == intent.lifetime,
+              witness?.lifetime(of: intent.window) == intent.lifetime else { return false }
+        return true
+    }
+
+    private func confirmedMinimization(owner: StageEngineOwner) async -> StageWindowMinimization? {
+        while !Task.isCancelled {
+            guard minimizations.count == 1, let pending = minimizations.values.first,
+                  minimizationIsCurrent(pending.intent, owner: owner, requireConfirmation: false) else { return nil }
+            if pending.confirmed { return pending.intent }
+            let id = UUID()
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { minimizationWaiters[id] = $0 }
+            } onCancel: { [weak self] in
+                Task { @MainActor in self?.minimizationWaiters.removeValue(forKey: id)?.resume() }
+            }
+        }
+        return nil
     }
 
     private func retireMinimized(_ key: DesktopWindowKey) {
@@ -1161,6 +1275,11 @@ import NearpaneOrdinaryWindowRuntime
     private func drainMinimized() {
         guard !wallpaperPaused else { return }
         guard let key = pendingMinimized.first else { return }
+        guard let pending = minimizations[key], pending.confirmed else { return }
+        guard minimizationIsCurrent(pending.intent, owner: pending.owner) else {
+            pendingMinimized.removeAll { $0 == key }; minimizations.removeValue(forKey: key); minimizationsChanged()
+            feed?.changed(); return
+        }
         let window = NativeSpaceWindow(pid:key.pid, birth:key.birth, number:key.number)
         var rejection: String?
         func checked(_ value: Bool, _ reason: String) -> Bool {
@@ -1178,20 +1297,25 @@ import NearpaneOrdinaryWindowRuntime
             return
         }
         let token = revision, scope = witness.scope
+        let captures = feed.suspendCapturesForManagement()
         traceLifecycle("minimize-drain-started", fields: ["key": Self.traceKey(key)])
         minimizeTask = Task { [weak self, weak feed] in
+            defer { captures?.resume() }
             guard let self, let feed else { return }
             defer {
                 traceLifecycle("minimize-drain-ended", fields: ["key": Self.traceKey(key)])
                 minimizeTask = nil; feed.changed()
             }
             await heldRefresh?.value
-            guard revision == token, !releasing, !session.isFrozen else { return }
             do {
+                guard await captures?.drain() ?? true,
+                      revision == token, !releasing, !session.isFrozen,
+                      minimizationIsCurrent(pending.intent, owner: session.owner) else { throw StageSwitchError.interrupted }
                 try await engine.retireMinimized(window, in:scope) { [weak self] in
-                    self?.revision == token && self?.releasing == false && self?.wallpaperPaused == false && !Task.isCancelled
+                    self?.revision == token && self?.minimizationIsCurrent(pending.intent, owner: session.owner) == true && !Task.isCancelled
                 }
                 pendingMinimized.removeAll { $0 == key }
+                minimizations.removeValue(forKey: key); minimizationsChanged()
                 traceLifecycle("minimize-event-retired", fields: ["key": Self.traceKey(key)])
                 granted = try consent(for:scope, evidence:session.owner.evidence, feed:feed)
                 projectHeld(feed.groups, in:scope)
@@ -1203,6 +1327,7 @@ import NearpaneOrdinaryWindowRuntime
                 if recoveryRequested && !wallpaperPaused { systemTakesOver() }
                 else if (error as? StageSwitchError) != .busy {
                     pendingMinimized.removeAll { $0 == key }
+                    minimizations.removeValue(forKey: key); minimizationsChanged()
                     traceLifecycle("minimize-event-discarded", fields: ["key": Self.traceKey(key)])
                 }
             }
@@ -1232,6 +1357,7 @@ import NearpaneOrdinaryWindowRuntime
             throw StageSwitchError.interrupted
         }
         try checkSelection()
+        guard await prepareMinimizeObserver(in: feed, current: current) else { throw StageSwitchError.interrupted }
         guard try granted == consent(for: held.scope, evidence: held.owner.evidence, feed: feed) else {
             throw StageSwitchError.ownership
         }
@@ -1285,6 +1411,10 @@ import NearpaneOrdinaryWindowRuntime
                                       newerChoice: { self.revision == token && successor() != nil })
             projectHeld(feed.groups,in:held.scope)
             await armArrivals(in: feed, revision: token)
+        } catch is StageSelectionYieldedToMinimization {
+            projectHeld(feed.groups, in: held.scope)
+            drainMinimized()
+            throw StageSwitchError.interrupted
         } catch StageSwitchError.superseded {
             if let next = successor() { heldSuccessor = (next, held) }
             projectHeld(feed.groups, in: held.scope)

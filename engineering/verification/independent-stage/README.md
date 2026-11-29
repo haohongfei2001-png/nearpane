@@ -9,7 +9,80 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current continuation: fewer repeated reads inside one owned final batch
+## Current continuation: real stack passes; yellow-button lifecycle remains open
+
+The original [b7247b3d native evidence](cloud-b7247b3d/README.md) and
+[f3bc9aca native evidence](cloud-f3bc9aca/README.md) each record **15 inputs / 15
+double physical confirmations in both FAST and FULL**. The actual group merge,
+stack order and split checks pass. This closes the previously observed
+`stageSelectionVerificationRejected(reason=stack)` failure for those exact
+runs, without changing identity or physical stack equality requirements.
+
+Yellow-button routing and the final external return check still fail; formal
+R4 remains **FAIL**. In f3 FULL, Host `released=true` and an empty WAL cover its
+two return requirements, windows55/56. The already shown, then user-minimized
+window53 was outside that list and still fails the external check. Those two
+results must not be collapsed into a successful final return. Guardian recovery
+has not been reached by these runs.
+
+The current repair registers **all original AX window receivers before the
+first visibility write** and retains them across hidden/visible transitions.
+An original AX miniaturization notice closes idle observation immediately;
+independent current physical evidence is still required before retirement.
+An interrupted selection may yield only if every sent primitive already has
+its original after-image and two new complete observations prove the same
+original window alone changed from visible to minimized. The same owner,
+lifetimes, layouts, home, leases, remaining stack, input generation, health and
+WAL must remain valid. The old selection is not committed as successful. The
+minimized window enters its own retirement transaction. Unsealed writes,
+bystander changes, stale events, lost authority or uncertain journal state
+retain recovery obligations.
+
+A minimized original can have no CG description. The physical read path now
+requires positive minimization on the retained exact AX receiver, independently
+successful complete CG absence samples, absence from complete on-screen ID
+lists, unchanged original identity/frame and dual home membership. CG absence
+alone proves nothing; ordinary-window binding and final return still require
+their original strict evidence. A screen-parameters notification is compared
+with the authoritative display topology; a real change or unreadable topology
+retains the original takeover path.
+
+The worker's dedicated minimized-witness read now carries the same proof
+through the existing home-to-hidden retirement. Only the already adopted
+original AX witness can use this paired observation; clearing minimization
+must return to the ordinary strict CG path. The [target source evidence](minimize-handoff-target/README.md)
+pins all nineteen changed source/test files and passes **429 Swift cases
+(428 pass, one skip), 191 Rust tests, 56 C proof checks**, the Release archive,
+the actual worker link and its protocol self-test. This is source verification;
+the next exact-commit native run must establish yellow-button routing,
+restoration and final external cleanup before any qualification change.
+
+### Measured latency and comparison limits
+
+| Exact native build | Singleton first-ten arithmetic median | All-fifteen arithmetic median / maximum | Final external cleanup |
+| --- | ---: | ---: | --- |
+| b7247b3d FAST | 1417.532 ms | 1397.793 / 1997.401 ms | FAIL |
+| b7247b3d FULL | 1122.676 ms | 1138.666 / 1626.264 ms | FAIL |
+| f3bc9aca FAST | 2281.656 ms | 2307.475 / 2954.647 ms | FAIL |
+| f3bc9aca FULL | See original per-step receipt | 1568.876 / 2202.603 ms | FAIL |
+
+These builds ran on different workers. They are actual latency results, **not
+a controlled improvement claim**. The f3 FAST trace executes nine real final
+batches, each with three distinct increasing physical sequences. At the same
+first-ten-job boundaries, completed directory/Witness counts are 281/139,
+versus b724's 329/163. Fewer queries do not establish faster end-to-end switching.
+The f3 same-boot ABBA has 0/0/10/10 singleton confirmations, with the last A
+cleanup unconfirmed; it is **INCOMPLETE** and has no common complete series.
+The earlier e2 comparison is also incomplete. Product-worker JSONL is now
+included in future comparison artifacts so a startup canary failure can be
+diagnosed from that worker, instead of a different standalone canary.
+
+Latest checked main remains `b17c1fd27de0cecf340ce79f0a51baa565dacffd`.
+Main integration and subsequent-release qualification are not granted by
+source tests or the stack pass. PR #27 and its independent release artifacts
+remain outside this work.
+
+## Previous increment: fewer repeated reads inside one owned final batch
 
 The eligible final Spaces HIDE/SHOW now keeps its metadata scope through final
 selection verification and commit. Its two actual independent post-write

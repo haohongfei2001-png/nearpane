@@ -217,8 +217,59 @@ enum StageWindowPhysicalReader {
         return true
     }
 
+    struct MinimizedDescriptionSample {
+        var pid: pid_t?
+        var number: UInt32?
+        var frame: CGRect?
+        var minimized: Bool?
+        var descriptions: [[String: Any]]?
+        var onscreenNumbers: [UInt32]?
+        var forward: [UInt64]?
+        var reverse: [UInt32]?
+        var inventory: [[String: Any]]?
+    }
+
+    /// An existing bound AX receiver can outlive its WindowServer description
+    /// while genuinely minimized. Absence alone is never identity or visibility
+    /// evidence: both complete samples must positively retain the exact original
+    /// receiver, layout and home membership, with fresh on-screen number lists.
+    static func confirmMinimizedWithoutDescription(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity,
+        allowed: Bool, opening: MinimizedDescriptionSample,
+        closing: () -> MinimizedDescriptionSample?) -> MinimizedDescriptionSample? {
+        guard allowed, let homeNumber = UInt64(home.record), homeNumber > 0 else { return nil }
+        func matches(_ sample: MinimizedDescriptionSample) -> Bool {
+            guard sample.pid == id.pid, sample.number == id.number, sample.minimized == true,
+                  let frame = sample.frame, frame.width > 0, frame.height > 0,
+                  [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite),
+                  let descriptions = sample.descriptions, descriptions.isEmpty,
+                  let onscreen = sample.onscreenNumbers, onscreen.count <= 16_384,
+                  onscreen.allSatisfy({ $0 > 0 }), Set(onscreen).count == onscreen.count,
+                  !onscreen.contains(id.number), sample.forward == [homeNumber],
+                  let reverse = sample.reverse, reverse.filter({ $0 == id.number }).count == 1,
+                  let inventory = sample.inventory,
+                  OrdinaryDesktopMembership.matches(display: home.display, record: homeNumber, uuid: home.uuid,
+                      exclusive: true, inventory: inventory, members: [homeNumber]) else { return false }
+            return true
+        }
+        guard matches(opening), let closing = closing(), matches(closing),
+              opening.frame == closing.frame, let firstInventory = opening.inventory,
+              let secondInventory = closing.inventory,
+              firstInventory as NSArray == secondInventory as NSArray else { return nil }
+        return closing
+    }
+
+    private static func onscreenNumbers() -> [UInt32]? {
+        var numbers = [UInt32](repeating: 0, count: 16_384)
+        let count = numbers.withUnsafeMutableBufferPointer { buffer in
+            NPReadOnscreenWindowNumbers(buffer.baseAddress!, Int32(buffer.count))
+        }
+        guard count >= 0, Int(count) <= numbers.count else { return nil }
+        return Array(numbers.prefix(Int(count)))
+    }
+
     static func read(_ id: ManagedWindowID, original: AXUIElement, home: OrdinaryDesktopIdentity,
-                     retainedStandardWindow: Bool = false) throws -> StageWindowPhysicalObservation {
+                     retainedStandardWindow: Bool = false,
+                     allowMinimizedWithoutDescription: Bool = false) throws -> StageWindowPhysicalObservation {
         var step = "environment", completed = false, frontPID: pid_t = 0
         var frontNumber: UInt32 = 0, frontHasElement = false, frontNumberReadAttempted = false
         var diagnosticFocus: AXUIElement?
@@ -289,16 +340,32 @@ enum StageWindowPhysicalReader {
               let fields = OrdinaryFocusAttributes(original, retainedStandardWindow: retainedStandardWindow),
               let minimized = fields.minimized else { throw StageSwitchError.incomplete }
         step = "cg-identity-and-geometry"
-        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow,id.number) as? [[String:Any]], rows.count == 1,
-              let row = rows.first, row[kCGWindowNumber as String] as? UInt32 == id.number, row[kCGWindowOwnerPID as String] as? Int32 == id.pid,
-              row[kCGWindowLayer as String] as? Int == 0,
-              let bounds = row[kCGWindowBounds as String] as? NSDictionary, let cg = CGRect(dictionaryRepresentation:bounds),
-              cg.width > 0, cg.height > 0, [cg.minX,cg.minY,cg.width,cg.height].allSatisfy(\.isFinite),
-              cg == fields.frame else { throw StageSwitchError.incomplete }
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow,id.number) as? [[String:Any]] else {
+            throw StageSwitchError.incomplete
+        }
+        let absentDescription = rows.isEmpty
+        let cg: CGRect
+        if absentDescription {
+            guard allowMinimizedWithoutDescription, retainedStandardWindow, minimized else {
+                throw StageSwitchError.incomplete
+            }
+            // This frame becomes evidence only after the second original AX
+            // read and both positive absence/membership samples below agree.
+            cg = fields.frame
+        } else {
+            guard rows.count == 1, let row = rows.first,
+                  row[kCGWindowNumber as String] as? UInt32 == id.number, row[kCGWindowOwnerPID as String] as? Int32 == id.pid,
+                  row[kCGWindowLayer as String] as? Int == 0,
+                  let bounds = row[kCGWindowBounds as String] as? NSDictionary, let geometry = CGRect(dictionaryRepresentation:bounds),
+                  geometry.width > 0, geometry.height > 0, [geometry.minX,geometry.minY,geometry.width,geometry.height].allSatisfy(\.isFinite),
+                  geometry == fields.frame else { throw StageSwitchError.incomplete }
+            cg = geometry
+        }
         step = "bidirectional-membership"
         guard let forward = NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64], forward.count == 1,
               let member = forward.first, member > 0, let reverse = NPReadCatalogSpaceWindowNumbers(member) as? [UInt32],
               reverse.filter({ $0 == id.number }).count == 1 else { throw StageSwitchError.incomplete }
+        guard !absentDescription || member == homeNumber else { throw StageSwitchError.incomplete }
         if member != homeNumber {
             guard let atHome = NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32], !atHome.contains(id.number) else {
                 throw StageSwitchError.incomplete
@@ -312,7 +379,13 @@ enum StageWindowPhysicalReader {
             throw StageSwitchError.incomplete
         }
         let showing = visible.count == 1
-        guard (row[kCGWindowIsOnscreen as String] as? Bool).map({ $0 == showing }) != false else { throw StageSwitchError.interrupted }
+        guard (rows.first?[kCGWindowIsOnscreen as String] as? Bool).map({ $0 == showing }) != false else { throw StageSwitchError.interrupted }
+        let minimizedOpening: MinimizedDescriptionSample?
+        if absentDescription {
+            guard !showing else { throw StageSwitchError.interrupted }
+            minimizedOpening = .init(pid: pid, number: id.number, frame: fields.frame, minimized: minimized,
+                descriptions: rows, onscreenNumbers: onscreenNumbers(), forward: forward, reverse: reverse, inventory: inventory)
+        } else { minimizedOpening = nil }
         if member == homeNumber, showing && !minimized {
             step = "original-ax-list-membership"
             let candidates = try windows(id.pid).filter { number($0) == id.number }
@@ -340,23 +413,55 @@ enum StageWindowPhysicalReader {
         guard !desktopFocus || focus.isFinderDesktop() else { throw StageSwitchError.interrupted }
         // Retain the original order and short circuit: each authoritative read
         // runs once, and later checks remain NOT_RUN after an earlier rejection.
-        step = "final-original-number"
-        finalNumber = number(original); finalNumberMatches = finalNumber == id.number
-        guard finalNumberMatches == true else { throw StageSwitchError.interrupted }
-        step = "final-membership"
-        finalForward = NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64]
-        finalForwardMatches = finalForward == forward
-        guard finalForwardMatches == true else { throw StageSwitchError.interrupted }
-        step = "final-inventory"
-        finalInventory = NPReadInventory() as? NSArray
-        finalInventoryMatches = finalInventory == inventory as NSArray
-        guard finalInventoryMatches == true else {
-            if let finalInventory { rejectedInventory = (inventory as NSArray, finalInventory) }
-            throw StageSwitchError.interrupted
+        if let minimizedOpening {
+            step = "final-original-minimized-without-description"
+            guard let closing = confirmMinimizedWithoutDescription(id, home: home,
+                allowed: allowMinimizedWithoutDescription, opening: minimizedOpening, closing: {
+                    var closingPID: pid_t = 0
+                    guard AXUIElementGetPid(original, &closingPID) == .success,
+                          let closingNumber = number(original),
+                          let closingFields = OrdinaryFocusAttributes(original, retainedStandardWindow: true) else { return nil }
+                    return .init(pid: closingPID, number: closingNumber, frame: closingFields.frame,
+                        minimized: closingFields.minimized,
+                        descriptions: CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
+                        onscreenNumbers: onscreenNumbers(),
+                        forward: NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64],
+                        reverse: NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
+                        inventory: NPReadInventory() as? [[String: Any]])
+                }) else { throw StageSwitchError.interrupted }
+            finalNumber = closing.number; finalNumberMatches = finalNumber == id.number
+            finalForward = closing.forward; finalForwardMatches = finalForward == forward
+            finalInventory = closing.inventory.map { $0 as NSArray }; finalInventoryMatches = finalInventory == inventory as NSArray
+            step = "final-minimized-focus-continuity"
+            try focus.check()
+            guard !desktopFocus || focus.isFinderDesktop() else { throw StageSwitchError.interrupted }
+        } else {
+            step = "final-original-number"
+            finalNumber = number(original); finalNumberMatches = finalNumber == id.number
+            guard finalNumberMatches == true else { throw StageSwitchError.interrupted }
+            step = "final-membership"
+            finalForward = NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64]
+            finalForwardMatches = finalForward == forward
+            guard finalForwardMatches == true else { throw StageSwitchError.interrupted }
+            step = "final-inventory"
+            finalInventory = NPReadInventory() as? NSArray
+            finalInventoryMatches = finalInventory == inventory as NSArray
+            guard finalInventoryMatches == true else {
+                if let finalInventory { rejectedInventory = (inventory as NSArray, finalInventory) }
+                throw StageSwitchError.interrupted
+            }
         }
         step = "final-stage-manager"
         finalStageManagerAttempted = true; finalStageManager = StageManagerPreference.read()
         guard finalStageManager == false else { throw StageSwitchError.interrupted }
+        if minimizedOpening != nil, ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil {
+            let facts: [String: Any] = ["event": "stageMinimizedWithoutDescriptionConfirmed", "pid": id.pid,
+                "window": id.number, "originalAXSamples": 2, "emptyCGDescriptionSamples": 2,
+                "onscreenNumberSamples": 2, "homeMembershipSamples": 2, "uptime": ProcessInfo.processInfo.systemUptime]
+            if var data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
+            }
+        }
         completed = true
         return .init(id:id,frame:.init(x:cg.minX,y:cg.minY,width:cg.width,height:cg.height),membership:member,
                      onscreen:showing,minimized:minimized,focus:focused)

@@ -1,6 +1,6 @@
 import Foundation
 
-@MainActor private enum StageEngineLifecycleTrace {
+@MainActor enum StageEngineLifecycleTrace {
     private static let enabled = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
     static func record(_ phase: String, _ fields: @autoclosure () -> [String: Any]) {
         guard enabled else { return }
@@ -77,6 +77,20 @@ public struct StageWindowReturn: Equatable, Sendable {
     public init(original: StageWindowState, scope: StageGroupScope, nativeID: UInt64) {
         self.original = original; self.scope = scope; self.nativeID = nativeID
     }
+}
+
+/// A live original-object AX miniaturization notice. This identity only permits
+/// fresh reads; the coordinator must prove the complete external change twice.
+public struct StageWindowMinimization: Equatable, Sendable {
+    public let event: UUID, window: NativeSpaceWindow, lifetime: UUID
+    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID) {
+        self.event = event; self.window = window; self.lifetime = lifetime
+    }
+}
+
+public struct StageSelectionYieldedToMinimization: LocalizedError {
+    public let intent: StageWindowMinimization
+    public var errorDescription: String? { "窗口已最小化，本次窗口组选择已结束。" }
 }
 
 /// Independent metadata from the signed ordinary controller's retained AX element and WindowServer.
@@ -186,6 +200,9 @@ struct PreparedSpacesDispatch {
     private var frozen = false, closed = false, recovering = false
     public private(set) var backendFailed = false
     public var isFrozen: Bool { frozen }
+    public var minimizationPending: @MainActor () -> Bool = { false }
+    public var confirmedMinimization: @MainActor () async -> StageWindowMinimization? = { nil }
+    public var minimizationIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?
     private let dispatchSession = UUID()
     private var preparedDispatch: UUID?

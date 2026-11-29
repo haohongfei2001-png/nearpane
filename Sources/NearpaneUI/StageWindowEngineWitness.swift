@@ -1442,8 +1442,12 @@ import NearpaneOrdinaryWindowRuntime
                 focuses.append(observed.focus)
                 continue
             }
-            let state = try Self.classify(observed,claim:claims[key],home:native,display:opening.display,displays:first.displays)
-            if state != .parked && state != .stageSpace, keys.contains(key) != (observed.membership == native) { throw StageSwitchError.incomplete }
+            let state = try Self.classify(observed,claim:claims[key],home:native,display:opening.display,displays:first.displays,
+                                          listedAtHome: keys.contains(key))
+            // A user-minimized original can have no CG description row. Its
+            // retained AX receiver still supplied the full independent physical
+            // proof above, including actual minimization and bidirectional home
+            // membership. An absent presentation row alone never creates a state.
             // A confirmed parked sliver can be below the presentation reader's ordinary size cutoff.
             // Its still-retained AX object, actual CG frame and bidirectional home membership were read above.
             states[key] = .init(window:key,lifetime:b.lifetime,frame:observed.frame,visibility:state,
@@ -1603,7 +1607,8 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     static func classify(_ o: StageWindowPhysicalObservation, claim: VisibilityClaim?, home: UInt64,
-                         display: DisplayObservation, displays: [DisplayObservation]) throws -> StageWindowState.Visibility {
+                         display: DisplayObservation, displays: [DisplayObservation],
+                         listedAtHome: Bool = true) throws -> StageWindowState.Visibility {
         let rect = CGRect(x:o.frame.x,y:o.frame.y,width:o.frame.width,height:o.frame.height)
         func bounds(_ d: DisplayObservation) -> CGRect { .init(x:d.frame.x,y:d.frame.y,width:d.frame.width,height:d.frame.height) }
         if let claim {
@@ -1627,7 +1632,8 @@ import NearpaneOrdinaryWindowRuntime
             guard !o.onscreen else { throw StageSwitchError.incomplete }
             return .minimized
         }
-        guard o.onscreen, bounds(display).contains(rect), displays.allSatisfy({ $0.id == display.id || bounds($0).intersection(rect).isEmpty })
+        guard listedAtHome, o.onscreen, bounds(display).contains(rect),
+              displays.allSatisfy({ $0.id == display.id || bounds($0).intersection(rect).isEmpty })
         else { throw StageSwitchError.incomplete }
         return .visible
     }

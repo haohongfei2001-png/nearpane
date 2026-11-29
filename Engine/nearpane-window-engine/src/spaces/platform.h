@@ -19,6 +19,11 @@ int32_t np_stage_occupants(int32_t connection, uint64_t space, uint64_t *out, ui
 /* Optional read-only diagnostics, not a qualification of a numeric private Space type. */
 int32_t np_stage_space_type(int32_t connection, uint64_t space, int32_t *out);
 int32_t np_stage_window(uint32_t number, NPStageWindow *out);
+/* Only an already adopted Minimized witness may request this read, and only
+ * after np_stage_window returned a successful empty description (0, never -1).
+ * It proves the original AX frame, not a synthesized CG identity/layer row. */
+int32_t np_stage_minimized_surface(void *handle,uint32_t number,int32_t pid,uint64_t birth,
+    int32_t connection,uint64_t target,uint64_t other,double rect[4]);
 /* Exact CG identity + paired kernel birth only; 1 departed, 0 original, -1 unknown.
  * Does not attest visibility/geometry/AX or replace the complete health witness. */
 int32_t np_stage_departed(uint32_t number, int32_t pid, uint64_t birth);

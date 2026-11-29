@@ -358,6 +358,11 @@ def source_checks(out, env):
         "-o", departure_test], out, "departure-identity-build", env, 30)
     if checks["departureIdentityBuild"]["status"] == "PASS":
         checks["departureIdentity"] = execute([departure_test], out, "departure-identity", env, 30)
+    minimized_test = out / "minimized-surface-selftest"
+    checks["minimizedSurfaceBuild"] = execute(["xcrun", "clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror",
+        HERE / "minimized-surface-selftest.c", "-o", minimized_test], out, "minimized-surface-build", env, 30)
+    if checks["minimizedSurfaceBuild"]["status"] == "PASS":
+        checks["minimizedSurface"] = execute([minimized_test], out, "minimized-surface", env, 30)
     checks["rust"] = execute(["cargo", "test", "--manifest-path", ROOT / "Engine/nearpane-window-engine/Cargo.toml",
         "--locked", "--offline", "--no-default-features", "--features", "corner,spaces,isolated-fixtures"], out, "rust", env)
     archive_build = execute(["bash", "scripts/build-window-engine.sh"], out, "build-engine", env)

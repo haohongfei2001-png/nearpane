@@ -110,6 +110,10 @@ struct Fake {
     surface_read_cost: Duration,
     minimized_observations: Cell<u32>,
     confirmed_document_minimized: bool,
+    missing_minimized_descriptions: bool,
+    missing_unminimized_description: bool,
+    unavailable_minimized_surface: Option<bool>, // false: home; true: hidden.
+    minimized_surface_observations: RefCell<Vec<(u32, u64, u64)>>,
     minimize_writes: Vec<(u32, u64, bool)>,
     refuse_unminimize: bool,
     unminimize_returns_to_desktop: bool,
@@ -371,6 +375,10 @@ impl Platform for Fake {
         self.wait(self.surface_read_cost);
         if self.pending_unavailable_read.replace(false) { return Err(unknown(Why::Readback)); }
         let t = self.windows[&w.number];
+        if (self.missing_minimized_descriptions && t.3) || (self.missing_unminimized_description &&
+            self.unminimize_started.is_some_and(|(number, _)| number == w.number)) {
+            return Err(unknown(Why::Readback));
+        }
         if t.0 == w {
             let animated = self.transition_space(w.number).is_some();
             if animated { self.unminimize_animated_reads.set(self.unminimize_animated_reads.get() + 1); }
@@ -409,6 +417,26 @@ impl Platform for Fake {
             if probe.changed_frame_on_see.is_some_and(|at| call >= at) { surface.rect[0] += 1.; }
         }
         Ok(surface)
+    }
+    fn see_minimized(&self, c: i32, w: Window, witness: &u64, target: u64, other: u64) -> Check<Seen> {
+        let t = self.windows[&w.number];
+        if !self.missing_minimized_descriptions || !t.3 { return self.see(w, witness); }
+        self.minimized_surface_observations.borrow_mut().push((w.number, target, other));
+        if c != self.connection || t.0 != w || *witness >> 32 != t.2 || *witness as u32 != w.number {
+            return Err(unknown(Why::Identity));
+        }
+        if self.unavailable_minimized_surface == Some(other != 0) {
+            return Err(unknown(Why::Readback));
+        }
+        // The platform's paired proof is tested by minimized-surface-selftest.c.
+        // This fixture verifies that the actual engine supplies the original
+        // adopted witness and the correct two Space roles at each callsite.
+        let number = u64::from(w.number);
+        if self.spaces(c, w.number)? != Rows::from([target]) || !self.members(c, target)?.contains(&number)
+            || (other != 0 && self.members(c, other)?.contains(&number)) {
+            return Err(unknown(Why::Membership));
+        }
+        Ok(Seen { visible: false, rect: [0., 0., 100., 100.] })
     }
     fn create(&mut self, _: i32) -> Check<u64> {
         self.next += 1;
@@ -1478,6 +1506,73 @@ fn yellow_button_adoption_moves_the_minimized_window_before_removing_its_dock_it
     assert_eq!(back.status, PASS);
     assert_eq!(s.sys.windows[&1].1, 10);
     assert!(!s.sys.windows[&1].3);
+}
+
+#[test]
+fn missing_cg_row_uses_only_the_original_minimized_witness_on_each_side_of_the_move() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    let original = state.sys.windows[&1].0;
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    state.sys.missing_minimized_descriptions = true;
+    assert!(state.sys.surface(original).is_err(), "ordinary surface remains unavailable");
+    assert!(state.sys.bind(original).is_err(), "no new binding to a minimized window");
+    assert!(state.sys.see_minimized(1, original, &42, 10, 0).is_err(), "document witness cannot authorize the special read");
+    state.sys.minimized_surface_observations.borrow_mut().clear();
+    let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);
+    assert_eq!(result.status, PASS);
+    let reads = state.sys.minimized_surface_observations.borrow().clone();
+    assert_eq!(reads.first(), Some(&(1, 10, 0)), "before moving: exact home, no assumed parking Space");
+    assert_eq!(reads.last(), Some(&(1, result.native_id, 10)), "after moving: exact hidden target and home exclusion");
+    assert!(reads.iter().all(|read| *read == (1, 10, 0) || *read == (1, result.native_id, 10)));
+    assert_eq!(state.sys.minimize_writes, vec![(1, result.native_id, false)]);
+    assert!(state.sys.surface(original).is_ok(), "ordinary positive CG path must return after deminiaturization");
+    assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+    assert_eq!(*state.sys.minimized_surface_observations.borrow(), reads, "normal SHOW never uses minimized proof");
+}
+
+#[test]
+fn missing_cg_minimized_proof_loss_stops_before_the_next_write_and_retains_recovery() {
+    for hidden in [false, true] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.missing_minimized_descriptions = true;
+        state.sys.unavailable_minimized_surface = Some(hidden);
+        let writes = state.sys.moved.len();
+        let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);
+        assert_ne!(result.status, PASS);
+        assert!(state.sys.minimize_writes.is_empty(), "no Dock item removal without hidden proof");
+        assert_eq!(state.sys.moved.len(), writes + usize::from(hidden));
+        assert_eq!(!state.owned.is_empty(), hidden, "an issued move retains its original recovery lease");
+        if hidden {
+            state.sys.unavailable_minimized_surface = None;
+            let returned = state.run(&launch_request(RELEASE_SPACES), &guard);
+            assert_eq!((returned.status, returned.owned), (PASS, 0));
+            assert!(state.sys.windows[&1].3 && state.sys.windows[&1].1 == 10);
+            assert_eq!(state.sys.minimized_surface_observations.borrow().last(), Some(&(1, 10, 0)));
+            assert!(state.sys.minimize_writes.is_empty(), "recovery preserves native minimization");
+        }
+    }
+}
+
+#[test]
+fn missing_cg_after_clearing_minimized_never_completes_via_the_special_read() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    state.sys.missing_minimized_descriptions = true;
+    state.sys.missing_unminimized_description = true;
+    let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);
+    assert_ne!(result.status, PASS);
+    assert!(state.failed && !state.owned.is_empty());
+    assert_eq!(result.flags & HIDDEN, 0);
+    assert_eq!(state.sys.minimize_writes.len(), 1, "never retry a state-changing write to obtain proof");
+    assert_eq!(state.sys.now() - state.sys.unminimize_started.unwrap().1, MINIMIZE_COMPLETION_BUDGET);
+    state.sys.missing_unminimized_description = false;
+    let returned = state.run(&launch_request(RELEASE_SPACES), &guard);
+    assert_eq!((returned.status, returned.owned), (PASS, 0));
+    assert_eq!(state.sys.windows[&1].1, 10);
 }
 
 #[test]

@@ -540,6 +540,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         let token = epoch, directory = store.directory
         func requireCurrentIntent() throws {
             guard epoch == token, !Task.isCancelled else { throw StageSwitchError.interrupted }
+            if (session as? StageEngineSession)?.minimizationPending() == true { throw StageSwitchError.interrupted }
             if !current() { throw newerChoice() ? StageSwitchError.superseded : .interrupted }
         }
         try requireCurrentIntent()
@@ -667,8 +668,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var last = first
         func requireFocus(_ sample: StageWindowSample, _ expected: NativeSpaceWindow?) throws {
             guard sample.focus == expected else {
-                invalidate()
-                if let focus = sample.focus, ledger.pending != nil { try update { $0.pending?.yieldedFocus = focus } }
+                if (session as? StageEngineSession)?.minimizationPending() != true {
+                    invalidate()
+                    if let focus = sample.focus, ledger.pending != nil { try update { $0.pending?.yieldedFocus = focus } }
+                }
                 throw StageSwitchError.interrupted
             }
         }
@@ -1108,6 +1111,68 @@ public enum StageSwitchError: LocalizedError, Equatable {
             try commitSelection()
         } catch {
             guard !journalCommitUnconfirmed else { throw StageSwitchError.recoveryRequired }
+            if let engine = session as? StageEngineSession, owner?.backend == .spaces,
+               engine.minimizationPending(), let minimized = await engine.confirmedMinimization(),
+               engine.minimizationIsCurrent(minimized), epoch == token, !Task.isCancelled,
+               session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
+               let pending = ledger.pending, pending.intent == intent, pending.owner == owner,
+               !pending.verifiedDirectoryCommit, pending.yieldedFocus == nil,
+               pending.focusAtSurfaceInterruption == nil, pending.focusAtCancellation == nil,
+               !pending.entries.isEmpty, pending.entries.allSatisfy({
+                   $0.intent != nil && $0.after != nil && $0.undoIntent == nil &&
+                   $0.measuredReturnIntent == nil && $0.guardianPending != true
+               }), (ledger.releases ?? []).isEmpty,
+               minimized.window == preferred.windowHint, let before = last.windows[minimized.window],
+               before.lifetime == minimized.lifetime, before.visibility == .visible, before.hiddenSpaceID == nil,
+               last.focus == minimized.window, last.foreignFocusScope == nil {
+                var expected = Dictionary(uniqueKeysWithValues: pending.before.map { ($0.window, $0) })
+                for entry in pending.entries { expected[entry.before.window] = entry.after }
+                guard expected == last.windows else { throw StageSwitchError.recoveryRequired }
+                var retired = before; retired.visibility = .minimized
+                expected[minimized.window] = retired
+                let previous = last, sealedJournal = bytes
+                var observedFocus: NativeSpaceWindow?, observedOnce = false
+                for _ in 0..<2 {
+                    let next = try await read()
+                    guard engine.minimizationIsCurrent(minimized), !Task.isCancelled,
+                          next.windows == expected, next.foreignFocusScope == nil,
+                          next.focus != minimized.window,
+                          next.focus.map({ next.windows[$0]?.visibility == .visible }) != false,
+                          !observedOnce || next.focus == observedFocus,
+                          next.frontToBack == previous.frontToBack.filter({ $0 != minimized.window }),
+                          ledger.owned.allSatisfy({ $0.owner == owner && next.windows[$0.hidden.window] == $0.hidden })
+                    else { throw StageSwitchError.recoveryRequired }
+                    observedFocus = next.focus; observedOnce = true; last = next
+                }
+                if !ledger.owned.isEmpty { try await session.checkHealth() }
+                guard engine.minimizationIsCurrent(minimized), !Task.isCancelled, epoch == token,
+                      session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
+                      bytes == sealedJournal, ledger.pending?.intent == pending.intent,
+                      ledger.pending?.entries.count == pending.entries.count,
+                      ledger.pending?.verifiedDirectoryCommit == false,
+                      (ledger.releases ?? []).isEmpty,
+                      directory.hasSameWindowGroups(as: store.directory, in: scope)
+                else { throw StageSwitchError.recoveryRequired }
+                try verifyJournal()
+                // Every primitive already has its original after-image. The
+                // two new reads prove only this original window was minimized;
+                // no old selection is committed and no new window write occurs.
+                var layouts = [UUID: SurfaceRect]()
+                for entry in pending.entries where entry.action == .hide {
+                    guard let member = entry.member,
+                          let layout = StageGroupWindow.relativeFrame(entry.before.frame, in: first.workArea),
+                          ledger.owned.contains(where: { $0.owner == owner && $0.scope == scope &&
+                              $0.member == member && $0.original == entry.before && $0.hidden == entry.after })
+                    else { throw StageSwitchError.recoveryRequired }
+                    layouts[member] = layout
+                }
+                try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
+                try update { $0.pending = nil }
+                StageEngineLifecycleTrace.record("selection-yielded-to-minimization", [
+                    "window": minimized.window.number, "event": minimized.event.uuidString,
+                    "sequence": last.sequence, "owned": ledger.owned.count])
+                throw StageSelectionYieldedToMinimization(intent: minimized)
+            }
             if ledger.pending?.entries.isEmpty == true { try update { $0.pending = nil } }
             else if (error as? StageSwitchError) == .superseded, let pending = ledger.pending {
                 // Keep the same executor and its sealed leases. Only retire a fully observed prefix.

@@ -202,6 +202,8 @@ trait Platform {
     fn bind(&self, window: Window) -> Check<Self::Witness>;
     fn adopt_minimized(&self, _window: Window, _original: &Self::Witness) -> Check<Self::Witness> { Err(unknown(Why::MinimizedOrAX)) }
     fn see(&self, w: Window, witness: &Self::Witness) -> Check<Seen>;
+    fn see_minimized(&self, _c: i32, window: Window, witness: &Self::Witness,
+                     _target: u64, _other: u64) -> Check<Seen> { self.see(window, witness) }
     fn minimized(&self, _w: &Self::Witness) -> Check<bool> { Ok(false) }
     fn set_minimized(&mut self, _w: Window, _witness: &Self::Witness, _minimized: bool) -> Delivery { Delivery::Refused }
     fn transparent_canary(&self, _w: &Self::Witness) -> bool {
@@ -587,7 +589,9 @@ impl<P: Platform> State<P> {
         Ok(b)
     }
     fn minimized_view(&self, c: i32, lease: Lease, w: &P::Witness, sid: u64) -> Check<Seen> {
-        let seen = self.sys.see(lease.window, w)?;
+        let target = if sid == 0 { lease.slot.home.id } else { sid };
+        let other = if sid == 0 { 0 } else { lease.slot.home.id };
+        let seen = self.sys.see_minimized(c, lease.window, w, target, other)?;
         if seen.visible {
             let fault = unknown(Why::MinimizedOrAX);
             trace_fault("minimized-still-onscreen", lease, sid, fault);

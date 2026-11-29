@@ -252,7 +252,8 @@ private actor StageHostPhysicalReader {
             try Task.checkCancellation()
             if tracing { began = ProcessInfo.processInfo.systemUptime }
             defer { if tracing { ended = ProcessInfo.processInfo.systemUptime } }
-            return try StageWindowPhysicalReader.read(id, original: original.element, home: home, retainedStandardWindow: true)
+            return try StageWindowPhysicalReader.read(id, original: original.element, home: home,
+                retainedStandardWindow: true, allowMinimizedWithoutDescription: true)
         }
         return .init(outcome: outcome, actorEnteredUptime: entered,
             nativeBeganUptime: began, nativeEndedUptime: ended,
@@ -344,7 +345,8 @@ private struct StagePreparedHostWindow: Sendable {
         try access.check()
         guard self.home == home, monitor.canListAgain else { throw StageSwitchError.ownership }
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
-        let sample = try StageWindowPhysicalReader.read(id, original: monitor.element, home: home, retainedStandardWindow: true)
+        let sample = try StageWindowPhysicalReader.read(id, original: monitor.element, home: home,
+            retainedStandardWindow: true, allowMinimizedWithoutDescription: true)
         try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
         return sample
     }

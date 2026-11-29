@@ -40,6 +40,8 @@ mod mac {
         fn np_stage_occupants(c: i32, s: u64, out: *mut u64, n: u32) -> i32;
         fn np_stage_space_type(c: i32, s: u64, kind: *mut i32) -> i32;
         fn np_stage_window(w: u32, out: *mut WindowRow) -> i32;
+        fn np_stage_minimized_surface(witness: *mut c_void, w: u32, pid: i32, birth: u64,
+            c: i32, target: u64, other: u64, rect: *mut f64) -> i32;
         fn np_stage_departed(w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_bind(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_adopt_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
@@ -124,6 +126,83 @@ mod mac {
             Err(unknown(Why::Readback))
         }
     }
+    fn decode_surface(w: Window, read: i32, row: WindowRow) -> Check<Seen> {
+        if read != 1 {
+            if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"cg-unavailable\",\"window\":{},\"pid\":{},\"read\":{read}}}", w.number, w.pid);
+            }
+            // Two sequential WindowServer lists can disagree while a move
+            // completes. An unavailable sample is not a positive identity
+            // replacement. The caller must still obtain both full positive
+            // samples of this original witness within the existing deadline.
+            return Err(unknown(Why::Readback));
+        }
+        if row.number != w.number
+            || row.pid != w.pid
+            || row.birth != w.birth
+            || row.layer != 1
+            || row.onboard > 1
+        {
+            if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"cg-identity\",\"window\":{},\"pid\":{},\"birth\":{},\"observedWindow\":{},\"observedPID\":{},\"observedBirth\":{},\"ordinaryLayer\":{},\"onscreen\":{}}}",
+                    w.number,w.pid,w.birth,row.number,row.pid,row.birth,row.layer,row.onboard);
+            }
+            return Err(unknown(Why::Identity));
+        }
+        Ok(Seen { visible: row.onboard == 1, rect: row.rect })
+    }
+    impl System {
+        fn checked_surface(&self, w: Window, lease: &Witness, observed: Seen, mut timing: ReadTiming) -> Check<Seen> {
+            let on_screen = u32::from(observed.visible);
+            timing.stage("ax-binding");
+            let binding = match lease {
+                Witness::Document(reference) => unsafe {
+                    np_stage_check_bound_status(
+                        reference.0.as_ptr(),
+                        w.number,
+                        w.pid,
+                        w.birth,
+                        on_screen,
+                        0,
+                    )
+                },
+                Witness::Minimized(reference) => unsafe {
+                    np_stage_check_bound_status(reference.0.as_ptr(), w.number, w.pid, w.birth, on_screen, 1)
+                },
+                Witness::Canary(token) => {
+                    let p = panel_read(token, launch::PanelOp::Read, None)?;
+                    // Focus is a launch-qualification observation, not part of
+                    // this exact retained panel's identity. Release must still
+                    // restore it after the Host or old foreground has disappeared.
+                    let same = p.window() == Some(w) && p.registered == 1;
+                    if !same && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                        eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"panel-identity\",\"window\":{},\"observedWindow\":{},\"observedPID\":{},\"observedBirth\":{},\"registered\":{}}}",
+                            w.number,p.number,p.pid,p.birth,p.registered);
+                    }
+                    i32::from(same)
+                }
+            };
+            timing.stage("fixture-identity");
+            let fixture_mismatch = self.fixture.as_ref().is_some_and(|session| {
+                w == session.window()
+                    && match lease {
+                        Witness::Document(reference) | Witness::Minimized(reference) => {
+                            !session.same_document(reference.0.as_ptr(), &observed.rect)
+                        }
+                        Witness::Canary(_) => true,
+                    }
+            });
+            if binding != 1 || fixture_mismatch {
+                if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
+                    eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"retained-binding\",\"window\":{},\"pid\":{},\"bindingValid\":{},\"bindingStatus\":{},\"onscreen\":{}}}",
+                        w.number,w.pid,binding == 1,binding,on_screen);
+                }
+                return Err(unknown(if binding == -25204 && !fixture_mismatch { Why::AXCannotComplete } else { Why::Identity }));
+            }
+            timing.completed();
+            Ok(observed)
+        }
+    }
     impl Platform for System {
         type Witness = Witness;
         fn flags(&self) -> u32 {
@@ -193,81 +272,34 @@ mod mac {
         fn surface(&self, w: Window) -> Check<Seen> {
             let mut row = WindowRow::default();
             let read = unsafe { np_stage_window(w.number, &mut row) };
-            if read != 1 {
-                if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                    eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"cg-unavailable\",\"window\":{},\"pid\":{},\"read\":{read}}}", w.number, w.pid);
-                }
-                // Two sequential WindowServer lists can disagree while a move
-                // completes. An unavailable sample is not a positive identity
-                // replacement. The caller must still obtain both full positive
-                // samples of this original witness within the existing deadline.
-                return Err(unknown(Why::Readback));
-            }
-            if row.number != w.number
-                || row.pid != w.pid
-                || row.birth != w.birth
-                || row.layer != 1
-                || row.onboard > 1
-            {
-                if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                    eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"cg-identity\",\"window\":{},\"pid\":{},\"birth\":{},\"observedWindow\":{},\"observedPID\":{},\"observedBirth\":{},\"ordinaryLayer\":{},\"onscreen\":{}}}",
-                        w.number,w.pid,w.birth,row.number,row.pid,row.birth,row.layer,row.onboard);
-                }
-                return Err(unknown(Why::Identity));
-            }
-            Ok(Seen { visible: row.onboard == 1, rect: row.rect })
+            decode_surface(w, read, row)
         }
         fn see(&self, w: Window, lease: &Witness) -> Check<Seen> {
-            let mut timing = ReadTiming::new("see", w, "cg-window");
-            let observed = self.surface(w)?;
-            let on_screen = u32::from(observed.visible);
-            timing.stage("ax-binding");
-            let binding = match lease {
-                Witness::Document(reference) => unsafe {
-                    np_stage_check_bound_status(
-                        reference.0.as_ptr(),
-                        w.number,
-                        w.pid,
-                        w.birth,
-                        on_screen,
-                        0,
-                    )
-                },
-                Witness::Minimized(reference) => unsafe {
-                    np_stage_check_bound_status(reference.0.as_ptr(), w.number, w.pid, w.birth, on_screen, 1)
-                },
-                Witness::Canary(token) => {
-                    let p = panel_read(token, launch::PanelOp::Read, None)?;
-                    // Focus is a launch-qualification observation, not part of
-                    // this exact retained panel's identity. Release must still
-                    // restore it after the Host or old foreground has disappeared.
-                    let same = p.window() == Some(w) && p.registered == 1;
-                    if !same && std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                        eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"panel-identity\",\"window\":{},\"observedWindow\":{},\"observedPID\":{},\"observedBirth\":{},\"registered\":{}}}",
-                            w.number,p.number,p.pid,p.birth,p.registered);
-                    }
-                    i32::from(same)
+            let timing = ReadTiming::new("see", w, "cg-window");
+            self.checked_surface(w, lease, self.surface(w)?, timing)
+        }
+        fn see_minimized(&self, c: i32, w: Window, lease: &Witness, target: u64, other: u64) -> Check<Seen> {
+            let Witness::Minimized(reference) = lease else { return self.see(w, lease); };
+            let mut timing = ReadTiming::new("see-minimized", w, "cg-window");
+            let mut row = WindowRow::default();
+            let read = unsafe { np_stage_window(w.number, &mut row) };
+            let observed = if read == 0 {
+                // Only a successful empty CG result and this already adopted
+                // original witness can enter the paired native minimized proof.
+                // A nil/malformed result or a positive foreign identity remains
+                // a refusal; ordinary surface reads never use this path.
+                timing.stage("original-minimized-surface");
+                let mut rect = [0.; 4];
+                if unsafe { np_stage_minimized_surface(reference.0.as_ptr(), w.number, w.pid, w.birth,
+                    c, target, other, rect.as_mut_ptr()) } != 1 {
+                    return Err(unknown(Why::Readback));
                 }
-            };
-            timing.stage("fixture-identity");
-            let fixture_mismatch = self.fixture.as_ref().is_some_and(|session| {
-                w == session.window()
-                    && match lease {
-                        Witness::Document(reference) | Witness::Minimized(reference) => {
-                            !session.same_document(reference.0.as_ptr(), &observed.rect)
-                        }
-                        Witness::Canary(_) => true,
-                    }
-            });
-            if binding != 1 || fixture_mismatch {
-                if std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some() {
-                    eprintln!("{{\"event\":\"spacesWindowObservation\",\"phase\":\"retained-binding\",\"window\":{},\"pid\":{},\"bindingValid\":{},\"bindingStatus\":{},\"onscreen\":{}}}",
-                        w.number,w.pid,binding == 1,binding,on_screen);
+                if !rect.iter().all(|value| value.is_finite()) || rect[2] <= 0. || rect[3] <= 0. {
+                    return Err(unknown(Why::Identity));
                 }
-                return Err(unknown(if binding == -25204 && !fixture_mismatch { Why::AXCannotComplete } else { Why::Identity }));
-            }
-            timing.completed();
-            Ok(observed)
+                Seen { visible: false, rect }
+            } else { decode_surface(w, read, row)? };
+            self.checked_surface(w, lease, observed, timing)
         }
         fn adopt_minimized(&self, w: Window, original: &Witness) -> Check<Witness> {
             let reference = match original {

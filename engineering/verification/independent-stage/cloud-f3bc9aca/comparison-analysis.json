@@ -1,0 +1,122 @@
+{
+  "schema": 1,
+  "runs": [
+    {
+      "directory": "01-A-b7247b3d",
+      "revision": "b7247b3dca880e2f04c7a18747a611d9cf01993a",
+      "singletonSamples": 0,
+      "actualR4Inputs": 1,
+      "physicalSamples": 0,
+      "lastRequestedStep": "singletonCycle/0",
+      "groupMergeSplit": "NOT_RUN",
+      "yellowButtonRouting": "NOT_RUN",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productReason": "R4SwitchReadbackFailed",
+      "released": true,
+      "cleanup": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+          }
+        ]
+      },
+      "workspaceReady": true
+    },
+    {
+      "directory": "02-B-f3bc9aca",
+      "revision": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+      "singletonSamples": 0,
+      "actualR4Inputs": 1,
+      "physicalSamples": 0,
+      "lastRequestedStep": "singletonCycle/0",
+      "groupMergeSplit": "NOT_RUN",
+      "yellowButtonRouting": "NOT_RUN",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productReason": "R4SwitchReadbackFailed",
+      "released": true,
+      "cleanup": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "7b9cb31f49ea69234d8619bdc05b9c6ee9b7b57c9fe33425699cf2257b86057c"
+          }
+        ]
+      },
+      "workspaceReady": true
+    },
+    {
+      "directory": "03-B-f3bc9aca",
+      "revision": "f3bc9acaa0a6eb45b0784f0de1510b9335d58d0f",
+      "singletonSamples": 10,
+      "actualR4Inputs": 15,
+      "physicalSamples": 14,
+      "lastRequestedStep": "returnAfterSplit",
+      "groupMergeSplit": "FAIL",
+      "yellowButtonRouting": "NOT_RUN",
+      "reasonBeforeCleanup": "R4SwitchReadbackFailed",
+      "productReason": "R4SwitchReadbackFailed",
+      "released": true,
+      "cleanup": {
+        "confirmed": true,
+        "failures": [],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+          }
+        ]
+      },
+      "workspaceReady": true
+    },
+    {
+      "directory": "04-A-b7247b3d",
+      "revision": "b7247b3dca880e2f04c7a18747a611d9cf01993a",
+      "singletonSamples": 10,
+      "actualR4Inputs": 15,
+      "physicalSamples": 15,
+      "lastRequestedStep": "returnAfterSplit",
+      "groupMergeSplit": "PASS",
+      "yellowButtonRouting": "FAIL",
+      "reasonBeforeCleanup": "realExternalR4ButtonNotAccepted",
+      "productReason": "productionRestoreIncomplete",
+      "released": false,
+      "cleanup": {
+        "confirmed": false,
+        "failures": [
+          "productReleaseAndPhysicalReturn",
+          "persistedLedgerNotReleased:product/profile/Nearpane/stage-visibility-v1.json"
+        ],
+        "ledgers": [
+          {
+            "path": "product/profile/Nearpane/stage-visibility-v1.json",
+            "sha256": "6a2d86897007dd3afebc3b6adcf61b8747279009c275a71a31722591423fb9fe"
+          }
+        ]
+      },
+      "workspaceReady": true
+    }
+  ],
+  "status": "INCOMPLETE",
+  "sharedSteps": [],
+  "stoppedReason": "cleanupUnconfirmed",
+  "host": {
+    "architecture": "arm64",
+    "boot": "15133CE3-B4AC-43CC-AF41-5F043F2CDC32",
+    "hardware": "VirtualMac2,1",
+    "osBuild": "26A434",
+    "sip": "System Integrity Protection status: disabled."
+  },
+  "workerJSONLCount": 0,
+  "qualificationGranted": false,
+  "controlledSpeedGainClaimed": false,
+  "firstRefusals": {
+    "01-A": "LAUNCH operation 8 terminal status 2 detail 229 (ProbeFocus); exact worker subguard unavailable because JSONL absent.",
+    "02-B": "Original binding application phase rejected before bundle/owner/AXWindows; same fixture PID and birth remained observed."
+  },
+  "limits": "No A/B comparison from the two surviving rounds; the original failures and cleanup gate remain decisive."
+}

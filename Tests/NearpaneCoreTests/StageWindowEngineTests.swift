@@ -1526,6 +1526,106 @@ import Testing
         #expect(fixture.effects.map(\.0) == (boundary == "unknown-hide" ? [3] : [3, 5]))
     }
 
+    @Test(arguments: [false, true])
+    func originalMinimizeNoticeAtTheSealedSelectionTailYieldsWithoutCommittingAndThenRetires(_ scoped: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = scoped
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        let original = fixture.windows
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let target = groups[1].members[0].windowHint
+        let lifetime = try #require(fixture.windows[target]?.lifetime)
+        let notice = StageWindowMinimization(event: UUID(), window: target, lifetime: lifetime)
+        var pending = false, proofReads = [UInt64](), healthAfterProof = false
+        session.minimizationPending = { pending }
+        session.confirmedMinimization = { pending ? notice : nil }
+        session.minimizationIsCurrent = { pending && $0 == notice }
+        fixture.beforeRead = { [unowned fixture] in
+            if pending { proofReads.append(fixture.sequence + 1); return }
+            guard let transaction = try? readJournal(profile).pending,
+                  transaction.preferred == target, transaction.entries.last?.action == .hide,
+                  transaction.entries.allSatisfy({ $0.after != nil }) else { return }
+            pending = true
+            fixture.windows[target]?.visibility = .minimized
+            fixture.focus = nil
+        }
+        fixture.beforeHealth = { if pending { healthAfterProof = proofReads.count == 2 } }
+        do {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, current: { !pending })
+            Issue.record("The old selection must yield to the original minimize event")
+        } catch let yielded as StageSelectionYieldedToMinimization { #expect(yielded.intent == notice) }
+        #expect(pending && healthAfterProof && proofReads.count == 2)
+        #expect(proofReads == proofReads.sorted() && Set(proofReads).count == 2)
+        #expect(fixture.metadataActive.isEmpty && !controller.coordinator.requiresRecovery)
+        #expect(try readJournal(profile).pending == nil)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        #expect(fixture.effects.map(\.0) == [3, 4, 3])
+        fixture.beforeRead = nil; fixture.beforeHealth = nil
+        let bystanders = fixture.windows.filter { $0.key != target }
+        try await controller.retireMinimized(target, in: fixture.scope, current: { pending })
+        #expect(fixture.windows[target]?.visibility == .stageSpace)
+        #expect(fixture.windows.filter { $0.key != target } == bystanders)
+        pending = false
+        try await activate(groups[1], controller, fixture)
+        #expect(fixture.windows[target]?.visibility == .visible && fixture.focus == target)
+        try await controller.release()
+        #expect(fixture.windows == original && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["unsealed", "bystander", "health", "event"])
+    func minimizeTailCannotRetireUnconfirmedWritesOrChangedAuthority(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let target = groups[1].members[0].windowHint
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        let notice = StageWindowMinimization(event: UUID(), window: target,
+            lifetime: try #require(fixture.windows[target]?.lifetime))
+        var pending = false, eventCurrent = true, proofReads = 0, healthReached = false
+        session.minimizationPending = { pending }
+        session.confirmedMinimization = { pending ? notice : nil }
+        session.minimizationIsCurrent = { pending && eventCurrent && $0 == notice }
+        fixture.beforeRead = { [unowned fixture] in
+            if pending {
+                proofReads += 1
+                if change == "bystander", proofReads == 2 { fixture.windows[bystander]?.frame.x += 15 }
+                return
+            }
+            guard let transaction = try? readJournal(profile).pending,
+                  transaction.preferred == target, let last = transaction.entries.last, last.action == .hide,
+                  let intent = last.intent, fixture.writeIntents.contains(intent),
+                  change == "unsealed" || transaction.entries.allSatisfy({ $0.after != nil }) else { return }
+            pending = true; fixture.windows[target]?.visibility = .minimized; fixture.focus = nil
+        }
+        fixture.beforeHealth = { [unowned fixture] in
+            guard pending else { return }
+            healthReached = true
+            if change == "health" { fixture.workerHealthy = false }
+            if change == "event" { eventCurrent = false }
+        }
+        do {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, current: { !pending })
+            Issue.record("Changed or unconfirmed evidence cannot finish the old transaction")
+        } catch { #expect(!(error is StageSelectionYieldedToMinimization)) }
+        let transaction = try #require(readJournal(profile).pending)
+        #expect(pending && !transaction.verifiedDirectoryCommit && controller.coordinator.requiresRecovery)
+        #expect(store.activeGroup(in: fixture.scope) != groups[1].id)
+        if change == "unsealed" {
+            #expect(transaction.entries.last?.after == nil && !healthReached && proofReads == 0)
+        } else if change == "bystander" { #expect(proofReads == 2 && !healthReached) }
+        else { #expect(proofReads == 2 && healthReached) }
+        #expect(fixture.metadataActive.isEmpty)
+        fixture.beforeRead = nil; fixture.beforeHealth = nil
+    }
+
     @Test func yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() async throws {
         let (profile, store, _, fixture, groups) = try setup()
         defer { try? FileManager.default.removeItem(at: profile) }

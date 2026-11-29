@@ -1,0 +1,24 @@
+{
+  "sourcePath": "/tmp/nearpane-pr16-minimize-combined-ci.log",
+  "sourceSHA256": "c137d489b2cef500785b926cfb0f0e8f421d43d3b784ac0e2789125c1756fab3",
+  "sourceBytes": 9697,
+  "sourceLines": 263,
+  "oneBasedInclusive": true,
+  "segments": [
+    {
+      "startLine": 1,
+      "endLine": 8,
+      "text": "warning: multiple associated items are never used\n   --> src/corner/geometry.rs:62:18\n    |\n55  | impl Rect {\n    | --------- associated items in this implementation\n...\n62  |     pub const fn from_parts(origin: Point, size: Size) -> Self {\n    |                  ^^^^^^^^^^\n"
+    },
+    {
+      "startLine": 228,
+      "endLine": 237,
+      "text": "[0/16] Write sources\n[6/16] Write swift-version--1AB21518FC5DEDBE.txt\n[8/19] Compiling NearpaneCore StageGroupCoordinator.swift\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneCore/StageGroupCoordinator.swift:1171:17: error: 'StageEngineLifecycleTrace' is inaccessible due to 'private' protection level\n1169 |                 try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)\n1170 |                 try update { $0.pending = nil }\n1171 |                 StageEngineLifecycleTrace.record(\"selection-yielded-to-minimization\", [\n     |                 `- error: 'StageEngineLifecycleTrace' is inaccessible due to 'private' protection level\n1172 |                     \"window\": minimized.window.number, \"event\": minimized.event.uuidString,\n1173 |                     \"sequence\": last.sequence, \"owned\": ledger.owned.count])\n"
+    },
+    {
+      "startLine": 233,
+      "endLine": 263,
+      "text": "1170 |                 try update { $0.pending = nil }\n1171 |                 StageEngineLifecycleTrace.record(\"selection-yielded-to-minimization\", [\n     |                 `- error: 'StageEngineLifecycleTrace' is inaccessible due to 'private' protection level\n1172 |                     \"window\": minimized.window.number, \"event\": minimized.event.uuidString,\n1173 |                     \"sequence\": last.sequence, \"owned\": ledger.owned.count])\n\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneCore/StageWindowEngine.swift:3:25: note: 'StageEngineLifecycleTrace' declared here\n  1 | import Foundation\n  2 | \n  3 | @MainActor private enum StageEngineLifecycleTrace {\n    |                         `- note: 'StageEngineLifecycleTrace' declared here\n  4 |     private static let enabled = ProcessInfo.processInfo.environment[\"NP_SPACES_LAUNCH_TRACE\"] != nil\n  5 |     static func record(_ phase: String, _ fields: @autoclosure () -> [String: Any]) {\n[9/19] Compiling NearpaneCore StageWindowEngine.swift\n/private/tmp/nearpane-pr16-20261129-e070/Sources/NearpaneCore/StageWindowEngine.swift:396:13: warning: 'openingActive' mutated after capture by sendable closure\n393 |         if let openingCurrent, let metadata, c.action == .hide || c.action == .show,\n394 |            !recovering, openingCurrent() {\n395 |             var openingActive = true\n    |                 `- note: variable defined here\n396 |             defer { openingActive = false }\n    |             `- warning: 'openingActive' mutated after capture by sendable closure\n397 |             fresh = try await read(c.scope, within: metadata, coordinatedOpening: (baseline, {\n    |                                                                                              `- note: variable captured by sendable closure\n398 |                 openingActive && !Task.isCancelled && !self.closed && !self.frozen && !self.recovering &&\n    |                 `- note: capturing use\n399 |                     self.intentIsCurrent() && permitted() && openingCurrent()\n400 |             }))\n[10/19] Emitting module NearpaneCore\n[11/20] Compiling NearpaneCore OrdinaryWindowProtocol.swift\nwarning: '--build-system native' has been deprecated and will be removed in a future release; please report an issue at https://github.com/swiftlang/swift-package-manager/issues if you are unable to adopt the default build system.\nerror: fatalError\n"
+    }
+  ]
+}
