@@ -64,7 +64,7 @@ struct ModuleManagementView: View {
                 }
                 if !available.isEmpty {
                     VStack(alignment: .leading, spacing: 7) {
-                        sectionHeader("可下载", count: available.count, detail: "按需安装")
+                        sectionHeader("可安装", count: available.count, detail: "按需添加")
                         ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
                     }
                 }
@@ -86,7 +86,6 @@ struct ModuleManagementView: View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest, enabled: enabled, movable: movable, open: open)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
-                .padding(.bottom, switches.changing.contains(manifest.id) || switches.issues[manifest.id] != nil ? 12 : 0)
         }
     }
 }
@@ -181,14 +180,14 @@ struct OfficialModuleControls: View {
         VStack(alignment: .trailing, spacing: 7) {
             switch installation.state(id) {
             case .notInstalled:
-                Button("下载") { switches.download(id, host: host, modules: modules) }
+                Button(installation.hasBundledArchive(id) ? "重新安装" : "下载") { switches.download(id, host: host, modules: modules) }
                     .accessibilityIdentifier("module-download-" + id)
             case .downloading:
                 ProgressView("正在下载…").controlSize(.small)
             case .verifying:
-                ProgressView("正在校验并安装…").controlSize(.small)
+                ProgressView("正在安装…").controlSize(.small)
             case .failed(let message):
-                Button("重新下载") { switches.download(id, host: host, modules: modules) }
+                Button(installation.hasBundledArchive(id) ? "重新安装" : "重新下载") { switches.download(id, host: host, modules: modules) }
                     .help(message).accessibilityIdentifier("module-download-retry-" + id)
                 Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
             case .installed:

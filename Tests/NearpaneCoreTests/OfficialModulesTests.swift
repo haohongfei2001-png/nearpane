@@ -56,26 +56,123 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
     }
 
-    @Test func explicitRedownloadClearsDeletionIntentAndPersists() async throws {
+    @Test func explicitReinstallRestoresBundledMusicOfflineAndPersists() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
         let probe = ModuleInstallProbe()
-        let store = fixture.store(fetch: { url in
+        let store = fixture.store(fetch: { _ in
             probe.fetched()
-            return try fixture.download(for: url)
+            throw OfficialModuleError.unavailable
         })
         await store.prepare()
         try store.remove(BuiltinCatalog.lyrics)
+        let personal = fixture.userData.appendingPathComponent("personal.lrc")
+        let lyrics = Data("[00:01.00]Keep this imported lyric\n".utf8)
+        try lyrics.write(to: personal)
+
+        #expect(store.hasBundledArchive(BuiltinCatalog.lyrics))
+        #expect(!store.hasBundledArchive(BuiltinCatalog.screenshots))
+        #expect(!store.hasBundledArchive("unknown-module"))
 
         try await store.install(BuiltinCatalog.lyrics)
 
-        #expect(probe.fetches == 1)
+        #expect(probe.fetches == 0)
         #expect(store.permitsStart(BuiltinCatalog.lyrics))
         #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(try Data(contentsOf: personal) == lyrics)
+        #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
         #expect(try fixture.downloadsRemaining().isEmpty)
         let restarted = fixture.store(fetch: { _ in throw OfficialModuleError.unavailable })
         await restarted.prepare()
         #expect(restarted.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func missingBundledMusicFallsBackToItsPinnedDownload() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        try FileManager.default.removeItem(at: fixture.seed(fixture.music))
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { url in
+            #expect(url == fixture.music.url)
+            probe.fetched()
+            return try fixture.download(for: url)
+        })
+
+        #expect(!store.hasBundledArchive(BuiltinCatalog.lyrics))
+        try await store.install(BuiltinCatalog.lyrics)
+
+        #expect(probe.fetches == 1)
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try fixture.downloadsRemaining().isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func damagedBundledMusicKeepsDeletionIntentAndCanBeRetried(shorten: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in
+            probe.fetched()
+            throw OfficialModuleError.unavailable
+        })
+        await store.prepare()
+        try store.remove(BuiltinCatalog.lyrics)
+        let damaged = shorten ? Data(fixture.archiveBytes.dropLast()) : Data(repeating: 0, count: fixture.archiveBytes.count)
+        try damaged.write(to: fixture.seed(fixture.music))
+
+        await #expect(throws: OfficialModuleError.integrity) { try await store.install(BuiltinCatalog.lyrics) }
+
+        #expect(probe.fetches == 0)
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(try Data(contentsOf: fixture.seed(fixture.music)) == damaged)
+        let restarted = fixture.store()
+        await restarted.prepare()
+        #expect(restarted.state(BuiltinCatalog.lyrics) == .notInstalled)
+        #expect(try fixture.stagingDirectories().isEmpty)
+
+        // A repaired/replaced app provides the original, authenticated seed.
+        try fixture.archiveBytes.write(to: fixture.seed(fixture.music))
+        try await store.install(BuiltinCatalog.lyrics)
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(probe.fetches == 0)
+    }
+
+    @Test func failedOptionalRedownloadKeepsDeletionIntentAndRetryRestoresModule() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let personal = fixture.userData.appendingPathComponent("screenshot.png")
+        let bytes = Data([0x89, 0x50, 0x4e, 0x47])
+        try bytes.write(to: personal)
+        let store = fixture.store(fetch: { url in
+            #expect(url == fixture.riftlet.url)
+            probe.fetched()
+            if probe.fetches == 2 { throw OfficialModuleError.unavailable }
+            return try fixture.download(for: url)
+        })
+        await store.prepare()
+        try await store.install(BuiltinCatalog.screenshots)
+        try store.remove(BuiltinCatalog.screenshots)
+
+        await #expect(throws: OfficialModuleError.unavailable) { try await store.install(BuiltinCatalog.screenshots) }
+
+        #expect(!store.isInstalled(BuiltinCatalog.screenshots))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.riftlet).path))
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try Data(contentsOf: personal) == bytes)
+        let restarted = fixture.store()
+        await restarted.prepare()
+        #expect(restarted.state(BuiltinCatalog.screenshots) == .notInstalled)
+
+        try await store.install(BuiltinCatalog.screenshots)
+        #expect(probe.fetches == 3)
+        #expect(store.permitsStart(BuiltinCatalog.screenshots))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.riftlet).path))
+        #expect(try Data(contentsOf: personal) == bytes)
+        #expect(try fixture.downloadsRemaining().isEmpty)
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
@@ -215,12 +312,12 @@ struct OfficialModulesTests {
             return link
         }, extract: { _, _, _ in probe.extracted() })
 
-        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.screenshots) }
 
         #expect(probe.extractions == 0)
         #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
         #expect(try fixture.downloadsRemaining().isEmpty)
-        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(!store.isInstalled(BuiltinCatalog.screenshots))
     }
 
     @Test func resourceSymlinkOutsideThePackageIsRefused() async throws {
@@ -307,6 +404,24 @@ struct OfficialModulesTests {
         try OfficialModuleStore.unpack(archive, destination, fixture.music)
 
         #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
+    }
+
+    @Test(arguments: [404, 410])
+    func missingPublishedPackageIsNotReportedAsTheUsersNetwork(status: Int) throws {
+        let response = try #require(HTTPURLResponse(url: URL(string: "https://github.com/package.zip")!,
+                                                   statusCode: status, httpVersion: nil, headerFields: nil))
+        #expect(throws: OfficialModuleError.notPublished) { try OfficialModuleStore.validateDownloadResponse(response) }
+    }
+
+    @Test func serverFailureAndSuccessfulSecureResponseStayDistinct() throws {
+        let url = URL(string: "https://release-assets.githubusercontent.com/package.zip")!
+        let failed = try #require(HTTPURLResponse(url: url, statusCode: 503, httpVersion: nil, headerFields: nil))
+        #expect(throws: OfficialModuleError.serverUnavailable) { try OfficialModuleStore.validateDownloadResponse(failed) }
+        let valid = try #require(HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil))
+        try OfficialModuleStore.validateDownloadResponse(valid)
+        let insecure = try #require(HTTPURLResponse(url: URL(string: "http://example.test/package.zip")!,
+                                                   statusCode: 200, httpVersion: nil, headerFields: nil))
+        #expect(throws: OfficialModuleError.unavailable) { try OfficialModuleStore.validateDownloadResponse(insecure) }
     }
 }
 

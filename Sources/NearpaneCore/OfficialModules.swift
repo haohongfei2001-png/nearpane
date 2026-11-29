@@ -47,8 +47,8 @@ public struct OfficialModuleCatalog: Codable, Sendable {
     }
 }
 
-public enum OfficialModuleError: LocalizedError {
-    case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable
+public enum OfficialModuleError: LocalizedError, Equatable {
+    case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable, notPublished, serverUnavailable
     public var errorDescription: String? {
         switch self {
         case .catalog: "模块目录与当前 Nearpane 不匹配，请重新安装完整应用。"
@@ -59,6 +59,8 @@ public enum OfficialModuleError: LocalizedError {
         case .busy: "模块操作正在完成，请稍候。"
         case .unsafePath: "模块目录无法安全访问，请检查资料目录。"
         case .unavailable: "暂时无法下载模块，请检查网络后重试。"
+        case .notPublished: "当前版本的模块安装包暂不可用，请稍后重试或更新 Nearpane。"
+        case .serverUnavailable: "模块下载服务暂时不可用，请稍后重试。"
         }
     }
 }
@@ -117,6 +119,11 @@ public final class OfficialModuleStore {
 
     public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
     public func state(_ id: String) -> OfficialModuleInstallation { states[id] ?? .notInstalled }
+    /// This chooses the installation source, not its trust status. A bundled
+    /// archive must still pass the same hash, manifest and signature checks.
+    public func hasBundledArchive(_ id: String) -> Bool {
+        artifact(id).flatMap(bundledArchive) != nil
+    }
     public func resources(for id: String) -> URL? {
         artifact(id).map { installedURL($0).appendingPathComponent("Contents/Resources", isDirectory: true) }
     }
@@ -143,12 +150,21 @@ public final class OfficialModuleStore {
         guard let item = artifact(id) else { throw OfficialModuleError.catalog }
         guard busy.insert(id).inserted else { throw OfficialModuleError.busy }
         defer { busy.remove(id) }
-        states[id] = .downloading
+        let bundled = bundledArchive(item)
+        states[id] = bundled == nil ? .downloading : .verifying
         do {
-            let downloaded = try await fetch(item.url)
-            defer { try? FileManager.default.removeItem(at: downloaded) }
             try Task.checkCancellation()
-            try await installArchive(downloaded, item: item)
+            if let bundled {
+                // Deletion removes the installed capability, never the archive
+                // sealed inside the app. Explicit reinstall works offline and
+                // does not depend on publishing the preinstalled music ZIP.
+                try await installArchive(bundled, item: item)
+            } else {
+                let downloaded = try await fetch(item.url)
+                defer { try? FileManager.default.removeItem(at: downloaded) }
+                try Task.checkCancellation()
+                try await installArchive(downloaded, item: item)
+            }
             try? FileManager.default.removeItem(at: tombstone(item))
         } catch {
             // A failed update must leave the previous valid installation usable.
@@ -186,6 +202,11 @@ public final class OfficialModuleStore {
         root.appendingPathComponent("Installed", isDirectory: true).appendingPathComponent(item.id, isDirectory: true)
     }
     private func tombstone(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent(item.id + ".removed") }
+    private func bundledArchive(_ item: OfficialModuleArtifact) -> URL? {
+        guard item.preinstalled, let bundledDirectory else { return nil }
+        let archive = bundledDirectory.appendingPathComponent(item.archiveName)
+        return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
+    }
 
     private func validateInstalled(_ item: OfficialModuleArtifact) throws {
         let installed = installedURL(item)
@@ -293,13 +314,28 @@ public final class OfficialModuleStore {
         config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 180
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        let (file, response) = try await session.download(from: url)
-        guard let response = response as? HTTPURLResponse, response.statusCode == 200,
-              response.url?.scheme == "https" else { throw OfficialModuleError.unavailable }
+        let file: URL, response: URLResponse
+        do { (file, response) = try await session.download(from: url) }
+        catch let error as URLError {
+            if error.code == .cancelled { throw CancellationError() }
+            throw OfficialModuleError.unavailable
+        }
+        try validateDownloadResponse(response)
         // Preserve the URLSession temporary file until installation finishes.
         let copy = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-module-" + UUID().uuidString + ".zip")
         try FileManager.default.moveItem(at: file, to: copy)
         return copy
+    }
+
+    nonisolated static func validateDownloadResponse(_ response: URLResponse) throws {
+        guard let response = response as? HTTPURLResponse, response.url?.scheme == "https" else {
+            throw OfficialModuleError.unavailable
+        }
+        switch response.statusCode {
+        case 200: return
+        case 404, 410: throw OfficialModuleError.notPublished
+        default: throw OfficialModuleError.serverUnavailable
+        }
     }
 
     nonisolated public static func unpack(_ archive: URL, _ destination: URL, _ item: OfficialModuleArtifact) throws {

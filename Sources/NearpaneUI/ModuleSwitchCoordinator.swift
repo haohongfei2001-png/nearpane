@@ -136,13 +136,26 @@ struct ModuleSwitchNotice: View {
     let host: HostSession
     let modules: EmbeddedModules?
 
+    // Installation controls already own their progress and error. Keep this
+    // notice for domain stop/start failures, instead of displaying the same
+    // download problem both beside the button and below the module row.
+    private var installationOwnsNotice: Bool {
+        guard let state = modules?.installation?.state(id) else { return false }
+        switch state {
+        case .downloading, .verifying: return true
+        case .failed(let message): return switches.issues[id] == message
+        default: return false
+        }
+    }
+
     var body: some View {
-        if switches.changing.contains(id) {
+        if !installationOwnsNotice, switches.changing.contains(id) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(id == BuiltinCatalog.desktop ? "正在让已隐藏的窗口返回…" : "正在处理模块…").font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("module-changing-" + id)
-        } else if let issue = switches.issues[id] {
+                .padding(.bottom, 12)
+        } else if !installationOwnsNotice, let issue = switches.issues[id] {
             HStack(alignment: .top, spacing: 10) {
                 Text(issue).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -152,6 +165,7 @@ struct ModuleSwitchNotice: View {
                         .controlSize(.small).fixedSize()
                 }
             }.accessibilityIdentifier("module-switch-issue-" + id)
+                .padding(.bottom, 12)
         }
     }
 }
