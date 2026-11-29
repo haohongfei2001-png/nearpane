@@ -19,8 +19,9 @@ public enum ApplicationUpdatePolicy {
         guard info["SURequireSignedFeed"] as? Bool == true,
               info["SUVerifyUpdateBeforeExtraction"] as? Bool == true,
               info["SUSignedFeedFailureExpirationInterval"] as? Int == 0,
-              info["SUAllowsAutomaticUpdates"] as? Bool == false,
-              info["SUAutomaticallyUpdate"] as? Bool == false,
+              info["SUEnableAutomaticChecks"] as? Bool == true,
+              info["SUAllowsAutomaticUpdates"] as? Bool == true,
+              info["SUAutomaticallyUpdate"] as? Bool == true,
               info["SUScheduledCheckInterval"] as? Double == checkInterval else {
             return "更新配置不完整，请使用完整的 Nearpane 安装包。"
         }
@@ -33,7 +34,16 @@ public enum ApplicationUpdatePolicy {
         guard feedSignatureValid,
               let current = version(currentVersion), let candidate = version(candidateVersion),
               let oldBuild = number(currentBuild), let newBuild = number(candidateBuild) else { return false }
-        return current.lexicographicallyPrecedes(candidate) && newBuild > oldBuild
+        // A repair may keep its marketing version while advancing the build.
+        // Neither a marketing downgrade nor reusing a build is an update.
+        return !candidate.lexicographicallyPrecedes(current) && newBuild > oldBuild
+    }
+
+    public static func isSecureUpdateURL(_ url: URL?) -> Bool {
+        guard let url, url.scheme?.lowercased() == "https",
+              let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil else { return false }
+        return true
     }
 
     private static func version(_ text: String) -> [UInt]? {

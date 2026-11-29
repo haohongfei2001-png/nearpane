@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path, PurePosixPath
+import posixpath
 import plistlib
 import re
 import shutil
@@ -30,7 +31,6 @@ TAG = "nearpane-v" + VERSION
 MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
 DOWNLOAD_BASE = "https://github.com/haohongfei2001-png/nearpane/releases/download/" + MODULE_TAG
-MANUAL_UPDATE = "https://nearpane.com/#download"
 MODULES = (
     ("lyrics", "com.holdsnow.nearpane.lyrictile", "LyricTile.nearmodule", True),
     ("riftlet", "com.holdsnow.nearpane.riftlet", "Riftlet.nearmodule", False),
@@ -43,6 +43,7 @@ REQUIRED_CHECKS = (
     "module_disable_delete_reinstall", "combined_modules", "four_edges_light_dark",
     "restart_and_data_preservation", "host_avoidance_disable_and_exit_restore",
     "no_unreleased_services_and_resource_health", "website_download_readback",
+    "application_automatic_update",
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
                      "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
@@ -70,6 +71,23 @@ PUBLISHED_RIFTLET_BY_TAG = {
         "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
         "byteCount": 284533,
     },
+}
+# Public release 462330008 already owns all three resource byte streams. A new
+# Host may use these compatible modules; its source revision is independent of
+# the modules' original signed build provenance. Never regenerate this tag.
+PUBLISHED_MODULES = {
+    "hostBuild": 101, "moduleTag": "nearpane-modules-0.0.0-101",
+    "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+    "hostBundleTreeSHA256": "73287f6890cc5c5c7043b16ee106ccaaca9b2cf7fe5d9dc3b44dbc2314f1768d",
+    "catalogSHA256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+    "modules": {
+        "com.holdsnow.nearpane.lyrictile": {
+            "sha256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a", "byteCount": 66051},
+        "com.holdsnow.nearpane.riftlet": {
+            "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", "byteCount": 284533},
+    },
+    "lyricsNotaryID": "059bb9fd-c47c-4b13-9685-0af9b5ecb39b",
 }
 
 
@@ -253,6 +271,140 @@ def verify_resource_archive_paths(archive, bundle_name):
         require(zipped.testzip() is None, "Published module archive CRC failure")
 
 
+def verify_module_archive_paths(archive, bundle_name):
+    """Permit framework links only when their fully resolved target stays inside."""
+    with zipfile.ZipFile(archive) as zipped:
+        entries = zipped.infolist()
+        names = [entry.filename.rstrip("/") for entry in entries]
+        require(names and len(names) == len(set(names)), "Empty or duplicate module archive entries")
+        links = {}
+        for entry, name in zip(entries, names):
+            parts = name.split("/")
+            kind = (entry.external_attr >> 16) & 0o170000
+            require(parts[0] == bundle_name and not any(p in ("", ".", "..", "__MACOSX") for p in parts)
+                    and "\\" not in name and kind in (0, 0o040000, 0o100000, 0o120000),
+                    "Unsafe published module archive entry: " + entry.filename)
+            if kind == 0o120000:
+                target = zipped.read(entry).decode("utf-8")
+                require(target and not target.startswith("/") and "\\" not in target,
+                        "Unsafe published module link")
+                links[name] = target
+        for name in names:
+            resolved = name
+            visited = set()
+            while True:
+                parts = resolved.split("/")
+                link = next(("/".join(parts[:n]) for n in range(1, len(parts) + 1)
+                             if "/".join(parts[:n]) in links), None)
+                if link is None:
+                    break
+                require(link not in visited, "Cyclic published module link")
+                visited.add(link)
+                resolved = posixpath.normpath(posixpath.join(posixpath.dirname(link), links[link],
+                                                            resolved[len(link):].lstrip("/")))
+                require(resolved == bundle_name or resolved.startswith(bundle_name + "/"),
+                        "Published module link leaves its bundle")
+            require(resolved in names, "Dangling published module link")
+        require(zipped.testzip() is None, "Published module archive CRC failure")
+
+
+def validate_published_modules(catalog, metadata, verification):
+    pin = PUBLISHED_MODULES
+    require((BUILD, MODULE_TAG) == (pin["hostBuild"], pin["moduleTag"]),
+            "Frozen modules belong to a different host build/tag")
+    validate_catalog(catalog)
+    require(metadata.get("NearpaneSourceRevision") == pin["sourceRevision"] and
+            verification.get("executableSHA256") == pin["hostExecutableSHA256"] and
+            verification.get("bundleTreeSHA256") == pin["hostBundleTreeSHA256"],
+            "Module reuse requires the exact original signed source Host")
+    for item in catalog["modules"]:
+        require(all(item.get(key) == value for key, value in pin["modules"][item["id"]].items()),
+                "The original catalog no longer matches the published module bytes")
+
+
+def compare_music_payloads(staged, published):
+    # The native helper is rebuilt/ad-hoc signed in the development App. Its
+    # published Developer ID bytes must be retained. Compare every other payload
+    # byte plus upstream provenance, framework metadata, headers and links.
+    def payload(root):
+        return {path: entry for path, entry in file_inventory(root).items()
+                if "_CodeSignature" not in PurePosixPath(path).parts and
+                path != "MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter"}
+    require(payload(staged) == payload(published), "Current music helper inputs differ from the published module")
+
+
+def reuse_published_modules(candidate, app, output, lock):
+    pin = PUBLISHED_MODULES
+    original_app = candidate / "Nearpane.app"
+    require(original_app.is_dir() and not original_app.is_symlink(), "Reuse needs the original signed Nearpane.app")
+    metadata = info(original_app)
+    require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
+            == (HOST_ID, VERSION, str(BUILD)), "Incorrect original module Host identity")
+    # This exact historical Host had manual updates. Do not relax the new Host's
+    # automatic-update verifier to accept it; validate this immutable origin only.
+    verification = {"executableSHA256": sha(original_app / "Contents/MacOS/NearpaneHost"),
+                    "bundleTreeSHA256": inventory_digest(original_app)}
+    catalog_path = original_app / "Contents/Resources/OfficialModules.json"
+    require(sha(catalog_path) == pin["catalogSHA256"] and
+            sha(candidate / "OfficialModules.json") == pin["catalogSHA256"], "Published catalog bytes changed")
+    catalog = json.loads(catalog_path.read_bytes())
+    validate_published_modules(catalog, metadata, verification)
+    bundle_signature(original_app, HOST_ID, distribution=True)
+    signed_binary_inventory(original_app, distribution=True)
+    cmd("/usr/bin/xcrun", "stapler", "validate", original_app)
+    notary = json.loads((candidate / "notary/lyrics.json").read_bytes())
+    require(notary.get("id") == pin["lyricsNotaryID"] and notary.get("status") == "Accepted" and
+            notary.get("archiveSHA256") == pin["modules"]["com.holdsnow.nearpane.lyrictile"]["sha256"],
+            "Published music notarization receipt is missing or changed")
+    resources = app / "Contents/Resources"
+    modules = output / "modules"
+    modules.mkdir()
+    for item in catalog["modules"]:
+        archive = candidate / item["archiveName"]
+        require(archive.is_file() and not archive.is_symlink() and sha(archive) == item["sha256"] and
+                archive.stat().st_size == item["byteCount"], "Published module archive bytes changed")
+        verify_module_archive_paths(archive, item["bundleName"])
+        cmd("/usr/bin/ditto", "-x", "-k", archive, modules)
+        bundle = modules / item["bundleName"]
+        bundle_signature(bundle, item["bundleIdentifier"], distribution=True)
+        target = bundle / "Contents/Resources"
+        if item["preinstalled"]:
+            signed_binary_inventory(bundle, distribution=True)
+            compare_music_payloads(resources / "MediaRemote", target / "MediaRemote")
+            qualification = resources / "PlaybackClockQualification.json"
+            frozen_qualification = target / qualification.name
+            require(qualification.exists() == frozen_qualification.exists() and
+                    (not qualification.exists() or qualification.read_bytes() == frozen_qualification.read_bytes()),
+                    "Music qualification payload changed since the published module")
+            shutil.rmtree(resources / "MediaRemote")
+            if qualification.exists(): qualification.unlink()
+        else:
+            resource_payload_inventory(bundle)
+            verify_resources(target, "riftlet", lock["domains"]["riftlet"])
+            require(file_inventory(resources / "Riftlet_RiftletAdapters.bundle") ==
+                    file_inventory(target / "Riftlet_RiftletAdapters.bundle"), "Current Riftlet adapters changed")
+            require(file_inventory(resources / "Upstream/riftlet") == file_inventory(target / "Upstream/riftlet"),
+                    "Current Riftlet provenance changed")
+            shutil.rmtree(resources / "Riftlet_RiftletAdapters.bundle")
+        destination = output / item["archiveName"]
+        require(not destination.exists(), "Refusing to replace a published module copy")
+        shutil.copyfile(archive, destination)
+        require(sha(destination) == item["sha256"], "Module copy changed bytes")
+    for destination in (resources / "OfficialModules.json", output / "OfficialModules.json"):
+        require(not destination.exists(), "Refusing to replace a staged module catalog")
+        shutil.copyfile(catalog_path, destination)
+    (resources / "BundledModules").mkdir()
+    for item in catalog["modules"]:
+        if item["preinstalled"]:
+            shutil.copyfile(output / item["archiveName"], resources / "BundledModules" / item["archiveName"])
+    write_json(output / "module-reuse.json", {"format": 2, "moduleTag": MODULE_TAG,
+        "publishedSourceRevision": pin["sourceRevision"], "catalogSHA256": pin["catalogSHA256"],
+        "modules": catalog["modules"], "sourceHostSeal": "PASS", "moduleDeveloperIDSeals": "PASS",
+        "currentPayloadInputs": "PASS", "archiveCopy": "PASS_EXACT_BYTES", "resigned": False,
+        "musicNotarization": {"id": notary["id"], "status": "Accepted", "archiveSHA256": notary["archiveSHA256"]}})
+    return catalog
+
+
 def reuse_published_riftlet(candidate, staged_bundle, output, lock):
     pin = published_riftlet_pin()
     require(pin is not None, "Published Riftlet reuse belongs to a different host build/tag")
@@ -291,10 +443,12 @@ def reuse_published_riftlet(candidate, staged_bundle, output, lock):
     return item
 
 
-def make_modules(app, output, seal, distribution, reuse_riftlet_from=None):
+def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse_modules_from=None):
     resources = app / "Contents/Resources"
     lock = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())
     verify_resources(resources, "riftlet", lock["domains"]["riftlet"])
+    if reuse_modules_from is not None:
+        return reuse_published_modules(reuse_modules_from, app, output, lock)
     catalog = {"format": 1, "hostBuild": BUILD, "modules": []}
     modules = output / "modules"
     modules.mkdir()
@@ -343,13 +497,19 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None):
     return catalog
 
 
-def prepare(source, output, identity, reuse_riftlet_from=None):
+def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
+    require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")
+    require(reuse_modules_from is None or (BUILD, MODULE_TAG) ==
+            (PUBLISHED_MODULES["hostBuild"], PUBLISHED_MODULES["moduleTag"]),
+            "Frozen modules belong to a different host build/tag")
+    require(identity == "-" or MODULE_TAG != PUBLISHED_MODULES["moduleTag"] or reuse_modules_from is not None,
+            "Published build-101 modules require --reuse-modules-from with the original signed candidate")
     require(reuse_riftlet_from is None or requires_published_riftlet(),
             "No frozen Riftlet resource is registered for this build/tag; another tag's seal cannot be reused")
-    require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None,
+    require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None or reuse_modules_from is not None,
             "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
     seal, distribution = signer(identity)
@@ -368,7 +528,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None):
     (resources / "WorkRect").mkdir()
     shutil.copyfile(ROOT / "scripts/window-management.py", resources / "WorkRect/window-management.py")
     cmd(sys.executable, ROOT / "scripts/build-helper-runtime.py", app)
-    catalog = make_modules(app, output, seal, distribution, reuse_riftlet_from)
+    catalog = make_modules(app, output, seal, distribution, reuse_riftlet_from, reuse_modules_from)
     for relative in ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "NativeSpaceActions"):
         path = resources / relative
         if path.is_symlink() or path.is_file(): path.unlink()
@@ -379,16 +539,18 @@ def prepare(source, output, identity, reuse_riftlet_from=None):
         elif path.exists(): path.unlink()
     metadata = info(app)
     for key in list(metadata):
-        if key.startswith("SU") or key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription",
+        if key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription",
             "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
             metadata.pop(key)
     metadata.update({"CFBundleIdentifier": HOST_ID, "CFBundleName": "Nearpane", "CFBundleDisplayName": "Nearpane",
         "CFBundleShortVersionString": VERSION, "CFBundleVersion": str(BUILD), "LSMinimumSystemVersion": "26.0",
         "LSMultipleInstancesProhibited": True, "NearpaneReleasePreset": VERSION,
-        "NearpaneUpdateMode": "manual", "NearpaneManualUpdateURL": MANUAL_UPDATE,
         "NearpaneSourceRevision": revision, "NearpaneSourceState": state,
         "NSAppleEventsUsageDescription": "音乐板在你连接播放器时读取歌曲和播放状态，并执行你选择的播放控制。截图与文件板在你点击附加时访问浏览器草稿，不发送消息。"})
+    # A development build must already contain the reviewed production channel;
+    # packaging validates it instead of silently repairing a different feed/key.
+    signing.gate.update_runtime.validate_configuration(metadata)
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
     for name in ("PRIVACY.md", "INSTALL.md"):
@@ -401,7 +563,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None):
         if name == "NearpaneAutomation": metadata["NearpaneAutomationSHA256"]["Helpers/" + name] = sha(helpers / name)
         else: metadata[name + "SHA256"] = sha(helpers / name)
     write_plist(app / "Contents/Info.plist", metadata)
-    # Sparkle is linked shared infrastructure; its network entry is disabled for this release.
+    # Seal the pinned updater services before the enclosing automatic-update Host.
     for relative, identifier in signing.gate.update_runtime.COMPONENTS:
         seal(app / relative, identifier)
     seal(app, HOST_ID, PUBLIC_ENTITLEMENTS)
@@ -414,7 +576,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None):
         "signing": "DEVELOPER_ID" if distribution else "ADHOC_ENGINEERING_ONLY",
         "notarization": "NOT_RUN", "gatekeeper": "NOT_RUN", "realProductAcceptance": "NOT_RUN",
         "modules": catalog["modules"], "artifacts": {archive.name: {"sha256": sha(archive), "byteCount": archive.stat().st_size}}}
-    if reuse_riftlet_from is not None:
+    if reuse_riftlet_from is not None or reuse_modules_from is not None:
         report["moduleReuse"] = json.loads((output / "module-reuse.json").read_bytes())
     write_json(output / "package-verification.json", report)
     write_json(output / "acceptance-template.json", {"format": 1, "sourceRevision": revision,
@@ -428,9 +590,9 @@ def verify_app(app, *, distribution):
     metadata = info(app)
     require((metadata.get("CFBundleIdentifier"), metadata.get("CFBundleShortVersionString"), metadata.get("CFBundleVersion"))
             == (HOST_ID, VERSION, str(BUILD)), "Incorrect public application identity")
-    require(metadata.get("NearpaneReleasePreset") == VERSION and metadata.get("NearpaneUpdateMode") == "manual"
-            and metadata.get("NearpaneManualUpdateURL") == MANUAL_UPDATE, "Incorrect public preset or update channel")
-    require(not any(key.startswith("SU") for key in metadata), "Public manual updates must not retain a Sparkle feed")
+    require(metadata.get("NearpaneReleasePreset") == VERSION, "Incorrect public preset")
+    signing.gate.update_runtime.validate_configuration(metadata)
+    signing.gate.update_runtime.validate_layout(app)
     require(not any(key in metadata for key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription", "NSServices")),
             "Unreleased permissions or Services remain in the public application")
     resources = app / "Contents/Resources"
@@ -440,6 +602,9 @@ def verify_app(app, *, distribution):
             "A module payload remains embedded outside the official module manager")
     catalog = json.loads((resources / "OfficialModules.json").read_bytes())
     validate_catalog(catalog)
+    if distribution and MODULE_TAG == PUBLISHED_MODULES["moduleTag"]:
+        require(sha(resources / "OfficialModules.json") == PUBLISHED_MODULES["catalogSHA256"],
+                "The published module catalog cannot be regenerated")
     expected = {item["archiveName"] for item in catalog["modules"] if item["preinstalled"]}
     require({p.name for p in (resources / "BundledModules").iterdir()} == expected, "Incorrect preinstalled module archive inventory")
     for item in catalog["modules"]:
@@ -526,6 +691,14 @@ def notarize(output, profile, identity):
                    (pre_staple if pre_staple.exists() else app_archive, "app")]
     for archive, receipt_name in submissions:
         record = receipts / (receipt_name + ".json")
+        if receipt_name == "lyrics" and not record.exists() and report.get("moduleReuse", {}).get("format") == 2:
+            reused = report["moduleReuse"]
+            prior = reused.get("musicNotarization", {})
+            require(reused.get("publishedSourceRevision") == PUBLISHED_MODULES["sourceRevision"] and
+                    prior.get("id") == PUBLISHED_MODULES["lyricsNotaryID"] and prior.get("status") == "Accepted" and
+                    prior.get("archiveSHA256") == PUBLISHED_MODULES["modules"]["com.holdsnow.nearpane.lyrictile"]["sha256"]
+                    == sha(archive), "Reused music notarization does not bind the frozen module bytes")
+            write_json(record, dict(prior, reusedPublishedModule=True))
         if record.exists():
             data = json.loads(record.read_bytes())
             require(data.get("archiveSHA256") == sha(archive), "Recorded notary submission does not match candidate bytes")
@@ -649,6 +822,8 @@ def main():
     build.add_argument("--identity", default="-", help="Developer ID SHA-1, installed-product, or - for engineering only")
     build.add_argument("--reuse-riftlet-from", type=Path,
                        help="Original signed candidate directory containing the frozen Riftlet ZIP for the current module tag")
+    build.add_argument("--reuse-modules-from", type=Path,
+                       help="Original 7f signed build-101 directory; reuse both published ZIPs and the catalog byte-for-byte")
     dmg = sub.add_parser("dmg"); dmg.add_argument("output", type=Path); dmg.add_argument("--identity", default="-")
     verify = sub.add_parser("verify"); verify.add_argument("app", type=Path); verify.add_argument("--distribution", action="store_true")
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)
@@ -657,7 +832,8 @@ def main():
     gate.add_argument("--prepublish", action="store_true", help="Permit only the final website download readback to remain NOT_RUN; never returns GO")
     args = parser.parse_args()
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
-        args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None)
+        args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
+        args.reuse_modules_from.resolve() if args.reuse_modules_from else None)
     elif args.operation == "dmg": result = make_dmg(args.output.resolve(), args.identity)
     elif args.operation == "verify": result = verify_app(args.app.resolve(), distribution=args.distribution)
     elif args.operation == "notarize": result = notarize(args.output.resolve(), args.keychain_profile, args.identity)

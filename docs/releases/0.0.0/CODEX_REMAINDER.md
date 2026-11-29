@@ -1,8 +1,8 @@
 # Nearpane 0.0.0（101）：冻结候选的有限剩余操作
 
-**当前 Host 仍 HOLD；唯一产品候选为 `7f1a3166a0b5c5536fc07c0d0c6be726f16a2822`。** 本页接续实际新结果，不能将历史失败固定为当前结论，也不能把局部通过改写为完整发行通过。历史说明仍保存在 [归档](CODEX_REMAINDER.historical-before-7f-20261129.md)；冻结身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md)。
+**当前 Host 仍 HOLD；所有者已要求改为自动更新，7f 手动宿主候选已退役。** 新自动更新宿主的源码、成品与实测结果以 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md) 最新状态为准。下方保留前一轮已完成范围及原三项缺口，不能继续据旧 7f 身份发布；新的自动更新完整链路另由 `application_automatic_update` 验证，原 17 项门禁不减少。历史说明仍保存在 [归档](CODEX_REMAINDER.historical-before-7f-20261129.md)。
 
-## 1. 固定输入，不重新构建
+## 1. 前一轮输入，仅作历史证据与冻结模块来源
 
 | 输入 | 唯一有效值 |
 | --- | --- |

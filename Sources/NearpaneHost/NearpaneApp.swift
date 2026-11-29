@@ -966,12 +966,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else { return .terminateLater }
         guard modules?.prepareNotebookShutdown() != false else {
+            updater?.terminationWasCancelled()
             settingsNavigation.showNotebookLibrary()
             showSettings()
             return .terminateCancel
         }
         terminationTask = Task {
-            defer { DesktopOverviewShortcut.shared.refreshOwnership() }
+            defer {
+                if !terminationCommitted { updater?.terminationWasCancelled() }
+                DesktopOverviewShortcut.shared.refreshOwnership()
+            }
             if let updater, !(await updater.permitsTermination()) {
                 terminationTask = nil
                 sender.reply(toApplicationShouldTerminate: false)

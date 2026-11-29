@@ -40,4 +40,65 @@ import Testing
         await Task.yield()
         #expect(invoked == 0 && !updater.installationDeferred)
     }
+
+    @Test func backgroundStagingNeverRestartsAndExplicitInstallUsesFreshAdmission() async {
+        let activity = Activity()
+        var installs = 0
+        var navigations = 0
+        let updater = ApplicationUpdater(allowNetwork: false, activityBlock: { activity.busy ? "截图尚未完成" : nil })
+        updater.openManagement = { navigations += 1 }
+        #expect(updater.registerInstallationOnQuit(version: "0.0.0（102）", install: { installs += 1 }))
+        for _ in 0..<10 { await Task.yield() }
+        #expect(installs == 0 && navigations == 0 && updater.installOnQuit)
+        #expect(updater.canInstallPreparedUpdate && !updater.installationDeferred)
+        #expect(!updater.canSwitchProfile)
+        // A normal user quit is still owned by the Host's normal save/drain path.
+        #expect(await updater.permitsTermination())
+        updater.terminationWasCancelled()
+        #expect(!updater.installationDeferred && updater.canInstallPreparedUpdate)
+
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where updater.status != "截图尚未完成" { await Task.yield() }
+        #expect(installs == 0 && navigations == 1 && updater.installationDeferred)
+        activity.busy = false
+        updater.continueInstallation()
+        updater.continueInstallation()
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(installs == 1 && !updater.installationDeferred)
+        #expect(!updater.canInstallPreparedUpdate)
+
+        // A Notebook/feedback refusal can happen before the updater's quit hook.
+        updater.terminationWasCancelled()
+        for _ in 0..<10 { await Task.yield() }
+        #expect(installs == 1 && updater.installationDeferred)
+        updater.continueInstallation()
+        for _ in 0..<100 where installs == 1 { await Task.yield() }
+        #expect(installs == 2 && !updater.installationDeferred)
+    }
+
+    @Test func synchronousPostponeCallbackContinuesWithoutAnotherUserClick() async {
+        var requests = 0
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false)
+        #expect(updater.registerInstallationOnQuit(version: "0.0.0（102）") { [weak updater] in
+            requests += 1
+            updater?.deferInstallation { installs += 1 }
+        })
+        updater.installPreparedUpdate()
+        for _ in 0..<100 where installs == 0 { await Task.yield() }
+        #expect(requests == 1 && installs == 1 && !updater.installationDeferred)
+        updater.stop()
+    }
+
+    @Test func stoppingDiscardsTheAutomaticInstallHandlerWithoutInvokingIt() {
+        var installs = 0
+        let updater = ApplicationUpdater(allowNetwork: false)
+        #expect(updater.registerInstallationOnQuit(version: "0.0.0（102）", install: { installs += 1 }))
+        updater.stop()
+        updater.installPreparedUpdate()
+        updater.continueInstallation()
+        updater.terminationWasCancelled()
+        #expect(installs == 0 && !updater.installOnQuit && !updater.canInstallPreparedUpdate)
+        #expect(!updater.registerInstallationOnQuit(version: "0.0.0（103）", install: { installs += 1 }))
+    }
 }

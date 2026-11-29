@@ -81,7 +81,10 @@ jobs:
             public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
       - name: Verify public release rejection gates
-        run: python3 scripts/test-public-release.py
+        run: |
+          python3 scripts/test-update-runtime.py
+          python3 scripts/test-public-release.py
+          python3 scripts/test-update-appcast.py
       - name: Verify optimized application compilation before the full suite
         run: |
           mkdir -p build/public-000-evidence

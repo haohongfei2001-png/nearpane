@@ -83,7 +83,7 @@ class PublicReleaseGates(unittest.TestCase):
                     patch.multiple(release, BUILD=101, MODULE_TAG=pin["moduleTag"]), \
                     patch.object(release.sys, "platform", "darwin"), \
                     patch.object(release, "signer") as signer:
-                with self.assertRaisesRegex(ValueError, "require --reuse-riftlet-from"):
+                with self.assertRaisesRegex(ValueError, "require --reuse-modules-from"):
                     release.prepare(source, output, "installed-product")
                 signer.assert_not_called()
                 self.assertFalse(output.exists())
@@ -110,6 +110,44 @@ class PublicReleaseGates(unittest.TestCase):
             with patch.dict(release.PUBLISHED_RIFTLET_BY_TAG, {tag: release.PUBLISHED_RIFTLET}):
                 with self.assertRaisesRegex(ValueError, "different host build/tag"):
                     release.requires_published_riftlet()
+
+    def test_all_published_101_modules_keep_their_original_source_and_bytes(self):
+        value = catalog()
+        for item in value['modules']:
+            item.update(release.PUBLISHED_MODULES['modules'][item['id']])
+        pin = release.PUBLISHED_MODULES
+        metadata = {'NearpaneSourceRevision': pin['sourceRevision']}
+        origin = {'executableSHA256': pin['hostExecutableSHA256'], 'bundleTreeSHA256': pin['hostBundleTreeSHA256']}
+        release.validate_published_modules(value, metadata, origin)
+        for mutate in (
+            lambda c, m, h: c['modules'][0].update(sha256='a' * 64),
+            lambda c, m, h: c['modules'][1].update(byteCount=c['modules'][1]['byteCount'] + 1),
+            lambda c, m, h: m.update(NearpaneSourceRevision='e' * 40),
+            lambda c, m, h: h.update(bundleTreeSHA256='f' * 64),
+        ):
+            changed, identity, verification = copy.deepcopy((value, metadata, origin))
+            mutate(changed, identity, verification)
+            with self.assertRaises(ValueError):
+                release.validate_published_modules(changed, identity, verification)
+
+    def test_framework_archive_accepts_internal_links_and_rejects_escaping_or_cycles(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / 'music.zip'
+            root = 'LyricTile.nearmodule'
+            for target, accepted in (("Versions/A/code", True), ("../../outside", False), ("link", False)):
+                with zipfile.ZipFile(archive, 'w') as zipped:
+                    zipped.writestr(root + '/Versions/A/code', b'framework code')
+                    link = zipfile.ZipInfo(root + '/link')
+                    link.create_system = 3; link.external_attr = 0o120777 << 16
+                    zipped.writestr(link, target)
+                if accepted:
+                    release.verify_module_archive_paths(archive, root)
+                else:
+                    with self.assertRaises(ValueError): release.verify_module_archive_paths(archive, root)
+
+    def test_automatic_update_is_the_only_added_acceptance_gate(self):
+        self.assertEqual(len(release.REQUIRED_CHECKS), 18)
+        self.assertEqual(release.REQUIRED_CHECKS[-1], 'application_automatic_update')
 
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -210,6 +248,11 @@ class PublicReleaseGates(unittest.TestCase):
             with self.assertRaises(ValueError): release.validate_acceptance(staged, package, root)
             staged["checks"]["real_music_playback"] = {"status": "NOT_RUN", "evidence": []}
             with self.assertRaises(ValueError): release.validate_acceptance(staged, package, root, prepublish=True)
+            staged = copy.deepcopy(receipt)
+            staged['checks']['website_download_readback'] = {'status': 'NOT_RUN', 'evidence': []}
+            staged['checks']['application_automatic_update'] = {'status': 'NOT_RUN', 'evidence': []}
+            with self.assertRaisesRegex(ValueError, 'application_automatic_update'):
+                release.validate_acceptance(staged, package, root, prepublish=True)
             evidence.write_text("changed after review")
             with self.assertRaises(ValueError): release.validate_acceptance(receipt, package, root)
 

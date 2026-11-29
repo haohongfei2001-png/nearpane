@@ -11,10 +11,12 @@ import Sparkle
 final class ApplicationUpdater: NSObject, ObservableObject {
     @Published private(set) var canCheck = false
     @Published private(set) var automaticChecks = false
+    @Published private(set) var automaticDownloads = false
     @Published private(set) var status: String
     @Published private(set) var offeredVersion: String?
     @Published private(set) var installationDeferred = false
     @Published private(set) var sessionInProgress = false
+    @Published private(set) var installOnQuit = false
     @Published private var installationAdmission = UpdateInstallationAdmission()
     var openManagement: (() -> Void)?
     private let allowNetwork: Bool
@@ -26,6 +28,8 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private var pendingInstallation: (() -> Void)?
     private var checkingRelaunch = false
     private var installerRequestedTermination = false
+    private var installOnQuitHandler: (() -> Void)?
+    private var engineReady = false
     var manualUpdates: Bool { bundle.object(forInfoDictionaryKey: "NearpaneUpdateMode") as? String == "manual" }
     #if canImport(Sparkle)
     let userDriver = EmbeddedUpdateUserDriver()
@@ -58,18 +62,22 @@ final class ApplicationUpdater: NSObject, ObservableObject {
             return
         }
         #if canImport(Sparkle)
-        let engine = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: userDriver, delegate: self)
-        self.engine = engine
-        engine.sendsSystemProfile = false
-        automaticChecks = engine.automaticallyChecksForUpdates
         if let problem = ApplicationUpdatePolicy.configurationProblem(bundle.infoDictionary ?? [:]) {
             status = problem
             return
         }
+        let engine = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: userDriver, delegate: self)
+        self.engine = engine
+        engine.sendsSystemProfile = false
+        // Info.plist supplies defaults. Sparkle owns the user's persistent choices;
+        // setting either preference on launch would undo an explicit opt-out.
+        automaticChecks = engine.automaticallyChecksForUpdates
+        automaticDownloads = engine.automaticallyDownloadsUpdates
         do {
             try engine.start()
-            if userDriver.phase == .idle {
-                status = "可检查更新。安装前会请你确认，并安全退出当前应用。"
+            engineReady = true
+            if userDriver.phase == .idle && !installOnQuit {
+                status = automaticUpdateSummary
             }
         } catch {
             status = "更新暂不可用。" + error.localizedDescription
@@ -80,6 +88,9 @@ final class ApplicationUpdater: NSObject, ObservableObject {
                 Task { @MainActor in self?.refresh() }
             },
             engine.observe(\.automaticallyChecksForUpdates, options: [.new]) { [weak self] _, _ in
+                Task { @MainActor in self?.refresh() }
+            },
+            engine.observe(\.automaticallyDownloadsUpdates, options: [.new]) { [weak self] _, _ in
                 Task { @MainActor in self?.refresh() }
             },
             engine.observe(\.sessionInProgress, options: [.new]) { [weak self] _, _ in
@@ -96,13 +107,26 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         canCheck = false
         pendingInstallation = nil
         installationDeferred = false
+        installOnQuitHandler = nil
+        installOnQuit = false
+        engineReady = false
         #if canImport(Sparkle)
         observations.removeAll()
         userDriver.stop()
         #endif
     }
 
-    var mayChangePreference: Bool { allowNetwork && started && !stopped && !manualUpdates }
+    var mayChangePreference: Bool { allowNetwork && engineReady && !stopped && !manualUpdates }
+
+    var automaticUpdateSummary: String {
+        if !automaticChecks { return "自动检查已关闭，你仍可随时手动检查更新。" }
+        if !automaticDownloads { return "每天自动检查更新；下载和安装由你选择。" }
+        return "每天自动检查并在后台下载更新，准备完成后在正常退出时安装；不会为更新主动中断当前任务。"
+    }
+
+    var canInstallPreparedUpdate: Bool {
+        !stopped && installOnQuitHandler != nil && !installationDeferred && !installerRequestedTermination
+    }
 
     var canSwitchProfile: Bool {
         guard !stopped else { return false }
@@ -119,8 +143,36 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         guard mayChangePreference else { return }
         #if canImport(Sparkle)
         engine?.automaticallyChecksForUpdates = enabled
-        automaticChecks = engine?.automaticallyChecksForUpdates ?? false
+        refresh()
         #endif
+    }
+
+    func setAutomaticDownloads(_ enabled: Bool) {
+        guard mayChangePreference else { return }
+        #if canImport(Sparkle)
+        engine?.automaticallyDownloadsUpdates = enabled
+        refresh()
+        #endif
+    }
+
+    /// Sparkle has already downloaded, verified and staged this update. Registering
+    /// it must never call the immediate handler or request application termination.
+    @discardableResult
+    func registerInstallationOnQuit(version: String, install: @escaping () -> Void) -> Bool {
+        guard !stopped else { return false }
+        installOnQuitHandler = install
+        installOnQuit = true
+        installationAdmission.acceptInstallation()
+        offeredVersion = version
+        status = "Nearpane \(version) 已准备好，将在正常退出时自动安装。也可选择现在安装并重新打开。"
+        return true
+    }
+
+    func installPreparedUpdate() {
+        guard canInstallPreparedUpdate, let install = installOnQuitHandler else { return }
+        openManagement?()
+        // Only this explicit user action enters the existing live relaunch barrier.
+        deferInstallation(install)
     }
 
     func check() {
@@ -153,13 +205,23 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         guard !stopped, pendingInstallation != nil, !checkingRelaunch else { return }
         checkingRelaunch = true
         Task {
-            defer { checkingRelaunch = false }
             let problem = await liveRelaunchBlock()
-            guard !stopped, let install = pendingInstallation else { return }
-            if let problem { status = problem; return }
+            guard !stopped, let install = pendingInstallation else {
+                checkingRelaunch = false
+                return
+            }
+            if let problem {
+                status = problem
+                checkingRelaunch = false
+                return
+            }
             pendingInstallation = nil
             installationDeferred = false
             installerRequestedTermination = true
+            status = "正在安全退出并安装更新…"
+            // Sparkle may synchronously ask to postpone its relaunch from this
+            // handler. That callback must be able to begin a fresh admission.
+            checkingRelaunch = false
             install()
         }
     }
@@ -169,11 +231,28 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         installationAdmission.acceptInstallation()
     }
 
+    func terminationWasCancelled() {
+        guard !stopped, installerRequestedTermination, pendingInstallation == nil,
+              let install = installOnQuitHandler else { return }
+        pendingInstallation = install
+        installationDeferred = true
+        status = "安装暂缓。请先完成阻止退出的操作，再选择继续安装。"
+    }
+
     /// Some Sparkle paths do not deliver the postpone callback. Recheck in the Host's
     /// termination barrier before stopping capture or restoring managed windows.
     func permitsTermination() async -> Bool {
         guard installerRequestedTermination else { return true }
-        if let problem = await liveRelaunchBlock() { status = problem; return false }
+        if let problem = await liveRelaunchBlock() {
+            status = problem
+            // Sparkle permits reusing its on-quit immediate handler after a refused
+            // termination. Expose a user-driven retry, never retry automatically.
+            if pendingInstallation == nil, let install = installOnQuitHandler {
+                pendingInstallation = install
+                installationDeferred = true
+            }
+            return false
+        }
         return true
     }
 
@@ -183,6 +262,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         guard let updater = engine else { return }
         canCheck = !stopped && updater.canCheckForUpdates
         automaticChecks = updater.automaticallyChecksForUpdates
+        automaticDownloads = updater.automaticallyDownloadsUpdates
         sessionInProgress = updater.sessionInProgress
     }
     #endif
@@ -190,6 +270,11 @@ final class ApplicationUpdater: NSObject, ObservableObject {
 
 #if canImport(Sparkle)
 extension ApplicationUpdater: SPUUpdaterDelegate {
+    func feedURLString(for updater: SPUUpdater) -> String? {
+        // Historical SUFeedURL defaults must not override the signed product channel.
+        ApplicationUpdatePolicy.feedURL
+    }
+
     func updater(_ updater: SPUUpdater, mayPerform updateCheck: SPUUpdateCheck) throws {
         guard allowNetwork, !stopped else { throw updateError("此运行环境已停止更新检查。") }
         if let problem = installationBlock() { throw updateError(problem) }
@@ -210,9 +295,45 @@ extension ApplicationUpdater: SPUUpdaterDelegate {
             throw updateError("无法验证更新签名或版本顺序，已停止此更新。")
         }
         let destination = item.isInformationOnlyUpdate ? item.infoURL : item.fileURL
-        guard destination?.scheme == "https" else {
+        guard ApplicationUpdatePolicy.isSecureUpdateURL(destination) else {
             throw updateError("更新下载地址不符合安全要求。")
         }
+    }
+
+    func updater(_ updater: SPUUpdater, shouldDownloadReleaseNotesForUpdate item: SUAppcastItem) -> Bool {
+        ApplicationUpdatePolicy.isSecureUpdateURL(item.releaseNotesURL)
+    }
+
+    func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem,
+                 with request: NSMutableURLRequest) {
+        guard !stopped else { return }
+        // Automatic downloads do not pass through a user-driver Install choice.
+        installationAdmission.acceptDownload()
+        if userDriver.phase == .idle {
+            offeredVersion = "\(item.displayVersionString)（\(item.versionString)）"
+            status = "正在后台下载 Nearpane \(offeredVersion ?? item.displayVersionString)…"
+        }
+    }
+
+    func updater(_ updater: SPUUpdater, didDownloadUpdate item: SUAppcastItem) {
+        guard !stopped else { return }
+        if userDriver.phase == .idle { status = "更新已下载，正在校验并准备安装…" }
+    }
+
+    func updater(_ updater: SPUUpdater, failedToDownloadUpdate item: SUAppcastItem, error: Error) {
+        guard !stopped else { return }
+        // This callback proves a pre-install download failed. A later installer
+        // admission is intentionally not released by cancelDownload().
+        installationAdmission.cancelDownload()
+    }
+
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+                 immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        // YES retains the immediate handler while Sparkle waits for normal quit.
+        // A prepared update pauses further cycles until it is applied; it never
+        // requests a restart just because the app has become idle.
+        registerInstallationOnQuit(version: "\(item.displayVersionString)（\(item.versionString)）",
+            install: immediateInstallHandler)
     }
 
     @objc(updater:userDidMakeChoice:forUpdate:state:)
@@ -280,9 +401,21 @@ struct ApplicationUpdateSettings: View {
                 set: { updater.setAutomaticChecks($0) }))
                 .disabled(!updater.mayChangePreference)
                 .accessibilityIdentifier("np.update.daily")
-            Text("发现更新后提醒，安装由你确认。检查不会上传文字或截图。")
+            Toggle("自动下载，并在退出时安装", isOn: Binding(get: { updater.automaticDownloads },
+                set: { updater.setAutomaticDownloads($0) }))
+                .disabled(!updater.mayChangePreference || !updater.automaticChecks)
+                .accessibilityIdentifier("np.update.automatic-download")
+            Text(updater.automaticUpdateSummary + " 检查不会上传文字或截图。")
                 .font(.caption).foregroundStyle(.secondary)
             Text(updater.status).font(.callout).accessibilityIdentifier("np.update.status")
+            if updater.installOnQuit && (!updater.automaticChecks || !updater.automaticDownloads) {
+                Text("关闭自动更新只影响后续检查和下载；本次已准备好的更新仍会在正常退出时安装。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if updater.canInstallPreparedUpdate {
+                Button("安装并重新打开") { updater.installPreparedUpdate() }
+                    .accessibilityIdentifier("np.update.install-now")
+            }
             if updater.installationDeferred {
                 Button("继续安装") { updater.continueInstallation() }
                     .accessibilityIdentifier("np.update.continue")
