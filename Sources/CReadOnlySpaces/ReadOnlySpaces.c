@@ -248,6 +248,25 @@ int NPReadExistingWindowNumbers(uint32_t *out, int capacity) {
     return result;
 }
 
+int NPReadOnscreenWindowNumbers(uint32_t *out, int capacity) {
+    if (!out || capacity <= 0 || capacity > 16384) return -1;
+    CFArrayRef ids = CGWindowListCreate(kCGWindowListOptionOnScreenOnly, kCGNullWindowID);
+    if (!ids) return -1;
+    CFIndex count = CFArrayGetCount(ids);
+    int result = -1;
+    if (count >= 0 && count <= capacity) {
+        result = (int)count;
+        for (CFIndex i = 0; i < count; i++) {
+            // CGWindowListCreate stores raw CGWindowIDs, not CFNumber objects.
+            uintptr_t id = (uintptr_t)CFArrayGetValueAtIndex(ids, i);
+            if (!id || id > UINT32_MAX) { result = -1; break; }
+            out[i] = (uint32_t)id;
+        }
+    }
+    CFRelease(ids);
+    return result;
+}
+
 int NPReadWindowNumbersFingerprint(uint64_t *out) {
     if (!out) return 0;
     const CGWindowListOption options[] = { kCGWindowListOptionOnScreenOnly, kCGWindowListOptionAll };

@@ -70,10 +70,11 @@ struct Reader {
             // IsOnscreen is an optional CG dictionary key. A separate complete
             // onscreen enumeration supplies negative visibility evidence without
             // treating a missing key as false.
-            if let onscreen = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] {
-                let numbers = onscreen.compactMap { $0[kCGWindowNumber as String] as? NSNumber }
-                if numbers.count == onscreen.count { result.observedOnscreen = Self.windowNumberSet(numbers) }
-            }
+            // The independent complete list supplies numbers only. Do not ask
+            // WindowServer to construct every visible window's description just
+            // to discard all fields except its ID. Opening/closing full records,
+            // AX roles, process births and Space membership remain separate.
+            result.observedOnscreen = Self.onscreenNumberOrder().map(Set.init)
             // The WindowServer enumeration and AppKit's ordered window numbers are
             // independent during a stage transition. Resolve a missing number against
             // its own CG record; never infer its owner or Space from another window.
@@ -217,6 +218,20 @@ struct Reader {
         let active = Set(numbers)
         guard numbers.count == raw.count, active.count == raw.count, !active.contains(0) else { return nil }
         return active
+    }
+
+    nonisolated static func onscreenNumberOrder(
+        read: (UnsafeMutablePointer<UInt32>, Int32) -> Int32 = NPReadOnscreenWindowNumbers
+    ) -> [UInt32]? {
+        var buffer = [UInt32](repeating: 0, count: 16_384)
+        let count = buffer.withUnsafeMutableBufferPointer { read($0.baseAddress!, Int32($0.count)) }
+        guard count >= 0, Int(count) <= buffer.count else { return nil }
+        let values = buffer.prefix(Int(count)), numbers = Set(values)
+        // A partial, duplicated or malformed list is unavailable, never absence.
+        guard numbers.count == values.count, !numbers.contains(0) else { return nil }
+        // Keep WindowServer's original front-to-back order for consumers that
+        // need depth as well as set membership. Never perform a second read.
+        return Array(values)
     }
 
     func sample() throws -> DesktopSnapshot {

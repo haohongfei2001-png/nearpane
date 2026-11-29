@@ -14,11 +14,84 @@ on:
         description: 'Collect external Host stacks in r4-fast for diagnosis; sampling can perturb dispatch timing'
         type: boolean
         default: false
+      performance_baseline:
+        description: 'Optional exact 40-character baseline SHA for same-runner Release ABBA comparison'
+        type: string
+        default: ''
   push:
     branches: ['pro/independent-stage-engine-20261126']
 permissions:
   contents: read
 jobs:
+  performance-comparison:
+    name: Controlled R4 latency (ABBA)
+    # An explicit development commit marker starts the same reproducible job
+    # when the caller has git-data access but no workflow-dispatch API.
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.performance_baseline != '') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-compare]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    concurrency:
+      group: independent-stage-comparison-${{ github.ref }}-${{ github.run_id }}
+      cancel-in-progress: false
+    env:
+      BASELINE_SHA: ${{ inputs.performance_baseline || 'bfbef9102d5edd5fe235aa8aff0b8afa49200240' }}
+      NEARPANE_RUN_ID: comparison-candidate-${{ github.run_id }}
+      NEARPANE_HOSTED_PLATFORM_ONLY: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: candidate
+          persist-credentials: false
+      - name: Validate exact comparison revisions
+        working-directory: candidate
+        run: |
+          [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$BASELINE_SHA" != "$GITHUB_SHA" ]]
+          git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
+          test "$(git rev-parse "$BASELINE_SHA")" = "$BASELINE_SHA"
+          python3 -B scripts/acceptance/independent-stage/test_compare.py
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: baseline
+          ref: ${{ env.BASELINE_SHA }}
+          persist-credentials: false
+      - name: Build baseline and candidate with the same Release toolchain
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/independent-comparison-build"
+          (
+            cd baseline
+            test "$(git rev-parse HEAD)" = "$BASELINE_SHA"
+            NEARPANE_RUN_ID="comparison-baseline-$GITHUB_RUN_ID" bash scripts/build-app.sh release
+          ) > "$RUNNER_TEMP/independent-comparison-build/baseline.log" 2>&1
+          (
+            cd candidate
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+            bash scripts/build-app.sh release
+          ) > "$RUNNER_TEMP/independent-comparison-build/candidate.log" 2>&1
+      - name: Compare real R4 physical confirmations with strict cleanup between runs
+        working-directory: candidate
+        run: |
+          native_archive="$(bash scripts/build-window-engine.sh)"
+          python3 -B scripts/acceptance/independent-stage/compare.py "$RUNNER_TEMP/independent-comparison" \
+            --baseline-app "$GITHUB_WORKSPACE/baseline/build/standalone.comparison-baseline-$GITHUB_RUN_ID/products/release/Nearpane.app" \
+            --baseline-revision "$BASELINE_SHA" \
+            --candidate-app "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --candidate-revision "$GITHUB_SHA" --archive "$native_archive" --order ABBA --iterations 3
+      - name: Preserve comparison receipts and original failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-independent-comparison-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/independent-comparison/**/*.json
+            ${{ runner.temp }}/independent-comparison/**/*.log
+            ${{ runner.temp }}/independent-comparison/**/*.xml
+            !${{ runner.temp }}/independent-comparison/**/*.app/**
+            ${{ runner.temp }}/independent-comparison-build/
+          if-no-files-found: warn
+          retention-days: 30
   implementation:
     name: Independent Stage (${{ matrix.lane }})
     strategy:

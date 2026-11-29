@@ -56,15 +56,39 @@ import NearpaneCore
             // opening/closing CG, AX, topology, membership and session observations.
             let payload: Data = try autoreleasepool {
                 phase = "native-sample"
-                let diagnostic: ((String) -> Void)? = tracing ? { phase = "native/" + $0 } : nil
+                let began = tracing ? ProcessInfo.processInfo.systemUptime : 0
+                var last = began, activePhase = "entry", phaseMS = [String: Double]()
+                var complete = false, truncated = false
+                func advance(_ next: String) {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if phaseMS[activePhase] != nil || phaseMS.count < 32 {
+                        phaseMS[activePhase, default: 0] += (now - last) * 1000
+                    } else { truncated = true }
+                    activePhase = next; last = now
+                }
+                defer {
+                    if tracing {
+                        advance("end")
+                        Self.traceNativeTiming(request, began: began, ended: last, phaseMS: phaseMS,
+                                               completed: complete, truncated: truncated)
+                    }
+                }
+                let diagnostic: ((String) -> Void)? = tracing ? {
+                    phase = "native/" + $0
+                    advance($0)
+                } : nil
                 let snapshot = try Reader(request: request).windowOverview(diagnostic: diagnostic)
+                if tracing { advance("snapshot-validation") }
                 if tracing { receivedSnapshot = snapshot }
                 phase = "snapshot-validation-and-parent"
                 let valid = snapshot.isStructurallyValid
                 if tracing { snapshotValidated = valid }
                 guard valid, getppid() == parent else { throw DesktopActionError.unsupported }
                 phase = "response-encode"
-                return try JSONEncoder().encode(snapshot)
+                if tracing { advance("response-encode") }
+                let bytes = try JSONEncoder().encode(snapshot)
+                complete = true
+                return bytes
             }
             phase = "response-header-length"
             let header = try DesktopReaderFrame.header(length: payload.count, limit: DesktopReaderFrame.responseLimit)
@@ -85,6 +109,19 @@ import NearpaneCore
                               snapshotValidated: snapshotValidated)
             FileHandle.standardError.write(Data("Read-only desktop sample unavailable.\n".utf8))
             exit(3)
+        }
+    }
+
+    /// One bounded record for the native work already performed by this request.
+    /// No extra system query, cached sample, deadline change or per-window text.
+    nonisolated private static func traceNativeTiming(_ request: DesktopReadRequest, began: Double, ended: Double,
+                                                      phaseMS: [String: Double], completed: Bool, truncated: Bool) {
+        let facts: [String: Any] = ["event": "desktopOverviewNativeTiming", "readSession": request.session.uuidString,
+            "requestRevision": request.revision, "beganUptime": began, "endedUptime": ended,
+            "durationMS": (ended - began) * 1000, "phaseMS": phaseMS, "completed": completed,
+            "truncated": truncated, "timingsAreWallClock": true]
+        if var bytes = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+            bytes.append(0x0a); try? FileHandle.standardError.write(contentsOf: bytes)
         }
     }
 

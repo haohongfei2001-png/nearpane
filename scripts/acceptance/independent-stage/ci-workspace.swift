@@ -221,29 +221,74 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         guard process.terminationStatus == 0 else { throw Refusal("systemApplicationLaunchFailed") }
         try event("issued:" + name)
     }
-    func openOverview() async throws {
-        if try overview() == nil {
-            try await launch("/System/Applications/Mission Control.app", event: "openMissionControl")
+    func stableOverview() async throws -> AXUIElement? {
+        // A just-dismissed overview can briefly reappear in Dock's AX tree.
+        // One retained root must not suppress the next real open request.
+        var previous = try overview()
+        let until = ProcessInfo.processInfo.systemUptime + 1
+        repeat {
+            try await Task.sleep(for: .milliseconds(90))
+            try verifyRun()
+            let current = try overview()
+            if let previous, let current, CFEqual(previous, current) { return current }
+            if previous == nil && current == nil { return nil }
+            if previous != nil && current == nil { try event("observed:missionControlRootDisappeared") }
+            previous = current
+        } while ProcessInfo.processInfo.systemUptime < until
+        throw Refusal("overviewStateDidNotSettle")
+    }
+    func waitForClosedOverview(_ seconds: Double) async throws {
+        var absent = false
+        let _: Bool = try await poll(seconds) {
+            do {
+                try self.verifyRun()
+                let currentAbsent = try self.overview() == nil
+                defer { absent = currentAbsent }
+                return absent && currentAbsent ? true : nil
+            } catch { absent = false; throw error }
         }
-        let _: AXUIElement = try await poll(5) { try self.overview() }
+        try event("observed:missionControlStablyClosed")
+    }
+    func openOverview() async throws {
+        if try await stableOverview() != nil {
+            try event("observed:missionControlStablyOpenAtEntry")
+            return
+        }
+        // Exactly one launch after confirmed absence; never repeat add/select
+        // or use a raw Space setter to compensate for a system-UI transition.
+        try event("observed:missionControlAbsentBeforeFreshOpen")
+        try await launch("/System/Applications/Mission Control.app", event: "openMissionControl")
+        var previous: AXUIElement?
+        let _: AXUIElement = try await poll(5) {
+            do {
+                try self.verifyRun()
+                let current = try self.overview()
+                defer { previous = current }
+                if let before = previous, let current, CFEqual(before, current) { return current }
+                return nil
+            } catch { previous = nil; throw error }
+        }
+        try event("observed:missionControlStablyOpened")
     }
     func closeOverview() async throws {
-        guard let owned = try overview() else { return }
+        guard let owned = try await stableOverview() else {
+            try event("observed:missionControlStablyClosedAtEntry")
+            return
+        }
         var actions: CFArray?
         if AXUIElementCopyActionNames(owned, &actions) == .success, (actions as? [String])?.contains(kAXCancelAction) == true {
             try verifyRun(); try event("intent:cancelMissionControl")
             let result = AXUIElementPerformAction(owned, kAXCancelAction as CFString)
             try event("issued:cancelMissionControl", error: result)
             if result == .success {
-                let dismissed: Bool? = try? await poll(1) { try self.overview() == nil ? true : nil }
-                if dismissed == true { return }
+                if (try? await waitForClosedOverview(1)) != nil { return }
             }
         }
         if let still = try overview() {
             guard CFEqual(still, owned) else { throw Refusal("overviewReplacedBeforeClose") }
             try await launch("/System/Applications/Mission Control.app", event: "closeMissionControl")
         }
-        let _: Bool = try await poll(4) { try self.overview() == nil ? true : nil }
+        try await waitForClosedOverview(4)
     }
     func selectionSettled(_ target: UInt64, snapshot: CISnapshot, owners: [OverviewProcess], seconds: Double) async throws -> Bool {
         let until = ProcessInfo.processInfo.systemUptime + seconds

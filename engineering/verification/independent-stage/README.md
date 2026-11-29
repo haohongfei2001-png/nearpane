@@ -11,6 +11,33 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: exact Stage raise and visible-group stacking repair
 
+The next performance increment replaces the catalogue's on-screen description
+enumeration (only its IDs were consumed) with a fresh complete ordered number
+enumeration using the same CoreGraphics scope. Full paired descriptions, AX
+roles, process births, geometry, membership and physical verification remain.
+Null, malformed, duplicate, zero or over-capacity results are unavailable;
+only a successful complete empty list can establish absence. Native phase
+timings now separate the existing catalogue operations.
+
+[Target validation](onscreen-list-target/README.md) passes 25 selected tests;
+30 stable native ordered-list comparisons agree exactly. The corrected
+Mission Control preparation helper compiles without launching it. Its stable
+open/close observation addresses the prior transient-root preparation path;
+native CI must still prove the behavior. The optional same-runner ABBA job
+builds baseline `bfbef910` and the candidate in Release, preserves exact source
+pins, original failures and all cleanup obligations, and compares the same
+external-click/double-physical-confirmation events. Eight parser/cleanup tests
+pass, including stopping before a second run when cleanup is unconfirmed.
+There is no measured speedup claim until that job returns valid data.
+
+`bfbef910` FAST stopped in its initial Witness before any Stage focus/raise:
+window86 had no exact AX role receiver. Fixture AppKit evidence now identifies
+the very same PID/birth/window86 as `NSLocalWindowSharingWindow` inside the
+CG sample interval. This is an actual preview-capture lifecycle obstruction,
+not evidence that the still-unexecuted raise fix regressed. Its final return
+passes. Actual capture quiescence/drain is being addressed separately; no
+unknown-role or geometry exception is introduced here.
+
 The original [814dfc native run](cloud-814dfc-scheduling/README.md) obtained ten
 double physical confirmations but failed the normal merged-group transaction:
 focus53 was correct while expected stack [53,56] was actually [56,53]. The

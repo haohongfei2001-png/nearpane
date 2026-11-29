@@ -35,6 +35,11 @@ int NPReadWindowNumberPresence(uint32_t window);
 // Anonymous pre-consent numbers only. No window dictionaries, titles or pixels.
 int NPReadExistingWindowNumbers(uint32_t * _Nonnull out, int capacity);
 
+// Fresh complete on-screen number list, including desktop elements. Unlike a
+// description read, this does not request every visible window's metadata.
+// A complete empty list returns 0; unavailable, malformed or truncated is -1.
+int NPReadOnscreenWindowNumbers(uint32_t * _Nonnull out, int capacity);
+
 // Background wake-up hint only: hash the ordered visible and all-window IDs.
 // Returns 0 on an unreadable list. Never establishes a window identity or authority.
 int NPReadWindowNumbersFingerprint(uint64_t * _Nonnull out);
