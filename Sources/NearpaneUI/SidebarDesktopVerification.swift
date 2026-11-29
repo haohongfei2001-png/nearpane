@@ -295,6 +295,7 @@ import NearpaneCore
     private var frameRequirements = [UInt32: FrameRequirement]()
     private var acceptedCaptureState: CaptureState?
     private var renderReadiness: [String: Any] = [:]
+    private var packagedReaderOrder: [String: Any] = [:]
 
     public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
                 cohort: URL, support: URL) throws {
@@ -328,6 +329,7 @@ import NearpaneCore
         sceneRequestUptime = commandUptime
         acceptedCaptureState = nil
         renderReadiness = [:]
+        packagedReaderOrder = [:]
         let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
         let expectedDocumentCount = groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
         if let counts = groupMemberCounts {
@@ -558,6 +560,108 @@ import NearpaneCore
         return facts
     }
 
+    /// Exercise the same signed packaged overview reader used by the product.
+    /// This does not substitute the DEBUG snapshot, enrol native membership or
+    /// dispatch a window. Match the owned cohort by physical identity and global
+    /// geometry; the fixture's display identifier is deliberately not required.
+    public func verifyPackagedReaderOrder() async throws -> [String: Any] {
+        packagedReaderOrder = ["passed": false, "entryPoint": "NativeDesktopProvider.packagedReader(overview: true)",
+            "readAttempts": 0, "dispatchInvoked": false, "windowMutationInvoked": false,
+            "displayUUIDEqualityRequired": false, "membershipQualification": false]
+        var stage = "entry"
+        do {
+            guard source.documentLayout == "group-overlap", source.maximumCount == 2,
+                  let read = NativeDesktopProvider.packagedReader(overview: true),
+                  let digest = Bundle.main.object(forInfoDictionaryKey: "NearpaneDesktopReaderSHA256") as? String else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 9, userInfo: [NSLocalizedDescriptionKey:
+                    "The signed packaged overview reader or the scoped overlapping cohort is unavailable."])
+            }
+            let before = try source.physicalCohort()
+            let ids = Set(before.windows.map(\.number))
+            guard ids.count == 2 else { throw CocoaError(.coderInvalidValue) }
+            func windows(_ state: CaptureState) -> [[String: Any]] {
+                state.windows.map { window in
+                    ["number": window.number, "pid": source.pid, "birth": source.birth,
+                     "frame": ["x": window.frame.x, "y": window.frame.y,
+                               "width": window.frame.width, "height": window.frame.height]] as [String: Any]
+                }
+            }
+            let request = DesktopReadRequest(session: UUID(), revision: 1, parentPID: getpid(),
+                fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+            packagedReaderOrder["helperSHA256"] = digest
+            packagedReaderOrder["request"] = ["parentPID": request.parentPID, "fixtureWindowsUsed": false,
+                "anchorCount": 0, "experimentalSpaces": false, "sidebarAuditWindowsUsed": false] as [String: Any]
+            packagedReaderOrder["beforeWindows"] = windows(before)
+            packagedReaderOrder["beforeFrontToBack"] = before.frontToBack
+            packagedReaderOrder["windowOrderSource"] = "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order"
+            packagedReaderOrder["requestUptime"] = ProcessInfo.processInfo.systemUptime
+            packagedReaderOrder["readAttempts"] = 1
+            stage = "packaged-reader"
+            let snapshot = try await read(request)
+            let returned = ProcessInfo.processInfo.systemUptime
+            packagedReaderOrder["returnedUptime"] = returned
+            packagedReaderOrder["returnedWindowCount"] = snapshot.windows.count
+            packagedReaderOrder["snapshotSource"] = snapshot.source
+            packagedReaderOrder["snapshotStructurallyValid"] = snapshot.isStructurallyValid
+            packagedReaderOrder["snapshotFresh"] = snapshot.nativeIsFresh(now: .now, uptime: returned)
+            if let native = snapshot.native {
+                packagedReaderOrder["native"] = ["beganUptime": native.beganUptime, "endedUptime": native.endedUptime,
+                    "population": native.population.rawValue, "accessibility": native.accessibility.rawValue,
+                    "spaces": native.spaces.rawValue, "catalogComplete": native.catalogComplete.map { $0 as Any } ?? NSNull(),
+                    "windowLimitReached": native.windowLimitReached,
+                    "catalogIssues": (native.catalogIssues ?? []).filter { !$0.contains("pid=") || $0.contains("pid=\(source.pid),") }] as [String: Any]
+            }
+            let owned = snapshot.windows.filter { window in
+                window.metadata.map { $0.pid == source.pid && ids.contains($0.number) } == true
+            }
+            packagedReaderOrder["ownedWindows"] = owned.compactMap { window -> [String: Any]? in
+                guard let metadata = window.metadata else { return nil }
+                let frame = metadata.globalFrame
+                return ["number": metadata.number, "pid": metadata.pid,
+                    "birth": metadata.launchMicroseconds.map { $0 as Any } ?? NSNull(),
+                    "frontToBack": metadata.frontToBack, "productionDisplayID": window.displayID,
+                    "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height],
+                    "isOnscreen": metadata.isOnscreen.map { $0 as Any } ?? NSNull(),
+                    "onActiveDesktop": metadata.onActiveDesktop.map { $0 as Any } ?? NSNull(),
+                    "overviewIsPresented": metadata.overviewIsPresented.map { $0 as Any } ?? NSNull(),
+                    "overviewOrdinaryRole": metadata.overviewOrdinaryRole.map { $0 as Any } ?? NSNull()]
+            }
+            stage = "owned-identities-and-geometry"
+            guard snapshot.sessionID == request.session, snapshot.revision == request.revision,
+                  snapshot.isStructurallyValid, snapshot.nativeIsFresh(now: .now, uptime: returned),
+                  owned.count == ids.count, Set(owned.compactMap { $0.metadata?.number }) == ids,
+                  owned.allSatisfy({ window in
+                      guard let metadata = window.metadata,
+                            let physical = before.windows.first(where: { $0.number == metadata.number }) else { return false }
+                      return metadata.pid == source.pid && metadata.launchMicroseconds == source.birth
+                          && metadata.globalFrame == physical.frame && metadata.isOnscreen == true
+                          && metadata.onActiveDesktop == true && metadata.frontToBack >= 0
+                  }) else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 9, userInfo: [NSLocalizedDescriptionKey:
+                    "The production overview did not return both current owned windows with their original PID/birth, IDs and actual global geometry."])
+            }
+            let order = owned.sorted { $0.metadata!.frontToBack < $1.metadata!.frontToBack }.map { $0.metadata!.number }
+            let after = try source.physicalCohort()
+            packagedReaderOrder["afterWindows"] = windows(after)
+            packagedReaderOrder["afterFrontToBack"] = after.frontToBack
+            packagedReaderOrder["productionFrontToBack"] = order
+            stage = "native-relative-order"
+            guard before == after, Set(owned.compactMap { $0.metadata?.frontToBack }).count == ids.count,
+                  order == before.frontToBack else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 9, userInfo: [NSLocalizedDescriptionKey:
+                    "The production overview order \(order) differs from the stable independent onscreen order \(before.frontToBack)."])
+            }
+            packagedReaderOrder["passed"] = true
+            packagedReaderOrder["physicalCohortUnchanged"] = true
+            packagedReaderOrder["scope"] = "One real packaged production overview read; owned PID/birth/window IDs, actual geometry and native relative order only; no dispatch or hidden-group qualification"
+            return packagedReaderOrder
+        } catch {
+            packagedReaderOrder["stage"] = stage
+            packagedReaderOrder["error"] = String(reflecting: error)
+            throw error
+        }
+    }
+
     private var panelFitsExpectedFrame: Bool {
         guard let expected = expectedPanelFrame, let actual = controller.window?.frame else { return false }
         return abs(actual.minX - expected.minX) <= 1 && abs(actual.minY - expected.minY) <= 1
@@ -603,6 +707,7 @@ import NearpaneCore
          "windowOrderSource": "CGWindowListCopyWindowInfo optionOnScreenOnly; documented front-to-back order",
          "documentHandshake": source.documentHandshake,
          "renderReadiness": renderReadiness,
+         "productionReaderOrder": packagedReaderOrder,
          "windows": previews.currentDesktop?.snapshot?.windows.compactMap { window -> [String: Any]? in
              guard let metadata = window.metadata else { return nil }
              let frame = metadata.globalFrame

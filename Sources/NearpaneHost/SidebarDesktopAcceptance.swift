@@ -252,6 +252,10 @@ import SaytileKit
                                          documentCount: scene.documentCount, commandUptime: commandUptime)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
+                var productionReaderOrder: [String: Any]?
+                if scene.name == "23-group-overlapping-windows" {
+                    productionReaderOrder = try await native.verifyPackagedReaderOrder()
+                }
                 let beforeCapture = try native.validateCaptureState()
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
@@ -270,6 +274,7 @@ import SaytileKit
                 result["panelFrame"] = ["x": Double(panel.frame.minX), "y": Double(panel.frame.minY),
                                         "width": Double(panel.frame.width), "height": Double(panel.frame.height)]
                 result["gallery"] = native.metrics
+                if let productionReaderOrder { result["productionReaderOrder"] = productionReaderOrder }
                 if fullDesktop {
                     let desktopURL = output.appendingPathComponent(scene.name + "-desktop.png")
                     try capture(arguments: ["-x", "-D", "1", desktopURL.path], target: desktopURL)

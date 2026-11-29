@@ -4,6 +4,24 @@ import NearpaneCore
 import WindowGeometryCore
 
 extension Reader {
+    /// Only the independent onscreen enumeration witnesses depth. Other inventory
+    /// members retain their relative order in a disjoint ordinal range; this does
+    /// not establish hidden stacking or change visibility and membership evidence.
+    nonisolated static func overviewRanks(windows: [CGWindowMetadata], onscreen: [UInt32]?) -> [UInt32: Int] {
+        let order = onscreen.flatMap { values -> [UInt32]? in
+            guard values.count <= 16_384, !values.contains(0), Set(values).count == values.count else { return nil }
+            return values
+        }
+        let visible = order.map { Dictionary(uniqueKeysWithValues: $0.enumerated().map { ($0.element, $0.offset) }) } ?? [:]
+        let inventoryBase = order?.count ?? 0
+        var ranks = [UInt32: Int]()
+        for (index, window) in windows.enumerated() {
+            if let rank = visible[window.windowID] { ranks[window.windowID] = rank }
+            else if window.isOnscreen != true { ranks[window.windowID] = inventoryBase + index }
+        }
+        return ranks
+    }
+
     private static func logicalFrame(_ number: UInt32) -> Rect? {
         var result = CGRect.zero
         guard NPReadCatalogLogicalBounds(number, &result) == 1 else { return nil }
@@ -141,6 +159,7 @@ extension Reader {
         if Set(first.windows.map(\.windowID)) != Set(second.windows.map(\.windowID)) { incomplete("windowRosterChanged") }
         let admitted = inventory?.scopes.flatMap(\.records).filter { $0.ordinaryUUID != nil || $0.fullscreenUUID != nil } ?? []
         let supported = Set(admitted.map(\.id))
+        let ranks = Self.overviewRanks(windows: second.windows, onscreen: second.observedOnscreenOrder)
         for entry in second.windows {
             guard let before = previous[entry.windowID], let birth = entry.process.launchEpochMicroseconds, birth > 0,
                   before.process == entry.process,
@@ -197,6 +216,10 @@ extension Reader {
                 if let record, record.ordinaryUUID != nil, ids.contains(record.id) { proof = record.id }
             }
             guard visible || nativeMember else { continue }
+            guard let rank = ranks[entry.windowID] else {
+                incomplete("onscreenOrderUnavailable", window: entry)
+                continue
+            }
             // A background member can be stored outside the display. Keep its identity
             // for selection without inventing a frame in the Space miniature.
             let global = SurfaceRect(entry.frame)
@@ -231,7 +254,7 @@ extension Reader {
                 drawnInStage: stageManager == true && before.isOnscreen == true && entry.isOnscreen == true)
             let meta = ObservedWindowMetadata(number: entry.windowID, pid: entry.process.pid,
                 launchMicroseconds: entry.process.launchEpochMicroseconds, element: nil, globalFrame: global,
-                frontToBack: windows.count, minimized: role?.minimized, fullScreen: role?.fullscreen, isOnscreen: entry.isOnscreen,
+                frontToBack: rank, minimized: role?.minimized, fullScreen: role?.fullscreen, isOnscreen: entry.isOnscreen,
                 onActiveDesktop: visible, overviewSpaceID: proof,
                 hasCatalogGeometry: fullID != nil ? fullGeometry :
                     (geometry.usualPresentation || publicGeometry) && afterSlices.contains(where: { $0.displayID == display.id }),
