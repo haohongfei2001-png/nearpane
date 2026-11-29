@@ -95,9 +95,9 @@ final class Documents: NSObject, NSApplicationDelegate {
         // its geometry. Re-read that handshake even when the command is unchanged.
         guard data != previous else { publish(); return }
         previous = data
-        let count = min(8, max(1, command["count"] as? Int ?? 3))
+        let count = min(16, max(1, command["count"] as? Int ?? 3))
         let dark = command["dark"] as? Bool ?? false
-        let horizontal = command["edge"] as? String == "bottom"
+        let horizontal = ["bottom", "top"].contains(command["edge"] as? String ?? "right")
         let layout = command["layout"] as? String ?? "natural"
         NSApp.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         while windows.count > count { windows.removeLast().close() }
@@ -105,7 +105,11 @@ final class Documents: NSObject, NSApplicationDelegate {
         let safe = screen.visibleFrame
         let area = NSRect(x: safe.minX + 28, y: safe.minY + (horizontal ? 228 : 28),
                           width: safe.width - (horizontal ? 56 : 300), height: safe.height - (horizontal ? 256 : 56))
-        let frames = documentFrames(in: area, count: windows.count, layout: layout)
+        let groupSizes = command["groupSizes"] as? [Int]
+        let frames: [NSRect]
+        if let groups = groupSizes, !groups.isEmpty, groups.allSatisfy({ $0 > 0 }), groups.reduce(0, +) == count {
+            frames = groups.flatMap { documentFrames(in: area, count: $0, layout: layout) }
+        } else { frames = documentFrames(in: area, count: windows.count, layout: layout) }
         for (index, window) in windows.enumerated() {
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             window.setFrame(frames[index].integral, display: true)
@@ -121,8 +125,35 @@ final class Documents: NSObject, NSApplicationDelegate {
         // These change the actual owned NSWindow frames, not the thumbnail's
         // projection. They make full work-area and split-window density reviewable
         // without inventing a Space membership or dispatching another app's window.
-        if layout == "focused", count == 1 { return [area] }
-        if layout == "paired", count == 2 {
+        if (layout == "focused" || layout.hasPrefix("group-")), count == 1 { return [area] }
+        if layout == "group-unequal", count == 2 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) * 0.64
+            return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
+                    NSRect(x: area.minX + width + gap, y: area.minY, width: area.width - width - gap, height: area.height)]
+        }
+        if layout == "group-overlap", count == 2 {
+            return [NSRect(x: area.minX + area.width * 0.12, y: area.minY + area.height * 0.08,
+                           width: area.width * 0.60, height: area.height * 0.78),
+                    NSRect(x: area.minX + area.width * 0.38, y: area.minY + area.height * 0.20,
+                           width: area.width * 0.62, height: area.height * 0.80)]
+        }
+        if layout.hasPrefix("group-"), count == 3 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) / 2, height = (area.height - gap) / 2
+            return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
+                    NSRect(x: area.minX + width + gap, y: area.minY + height + gap, width: width, height: height),
+                    NSRect(x: area.minX + width + gap, y: area.minY, width: width, height: height)]
+        }
+        if layout.hasPrefix("group-"), count == 4 {
+            let gap: CGFloat = 16
+            let width = (area.width - gap) / 2, height = (area.height - gap) / 2
+            return (0..<4).map { index in
+                NSRect(x: area.minX + CGFloat(index % 2) * (width + gap),
+                       y: area.maxY - height - CGFloat(index / 2) * (height + gap), width: width, height: height)
+            }
+        }
+        if (layout == "paired" || layout.hasPrefix("group-")), count == 2 {
             let gap: CGFloat = 16
             let width = (area.width - gap) / 2
             return [NSRect(x: area.minX, y: area.minY, width: width, height: area.height),
@@ -172,7 +203,7 @@ final class Documents: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 700, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.title = titles[index]
+        window.title = titles[index % titles.count]
         window.tabbingMode = .disallowed
         window.isMovable = false
         let scroll = NSScrollView(frame: .zero)
@@ -206,6 +237,7 @@ final class Documents: NSObject, NSApplicationDelegate {
                   let raw = row[kCGWindowBounds as String] as? NSDictionary,
                   let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0 else { return nil }
             return ["number": window.windowNumber,
+                    "frontToBack": rows.firstIndex { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber } ?? 0,
                     "frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]]
         }
         let ready = !windows.isEmpty && records.count == windows.count

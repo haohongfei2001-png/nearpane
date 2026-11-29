@@ -43,3 +43,24 @@ public struct TrayLayout {
         return .init(width: pixels.width * scale, height: pixels.height * scale)
     }
 }
+
+/// Capture actions stay inside the camera's existing grid cell. A narrow,
+/// tall horizontal board has room for two rows; a shallow vertical board keeps
+/// the same actions in one row instead of clipping their hit regions.
+struct TrayCaptureMenuLayout {
+    let columns: Int
+    let rows: Int
+    let itemSize: CGSize
+    let spacing: CGFloat = 1
+
+    init(cell: CGSize, count: Int) {
+        let count = max(1, count)
+        let width = max(0, cell.width), height = max(0, cell.height)
+        let twoRowsFit = height >= 2 * 26 + 1
+        let oneRowIsNarrow = width < CGFloat(count) * 26 + CGFloat(count - 1)
+        columns = twoRowsFit && oneRowIsNarrow ? (count + 1) / 2 : count
+        rows = (count + columns - 1) / columns
+        itemSize = .init(width: max(0, width - CGFloat(columns - 1)) / CGFloat(columns),
+                         height: max(0, height - CGFloat(rows - 1)) / CGFloat(rows))
+    }
+}

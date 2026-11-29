@@ -10,6 +10,7 @@ import NearpaneCore
     private struct DocumentWindow: Decodable {
         let number: UInt32
         let frame: SurfaceRect
+        let frontToBack: Int?
     }
     private struct Documents: Decodable {
         struct Command: Decodable { let layout: String? }
@@ -74,7 +75,7 @@ import NearpaneCore
                                   width: observed.width, height: observed.height),
                     membership: .unknown, confidence: .unknown,
                     metadata: .init(number: document.number, pid: pid, launchMicroseconds: birth, element: nil,
-                        globalFrame: observed, frontToBack: index, minimized: false, fullScreen: false,
+                        globalFrame: observed, frontToBack: rows.firstIndex { ($0[kCGWindowNumber as String] as? UInt32) == document.number } ?? index, minimized: false, fullScreen: false,
                         isOnscreen: true, onActiveDesktop: true, hasCatalogGeometry: true, catalogLogicalFrame: observed,
                         overviewIsPresented: true, overviewOrdinaryRole: true)))
             }
@@ -106,6 +107,7 @@ import NearpaneCore
     private let host: HostSession
     private let modules: EmbeddedModules
     private var expectedPanelFrame: NSRect?
+    private var expectedCardSize: CGSize?
 
     public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
                 cohort: URL, support: URL) throws {
@@ -133,9 +135,24 @@ import NearpaneCore
         _ = modules.notebook.createTask(body: "整理今天的观察")
     }
 
-    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural") async throws {
-        source.maximumCount = spaceCount
+    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
+                        groupMemberCounts: [Int]? = nil) async throws {
+        let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
+        source.maximumCount = windowCount
         source.documentLayout = documentLayout
+        if let counts = groupMemberCounts {
+            guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
+            let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: source.url))
+            guard documents.ready, documents.windows.count >= windowCount,
+                  (documents.command.layout ?? "natural") == documentLayout else { throw CocoaError(.fileReadCorruptFile) }
+            var offset = 0
+            let numbers = counts.map { count -> [UInt32] in
+                defer { offset += count }
+                return documents.windows[offset..<(offset + count)].map(\.number)
+            }
+            guard Set(numbers.flatMap { $0 }).count == windowCount else { throw CocoaError(.fileReadCorruptFile) }
+            previews.desktopVisualGroups = SidebarDesktopVisualGroups(memberNumbers: numbers)
+        } else { previews.desktopVisualGroups = nil }
         var settings = DisplaySettings()
         settings.edge = edge
         host.setDisplaySettings(settings, id: screen.id)
@@ -147,13 +164,13 @@ import NearpaneCore
         controller.presentIfNeeded()
         // Every owned document in this small visual cohort must have actual
         // pixels before recording an overflow scene, including off-screen cards.
-        let requiredPictures = spaceCount
+        let requiredPictures = windowCount
         for _ in 0..<60 {
-            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount >= requiredPictures) { break }
+            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == windowCount && renderedImageCount >= requiredPictures) { break }
             try await Task.sleep(for: .milliseconds(150))
         }
         guard controller.window?.isVisible == true,
-              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount >= requiredPictures) else {
+              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == windowCount && renderedImageCount >= requiredPictures) else {
             throw NSError(domain: "Nearpane.DesktopVisual", code: 1, userInfo: [NSLocalizedDescriptionKey:
                 "The production gallery did not deliver real document pixels: \(metrics)."])
         }
@@ -174,6 +191,10 @@ import NearpaneCore
         }
         expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,
                                    width: expected.frame.width, height: expected.frame.height)
+        let card = WorkbenchVisualPolicy.spaceCardSize(
+            thickness: edge.isHorizontal ? expected.frame.height : expected.frame.width,
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), horizontal: edge.isHorizontal)
+        expectedCardSize = CGSize(width: card.width, height: card.height)
         // A delivered window image is not proof that the NSPanel refitted after
         // new Spaces arrived. Observe the real frame across native UI turns;
         // never place or resize it here to manufacture a passing screenshot.
@@ -182,7 +203,7 @@ import NearpaneCore
         repeat {
             controller.window?.contentView?.layoutSubtreeIfNeeded()
             controller.window?.displayIfNeeded()
-            stableSamples = panelFitsExpectedFrame ? stableSamples + 1 : 0
+            stableSamples = panelFitsExpectedFrame && groupCardsFitExpectedSize ? stableSamples + 1 : 0
             if stableSamples >= 3 { break }
             try await Task.sleep(for: .milliseconds(50))
         } while ContinuousClock.now < deadline
@@ -198,13 +219,27 @@ import NearpaneCore
             && abs(actual.width - expected.width) <= 1 && abs(actual.height - expected.height) <= 1
     }
 
+    private var groupCardsFitExpectedSize: Bool {
+        guard let fixture = previews.desktopVisualGroups else { return true }
+        guard let expected = expectedCardSize else { return false }
+        let frames = fixture.frames
+        return frames.count == fixture.groups.count && frames.values.allSatisfy {
+            abs($0.width - expected.width) <= 1 && abs($0.height - expected.height) <= 1
+        }
+    }
+
     public var layoutMetrics: [String: Any] {
         func values(_ rect: NSRect?) -> Any {
             guard let rect else { return NSNull() }
             return ["x": rect.minX, "y": rect.minY, "width": rect.width, "height": rect.height]
         }
         return ["expectedPanelFrame": values(expectedPanelFrame), "actualPanelFrame": values(controller.window?.frame),
-                "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame]
+                "requestedPanelFrame": values(controller.requestedFrame), "panelFitPassed": panelFitsExpectedFrame,
+                "groupCardSizePassed": groupCardsFitExpectedSize,
+                "expectedCardSize": expectedCardSize.map { ["width": $0.width, "height": $0.height] } ?? [:],
+                "nativeGroupCardFrames": previews.desktopVisualGroups?.frames.mapValues {
+                    ["x": Double($0.minX), "y": Double($0.minY), "width": Double($0.width), "height": Double($0.height)]
+                } ?? [:]]
     }
 
     private var renderedImageCount: Int {
@@ -224,16 +259,82 @@ import NearpaneCore
              guard let metadata = window.metadata else { return nil }
              let frame = metadata.globalFrame
              return ["number": metadata.number, "pid": metadata.pid,
+                     "launchMicroseconds": metadata.launchMicroseconds ?? 0, "frontToBack": metadata.frontToBack,
                      "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]]
          } ?? [],
-         "grouping": "Standalone previews; no native Space membership or multi-window group is asserted",
-         "scope": "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification"]
+         "grouping": previews.desktopVisualGroups == nil
+            ? "Standalone previews; no native Space membership or multi-window group is asserted"
+            : "Explicit DEBUG visual groups; actual window identities/pixels; production group canvas; no native membership or dispatch assertion",
+         "visualGroups": previews.desktopVisualGroups?.groups.map {
+             ["id": $0.id, "windowNumbers": $0.numbers, "selectedForPresentation": $0.selected] as [String: Any]
+         } ?? [],
+         "nativeMembership": "unknown", "nativeSpaces": "disabled", "nativeCatalogueComplete": false,
+         "scope": "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification"]
+    }
+
+    /// Public AppKit responder input to the existing Spaces scroller. No direct
+    /// content offset, frame override, fixture action or WindowServer write.
+    public func exerciseGroupScroll() async throws -> [String: Any] {
+        guard let fixture = previews.desktopVisualGroups, fixture.groups.count >= 8,
+              let first = fixture.groups.first, let probe = fixture.view(for: first.id),
+              let panel = controller.window, let content = panel.contentView else {
+            throw CocoaError(.coderInvalidValue)
+        }
+        var ancestor = probe.superview
+        while let view = ancestor, !(view is NSScrollView) { ancestor = view.superview }
+        guard let scroll = ancestor as? NSScrollView, scroll.window === panel else { throw CocoaError(.coderInvalidValue) }
+        let clip = scroll.contentView
+        let visible = clip.bounds
+        let beforeOrigin = clip.bounds.origin, beforePanel = panel.frame, beforeCards = fixture.frames
+        var hit: NSView?
+        var point = NSPoint.zero
+        // Search real points in this retained viewport, requiring the nearest
+        // scroll ancestor to be the group strip, rather than a tool's reader.
+        for y in [visible.minY + 12, visible.midY, visible.maxY - 12] {
+            point = clip.convert(NSPoint(x: visible.midX, y: y), to: nil)
+            let candidate = content.hitTest(content.convert(point, from: nil))
+            var ancestor = candidate
+            while let view = ancestor, !(view is NSScrollView) { ancestor = view.superview }
+            if ancestor === scroll { hit = candidate; break }
+        }
+        guard let hit, hit.window === panel else { throw CocoaError(.coderInvalidValue) }
+        let screenPoint = panel.convertPoint(toScreen: point)
+        var dispatched: [[String: Any]] = []
+        for _ in 0..<4 {
+            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel,
+                wheelCount: 1, wheel1: -160, wheel2: 0, wheel3: 0) else { throw CocoaError(.coderInvalidValue) }
+            event.location = CGPoint(x: screenPoint.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screenPoint.y)
+            guard let wheel = NSEvent(cgEvent: event), wheel.type == .scrollWheel,
+                  wheel.scrollingDeltaY < 0 else { throw CocoaError(.coderInvalidValue) }
+            dispatched.append(["deltaY": wheel.scrollingDeltaY,
+                "responder": String(reflecting: Swift.type(of: hit)), "windowNumber": panel.windowNumber])
+            hit.scrollWheel(with: wheel)
+            try await Task.sleep(for: .milliseconds(180))
+            content.layoutSubtreeIfNeeded()
+        }
+        let afterCards = fixture.frames
+        let sameSizes = beforeCards.count == fixture.groups.count && afterCards.count == beforeCards.count &&
+            beforeCards.allSatisfy { id, frame in
+                afterCards[id].map { abs($0.width - frame.width) <= 1 && abs($0.height - frame.height) <= 1 } == true
+            }
+        let moved = abs(clip.bounds.origin.y - beforeOrigin.y) > 1
+        guard moved, panel.frame == beforePanel, sameSizes, groupCardsFitExpectedSize else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 3, userInfo: [NSLocalizedDescriptionKey:
+                "Native Spaces wheel input did not preserve card geometry while moving its real viewport."])
+        }
+        return ["passed": true, "beforeOrigin": NSStringFromPoint(beforeOrigin),
+            "afterOrigin": NSStringFromPoint(clip.bounds.origin), "windowFrame": NSStringFromRect(panel.frame),
+            "fixedCardSizes": sameSizes, "panelFrameUnchanged": panel.frame == beforePanel,
+            "nativeWheelDispatches": dispatched, "systemHIDInjection": false, "directScrollOffsetWrite": false,
+            "selectedState": "First visual group is selected explicitly by fixture, not by a native engine observation",
+            "scope": "In-process public AppKit wheel dispatch at the hit-tested production group scroller"]
     }
 
     public func stop() {
         controller.hide()
         previews.setVisible(false, on: screen.id)
         previews.clear()
+        previews.desktopVisualGroups = nil
         pointer.windowPreviews = nil
         controller.close()
     }

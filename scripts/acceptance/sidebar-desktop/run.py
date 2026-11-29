@@ -88,7 +88,7 @@ def main() -> int:
             raise RuntimeError("Native document WindowServer handshake did not produce all three owned windows; see cohort diagnostics")
         with (output / "native-desktop.log").open("w") as log:
             subprocess.run([str(binary), "--verify-bundled-resources", "--native-settings-readback", identifier],
-                           cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=240)
+                           cwd=repo, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=420)
         native = json.loads((session / "desktop-visual/native-desktop-visual-receipt.json").read_text())
         if native["status"] != "PASS":
             raise RuntimeError("Native desktop visual capture did not pass")

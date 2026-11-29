@@ -39,16 +39,7 @@ public struct TraySurface: View {
                             }
                         case .camera:
                             if module.expanded {
-                                HStack(spacing: 1) {
-                                    ForEach(module.menuOrder, id: \.self) { action in
-                                        Button { module.capture(action) } label: {
-                                            Image(systemName: action.symbol).frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        }.accessibilityLabel(action.label).help(action.label)
-                                    }
-                                }.buttonStyle(TrayEntryStyle(radius: 7))
-                                .font(.system(size: 13, weight: .regular))
-                                .frame(maxHeight: settings.measures[.trayMenuHeight]?.points(in: room.height) ?? cell.height)
-                                .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
+                                captureMenu(cell: cell)
                             } else {
                                 Button {
                                     Task {
@@ -113,6 +104,33 @@ public struct TraySurface: View {
                 }
             }
         }
+    }
+
+    private func captureMenu(cell: CGSize) -> some View {
+        let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
+        return Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
+            ForEach(0..<layout.rows, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<layout.columns, id: \.self) { column in
+                        let index = row * layout.columns + column
+                        if index < module.menuOrder.count {
+                            let action = module.menuOrder[index]
+                            Button { module.capture(action) } label: {
+                                Image(systemName: action.symbol)
+                                    .frame(width: layout.itemSize.width, height: layout.itemSize.height)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(action.label).help(action.label)
+                            .accessibilityIdentifier("tray-capture-mode-" + String(describing: action))
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(TrayEntryStyle(radius: 7))
+        .font(.system(size: 13, weight: .regular))
+        .frame(width: cell.width, height: cell.height)
+        .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
     }
 
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
