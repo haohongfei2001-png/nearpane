@@ -468,6 +468,85 @@ import NearpaneOrdinaryWindowRuntime
         return fresh // The original role, retained AX, closing roster and coordinator checks still follow.
     }
 
+    /// The second CG census must contain only additions. Every addition has a
+    /// complete only-second detail; the count delta excludes a concurrent removal.
+    static func idleOpeningCandidate(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                     session: UUID, topology: String, nativeID: UInt64, retained: Set<NativeSpaceWindow>,
+                                     authorized: Set<NativeSpaceWindow>, expected: [NativeSpaceWindow: StageWindowState],
+                                     clock: @MainActor () -> (date: Date, uptime: Double)) -> HeldOpeningCandidate? {
+        guard let candidate = heldOpeningCandidate(first, display: display, scope: scope, session: session,
+            topology: topology, nativeID: nativeID, retained: retained, authorized: authorized, expected: expected, clock: clock),
+              !candidate.newcomers.isEmpty, let census = first.native?.catalogCensus,
+              census.second.acceptedWindows - census.first.acceptedWindows == candidate.newcomers.count else { return nil }
+        return candidate
+    }
+
+    static func idleOpeningDirectoryMatches(_ first: DesktopSnapshot, _ fresh: DesktopSnapshot,
+                                           display: String, scope: StageGroupScope, session: UUID, topology: String,
+                                           nativeID: UInt64, retained: Set<NativeSpaceWindow>, authorized: Set<NativeSpaceWindow>,
+                                           expected: [NativeSpaceWindow: StageWindowState],
+                                           clock: @MainActor () -> (date: Date, uptime: Double)) -> Bool {
+        guard let candidate = idleOpeningCandidate(first, display: display, scope: scope, session: session,
+            topology: topology, nativeID: nativeID, retained: retained, authorized: authorized, expected: expected, clock: clock)
+        else { return false }
+        let checked = clock()
+        guard fresh.sessionID == session, fresh.revision > first.revision,
+              fresh.topologyFingerprint == topology, fresh.displays == first.displays, fresh.scopes == first.scopes,
+              fresh.separateSpaces == first.separateSpaces, fresh.native?.stageManagerEnabled == false,
+              fresh.native?.catalogComplete == true, fresh.native?.catalogIssues?.isEmpty != false,
+              let catalog = NativeSpaceCatalog(fresh, displayID: display, now: checked.date, uptime: checked.uptime),
+              catalog.current == candidate.catalog.current,
+              heldRowsMatch(fresh, display: display, home: catalog.current.id, expected: expected) else { return false }
+        let after = directoryIdentities(fresh)
+        guard after.count == fresh.windows.count else { return false }
+        let rows = Dictionary(uniqueKeysWithValues: fresh.windows.compactMap { w in w.metadata.map { ($0.number, w) } })
+        return candidate.identities.allSatisfy({ number, key in
+            guard let row = rows[number] else { return true }
+            return after[number] == key && row.displayID == candidate.rows[number]?.displayID &&
+                row.membership == candidate.rows[number]?.membership && row.metadata?.globalFrame == candidate.rows[number]?.metadata?.globalFrame
+        }) && candidate.newcomers.allSatisfy({ number, facts in
+            guard let row = rows[number] else { return true }
+            guard let birth = facts.birth else { return false }
+            return after[number] == NativeSpaceWindow(pid: facts.pid, birth: birth, number: number) &&
+                row.metadata?.globalFrame == facts.frame
+        })
+    }
+
+    func idleObserverReadContext(owner: StageEngineOwner, current: @escaping @MainActor () -> Bool,
+                                 sameOwner: @escaping @MainActor () -> Bool,
+                                 settled: @escaping @MainActor (StageWindowSample) -> Bool,
+                                 revoke: @escaping @MainActor () -> Bool) -> CurrentDesktopWindows.IdleObserverReadContext? {
+        guard self.owner == .spaces, owner.backend == .spaces, let sample = lastSample, let original = lastSnapshot,
+              let home, let native = sample.nativeID, home.record == String(native), home.uuid == scope.nativeSpace,
+              sample.scope == scope, sample.generation == owner.generation, sample.sequence == sequence,
+              sample.windows == lastStates, !bindings.isEmpty, Set(sample.windows.keys) == Set(bindings.keys),
+              bindings.allSatisfy({ sample.windows[$0.key]?.lifetime == $0.value.lifetime }) else { return nil }
+        let originalBindings = bindings, originalClaims = claims, originalLeases = Set(leases.keys)
+        let originalAppearances = lastAppearances
+        func sameContext() -> Bool {
+            !Task.isCancelled && self.owner == .spaces && self.home == home && self.sequence == sample.sequence &&
+                self.lastSample?.sequence == sample.sequence && self.lastSnapshot?.revision == original.revision &&
+                self.lastStates == sample.windows && self.bindings == originalBindings && self.claims == originalClaims &&
+                Set(self.leases.keys) == originalLeases && self.lastAppearances == originalAppearances &&
+                self.metadataScopes.isEmpty && self.releaseInput == nil && self.pendingDeparture == nil &&
+                current() && settled(sample) && self.permits(owner, restoring: false)
+        }
+        func candidate(_ failed: DesktopSnapshot) -> Bool {
+            sameContext() && failed.displays == original.displays && failed.scopes == original.scopes &&
+                failed.separateSpaces == original.separateSpaces &&
+                Self.idleOpeningCandidate(failed, display: self.display, scope: self.scope, session: self.session,
+                    topology: self.topology, nativeID: native, retained: Set(originalBindings.keys),
+                    authorized: Set(self.authorizedLifetimes.keys), expected: sample.windows,
+                    clock: { (.now, ProcessInfo.processInfo.systemUptime) }) != nil
+        }
+        return .init(current: sameContext, sameOwner: sameOwner, eligible: candidate, accepts: { failed, fresh in
+            candidate(failed) && Self.idleOpeningDirectoryMatches(failed, fresh, display: self.display, scope: self.scope,
+                session: self.session, topology: self.topology, nativeID: native, retained: Set(originalBindings.keys),
+                authorized: Set(self.authorizedLifetimes.keys), expected: sample.windows,
+                clock: { (.now, ProcessInfo.processInfo.systemUptime) }) && sameContext()
+        }, revoke: revoke)
+    }
+
     struct CoordinatedOpeningCandidate {
         let catalog: NativeSpaceCatalog
         let identities: [UInt32: NativeSpaceWindow]

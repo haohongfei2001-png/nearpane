@@ -31,6 +31,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Bad results replace good ones; staged failures never grant management permission.
     @ObservationIgnored private(set) var managementSnapshot: DesktopSnapshot?
     @ObservationIgnored private var managementPendingReadID: UUID?
+    @ObservationIgnored var makeIdleObserverReadContext: (@MainActor () -> IdleObserverReadContext?)?
 
     private func revokeManagementObservation() {
         managementPendingReadID = nil
@@ -628,9 +629,30 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private var epoch = UUID()
     private struct ReadOutcome: Sendable {
         let snapshot: DesktopSnapshot
+        let producerID: UUID
         /// Travels with this exact task result even after its action has ended.
         let stagedFor: UUID?
     }
+    struct IdleObserverReadContext {
+        let current: @MainActor () -> Bool
+        let sameOwner: @MainActor () -> Bool
+        let eligible: @MainActor (DesktopSnapshot) -> Bool
+        let accepts: @MainActor (DesktopSnapshot, DesktopSnapshot) -> Bool
+        /// Returns false if the original owner has already been replaced.
+        let revoke: @MainActor () -> Bool
+    }
+    @MainActor private final class IdleObserverReadAttempt {
+        let id = UUID(), observer: UUID, epoch: UUID, navigationEpoch: UUID, idleGeneration: UUID
+        let date = Date(), uptime = ProcessInfo.processInfo.systemUptime
+        let context: IdleObserverReadContext
+        var first, second: (id: UUID, revision: UInt64)?
+        var continuing = false
+        init(observer: UUID, epoch: UUID, navigationEpoch: UUID, idleGeneration: UUID, context: IdleObserverReadContext) {
+            self.observer = observer; self.epoch = epoch; self.navigationEpoch = navigationEpoch
+            self.idleGeneration = idleGeneration; self.context = context
+        }
+    }
+    private enum IdleObserverResolution { case publish(ReadOutcome?), discard }
     @MainActor final class InitialDirectoryStaging {
         fileprivate enum Purpose: Equatable { case initial, heldPreparation, coordinatedOpening }
         fileprivate let id = UUID()
@@ -816,6 +838,80 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
     }
 
+    private func idleObserverAttempt(_ observer: UUID) -> IdleObserverReadAttempt? {
+        // After observer admission, capture positive idle before the first native read await.
+        guard admittedObserver == observer, let idle = navigation.idleGeneration else { return nil }
+        let context = makeIdleObserverReadContext.map { $0() } ?? stageEngine.idleObserverReadContext(navigation: navigation)
+        guard let context, context.current(), navigation.idleGeneration == idle else { return nil }
+        return .init(observer: observer, epoch: epoch, navigationEpoch: navigation.ownershipEpoch,
+                     idleGeneration: idle, context: context)
+    }
+
+    private func idleObserverIsCurrent(_ attempt: IdleObserverReadAttempt) -> Bool {
+        !Task.isCancelled && epoch == attempt.epoch && admittedObserver == attempt.observer &&
+            events != nil && observationRequested && navigation.ownershipEpoch == attempt.navigationEpoch &&
+            navigation.idleGeneration == attempt.idleGeneration && attempt.context.current()
+    }
+
+    private func idleObserverOwnsLatest(_ attempt: IdleObserverReadAttempt, request: (id: UUID, revision: UInt64)) -> Bool {
+        // A newer producer may have already finished and removed pending. Its
+        // completed management observation must not be cleared by this old turn.
+        epoch == attempt.epoch && admittedObserver == attempt.observer && revision == request.revision &&
+            pending == nil && managementPendingReadID == nil &&
+            (attempt.first?.id == request.id || attempt.second?.id == request.id)
+    }
+
+    private func abandonIdleObserver(_ attempt: IdleObserverReadAttempt, request: (id: UUID, revision: UInt64)) {
+        if idleObserverOwnsLatest(attempt, request: request), attempt.context.revoke(),
+           idleObserverOwnsLatest(attempt, request: request) {
+            revokeManagementObservation()
+        }
+        changed()
+    }
+
+    private func resolveIdleObserver(_ outcome: ReadOutcome?, attempt: IdleObserverReadAttempt?) async -> IdleObserverResolution {
+        guard let attempt, let outcome, outcome.stagedFor == attempt.id,
+              let first = attempt.first, outcome.producerID == first.id, outcome.snapshot.revision == first.revision
+        else { return .publish(outcome) }
+        guard idleObserverOwnsLatest(attempt, request: first) else {
+            changed(); return .discard // Another producer owns its own result, even if already drained.
+        }
+        guard !attempt.continuing, idleObserverIsCurrent(attempt) else {
+            abandonIdleObserver(attempt, request: first); return .discard
+        }
+        attempt.continuing = true
+        let boundaryDate = Date(), boundaryUptime = ProcessInfo.processInfo.systemUptime
+        // Preserve the existing observer's admission across the extra read. A
+        // foreground metadata reservation may be waiting for this exact turn.
+        let next = await readOutcome(observer: attempt.observer, idleAttempt: attempt)
+        guard let second = attempt.second else {
+            abandonIdleObserver(attempt, request: first); return .discard
+        }
+        guard second.revision > first.revision,
+              idleObserverOwnsLatest(attempt, request: second), next == nil || next?.producerID == second.id else {
+            changed(); return .discard
+        }
+        // A foreground helper owns its own staging decision. Never publish or
+        // revoke that helper's failed read through the older observer context.
+        if next?.stagedFor != nil { changed(); return .discard }
+        if Task.isCancelled { abandonIdleObserver(attempt, request: second); return .discard }
+        // Normal bad/nil outcomes already replaced management evidence. Publish
+        // them through the original fail-closed environment path without retry.
+        guard let next, next.snapshot.native?.catalogComplete == true else {
+            guard attempt.context.sameOwner() else { changed(); return .discard }
+            return .publish(next)
+        }
+        guard idleObserverIsCurrent(attempt), next.snapshot.revision == second.revision,
+              next.snapshot.sampledFrom > boundaryDate,
+              next.snapshot.native.map({ $0.beganUptime > boundaryUptime }) == true,
+              attempt.context.accepts(outcome.snapshot, next.snapshot), idleObserverIsCurrent(attempt) else {
+            abandonIdleObserver(attempt, request: second); return .discard
+        }
+        IndependentStageTrace.record("idle-observer-directory-confirmed", ["firstRevision": first.revision,
+            "revision": second.revision, "observer": attempt.observer.uuidString])
+        return .publish(next)
+    }
+
     func changed() { events?.yield(()) }
 
     func cardAppeared(_ member: NativeSidebarMember) {
@@ -940,9 +1036,14 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     if admittedObserver == observer { admittedObserver = nil }
                     metadataChanged()
                 }
-                let outcome = await readOutcome(observer: observer)
+                let idleAttempt = idleObserverAttempt(observer)
+                var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt)
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
+                switch await resolveIdleObserver(outcome, attempt: idleAttempt) {
+                case .discard: continue
+                case .publish(let resolved): outcome = resolved
+                }
                 guard !Task.isCancelled, expected == epoch else { continue }
                 if let outcome, let token = outcome.stagedFor {
                     IndependentStageTrace.record("desktop-read-publication-staged", ["revision": outcome.snapshot.revision,
@@ -1125,7 +1226,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func readOutcome(staging: InitialDirectoryStaging? = nil, within metadata: StageMetadataReadScope? = nil,
-                             observer: UUID? = nil) async -> ReadOutcome? {
+                             observer: UUID? = nil, idleAttempt: IdleObserverReadAttempt? = nil) async -> ReadOutcome? {
         let readCallStarted = ProcessInfo.processInfo.systemUptime
         let enteringEpoch = epoch
         // Never put a gated request in pending: its own foreground owner must
@@ -1163,6 +1264,13 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         revision &+= 1
         let token = UUID()
+        // Only this creator branch can bind an attempt. Shared waiters cannot
+        // retroactively stage another producer or reuse its completed result.
+        if let idleAttempt, observer == admittedObserver, observer == idleAttempt.observer,
+           expected == idleAttempt.epoch {
+            if !idleAttempt.continuing, idleAttempt.first == nil { idleAttempt.first = (token, revision) }
+            else if idleAttempt.continuing, idleAttempt.second == nil { idleAttempt.second = (token, revision) }
+        }
         managementPendingReadID = token
         stageableRead = token
         // Only the action's actual fresh-read call can bind its shared request.
@@ -1283,7 +1391,19 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 completed = true
                 IndependentStageTrace.record(step, ["revision": result.revision,
                     "boundaryRevision": stage.boundaryRevision, "token": stage.token.id.uuidString])
-                return .init(snapshot: result, stagedFor: stage.token.id)
+                return .init(snapshot: result, producerID: token, stagedFor: stage.token.id)
+            }
+            if stageIsOpen, self.initialStage == nil, let idleAttempt, !idleAttempt.continuing,
+               idleAttempt.first?.id == token, idleAttempt.first?.revision == request.revision,
+               result.native?.catalogComplete == false, result.sampledFrom > idleAttempt.date,
+               result.native.map({ $0.beganUptime > idleAttempt.uptime }) == true,
+               self.idleObserverIsCurrent(idleAttempt), idleAttempt.context.eligible(result),
+               self.idleObserverIsCurrent(idleAttempt) {
+                managementStaged = true
+                step = "idle-observer-directory-staged"; completed = true
+                IndependentStageTrace.record(step, ["revision": result.revision, "producer": token.uuidString,
+                    "observer": idleAttempt.observer.uuidString])
+                return .init(snapshot: result, producerID: token, stagedFor: idleAttempt.id)
             }
             self.boundSidebarPair?.observe(result)
             audit?.snapshot(result, stage: "reader")
@@ -1296,7 +1416,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 self.lifetimes.removeAll()
                 managementResult = result
                 step = "capped-inventory"; completed = true
-                return .init(snapshot: result, stagedFor: nil)
+                return .init(snapshot: result, producerID: token, stagedFor: nil)
             }
             let ordinaryObservation = NativeSidebarNavigation.shared.canSwitch || self.readSidebarWindows != nil
             var diagnosticTargets: Set<NativeSidebarWindowLocation>?
@@ -1368,7 +1488,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             }
             managementResult = result
             step = "complete"; completed = true
-            return .init(snapshot: result, stagedFor: nil)
+            return .init(snapshot: result, producerID: token, stagedFor: nil)
         }
         pending = .init(id: token, revision: request.revision, metadata: metadata, task: task)
         IndependentStageTrace.record("desktop-read-task-created", ["readSession": request.session.uuidString,

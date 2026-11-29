@@ -1,0 +1,44 @@
+{
+  "baseHead": "69293cd39f8c6713def4cfaca04d9b12256a0d54",
+  "files": [
+    {
+      "path": "Sources/NearpaneUI/CurrentDesktopWindows.swift",
+      "bytes": 96237,
+      "sha256": "3865c6c6dcf527c98d5e02865308aa3ca79c8b80184432d3b38a98eddc5d18c3"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineHost.swift",
+      "bytes": 72742,
+      "sha256": "246bb227eb75c8f8e331eb1b6e9dc28ef61b7658b84678c4a26916b5615cd670"
+    },
+    {
+      "path": "Sources/NearpaneUI/StageWindowEngineWitness.swift",
+      "bytes": 107813,
+      "sha256": "b65699201c73acfb1ba6860c10b9a9b4c773cd1860b5cbf3bf1dcb65ad9e8a71"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostHeldOpeningReadTests.swift",
+      "bytes": 18431,
+      "sha256": "77c57b437b073a294dc649ce35bc615625041ad88a07cc50e285c0155418bd11"
+    },
+    {
+      "path": "Tests/NearpaneUITests/StageHostIdleObserverRaceTests.swift",
+      "bytes": 21874,
+      "sha256": "447c002b61254654f2a6fb6aef45b5576e0605ad78da3fbc2b694237aab1b6e3"
+    }
+  ],
+  "startedUTC": "2026-11-29T10:10:21.011979+00:00",
+  "elapsedSeconds": 64.403,
+  "exitCode": 0,
+  "filter": "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling|StageWindowEngine|StageGroupCoordinator",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageHost|StagePhysicalReadBatch|IndependentStageDockCompletion|MissionControlReaderScheduling|StageWindowEngine|StageGroupCoordinator",
+    "--xunit-output",
+    "/tmp/nearpane-pr16-idle-observer.xml"
+  ]
+}

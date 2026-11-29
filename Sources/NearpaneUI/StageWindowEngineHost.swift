@@ -119,6 +119,34 @@ import NearpaneOrdinaryWindowRuntime
         if coldReturnPending { feed.observeStageOwnership(true); reconcileColdSpacesOwner() }
     }
 
+    func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
+        guard let idle = navigation.idleGeneration, let engine, let session = engine.session,
+              let witness, let granted, session.owner.backend == .spaces else { return nil }
+        let token = revision, navigationEpoch = navigation.ownershipEpoch, owner = session.owner
+        func sameOwner() -> Bool {
+            self.revision == token && self.engine?.session === session && session.owner == owner && self.witness === witness
+        }
+        func current() -> Bool {
+            !Task.isCancelled && navigation.idleGeneration == idle && navigation.ownershipEpoch == navigationEpoch &&
+                sameOwner() && self.granted == granted &&
+                !session.isFrozen && engine.canObserve && !engine.coordinator.requiresRecovery &&
+                engine.coordinator.retainedOwner == owner && granted.scope == witness.scope && granted.evidence == owner.evidence &&
+                self.heldRefresh == nil && self.minimizeTask == nil && self.pendingMinimized.isEmpty &&
+                !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.unreadableLedger &&
+                !self.wallpaperPaused && self.releaseInput == nil && self.heldSuccessor == nil &&
+                self.coldReturnTask == nil && !self.coldReturnPending && !self.resumeEnqueued
+        }
+        // Capture alone grants nothing; the feed checks the full current closure
+        // before its first native await, without repeating these live checks here.
+        return witness.idleObserverReadContext(owner: owner, current: current, sameOwner: sameOwner, settled: { sample in
+            engine.coordinator.observesActiveGroup(sample, owner: owner, mayManage: session.mayManage)
+        }, revoke: { [weak self, weak session] in
+            guard let self, session != nil, sameOwner() else { return false }
+            self.systemTakesOver()
+            return true
+        })
+    }
+
     /// The original pipe worker has already restored its retained objects. A new
     /// Host only observes the terminal and current physical state; it never sends
     /// the old WAL to a replacement worker or restores from saved numeric hints.

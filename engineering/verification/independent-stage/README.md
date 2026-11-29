@@ -9,7 +9,69 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current repair: one complete opening read before the next coordinated write
+## Current repair: keep an idle observer's single continuation inside its admission
+
+The 67bc, cd6 and ea9319 traces repeatedly show a settled worker being released
+after an idle directory sees an unclassified surface only in its second census.
+The next real click then has to create another worker. The new path captures
+positive idle and the exact settled owner after observer admission, before the
+first native read await. It stages only a complete set of only-second additions
+whose count exactly explains the census increase, before every feed consumer.
+
+Only that observer's own producer can use the path. The same admitted observer
+then reads one strictly newer complete directory without re-entering a foreground
+metadata barrier. Fixed producer IDs, revisions and epoch distinguish its first
+and unique second read from every newer producer, including one already drained.
+The second read receives no staging privilege. Original identities, membership,
+geometry and owner/navigation context must still match; absent hidden rows never
+confirm a hidden original physically.
+
+A bad/nil second result keeps the original management failure behavior, and
+publishes only to the same original Host/session/owner/Witness. A replaced owner
+cannot be revoked by that old observation. Complete-but-invalid continuations
+revoke only their matching original owner. No role, membership, identity or new
+window-write permission is inferred, and Core, worker, confirmation and deadlines
+are unchanged.
+
+[Target component validation](idle-observer-target/README.md) retains the exact
+five file hashes and original XML: **216 functions across 29 suites passed**,
+including 13 new functions with 41 scenarios. Actual native R4 coverage for this
+patch is still required. The separate cold-preparation and unissued-AXPress
+boundaries from 69293cd below remain open.
+
+## 69293cd: cold preparation and unissued input stop before B
+
+[Exact-head evidence](cloud-69293cd-opening/README.md) retains the original three
+lanes of [run 46249142024](https://github.com/haohongfei2001-png/nearpane/actions/runs/46249142024)
+at `69293cd39f8c6713def4cfaca04d9b12256a0d54`. FULL source passes Rust 188 and
+Swift 345 functions with one skip; the complete candidate passes. All three
+independent engine controllers report `FOREIGN_ENGINE_PASS`, cleanup=true, and
+26 native request attempts each. Diagnostics has R4 `NOT_RUN`.
+
+FAST records **one actual AXPress / zero double physical confirmations**.
+The cold first directory has an unclassified one-sided window 76, producing
+`windowRosterChanged` and `windowIdentityOrBounds`. Existing-group preparation
+returns revision 4, then Host management correctly observes that incomplete
+revision and rejects before Witness or worker creation. A 66 × 20 frame does
+not classify the extra window. Neither the Witness initial-opening read nor B
+is reached.
+
+FULL records **zero actual inputs / zero confirmations**. The external driver
+finds a unique enabled press-capable control but cannot confirm the retained
+panel's canonical window identity (`-25204`); its final receipt has issued=false.
+All four main-thread sampling receipts are `NOT_RUN / diagnosticsDisabled`.
+This proves the input was not issued, without proving a pure harness defect or
+excluding Host main-thread delay.
+
+Both lanes record zero coordinated staging/retry events: this run does not
+exercise B. No Dock UNKNOWN or expiry occurs in this sample, so the split Dock
+failure reasons are also untested. Original cleanup is true in all three lanes;
+both product shutdowns include two external home/frame confirmations. The
+original FAIL/BLOCKED results are preserved. **Qualification remains false**;
+source/controller success and these early boundaries do not establish the
+requested same-worker HIDE/SHOW/focus chain or an overall speed improvement.
+
+## Prior repair: one complete opening read before the next coordinated write
 
 The ea9319 FAST second click has already sealed FOCUS and HIDE before the next
 HIDE's opening directory fails on one positively nonordinary unowned surface's
