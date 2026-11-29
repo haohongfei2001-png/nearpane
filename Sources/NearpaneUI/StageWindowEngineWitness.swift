@@ -25,7 +25,9 @@ import NearpaneOrdinaryWindowRuntime
     private let authorizedLifetimes: [NativeSpaceWindow: UUID]
     private var leases: [NativeSpaceWindow: OrdinaryFileLease]
     private var bindings = [NativeSpaceWindow:Binding](), claims = [NativeSpaceWindow:VisibilityClaim]()
-    private let session: UUID, display: String, topology: String
+    private let session: UUID, display: String
+    private var topology: String
+    private var acceptedDisplays: [DisplayObservation], acceptedSeparateSpaces: Bool
     private var releaseInput: [UInt32]?
     private var owner: StageWindowBackend?, home: OrdinaryDesktopIdentity?, sequence: UInt64 = 0
     private var enrolledTopology: [ManagedDisplayScope]?
@@ -39,6 +41,25 @@ import NearpaneOrdinaryWindowRuntime
     private var metadataScopes = [StageMetadataReadScope: StageEngineOwner]()
     private let sessionReader = StageHostSessionReader()
     private(set) var departures = [UUID:StageGroupDeparture]()
+    var minimizationContextCurrent: @MainActor (StageWindowMinimization, StageEngineOwner) -> Bool = { _, _ in false }
+    var minimizationTopology: @MainActor (StageWindowMinimization, StageEngineOwner) -> DesktopDisplayTopology? = { _, _ in nil }
+    var promoteMinimizationTopology: @MainActor (StageWindowMinimization, StageEngineOwner, DesktopDisplayTopology) -> Bool = { _, _, _ in false }
+    private final class MinimizationReadProof {
+        let intent: StageWindowMinimization, owner: StageEngineOwner, metadata: StageMetadataReadScope?
+        let topology: DesktopDisplayTopology, acceptedFingerprint: String, baselineSequence: UInt64
+        let bindings: [NativeSpaceWindow: Binding], claims: [NativeSpaceWindow: VisibilityClaim]
+        let leases: Set<NativeSpaceWindow>, home: OrdinaryDesktopIdentity?, backend: StageWindowBackend?
+        var results = [(sample: StageWindowSample, snapshot: DesktopSnapshot)]()
+        init(intent: StageWindowMinimization, owner: StageEngineOwner, metadata: StageMetadataReadScope?,
+             topology: DesktopDisplayTopology, acceptedFingerprint: String, baselineSequence: UInt64,
+             bindings: [NativeSpaceWindow: Binding], claims: [NativeSpaceWindow: VisibilityClaim],
+             leases: Set<NativeSpaceWindow>, home: OrdinaryDesktopIdentity?, backend: StageWindowBackend?) {
+            self.intent = intent; self.owner = owner; self.metadata = metadata; self.topology = topology
+            self.acceptedFingerprint = acceptedFingerprint; self.baselineSequence = baselineSequence
+            self.bindings = bindings; self.claims = claims; self.leases = leases; self.home = home; self.backend = backend
+        }
+    }
+    private var minimizationProof: MinimizationReadProof?
 
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
     func endPicturePreparation() { pendingDeparture = nil }
@@ -92,7 +113,7 @@ import NearpaneOrdinaryWindowRuntime
           available: @escaping @MainActor () -> Bool, restoreAvailable: @escaping @MainActor () -> Bool,
           availabilityRejection: @escaping @MainActor (Bool) -> [String: Any]? = { _ in nil }) {
         guard let physical = snapshot.displays.first(where: { UUID(uuidString:$0.id) == scope.display }),
-              !authorized.isEmpty, authorized.count <= 64 else { return nil }
+              let separateSpaces = snapshot.separateSpaces, !authorized.isEmpty, authorized.count <= 64 else { return nil }
         var acquired = [NativeSpaceWindow: OrdinaryFileLease]()
         do {
             for id in authorized.keys { acquired[id] = try OrdinaryFileLease.forWindow(id) }
@@ -101,6 +122,7 @@ import NearpaneOrdinaryWindowRuntime
         authorizedLifetimes = authorized
         self.feed = feed; self.scope = scope; self.session = snapshot.sessionID; display = physical.id
         topology = snapshot.topologyFingerprint
+        acceptedDisplays = snapshot.displays; acceptedSeparateSpaces = separateSpaces
         self.available = available; self.restoreAvailable = restoreAvailable
         self.initialSelectionCurrent = initialSelectionCurrent
         self.availabilityRejection = availabilityRejection
@@ -108,6 +130,51 @@ import NearpaneOrdinaryWindowRuntime
 
     func matches(_ scope: StageGroupScope) -> Bool { self.scope == scope }
     func state(of id: NativeSpaceWindow) -> StageWindowState? { lastStates[id] }
+
+    static func minimizationBaselineHasVisibleTarget(_ sample: StageWindowSample, intent: StageWindowMinimization) -> Bool {
+        guard intent.source == .axNotice, let state = sample.windows[intent.window], state.window == intent.window,
+              state.lifetime == intent.lifetime, state.visibility == .visible, state.hiddenSpaceID == nil,
+              sample.focus == intent.window, sample.foreignFocusScope == nil,
+              sample.workArea.geometry.isValid, sample.workArea.width > 0, sample.workArea.height > 0 else { return false }
+        return true
+    }
+
+    /// Capture only a previously completed whole visible sample in the same
+    /// owner. This getter performs no system read and never turns a minimized
+    /// snapshot into a visible baseline. The idle retirement must still obtain
+    /// two fresh complete physical witnesses before using its layout basis.
+    func minimizationBaseline(for intent: StageWindowMinimization, owner: StageEngineOwner) -> StageWindowSample? {
+        guard owner.backend == .spaces, owner.generation == generation, self.owner == .spaces, releaseInput == nil,
+              let sample = lastSample, sample.scope == scope, sample.generation == generation,
+              sample.sequence == sequence, sample.windows == lastStates,
+              Set(sample.windows.keys) == Set(bindings.keys), let native = sample.nativeID, native > 0,
+              home?.display == display, home?.record == String(native), home?.uuid == scope.nativeSpace,
+              let snapshot = lastSnapshot, snapshot.sessionID == session, snapshot.topologyFingerprint == topology,
+              snapshot.displays == acceptedDisplays, snapshot.separateSpaces == acceptedSeparateSpaces,
+              snapshot.scopes == enrolledTopology, snapshot.native?.catalogComplete == true,
+              snapshot.native?.stageManagerEnabled == false,
+              let physical = acceptedDisplays.first(where: { $0.id == display }), let usable = physical.usable,
+              sample.workArea == SurfaceRect(x: physical.frame.x + usable.x, y: physical.frame.y + usable.y,
+                  width: usable.width, height: usable.height),
+              Self.minimizationBaselineHasVisibleTarget(sample, intent: intent),
+              claims[intent.window] == nil, let target = sample.windows[intent.window], mayManage(target),
+              claims.keys.allSatisfy({ sample.windows[$0] != nil }),
+              bindings.allSatisfy({ key, binding in
+                  sample.windows[key]?.window == key && sample.windows[key]?.lifetime == binding.lifetime
+              }),
+              authorizedLifetimes.allSatisfy({ key, lifetime in
+                  guard let state = sample.windows[key] else { return false }
+                  return state.lifetime == lifetime && mayManage(state)
+              }),
+              sample.windows.allSatisfy({ key, state in
+                  if let claim = claims[key] {
+                      return claim.backend == .spaces && state.visibility == .stageSpace && state.frame == claim.frame &&
+                          state.hiddenSpaceID == claim.member && claim.member > 0 && claim.member != native
+                  }
+                  return state.visibility != .stageSpace && state.visibility != .parked
+              }) else { return nil }
+        return sample
+    }
     func contains(pid: pid_t) -> Bool { bindings.keys.contains(where:{ $0.pid == pid }) }
     func hasVisibilityClaim(_ window: NativeSpaceWindow) -> Bool { claims[window] != nil }
     func discard(_ departure: StageWindowDeparture) {
@@ -155,6 +222,7 @@ import NearpaneOrdinaryWindowRuntime
     func endedOwnership() {
         cancelMetadataReadScopes()
         cancelArrivals()
+        minimizationProof = nil
         leases.removeAll()
         claims.removeAll()
         returnedSample = nil
@@ -294,6 +362,39 @@ import NearpaneOrdinaryWindowRuntime
 
     func homeCatalog(_ snapshot: DesktopSnapshot?, rejected: (([String: Any]) -> Void)? = nil) -> NativeSpaceCatalog? {
         Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session, topology: topology, rejected: rejected)
+    }
+
+    /// A usable-area expansion may change ratios, but cannot move a physical
+    /// display, change scale/rotation/Space mode, or remove any previously usable
+    /// point. It is only eligible for the pending transition's full revalidation.
+    static func permitsMinimizationTopology(from previous: [DisplayObservation], separateSpaces: Bool,
+                                           to current: [DisplayObservation], currentSeparateSpaces: Bool) -> Bool {
+        func contains(_ outer: SurfaceRect, _ inner: SurfaceRect) -> Bool {
+            outer.geometry.isValid && inner.geometry.isValid && outer.width > 0 && outer.height > 0 &&
+                inner.width > 0 && inner.height > 0 && outer.x <= inner.x && outer.y <= inner.y &&
+                outer.x + outer.width >= inner.x + inner.width && outer.y + outer.height >= inner.y + inner.height
+        }
+        guard separateSpaces == currentSeparateSpaces, !previous.isEmpty, previous.count == current.count,
+              Set(previous.map(\.id)).count == previous.count, Set(current.map(\.id)).count == current.count else { return false }
+        return zip(previous, current).allSatisfy { old, new in
+            guard old.id == new.id, old.frame == new.frame, old.rotationDegrees == new.rotationDegrees,
+                  old.backingScale == new.backingScale, old.backingScale.isFinite, old.backingScale > 0,
+                  let a = old.usable, let b = new.usable else { return false }
+            let local = SurfaceRect(width: old.frame.width, height: old.frame.height)
+            return old.frame.geometry.isValid && contains(local, b) && contains(b, a)
+        }
+    }
+
+    /// Holds the existing writer while its original pending transition is being
+    /// proven. This does not grant a normal read, adopt a topology, or issue writes.
+    func holdsMinimizationEnvironment(_ snapshot: DesktopSnapshot, intent: StageWindowMinimization,
+                                      owner: StageEngineOwner) -> Bool {
+        guard let separateSpaces = snapshot.separateSpaces else { return false }
+        return minimizationContextCurrent(intent, owner) && snapshot.scopes == enrolledTopology &&
+            Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
+                to: snapshot.displays, currentSeparateSpaces: separateSpaces) &&
+            Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
+                topology: snapshot.topologyFingerprint) != nil
     }
 
     struct InitialReadState {
@@ -747,6 +848,7 @@ import NearpaneOrdinaryWindowRuntime
     private func roster(_ snapshot: DesktopSnapshot, access: StageHostAccess,
                         rejected: (([String: Any]) -> Void)? = nil,
                         metrics: (([String: Any]) -> Void)? = nil,
+                        transitionTopology: String? = nil,
                         current: @MainActor () -> Bool) async throws -> (NativeSpaceCatalog,Set<NativeSpaceWindow>) {
         var candidateCount = 0, retainedCount = 0, roleReadCount = 0, explicitNonordinaryCount = 0, candidateEnumerationCompleted = false
         var roleReadTotalMS: Double = 0, roleReadMaxMS: Double = 0
@@ -757,7 +859,8 @@ import NearpaneOrdinaryWindowRuntime
                       "roleReadTotalMS": roleReadTotalMS, "roleReadMaxMS": roleReadMaxMS,
                       "roleTimingIncludesTaskQueueAndActorResume": true, "nestedInPhaseDurations": true])
         }
-        guard let catalog = homeCatalog(snapshot, rejected: rejected) else { throw StageSwitchError.incomplete }
+        guard let catalog = Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
+            topology: transitionTopology ?? topology, rejected: rejected) else { throw StageSwitchError.incomplete }
         let originalBindings = bindings, originalClaims = claims, originalHome = home, originalOwner = owner
         let candidates = try Self.ordinaryRoster(snapshot.windows, on: display, current: catalog.current.id, rejected: rejected) { _ in true }
         candidateCount = candidates.count; candidateEnumerationCompleted = true
@@ -994,6 +1097,73 @@ import NearpaneOrdinaryWindowRuntime
         try await read(requested, owner: owner, candidate: nil, within: metadata)
     }
 
+    private func minimizationProofIsCurrent(_ proof: MinimizationReadProof) -> Bool {
+        minimizationProof === proof && !Task.isCancelled && topology == proof.acceptedFingerprint &&
+            bindings == proof.bindings && claims == proof.claims && Set(leases.keys) == proof.leases &&
+            home == proof.home && self.owner == proof.backend && releaseInput == nil &&
+            proof.metadata.map { hasMetadataReadScope($0, owner: proof.owner) } != false &&
+            minimizationContextCurrent(proof.intent, proof.owner)
+    }
+
+    func readMinimizationTransition(_ requested: StageGroupScope, owner: StageEngineOwner,
+                                    intent: StageWindowMinimization, baseline: StageWindowSample,
+                                    within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        guard requested == scope, owner.backend == .spaces, releaseInput == nil,
+              minimizationContextCurrent(intent, owner), baseline.scope == scope, baseline.generation == generation,
+              let current = minimizationTopology(intent, owner),
+              Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
+                  to: current.displays, currentSeparateSpaces: current.separateSpaces) else { throw StageSwitchError.interrupted }
+        let proof: MinimizationReadProof
+        if let existing = minimizationProof {
+            guard existing.intent == intent, existing.owner == owner, existing.metadata == metadata,
+                  existing.topology == current, existing.baselineSequence == baseline.sequence,
+                  existing.results.count == 1, minimizationProofIsCurrent(existing) else { throw StageSwitchError.interrupted }
+            proof = existing
+        } else {
+            proof = .init(intent: intent, owner: owner, metadata: metadata, topology: current,
+                acceptedFingerprint: topology, baselineSequence: baseline.sequence, bindings: bindings, claims: claims,
+                leases: Set(leases.keys), home: home, backend: self.owner)
+            minimizationProof = proof
+        }
+        do {
+            guard minimizationProofIsCurrent(proof) else { throw StageSwitchError.interrupted }
+            return try await read(requested, owner: owner, candidate: nil, within: metadata, transition: proof)
+        } catch {
+            if minimizationProof === proof { minimizationProof = nil }
+            throw error
+        }
+    }
+
+    func commitMinimizationTransition(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+                                      observed: StageWindowSample) throws {
+        guard let proof = minimizationProof, proof.intent == intent, proof.owner == owner,
+              minimizationProofIsCurrent(proof), permits(owner, restoring: false),
+              proof.results.count == 2, let first = proof.results.first, let last = proof.results.last,
+              first.sample.sequence > proof.baselineSequence, last.sample.sequence > first.sample.sequence,
+              last.sample.sequence == sequence, observed.sequence == sequence,
+              observed.scope == scope, observed.generation == generation,
+              observed.nativeID == last.sample.nativeID, observed.workArea == last.sample.workArea,
+              observed.windows == last.sample.windows, observed.focus == last.sample.focus,
+              observed.foreignFocusScope == last.sample.foreignFocusScope, observed.frontToBack == last.sample.frontToBack,
+              first.sample.windows == observed.windows, first.sample.focus == observed.focus,
+              first.sample.workArea == observed.workArea, first.sample.frontToBack == observed.frontToBack,
+              first.snapshot.revision < last.snapshot.revision,
+              first.snapshot.displays == last.snapshot.displays, first.snapshot.separateSpaces == last.snapshot.separateSpaces,
+              minimizationTopology(intent, owner) == proof.topology,
+              let feed, promoteMinimizationTopology(intent, owner, proof.topology) else { throw StageSwitchError.interrupted }
+        // Core has already saved the equivalent absolute layouts and sealed the
+        // known HIDE. This synchronous promotion has no await/OS write boundary.
+        topology = proof.topology.fingerprint
+        acceptedDisplays = proof.topology.displays; acceptedSeparateSpaces = proof.topology.separateSpaces
+        lastAppearances = feed.confirmGroupLifetimes(previous: lastSample, current: observed, inventory: last.snapshot,
+            previousAppearances: lastAppearances, enrolled: authorizedLifetimes)
+        lastSnapshot = last.snapshot; lastStates = observed.windows; lastSample = observed
+        pendingDeparture = nil; minimizationProof = nil
+        IndependentStageTrace.record("minimize-transition-topology-committed", ["event": intent.event.uuidString,
+            "source": intent.source.rawValue, "sequence": observed.sequence, "topology": topology,
+            "changed": proof.acceptedFingerprint != topology])
+    }
+
     func readPreparingHeldSelection(_ requested: StageGroupScope, owner: StageEngineOwner,
                                     current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
         try await read(requested, owner: owner, candidate: nil, heldPreparationCurrent: current)
@@ -1049,7 +1219,8 @@ import NearpaneOrdinaryWindowRuntime
                       candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)? = nil,
                       within supplied: StageMetadataReadScope? = nil,
                       heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
-                      coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
+                      coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
+                      transition: MinimizationReadProof? = nil) async throws -> StageWindowSample {
         let metadata: StageMetadataReadScope?
         if let supplied {
             guard metadataScopes[supplied] == owner, feed?.hasMetadataReadScope(supplied) == true
@@ -1060,7 +1231,7 @@ import NearpaneOrdinaryWindowRuntime
         return try await withTaskCancellationHandler {
             try await readObserved(requested, owner: owner, candidate: candidate, measured: measured,
                                    within: metadata, heldPreparationCurrent: heldPreparationCurrent,
-                                   coordinatedOpening: coordinatedOpening)
+                                   coordinatedOpening: coordinatedOpening, transition: transition)
         } onCancel: { [weak self] in
             if let metadata { Task { @MainActor in self?.endMetadataReadScope(metadata) } }
         }
@@ -1070,7 +1241,8 @@ import NearpaneOrdinaryWindowRuntime
                               candidate: (NativeSpaceWindow, Binding)?, measured: (NativeSpaceWindow, SurfaceRect)?,
                               within metadata: StageMetadataReadScope?,
                               heldPreparationCurrent: (@MainActor () -> Bool)?,
-                              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?) async throws -> StageWindowSample {
+                              coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)?,
+                              transition: MinimizationReadProof?) async throws -> StageWindowSample {
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
@@ -1134,7 +1306,8 @@ import NearpaneOrdinaryWindowRuntime
                 IndependentStageTrace.record("witness-read-rejected", facts)
             }
         }
-        guard let feed, requested == scope, permits(owner,restoring:false) || permits(owner,restoring:true)
+        guard let feed, requested == scope, transition.map(minimizationProofIsCurrent) != false,
+              permits(owner,restoring:false) || permits(owner,restoring:true)
         else { throw StageSwitchError.unavailable }
         let heldBindings = bindings, heldClaims = claims, heldLeases = Set(leases.keys)
         let heldHome = home, heldOwner = self.owner, heldSequence = sequence
@@ -1241,6 +1414,7 @@ import NearpaneOrdinaryWindowRuntime
                 return value
             }
             guard checked(!Task.isCancelled, "cancelled"), checked(metadata.map(feed.hasMetadataReadScope) != false, "metadata-scope"),
+                  checked(transition.map(minimizationProofIsCurrent) != false, "minimization-transition"),
                   checked(bindings == expectedBindings, "bindings"),
                   checked(claims == expectedClaims, "claims"), checked(Set(leases.keys) == expectedLeases, "leases"),
                   checked(home == expectedHome, "home"), checked(self.owner == expectedOwner, "owner"),
@@ -1356,7 +1530,8 @@ import NearpaneOrdinaryWindowRuntime
         step = "opening-roster"
         let (opening,keys) = try await roster(first, access: access, rejected: {
             rosterRejection = $0; rejectedRoster = first
-        }, metrics: tracing ? { openingRosterMetrics = $0 } : nil, current: unchanged)
+        }, metrics: tracing ? { openingRosterMetrics = $0 } : nil,
+           transitionTopology: transition?.topology.fingerprint, current: unchanged)
         step = "opening-scope"
         let initial = enrolledTopology ?? first.scopes
         guard unchanged(), first.scopes == initial else { throw StageSwitchError.interrupted }
@@ -1493,7 +1668,8 @@ import NearpaneOrdinaryWindowRuntime
         guard let last = await feed.readAfterAction(within: metadata), unchanged(),
               let closing = try? await roster(last, access: access, rejected: {
                   rosterRejection = $0; rejectedRoster = last
-              }, metrics: tracing ? { closingRosterMetrics = $0 } : nil, current: unchanged), unchanged(), closing.1 == keys,
+              }, metrics: tracing ? { closingRosterMetrics = $0 } : nil,
+                 transitionTopology: transition?.topology.fingerprint, current: unchanged), unchanged(), closing.1 == keys,
               first.revision < last.revision, last.displays == first.displays, closing.0.current == opening.current,
               last.topologyFingerprint == first.topologyFingerprint, Set(focuses).count == 1 else { throw StageSwitchError.interrupted }
         let focus = focuses[0]
@@ -1513,7 +1689,10 @@ import NearpaneOrdinaryWindowRuntime
         let sample = StageWindowSample(scope:scope,generation:generation,sequence:sequence,
             workArea:.init(x:opening.display.frame.x+usable.x,y:opening.display.frame.y+usable.y,width:usable.width,height:usable.height),
             windows:states,focus:focus,nativeID:native,foreignFocusScope:foreign,frontToBack:stacking)
-        if candidate == nil && measured == nil {
+        if let transition {
+            guard minimizationProofIsCurrent(transition), transition.results.count < 2 else { throw StageSwitchError.interrupted }
+            transition.results.append((sample, last))
+        } else if candidate == nil && measured == nil {
             let previousAppearances = lastAppearances
             lastAppearances = feed.confirmGroupLifetimes(previous: lastSample, current: sample, inventory: last,
                                                          previousAppearances: lastAppearances, enrolled: authorizedLifetimes)

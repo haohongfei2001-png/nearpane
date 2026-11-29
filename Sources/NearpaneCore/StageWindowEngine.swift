@@ -35,6 +35,14 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func readPreparingCoordinatedDispatch(_ scope: StageGroupScope, owner: StageEngineOwner,
                                          baseline: StageWindowSample, within metadata: StageMetadataReadScope,
                                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample
+    /// Read-only confirmation of one retained visible original becoming minimized.
+    /// Any usable-area expansion remains a candidate until the coordinator has
+    /// checked the complete transition and saved its equivalent layout basis.
+    func readMinimizationTransition(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                    intent: StageWindowMinimization, baseline: StageWindowSample,
+                                    within metadata: StageMetadataReadScope?) async throws -> StageWindowSample
+    func commitMinimizationTransition(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+                                      observed: StageWindowSample) throws
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope?
     func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool
     func endMetadataReadScope(_ scope: StageMetadataReadScope)
@@ -62,6 +70,13 @@ public extension StageEngineWindowWitness {
                                          current: @escaping @MainActor () -> Bool) async throws -> StageWindowSample {
         try await read(scope, owner: owner, within: metadata)
     }
+    func readMinimizationTransition(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                    intent: StageWindowMinimization, baseline: StageWindowSample,
+                                    within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        try await read(scope, owner: owner, within: metadata)
+    }
+    func commitMinimizationTransition(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+                                      observed: StageWindowSample) throws {}
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? { nil }
     func hasMetadataReadScope(_ scope: StageMetadataReadScope, owner: StageEngineOwner) -> Bool { false }
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {}
@@ -81,12 +96,24 @@ public struct StageWindowReturn: Equatable, Sendable {
     }
 }
 
-/// A live original-object AX miniaturization notice. This identity only permits
-/// fresh reads; the coordinator must prove the complete external change twice.
+/// A live original-object AX notice or an explicitly observed state transition.
+/// Neither source proves a human click or authorizes a write. The coordinator
+/// must prove the complete external change twice before retiring the original.
 public struct StageWindowMinimization: Equatable, Sendable {
+    public enum Source: String, Sendable { case axNotice, physicalTransition }
     public let event: UUID, window: NativeSpaceWindow, lifetime: UUID
-    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID) {
-        self.event = event; self.window = window; self.lifetime = lifetime
+    public let source: Source
+    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID, source: Source = .axNotice) {
+        self.event = event; self.window = window; self.lifetime = lifetime; self.source = source
+    }
+}
+
+/// The Host captures this complete visible sample on the original AX-notice
+/// turn. It permits only fresh read-only revalidation before idle retirement.
+public struct StageMinimizationRevalidation: Sendable {
+    public let intent: StageWindowMinimization, baseline: StageWindowSample
+    public init(intent: StageWindowMinimization, baseline: StageWindowSample) {
+        self.intent = intent; self.baseline = baseline
     }
 }
 
@@ -205,6 +232,9 @@ struct PreparedSpacesDispatch {
     public var minimizationPending: @MainActor () -> Bool = { false }
     public var confirmedMinimization: @MainActor () async -> StageWindowMinimization? = { nil }
     public var minimizationIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
+    public var observeMinimizationTransition: @MainActor (StageWindowState) async -> StageWindowMinimization? = { _ in nil }
+    public var minimizationCandidateIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
+    public var confirmMinimizationTransition: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?
     private let dispatchSession = UUID()
     private var preparedDispatch: UUID?
@@ -270,6 +300,39 @@ struct PreparedSpacesDispatch {
     /// owning feed can already have withdrawn its exact reservation.
     func hasMetadataReadScope(_ metadata: StageMetadataReadScope) -> Bool {
         !closed && !frozen && witness.hasMetadataReadScope(metadata, owner: owner)
+    }
+
+    func minimizationObservationIsCurrent(_ intent: StageWindowMinimization) -> Bool {
+        !closed && !frozen && !recovering && !Task.isCancelled &&
+            (minimizationIsCurrent(intent) || minimizationCandidateIsCurrent(intent))
+    }
+
+    func readMinimizationTransition(_ scope: StageGroupScope, intent: StageWindowMinimization,
+                                    baseline: StageWindowSample, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        guard owner.backend == .spaces, minimizationObservationIsCurrent(intent),
+              metadata.map(hasMetadataReadScope) != false else { throw StageSwitchError.interrupted }
+        let sample = try await witness.readMinimizationTransition(scope, owner: owner, intent: intent,
+            baseline: baseline, within: metadata)
+        guard minimizationObservationIsCurrent(intent), metadata.map(hasMetadataReadScope) != false,
+              sample.generation == owner.generation, sample.scope == scope,
+              sample.nativeID == baseline.nativeID, sample.sequence > baseline.sequence,
+              sample.windows.keys == baseline.windows.keys,
+              sample.windows.allSatisfy({ id, state in
+                  id == state.window && state.lifetime == baseline.windows[id]?.lifetime &&
+                      state.frame.width > 0 && state.frame.height > 0 &&
+                      [state.frame.x, state.frame.y, state.frame.width, state.frame.height].allSatisfy(\.isFinite)
+              }) else { throw StageSwitchError.interrupted }
+        return sample
+    }
+
+    /// Called only after both complete observations, health, and the equivalent
+    /// durable layout update. It performs no native window operation.
+    func commitMinimizationTransition(_ intent: StageWindowMinimization, observed: StageWindowSample) throws {
+        guard minimizationObservationIsCurrent(intent) else { throw StageSwitchError.interrupted }
+        try witness.commitMinimizationTransition(intent, owner: owner, observed: observed)
+        guard minimizationObservationIsCurrent(intent),
+              minimizationIsCurrent(intent) || confirmMinimizationTransition(intent),
+              minimizationIsCurrent(intent) else { throw StageSwitchError.interrupted }
     }
 
     /// Used for one primitive only. The current witness's own reads explicitly
@@ -450,6 +513,8 @@ struct PreparedSpacesDispatch {
         func eligible(settling: Bool = false) -> Bool {
             let ownsIntent = intentIsCurrent() || (settling && newerSelectionWaiting())
             return !closed && mayManage(c.before) &&
+            (settling || c.restoring || !minimizationPending() ||
+                (c.action == .hide && c.before.visibility == .minimized)) &&
             (c.restoring ? c.action == .show && (recovering || (!frozen && ownsIntent)) : !frozen && ownsIntent) && witness.permits(owner,restoring:c.restoring)
         }
         // Only use this check before entering a writer or asking a Guardian to prepare.
@@ -494,7 +559,7 @@ struct PreparedSpacesDispatch {
         case .place, .focus:
             try await witness.ordinary(c,valid:{ [weak self] in
                 guard let self else { return false }
-                return !self.frozen && !self.closed && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
+                return !self.frozen && !self.closed && !self.minimizationPending() && self.mayManage(c.before) && self.intentIsCurrent() && self.witness.permits(self.owner,restoring:false)
             })
         case .hide, .show:
             let hiding = c.action == .hide
@@ -830,12 +895,14 @@ struct PreparedSpacesDispatch {
     }
 
     public func retireMinimized(_ window: NativeSpaceWindow, in scope: StageGroupScope,
+                                revalidation: StageMinimizationRevalidation? = nil,
                                 current: @escaping @MainActor () -> Bool) async throws {
         guard !busy, !releaseRequested, let session, session.owner.backend == .spaces,
               session.qualifiedHiddenState == .stageSpace, current() else { throw StageSwitchError.unavailable }
         busy = true; session.intentIsCurrent = current
         defer { busy = false; session.intentIsCurrent = { false } }
-        try await coordinator.retireMinimized(window, in: scope, session: session, current: current)
+        try await coordinator.retireMinimized(window, in: scope, session: session,
+            revalidation: revalidation, current: current)
     }
 
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope, consent: Bool,

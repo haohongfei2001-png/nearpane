@@ -9,6 +9,17 @@ import Testing
     let current: @MainActor () -> Bool
 }
 
+@MainActor private final class InterruptedMinimizeProbe {
+    let intent: StageWindowMinimization
+    var candidate = false, confirmed = false, current = true, allowCandidate = true
+    var triggered = false, postReads = 0, probes = 0, baselineSequence: UInt64 = 0
+    var scope: StageMetadataReadScope?
+    var onProbe: (() -> Void)?
+    init(_ state: StageWindowState) {
+        intent = .init(event: UUID(), window: state.window, lifetime: state.lifetime, source: .physicalTransition)
+    }
+}
+
 @MainActor private final class EngineFixture: StageEngineWindowWitness, StageEngineTransport {
     func checkRetirementSurface(_ scope: StageGroupScope, nativeID: UInt64, bottomOnly: Bool, owner: StageEngineOwner) throws {
         guard scope == self.scope && nativeID == 22 else { throw StageSwitchError.unavailable }
@@ -16,7 +27,7 @@ import Testing
     var canManage = true
     func mayManage(_ state: StageWindowState) -> Bool { canManage }
     let scope = StageGroupScope(display:UUID(),nativeSpace:UUID()), epoch = UUID()
-    let displayArea = SurfaceRect(width:1200,height:950)
+    var displayArea = SurfaceRect(width:1200,height:950)
     var sequence: UInt64 = 0, windows = [NativeSpaceWindow:StageWindowState](), focus: NativeSpaceWindow?
     var stacking = [NativeSpaceWindow](), reorderOnShow = false
     var visible = [NativeSpaceWindow:StageWindowState](), writeIntents = Set<UUID>()
@@ -56,6 +67,11 @@ import Testing
     var afterMetadataBegin: (() -> Void)?, beforeMetadataEnd: ((StageMetadataReadScope) -> Void)?
     var coordinatedOpenings = 0
     var onCoordinatedOpening: (@MainActor (CoordinatedOpeningProbe) async throws -> Void)?
+    var minimizationArea: SurfaceRect?
+    var minimizationReads = [StageWindowSample]()
+    var minimizationCommits = 0
+    var beforeMinimizationRead: (() throws -> Void)?
+    var beforeMinimizationCommit: (() throws -> Void)?
     func beginMetadataReadScope(owner: StageEngineOwner, purpose: StageMetadataReadScope.Purpose) async throws -> StageMetadataReadScope? {
         guard metadataEnabled else { return nil }
         let scope = StageMetadataReadScope(purpose: purpose)
@@ -86,6 +102,23 @@ import Testing
         try await onCoordinatedOpening?(probe)
         guard current() else { throw StageSwitchError.interrupted }
         return try await read(scope, owner: owner, within: metadata)
+    }
+    func readMinimizationTransition(_ scope: StageGroupScope, owner: StageEngineOwner,
+                                    intent: StageWindowMinimization, baseline: StageWindowSample,
+                                    within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        try beforeMinimizationRead?()
+        let read = try await read(scope, owner: owner, within: metadata)
+        let sample = StageWindowSample(scope: read.scope, generation: read.generation, sequence: read.sequence,
+            workArea: minimizationArea ?? read.workArea, windows: read.windows, focus: read.focus,
+            nativeID: read.nativeID, foreignFocusScope: read.foreignFocusScope, frontToBack: read.frontToBack)
+        minimizationReads.append(sample)
+        return sample
+    }
+    func commitMinimizationTransition(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+                                      observed: StageWindowSample) throws {
+        try beforeMinimizationCommit?()
+        minimizationCommits += 1
+        displayArea = observed.workArea
     }
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool { restoring ? recovery : health }
     func read(_ scope: StageGroupScope, owner: StageEngineOwner) async throws -> StageWindowSample {
@@ -305,6 +338,75 @@ import Testing
     }
     private func activate(_ group: StageGroupDirectory.Group, _ engine: StageWindowEngineController, _ f: EngineFixture) async throws {
         try await engine.activate(group.id,member:group.members[0].id,in:f.scope,consent:true,current:{true})
+    }
+
+    /// Reproduce the observed native order: HIDE/READBACK succeeds, its first
+    /// whole witness succeeds, and the next read either fails during minimization
+    /// or returns the changed physical state before any AXMini callback arrives.
+    /// This never supplies a fake AX event.
+    private func interruptSecondHidePost(_ target: NativeSpaceWindow, profile: URL,
+                                        fixture: EngineFixture, session: StageEngineSession,
+                                        transitionReadFails: Bool = true, afterSealing: Bool = false) throws -> InterruptedMinimizeProbe {
+        let before = try #require(fixture.windows[target])
+        let probe = InterruptedMinimizeProbe(before)
+        session.minimizationPending = { probe.candidate }
+        session.confirmedMinimization = { probe.confirmed ? probe.intent : nil }
+        session.minimizationIsCurrent = { probe.confirmed && probe.current && $0 == probe.intent }
+        session.minimizationCandidateIsCurrent = { probe.candidate && probe.current && $0 == probe.intent }
+        session.observeMinimizationTransition = { state in
+            probe.probes += 1
+            #expect(probe.triggered && state.window == target && state.lifetime == before.lifetime)
+            #expect(state.visibility == .visible && state.hiddenSpaceID == nil)
+            #expect(fixture.sequence == probe.baselineSequence + (transitionReadFails ? 0 : 1))
+            #expect(fixture.metadataActive.count == 1)
+            let sealedBeforeProbe = (try? readJournal(profile).pending?.entries.last?.after) != nil
+            #expect(sealedBeforeProbe == afterSealing)
+            probe.scope = fixture.metadataActive.first
+            guard probe.allowCandidate else { return nil }
+            probe.candidate = true; probe.onProbe?()
+            return probe.intent
+        }
+        session.confirmMinimizationTransition = { intent in
+            guard probe.current, probe.candidate, intent == probe.intent else { return false }
+            #expect(fixture.minimizationReads.count == 2)
+            let sealed = try? readJournal(profile).pending?.entries.allSatisfy { $0.after != nil }
+            #expect(sealed == true)
+            probe.confirmed = true
+            return true
+        }
+        fixture.beforeRead = { [unowned fixture] in
+            guard !probe.triggered, let pending = try? readJournal(profile).pending,
+                  pending.preferred == target, let entry = pending.entries.last, entry.action == .hide,
+                  entry.before.window != target, let intent = entry.intent,
+                  fixture.writeIntents.contains(intent), fixture.windows[entry.before.window]?.visibility == .stageSpace else { return }
+            probe.postReads += 1
+            guard probe.postReads == (afterSealing ? 3 : 2), (entry.after != nil) == afterSealing else { return }
+            probe.triggered = true; probe.baselineSequence = fixture.sequence
+            fixture.windows[target]?.visibility = .minimized; fixture.focus = nil
+            fixture.nextReadFails = transitionReadFails
+        }
+        return probe
+    }
+
+    private func idleMinimizationRevalidation(_ group: StageGroupDirectory.Group, store: StageGroupStore,
+        fixture: EngineFixture, session: StageEngineSession) async throws -> StageMinimizationRevalidation {
+        var layouts = [UUID: SurfaceRect]()
+        for member in store.groups(in: fixture.scope).flatMap(\.members) {
+            let state = try #require(fixture.windows[member.windowHint])
+            layouts[member.id] = try #require(StageGroupWindow.relativeFrame(state.frame, in: fixture.displayArea))
+        }
+        let member = try #require(group.members.first)
+        try store.saveObservedActivity((group.id, member.id), in: fixture.scope,
+            expected: store.directory, verifiedLayouts: layouts)
+        let baseline = try await session.read(fixture.scope)
+        let state = try #require(baseline.windows[member.windowHint])
+        #expect(state.visibility == .visible && baseline.focus == state.window)
+        let intent = StageWindowMinimization(event: UUID(), window: state.window, lifetime: state.lifetime)
+        session.minimizationPending = { true }
+        session.minimizationIsCurrent = { $0 == intent }
+        session.confirmedMinimization = { intent }
+        fixture.windows[state.window]?.visibility = .minimized; fixture.focus = nil
+        return .init(intent: intent, baseline: baseline)
     }
 
     private func focusPreflight() async throws -> (StageEngineSession, EngineFixture, StageWindowSample, StageWindowCommand) {
@@ -1720,6 +1822,240 @@ import Testing
         #expect(try readJournal(profile).lastInterruptedRelease == nil)
         #expect(fixture.closes == 0 && controller.holdsWindowDispatch && store.activeGroup(in: fixture.scope) == nil)
         #expect(fixture.effects.map(\.0) == (boundary == "unknown-hide" ? [3] : [3, 5]))
+    }
+
+    @Test(arguments: [false, true])
+    func anIdleOriginalNoticeRevalidatesItsSavedVisibleStateBeforeRetirement(_ expandsUsableArea: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        let originals = fixture.windows, oldArea = fixture.displayArea
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let revalidation = try await idleMinimizationRevalidation(groups[0], store: store, fixture: fixture, session: session)
+        #expect(try readJournal(profile).pending == nil)
+        if expandsUsableArea { fixture.minimizationArea = .init(width: oldArea.width, height: oldArea.height + 1) }
+        fixture.beforeMinimizationRead = {
+            #expect(fixture.metadataActive.count == 1 && fixture.metadataActive.first?.purpose == .witness)
+            #expect(fixture.effects.map(\.0) == [3])
+        }
+        fixture.beforeMinimizationCommit = {
+            let pending = try #require(readJournal(profile).pending), entry = try #require(pending.entries.first)
+            let intent = try #require(entry.intent)
+            #expect(pending.entries.count == 1 && entry.action == .hide && entry.before.visibility == .minimized)
+            #expect(entry.after == nil && !fixture.writeIntents.contains(intent))
+            #expect(fixture.minimizationReads.count == 2 && fixture.effects.map(\.0) == [3])
+        }
+        try await controller.retireMinimized(revalidation.intent.window, in: fixture.scope,
+            revalidation: revalidation, current: { true })
+        #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+        let firstProof = try #require(fixture.minimizationReads.first), secondProof = try #require(fixture.minimizationReads.last)
+        #expect(firstProof.sequence > revalidation.baseline.sequence && secondProof.sequence > firstProof.sequence)
+        #expect(fixture.effects.map(\.0) == [3, 3] && fixture.metadataActive.isEmpty)
+        let journal = try readJournal(profile)
+        #expect(journal.pending == nil && journal.owned.count == 2)
+        #expect(journal.owned.allSatisfy { originals[$0.original.window] == $0.original })
+        for member in store.groups(in: fixture.scope).flatMap(\.members) {
+            let relative = try #require(member.layout), original = try #require(originals[member.windowHint])
+            let frame = SurfaceRect(x: fixture.displayArea.x + relative.x * fixture.displayArea.width,
+                y: fixture.displayArea.y + relative.y * fixture.displayArea.height,
+                width: relative.width * fixture.displayArea.width, height: relative.height * fixture.displayArea.height)
+            #expect(abs(frame.x - original.frame.x) < 1e-10 && abs(frame.y - original.frame.y) < 1e-10)
+            #expect(abs(frame.width - original.frame.width) < 1e-10 && abs(frame.height - original.frame.height) < 1e-10)
+        }
+        fixture.beforeMinimizationRead = nil; fixture.beforeMinimizationCommit = nil
+        session.minimizationPending = { false }; session.minimizationIsCurrent = { _ in false }
+        try await activate(groups[0], controller, fixture)
+        #expect(fixture.windows[revalidation.intent.window] == originals[revalidation.intent.window])
+        #expect(fixture.focus == revalidation.intent.window)
+        try await controller.release()
+        #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["cancel", "scope", "bystander", "before-promotion", "after-promotion"])
+    func idleMinimizationCannotWriteAcrossAnInterruptedProofOrPreparedJournal(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let revalidation = try await idleMinimizationRevalidation(groups[0], store: store, fixture: fixture, session: session)
+        let oldJournal = try readJournal(profile), bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        let expectedMinimized = try #require(fixture.windows[revalidation.intent.window])
+        fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height + 1)
+        var current = true
+        fixture.beforeMinimizationRead = {
+            if boundary == "cancel" { withUnsafeCurrentTask { $0?.cancel() } }
+            if boundary == "scope", fixture.minimizationReads.count == 1 { fixture.cancelMetadataReadScopes() }
+            if boundary == "bystander", fixture.minimizationReads.count == 1 { fixture.windows[bystander]?.frame.x += 1 }
+        }
+        if boundary == "before-promotion" {
+            fixture.beforeMinimizationCommit = { throw StageSwitchError.interrupted }
+        }
+        if boundary == "after-promotion" {
+            fixture.beforeMetadataEnd = { if $0.purpose == .witness && fixture.minimizationCommits == 1 { current = false } }
+        }
+        let action = Task {
+            try await controller.retireMinimized(revalidation.intent.window, in: fixture.scope,
+                revalidation: revalidation, current: { current })
+        }
+        do { try await action.value; Issue.record("An interrupted idle revalidation cannot issue a HIDE") }
+        catch { }
+        let journal = try readJournal(profile)
+        #expect(fixture.effects.map(\.0) == [3] && fixture.metadataActive.isEmpty)
+        #expect(journal.owned == oldJournal.owned && fixture.windows[revalidation.intent.window] == expectedMinimized)
+        let durable = boundary == "before-promotion" || boundary == "after-promotion"
+        if durable {
+            let pending = try #require(journal.pending), entry = try #require(pending.entries.first)
+            let intent = try #require(entry.intent)
+            #expect(entry.before == expectedMinimized && entry.after == nil && !fixture.writeIntents.contains(intent))
+            #expect(controller.coordinator.requiresRecovery && !pending.verifiedDirectoryCommit)
+            let reopenedStore = StageGroupStore(profile: profile)
+            let reopened = try StageGroupCoordinator(store: reopenedStore, profile: profile)
+            let requirements = try reopened.systemReturnRequirements(for: session.owner)
+            #expect(requirements.count == 2)
+            #expect(requirements.contains { $0.original == expectedMinimized })
+            #expect(oldJournal.owned.allSatisfy { old in requirements.contains { $0.original == old.original } })
+            fixture.beforeMinimizationRead = nil; fixture.beforeMinimizationCommit = nil; fixture.beforeMetadataEnd = nil
+            fixture.systemClose = true
+            try await controller.handoffToSystem()
+            let returned = try readJournal(profile)
+            #expect(returned.pending == nil && returned.owned.isEmpty && !controller.holdsWindowDispatch)
+            // The unissued retirement leaves the genuine user-minimized state.
+            // It is never reported as the old visible original or a hidden write.
+            #expect(fixture.windows[revalidation.intent.window] == expectedMinimized)
+        } else {
+            #expect(journal.pending == nil && !controller.coordinator.requiresRecovery && fixture.minimizationCommits == 0)
+        }
+    }
+
+    @Test(arguments: ["read-failure", "expanded", "complete-minimized", "final-read-failure", "final-complete-minimized"])
+    func originalPhysicalMinimizeTransitionSealsOnlyTheConfirmedHideThenRetires(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        let originals = fixture.windows, oldArea = fixture.displayArea
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[1].members[0].windowHint
+        let afterSealing = boundary.hasPrefix("final-")
+        let probe = try interruptSecondHidePost(target, profile: profile, fixture: fixture, session: session,
+            transitionReadFails: !boundary.hasSuffix("complete-minimized"), afterSealing: afterSealing)
+        if boundary != "read-failure" { fixture.minimizationArea = .init(width: oldArea.width, height: oldArea.height + 1) }
+        fixture.beforeMinimizationRead = {
+            #expect(fixture.metadataActive.count == 1 && fixture.metadataActive.first == probe.scope)
+            #expect(fixture.effects.map(\.0) == [3, 4, 3])
+        }
+        do {
+            try await activate(groups[1], controller, fixture)
+            Issue.record("An unnotified physical minimize must not commit the old selection")
+        } catch let yielded as StageSelectionYieldedToMinimization {
+            #expect(yielded.intent == probe.intent && yielded.intent.source == .physicalTransition)
+        }
+        #expect(probe.triggered && probe.postReads == (afterSealing ? 3 : 2) && probe.probes == 1 && probe.confirmed)
+        #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+        let proofSequences = fixture.minimizationReads.map(\.sequence)
+        #expect(proofSequences.allSatisfy { $0 > probe.baselineSequence })
+        #expect(proofSequences == proofSequences.sorted() && Set(proofSequences).count == 2)
+        let journal = try readJournal(profile)
+        #expect(journal.pending == nil && journal.owned.count == 1 && !controller.coordinator.requiresRecovery)
+        #expect(store.activeGroup(in: fixture.scope) == nil && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.map(\.0) == [3, 4, 3])
+        for member in store.groups(in: fixture.scope).flatMap(\.members) {
+            let relative = try #require(member.layout), original = try #require(originals[member.windowHint])
+            let global = SurfaceRect(x: fixture.displayArea.x + relative.x * fixture.displayArea.width,
+                y: fixture.displayArea.y + relative.y * fixture.displayArea.height,
+                width: relative.width * fixture.displayArea.width, height: relative.height * fixture.displayArea.height)
+            #expect(abs(global.x - original.frame.x) < 1e-10 && abs(global.y - original.frame.y) < 1e-10)
+            #expect(abs(global.width - original.frame.width) < 1e-10 && abs(global.height - original.frame.height) < 1e-10)
+        }
+        fixture.beforeRead = nil; fixture.beforeMinimizationRead = nil
+        let bystanders = fixture.windows.filter { $0.key != target }
+        try await controller.retireMinimized(target, in: fixture.scope, current: { probe.confirmed })
+        #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.windows.filter { $0.key != target } == bystanders)
+        probe.candidate = false; probe.confirmed = false
+        try await activate(groups[1], controller, fixture)
+        #expect(fixture.windows[target] == originals[target] && fixture.focus == target)
+        try await controller.release()
+        #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["candidate", "scope", "bystander", "lifetime", "health", "shrink", "area-flap"])
+    func interruptedHideRequiresTheOriginalTransitionAndTwoUnchangedWholeProofs(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[1].members[0].windowHint
+        let probe = try interruptSecondHidePost(target, profile: profile, fixture: fixture, session: session)
+        if change == "candidate" { probe.allowCandidate = false }
+        if change == "scope" { probe.onProbe = { fixture.cancelMetadataReadScopes() } }
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        fixture.beforeMinimizationRead = {
+            let ordinal = fixture.minimizationReads.count + 1
+            if change == "bystander", ordinal == 2 { fixture.windows[bystander]?.frame.x += 10 }
+            if change == "lifetime", ordinal == 2, let state = fixture.windows[target] {
+                fixture.windows[target] = .init(window: state.window, lifetime: UUID(), frame: state.frame, visibility: .minimized)
+            }
+            if change == "shrink" { fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height - 1) }
+            if change == "area-flap" { fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height + Double(ordinal)) }
+        }
+        fixture.beforeHealth = { if probe.candidate && change == "health" { fixture.workerHealthy = false } }
+        do {
+            try await activate(groups[1], controller, fixture)
+            Issue.record("An incomplete transition must leave the issued HIDE in the journal")
+        } catch { #expect(!(error is StageSelectionYieldedToMinimization)) }
+        let pending = try #require(readJournal(profile).pending)
+        #expect(probe.triggered && probe.probes == 1 && !probe.confirmed)
+        #expect(pending.entries.last?.action == .hide && pending.entries.last?.after == nil)
+        #expect(!pending.verifiedDirectoryCommit && controller.coordinator.requiresRecovery && fixture.minimizationCommits == 0)
+        #expect(fixture.effects.map(\.0) == [3, 4, 3] && store.activeGroup(in: fixture.scope) != groups[1].id)
+        #expect(fixture.metadataActive.isEmpty)
+    }
+
+    @Test func interruptedLayoutSaveKeepsEveryOriginalUntilStrictSystemReturnCompletes() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        let originals = fixture.windows
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[1].members[0].windowHint
+        let probe = try interruptSecondHidePost(target, profile: profile, fixture: fixture, session: session)
+        fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height + 1)
+        fixture.beforeMinimizationCommit = { throw StageSwitchError.interrupted }
+        do { try await activate(groups[1], controller, fixture); Issue.record("The interrupted durable boundary cannot yield") }
+        catch { #expect(!(error is StageSelectionYieldedToMinimization)) }
+        let saved = try readJournal(profile), pending = try #require(saved.pending)
+        #expect(probe.triggered && !probe.confirmed && pending.entries.allSatisfy { $0.after != nil })
+        #expect(saved.owned.count == 1 && !pending.verifiedDirectoryCommit)
+        // Both durable files reopen after interruption; the old absolute return
+        // frames remain in the WAL even though the equivalent ratios were saved.
+        let reopenedStore = StageGroupStore(profile: profile)
+        let reopened = try StageGroupCoordinator(store: reopenedStore, profile: profile)
+        let requirements = try reopened.systemReturnRequirements(for: session.owner)
+        #expect(requirements.count == 2 && requirements.allSatisfy { originals[$0.original.window] == $0.original })
+        fixture.beforeRead = nil; fixture.beforeMinimizationCommit = nil; fixture.systemClose = true
+        do { try await controller.handoffToSystem(); Issue.record("A still-minimized original is not a visible return") }
+        catch { #expect((error as? StageSwitchError) == .recoveryRequired) }
+        #expect(try readJournal(profile).pending != nil && controller.holdsWindowDispatch)
+        let returned = requirements.filter { $0.original.window != target }
+        #expect(returned.allSatisfy { fixture.windows[$0.original.window] == $0.original })
+        // Model the original receiver becoming independently visible again. The
+        // second handoff must perform its original dual proof before clearing WAL.
+        fixture.windows[target] = originals[target]
+        try await controller.handoffToSystem()
+        #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+        let finalJournal = try readJournal(profile)
+        #expect(finalJournal.pending == nil && finalJournal.owned.isEmpty)
     }
 
     @Test(arguments: [false, true])

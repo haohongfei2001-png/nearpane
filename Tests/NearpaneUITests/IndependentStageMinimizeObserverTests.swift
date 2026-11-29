@@ -60,4 +60,21 @@ struct IndependentStageMinimizeObserverTests {
         let replaced = order.observe(replacement, event: .miniaturized, minimized: true, onscreen: false)
         #expect(!removed && !previous && !replaced)
     }
+
+    @Test func onlyConfirmedWholeStateTransitionConsumesTheOriginalVisibleArm() {
+        var order = IndependentStageMinimizeOrder()
+        _ = order.observe(window, event: .snapshot, minimized: false, onscreen: true)
+        _ = order.observe(window, event: .snapshot, minimized: true, onscreen: false)
+        #expect(order.hasVisibleOriginal(window))
+        #expect(!order.hasVisibleOriginal(sibling))
+        order.confirmPhysicalTransition(window)
+        #expect(!order.hasVisibleOriginal(window))
+        let repeatedNotice = order.observe(window, event: .miniaturized, minimized: true, onscreen: false)
+        #expect(!repeatedNotice)
+        // SHOW must be physically witnessed again before another transition.
+        _ = order.observe(window, event: .deminiaturized, minimized: false, onscreen: false)
+        #expect(!order.hasVisibleOriginal(window))
+        _ = order.observe(window, event: .snapshot, minimized: false, onscreen: true)
+        #expect(order.hasVisibleOriginal(window))
+    }
 }

@@ -11,6 +11,17 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+The original-window minimize transition now covers the last-HIDE second and
+third reads and the idle original AX-notice boundary. Two fresh whole-state
+proofs, original receiver/owner/WAL continuity and healthy leases remain
+mandatory. The usable-area expansion retains actual absolute geometry through
+durable equivalent layout before promotion; ordinary writes and final return
+retain their strict contracts. [Exact Mac source receipts](minimization-transition-target/README.md):
+**132 targeted passes;465 related cases,464 pass and one skip**,35 unchanged
+source pins. A full-suite regression was fixed in production without weakening
+its old test. New real yellow-button and return acceptance remains pending;
+formal R4 qualification is still FAIL.
+
 The next independent increment moves only foreground presentation to the original
 read creator's return, retaining management publication and invalid-state revocation
 at the original producer boundary. It also retries an explicit native HEALTH only

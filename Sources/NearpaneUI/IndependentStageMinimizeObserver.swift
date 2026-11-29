@@ -4,8 +4,8 @@ import CReadOnlySpaces
 import NearpaneCore
 
 /// A miniaturized window present before observation is not an instruction to Nearpane.
-/// Only a previously witnessed visible window followed by its actual AX notification
-/// can enter the independent engine's minimize transaction.
+/// A snapshot never creates a minimize instruction. A real AX notice and a
+/// separately proven whole-state transition retain distinct sources.
 struct IndependentStageMinimizeOrder {
     enum Event: Equatable, Sendable { case snapshot, miniaturized, deminiaturized }
     private var armed = Set<DesktopWindowKey>()
@@ -31,6 +31,11 @@ struct IndependentStageMinimizeOrder {
 
     mutating func remove(_ key: DesktopWindowKey) { armed.remove(key) }
     mutating func retain(_ keys: Set<DesktopWindowKey>) { armed.formIntersection(keys) }
+    func hasVisibleOriginal(_ key: DesktopWindowKey) -> Bool { armed.contains(key) }
+
+    /// Consumed only after the coordinator's two complete physical witnesses.
+    /// This is not an AX notification and does not make a snapshot authoritative.
+    mutating func confirmPhysicalTransition(_ key: DesktopWindowKey) { armed.remove(key) }
 }
 
 /// Uses ordinary per-window Accessibility notifications even when Apple Stage Manager
@@ -62,11 +67,11 @@ struct IndependentStageMinimizeOrder {
         IndependentStageTrace.record(phase, fields())
     }
 
-    private struct Reading: Sendable { let minimized, onscreen: Bool }
+    fileprivate struct Reading: Sendable { let minimized, onscreen: Bool }
     // This observer's source is installed only on the main run loop. Retain the
     // immutable callback references as one notice before entering MainActor.
     private struct Notice: @unchecked Sendable { let observer: AXObserver, element: AXUIElement, name: String }
-    private final class Registration: @unchecked Sendable {
+    fileprivate final class Registration: @unchecked Sendable {
         let observer: AXObserver
         let keys: Set<DesktopWindowKey>
         let elements: [DesktopWindowKey: AXUIElement]
@@ -75,6 +80,12 @@ struct IndependentStageMinimizeOrder {
              initial: [DesktopWindowKey: Reading]) {
             self.observer = observer; self.keys = keys; self.elements = elements; self.initial = initial
         }
+    }
+    /// Retains the exact registered receiver; a recycled window number or a new
+    /// registration cannot satisfy a read that began with this token.
+    struct Original: @unchecked Sendable {
+        let key: DesktopWindowKey
+        fileprivate let registration: Registration, element: AXUIElement
     }
     private final class Destination { weak var value: IndependentStageMinimizeObserver? }
     private static var destinations = [ObjectIdentifier: Destination]()
@@ -127,9 +138,60 @@ struct IndependentStageMinimizeOrder {
 
     func observes(_ key: DesktopWindowKey) -> Bool { registrations[key.pid]?.elements[key] != nil }
 
+    func original(_ key: DesktopWindowKey) -> Original? {
+        guard let registration = registrations[key.pid], let element = registration.elements[key],
+              desired[key.pid]?.contains(key) == true else { return nil }
+        return .init(key: key, registration: registration, element: element)
+    }
+
+    func retains(_ original: Original) -> Bool {
+        registrations[original.key.pid] === original.registration &&
+            desired[original.key.pid]?.contains(original.key) == true &&
+            original.registration.elements[original.key].map { CFEqual($0, original.element) } == true
+    }
+
+    /// A cue for read-only full-state revalidation, never a write permit. The
+    /// caller captured its owner/navigation/input context before this await.
+    func probeMinimized(_ original: Original, current: @escaping @MainActor () -> Bool) async -> Bool {
+        guard retains(original), order.hasVisibleOriginal(original.key), current(), !Task.isCancelled else { return false }
+        var observed: Reading?
+        let valid = await Self.readTransitionCandidate(current: { current() && self.retains(original) }) {
+            observed = await withCheckedContinuation { continuation in
+                self.queue.async { @Sendable in
+                    let state = Self.readMinimizationOriginal(original.key, element: original.element)
+                    continuation.resume(returning: state)
+                }
+            }
+            return observed?.minimized == true && observed?.onscreen == false
+        }
+        Self.trace("minimize-physical-transition-probe", ["key": Self.keyFacts(original.key),
+            "candidate": valid, "observed": observed != nil,
+            "minimized": observed.map { $0.minimized as Any } ?? NSNull(),
+            "onscreen": observed.map { $0.onscreen as Any } ?? NSNull()])
+        return valid
+    }
+
+    /// Both the Host's captured epoch and the original registration are checked
+    /// before submitting IPC and after it resumes. A good late reply cannot
+    /// recreate authority that changed during the read.
+    static func readTransitionCandidate(current: @MainActor () -> Bool,
+                                        read: @MainActor () async -> Bool) async -> Bool {
+        guard !Task.isCancelled, current() else { return false }
+        let observed = await read()
+        return !Task.isCancelled && current() && observed
+    }
+
+    func confirmPhysicalTransition(_ original: Original) -> Bool {
+        guard retains(original) else { return false }
+        // A concurrent real AX notice may already have consumed the same arm.
+        // The coordinator still requires its two independent complete samples.
+        order.confirmPhysicalTransition(original.key)
+        return true
+    }
+
     /// The same owner's complete physical witness may observe SHOW before the
-    /// next background snapshot. Preserve that prior visible fact for a notice
-    /// already delivered by this registered original receiver.
+    /// next background snapshot. Preserve that prior visible fact only for the
+    /// same registered original receiver, for either independently proven source.
     func rememberVisibleOriginal(_ key: DesktopWindowKey) {
         guard observes(key) else { return }
         _ = order.observe(key, event: .snapshot, minimized: false, onscreen: true)
@@ -207,6 +269,19 @@ struct IndependentStageMinimizeOrder {
         let result = Array(numbers.prefix(Int(count)))
         guard result.allSatisfy({ $0 > 0 }), Set(result).count == result.count else { return nil }
         return result
+    }
+
+    private nonisolated static func readMinimizationOriginal(_ key: DesktopWindowKey, element: AXUIElement) -> Reading? {
+        var state = read(key, element: element, allowMinimizedWithoutDescription: true)
+        // Reuse the existing notification path's bounded compositor settling.
+        // Only positive actual minimization can wait for its onscreen animation;
+        // nil/identity failure and non-minimized observations are never retried.
+        let end = ProcessInfo.processInfo.systemUptime + 0.5
+        while state?.minimized == true && state?.onscreen == true && ProcessInfo.processInfo.systemUptime < end {
+            Thread.sleep(forTimeInterval: 0.02)
+            state = read(key, element: element, allowMinimizedWithoutDescription: true)
+        }
+        return state
     }
 
     private nonisolated static func read(_ key: DesktopWindowKey, element: AXUIElement,
@@ -356,17 +431,8 @@ struct IndependentStageMinimizeOrder {
         } else { notice = nil }
         queue.async { @Sendable [weak self] in
             guard let target = registration.elements[key] else { return }
-            var state = Self.read(key, element: target, allowMinimizedWithoutDescription: true)
-            // A native miniaturization notification can precede the final compositor
-            // frame. Read again for at most 500 ms; no UI thread is blocked.
-            if kind == .miniaturized {
-                let end = ProcessInfo.processInfo.systemUptime + 0.5
-                while state?.minimized == true && state?.onscreen == true && ProcessInfo.processInfo.systemUptime < end {
-                    Thread.sleep(forTimeInterval: 0.02)
-                    state = Self.read(key, element: target, allowMinimizedWithoutDescription: true)
-                }
-            }
-            let observed = state
+            let observed = kind == .miniaturized ? Self.readMinimizationOriginal(key, element: target)
+                : Self.read(key, element: target, allowMinimizedWithoutDescription: true)
             DispatchQueue.main.async { [weak self] in
                 Self.trace("minimize-notice-read", ["key": Self.keyFacts(key), "eventKind": String(describing: kind),
                     "observed": observed != nil, "minimized": observed.map { $0.minimized as Any } ?? NSNull(),
