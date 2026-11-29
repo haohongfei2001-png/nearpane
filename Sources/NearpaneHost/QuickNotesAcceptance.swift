@@ -92,10 +92,13 @@ import NearpaneUI
             var matches = false
             var previousFrame: NSRect?
             var stableSamples = 0
-            for _ in 0..<20 {
+            var observations: [[String: Any]] = []
+            for attempt in 0..<20 {
                 target.contentView?.layoutSubtreeIfNeeded()
                 let hasEntry = UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-add-task", in: target)
-                matches = hasEntry == expanded && (expanded || taskEditors(in: target).isEmpty)
+                let hasToggle = UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-toggle-tasks", in: target)
+                let tasks = taskEditors(in: target)
+                matches = hasToggle && hasEntry == expanded && (expanded || tasks.isEmpty)
                 let frame = target.frame
                 let settled = previousFrame.map {
                     abs($0.minX - frame.minX) <= 1 && abs($0.minY - frame.minY) <= 1 &&
@@ -103,11 +106,21 @@ import NearpaneUI
                 } ?? false
                 stableSamples = matches && settled ? stableSamples + 1 : 0
                 previousFrame = frame
+                observations.append(["attempt": attempt, "windowFrame": NSStringFromRect(frame),
+                    "disclosurePresent": hasToggle, "addTaskPresent": hasEntry,
+                    "taskEditorCount": tasks.count, "noteEditorPresent": notesEditor(in: target) != nil,
+                    "matchesExpectedState": matches, "stableSamples": stableSamples])
                 if stableSamples >= 2 { break }
                 try await Task.sleep(for: .milliseconds(80))
             }
-            try check(name, matches && stableSamples >= 2 &&
-                      UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-toggle-tasks", in: target),
+            let passed = matches && stableSamples >= 2
+            let diagnostic: [String: Any] = ["expectedExpanded": expanded, "passed": passed,
+                "windowNumber": target.windowNumber, "observations": observations,
+                "evidenceKind": "Observed native disclosure controls, editor tree and stable window frames; no model state write"]
+            try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(name + "-disclosure.json"), options: .atomic)
+            if !passed { try? await capture(target, name + "-failed") }
+            try check(name, passed,
                       expanded ? "The inline task region and its add action appear only after the disclosure action."
                         : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
                       kind: "native-accessibility-and-view-tree")
@@ -457,6 +470,15 @@ import NearpaneUI
                     "evidenceKind": "qualification-scope"])
             }
 
+            // The preceding input and horizontal scenes explicitly left the
+            // shared task region open. Establish the next scene's closed state
+            // through its real retained control before adding other modules;
+            // absence from a transient AX tree is not proof of a closed list.
+            guard let lifecycleSidebar = edge.window, lifecycleSidebar.isVisible else {
+                throw Failure("The retained Notes sidebar is unavailable before lifecycle verification.")
+            }
+            try await verifyTaskDisclosure(true, in: lifecycleSidebar, name: "pre-lifecycle-retains-open-task-region")
+            try await toggleTasks(false, in: lifecycleSidebar, name: "close-task-region-before-lifecycle")
             let beforeHide = state()
             edge.hide()
             _ = openMainWindow()
@@ -478,9 +500,6 @@ import NearpaneUI
             try check("spaces-outline-fixture-light", QuickNotesSpacesFixture.install(host: host, screen: screen),
                       "Controlled geometry-only window observations feed the production Spaces cards; no real window capture or dispatch.",
                       kind: "labelled-fixture-setup")
-            if UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-add-task", in: full) {
-                try await toggleTasks(false, in: full, name: "full-sidebar-close-task-region")
-            }
             try await verifyTaskDisclosure(false, in: full, name: "full-sidebar-keeps-direct-note-board")
             try check("full-sidebar-has-no-module-preview-entry", notesEditor(in: full) != nil &&
                       !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-expand", in: full) &&
