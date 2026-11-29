@@ -36,8 +36,10 @@ public struct EdgeSurfaceView: View {
     public var body: some View {
         GeometryReader { geometry in
             let horizontal = selectedEdge.isHorizontal
-            let notesHeight = enabled(BuiltinCatalog.memo)
+            let notesEnabled = enabled(BuiltinCatalog.memo)
+            let notesHeight = notesEnabled
                 ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 80) : 80
+            let notesMinimumHeight = notesEnabled ? (modules?.notebook.sidebarMinimumHeight ?? 80) : 80
             let layout = LayoutComposer.compose(width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
                 height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
                 pinnedCount: display?.secondary == true ? 0 : host.registry.pinnedModules.count,
@@ -45,7 +47,7 @@ public struct EdgeSurfaceView: View {
                 voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
                 trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-                notesHeight: notesHeight, notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
+                notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                 edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
                 displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
