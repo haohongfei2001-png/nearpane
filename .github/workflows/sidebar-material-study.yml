@@ -1,0 +1,83 @@
+name: Sidebar native material study
+on:
+  push:
+    branches: ['fix/sidebar-v21-material-balance']
+    paths:
+      - 'scripts/acceptance/sidebar-desktop/MaterialStudy.swift'
+      - '.github/workflows/sidebar-material-study.yml'
+permissions:
+  contents: read
+concurrency:
+  group: sidebar-material-study-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  study:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build standalone native specimen
+        run: |
+          mkdir -p build/material-study
+          xcrun swiftc -swift-version 5 scripts/acceptance/sidebar-desktop/Environment.swift -o build/material-study/environment
+          xcrun swiftc -swift-version 5 scripts/acceptance/sidebar-desktop/MaterialStudy.swift -o build/material-study/study
+      - name: Capture and restore disposable desktop
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, subprocess, time
+          assert os.environ.get('GITHUB_ACTIONS') == 'true'
+          root = pathlib.Path('build/material-study')
+          def run(args, check=True):
+              return subprocess.run(args, text=True, capture_output=True, check=check)
+          def environment(*args):
+              return json.loads(run([str(root / 'environment'), *args]).stdout)
+          original = environment('inventory')
+          preference = run(['defaults', 'read', 'com.apple.universalaccess', 'reduceTransparency'], False)
+          old = preference.stdout.strip() if preference.returncode == 0 else None
+          assert old is None or old.lower() in ('0', '1', 'true', 'false', 'yes', 'no')
+          receipt = {'status': 'RUNNING', 'original': original, 'reduceTransparencyPreference': old}
+          try:
+              choices = [m for m in original['availableModes'] if (m['width'], m['height']) == (1920, 1080)]
+              selected = max(choices, key=lambda m: m['pixelWidth'])
+              receipt['modeChange'] = environment('set', str(selected['id']))
+              receipt['wallpaperChange'] = environment('set-wallpaper', '/System/Library/CoreServices/DefaultDesktop.heic')
+              run(['defaults', 'write', 'com.apple.universalaccess', 'reduceTransparency', '-bool', 'false'])
+              time.sleep(1)
+              receipt['active'] = environment()
+              assert receipt['active']['reduceTransparency'] is False
+              capture = run([str(root / 'study'), str(root)], False)
+              (root / 'study.log').write_text(capture.stdout + capture.stderr)
+              assert capture.returncode == 0, 'Native specimen capture failed; see study.log'
+              receipt['status'] = 'PASS'
+          finally:
+              errors = []
+              wallpaper = original.get('wallpaper')
+              if wallpaper and wallpaper.get('readable'):
+                  try:
+                      receipt['wallpaperRestore'] = environment('set-wallpaper', wallpaper['path'], json.dumps(original.get('wallpaperOptions', {})))
+                  except Exception as error: errors.append(str(error))
+              else:
+                  receipt['wallpaperRestorePolicy'] = 'Original URL nil/unreadable; disposable CI runner is destroyed after job. No private wallpaper preferences changed.'
+              try:
+                  args = ['defaults', 'delete', 'com.apple.universalaccess', 'reduceTransparency'] if old is None else ['defaults', 'write', 'com.apple.universalaccess', 'reduceTransparency', '-bool', 'true' if old.lower() in ('1', 'true', 'yes') else 'false']
+                  run(args)
+                  receipt['modeRestore'] = environment('set', str(original['currentMode']['id']))
+                  receipt['restored'] = environment()
+              except Exception as error: errors.append(str(error))
+              if receipt['status'] != 'PASS' or errors: receipt['status'] = 'FAIL'
+              receipt['restoreErrors'] = errors
+              (root / 'environment.json').write_text(json.dumps(receipt, indent=2) + '\n')
+              if errors: raise RuntimeError('Environment restoration failed')
+          PY
+      - name: Preserve raw samples and receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-native-material-study
+          path: |
+            build/material-study/*.png
+            build/material-study/*.json
+            build/material-study/*.log
+          if-no-files-found: error
