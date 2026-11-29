@@ -17,8 +17,8 @@ public final class NearpaneLyricsModule: NSObject, ObservableObject {
     private var presentationSubscription: AnyCancellable?
     private var transitioning = false
 
-    public init(storageURL: URL? = nil, defaults: UserDefaults = .standard) {
-        let model = LyricAppModel(storageURL: storageURL, defaults: defaults)
+    public init(storageURL: URL? = nil, defaults: UserDefaults = .standard, helperDirectory: URL? = nil) {
+        let model = LyricAppModel(storageURL: storageURL, defaults: defaults, helperDirectory: helperDirectory)
         self.model = model
         super.init()
         presentationSubscription = model.$presentation.compactMap { $0 }.sink { [weak self] page in

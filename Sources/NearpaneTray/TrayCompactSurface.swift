@@ -122,14 +122,18 @@ public struct TrayCompactSurface: View {
 private struct CompactTrayImage: View {
     let module: TrayModule
     let row: AssetRecord
-    @ViewState private var pixels: CGImage?
+    @StateObject private var thumbnail = TrayThumbnailPresentation()
+    private var request: TrayThumbnailPresentation.Request { .init(asset: row.image, pixels: 96) }
 
     var body: some View {
         Group {
-            if let pixels { Image(decorative: pixels, scale: 2).resizable().scaledToFit() }
+            if let pixels = thumbnail.image { Image(decorative: pixels, scale: 2).resizable().scaledToFit() }
             else { Color.clear }
         }
-        .task(id: row.id) { module.thumbnail(row, pixels: 96) { pixels = $0 } }
+        .task(id: request) {
+            thumbnail.load(request) { completion in module.thumbnail(row, pixels: request.pixels, completion: completion) }
+        }
+        .onDisappear { thumbnail.cancel() }
         .accessibilityHidden(true)
     }
 }

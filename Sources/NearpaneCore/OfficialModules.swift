@@ -1,0 +1,303 @@
+import CryptoKit
+import Foundation
+import Observation
+import Darwin
+
+public struct OfficialModuleArtifact: Codable, Equatable, Identifiable, Sendable {
+    public let id: String
+    public let bundleIdentifier: String
+    public let version: String
+    public let bundleName: String
+    public let archiveName: String
+    public let sha256: String
+    public let byteCount: Int64
+    public let url: URL
+    public let teamID: String
+    public let minimumHostBuild: Int
+    public let maximumHostBuild: Int
+    public let preinstalled: Bool
+}
+
+public struct OfficialModuleCatalog: Codable, Sendable {
+    public let format: Int
+    public let hostBuild: Int
+    public let modules: [OfficialModuleArtifact]
+
+    public func validated(for build: Int) throws -> Self {
+        guard format == 1, hostBuild == build, modules.count == 2,
+              Set(modules.map(\.id)) == PublicReleasePreset.moduleIDs else { throw OfficialModuleError.catalog }
+        for item in modules {
+            let music = item.id == BuiltinCatalog.lyrics
+            guard item.teamID == PublicReleasePreset.teamID,
+                  item.bundleIdentifier == "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
+                  item.bundleName == (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule"),
+                  item.version == PublicReleasePreset.version,
+                  item.minimumHostBuild <= build, item.maximumHostBuild >= build,
+                  item.preinstalled == music,
+                  item.byteCount > 0, item.byteCount <= 128 * 1024 * 1024,
+                  item.sha256.count == 64, item.sha256.allSatisfy({ $0.isHexDigit && !$0.isUppercase }),
+                  !item.archiveName.isEmpty, !item.archiveName.contains("/"), !item.archiveName.contains("\\"),
+                  item.archiveName.hasSuffix(".zip"),
+                  item.url.scheme == "https", item.url.host == "github.com", item.url.port == nil,
+                  item.url.user == nil, item.url.password == nil, item.url.query == nil, item.url.fragment == nil,
+                  item.url.path == "/haohongfei2001-png/nearpane/releases/download/nearpane-v" + item.version + "/" + item.archiveName
+            else { throw OfficialModuleError.catalog }
+        }
+        return self
+    }
+}
+
+public enum OfficialModuleError: LocalizedError {
+    case catalog, integrity, signature, archive, notInstalled, busy, unsafePath, unavailable
+    public var errorDescription: String? {
+        switch self {
+        case .catalog: "模块目录与当前 Nearpane 不匹配，请重新安装完整应用。"
+        case .integrity: "下载未通过完整性校验。请重试，已有资料不会受影响。"
+        case .signature: "模块的官方签名未通过验证，已停止安装。请重新下载。"
+        case .archive: "模块包格式不完整，请重新下载。"
+        case .notInstalled: "请先下载这个模块。"
+        case .busy: "模块操作正在完成，请稍候。"
+        case .unsafePath: "模块目录无法安全访问，请检查资料目录。"
+        case .unavailable: "暂时无法下载模块，请检查网络后重试。"
+        }
+    }
+}
+
+/// Installation is separate from enabled, runtime health and current sidebar visibility.
+public enum OfficialModuleInstallation: Equatable, Sendable {
+    case notInstalled, downloading, verifying, installed(version: String), failed(String)
+    public var isInstalled: Bool { if case .installed = self { true } else { false } }
+    public var isBusy: Bool { self == .downloading || self == .verifying }
+}
+
+private struct OfficialModuleReceipt: Codable {
+    let format: Int
+    let id: String
+    let archiveSHA256: String
+    let version: String
+    let installedAt: Date
+}
+
+/// A small, first-party package installer. Its trust root is the catalog sealed
+/// into the signed Host, not a remotely editable marketplace or user preference.
+@Observable @MainActor
+public final class OfficialModuleStore {
+    public private(set) var states: [String: OfficialModuleInstallation] = [:]
+    public private(set) var catalogIssue: String?
+    public let root: URL
+    public let catalog: OfficialModuleCatalog?
+    @ObservationIgnored private let bundledDirectory: URL?
+    @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
+    @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
+    @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
+    @ObservationIgnored private var busy = Set<String>()
+
+    public convenience init(root: URL, bundle: Bundle = .main) {
+        let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
+        let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
+        let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        self.init(root: root, catalog: catalog, hostBuild: build,
+                  bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"))
+    }
+
+    public init(root: URL, catalog: OfficialModuleCatalog?, hostBuild: Int,
+                bundledDirectory: URL? = nil,
+                verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
+                fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
+                extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
+        self.root = root.standardizedFileURL
+        self.bundledDirectory = bundledDirectory
+        self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
+        self.catalog = try? catalog?.validated(for: hostBuild)
+        if self.catalog == nil { catalogIssue = OfficialModuleError.catalog.localizedDescription }
+        for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
+    }
+
+    public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
+    public func state(_ id: String) -> OfficialModuleInstallation { states[id] ?? .notInstalled }
+    public func resources(for id: String) -> URL? {
+        artifact(id).map { installedURL($0).appendingPathComponent("Contents/Resources", isDirectory: true) }
+    }
+    public func isInstalled(_ id: String) -> Bool { states[id]?.isInstalled == true }
+
+    /// No network on first launch. A deleted preinstalled module is not resurrected.
+    public func prepare() async {
+        guard let catalog else { return }
+        for item in catalog.modules {
+            do {
+                try safeDirectory(root)
+                if FileManager.default.fileExists(atPath: installedURL(item).path) {
+                    try validateInstalled(item)
+                    states[item.id] = .installed(version: item.version)
+                } else if item.preinstalled && !FileManager.default.fileExists(atPath: tombstone(item).path),
+                          let bundledDirectory {
+                    try await installArchive(bundledDirectory.appendingPathComponent(item.archiveName), item: item)
+                }
+            } catch { states[item.id] = .failed(error.localizedDescription) }
+        }
+    }
+
+    public func install(_ id: String) async throws {
+        guard let item = artifact(id) else { throw OfficialModuleError.catalog }
+        guard busy.insert(id).inserted else { throw OfficialModuleError.busy }
+        defer { busy.remove(id) }
+        states[id] = .downloading
+        do {
+            let downloaded = try await fetch(item.url)
+            defer { try? FileManager.default.removeItem(at: downloaded) }
+            try Task.checkCancellation()
+            try await installArchive(downloaded, item: item)
+            try? FileManager.default.removeItem(at: tombstone(item))
+        } catch {
+            // A failed update must leave the previous valid installation usable.
+            if (try? validateInstalled(item)) != nil { states[id] = .installed(version: item.version) }
+            else { states[id] = .failed(error.localizedDescription) }
+            throw error
+        }
+    }
+
+    /// Called only after the registry has stopped the domain and drained its work.
+    public func remove(_ id: String) throws {
+        guard let item = artifact(id) else { throw OfficialModuleError.catalog }
+        guard !busy.contains(id) else { throw OfficialModuleError.busy }
+        try safeDirectory(root)
+        // Publish deletion intent first, so a crash cannot silently reinstall music.
+        try Data("removed\n".utf8).write(to: tombstone(item), options: .atomic)
+        let installed = installedContainer(item)
+        try checkPath(installed)
+        if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
+        states[id] = .notInstalled
+    }
+
+    /// Recheck the sealed content before each start, not just the cached UI state.
+    public func permitsStart(_ id: String) -> Bool {
+        guard isInstalled(id), let item = artifact(id), !busy.contains(id) else { return false }
+        do { try validateInstalled(item); return true }
+        catch { states[id] = .failed(error.localizedDescription); return false }
+    }
+
+    private func installedURL(_ item: OfficialModuleArtifact) -> URL {
+        installedContainer(item).appendingPathComponent(item.bundleName, isDirectory: true)
+    }
+    private func installedContainer(_ item: OfficialModuleArtifact) -> URL {
+        root.appendingPathComponent("Installed", isDirectory: true).appendingPathComponent(item.id, isDirectory: true)
+    }
+    private func tombstone(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent(item.id + ".removed") }
+
+    private func validateInstalled(_ item: OfficialModuleArtifact) throws {
+        let installed = installedURL(item)
+        try checkPath(installed)
+        let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
+        let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
+        guard receipt.format == 1, receipt.id == item.id, receipt.archiveSHA256 == item.sha256,
+              receipt.version == item.version else { throw OfficialModuleError.integrity }
+        try Self.checkManifest(installed, item)
+        try verifySignature(installed, item)
+    }
+
+    private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
+        states[item.id] = .verifying
+        let installer = extract, signature = verifySignature
+        let staging = root.appendingPathComponent(".install-" + UUID().uuidString, isDirectory: true)
+        try safeDirectory(root)
+        try safeDirectory(root.appendingPathComponent("Installed", isDirectory: true))
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: staging) }
+        try await Task.detached {
+            let values = try archive.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true,
+                  Int64(values.fileSize ?? -1) == item.byteCount else { throw OfficialModuleError.integrity }
+            let bytes = try Data(contentsOf: archive, options: .mappedIfSafe)
+            guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == item.sha256 else { throw OfficialModuleError.integrity }
+            try installer(archive, staging, item)
+            let unpacked = staging.appendingPathComponent(item.bundleName)
+            try Self.checkManifest(unpacked, item)
+            try signature(unpacked, item)
+        }.value
+        try Task.checkCancellation()
+        let unpacked = staging.appendingPathComponent(item.bundleName)
+        let receipt = OfficialModuleReceipt(format: 1, id: item.id, archiveSHA256: item.sha256, version: item.version, installedAt: Date())
+        // The receipt is a sibling of the signed bundle. No sealed contents change.
+        try JSONEncoder().encode(receipt).write(to: staging.appendingPathComponent("install-receipt.json"), options: .atomic)
+        let destination = installedContainer(item)
+        try checkPath(destination)
+        let existed = FileManager.default.fileExists(atPath: destination.path)
+        if existed {
+            // One atomic directory exchange keeps the old install intact on interruption.
+            guard renameatx_np(AT_FDCWD, staging.path, AT_FDCWD, destination.path, UInt32(RENAME_SWAP)) == 0
+            else { throw CocoaError(.fileWriteUnknown) }
+        } else { try FileManager.default.moveItem(at: staging, to: destination) }
+        states[item.id] = .installed(version: item.version)
+    }
+
+    private func safeDirectory(_ url: URL) throws {
+        try checkPath(url)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try checkPath(url)
+    }
+    private func checkPath(_ url: URL) throws {
+        guard url.standardizedFileURL.path == url.resolvingSymlinksInPath().standardizedFileURL.path else { throw OfficialModuleError.unsafePath }
+    }
+
+    nonisolated private static func checkManifest(_ bundle: URL, _ item: OfficialModuleArtifact) throws {
+        guard let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: bundle.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any],
+              info["CFBundleIdentifier"] as? String == item.bundleIdentifier,
+              info["CFBundleShortVersionString"] as? String == item.version else { throw OfficialModuleError.archive }
+        let resourceRoot = bundle.appendingPathComponent("Contents/Resources")
+        guard FileManager.default.fileExists(atPath: resourceRoot.path) else { throw OfficialModuleError.archive }
+        // Framework symlinks are allowed only when their resolved target stays in this package.
+        guard let files = FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: [.isSymbolicLinkKey]) else { throw OfficialModuleError.archive }
+        let prefix = bundle.resolvingSymlinksInPath().path + "/"
+        for case let path as URL in files {
+            guard path.resolvingSymlinksInPath().path.hasPrefix(prefix) else { throw OfficialModuleError.unsafePath }
+        }
+        let required = item.id == BuiltinCatalog.lyrics
+            ? "MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter"
+            : "Riftlet_RiftletAdapters.bundle"
+        guard FileManager.default.fileExists(atPath: resourceRoot.appendingPathComponent(required).path) else { throw OfficialModuleError.archive }
+    }
+
+    nonisolated public static func checkSignature(_ bundle: URL, _ item: OfficialModuleArtifact) throws {
+        let requirement = "anchor apple generic and identifier \"" + item.bundleIdentifier + "\" and certificate leaf[subject.OU] = \"" + PublicReleasePreset.teamID + "\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        child.arguments = ["--verify", "--deep", "--strict", "-R", "=" + requirement, bundle.path]
+        child.standardOutput = FileHandle.nullDevice; child.standardError = FileHandle.nullDevice
+        try child.run(); child.waitUntilExit()
+        guard child.terminationStatus == 0 else { throw OfficialModuleError.signature }
+    }
+
+    nonisolated public static func download(_ url: URL) async throws -> URL {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30; config.timeoutIntervalForResource = 180
+        let session = URLSession(configuration: config)
+        defer { session.invalidateAndCancel() }
+        let (file, response) = try await session.download(from: url)
+        guard let response = response as? HTTPURLResponse, response.statusCode == 200,
+              response.url?.scheme == "https" else { throw OfficialModuleError.unavailable }
+        // Preserve the URLSession temporary file until installation finishes.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("nearpane-module-" + UUID().uuidString + ".zip")
+        try FileManager.default.moveItem(at: file, to: copy)
+        return copy
+    }
+
+    nonisolated public static func unpack(_ archive: URL, _ destination: URL, _ item: OfficialModuleArtifact) throws {
+        let listing = Process(), pipe = Pipe()
+        listing.executableURL = URL(fileURLWithPath: "/usr/bin/unzip")
+        listing.arguments = ["-Z1", archive.path]; listing.standardOutput = pipe; listing.standardError = FileHandle.nullDevice
+        try listing.run()
+        let bytes = pipe.fileHandleForReading.readDataToEndOfFile(); listing.waitUntilExit()
+        guard listing.terminationStatus == 0, bytes.count < 4 * 1024 * 1024,
+              let names = String(data: bytes, encoding: .utf8), !names.isEmpty,
+              names.split(separator: "\n").allSatisfy({ entry in
+                  let parts = entry.split(separator: "/", omittingEmptySubsequences: false)
+                  return parts.first == Substring(item.bundleName) && !parts.contains("..") && !entry.contains("\\")
+              }) else { throw OfficialModuleError.archive }
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        child.arguments = ["-x", "-k", archive.path, destination.path]
+        child.standardOutput = FileHandle.nullDevice; child.standardError = FileHandle.nullDevice
+        try child.run(); child.waitUntilExit()
+        guard child.terminationStatus == 0 else { throw OfficialModuleError.archive }
+    }
+}

@@ -13,3 +13,22 @@ The static website lives under `website/` and is independent of the native macOS
 Only the website's demonstration state is changed in the browser. It does not control real macOS Spaces, record live microphone audio, or send actual screenshots.
 
 Updates to the macOS project in `Sources/` and `Tests/` should not trigger a website deployment.
+
+## 0.0.0 public-release addition
+
+The approved hero and overall layout remain in place. The new music-board section is the first section after the hero; the existing Spaces, voice and future-module demonstrations are explicitly marked as unreleased. `help.html`, `release-notes.html`, `privacy.html` and `credits.html` cover the first-public-release path.
+
+`release.json` is the public download gate. Keep `status: "HOLD"` until the final **Nearpane** package has passed every required release check. `assets/release.js` only enables a direct DMG download when the manifest is internally complete, the six required verification flags are true, the exact product tag is `nearpane-v<version>`, the filename is a Nearpane arm64 DMG, and the source, compatibility, size and SHA-256 are provided. This metadata validation does not perform the underlying tests; the release owner must supply actual receipts. It rejects `/latest` and standalone LyricTile assets. Malformed metadata and fetch errors preserve the static HOLD state.
+
+The native music images are real Apple Music development captures of Josh Woodward's *Good To Go*, with original artwork and locally imported timed lyrics. The production lyric view was hosted by a capture-only shell, with an artwork descriptor repair. They **are not final 0.0.0 package acceptance evidence**. The visible caption and release page state this boundary. Original pixels are preserved by lossless WebP encoding; only the page viewport is cropped in CSS. `assets/music/provenance.json` records the exact original hashes, source commit and applicable attribution. Replace these with qualified final-host captures when available, preserving provenance.
+
+Verification:
+
+```sh
+node website/tests/release.test.mjs
+python3 -m http.server 4173 --directory website
+# In a second process with Puppeteer and Chrome/Chromium installed:
+node website/tests/browser.cjs
+```
+
+The browser test serves only this authored local site. It checks the desktop/mobile layout, actual image loads and mode switch, no-DMG HOLD state, document pages and horizontal overflow. It writes screenshots and a machine-readable receipt to `../website-verification` outside the published website. `WEBSITE_EVIDENCE_DIR`, `NEARPANE_WEBSITE_URL` and `CHROMIUM_BIN` may select another evidence directory, test server or installed Chrome/Chromium. The test uses a unique temporary browser profile and removes only that profile after closing the browser; it never accesses the user’s existing browser profile. It never attempts to download or execute a package.

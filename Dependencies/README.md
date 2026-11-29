@@ -4,10 +4,10 @@
 
 | 工具 | 本次接入 | 在 Nearpane 中的行为 |
 | --- | --- | --- |
-| Riftlet | [1.0.7（53）开发源码](https://github.com/haohongfei2001-png/Riftlet/tree/b20cefbf94e78ed89643cc27fa95af91bd140960) · [上游 PR #122](https://github.com/haohongfei2001-png/Riftlet/pull/122) | Chrome 和 Edge 的 ChatGPT 草稿使用按下瞬间的窗口、标签页、文档和编辑框。原附件的失败可独立回读。新增九个站点配置只识别草稿附件入口，截图继续保留在托盘。 |
+| Riftlet | [1.0.11（67）正式源码](https://github.com/haohongfei2001-png/Riftlet/tree/2598c0004d1f897880951e6c8a38c7503eb61948) · [正式发行](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.11) | 复用已发行的 Chrome / Edge × ChatGPT 附加核心；点击移入最近 20 张截图、历史再次点击、完整仓库恢复和原文件拖拽。Nearpane 集成与最终发行包仍须分别完成真实验收。 |
 | Saytile | [0.20（533）内测源码](https://github.com/haohongfei2001-png/saytile/tree/7c0df4728b113c17297a0cded20472de4ffc3337) · [上游 PR #49](https://github.com/haohongfei2001-png/saytile/pull/49) | 收音、识别、文字修订和手动插入使用同一提交。重开资料时先核对本地音频日志，恢复已落盘的录音帧。Nearpane 默认使用 Apple 本机识别，麦克风由用户启动，资料和凭据各归当前 Nearpane 配置。 |
 
-2026-11-23 核对了两个仓库的 GitHub Releases。Riftlet 的最新正式版为 1.0.5（31），锁定的开发提交包含该版源码。Saytile 当日只有预发布，其中最近发布的是 0.18（492）内测。包内 `source.json` 分别记录编译来源 `upstreamBuild` 和最近正式发布 `latestStableRelease`，后者为 `null` 表示核对时没有正式发布。[Riftlet 正式版](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.5) · [Saytile Releases](https://github.com/haohongfei2001-png/saytile/releases)
+2026-11-29 重新核对 Riftlet 正式 Release 与 tag，锁定 1.0.11（67），不采用未正式发布的 1.1.0（68）QA 候选。Saytile 上述记录属于保留的开发集成，不在 Nearpane 0.0.0 可下载或运行目录。包内 `source.json` 分别记录编译来源 `upstreamBuild` 和最近正式发布 `latestStableRelease`，后者为 `null` 表示核对时没有正式发布。[Riftlet 正式版](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.11) · [Saytile Releases](https://github.com/haohongfei2001-png/saytile/releases)
 
 独立 Saytile 的 iCloud、iPhone 与记住待命涉及独立账户、权限或启动策略。Nearpane 的上游版本号说明编译进包的组件；端到端验收范围见[工具验证收据](../engineering/verification/embedded-tools/5.22-90/verification.json)。
 
@@ -17,7 +17,7 @@
 
 锁文件记录来源仓库、完整提交、逐文件 SHA-256、资源范围、原始声明和上游构建信息。解析器核对提交归档和文件类型，重新验证命中的缓存，并原子写入新缓存。打包逐个核对上游资源的相对路径和实际字节。成品的 `Contents/Resources/Upstream/{saytile,riftlet}/source.json` 保存同一来源收据和适配补丁的指纹。
 
-Nearpane 保留两处经过摘要校验的宿主适配。[语音收音补丁](saytile-capture-readiness.patch) 在首个真实 PCM 缓冲后进入待命，关闭时排空已接收音频。[截图适配补丁](riftlet-draft-witness.patch) 让原生点击和 Nearpane 共用一个凭据，并将新增站点的只读检查绑定到原窗口和标签。SwiftPM 编译派生副本，缓存中的上游原件可单独复核。
+Nearpane 保留经过摘要校验的宿主适配。[语音收音补丁](saytile-capture-readiness.patch) 供开发模块使用。Riftlet 的 `resourceRouting` 补丁只把当前脚本、历史观察脚本和历史指纹的资源查找移入已验证的官方模块目录；当前附加、目标冻结、逐张队列、回执算法直接复用上游。提供了模块目录但资源缺失时不回退到宿主或开发缓存。旧 `riftlet-draft-witness.patch` 及隔离草稿包装只保留历史测试用途，不参与 0.0.0 的普通用户附加。SwiftPM 编译派生副本，缓存中的 103 个上游原件可单独复核。
 
 ## 更新流程
 

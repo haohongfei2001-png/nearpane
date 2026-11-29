@@ -24,6 +24,10 @@ final class ModuleSwitchCoordinator {
     func setEnabled(_ id: String, _ enabled: Bool, host: HostSession, modules: EmbeddedModules?) {
         guard !changing.contains(id) else { return }
         issues[id] = nil
+        if enabled, let installation = modules?.installation, !installation.isInstalled(id) {
+            issues[id] = "请先下载模块；安装完成后即可启用。"
+            return
+        }
         let stage = modules?.windowPreviews.currentDesktop?.stageEngine
         guard id == BuiltinCatalog.desktop, !enabled, stage != nil || prepareSpacesOverride != nil else {
             apply(id, enabled, host: host, modules: modules)
@@ -72,6 +76,42 @@ final class ModuleSwitchCoordinator {
         }
     }
 
+    func download(_ id: String, host: HostSession, modules: EmbeddedModules?) {
+        guard let installation = modules?.installation, !changing.contains(id) else { return }
+        changing.insert(id); issues[id] = nil
+        Task { @MainActor [weak self, weak host, weak modules] in
+            guard let self else { return }
+            defer { changing.remove(id) }
+            do {
+                try await installation.install(id)
+                if let host, host.registry.preferences.first(where: { $0.id == id })?.enabled == true {
+                    apply(id, true, host: host, modules: modules)
+                }
+                host?.presentationChanged?()
+            } catch { issues[id] = error.localizedDescription }
+        }
+    }
+
+    func remove(_ id: String, host: HostSession, modules: EmbeddedModules?) {
+        guard let installation = modules?.installation, !changing.contains(id) else { return }
+        changing.insert(id); issues[id] = nil
+        Task { @MainActor [weak self, weak host, weak modules] in
+            guard let self, let host else { return }
+            defer { changing.remove(id) }
+            guard host.handle(.setEnabled(id, false)) == .accepted, !host.configurationSaveFailed else {
+                issues[id] = "尚未保存停用状态，请重试后删除。"; return
+            }
+            #if canImport(NearpaneTray)
+            if id == BuiltinCatalog.screenshots { await modules?.tray.finishStopping() }
+            #endif
+            #if canImport(NearpaneLyricsModule)
+            if id == BuiltinCatalog.lyrics { await modules?.lyrics?.finishStopping() }
+            #endif
+            do { try installation.remove(id); host.presentationChanged?() }
+            catch { issues[id] = error.localizedDescription }
+        }
+    }
+
     private func finish(_ operation: UUID) {
         guard request == operation else { return }
         changing.remove(BuiltinCatalog.desktop)
@@ -100,7 +140,7 @@ struct ModuleSwitchNotice: View {
         if switches.changing.contains(id) {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text("正在让已隐藏的窗口返回…").font(.caption).foregroundStyle(.secondary)
+                Text(id == BuiltinCatalog.desktop ? "正在让已隐藏的窗口返回…" : "正在处理模块…").font(.caption).foregroundStyle(.secondary)
             }.accessibilityIdentifier("module-changing-" + id)
         } else if let issue = switches.issues[id] {
             HStack(alignment: .top, spacing: 10) {

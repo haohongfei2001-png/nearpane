@@ -58,7 +58,7 @@ public struct BundledDomainVersions: View {
             Text(InstalledBuild(bundle: .main).label).font(.callout).foregroundStyle(.secondary)
             DisclosureGroup("组件信息") {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                    GridRow { Text("Saytile"); Text(version("saytile")) }
+                    if !PublicReleasePreset.isActive { GridRow { Text("Saytile"); Text(version("saytile")) } }
                     GridRow { Text("Riftlet"); Text(version("riftlet")) }
                 }.font(.caption).foregroundStyle(.secondary).padding(.top, 8)
             }
@@ -241,6 +241,9 @@ public struct SettingsView: View {
     @ViewBuilder private var headerAction: some View {
         if let id = navigation.moduleID,
            let preference = host.registry.preferences.first(where: { $0.id == id }) {
+            if let installation = domains?.installation {
+                OfficialModuleControls(host: host, modules: domains, switches: moduleSwitches, installation: installation, id: id)
+            } else {
             Toggle(preference.enabled ? "已启用" : "启用", isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == id })?.enabled == true
             }, set: { value in
@@ -248,6 +251,7 @@ public struct SettingsView: View {
             }))
             .toggleStyle(.switch).controlSize(.small).fixedSize()
             .disabled(moduleSwitches.changing.contains(id))
+            }
             .accessibilityIdentifier("module-detail-enabled-" + id)
         } else if navigation.page == .voiceArchive {
             Button { navigation.showModule(BuiltinCatalog.voice) } label: { Image(systemName: "gearshape") }
@@ -287,6 +291,13 @@ public struct SettingsView: View {
 
     private var availablePages: [SettingsPage] {
         SettingsPage.allCases.filter { page in
+            if host.isPublicRelease {
+                switch page {
+                case .voice, .voiceArchive, .memoArchive, .tasksArchive, .wordArchive, .windowManagement, .windowRules, .desktop, .diagnostics:
+                    return false
+                default: break
+                }
+            }
             switch page {
             case .voice, .tray, .voiceArchive, .screenshotArchive: return hasDomains
             case .memoArchive, .wordArchive: return domains != nil
@@ -486,12 +497,12 @@ public struct SettingsView: View {
             VStack(alignment: .leading, spacing: 24) {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
-                WindowAccessSteps(showPictures: true)
+                if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))
                     if hasDomains {
-                        permissionLink("麦克风与语音识别", detail: "语音", module: BuiltinCatalog.voice)
+                        if !host.isPublicRelease { permissionLink("麦克风与语音识别", detail: "语音", module: BuiltinCatalog.voice) }
                         permissionLink("截图目录与浏览器附加", detail: "截图", module: BuiltinCatalog.screenshots)
                     }
                     #if canImport(NearpaneLyricsModule)
@@ -513,7 +524,7 @@ public struct SettingsView: View {
     private var dataManagement: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                Text("语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
+                Text(host.isPublicRelease ? "截图与本地歌词保存在 Nearpane 的资料中。停用或删除模块不会清除这些内容。" : "语音、截图与随手记保存在当前 Nearpane 资料中。停用模块不会清除这些内容。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button("打开仓库", action: navigation.showLibrary)
                 if let profileImport {

@@ -5,7 +5,7 @@ import RiftletCore
 @testable import NearpaneTray
 
 @MainActor struct ProductDraftExecutorTests {
-    private final class Browser: WebClickTargetPinning {
+    private final class Browser: LegacyDraftTargetPinning {
         let target: TargetLease
         var actions = [WebBridgeAction]()
         init(_ target: TargetLease) { self.target = target }

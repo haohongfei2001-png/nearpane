@@ -5,8 +5,8 @@ import RiftletUI
 import RiftletAdapters
 import RiftletCapture
 
-/// The data plane: exactly one existing store plus its original importer and transfer coordinator.
-/// A test may supply an isolated store and transport; the ordinary factory never creates a library.
+/// One host-owned store with the upstream importer and transfer coordinator.
+/// A new product profile creates its own library; standalone data is never required.
 @MainActor
 final class TrayOwner {
     let store: QueueStore
@@ -22,6 +22,8 @@ final class TrayOwner {
     let receiptPolicy: ReceiptPolicy
     var checkAsset: (ImportedAsset) throws -> Void = { _ in }
     let pinTarget: () throws -> Task<TargetLease, Error>
+    var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
+    var webAdapter: WebAttachmentAdapter?
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
     private var captureController: InteractiveScreenshotController?
     let magnetEnabled: Bool
@@ -41,38 +43,50 @@ final class TrayOwner {
     // Other objects/tasks that continue domain work retain this same lock, even after UI disable.
     private let ownership: ApplicationInstanceOwnership?
 
-    static func existing(root: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false, notify: @escaping @MainActor () async -> Void,
+    static func existing(root: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false,
+                         moduleResources: URL? = nil, recoverImports: Bool = true, notify: @escaping @MainActor () async -> Void,
                          report: @escaping @MainActor (String) -> Void) async throws -> TrayOwner {
-        let library = try await Task.detached(priority: .userInitiated) { try ExistingLibrary.open(root) }.value
+        let library = try await Task.detached(priority: .userInitiated) {
+            try ExistingLibrary.open(root, createIfMissing: productAttachments)
+        }.value
         let prefs = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
         let policy = OrdinaryCaptureConfiguration.admission
         guard policy.usesUnifiedProduct, policy.allowsInput else { throw LibraryError.incompatible }
         var bound: BoundTestExecutor?
-        var product: ProductDraftExecutor?
+        var native: ChromeAppleEventsExecutor?
+        // Official downloads supply the executable page program. Missing or
+        // deleted module resources never fall back to the host's build inputs.
+        if !localOnly { RiftletModuleResources.configure(directory: moduleResources) }
+        if productAttachments && !localOnly {
+            native = ChromeAppleEventsExecutor(preparationOwner: library.lock.preparationOwner)
+        }
         if !localOnly, let url = Bundle.main.url(forResource: "AcceptanceTargetGuard", withExtension: "js"),
            let data = try? Data(contentsOf: url),
            let expected = Bundle.main.object(forInfoDictionaryKey: "NearpaneDraftGuardSHA256") as? String,
            SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expected,
-           let source = String(data: data, encoding: .utf8), !source.isEmpty {
+           let source = String(data: data, encoding: .utf8), !source.isEmpty, testSession != nil {
             let browser = ChromeAppleEventsExecutor()
             if let testSession {
                 bound = BoundTestExecutor(directory: testSession, base: browser, guardSource: source)
-            } else {
-                product = ProductDraftExecutor(root: root, base: browser, guardSource: source)
             }
-        } else if !localOnly && (productAttachments || testSession != nil) {
+        } else if !localOnly && testSession != nil {
             report("草稿保护程序不可用。截图仍可收录。")
         }
-        let executor: (any WebClickTargetPinning)?
-        if let bound { executor = bound } else { executor = product }
+        let executor: (any WebBridgeExecutor)?
+        if let bound { executor = bound } else { executor = native }
         let adapter: any AttachmentAdapter
         let pin: () throws -> Task<TargetLease, Error>
+        var liveWeb: WebAttachmentAdapter?
         if let executor {
             let web = WebAttachmentAdapter(mediaDirectory: root.appendingPathComponent("media"),
                 executor: executor, program: try ChatGPTWebPageProgram.load(), mode: .ordinaryProduct,
                 profile: policy.observationProfile, productStore: library.store, productOrigins: policy.productOrigins)
             adapter = web
-            pin = { try web.targetForClick() }
+            if let bound { pin = { try bound.targetForClick(program: ChatGPTWebPageProgram.load()) } }
+            else {
+                liveWeb = web
+                pin = { let target = try web.targetForClick(eventUptime: ProcessInfo.processInfo.systemUptime); return Task { target } }
+            }
         } else {
             adapter = UnavailableAdapter()
             pin = { throw WebAdapterError.invalidTarget }
@@ -81,7 +95,7 @@ final class TrayOwner {
                          captureEntry: prefs.builtInScreenshotEnabled, defaultMode: prefs.defaultMode,
                          ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet, pin: pin,
                          permission: attachmentPermission(executorAvailable: executor != nil, mayPrompt: testSession == nil,
-                            checker: NativeAutomationPermissionChecker(browsers: product == nil ? [.chrome] : AttachmentBrowser.allCases)),
+                            checker: NativeAutomationPermissionChecker(browsers: productAttachments ? AttachmentBrowser.allCases : [.chrome])),
                          notify: notify, report: report)
         if let bound {
             owner.mayObserveTestClaim = { bound.hasClaim }
@@ -90,15 +104,20 @@ final class TrayOwner {
         if testSession != nil {
             owner.hasCapturePermission = { CGPreflightScreenCaptureAccess() }
         }
-        if let product {
-            owner.checkAsset = { try product.checkAsset($0) }
-            owner.cancelDraftSelections = { product.cancelSelections() }
+        if let liveWeb {
+            owner.webAdapter = liveWeb
+            owner.pinAtEvent = { uptime in
+                let target = try liveWeb.targetForClick(eventUptime: uptime)
+                return Task { target }
+            }
         }
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
-        let recovered = try await owner.importer.recover()
-        if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
-            report("部分截图缺失或无法校验，已保留原记录。")
+        if recoverImports {
+            let recovered = try await owner.importer.recover()
+            if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
+                report("部分截图缺失或无法校验，已保留原记录。")
+            }
         }
         return owner
     }
@@ -177,10 +196,12 @@ final class TrayOwner {
         while await transfer.hasInFlightAttachmentWork {
             try? await Task.sleep(for: .milliseconds(100))
         }
+        await webAdapter?.finishRetirementForExit()
     }
     func close() {
         guard !cancelled else { return }
         cancelled = true; cancelPresses()
+        webAdapter?.stopPreparingForExit()
         captureController?.setEnabled(false); captureController = nil
         if let job = systemCapture, !job.completing { job.process.terminate() }
         exposureChanged(false); thumbnails.clear()

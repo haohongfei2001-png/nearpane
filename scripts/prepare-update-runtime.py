@@ -18,7 +18,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 PIN = json.loads((ROOT / 'Dependencies/update-runtime.json').read_text())
-FEED_URL = 'https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml'
+FEED_URL = 'https://nearpane.com/updates/nearpane/appcast.xml'
 RUN = os.environ.get('NEARPANE_RUN_ID', '')
 if RUN and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', RUN):
     raise ValueError('Invalid isolated run ID')

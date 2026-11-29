@@ -81,19 +81,19 @@ public final class LyricAppModel: ObservableObject {
     // This is presentation-only: the repository result is still accepted normally.
     var pausedPanelContent: LyricPanelContent?
 
-    public convenience init(storageURL: URL? = nil, defaults: UserDefaults = .standard) {
+    public convenience init(storageURL: URL? = nil, defaults: UserDefaults = .standard, helperDirectory: URL? = nil) {
         let settings = LyricSettings.load(from: defaults)
         let directory = storageURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("HOLDSNOW/LyricTile", isDirectory: true)
-        self.init(repository: LyricRepository(storageURL: directory, onlineEnabled: settings.onlineLyrics), defaults: defaults)
+        self.init(repository: LyricRepository(storageURL: directory, onlineEnabled: settings.onlineLyrics), defaults: defaults, helperDirectory: helperDirectory)
     }
 
     // Internal composition keeps async regression tests on the real repository without
     // starting a player or acquiring the production session lease.
-    init(repository: LyricRepository, defaults: UserDefaults) {
+    init(repository: LyricRepository, defaults: UserDefaults, helperDirectory: URL? = nil) {
         self.defaults = defaults
         settings = LyricSettings.load(from: defaults)
-        playback = PlaybackController()
+        playback = PlaybackController(helperDirectory: helperDirectory)
         self.repository = repository
         lease = TileSessionLease(moduleID: "lyrics")
     }
@@ -268,6 +268,22 @@ public final class LyricAppModel: ObservableObject {
     }
     public func openAutomationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
+    }
+    @Published public private(set) var requestingPlayerAuthorization = false
+    public func requestPlayerAuthorization(_ player: PlayerID) {
+        guard ownsSession, !requestingPlayerAuthorization else { return }
+        requestingPlayerAuthorization = true
+        Task { [weak self, playback] in
+            let result = await playback.authorize(player)
+            guard let self else { return }
+            requestingPlayerAuthorization = false
+            switch result {
+            case 0: actionMessage = "已允许访问播放器。播放一首歌后，音乐板会自动出现。"; reconnect()
+            case -600: actionMessage = "请先打开这个播放器，再点击允许访问。"
+            case -1743: actionMessage = "播放器访问未获允许。其他功能仍可使用；可在系统设置的「隐私与安全性 → 自动化」中重新允许。"
+            default: actionMessage = "暂时无法连接播放器（\(result)）。请打开播放器后重试。"
+            }
+        }
     }
     public func perform(_ command: TransportCommand) {
         guard ownsSession, !stopping, !isPerformingCommand, let expected = snapshot.selection else { return }

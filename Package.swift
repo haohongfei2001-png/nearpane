@@ -11,6 +11,7 @@ struct DomainPin: Decodable {
     struct Adaptation: Decodable { let compiledSHA256: String }
     let captureReadiness: Adaptation?
     let draftWitness: Adaptation?
+    let resourceRouting: Adaptation?
     var key: String { commit + "-" + treeSHA256 }
 }
 struct DomainLock: Decodable {
@@ -71,7 +72,7 @@ if full {
     let cache = (run.isEmpty ? ".build" : "build/standalone." + run + "/cache") + "/domain-cache-v1/"
     let saytile = cache + speech.key + "/Sources/"
     let riftlet = cache + tray.key + "/Sources/"
-    guard let witness = tray.draftWitness else { fatalError("Missing Riftlet click witness bridge") }
+    guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
     let voiceSuffix = speech.captureReadiness.map { "-" + $0.compiledSHA256 } ?? ""
     let lyricSources = "Products/LyricTile/Sources/"
     targets += [

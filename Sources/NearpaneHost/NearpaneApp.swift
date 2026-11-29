@@ -612,7 +612,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         #if canImport(RiftletCore) && canImport(SaytileKit)
-        if CandidateProfile.selected, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
+        if CandidateProfile.selected, !PublicReleasePreset.isActive, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             let service = SelectionTranslation(support: support)
             selectionService = service
@@ -701,8 +701,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             FileManager.default.fileExists(atPath: $0.appendingPathComponent("target-binding.json").path)
         } == true
         traceFullscreenStartup("constructing-modules")
+        let installation: OfficialModuleStore? = PublicReleasePreset.isActive
+            ? OfficialModuleStore(root: support.appendingPathComponent("Nearpane/Modules", isDirectory: true)) : nil
+        await installation?.prepare()
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
-                                      candidate: candidate, boundDraft: boundDraft)
+                                      candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
@@ -716,7 +719,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !independent { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if testSession == nil { provider = NativeDesktopProvider.packaged() }
+        if PublicReleasePreset.isActive { provider = UnavailableDesktopProvider() }
+        else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
             if AppleStageMergeFixture.isRunning {
@@ -893,11 +897,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
             installMenu()
-            if ProcessInfo.processInfo.environment["NEARPANE_NATIVE_ACCEPTANCE"] == nil, testSession == nil {
+            if !PublicReleasePreset.isActive, ProcessInfo.processInfo.environment["NEARPANE_NATIVE_ACCEPTANCE"] == nil, testSession == nil {
                 DesktopOverviewShortcut.shared.start(session.configuration.overviewShortcut,
                     eligible: { [weak self] in self?.overviewAvailable == true },
                     open: { [weak self] in self?.openWindowOverview() == true })
                 Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "WindowOverview").notice("Shortcut: \(DesktopOverviewShortcut.shared.status, privacy: .public)")
+            }
+            if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
+                settingsNavigation.showModules()
+                pendingMainWindow = true
+                UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
             }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
         }
@@ -1032,8 +1041,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = action("仓库…", #selector(showLibrary))
         _ = action("设置…", #selector(showGeneralSettings))
         menu.addItem(.separator())
-        _ = action("显示本屏窗口总览", #selector(showWindowOverview))
-        _ = action("窗口管理…", #selector(showWindowManagement))
+        if !PublicReleasePreset.isActive {
+            _ = action("显示本屏窗口总览", #selector(showWindowOverview))
+            _ = action("窗口管理…", #selector(showWindowManagement))
+        }
         _ = action("隐藏侧栏", #selector(toggleSurface))
         menu.addItem(.separator())
         let update = action("更新状态…", #selector(checkForUpdates))

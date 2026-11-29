@@ -212,7 +212,7 @@ public struct VoiceSurface: View {
                         .lineLimit(2).help(issue)
                 }
             }
-            .padding(.horizontal, settings.points(.textPadding, in: size.width))
+            .padding(.horizontal, VoiceControlMetrics.transcriptSide)
             .frame(maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 8) {
@@ -223,7 +223,7 @@ public struct VoiceSurface: View {
             .padding(.leading, VoiceControlMetrics.leading)
             .padding(.trailing, VoiceControlMetrics.trailing)
         }
-        .padding(.top, VoiceControlMetrics.top)
+        .padding(.top, VoiceControlMetrics.transcriptTop)
         .padding(.bottom, VoiceControlMetrics.bottom)
     }
 

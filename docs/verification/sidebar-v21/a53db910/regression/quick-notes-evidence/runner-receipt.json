@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "processes": [
+    {
+      "mode": "ui",
+      "label": "native-ui",
+      "session": "43cdca94-4ee3-4ccc-b55d-733e72977a2b",
+      "pid": 23186,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "readback",
+      "label": "normal-restart",
+      "session": "43cdca94-4ee3-4ccc-b55d-733e72977a2b",
+      "pid": 24397,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-write",
+      "label": "crash-write",
+      "session": "43cdca94-4ee3-4ccc-b55d-733e72977a2b",
+      "pid": 24407,
+      "exit": -9,
+      "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
+      "readyMarkerObserved": true,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-readback",
+      "label": "crash-restart",
+      "session": "43cdca94-4ee3-4ccc-b55d-733e72977a2b",
+      "pid": 24745,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration",
+      "session": "327378fc-5040-410f-922b-16c227fff06c",
+      "pid": 24759,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration-restart",
+      "session": "327378fc-5040-410f-922b-16c227fff06c",
+      "pid": 24769,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    }
+  ],
+  "checks": [
+    {
+      "check": "real-application-termination",
+      "passed": true,
+      "detail": "Requires NSApplication.willTerminateNotification and the production delegate's committed shutdown, with unchanged records on disk.",
+      "receipt": "native/normal-termination.json"
+    },
+    {
+      "check": "legacy-backup-and-other-domains",
+      "passed": true,
+      "originalSHA256": "c11674a7830f9440c23096e88d57cb74cfa009fb91e0d2697f120fa71a4b4122",
+      "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."
+    },
+    {
+      "check": "migration-idempotent-relaunch",
+      "passed": true,
+      "detail": "A second independent Host process leaves the v2 file byte-identical."
+    }
+  ],
+  "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+  "sourceCommit": "4a24b9ab7ae5e88b660fdd17c4b7421226ba8560",
+  "candidateExecutableSHA256": "f7ae9f679e7386026ee1e6f144a2813c8a80bbf930e2372ab81be3aa674c0301",
+  "fixtureExecutableSHA256": "8c0cd9424a366ac24d625246ca01f0be4076ceae2598e0196aa8666949ceb4fc",
+  "fixtureBundleID": "com.holdsnow.nearpane.alpha",
+  "materialPreference": {
+    "originalReduceTransparency": "1",
+    "normalMaterialRequested": true,
+    "requestError": null,
+    "restored": true
+  }
+}

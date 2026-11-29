@@ -115,7 +115,8 @@ struct NativeWindowGroupCard: View {
                                                   name: { badges[$0.id]?.name ?? "窗口" })
         let byKey = Dictionary(uniqueKeysWithValues: choices.map { ($0.id, $0) })
         let unplaced = choices.filter { projectedFrame($0.window, canvas: canvas) == nil }
-        SpacePreviewCard(size: previewSize, settings: glass, selected: selected, selectBackground: selectGroup) {
+        SpacePreviewCard(size: previewSize, settings: glass, selected: selected,
+                         hoverEnabled: selectGroup != nil, selectBackground: selectGroup) {
             ZStack(alignment: .topLeading) {
                 if let selectGroup {
                     Button(action: selectGroup) { Color.clear.contentShape(Rectangle()) }

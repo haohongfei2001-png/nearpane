@@ -195,14 +195,16 @@ public struct EdgeSurfaceView: View {
 
     private func stowedNotes(_ notebook: SidebarNotebook, horizontal: Bool) -> some View {
         Button { toggleExpanded(BuiltinCatalog.memo) } label: {
-            let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
+            let axis = horizontal ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
             axis {
                 Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .regular))
                 Text(notebook.activeRecord.map { $0.body.isEmpty ? "记下一点想法…" : $0.body }
                      ?? notebook.unfinishedTasks.first?.body ?? "记下一点想法…")
-                    .font(.system(size: 13)).lineLimit(horizontal ? 3 : 1)
+                    .font(.system(size: 13)).lineLimit(horizontal ? 6 : 1)
+                    .multilineTextAlignment(.leading)
                 if !horizontal { Spacer(minLength: 0) }
-            }.padding(horizontal ? 8 : 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.padding(horizontal ? 8 : 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: horizontal ? .leading : .center)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("展开随手记").accessibilityIdentifier("quick-notes-expand")
     }
@@ -211,10 +213,18 @@ public struct EdgeSurfaceView: View {
         Button { modules?.openManagementPage?(BuiltinCatalog.clock, nil) } label: {
             if clockVisible {
             TimelineView(.everyMinute) { tick in
-                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+                let formattedTime = LocalClock.time(tick.date)
+                let visibleTime = horizontal ? horizontalClockTime(tick.date) : AttributedString(formattedTime)
+                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                 axis {
-                    Text(LocalClock.time(tick.date)).font(.system(size: 15, weight: .medium)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                    // A narrow horizontal column shares the full sidebar height.
+                    // Give its primary content a readable scale; localized AM/PM
+                    // can wrap instead of shrinking the whole time to a caption.
+                    Text(visibleTime)
+                        .font(.system(size: horizontal ? 22 : 15, weight: horizontal ? .regular : .medium))
+                        .monospacedDigit().multilineTextAlignment(.center)
+                        .lineLimit(horizontal ? 2 : 1).minimumScaleFactor(horizontal ? 0.9 : 0.8)
+                        .accessibilityLabel(formattedTime)
                     if !horizontal { Spacer(minLength: 0) }
                     if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
                         Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()
@@ -231,6 +241,22 @@ public struct EdgeSurfaceView: View {
             }
         }.buttonStyle(.plain).accessibilityLabel("时钟")
             .accessibilityIdentifier("sidebar-clock").help("时钟与时区")
+    }
+
+    private func horizontalClockTime(_ date: Date) -> AttributedString {
+        var time = LocalClock.attributedTime(date)
+        // Allow wrapping without discarding the localized period or its order.
+        // Replace separators first so Foundation's field ranges stay authoritative.
+        for separator in ["\u{202F}", "\u{00A0}"] {
+            while let range = time.range(of: separator) {
+                time.replaceSubrange(range, with: AttributedString(" "))
+            }
+        }
+        for run in time.runs where run.attributes.foundation.dateField == .amPM {
+            time[run.range].font = .system(size: 12, weight: .regular)
+            time[run.range].foregroundColor = Color(nsColor: SidebarTextColor.secondary)
+        }
+        return time
     }
 
     private func enabled(_ id: String) -> Bool {

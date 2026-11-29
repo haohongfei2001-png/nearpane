@@ -1,10 +1,21 @@
 #import "CPlayerBridge.h"
 #import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
 #import <ScriptingBridge/ScriptingBridge.h>
 #import <math.h>
 #import <float.h>
 #import <libproc.h>
 #import <sys/sysctl.h>
+
+int32_t LTPAuthorizePlayer(BOOL spotify) {
+    @autoreleasepool {
+        NSString *bundle = spotify ? @"com.spotify.client" : @"com.apple.Music";
+        NSRunningApplication *player = [NSRunningApplication runningApplicationsWithBundleIdentifier:bundle].firstObject;
+        if (!player || player.terminated) return procNotFound;
+        NSAppleEventDescriptor *target = [NSAppleEventDescriptor descriptorWithProcessIdentifier:player.processIdentifier];
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true);
+    }
+}
 
 // Only selectors present in the Music/Spotify scripting dictionaries are declared.
 // There are no generated third-party bridge headers or private entitlements here.
@@ -163,6 +174,8 @@ NSData *LTPReadPlayer(int32_t pid, BOOL spotify, BOOL includeArtwork) {
                         if (artworks.count > 0) {
                             id art = [artworks objectAtIndex:0];
                             id raw = [art valueForKey:@"rawData"];
+                            if ([raw isKindOfClass:SBObject.class]) raw = [raw get];
+                            if ([raw isKindOfClass:NSAppleEventDescriptor.class]) raw = [(NSAppleEventDescriptor *)raw data];
                             if ([raw isKindOfClass:NSData.class] && [raw length] <= 8 * 1024 * 1024) {
                                 result[@"artworkBase64"] = [raw base64EncodedStringWithOptions:0];
                             }

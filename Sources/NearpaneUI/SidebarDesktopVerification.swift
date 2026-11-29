@@ -12,9 +12,13 @@ import NearpaneCore
         let frame: SurfaceRect
     }
     private struct Documents: Decodable {
+        struct Command: Decodable { let layout: String? }
         let pid: Int32
         let executable: String
         let windows: [DocumentWindow]
+        let ready: Bool
+        let expectedWindowCount: Int
+        let command: Command
     }
     @MainActor private final class Source {
         let url: URL
@@ -23,6 +27,7 @@ import NearpaneCore
         let executable: URL
         let screen: ScreenGeometry
         var maximumCount = 0
+        var documentLayout = "natural"
 
         init(url: URL, screen: ScreenGeometry) throws {
             self.url = url; self.screen = screen
@@ -46,7 +51,10 @@ import NearpaneCore
                 throw CocoaError(.fileReadNoPermission)
             }
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
-            guard documents.pid == pid, documents.executable == executable.path else { throw CocoaError(.fileReadCorruptFile) }
+            guard documents.pid == pid, documents.executable == executable.path,
+                  documents.ready, documents.windows.count == documents.expectedWindowCount,
+                  documents.windows.count >= maximumCount,
+                  (documents.command.layout ?? "natural") == documentLayout else { throw CocoaError(.fileReadCorruptFile) }
             let active = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
             let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
             var observations: [WindowObservation] = []
@@ -125,8 +133,9 @@ import NearpaneCore
         _ = modules.notebook.createTask(body: "整理今天的观察")
     }
 
-    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool) async throws {
+    public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural") async throws {
         source.maximumCount = spaceCount
+        source.documentLayout = documentLayout
         var settings = DisplaySettings()
         settings.edge = edge
         host.setDisplaySettings(settings, id: screen.id)
@@ -209,6 +218,14 @@ import NearpaneCore
          "captureRequests": previews.gallery.captureRequests,
          "liveStreams": previews.gallery.activeStreamCount,
          "deliveredFrames": previews.gallery.deliveredFrameCount,
+         "documentLayout": source.documentLayout,
+         "windows": previews.currentDesktop?.snapshot?.windows.compactMap { window -> [String: Any]? in
+             guard let metadata = window.metadata else { return nil }
+             let frame = metadata.globalFrame
+             return ["number": metadata.number, "pid": metadata.pid,
+                     "frame": ["x": frame.x, "y": frame.y, "width": frame.width, "height": frame.height]]
+         } ?? [],
+         "grouping": "Standalone previews; no native Space membership or multi-window group is asserted",
          "scope": "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification"]
     }
 

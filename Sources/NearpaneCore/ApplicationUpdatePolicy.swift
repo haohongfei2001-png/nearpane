@@ -3,7 +3,7 @@ import Foundation
 /// The release channel is part of the signed App. User preferences belong to
 /// Sparkle's persistent settings and cannot replace this channel or its key.
 public enum ApplicationUpdatePolicy {
-    public static let feedURL = "https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml"
+    public static let feedURL = "https://nearpane.com/updates/nearpane/appcast.xml"
     public static let checkInterval: TimeInterval = 86_400
 
     public static func configurationProblem(_ info: [String: Any]) -> String? {

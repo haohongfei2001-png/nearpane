@@ -8,6 +8,20 @@ import CPlayerBridge
 final class AppleEventClient: @unchecked Sendable {
     static let revision = "holdsnow-appleevents-v1"
     private let queue = DispatchQueue(label: "com.holdsnow.lyrictile.apple-events", qos: .utility)
+    func authorize(_ player: PlayerID) async -> Int32 {
+        #if os(macOS)
+        guard player == .appleMusic || player == .spotify else { return 0 }
+        return await withCheckedContinuation { continuation in
+            // The system prompt may remain open while the user decides. Keep it
+            // off both the main thread and the bounded observation queue.
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: LTPAuthorizePlayer(player == .spotify))
+            }
+        }
+        #else
+        return -600
+        #endif
+    }
     func read(_ process: PlayerProcess, artwork: Bool = false) async throws -> PlayerObservation {
         #if os(macOS)
         let data: Data = await withCheckedContinuation { continuation in

@@ -258,12 +258,58 @@ def voice_bindings(cache, pin, updates=None):
 
 
 def adapter_bindings(cache, pin):
+    if "resourceRouting" in pin:
+        return routed_adapter_bindings(cache, pin)
     adjustment = pin["draftWitness"]
     upstream = cache / key(pin) / "Sources/RiftletAdapters"
     original = upstream / "ChromeAppleEventsExecutor.swift"
     links = {child.name: child for child in upstream.iterdir() if child != original}
     dest = cache / ("adapters-" + key(pin) + "-" + adjustment["compiledSHA256"])
     module_bindings(cache, dest, links, original, "riftlet-draft-witness.patch", adjustment)
+
+
+def routed_adapter_bindings(cache, pin):
+    """Keep official module routing reproducible without changing upstream attachment code."""
+    routing = pin["resourceRouting"]
+    receipt = {k: v for k, v in routing.items() if k != "compiledSHA256"}
+    digest = hashlib.sha256(json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    require(digest == routing["compiledSHA256"], "Invalid Riftlet resource routing receipt")
+    upstream = cache / key(pin) / "Sources/RiftletAdapters"
+    dest = cache / ("adapters-" + key(pin) + "-" + digest)
+    adaptations = routing["files"]
+    require(set(adaptations) == {"ChatGPTWebPageProgram.swift", "LegacyWebObservationProgram.swift",
+                                 "ArchivedObservationCompatibility.swift"}, "Unexpected Riftlet resource adaptation")
+    addition = ROOT / "Dependencies" / routing["addedSource"]
+    require(routing["addedSource"] == "riftlet-module-resources.swift" and addition.is_file()
+            and hashlib.sha256(addition.read_bytes()).hexdigest() == routing["addedSHA256"],
+            "Invalid official module resource resolver")
+    links = {p.name: p for p in upstream.iterdir() if p.name not in adaptations}
+    links["RiftletModuleResources.swift"] = addition
+    for name, spec in adaptations.items():
+        patch = ROOT / "Dependencies" / spec["patch"]
+        require(valid_path(spec["patch"]) and "/" not in spec["patch"]
+                and hashlib.sha256(patch.read_bytes()).hexdigest() == spec["patchSHA256"],
+                f"Invalid Riftlet resource patch: {name}")
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(prefix=".bindings-", dir=cache) as work:
+            stage = Path(work) / "module"
+            stage.mkdir()
+            for name, target in links.items():
+                (stage / name).symlink_to(os.path.relpath(target, dest))
+            for name, spec in adaptations.items():
+                result = subprocess.run(["/usr/bin/patch", "-s", "-F", "0", "-o", str(stage / name),
+                                         str(upstream / name), str(ROOT / "Dependencies" / spec["patch"])], cwd=stage)
+                require(result.returncode == 0 and hashlib.sha256((stage / name).read_bytes()).hexdigest()
+                        == spec["compiledSHA256"], f"Cannot reproduce Riftlet resource routing: {name}")
+            stage.rename(dest)
+    require(not dest.is_symlink() and {p.name for p in dest.iterdir()} == set(links) | set(adaptations),
+            "Unexpected Riftlet adapter binding")
+    for name, target in links.items():
+        require((dest / name).is_symlink() and (dest / name).resolve(strict=True) == target,
+                f"Invalid Riftlet adapter link: {name}")
+    for name, spec in adaptations.items():
+        require(not (dest / name).is_symlink() and hashlib.sha256((dest / name).read_bytes()).hexdigest()
+                == spec["compiledSHA256"], f"Modified Riftlet resource routing: {name}")
 
 
 def module_bindings(cache, dest, links, original, patch_name, adjustment):

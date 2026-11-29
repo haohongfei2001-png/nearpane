@@ -1,0 +1,88 @@
+name: Nearpane 0.0.0 public candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'Products/LyricTile/**'
+      - 'Dependencies/**'
+      - 'Package.swift'
+      - 'scripts/**'
+      - '.github/workflows/public-release-000.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: public-000-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  candidate:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Identify native toolchain
+        id: toolchain
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, subprocess
+          data = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('fingerprint=' + hashlib.sha256(data).hexdigest()[:16] + '\n')
+          PY
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: native-cache
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-${{ github.sha }}
+          restore-keys: |
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
+      - name: Verify public release rejection gates
+        run: python3 scripts/test-public-release.py
+      - name: Test integrated source
+        run: |
+          mkdir -p build/public-000-evidence
+          set -o pipefail
+          bash scripts/test.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+      - name: Package both modules and the public Host preset
+        run: |
+          set -o pipefail
+          bash scripts/build-public-release.sh 2>&1 | tee build/public-000-evidence/package.log
+      - name: Inspect the actual packaged application
+        run: |
+          python3 scripts/public-release.py verify build/public-0.0.0-100/Nearpane.app > build/public-000-evidence/package-integrity.json
+      - name: Preserve engineering artifacts and explicit acceptance boundaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-0.0.0-100-engineering-only
+          path: |
+            build/public-0.0.0-100/*.zip
+            build/public-0.0.0-100/*.dmg
+            build/public-0.0.0-100/*.json
+            build/public-0.0.0-100/SHA256SUMS
+            build/public-000-evidence
+          if-no-files-found: warn
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}

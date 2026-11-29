@@ -26,6 +26,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
     private var pendingInstallation: (() -> Void)?
     private var checkingRelaunch = false
     private var installerRequestedTermination = false
+    var manualUpdates: Bool { bundle.object(forInfoDictionaryKey: "NearpaneUpdateMode") as? String == "manual" }
     #if canImport(Sparkle)
     let userDriver = EmbeddedUpdateUserDriver()
     private var engine: SPUUpdater?
@@ -52,6 +53,10 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         guard !started, !stopped else { return }
         started = true
         guard allowNetwork else { return }
+        if manualUpdates {
+            status = "此版本通过 Nearpane 官网手动更新。退出后替换「应用程序」中的 Nearpane，模块选择、设置和个人资料会保留。"
+            return
+        }
         #if canImport(Sparkle)
         let engine = SPUUpdater(hostBundle: bundle, applicationBundle: bundle, userDriver: userDriver, delegate: self)
         self.engine = engine
@@ -97,7 +102,7 @@ final class ApplicationUpdater: NSObject, ObservableObject {
         #endif
     }
 
-    var mayChangePreference: Bool { allowNetwork && started && !stopped }
+    var mayChangePreference: Bool { allowNetwork && started && !stopped && !manualUpdates }
 
     var canSwitchProfile: Bool {
         guard !stopped else { return false }
@@ -266,6 +271,11 @@ struct ApplicationUpdateSettings: View {
 
     var body: some View {
         Section("应用更新") {
+            if updater.manualUpdates {
+                Text(updater.status).font(.callout).accessibilityIdentifier("np.update.status")
+                Link("前往 Nearpane 官网", destination: PublicReleasePreset.downloadPage)
+                    .accessibilityIdentifier("np.update.website")
+            } else {
             Toggle("每天自动检查更新", isOn: Binding(get: { updater.automaticChecks },
                 set: { updater.setAutomaticChecks($0) }))
                 .disabled(!updater.mayChangePreference)
@@ -283,6 +293,7 @@ struct ApplicationUpdateSettings: View {
             if !updater.installationDeferred && !updater.sessionInProgress {
                 Button(updater.offeredVersion == nil ? "检查更新…" : "查看更新…") { updater.check() }
                     .disabled(!updater.canCheck).accessibilityIdentifier("np.update.check")
+            }
             }
         }
     }

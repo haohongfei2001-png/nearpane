@@ -1,0 +1,18 @@
+--- LegacyWebObservationProgram.swift
++++ LegacyWebObservationProgram.swift
+@@ -5,14 +5,7 @@
+ /// remains unknown; this wrapper cannot reconstruct leases or cleared proofs.
+ public enum LegacyWebObservationProgram {
+     public static func wrapping(_ current: WebPageProgram) throws -> WebPageProgram {
+-        let resources: Bundle
+-        if Bundle.main.bundleURL.pathExtension == "app" {
+-            guard let url = Bundle.main.resourceURL?.appendingPathComponent("Riftlet_RiftletAdapters.bundle"),
+-                  let packaged = Bundle(url: url) else { throw WebAdapterError.programUnavailable }
+-            resources = packaged
+-        } else {
+-            resources = Bundle.module
+-        }
++        let resources = try RiftletModuleResources.resolve()
+         guard let url = resources.url(forResource: "legacy-web-observe", withExtension: "js"),
+               let legacy = try? String(contentsOf: url, encoding: .utf8), !legacy.isEmpty,
+               !current.functionSource.isEmpty else { throw WebAdapterError.programUnavailable }

@@ -29,13 +29,13 @@ final class HostLyrics: HostModule {
     @ObservationIgnored private var hostHidden = true
     @ObservationIgnored private var policy = LyricPanelVisibilityPolicy()
 
-    init(directory: URL, verificationOnly: Bool = false) {
+    init(directory: URL, verificationOnly: Bool = false, helperDirectory: URL? = nil) {
         #if DEBUG
         self.verificationOnly = verificationOnly
         #else
         self.verificationOnly = false
         #endif
-        module = NearpaneLyricsModule(storageURL: directory)
+        module = NearpaneLyricsModule(storageURL: directory, helperDirectory: helperDirectory)
         module.openManagementPage = { [weak self] page in self?.requestManagementPage?(page.rawValue) }
         module.model.objectWillChange.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &subscriptions)
         module.$isPresented.sink { [weak self] _ in self?.scheduleRefresh() }.store(in: &subscriptions)
@@ -170,6 +170,14 @@ struct HostLyricsSettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(lyrics.status).font(.caption).foregroundStyle(.secondary)
+            Text("在音乐 App 中播放一首歌，音乐板便会自动出现在桌面。Nearpane 需要读取曲名、封面和进度，并在你点击控制时操作播放器。")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                Button(model.requestingPlayerAuthorization ? "等待系统授权…" : "允许访问 Apple Music…") {
+                    model.requestPlayerAuthorization(.appleMusic)
+                }.disabled(!model.ownsSession || model.requestingPlayerAuthorization)
+                Button("系统自动化设置") { model.openAutomationSettings() }
+            }
             Picker("跟随播放器", selection: Binding(get: { model.settings.preferredPlayer }, set: {
                 model.selectPlayer($0.flatMap(PlayerID.init(rawValue:)))
             })) {
@@ -185,9 +193,12 @@ struct HostLyricsSettings: View {
                 .font(.callout).foregroundStyle(.secondary)
             Toggle("大号歌词", isOn: $model.settings.largeText)
             Toggle("显示歌词翻译（如有）", isOn: $model.settings.showTranslation)
-            if model.snapshot.requiresAuthorization {
-                Button("允许访问播放器…") { model.openAutomationSettings() }
+            if model.settings.preferredPlayer == PlayerID.spotify.rawValue {
+                Button("允许访问 Spotify…") { model.requestPlayerAuthorization(.spotify) }
+                    .disabled(!model.ownsSession || model.requestingPlayerAuthorization)
             }
+            Text("暂时拒绝不会影响截图等其他功能。更改授权后可点击「重新连接」。")
+                .font(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("完整歌词") { model.show(.fullLyrics) }.disabled(model.document == nil)
                 Button("歌词来源") { model.show(.source) }.disabled(model.document == nil)

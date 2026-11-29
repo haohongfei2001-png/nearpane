@@ -6,15 +6,15 @@ enum LibraryError: LocalizedError {
     case absent, busy, incompatible
     var errorDescription: String? {
         switch self {
-        case .absent: return "未找到已有的 Riftlet 资料库。"
-        case .busy: return "Riftlet 资料库正被占用，无法连接。"
+        case .absent: return "截图资料库暂时不可用。"
+        case .busy: return "截图资料库正在使用，请稍后重试。"
         case .incompatible: return "此资料库格式不兼容；没有执行迁移。"
         }
     }
 }
 
 public enum RiftletLibraryFormat {
-    public static let supported = [4, 5, 6]
+    public static let supported = [4, 5, 6, 7]
 }
 
 /// Opening QueueStore directly can CREATE or migrate. Require the existing app lock and exact
@@ -22,7 +22,19 @@ public enum RiftletLibraryFormat {
 struct ExistingLibrary {
     let lock: ApplicationInstanceOwnership
     let store: QueueStore
-    static func open(_ root: URL) throws -> Self {
+    static func open(_ root: URL, createIfMissing: Bool = false) throws -> Self {
+        if createIfMissing {
+            guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path else { throw LibraryError.incompatible }
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            let db = root.appendingPathComponent("queue.sqlite")
+            if !FileManager.default.fileExists(atPath: db.path) {
+                let lock: ApplicationInstanceOwnership
+                do { lock = try ApplicationInstanceOwnership(root: root) }
+                catch { throw LibraryError.busy }
+                return try .init(lock: lock, store: QueueStore(databaseURL: db, mode: .production))
+            }
+        }
         guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path,
               (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { throw LibraryError.absent }
         let db = root.appendingPathComponent("queue.sqlite")

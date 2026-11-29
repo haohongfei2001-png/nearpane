@@ -14,10 +14,16 @@ enum VoiceControlMetrics {
     static var glyphScale: CGFloat { reference.scale }
     static var copyMarkSize: CGFloat { reference.copyMarkSize }
     static var copyStroke: CGFloat { 1.65 * reference.scale }
+    static var captureCornerRadius: CGFloat { ReferencePanelStyle.controlHeight / 2 * reference.scale }
     static var leading: CGFloat { reference.footerLeading }
     static var trailing: CGFloat { ReferencePanelStyle.footerTrailing * reference.scale }
     static var bottom: CGFloat { reference.footerBottom }
     static var top: CGFloat { reference.topPadding }
+    // Saytile's reader adds its own NSTextView inset inside the text frame.
+    // Nearpane's transcript rows have zero native inset, so the expanded
+    // surface supplies the same breathing room without moving the footer.
+    static var transcriptTop: CGFloat { reference.topPadding + 6 * reference.typeScale }
+    static var transcriptSide: CGFloat { ReferencePanelStyle.textInset * reference.scale }
 }
 
 /// Saytile's overlap-aware copy outline. The shared target keeps this one shape
@@ -61,7 +67,8 @@ struct VoiceGlassControlStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let dark = scheme == .dark
         let increased = contrast == .increased
-        let shape = RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale : 13, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: copy ? 13 * VoiceControlMetrics.glyphScale
+                                                       : VoiceControlMetrics.captureCornerRadius, style: .continuous)
         let top = dark ? 0.16 : (copy ? 0.65 : 0.58)
         let bottom = dark ? 0.08 : (copy ? 0.36 : 0.29)
         let pressed = configuration.isPressed && enabled

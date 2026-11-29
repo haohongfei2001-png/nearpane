@@ -42,9 +42,12 @@ public actor PlaybackController {
     private var commandTrace: [TransportTrace] = []
     private var remoteClocks: [PlayerID: RemoteClockContinuity] = [:]
 
-    public init() { remote = MediaRemoteClient() }
-    // Inject only a local pinned helper layout for tests/development, never a command string.
-    init(helperDirectory: URL) { remote = MediaRemoteClient(directory: helperDirectory) }
+    // Host supplies its installed, signature-checked official package directory.
+    // Standalone builds keep their bundled helper layout.
+    public init(helperDirectory: URL? = nil) { remote = MediaRemoteClient(directory: helperDirectory) }
+
+    /// Does not run during polling. The Host invokes it after the user chooses a player.
+    public func authorize(_ player: PlayerID) async -> Int32 { await apple.authorize(player) }
 
     public func updates() -> AsyncStream<PlaybackSnapshot> {
         let id = UUID()

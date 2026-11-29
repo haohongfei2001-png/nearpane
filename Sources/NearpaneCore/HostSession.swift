@@ -50,6 +50,7 @@ public final class HostSession {
     @ObservationIgnored private let store: any ConfigurationStore
     @ObservationIgnored private let provider: any DesktopObservationProvider
     @ObservationIgnored private let automaticDesktopRefreshAllowed: @MainActor () -> Bool
+    public let isPublicRelease: Bool
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
     @ObservationIgnored private var desktopTask: Task<Void, Never>?
     @ObservationIgnored private var desktopPauses = Set<DesktopObservationPause>()
@@ -57,21 +58,26 @@ public final class HostSession {
     public init(store: any ConfigurationStore, provider: (any DesktopObservationProvider)? = nil,
                 includeSampleModules: Bool = true,
                 coreFactories: [String: @MainActor () -> any HostModule] = [:],
+                publicRelease: Bool = false,
+                moduleMayStart: @escaping @MainActor (String) -> Bool = { _ in true },
                 automaticDesktopRefreshAllowed: @escaping @MainActor () -> Bool = { true }) {
         let diagnostics = Diagnostics()
         let bus = SnapshotBus(diagnostics: diagnostics)
-        let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics)
+        let registry = ModuleRegistry(bus: bus, diagnostics: diagnostics,
+            defaultEnabled: publicRelease ? PublicReleasePreset.initiallyEnabled : nil, mayStart: moduleMayStart)
         let permissions = MockPermissionBroker()
         self.diagnostics = diagnostics; self.bus = bus; self.registry = registry; self.permissions = permissions
         self.router = InteractionRouter(registry: registry, permissions: permissions, bus: bus, diagnostics: diagnostics)
         self.store = store
         self.provider = provider ?? MockDesktopObservationProvider()
         self.automaticDesktopRefreshAllowed = automaticDesktopRefreshAllowed
+        self.isPublicRelease = publicRelease
         permissions.onRevocation = { [weak registry, weak diagnostics] key in
             registry?.permissionRevoked(key.moduleID)
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
         for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
+            guard !publicRelease || PublicReleasePreset.moduleIDs.contains(manifest.id) else { continue }
             // The optional lyrics module is never represented by synthetic content.
             guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
@@ -100,6 +106,9 @@ public final class HostSession {
         let storedModules = configuration.modules
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
+        // Record a new profile once. Restarting after the user deletes a preinstalled
+        // module must not replay its initial enabled preset.
+        if isPublicRelease && storedModules.isEmpty { configuration.modules = registry.preferences }
         lastAction = nil
         configurationSaveFailed = false
         // Commit only the migration, not a new installation preset over old preferences.

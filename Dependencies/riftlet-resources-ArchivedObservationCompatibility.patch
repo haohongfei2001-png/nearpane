@@ -1,0 +1,19 @@
+--- ArchivedObservationCompatibility.swift
++++ ArchivedObservationCompatibility.swift
+@@ -5,15 +5,7 @@
+ /// Only verified SHA states are retained. No archived bytes become executable code.
+ enum ArchivedObservationCompatibility {
+     private static let prefixes: [SHA256]? = {
+-        let bundle: Bundle
+-        if Bundle.main.bundleURL.pathExtension == "app" {
+-            guard let directory = Bundle.main.resourceURL,
+-                  let embedded = Bundle(url: directory.appendingPathComponent("Riftlet_RiftletAdapters.bundle"))
+-            else { return nil }
+-            bundle = embedded
+-        } else {
+-            bundle = .module
+-        }
++        guard let bundle = try? RiftletModuleResources.resolve() else { return nil }
+         func prefix(build: Int, compressed: String, source: String, bytes: Int) -> SHA256? {
+             guard let url = bundle.url(forResource: "build\(build)-observation-fingerprint", withExtension: "dat"),
+                   let archived = try? Data(contentsOf: url), archived.count <= 64 * 1024,
