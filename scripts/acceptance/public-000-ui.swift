@@ -1,9 +1,12 @@
-// One-shot public-release UI evidence. No launch, activation, key/mouse injection,
-// permission request, or System Events. Reuse capture-panel.swift for window PNGs.
+// One-shot public-release UI evidence. No launch, activation, keys, clicks,
+// permission request, or System Events. Hover posts one mouseMoved event only.
+// Reuse capture-panel.swift for window PNGs.
 // Build: swiftc -parse-as-library scripts/acceptance/public-000-ui.swift -o /tmp/nearpane-000-ui
 // Usage: nearpane-000-ui PID BUNDLE_ID /absolute/Nearpane.app preflight|windows
 //        nearpane-000-ui PID BUNDLE_ID /absolute/Nearpane.app tree WINDOW_ID
 //        nearpane-000-ui PID BUNDLE_ID /absolute/Nearpane.app press WINDOW_ID AX_IDENTIFIER
+//        nearpane-000-ui PID BUNDLE_ID /absolute/Nearpane.app press-described WINDOW_ID ROLE DESCRIPTION
+//        nearpane-000-ui PID BUNDLE_ID /absolute/Nearpane.app hover WINDOW_ID
 import AppKit
 import ApplicationServices
 import Darwin
@@ -93,11 +96,41 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         return match
     }
 
+    static func ownsTopmostPoint(_ point: CGPoint, number: UInt32, target: Target) -> Bool {
+        guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]] else { return false }
+        // WindowServer returns front-to-back order. Do not move through an overlay
+        // or a different window belonging to the same process.
+        for row in rows {
+            guard (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0,
+                  let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: raw), bounds.contains(point) else { continue }
+            return (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.pid &&
+                (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number
+        }
+        return false
+    }
+
+    static func hitOwner(_ point: CGPoint) -> pid_t? {
+        let system = AXUIElementCreateSystemWide()
+        _ = AXUIElementSetMessagingTimeout(system, 1)
+        var hit: AXUIElement?, owner: pid_t = 0
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success,
+              let hit, AXUIElementGetPid(hit, &owner) == .success else { return nil }
+        return owner
+    }
+
+    static func requireConsole() throws {
+        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+              (session[kCGSessionUserIDKey as String] as? NSNumber)?.uint32Value == getuid(),
+              session[kCGSessionLoginDoneKey as String] as? Bool == true,
+              session[kCGSessionOnConsoleKey as String] as? Bool == true,
+              session["CGSSessionScreenIsLocked"] as? Bool != true else { throw Refusal("unlockedConsoleRequired") }
+    }
+
     static func run(_ args: [String]) throws -> ([String: Any], Int32) {
         let target = try Target(args)
-        guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
-              session["kCGSSessionOnConsoleKey"] as? Bool == true,
-              session["CGSSessionScreenIsLocked"] as? Bool != true else { throw Refusal("unlockedConsoleRequired") }
+        try requireConsole()
         var receipt: [String: Any] = ["schema": 1, "pid": target.pid, "bundleID": target.bundleID,
             "bundlePath": target.bundle.path, "processBirth": target.birth,
             "uptime": ProcessInfo.processInfo.systemUptime, "command": args[3], "issued": false]
@@ -118,10 +151,36 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
             }
             try target.validate(); receipt["ok"] = true; return (receipt, 0)
         }
-        guard (command == "tree" && args.count == 5) || (command == "press" && args.count == 6),
+        guard ((command == "tree" || command == "hover") && args.count == 5) ||
+                (command == "press" && args.count == 6) || (command == "press-described" && args.count == 7),
               let number = UInt32(args[4]), number > 0 else { throw Refusal("arguments") }
         guard AXIsProcessTrusted() else { throw Refusal("accessibilityNotGranted") }
         let selected = try window(number, target: target)
+        receipt["windowID"] = number; receipt["bounds"] = numbers(selected.bounds)
+        if command == "hover" {
+            let point = CGPoint(x: selected.bounds.midX, y: selected.bounds.midY)
+            guard point.x.isFinite, point.y.isFinite, CGPreflightPostEventAccess(), NSEvent.pressedMouseButtons == 0,
+                  let prior = CGEvent(source: nil)?.location, prior.x.isFinite, prior.y.isFinite,
+                  ownsTopmostPoint(point, number: number, target: target), hitOwner(point) == target.pid,
+                  let event = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved,
+                                      mouseCursorPosition: point, mouseButton: .left) else {
+                throw Refusal("hoverPermissionInputOrPointOwnershipUnavailable")
+            }
+            try target.validate()
+            try requireConsole()
+            guard try window(number, target: target).bounds == selected.bounds,
+                  ownsTopmostPoint(point, number: number, target: target), hitOwner(point) == target.pid,
+                  CGPreflightPostEventAccess(), NSEvent.pressedMouseButtons == 0,
+                  CGEvent(source: nil)?.location == prior else { throw Refusal("hoverTargetOrPointerChanged") }
+            receipt["priorCursor"] = [Double(prior.x), Double(prior.y)]
+            receipt["targetPoint"] = [Double(point.x), Double(point.y)]
+            receipt["event"] = "mouseMoved"; receipt["actionUptime"] = ProcessInfo.processInfo.systemUptime
+            event.post(tap: .cghidEventTap)
+            receipt["issued"] = true; receipt["ok"] = true
+            receipt["outcome"] = "movePostedObserveHoverSeparately"
+            // No warp, click, retry or automatic cursor restoration.
+            return (receipt, 0)
+        }
         let selectedRoot = try root(target, number: number, bounds: selected.bounds)
         var nodes: [AXUIElement] = [], records: [[String: Any]] = [], seen = Set<AXUIElement>(), truncated = false
         func visit(_ element: AXUIElement, parent: Int?, depth: Int) {
@@ -147,23 +206,43 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         visit(selectedRoot, parent: nil, depth: 0)
         try target.validate()
         guard try window(number, target: target).bounds == selected.bounds else { throw Refusal("selectedWindowMoved") }
-        receipt["windowID"] = number; receipt["bounds"] = numbers(selected.bounds)
         if command == "tree" {
             receipt["nodes"] = records; receipt["truncated"] = truncated; receipt["ok"] = true; return (receipt, 0)
         }
         guard !truncated else { throw Refusal("AXTreeTruncated") }
-        let matches = nodes.filter { text($0, kAXIdentifierAttribute) == args[5] }
+        var matches: [AXUIElement] = []
+        for node in nodes {
+            if command == "press" {
+                if text(node, kAXIdentifierAttribute) == args[5] { matches.append(node) }
+            } else if text(node, kAXRoleAttribute) == args[5], text(node, kAXDescriptionAttribute) == args[6] {
+                matches.append(node)
+            }
+        }
         guard matches.count == 1, let control = matches.first,
               attribute(control, kAXEnabledAttribute) as? Bool == true,
               actions(control).contains(kAXPressAction), let bounds = frame(control), !bounds.isEmpty,
               selected.bounds.contains(bounds) else { throw Refusal("controlMissingAmbiguousDisabledOrOffscreen") }
+        let actualRole = text(control, kAXRoleAttribute), actualDescription = text(control, kAXDescriptionAttribute)
         try target.validate()
+        try requireConsole()
+        var owner: pid_t = 0
         guard try window(number, target: target).bounds == selected.bounds,
-              text(control, kAXIdentifierAttribute) == args[5], attribute(control, kAXEnabledAttribute) as? Bool == true else {
+              AXUIElementGetPid(control, &owner) == .success, owner == target.pid,
+              frame(control) == bounds, selected.bounds.contains(bounds),
+              text(control, kAXRoleAttribute) == actualRole, text(control, kAXDescriptionAttribute) == actualDescription,
+              attribute(control, kAXEnabledAttribute) as? Bool == true, actions(control).contains(kAXPressAction) else {
             throw Refusal("controlChanged")
         }
+        if command == "press" {
+            guard text(control, kAXIdentifierAttribute) == args[5] else { throw Refusal("controlChanged") }
+            receipt["identifier"] = args[5]
+        } else {
+            guard actualRole == args[5], actualDescription == args[6] else { throw Refusal("controlChanged") }
+        }
+        receipt["role"] = actualRole; receipt["description"] = actualDescription
+        receipt["controlBounds"] = numbers(bounds); receipt["actionUptime"] = ProcessInfo.processInfo.systemUptime
         let result = AXUIElementPerformAction(control, kAXPressAction as CFString)
-        receipt["identifier"] = args[5]; receipt["issued"] = true; receipt["axError"] = result.rawValue
+        receipt["issued"] = true; receipt["axError"] = result.rawValue
         receipt["ok"] = result == .success
         // An error reply can follow a completed action (notably Quit). Never retry
         // automatically; independently read the resulting process/UI state.

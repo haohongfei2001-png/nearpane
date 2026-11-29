@@ -270,19 +270,34 @@ public final class LyricAppModel: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
     }
     @Published public private(set) var requestingPlayerAuthorization = false
+    @Published public private(set) var authorizingPlayer: PlayerID?
+    // Last explicit native authorization result, not a conclusion from playback.
+    // Keep this separate from song-scoped actionMessage and do not persist stale
+    // permission assumptions across launches or replace another player's result.
+    @Published public private(set) var playerAuthorizationResults: [PlayerID: Int32] = [:]
     public func requestPlayerAuthorization(_ player: PlayerID) {
-        guard ownsSession, !requestingPlayerAuthorization else { return }
+        guard player == .appleMusic || player == .spotify,
+              ownsSession, !requestingPlayerAuthorization else { return }
         requestingPlayerAuthorization = true
+        authorizingPlayer = player
         Task { [weak self, playback] in
             let result = await playback.authorize(player)
             guard let self else { return }
             requestingPlayerAuthorization = false
-            switch result {
-            case 0: actionMessage = "已允许访问播放器。播放一首歌后，音乐板会自动出现。"; reconnect()
-            case -600: actionMessage = "请先打开这个播放器，再点击允许访问。"
-            case -1743: actionMessage = "播放器访问未获允许。其他功能仍可使用；可在系统设置的「隐私与安全性 → 自动化」中重新允许。"
-            default: actionMessage = "暂时无法连接播放器（\(result)）。请打开播放器后重试。"
-            }
+            authorizingPlayer = nil
+            recordPlayerAuthorizationResult(result, for: player)
+            if result == 0 { reconnect() }
+        }
+    }
+    func recordPlayerAuthorizationResult(_ result: Int32, for player: PlayerID) {
+        guard player == .appleMusic || player == .spotify else { return }
+        playerAuthorizationResults[player] = result
+        // Preserve the standalone product's existing message presentation.
+        switch result {
+        case 0: actionMessage = "已允许访问播放器。播放一首歌后，音乐板会自动出现。"
+        case -600: actionMessage = "请先打开这个播放器，再点击允许访问。"
+        case -1743: actionMessage = "播放器访问未获允许。其他功能仍可使用；可在系统设置的「隐私与安全性 → 自动化」中重新允许。"
+        default: actionMessage = "暂时无法连接播放器（\(result)）。请打开播放器后重试。"
         }
     }
     public func perform(_ command: TransportCommand) {

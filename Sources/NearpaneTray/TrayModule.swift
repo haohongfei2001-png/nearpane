@@ -305,7 +305,13 @@ public final class TrayModule: HostModule {
         let generation = fileGeneration
         Task {
             await waitForFileImports()
-            if active, generation == fileGeneration { await refreshFiles() }
+            guard active, generation == fileGeneration else { return }
+            await refreshFiles()
+            // An official module may be installed and enabled after Host startup.
+            // Its first connection belongs to this enabled lifetime, not to the
+            // old candidate reconnect preference or a read-only archive view.
+            guard active, generation == fileGeneration, productAttachments else { return }
+            await connect()
         }
     }
     public func stop() { active = false; fileGeneration &+= 1; expiry?.cancel(); files = []; disconnect() }
