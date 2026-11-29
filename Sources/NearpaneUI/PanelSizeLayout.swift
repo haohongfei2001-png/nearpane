@@ -12,6 +12,7 @@ struct PanelSizeLayout {
           content: PanelContent, voice: Bool, tray: Bool, floating: Bool,
           toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots], voiceCompact: Bool = false,
           trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+          notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
           pinnedCount: Int = 0, expanded: Bool = false, spaceCount: Int = 1,
           displayAspectRatio: Double? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
@@ -22,7 +23,7 @@ struct PanelSizeLayout {
         let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,
             expanded: expanded, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
             referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows,
-            lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: toolOrder,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: selectedEdge, spaceCount: spaceCount,
             displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
         let maximum = horizontal ? full.width : full.height
@@ -33,7 +34,8 @@ struct PanelSizeLayout {
         frame = rect
         form = settings.sizeForm(width: rect.width, height: rect.height, content: content, voice: voice, tray: tray,
             referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows,
-            lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: toolOrder, pinnedCount: pinnedCount,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
+            toolOrder: toolOrder, pinnedCount: pinnedCount,
             edge: selectedEdge, spaceCount: spaceCount,
             displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
     }

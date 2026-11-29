@@ -51,6 +51,13 @@ public final class EmbeddedModules {
         translation = service
         service.bind(notebook: notebook, generation: generation)
     }
+    var voiceMinimumHeight: Double {
+        #if canImport(NearpaneVoice)
+        voice.sidebarMinimumHeight
+        #else
+        80
+        #endif
+    }
     var voiceCompact: Bool {
         #if canImport(NearpaneVoice)
         voice.panelIsCompact

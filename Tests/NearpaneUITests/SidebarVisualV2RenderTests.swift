@@ -153,17 +153,15 @@ struct SidebarVisualV2RenderTests {
         device?.changed(.speaking, 0.65, nil)
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
-        var expansions = 0
-        let cases: [(String, CGSize, VoiceSurfacePresentation)] = [
-            ("full", CGSize(width: 240, height: 144), .expanded),
-            ("compressed", CGSize(width: 240, height: 80), .expanded),
-            ("stowed", CGSize(width: 240, height: 44), .compact),
-            ("horizontal-stowed", CGSize(width: 128, height: 192), .compact)
+        let cases: [(String, CGSize)] = [
+            ("full", CGSize(width: 240, height: 144)),
+            ("compressed", CGSize(width: 240, height: 80)),
+            ("horizontal", CGSize(width: 192, height: 192)),
+            ("horizontal-thin", CGSize(width: 192, height: 160))
         ]
         for dark in [false, true] {
-            for (name, size, presentation) in cases {
-                let view = VoiceSurface(module, pasteboard: board, settings: .init(), presentation: presentation,
-                                        onExpand: { expansions += 1 })
+            for (name, size) in cases {
+                let view = VoiceSurface(module, pasteboard: board, settings: .init())
                     .frame(width: size.width, height: size.height)
                     .background { SurfaceGlass(radius: 20) }
                     .padding(12)
@@ -182,7 +180,7 @@ struct SidebarVisualV2RenderTests {
                 #expect(abs(left.midY - right.midY) <= 0.5 && left.maxX < right.minX)
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(left))
                 #expect(panel.frame.insetBy(dx: -1, dy: -1).contains(right))
-                if presentation == .expanded {
+                do {
                     let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
                     let container = try #require(transcript.textContainer)
                     let manager = try #require(transcript.layoutManager)
@@ -203,16 +201,34 @@ struct SidebarVisualV2RenderTests {
                     try await Task.sleep(for: .milliseconds(10))
                 }
                 #expect(board.string(forType: .string) == text)
-                if presentation == .compact {
-                    let expand = try #require(nodes.first { $0.accessibilityIdentifier() == "voice-expand" })
-                    let frame = expand.accessibilityFrame()
-                    #expect(frame.width >= 40 && frame.height >= 26)
-                    let before = expansions
-                    #expect(expand.accessibilityPerformPress())
-                    for _ in 0..<10 where expansions == before {
-                        try await Task.sleep(for: .milliseconds(10))
+                #expect(!nodes.contains { $0.accessibilityIdentifier() == "voice-expand" })
+                if dark && name == "horizontal-thin" {
+                    let windows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+                    let transcript = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
+                    #expect(transcript.accessibilityPerformPress())
+                    let editingNodes = try await accessibility(in: panel, requiring: ["voice-edit-save", "voice-edit-cancel"])
+                    #expect(module.isEditingOnBoard && module.sidebarMinimumHeight == 144)
+                    let save = try #require(editingNodes.first { $0.accessibilityIdentifier() == "voice-edit-save" })
+                    let editor = try #require(nativeViews(in: hosting).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+                    #expect(editor.visibleRect.height > 20 && panel.frame.contains(save.accessibilityFrame()))
+                    let edited = text + "\n在原位修订。"
+                    editor.insertText(edited, replacementRange: NSRange(location: 0, length: editor.string.utf16.count))
+                    #expect(save.accessibilityPerformPress())
+                    for _ in 0..<40 where module.isEditingOnBoard || module.transcript != edited {
+                        try await Task.sleep(for: .milliseconds(50))
                     }
-                    #expect(expansions == before + 1 && module.capture == .speaking)
+                    #expect(!module.isEditingOnBoard && module.transcript == edited)
+                    let revised = try #require(nativeViews(in: hosting).compactMap { $0 as? TranscriptLine.TextView }.first)
+                    #expect(revised.accessibilityPerformPress())
+                    let cancellingNodes = try await accessibility(in: panel, requiring: ["voice-edit-cancel"])
+                    let cancel = try #require(cancellingNodes.first { $0.accessibilityIdentifier() == "voice-edit-cancel" })
+                    let cancellingEditor = try #require(nativeViews(in: hosting).compactMap { $0 as? NSTextView }.first { $0.isEditable })
+                    cancellingEditor.insertText("取消这次修改", replacementRange: NSRange(location: 0, length: cancellingEditor.string.utf16.count))
+                    #expect(cancel.accessibilityPerformPress())
+                    for _ in 0..<40 where module.isEditingOnBoard { try await Task.sleep(for: .milliseconds(50)) }
+                    #expect(!module.isEditingOnBoard && module.transcript == edited)
+                    #expect(Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)) == windows)
+                    #expect(module.capture == .speaking)
                 }
                 #expect(device?.pauseCount == 0)
             }
@@ -310,9 +326,9 @@ struct SidebarVisualV2RenderTests {
                 if name == "vertical" {
                     #expect(cardSize == CGSize(width: 240, height: 142))
                     if count >= 5 {
-                        #expect(layout.collapsedTools.contains(BuiltinCatalog.voice))
-                        #expect(layout.collapsedTools.contains(BuiltinCatalog.screenshots))
-                        #expect(layout.collapsedTools.contains(BuiltinCatalog.lyrics))
+                        #expect(layout.collapsedTools.isEmpty)
+                        #expect(layout.voice.height >= 80 && layout.screenshots.height >= 76)
+                        #expect(layout.frame(for: BuiltinCatalog.lyrics)?.height == 192)
                     }
                 }
                 let display = SurfaceRect(width: 1080 * ratio, height: 1080)

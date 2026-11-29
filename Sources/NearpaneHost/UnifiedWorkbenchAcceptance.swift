@@ -541,6 +541,26 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    /// Read the frame of the actual semantic control reached from this window's
+    /// accessibility tree. No layout, scroll or model state is changed here.
+    static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {
+        let rows = accessibilityNodes(in: window, includeHitTests: true)
+        let interactive = Set(["AXButton", "AXCheckBox", "AXRadioButton", "AXSwitch"])
+        for (index, row) in rows.enumerated() where row.identifier == identifier {
+            var candidate: Int? = index
+            var depth = 0
+            while let current = candidate, !interactive.contains(rows[current].role), depth < 8 {
+                candidate = rows[current].parent; depth += 1
+            }
+            guard let candidate, interactive.contains(rows[candidate].role), rows[candidate].enabled,
+                  let frame = accessibilityFrame(rows[candidate].object),
+                  frame.origin.x.isFinite, frame.origin.y.isFinite,
+                  frame.width.isFinite, frame.height.isFinite, frame.width > 1, frame.height > 1 else { continue }
+            return frame
+        }
+        return nil
+    }
+
     /// Inspect the actual semantic button frames; this never moves a control or
     /// treats an offscreen accessibility node as a visible interaction target.
     static func visibleAccessibilityControls(_ identifiers: [String], in window: NSWindow,
@@ -990,7 +1010,7 @@ enum UnifiedWorkbenchAcceptance {
     }
 
     /// One WindowServer image of the actual display, including the observed
-    /// sidebar and its real popover. There is deliberately no view-render fallback
+    /// sidebar and other requested native windows. There is no view-render fallback
     /// or compositing: either this desktop capture succeeds or it is unavailable.
     static func captureDesktop(including windows: [NSWindow], name: String,
                                to output: URL) async throws -> [String: Any] {

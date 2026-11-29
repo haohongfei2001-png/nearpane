@@ -35,13 +35,20 @@ import NearpaneUI
 
         func state() -> QuickNotesVerificationState { modules.quickNotesVerificationState }
         func record(_ id: UUID) -> QuickNotesVerificationRecord? { state().records.first { $0.id == id } }
-        func notesEditor(in target: NSWindow) -> NSTextView? {
+        func textEditors(in target: NSWindow) -> [NSTextView] {
+            var editors: [NSTextView] = []
             var pending = target.contentView.map { [$0] } ?? []
             while let view = pending.popLast() {
-                if let editor = view as? NSTextView, editor.accessibilityIdentifier() == "quick-notes-editor" { return editor }
+                if let editor = view as? NSTextView { editors.append(editor) }
                 pending.append(contentsOf: view.subviews)
             }
-            return nil
+            return editors
+        }
+        func notesEditor(in target: NSWindow) -> NSTextView? {
+            textEditors(in: target).first { $0.accessibilityIdentifier() == "quick-notes-editor" }
+        }
+        func taskEditors(in target: NSWindow) -> [NSTextView] {
+            textEditors(in: target).filter { $0.accessibilityIdentifier()?.hasPrefix("quick-notes-task-editor-") == true }
         }
         func check(_ name: String, _ passed: Bool, _ detail: String,
                    kind: String = "production-state-readback") throws {
@@ -80,6 +87,66 @@ import NearpaneUI
             let result = try await UnifiedWorkbenchAcceptance.replaceText(text, identifier: id, in: target, diagnostics: output)
             try check(name, result, "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
                       kind: "appkit-text-input")
+        }
+        func verifyTaskDisclosure(_ expanded: Bool, in target: NSWindow, name: String) async throws {
+            var matches = false
+            var previousFrame: NSRect?
+            var stableSamples = 0
+            for _ in 0..<20 {
+                target.contentView?.layoutSubtreeIfNeeded()
+                let hasEntry = UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-add-task", in: target)
+                matches = hasEntry == expanded && (expanded || taskEditors(in: target).isEmpty)
+                let frame = target.frame
+                let settled = previousFrame.map {
+                    abs($0.minX - frame.minX) <= 1 && abs($0.minY - frame.minY) <= 1 &&
+                        abs($0.width - frame.width) <= 1 && abs($0.height - frame.height) <= 1
+                } ?? false
+                stableSamples = matches && settled ? stableSamples + 1 : 0
+                previousFrame = frame
+                if stableSamples >= 2 { break }
+                try await Task.sleep(for: .milliseconds(80))
+            }
+            try check(name, matches && stableSamples >= 2 &&
+                      UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-toggle-tasks", in: target),
+                      expanded ? "The inline task region and its add action appear only after the disclosure action."
+                        : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+                      kind: "native-accessibility-and-view-tree")
+        }
+        func toggleTasks(_ expanded: Bool, in target: NSWindow, name: String) async throws {
+            let before = state()
+            let visibleWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+            try await press("quick-notes-toggle-tasks", in: target, name: name + "-native-press")
+            try await verifyTaskDisclosure(expanded, in: target, name: name + "-inline-state")
+            try check(name + "-same-window-and-records", state() == before &&
+                      Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)).isSubset(of: visibleWindows) &&
+                      !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-expand", in: target),
+                      "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.")
+        }
+        func verifyTasksBelowActions(_ task: UUID, in target: NSWindow, name: String) async throws {
+            var observations: [String: Any] = [:]
+            var fits = false
+            for _ in 0..<20 {
+                target.contentView?.layoutSubtreeIfNeeded()
+                if let action = UnifiedWorkbenchAcceptance.nativeControlFrame("quick-notes-toggle-tasks", in: target),
+                   let editor = taskEditors(in: target).first(where: {
+                       $0.accessibilityIdentifier() == "quick-notes-task-editor-" + task.uuidString
+                   }), let viewport = editor.enclosingScrollView {
+                    let frame = target.convertToScreen(viewport.convert(viewport.bounds, to: nil))
+                    // Public AppKit screen coordinates increase upwards.
+                    fits = !viewport.isHiddenOrHasHiddenAncestor && frame.maxY <= action.minY + 1 &&
+                        target.frame.insetBy(dx: -1, dy: -1).contains(frame)
+                    observations = ["actionFrame": NSStringFromRect(action), "taskViewport": NSStringFromRect(frame),
+                        "windowFrame": NSStringFromRect(target.frame), "windowNumber": target.windowNumber,
+                        "passed": fits, "frameOrScrollOverride": false,
+                        "evidenceKind": "Actual AppKit screen frames: task viewport below the inline disclosure control"]
+                }
+                if fits { break }
+                try await Task.sleep(for: .milliseconds(80))
+            }
+            try JSONSerialization.data(withJSONObject: observations, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(name + ".json"), options: .atomic)
+            try check(name, fits, "The actual task editor is below the board's action row in the same visible native window.",
+                      kind: "native-layout-geometry")
         }
         func capture(_ target: NSWindow, _ name: String, dark: Bool = false) async throws {
             target.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
@@ -135,6 +202,7 @@ import NearpaneUI
                 try check("separate-process-state-restored", state() == expected,
                           "The separately launched packaged Host restored exact record IDs, contents, properties and active note.")
                 try saved("separate-process-disk-readback")
+                try await verifyTaskDisclosure(false, in: sidebar, name: "relaunch-keeps-task-list-closed")
                 try await capture(sidebar, mode == "readback" ? "09-normal-restart" : "10-killed-process-restart")
                 navigation.showNotebookLibrary()
                 _ = openMainWindow()
@@ -168,7 +236,10 @@ import NearpaneUI
                           migrated.records.contains { $0.id.uuidString == "44444444-4444-4444-8444-444444444444" && $0.body == "已经完成的旧事项" && $0.isCompleted },
                           "Old memo and both legacy tasks survived startup migration with task identities and completion preserved.")
                 try saved("migrated-disk-readback")
+                try await verifyTaskDisclosure(false, in: sidebar, name: "migrated-tasks-do-not-auto-expand")
                 try await capture(sidebar, "legacy-migration-sidebar")
+                try await toggleTasks(true, in: sidebar, name: "migration-explicit-task-disclosure")
+                try await capture(sidebar, "legacy-migration-tasks-open")
                 navigation.showNotebookLibrary()
                 _ = openMainWindow()
                 try await capture(window, "legacy-migration-library")
@@ -179,6 +250,7 @@ import NearpaneUI
 
             try check("fresh-profile-empty", state().records.isEmpty && state().activeRecordID == nil,
                       "Fresh Nearpane profile has no note or task and requires no additional setup.")
+            try await verifyTaskDisclosure(false, in: sidebar, name: "fresh-profile-task-list-closed")
             _ = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(
                 x: screen.frame.x + screen.frame.width / 2,
                 y: screen.frame.y + screen.frame.height / 2))
@@ -211,13 +283,13 @@ import NearpaneUI
             try check("conversion-retains-identity", record(converted)?.kind == "task" && record(converted)?.body == taskBody &&
                       state().records.filter { $0.id == converted }.count == 1,
                       "Type conversion changed one existing identity without losing or duplicating its body.")
+            try await verifyTaskDisclosure(false, in: sidebar, name: "conversion-does-not-auto-expand-tasks")
+            try await capture(sidebar, "02a-converted-task-disclosure-closed")
+            try await toggleTasks(true, in: sidebar, name: "explicit-task-disclosure")
+            try await verifyTasksBelowActions(converted, in: sidebar, name: "tasks-expand-downwards")
             try await capture(sidebar, "tasks-only")
 
-            try await capture(sidebar, "02a-converted-task")
-            // Conversion intentionally focuses the task in the bounded scroller.
-            // Its top start row may be offscreen; the persistent native footer
-            // exposes the same new-note action without scrolling away from work.
-            // Still require real AX dispatch and the new identity/input below.
+            // The active thought and explicitly opened tasks share one board.
             try await press("quick-notes-new", in: sidebar, name: "start-note-alongside-tasks")
             let currentBody = "灵感不需要先整理。\n先留下一句，再继续手上的工作。"
             try await type(currentBody, id: "quick-notes-editor", in: sidebar, name: "combined-note-input")
@@ -239,6 +311,10 @@ import NearpaneUI
                       "The actual laid-out current note and both short task bodies fit their native visible rectangles after natural reflow; no resize or scrolling workaround.",
                       kind: "native-layout-geometry")
             try await capture(sidebar, "03-note-and-tasks")
+            try await toggleTasks(false, in: sidebar, name: "recollapse-keeps-current-note-and-tasks")
+            try await capture(sidebar, "03a-note-and-tasks-recollapsed")
+            try await toggleTasks(true, in: sidebar, name: "reopen-same-inline-tasks")
+            try await verifyTasksBelowActions(converted, in: sidebar, name: "combined-tasks-below-note-actions")
 
             try await press("quick-notes-toggle-" + converted.uuidString, in: sidebar, name: "complete-task-native-action")
             try check("task-completion-stored", record(converted)?.isCompleted == true && record(converted)?.completedAt != nil,
@@ -257,7 +333,7 @@ import NearpaneUI
                       navigation.selectedNotebookRecordID == current && window.windowNumber == originalWindowNumber && window.isVisible,
                       "The sidebar reused the retained management window and selected its active note.")
             window.setContentSize(NSSize(width: 920, height: 660))
-            let editedBody = currentBody + "\n仓库里的修改也立即回到侧栏。"
+            var editedBody = currentBody + "\n仓库里的修改也立即回到侧栏。"
             try await type(editedBody, id: "notebook-editor", in: window, name: "library-native-edit")
             try check("shared-live-record", record(current)?.body == editedBody && state().activeRecordID == current,
                       "Library edits changed the same current record shown by the sidebar.")
@@ -339,7 +415,7 @@ import NearpaneUI
                         }
                         let name = "horizontal-" + direction.rawValue
                         let controls = try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(
-                            ["quick-notes-new", "quick-notes-add-task"], in: horizontal,
+                            ["quick-notes-new", "quick-notes-toggle-tasks", "quick-notes-add-task"], in: horizontal,
                             diagnostics: output, name: name + "-controls")
                         let editor = notesEditor(in: horizontal)
                         let viewport = editor?.enclosingScrollView
@@ -362,7 +438,7 @@ import NearpaneUI
                             .write(to: output.appendingPathComponent(name + "-viewport.json"), options: .atomic)
                         if !(controls && viewportVisible && textMatches) { try await capture(horizontal, name + "-failed") }
                         try check(name + "-editor-and-controls", controls && viewportVisible && textMatches,
-                                  "The unrotated production editor viewport and both action controls fit the actual horizontal window.",
+                                  "The unrotated production editor viewport, disclosure control and inline add action fit the actual horizontal window.",
                                   kind: "native-layout-geometry")
                         try check(name + "-retains-records", state() == beforeDirections,
                                   "Changing the existing display edge retained every record property and the current record identity.")
@@ -400,75 +476,68 @@ import NearpaneUI
             try check("spaces-outline-fixture-light", QuickNotesSpacesFixture.install(host: host, screen: screen),
                       "Controlled geometry-only window observations feed the production Spaces cards; no real window capture or dispatch.",
                       kind: "labelled-fixture-setup")
-            try await capture(full, "06-full-sidebar")
+            if UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-add-task", in: full) {
+                try await toggleTasks(false, in: full, name: "full-sidebar-close-task-region")
+            }
+            try await verifyTaskDisclosure(false, in: full, name: "full-sidebar-keeps-direct-note-board")
+            try check("full-sidebar-has-no-module-preview-entry", notesEditor(in: full) != nil &&
+                      !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-expand", in: full) &&
+                      !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("voice-expand", in: full) &&
+                      !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("lyrics-expand", in: full),
+                      "Space pressure retains the actual note editor and direct module boards; no module preview entry is exposed.",
+                      kind: "native-accessibility-and-view-tree")
+            guard let hoverViewport = notesEditor(in: full)?.enclosingScrollView else {
+                throw Failure("The in-place note editor has no real viewport for hover verification.")
+            }
+            let hoverState = state()
+            let hoverWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+            let hoverFrame = full.convertToScreen(hoverViewport.convert(hoverViewport.bounds, to: nil))
+            let hoverMoved = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(x: hoverFrame.midX, y: hoverFrame.midY))
+            try await verifyTaskDisclosure(false, in: full, name: "hover-keeps-task-region-closed")
+            try check("hover-keeps-one-inline-note-board", hoverMoved && state() == hoverState &&
+                      notesEditor(in: full) != nil &&
+                      Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)).isSubset(of: hoverWindows),
+                      "Moving the real pointer over the actual note editor opens no preview window and does not expand tasks or change records.",
+                      kind: "native-pointer-and-window-observation")
+            editedBody = "想法就在这张板上继续。\n需要行动时，再展开下面的待办。"
+            try await type(editedBody, id: "quick-notes-editor", in: full, name: "full-sidebar-direct-native-edit")
+            try check("full-sidebar-direct-edit-retains-identity", record(current)?.body == editedBody && state().activeRecordID == current,
+                      "Mouse input reached the compressed, original sidebar editor and updated its existing record without opening another surface.")
+            try saved("full-sidebar-direct-edit-autosaved")
+            try await capture(full, "06-full-sidebar-tasks-closed")
+            try await toggleTasks(true, in: full, name: "full-sidebar-open-tasks-in-place")
+            let fullControls = try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(
+                ["quick-notes-new", "quick-notes-toggle-tasks", "quick-notes-add-task"],
+                in: full, diagnostics: output, name: "full-sidebar-inline-controls")
+            try check("full-sidebar-inline-controls-visible", fullControls,
+                      "The existing sidebar itself exposes the note, task disclosure and task creation controls under multi-module pressure.",
+                      kind: "native-layout-geometry")
+            try await verifyTasksBelowActions(directTask, in: full, name: "full-sidebar-tasks-expand-downwards")
+            try await type("晚上给家里打个电话", id: "quick-notes-task-editor-" + directTask.uuidString,
+                           in: full, name: "full-sidebar-inline-task-native-edit")
+            try check("full-sidebar-task-edit-retains-identity", record(directTask)?.body == "晚上给家里打个电话" &&
+                      record(directTask)?.kind == "task" && record(directTask)?.isCompleted == false,
+                      "The expanded task is edited directly inside the same multi-module board and preserves its identity and unfinished state.")
+            try saved("full-sidebar-inline-task-autosaved")
+            let outsideState = state()
+            let outsideWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
+            let outsideClick = try await UnifiedWorkbenchAcceptance.clickContentCenter(in: window,
+                diagnostics: output, name: "inline-tasks-outside-click")
+            try await verifyTaskDisclosure(true, in: full, name: "outside-click-keeps-inline-tasks-open")
+            try check("outside-click-retains-inline-board", outsideClick && state() == outsideState &&
+                      Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)).isSubset(of: outsideWindows),
+                      "A real click in the existing management window leaves tasks expanded in the same sidebar with all record properties unchanged.",
+                      kind: "appkit-mouse-input-and-window-observation")
+            try await capture(full, "06a-full-sidebar-tasks-open")
+            try await captureDesktopContext([full], name: "full-sidebar-inline-light-desktop", scope: "inlineNotesDesktopLight")
             try check("spaces-outline-fixture-dark", QuickNotesSpacesFixture.install(host: host, screen: screen),
                       "Fresh controlled geometry-only observations keep the same production cards visible in dark mode.",
                       kind: "labelled-fixture-setup")
-            try await capture(full, "full-sidebar-dark", dark: true)
-
-            if SurfaceEdge(rawValue: "top") == nil || SurfaceEdge(rawValue: "bottom") == nil {
-                presentationScopes["stowedNotes"] = "NOT_AVAILABLE"
-                checks.append(["check": "stowed-notes-scope", "status": "NOT_AVAILABLE",
-                    "detail": "The pre-V2 host has no qualified V2 stowed Notes presentation.",
-                    "evidenceKind": "qualification-scope"])
-            } else if UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("quick-notes-expand", in: full) {
-                presentationScopes["stowedNotes"] = "RUNNING"
-                let beforeExpansion = state()
-                let priorVisibleWindows = Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber))
-                try await press("quick-notes-expand", in: full, name: "stowed-notes-native-expand")
-                var expanded: NSWindow?
-                for _ in 0..<25 {
-                    expanded = NSApp.windows.first {
-                        $0.isVisible && !priorVisibleWindows.contains($0.windowNumber) && notesEditor(in: $0) != nil
-                    }
-                    if expanded != nil { break }
-                    try await Task.sleep(for: .milliseconds(80))
-                }
-                guard let expanded else { throw Failure("The observed stowed Notes entry did not open a native editor popover.") }
-                let expectedText = beforeExpansion.activeRecordID.flatMap { id in
-                    beforeExpansion.records.first { $0.id == id }?.body
-                }
-                try check("stowed-notes-same-editor-content", expectedText != nil && notesEditor(in: expanded)?.string == expectedText &&
-                          state() == beforeExpansion,
-                          "The actual visible popover displays the current record without creating or changing a record identity.")
-                do {
-                    let savedFullAppearance = full.appearance, savedMainAppearance = window.appearance
-                    let savedExpandedAppearance = expanded.appearance
-                    defer {
-                        full.appearance = savedFullAppearance
-                        window.appearance = savedMainAppearance
-                        expanded.appearance = savedExpandedAppearance
-                    }
-                    // These are actual simultaneous windows. Only appearance is
-                    // changed; the host still owns their placement and geometry.
-                    full.appearance = NSAppearance(named: .aqua)
-                    window.appearance = NSAppearance(named: .aqua)
-                    try await capture(expanded, "stowed-notes-expanded")
-                    try await captureDesktopContext([full, expanded], name: "full-sidebar-notes-expanded-light",
-                        scope: "expandedNotesDesktopLight")
-                    full.appearance = NSAppearance(named: .darkAqua)
-                    window.appearance = NSAppearance(named: .darkAqua)
-                    try await capture(expanded, "stowed-notes-expanded-dark", dark: true)
-                    try await captureDesktopContext([full, expanded], name: "full-sidebar-notes-expanded-dark",
-                        scope: "expandedNotesDesktopDark")
-                }
-                let outsideClick = try await UnifiedWorkbenchAcceptance.clickContentCenter(in: window,
-                    diagnostics: output, name: "stowed-notes-outside-click")
-                for _ in 0..<25 {
-                    if !expanded.isVisible { break }
-                    try await Task.sleep(for: .milliseconds(80))
-                }
-                try check("stowed-notes-native-dismiss", outsideClick && !expanded.isVisible,
-                          "A native click in the existing main window dismissed the real Notes popover.", kind: "appkit-mouse-input")
-                try check("stowed-notes-preserves-records", state() == beforeExpansion,
-                          "Expanding and dismissing the actual stowed Notes surface retained all records and the current identity.")
-                presentationScopes["stowedNotes"] = "PASS"
-            } else {
-                presentationScopes["stowedNotes"] = "NOT_REQUIRED"
-                checks.append(["check": "stowed-notes-scope", "status": "NOT_REQUIRED",
-                    "detail": "The actual full-sidebar accessibility tree exposes no stowed Notes entry in this composition. No expansion pass is claimed.",
-                    "evidenceKind": "qualification-scope"])
-            }
+            try await capture(full, "full-sidebar-inline-dark", dark: true)
+            try await captureDesktopContext([full], name: "full-sidebar-inline-dark-desktop", scope: "inlineNotesDesktopDark")
+            try await toggleTasks(false, in: full, name: "full-sidebar-recollapse-same-board")
+            try await capture(full, "full-sidebar-tasks-recollapsed", dark: true)
+            presentationScopes["inlineNotes"] = "PASS"
             host.bus.resetDesktopSession()
             try check("one-management-window", NSApp.windows.filter {
                 $0.isVisible && $0.styleMask.contains(.titled)
@@ -485,7 +554,10 @@ import NearpaneUI
             guard let temporary = tools.window, temporary.isVisible else {
                 throw Failure("Production temporary tools workspace was unavailable.")
             }
+            try await verifyTaskDisclosure(false, in: temporary, name: "temporary-tools-task-region-closed")
             try await capture(temporary, "08-temporary-tools-workspace")
+            try await toggleTasks(true, in: temporary, name: "temporary-tools-inline-task-disclosure")
+            try await capture(temporary, "08a-temporary-tools-tasks-open")
             try check("temporary-tools-share-records", state().records.contains { $0.id == current && $0.body == editedBody },
                       "The production temporary workspace uses the existing domain instance; no real fullscreen transition claimed.")
             tools.hide()
