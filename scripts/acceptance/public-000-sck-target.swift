@@ -117,7 +117,8 @@ private func output(_ record: [String: Any]) {
                 window.isReleasedWhenClosed = false; window.isOpaque = true
                 window.backgroundColor = .black; window.hasShadow = false
                 window.animationBehavior = .none
-                window.level = .statusBar
+                // Create targets before Host selection; final 7f selectors were observed at CG layer 3.
+                window.level = .floating
                 window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
                 window.contentView = TargetView(frame: CGRect(origin: .zero, size: rect.size), side: side, displayID: display.id, full: full)
                 window.setFrame(appKit, display: true)

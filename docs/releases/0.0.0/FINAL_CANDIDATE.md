@@ -30,8 +30,9 @@
 - [源码验证收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-7f1a316.json)：exact 7f 本机模块专项 23 项通过；CI PR merge 与 7f 的完整 Git tree 相同，1,149 项 / 182 套件通过；exact 7f 优化编译通过。两条 workflow 整体仍为 CANCELLED，后续原生界面步骤未运行，不将局部成功写成完整 CI 或产品验收通过。
 - [独立匿名回读](../../verification/public-release-0.0.0/native/2026-11-29/7f-publication-independent-readback.json)已验证公开模块 Release 的全部 5 项资产 HTTP 200、长度与 SHA，两个 ZIP 解封/CRC/严格签名及原候选目录字节一致；原生音乐 ZIP 的 Apple 日志再次确认 Accepted、0 issues。Riftlet 是签名纯资源包，不称其为独立公证应用。
 - 本轮正常模块 UI 下载 build 101 Riftlet 已成功，并保留既有启用意图；此事实不代替其后截图、附加和拖拽验收。
+- [新增实际业务回读](../../verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json)：两张系统窗口截图写入已选任务目录后被 Riftlet 收录，原文件/存储文件的 PNG 尺寸、长度和 SHA 与库记录一致；这是指定目录 watcher 链，不是默认系统快捷键或 SCK 成图验收。区域选择等待阶段的真实鼠标 X 撤下选择层，约 147.73 秒后没有新增资产；在途帧取消仍未测。音乐删除、原装重装、显式启用后，三份既有歌词资料及两张 Riftlet 资产保持；真实 Music 退出后音乐板撤下、侧栏高度由 344 降至 144。上述结果不授予 Host 退出/重启、Riftlet 删除重下或首次 TCC 通过。
 - 真实浏览器 ChatGPT 访问被当前工具访问策略阻塞，宿主到草稿附加仍 **NOT_RUN/BLOCKED**；不能改记产品 FAIL 或 PASS，云浏览器与夹具不能替代。
-- [干净安装的两次实际记录](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-attempts.json)：macOS 26.7.2 / arm64 的新 run 46262693805 已从 Draft 下载最终 DMG，核对固定字节、保留 quarantine、确认 Gatekeeper 开启、Developer ID / 附票 / Gatekeeper 与安装后 7f 身份通过。随后旧驱动的 `open` 调用 30 秒超时，原结果仍为 FAIL；缺少当时的进程/窗口观察，不能推定为 App 崩溃或系统弹框。新的驱动只补启动诊断，不改产品、权限或 PASS 条件。
+- [干净安装的两次实际记录](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-attempts.json)：macOS 26.7.2 / arm64 的新 run 46262693805 已从 Draft 下载最终 DMG，核对固定字节、保留 quarantine、确认 Gatekeeper 开启、Developer ID / 附票 / Gatekeeper 与安装后 7f 身份通过。随后旧驱动的 `open` 调用 30 秒超时，原结果仍为 FAIL。[第三次原始诊断](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-standard-open.json)与真实截图确认标准首次 Open/Cancel 窗口正在等待，Apple 检查已通过；App 处于 AppTranslocation 路径、尚未 finishedLaunching，未取得崩溃证据。新的验收工具只在核对原副本/实际运行副本完整签名、源码和字节及唯一 Apple 系统窗口后请求一次正常 Open，继续原启动/资料/退出标准；这不是自动授予业务、首次 TCC 或安装 PASS。
 - 正常退出/重启、系统及产品内截图、取消和宿主排除、拖拽、必要权限恢复、最终普通安装及官网下载回读等以本轮新增收据逐项接续，尚未完成的结果不得预填。
 - 历史 Good To Go 在线歌词来源错误仍保留其来源范围；本地导入或另一首歌曲成功不覆盖该记录。
 

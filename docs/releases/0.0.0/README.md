@@ -13,8 +13,9 @@
 | 源码验证 | [7f 收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-7f1a316.json)：本机 exact 7f 模块专项 **23 项 / 1 套件，0.589 秒**通过；与 7f 完整 Git tree 相同的 PR merge checkout **1,149 项 / 182 套件，57.686 秒**通过；exact 7f 优化编译通过。两条 workflow 整体仍 **CANCELLED**，后续原生界面步骤未运行。 |
 | 真实音乐控制 | [19 份原始记录的独立回读](../../verification/public-release-0.0.0/native/2026-11-29/real-music-transport-7f1a316.json)：暂停至 42.405 秒、约 65.46 秒后板仍保留、恢复至 43.452 秒、下一首切到 Go、一次物理进度操作至 139.463 秒、后续暂停至 148.348 秒。**226.453 秒是歌曲总时长，不是第二次 seek。** 这些结果不授予整个音乐、歌词或首次权限门禁通过。 |
 | 官方模块 | [build 101 模块 prerelease](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-101)已公开，Release **462330008**。Riftlet ZIP 为 **284,533 字节**，SHA-256 `03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81`；音乐 ZIP 身份见最终候选。不得替换这些字节。7f 内通过正常模块 UI 下载 Riftlet 已成功，保留既有启用意图；截图、删除重下和附加另行验收。 |
+| 新增真实业务 | [实际回读](../../verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json)确认指定目录的两张系统窗口截图被收录；选择等待阶段鼠标 X 取消后无新资产；音乐删除、原装重装及显式启用保持三份歌词资料和两张 Riftlet 资产；真实 Music 退出后音乐板撤下。默认快捷键、SCK 成图、在途取消、Riftlet 删除重下和 Host 退出尚未由此证明。 |
 | Riftlet 来源 | 正式 [v1.0.12（69）](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12)，固定源码 `51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f`；[上游收据](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)不替代宿主实际截图验收。 |
-| 最终安装 | [run 46262693805](https://github.com/haohongfei2001-png/nearpane/actions/runs/46262693805) 已验证最终 DMG 下载、Gatekeeper 开启、保留 quarantine、签名/附票/评估及安装后 7f 身份；旧驱动 `open` 30 秒超时，原 run 为 FAIL，尚不能判断 App 状态。只读启动诊断正在补齐；[原始结果回读](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-attempts.json)保留失败与已通过子项。 |
+| 最终安装 | [run 46262693805](https://github.com/haohongfei2001-png/nearpane/actions/runs/46262693805) 已验证最终 DMG 下载、Gatekeeper 开启、保留 quarantine、签名/附票/评估及安装后 7f 身份；旧驱动 `open` 30 秒超时，原 run 为 FAIL；第三次真实诊断已定位标准首次 Open/Cancel 窗口等待。已修订验收工具以一次正常 Open 继续同包测试，尚未据此宣布首次启动通过；[原始结果回读](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-attempts.json)保留失败与已通过子项。 |
 
 ## 发行预设与官网
 
@@ -32,10 +33,10 @@
 
 ## 当前尚缺的真实闭环
 
-- **音乐剩余项：**真实上一首换曲、暂停态 seek、播放器退出与选择规则、相应间隔/连续控制，以及本候选真实封面、歌词来源与同步。已有六项控制结果按原范围保留；其他播放器未验证的支持不对外宣传。
-- **截图与文件：**完成正常截图目录选择、系统截图收录、区域/全屏及跨屏 SCK、Host 排除、连续截图、鼠标 X/Escape 与取消后的迟到结果检查；历史/仓库/翻页、失败恢复和启停/删除保资料/重下仍须绑定 7f。现有 [自有目标工具](../../../scripts/acceptance/public-000-sck-README.md)只是工具准备；两块已知显示器均为 2×，没有混合 1×/2× 实测证据。
+- **音乐剩余项：**真实上一首换曲、暂停态 seek、播放器选择与重连规则、相应间隔/连续控制，以及本候选真实封面、歌词来源与同步。已有六项控制及一次真实 Music 退出撤板结果按原范围保留；其他播放器未验证的支持不对外宣传。
+- **截图与文件：**目录选择、两张指定路径系统窗口截图收录和选择阶段 X 取消已有证据；仍须补默认系统截图路径、区域/全屏及跨屏 SCK、Host 排除、连续截图、鼠标 X/Escape 与取消后的迟到结果检查；历史/仓库/翻页、失败恢复和启停/删除保资料/重下仍须绑定 7f。现有 [自有目标工具](../../../scripts/acceptance/public-000-sck-README.md)只是工具准备；两块已知显示器均为 2×，没有混合 1×/2× 实测证据。
 - **草稿与拖拽：**真实 ChatGPT 访问受当前工具访问策略阻塞，单图/连续附加、拖拽和不自动发送保持 **NOT_RUN/BLOCKED**；不改记产品失败或通过，不以云浏览器或夹具替代。
-- **权限、组合与恢复：**首次授权、拒绝/重新授权、四种模块显示组合与四边浅深色、模块停止业务、默认宿主避让的关闭/退出恢复、正常退出/重启及资料持久化。复制的任务 profile 和既有 TCC 不能证明干净首次使用。
+- **权限、组合与恢复：**首次授权、拒绝/重新授权、四种模块显示组合与四边浅深色、Riftlet 停用/删除重下及资料保持、默认宿主避让的关闭/退出恢复、正常退出/重启及资料持久化。复制的任务 profile 和既有 TCC 不能证明干净首次使用。
 - **安装与发行：**继续同包首次启动诊断，完成安装 smoke 覆盖外的实际门禁，再按现有流程开放官网并回读最终下载包。最低系统、架构、播放器与浏览器兼容范围以实际证据确定。
 
 ## 历史记录

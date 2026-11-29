@@ -1,0 +1,297 @@
+{
+  "format": 1,
+  "reviewedAt": "2026-11-29T13:00:50Z",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "version": "0.0.0",
+  "build": 101,
+  "decision": "HOLD",
+  "scope": "Read-only independent review of completed final101 records and only the two identified PNG files. No GUI input, capture, process control, permission change, screenshot viewing or database mutation was performed by this reviewer.",
+  "evidenceDirectory": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/final101-7f1a316",
+  "identity": {
+    "hostPID": 38070,
+    "kernelBirthMicroseconds": 1795954730213276,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "candidatePathSuffix": "source/build/public-0.0.0-101-7f1a316/Nearpane.app",
+    "physicalCancelLiveCDHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+    "matchesPreviouslyVerifiedSessionAndExecutable": true,
+    "identityAnchorReceipt": "real-music-transport-7f1a316.json",
+    "allReviewedHostActionsAndAXSamplesMatchPIDBirthAndCandidatePath": true,
+    "allProfileSnapshotsNameExact7fSource": true,
+    "copiedProfile": true,
+    "firstTCCConsentTest": false
+  },
+  "systemScreenshotCollection": {
+    "result": "PASS_FOR_TWO_SUCCESSIVE_SYSTEM_WINDOW_FILES_IN_EXPLICIT_TASK_FOLDER",
+    "folderSelection": {
+      "actionFile": "folder-select-open.json",
+      "observedAt": "2026-11-29T12:39:51.733411+00:00",
+      "identifier": "OKButton",
+      "issued": true,
+      "axError": 0,
+      "consentFile": "Riftlet/nearpane-capture-source.json",
+      "consentFileSHA256": "eee71836467d217084b7106b0e613a25c074154925492017414f113d376d38f3",
+      "selectedDirectoryRelativeToTask": "home/Downloads",
+      "bookmarkContentsNotReadIntoReport": true
+    },
+    "beforeAssetCount": 0,
+    "firstImmediateReadbackCount": 1,
+    "settledReadbackCount": 2,
+    "settledReadbackAt": "2026-11-29T12:40:24.471853+00:00",
+    "libraryOrigin": "systemScreenshot",
+    "libraryStatus": "pending",
+    "libraryVisibility": "visible",
+    "generatedFiles": [
+      {
+        "file": "home/Downloads/Screenshot-2026-11-29-101-001.png",
+        "assetID": "B96A9BDE-DD79-4BA0-8402-0FD401ACB4C7",
+        "byteCount": 343160,
+        "sha256": "d543353255e6b687c0caec34146d59c5f740d27448a20fb6862bb2a8aba9ae49",
+        "pixelWidth": 1932,
+        "pixelHeight": 1476,
+        "isScreenCaptureMetadata": true,
+        "originalAndStoredPNGHeaderSizeAndHashMatchLibrary": true,
+        "commandReceiptBoundary": "Saved record says a prior screencapture created this task-owned candidate-window file; its wrapper stopped at unsupported os.listxattr. Exact original command and capture exit code are not retained in this record; no second capture was issued for this filename."
+      },
+      {
+        "file": "home/Downloads/Screenshot-2026-11-29-101-002.png",
+        "assetID": "689F3A57-47D9-4FC5-BADF-90F63FDD9A6D",
+        "byteCount": 72740,
+        "sha256": "75d4ec937ff70f3492a3dfc2e1817a56a0ddf3a6f25e4824d7e48cb6e3070778",
+        "pixelWidth": 480,
+        "pixelHeight": 688,
+        "isScreenCaptureMetadata": true,
+        "originalAndStoredPNGHeaderSizeAndHashMatchLibrary": true,
+        "command": "/usr/sbin/screencapture -x -l 125871 <task-home>/Downloads/Screenshot-2026-11-29-101-002.png",
+        "startedAt": "2026-11-29T12:40:14.013079+00:00",
+        "exitCode": 0
+      }
+    ],
+    "independentPNGMetadataAndHashReadAt": "2026-11-29T12:57:01Z",
+    "boundary": "Explicit task-folder system window capture and watcher ingestion, not the ordinary global screenshot shortcut/location, SCK output, high-rate batching, browser attachment, or pixel-content/visual quality acceptance."
+  },
+  "regionSelectionCancel": {
+    "result": "PASS_FOR_VISIBLE_MOUSE_X_DURING_REGION_SELECTION_WAIT",
+    "start": {
+      "file": "region-start-cancel-test.json",
+      "at": "2026-11-29T12:40:42.916070+00:00",
+      "identifier": "tray-capture-mode-region",
+      "issued": true,
+      "axError": 0
+    },
+    "selectionWindowReadback": {
+      "file": "region-selection-windows.json",
+      "at": "2026-11-29T12:40:43.141398+00:00",
+      "ownedWindowCount": 4,
+      "selectionBounds": [
+        [
+          -800,
+          0,
+          800,
+          1280
+        ],
+        [
+          0,
+          0,
+          1920,
+          1080
+        ]
+      ],
+      "selectionCGLayers": [
+        3,
+        3
+      ],
+      "activeSidebarLayer": 26
+    },
+    "cancel": {
+      "file": "region-physical-cancel.json",
+      "actionUptime": 920836.1947710834,
+      "identifier": "tray-capture-cancel",
+      "description": "退出截图",
+      "delivery": "physicalMouseEvents",
+      "axActionUsed": false,
+      "issued": true,
+      "mouseMovedPosted": true,
+      "mouseDownPosted": true,
+      "mouseUpPosted": true,
+      "windowID": 125871,
+      "controlBounds": [
+        1670,
+        121,
+        27,
+        63
+      ]
+    },
+    "after": {
+      "windowFile": "region-after-physical-cancel.json",
+      "at": "2026-11-29T12:45:01.362985+00:00",
+      "ownedWindowCount": 2,
+      "selectionLayersAbsent": true,
+      "sidebarLayer": 3,
+      "assetSnapshotFile": "after-region-cancel.json",
+      "assetSnapshotAt": "2026-11-29T12:47:29.094729+00:00",
+      "secondsAfterPostCancelWindowSample": 147.731744,
+      "assetCount": 2,
+      "assetRowsExactlyEqualToCollectedSnapshot": true,
+      "originalHashesPreserved": true,
+      "operationCount": 0
+    },
+    "boundary": "No completed region selection or SCK frame is demonstrated. Does not verify cancellation during an active capture/write, full-screen/cross-screen output, Host exclusion, Escape, timeout or all temporary-output cleanup.",
+    "toolingObservation": "Saved selector CG layers are 3, not the earlier acceptance helper's expected 25. A helper guard mismatch is not a product failure."
+  },
+  "musicModuleLifecycle": {
+    "result": "PASS_FOR_EXPLICIT_DELETE_BUNDLED_REINSTALL_AND_REENABLE_WITH_OBSERVED_DATA_PRESERVED",
+    "beforeAt": "2026-11-29T12:48:32.647882+00:00",
+    "delete": {
+      "actionFile": "music-module-delete.json",
+      "at": "2026-11-29T12:48:33.014449+00:00",
+      "identifier": "module-delete-com.holdsnow.nearpane.lyrictile",
+      "issued": true,
+      "axError": 0,
+      "afterAt": "2026-11-29T12:48:42.426381+00:00",
+      "installedReceiptAbsent": true,
+      "recordedInstalledFileCount": 0,
+      "deletionTombstonePresent": true,
+      "reinstallButtonPresent": true
+    },
+    "reinstall": {
+      "actionFile": "music-module-reinstall.json",
+      "at": "2026-11-29T12:48:52.358583+00:00",
+      "identifier": "module-download-com.holdsnow.nearpane.lyrictile",
+      "description": "重新安装",
+      "issued": true,
+      "axError": 0,
+      "afterAt": "2026-11-29T12:48:53.958046+00:00",
+      "installedReceiptPresent": true,
+      "recordedInstalledFileCount": 17,
+      "deletionTombstoneAbsent": true,
+      "installedArchiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+      "bundledArchiveRelativeToApp": "Contents/Resources/BundledModules/Nearpane-0.0.0-101-lyrics.zip",
+      "bundledArchiveByteCount": 66051,
+      "bundledArchiveHashMatchesInstalledReceipt": true,
+      "enableCheckboxValueBeforeExplicitEnable": 0,
+      "sourceConclusion": "The existing preinstalled-module route selects the present bundled archive. This is original-package restoration; no network-download or network-disconnected test is claimed."
+    },
+    "enable": {
+      "actionFile": "music-module-enable-again.json",
+      "at": "2026-11-29T12:49:24.792856+00:00",
+      "identifier": "module-enabled-com.holdsnow.nearpane.lyrictile",
+      "issued": true,
+      "axError": 0,
+      "boardReadbackAt": "2026-11-29T12:49:26.215803+00:00",
+      "lyricPanelPresent": true,
+      "lyricPanelBounds": [
+        1664,
+        198,
+        240,
+        192
+      ],
+      "untruncatedAXSample": true
+    },
+    "independentPreservationComparison": {
+      "stages": [
+        "music-before-delete.json",
+        "music-deleted-preservation.json",
+        "music-reinstalled-preservation.json"
+      ],
+      "existingLyricDataFileCount": 3,
+      "allThreeStagesFileBytesAndSHAEqual": true,
+      "dataSHA256": [
+        "c631ea907456ada3cc2593eb4b3685313704282d788a3610aa5d9ea74f4b0ac8",
+        "f6a1046dfbf612d3651d2159b18ae7157cb14426ce48d2233b0912c7a2602610",
+        "62f53ed9da6fa87942d07fe8e91ed911bdbd2f5dcc1736fa539bd50600607170"
+      ],
+      "riftletAssetRowsAllStagesEqual": true,
+      "riftletAssetCount": 2,
+      "riftletInstallReceiptUnchanged": true,
+      "riftletArchiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
+    },
+    "externalMusicReadbacks": {
+      "afterDeleteAfterReinstallAndAfterEnableAllEqual": true,
+      "state": "paused",
+      "persistentID": "3960A29D13DC1058",
+      "positionSeconds": 148.348007202148
+    },
+    "boundary": "Does not establish Host restart persistence, old-version upgrade installation, all personal data types, network re-download/failure retry, or the complete Riftlet disable/delete/reinstall lifecycle."
+  },
+  "playerExitBoardRemoval": {
+    "result": "PASS_FOR_OBSERVED_REAL_MUSIC_QUIT_AND_LYRIC_BOARD_REMOVAL",
+    "actionFile": "music-player-normal-quit.json",
+    "startedAt": "2026-11-29T12:52:29.889073+00:00",
+    "finishedAt": "2026-11-29T12:52:31.660046+00:00",
+    "quitInvocationExitCode": 0,
+    "lastReadbackState": "paused",
+    "lastPersistentID": "3960A29D13DC1058",
+    "musicRunningAfter": false,
+    "musicPgrepExitCode": 1,
+    "hostReadbackFile": "music-player-quit-board.json",
+    "hostReadbackAt": "2026-11-29T12:52:32.002993+00:00",
+    "sameHostPIDAndKernelBirth": true,
+    "untruncatedAXSample": true,
+    "lyricPanelAbsent": true,
+    "sidebarHeightBefore": 344,
+    "sidebarHeightAfter": 144,
+    "boundary": "One actual external Music quit observed by the same Host. Does not establish normal Host exit/restart, other players, repeated exit recovery or a fresh TCC grant."
+  },
+  "resourceObservation": {
+    "result": "OBSERVATION_ONLY",
+    "file": "resource-health-observation.json",
+    "at": "2026-11-29T12:51:29.180466+00:00",
+    "hostPID": 38070,
+    "recordedPSFieldsAfterPID": [
+      "4.4",
+      "111024",
+      "32:39"
+    ],
+    "relatedProcessCountInSavedFilter": 1,
+    "onlyHostInSavedRelatedProcessSet": true,
+    "unreleasedHelperTokensAbsentFromThatSet": [
+      "NearpaneSpacesEngine",
+      "NearpaneSpaceAction",
+      "NearpaneCornerGuardian",
+      "Saytile"
+    ],
+    "lsofExitCode": 0,
+    "relevantOpenPathCount": 13,
+    "taskGenerationLocksAndRiftletDatabaseAndDownloadsObserved": true,
+    "boundary": "Single bounded, filtered process/open-file snapshot, not a long-duration CPU/memory benchmark or proof that all unreleased business services are absent. Numeric ps fields are retained without inventing an omitted command/header."
+  },
+  "remainingNotEstablished": [
+    "Ordinary global screenshot shortcut/location",
+    "Completed SCK region/full-screen/cross-display capture and Host exclusion",
+    "In-flight capture cancellation, Escape and all temporary-output drain paths",
+    "Riftlet disable/delete/reinstall and history/scroll recovery on final7f",
+    "Real browser attachment/multiple attachments/drag/no automatic send",
+    "First TCC denial/re-authorization recovery",
+    "Normal Host exit/restart and complete final installation",
+    "All 17 real-product release gates"
+  ],
+  "rawEvidenceSHA256": {
+    "folder-select-open.json": "d51b1d41342ecff9a4f0e0d6898fc67be46ba7a3a0c74cfda01984ea4e214a88",
+    "system-captures-issued.json": "7d7cda738117260a8a8825ff9e7124d7749ee6c8cbc831716514f73b6142b24f",
+    "after-system-captures.json": "2e477b301d4114b908093aa0638bf807471c0d019cce27a12d40826ff1a1c0fd",
+    "system-captures-collected.json": "6d614c4abf8bd5d95176db32874318c36774990127dec380cd7eeaca479059cd",
+    "region-start-cancel-test.json": "8764737f3d72bd50f7da4c802c76d41a4d27aa37556aed2e6da4502de2962f66",
+    "region-selection-windows.json": "e41a9867b186e25a4e6e6ede4103c72f811f799b0a1f4a0222cd1544451e5aba",
+    "region-physical-cancel.json": "a5f8c9f05f741b0d9b567d55b885675f93788abca29910a1b1ce3ebd0124d307",
+    "region-after-physical-cancel.json": "f92b9ced709ccc9bdb0bfb45875c8b225f35f1f4f1e8048f7552eaeb1d5e1fdb",
+    "after-region-cancel.json": "830936b3424541825d68d1335e1b63fba0d094f21e523a9d0ef0d21d71a270e3",
+    "music-before-delete.json": "b6087412358679d423d60bce530ed2103beaa6557c57a4720681f89398ea2c35",
+    "music-module-delete.json": "9b911d54cb36a0f4486db67809f46c96cbc7b99b1fac47a16b5bcfbb2f0e836e",
+    "music-module-after-delete.json": "cf1c065e490634bc0102684893495e1f4e244eee9590d036d2ac74bef70e8c1d",
+    "music-module-delete-readback.json": "dc601fa24d943397531a9eb990cc7ce9a0c8c74fc439125db073c29de63c8352",
+    "music-deleted-preservation.json": "89f13998d4a1d98dae1f509ea8c38d6f50dd8645ef21f7d829903b4c315c089d",
+    "music-module-reinstall.json": "12d27771508cb41034b5a817e5e7abfe52c96640621520bdc44e8469d1b1c370",
+    "music-module-reinstall-readback.json": "180740794dc4c798a0d298063d7c9a3d9965406ce72bf4792ff3631d0e44edce",
+    "music-module-reinstalled.json": "3ce78d1e4792128d49404066ebccbe5071bfb97509d1f9b807a185f0a7614ba9",
+    "music-reinstalled-preservation.json": "79cb20239e5d39d3d11e713201d7841b6d8c734e45eb2ace057ead0418db54f1",
+    "music-module-enable-again.json": "9af60981f9cb5c738027fb649448c074d8e2a0d8e499ae22528f0869e6dfd35d",
+    "music-module-enable-again-readback.json": "c96bebe605a07495b3a918c53787d20cf8b78632c3d47467e6f1afbe100c3cb2",
+    "music-reinstalled-board.json": "05fac175a0301514e6eed49951952a5d572ce4d574560fc3388fc0f1fa65e490",
+    "music-delete-reinstall-comparison.json": "d86590f7a078048f4dde3e5cafdccd4d71c94f615b8816d2cc1bc3566fd48217",
+    "resource-health-observation.json": "80d05793b813024fd9e788921525f915402a10932114d9ef4bc75d6b4d6547d9",
+    "music-player-normal-quit.json": "d4bc5ace1e3038ab4a49074148c011e9e9ad1e9df9d8043addcf39a249d0965a",
+    "music-player-quit-board.json": "f5603ef1a96f5c3e2b51f34894de59ce1acefcebd37a18caf4257ee089664d38",
+    "before-capture.json": "4c4530f6a8ed0d7ce2277de204aa5a45eab6ed3a922ee72b536ae733e01f6967"
+  }
+}

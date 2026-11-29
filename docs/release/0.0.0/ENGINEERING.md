@@ -141,14 +141,36 @@ source receipt first; the input is not an installable public release.
 The same `public-release-000.yml` workflow has an optional
 `validation_mode=installation-smoke` dispatch path. Supply the engineering draft
 Release ID, the exact final DMG asset ID and SHA-256, and the 40-character source
-revision sealed into that App. The job downloads only that repository's draft
-asset with a `contents: read` token, restores no cache, and uses no signing keys.
+revision sealed into that App. Only this installation job requests `contents: write`
+for draft visibility; the candidate build job retains the workflow's `contents: read`
+permission. This job-scoped token is used only for GET requests to read the fixed
+engineering draft and its asset, with no remote write operation. It is passed only
+to `gh`, and removed from the environment of the observers, `open` and all other
+child commands. The job restores no cache and uses no signing keys. If GitHub
+access fails, the receipt records only HTTP status codes parsed from `gh` stderr;
+response bodies, authenticated URLs and credentials are not logged. An absent
+status remains unknown, and another failure must be diagnosed before changing
+permissions further.
 
 It first records actual absence of old Nearpane/LyricTile/Riftlet applications,
 data and processes, and an unlocked macOS 26 arm64 session. It verifies the DMG,
 Developer ID, stapled tickets, Gatekeeper and source identity, mounts read-only,
 copies into its task-owned Applications directory and uses normal `open` without
-a home override or application fixture flags. A PID/birth/path/live-signature
+a home override or application fixture flags. If the same `open` remains pending,
+the original timeout, native state and fresh-runner screenshot are retained. With
+Accessibility already granted, the only allowed confirmation is one AXPress on
+the unique standard Apple **Open** button for Nearpane, with the Internet-download
+and Apple-checked text and the test download agent explicitly matched. The helper
+requires a visible, unique dialog belonging to the signed system
+CoreServicesUIAgent; it does not require that agent to own the menu bar. It rejects
+Open Anyway, permission prompts, ambiguous windows or missing permissions, and
+never requests a new authorization or repeats a launch/input. Screenshots and
+native identities are retained before and after the request; accepting it alone
+does not pass startup. AppTranslocation is admitted only under the current user's
+temporary AppTranslocation UUID directory after the original and runtime copies
+both match the fixed source/version, Host SHA-256, live CDHash and complete
+Developer ID resource seals. The bundle identifier alone never admits a copy.
+A PID/birth/path/live-signature
 guard binds each observation and the sole normal quit request. The kernel must
 report the exact process's exit status as zero; a disappeared PID alone cannot
 pass normal termination. WindowServer proves a usable owned native window, not

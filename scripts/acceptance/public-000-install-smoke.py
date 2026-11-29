@@ -2,7 +2,8 @@
 """Install one fixed, notarized engineering DMG on a fresh macOS Actions runner.
 
 This never signs, publishes, changes TCC, deletes quarantine, force-quits, or uses
-an application fixture/home override. A blocked system prompt stays BLOCKED.
+an application fixture/home override. The sole permitted UI action is one exact
+Apple standard first-open confirmation after full candidate identity validation.
 """
 import argparse
 from contextlib import closing
@@ -67,6 +68,8 @@ class Smoke:
         self.catalog = None
         self.support = None
         self.active_identity = None
+        self.runtime_app = None
+        self.confirmation_attempted = False
         self.cdhash = None
         self.console_ready = False
         self.receipt = {"format": 1, "sourceRevision": args.expected_source, "decision": "HOLD",
@@ -76,6 +79,7 @@ class Smoke:
             "notTested": ["real_music", "screenshots", "browser_attachment", "permission_denial_and_reauthorization", "website_download"],
             "homeOverrideUsed": False, "fixtureFlagsUsed": False, "tccModified": False,
             "quarantineRemoved": False, "forceTerminationUsed": False,
+            "standardFirstOpenConfirmationAttempted": False,
             "workflowRun": os.environ.get("GITHUB_RUN_ID"), "runnerImage": os.environ.get("ImageVersion"),
             "driverRevision": os.environ.get("GITHUB_SHA"), "driverSHA256": digest(Path(__file__))}
         self.save()
@@ -94,7 +98,7 @@ class Smoke:
             environment.pop("GITHUB_TOKEN", None)
         result = subprocess.run(args, stdout=stdout if stdout is not None else subprocess.PIPE,
                                 stderr=subprocess.PIPE, timeout=timeout, env=environment)
-        if log:
+        if log and args[0] != "gh":
             with (self.output / "commands.log").open("a") as stream:
                 stream.write(json.dumps({"at": now(), "step": label, "arguments": args,
                                         "exitCode": result.returncode}) + "\n")
@@ -103,9 +107,15 @@ class Smoke:
                 stream.write(result.stderr.decode(errors="replace")[-12000:] + "\n")
         if required and result.returncode:
             if args[0] == "gh":
+                # Preserve only status codes from gh's stderr, never its response
+                # body, credential-bearing diagnostics or authenticated URLs.
+                statuses = list(dict.fromkeys(int(value) for value in re.findall(
+                    rb"\bHTTP(?:/[0-9.]+)?[ \t]+([1-5][0-9]{2})(?![0-9])", result.stderr or b"")))
                 self.write("github-access-blocked.json", {"step": label, "exitCode": result.returncode,
-                                                         "repository": REPOSITORY, "checkedAt": now()})
-                raise Blocked("The fixed engineering draft/asset could not be read with the job's repository token")
+                    "repository": REPOSITORY, "httpStatus": statuses[-1] if statuses else None,
+                    "observedHTTPStatuses": statuses, "checkedAt": now()})
+                suffix = " (HTTP " + str(statuses[-1]) + ")" if statuses else " (HTTP status not reported)"
+                raise Blocked("The fixed engineering draft/asset could not be read with the job's repository token" + suffix)
             raise ValueError(label + " failed; see the bounded command log")
         return result
 
@@ -114,7 +124,7 @@ class Smoke:
         return json.loads(result.stdout)
 
     def observe(self, label, *, preflight=False):
-        arguments = [self.observer, "preflight"] if preflight else [self.observer, "state", self.app]
+        arguments = [self.observer, "preflight"] if preflight else [self.observer, "state", self.runtime_app or self.app]
         result = json.loads(self.run(label, arguments, log=False).stdout)
         self.write(label + ".json", result)
         return result
@@ -337,6 +347,79 @@ class Smoke:
                 evidence.setdefault("crashReportReadErrors", []).append(str(error))
         self.write(label + "-launch-diagnostics.json", evidence)
 
+    def copy_arguments(self, command, target):
+        return [self.session, command, target["pid"], target["birthSeconds"], target["birthMicros"],
+                target["bundleID"], target["bundlePath"], target["liveCDHash"], self.app,
+                self.args.expected_source, self.receipt["executableSHA256"], self.build]
+
+    def bind_runtime_copy(self, label, observed):
+        # A matching bundle ID is only a discovery hint. The native helper must
+        # prove the live generation, original + runtime full seals/source/bytes,
+        # and an exact installed or per-user AppTranslocation path before binding.
+        products = observed["productProcesses"]
+        if not products:
+            return False
+        require(len(products) == 1 and products[0]["bundleID"] == HOST,
+                "Unexpected or ambiguous product process during installation")
+        result = self.run(label + "-identity", [self.session, "inspect", products[0]["pid"]], required=False, log=False)
+        identity = json.loads(result.stdout)
+        self.write(label + "-identity.json", identity)
+        if identity.get("ok") is not True:
+            raise Blocked("The pending application's exact native identity could not be verified")
+        target = identity["target"]
+        require(target["liveCDHash"] == self.cdhash, "Pending process signing hash differs from the installed candidate")
+        result = self.run(label + "-copy", self.copy_arguments("inspect-installation-copy", target), required=False, log=False)
+        proof = json.loads(result.stdout)
+        self.write(label + "-copy.json", proof)
+        if proof.get("ok") is not True:
+            raise Blocked("The runtime installation/translocation copy could not be verified: " + str(proof.get("reason", "unknown")))
+        copy = proof["installationCopy"]
+        require(copy["installedPath"] == str(self.app.resolve()) and copy["cdHash"] == self.cdhash and
+                copy["sourceRevision"] == self.args.expected_source and
+                copy["hostSHA256"] == self.receipt["executableSHA256"] and copy["fullResourceSealValidated"] is True,
+                "Native copy proof differs from the fixed installation")
+        require(Path(target["bundlePath"]).resolve() == Path(copy["runtimePath"]), "Native runtime proof path mismatch")
+        require(self.active_identity is None or self.active_identity == target,
+                "Application generation changed during installation")
+        self.runtime_app = Path(copy["runtimePath"])
+        self.active_identity = target
+        self.receipt.setdefault("runtimeCopies", []).append({"at": now(), **copy, "pid": target["pid"],
+            "birthSeconds": target["birthSeconds"], "birthMicros": target["birthMicros"]})
+        self.save()
+        return True
+
+    def confirm_standard_open(self, label):
+        if self.confirmation_attempted or label != "first-launch":
+            raise Blocked("No repeated or restart system-confirmation action is permitted")
+        observed = self.observe(label + "-before-standard-confirmation")
+        if observed.get("accessibilityGranted") is not True:
+            raise Blocked("Existing Accessibility permission is unavailable; no permission was requested")
+        if not self.bind_runtime_copy(label + "-pending", observed):
+            raise Blocked("No exact pending candidate was observed for standard first-open confirmation")
+        screen = self.run(label + "-before-standard-confirmation-screen", ["/usr/sbin/screencapture", "-x",
+            self.output / (label + "-before-standard-confirmation.png")], required=False, timeout=10)
+        if screen.returncode != 0:
+            raise Blocked("The fresh-runner confirmation screenshot was unavailable; no input was issued")
+        # Commit the one-attempt state before invoking a helper whose outcome
+        # might be interrupted. No exception, timeout or refusal permits retry.
+        self.confirmation_attempted = True
+        self.receipt["standardFirstOpenConfirmationAttempted"] = True
+        self.save()
+        result = self.run(label + "-standard-confirmation", self.copy_arguments("confirm-first-open", self.active_identity),
+                          timeout=30, required=False, log=False)
+        confirmation = json.loads(result.stdout)
+        self.write(label + "-standard-confirmation.json", confirmation)
+        self.observe(label + "-after-standard-confirmation")
+        # This screenshot is only on a fresh disposable runner; never on a user's
+        # existing desktop. An AX action result is not an application launch PASS.
+        self.run(label + "-after-standard-confirmation-screen", ["/usr/sbin/screencapture", "-x",
+                 self.output / (label + "-after-standard-confirmation.png")], required=False, timeout=10)
+        if confirmation.get("issued") is not True or confirmation.get("accepted") is not True or confirmation.get("ok") is not True:
+            raise Blocked("The one exact Apple standard first-open confirmation was unavailable/refused: " +
+                          str(confirmation.get("reason", "AX request not accepted")))
+        self.receipt["checks"]["exactStandardAppleFirstOpenConfirmationRequest"] = "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY"
+        self.save()
+
     def normal_open(self, label):
         # Wait on the open utility itself. A GUI descendant retaining an inherited
         # pipe must not make communicate() look like an open-process timeout.
@@ -358,9 +441,22 @@ class Smoke:
             except subprocess.TimeoutExpired:
                 record.update(status="TIMEOUT", finishedAt=now(), exitCode=process.poll())
                 self.write(label + "-open-request.json", record)
+                self.write(label + "-open-initial-timeout.json", dict(record))
                 self.launch_diagnostics(label, started, "Normal open process exceeded 30 seconds", process)
-                # No second launch, prompt approval, signal, or forced App exit.
-                raise
+                if process.poll() is None:
+                    self.confirm_standard_open(label)
+                # Continue the SAME launcher after the single permitted standard
+                # Open action. Never send a second open, kill a process or change
+                # quarantine/Gatekeeper/TCC to make a pending launch pass.
+                record["initialWaitTimedOut"] = True
+                record["standardConfirmationAttempted"] = self.confirmation_attempted
+                try:
+                    code = process.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    record.update(status="TIMEOUT_AFTER_CONFIRMATION", finishedAt=now(), exitCode=process.poll())
+                    self.write(label + "-open-request.json", record)
+                    self.launch_diagnostics(label + "-after-confirmation", started, "Same normal open remained pending after confirmation", process)
+                    raise Blocked("The same normal open remained pending; no repeated input or launch was issued")
         record.update(status="RETURNED", finishedAt=now(), exitCode=code,
                       elapsedSeconds=time.time() - started)
         self.write(label + "-open-request.json", record)
@@ -370,6 +466,7 @@ class Smoke:
         return started
 
     def launch(self, label, *, require_window):
+        self.runtime_app = None
         before = self.observe(label + "-before")
         require(not before["productProcesses"], "A product process is already running before launch")
         launch_started = self.normal_open(label)
@@ -377,6 +474,9 @@ class Smoke:
         last_issue = "App process not yet observed"
         while time.monotonic() < deadline:
             observed = self.observe(label + "-observation")
+            if self.runtime_app is None and observed["productProcesses"]:
+                self.bind_runtime_copy(label + "-runtime", observed)
+                observed = self.observe(label + "-bound-observation")
             pids = observed["matchingPIDs"]
             if len(pids) == 1:
                 try:
@@ -384,7 +484,8 @@ class Smoke:
                     self.write(label + "-identity.json", identity)
                     require(identity.get("ok") is True, "Live process identity is not yet available")
                     target = identity["target"]
-                    require(target["bundleID"] == HOST and Path(target["bundlePath"]) == self.app.resolve() and
+                    require(self.runtime_app is not None and target["bundleID"] == HOST and
+                            Path(target["bundlePath"]).resolve() == self.runtime_app and
                             target["liveCDHash"] == self.cdhash, "Live application differs from installed candidate")
                     require(self.active_identity is None or self.active_identity == target,
                             "The application process changed before launch completed")

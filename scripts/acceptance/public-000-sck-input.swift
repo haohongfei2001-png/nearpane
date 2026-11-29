@@ -200,7 +200,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
     static func fixtureCoverage(_ rect: CGRect, request: Request, rows: [[String: Any]]) throws {
         guard let fixture = request.fixture, let pins = request.fixtureWindows, !pins.isEmpty else { throw Refusal("fixtureRequired") }
         try fixture.validate(host: false)
-        for pin in pins { _ = try window(pin, pid: fixture.pid, rows: rows, level: NSWindow.Level.statusBar.rawValue) }
+        // Final 7f readbacks show selection CG layer 3; targets share that observed level.
+        for pin in pins { _ = try window(pin, pid: fixture.pid, rows: rows, level: NSWindow.Level.floating.rawValue) }
         let allowed = Set(pins.map(\.number)); var uncovered = [rect]
         for row in rows {
             guard row[kCGWindowIsOnscreen as String] as? Bool == true,
@@ -231,7 +232,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         }
         guard !r.selection.isEmpty, Set(r.selection.map(\.number)).count == r.selection.count else { throw Refusal("selectionWindowsRequired") }
         var selectionRects: [CGRect] = []
-        for pin in r.selection { selectionRects.append(try window(pin, pid: r.host.pid, rows: rows, visible: r.action != "escape", level: NSWindow.Level.statusBar.rawValue)) }
+        // Bind the observed 7f level, not the controller's declared pre-initialization level.
+        for pin in r.selection { selectionRects.append(try window(pin, pid: r.host.pid, rows: rows, visible: r.action != "escape", level: NSWindow.Level.floating.rawValue)) }
         for rect in selectionRects {
             guard NSScreen.screens.contains(where: { screen in
                 guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return false }

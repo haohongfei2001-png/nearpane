@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "scope": "Acceptance-tool compile verification only; no product change or new real capture acceptance.",
+  "result": "COMPILE_PASS_ONLY",
+  "productSourceObserved": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "observedBasis": {
+    "receipt": "real-module-lifecycle-7f1a316.json",
+    "receiptSHA256": "be86780251375bf81ad95265cca2615bf9b0eeffda5013a9c713d6100dcd4fab",
+    "rawWindowRecords": [
+      "region-selection-windows.json",
+      "region-before-physical-cancel.json",
+      "region-cancel-refreshed-windows.json"
+    ],
+    "observedSelectionCGLayer": 3,
+    "observedActiveControlCGLayer": 26,
+    "causalClaim": "The product declares statusBar then sets isFloatingPanel. No native probe was performed to establish that setter order causes the observed level."
+  },
+  "executableChanges": [
+    {
+      "file": "scripts/acceptance/public-000-sck-input.swift",
+      "location": "fixtureCoverage expected fixture window level",
+      "from": "NSWindow.Level.statusBar.rawValue",
+      "to": "NSWindow.Level.floating.rawValue"
+    },
+    {
+      "file": "scripts/acceptance/public-000-sck-input.swift",
+      "location": "validate expected selection window level",
+      "from": "NSWindow.Level.statusBar.rawValue",
+      "to": "NSWindow.Level.floating.rawValue"
+    },
+    {
+      "file": "scripts/acceptance/public-000-sck-target.swift",
+      "location": "target window actual level",
+      "from": ".statusBar",
+      "to": ".floating"
+    }
+  ],
+  "staticScopeVerification": {
+    "allOtherExecutableSourceLinesUnchanged": true,
+    "identityGuardsUnchanged": true,
+    "topmostAndAXHitGuardsUnchanged": true,
+    "fullRectangleCoverageGuardUnchanged": true,
+    "gestureReleaseLogicUnchanged": true,
+    "controlWindowLevelRemains26": true,
+    "gitDiffWhitespaceCheck": "PASS",
+    "productionSourceOrAcceptanceStandardsChanged": false
+  },
+  "repositoryFiles": [
+    {
+      "path": "scripts/acceptance/public-000-sck-input.swift",
+      "sha256": "185371ae06053225e60101e60e75dd2875f7396230946e1e44e4e082e6a3c72e",
+      "byteCount": 23684
+    },
+    {
+      "path": "scripts/acceptance/public-000-sck-target.swift",
+      "sha256": "e5cb79fad8ff7a5cefb4ceff1fb3bc4750ebc71f185ab1de2a4ede046d8e61b2",
+      "byteCount": 9844
+    },
+    {
+      "path": "scripts/acceptance/public-000-sck-README.md",
+      "sha256": "4724fb29f3857ecd96379ae6ed4908c9b054ad8611d47a8e3f68b210e17a2c30",
+      "byteCount": 10528
+    }
+  ],
+  "nativeCompilation": {
+    "directory": "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z",
+    "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "compiler": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+    "initialInvocation": {
+      "startedAt": "2026-11-29T13:09:13.706868+00:00",
+      "finishedAt": "2026-11-29T13:09:13.841811+00:00",
+      "result": "CLI_REJECTED_BEFORE_SOURCE_COMPILATION",
+      "reason": "error: unknown argument: '--sdk'",
+      "bothExitCodes": 1,
+      "logByteCountEach": 33,
+      "logSHA256Each": "c6b07fc473b9bd7c10ae6ebbb62f2043bedddee622877a58cc1b749f7b41ee0c",
+      "receiptFile": "compile-only.json",
+      "receiptSHA256": "6c4168b9ba71386cd2c66118c1680d6c6089d3af49e87dd7cc0d962dd8fa030e"
+    },
+    "correctedInvocation": {
+      "startedAt": "2026-11-29T13:09:39.025061+00:00",
+      "finishedAt": "2026-11-29T13:11:22.454027+00:00",
+      "result": "PASS",
+      "receiptFile": "compile-only-sdk-corrected.json",
+      "receiptSHA256": "3abc42b8f6808abaa48b67ebb2f3639b72f5b3eb1da114b33a8719aaab536a7c",
+      "compilations": [
+        {
+          "source": "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-input.swift",
+          "sourceSHA256": "185371ae06053225e60101e60e75dd2875f7396230946e1e44e4e082e6a3c72e",
+          "binary": "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-input",
+          "argv": [
+            "/usr/bin/swiftc",
+            "-sdk",
+            "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+            "-module-cache-path",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/cache-public-000-sck-input",
+            "-parse-as-library",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-input.swift",
+            "-o",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-input"
+          ],
+          "startedAt": "2026-11-29T13:09:39.028159+00:00",
+          "finishedAt": "2026-11-29T13:11:22.452249+00:00",
+          "exitCode": 0,
+          "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "logByteCount": 0,
+          "binarySHA256": "a7798f7679ef2a23fccc36bbef0f7c1be03d9ee71082a58375ead623bcf3ea46",
+          "binaryByteCount": 301960
+        },
+        {
+          "source": "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-target.swift",
+          "sourceSHA256": "e5cb79fad8ff7a5cefb4ceff1fb3bc4750ebc71f185ab1de2a4ede046d8e61b2",
+          "binary": "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/OwnedFilteredCaptureTarget",
+          "argv": [
+            "/usr/bin/swiftc",
+            "-sdk",
+            "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+            "-module-cache-path",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/cache-OwnedFilteredCaptureTarget",
+            "-parse-as-library",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/public-000-sck-target.swift",
+            "-o",
+            "/private/tmp/nearpane-public-000-20261129/sck-floating3-7f-20261129T130625Z/OwnedFilteredCaptureTarget"
+          ],
+          "startedAt": "2026-11-29T13:09:39.028253+00:00",
+          "finishedAt": "2026-11-29T13:11:22.414896+00:00",
+          "exitCode": 0,
+          "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "logByteCount": 0,
+          "binarySHA256": "28d1bc2e8704bbef7c5255f2f6788b981ccc84e3cda37adb92c806882383035d",
+          "binaryByteCount": 194952
+        }
+      ]
+    },
+    "existingBinarySHA256Before": {
+      "/private/tmp/nearpane-public-000-20261129/public-000-sck-input": "415f1f42e69796eacce74bcebe950d327373ef00f22a35c07d6af14ba118aed0",
+      "/private/tmp/nearpane-public-000-20261129/OwnedFilteredCaptureTarget-20261129.app/Contents/MacOS/OwnedFilteredCaptureTarget": "8953a421b33d8dd69bbb3b6ec5c69f225afe1cfecd9ed2cbbfedf62a2c799f45"
+    },
+    "existingBinarySHA256After": {
+      "/private/tmp/nearpane-public-000-20261129/public-000-sck-input": "415f1f42e69796eacce74bcebe950d327373ef00f22a35c07d6af14ba118aed0",
+      "/private/tmp/nearpane-public-000-20261129/OwnedFilteredCaptureTarget-20261129.app/Contents/MacOS/OwnedFilteredCaptureTarget": "8953a421b33d8dd69bbb3b6ec5c69f225afe1cfecd9ed2cbbfedf62a2c799f45"
+    },
+    "existingBinaryBytesUnchanged": true
+  },
+  "executionBoundary": {
+    "helpersExecuted": false,
+    "targetApplicationAssembled": false,
+    "targetApplicationStarted": false,
+    "GUIInputIssued": false,
+    "screenshotsTaken": false,
+    "TCCChanged": false,
+    "originalBinariesReplaced": false,
+    "productionCandidateRebuiltOrResigned": false
+  },
+  "usageBoundary": [
+    "Create the owned targets before starting the Host selection panels, and revalidate actual topmost ordering.",
+    "The revised target and input helper must be deployed deliberately as the same version; this compile operation left the original installed tools untouched.",
+    "Any menu bar, foreign window or uncovered full-screen area must still be refused by the existing complete-coverage guard.",
+    "Compilation does not establish drag, full-screen capture, Escape, pixel geometry or new product acceptance."
+  ]
+}

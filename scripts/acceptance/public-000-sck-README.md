@@ -1,18 +1,20 @@
 # 0.0.0 SCK 真实验收工具
 
-这些工具仅用于任务自有窗口的实际验收，不是产品后端、模拟截图或验收通过证明。普通用户候选仍按正式预设启动；不得注入 fixture 播放、资料库或捕获结果。当前已编译工具，但未启动目标窗口、未执行输入工具，未捕获任何屏幕。由主控逐项决定执行时机，并在用户停止使用桌面后等待充分空闲。
+这些工具仅用于任务自有窗口的实际验收，不是产品后端、模拟截图或验收通过证明。普通用户候选仍按正式预设启动；不得注入 fixture 播放、资料库或捕获结果。本次浮动层修订只做独立编译验证，不启动目标窗口、不执行输入或捕获。由主控逐项决定执行时机，并在用户停止使用桌面后等待充分空闲。
 
 ## 工具及现有位置
 
 - `public-000-sck-target.swift`：不透明颜色／文字窗口。`--cross-display` 在 Quartz `(-128,200,256,128)` 两侧各建一个窗口；`--full-screen 3` 或 `2` 覆盖指定完整显示器；`--screens` 只读拓扑，不建窗口。程序本身不截图、不发输入、不改显示设置。
 - `public-000-sck-input.swift`：`preflight REQUEST.json` 只核对；`perform REQUEST.json` 只发一个原生手势。支持 `drag-cross`、`full-click`、`cancel-click`、`escape`，不启动／激活应用，不操作浏览器，不重试，不恢复鼠标。
-- Mac 已编译目标：`/private/tmp/nearpane-public-000-20261129/OwnedFilteredCaptureTarget-20261129.app`，bundle ID `com.holdsnow.nearpane.acceptance.sck-target.20261129`。输入工具位于同目录 `public-000-sck-input`。源码、编译器和摘要见 [工具收据](../../docs/verification/public-release-0.0.0/native/2026-11-29/sck-acceptance-tooling.json)。临时目标使用 ad-hoc 签名，不能冒充正式应用签名验收。
+- Mac 原目标位置为 `/private/tmp/nearpane-public-000-20261129/OwnedFilteredCaptureTarget-20261129.app`，bundle ID `com.holdsnow.nearpane.acceptance.sck-target.20261129`；原输入工具位于同目录 `public-000-sck-input`。[旧工具收据](../../docs/verification/public-release-0.0.0/native/2026-11-29/sck-acceptance-tooling.json)保留旧层级版本的源码与摘要。本次修订在独立临时目录编译，路径和新摘要见 [浮动层编译收据](../../docs/verification/public-release-0.0.0/native/2026-11-29/sck-floating-level-tooling-7f1a316.json)，没有覆盖原二进制。使用前由主控明确部署同一修订的目标与输入工具，并重新核对运行身份；不能把旧二进制当成当前源码。临时目标使用 ad-hoc 签名，不能冒充正式应用签名验收。
 
 输入工具复用 `public-000-session.swift` 的 kernel birth、same UID、运行路径和 live signature 校验。每个请求绑定候选／目标的实际 PID、出生时刻、bundle 路径、ID 和 live CDHash；目标重编译后必须重新 inspect，不沿用旧 hash。候选只允许任务目录内的 `com.holdsnow.nearpane.alpha`，目标限制到上述独立 `.app`。
 
-动作前两次核对前台、解锁 console、已有 AX／PostEvent 权限、无按下键鼠、当前物理槽位、唯一 X、实际窗口号／边界／层级。选择层必须为 25、控制板为 26；鼠标目标还需 WindowServer topmost 与 AX hit 身份一致，X 须命中所观察的取消按钮。0.25 秒硬件空闲只是最低拒绝门槛，不代替主控额外等待，也不能在用户正在使用桌面时发动作。
+动作前两次核对前台、解锁 console、已有 AX／PostEvent 权限、无按下键鼠、当前物理槽位、唯一 X、实际窗口号／边界／层级。本修订将选择窗和自有目标绑定到 `.floating`（7f 实际 CG layer **3**），活动控制板仍为 **26**；先建立目标，再开启 Host 选择层，并由实际 topmost 读回确认顺序。鼠标目标还需 WindowServer topmost 与 AX hit 身份一致，X 须命中所观察的取消按钮。0.25 秒硬件空闲只是最低拒绝门槛，不代替主控额外等待，也不能在用户正在使用桌面时发动作。
 
-区域／全屏请求额外验证：剔除候选自己的窗口之后，捕获矩形的每一部分都由同一已绑定目标进程的已知不透明窗口覆盖。任何其他窗口遮挡、边界／进程变化或未覆盖区域都会拒绝。只检查整块矩形的覆盖关系，不读取其他应用内容。
+修订依据是最终 `7f1a3166…` 的 `region-selection-windows.json`、`region-before-physical-cancel.json` 与 `region-cancel-refreshed-windows.json` 三份实际窗口读回，摘要见 [业务收据](../../docs/verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json)。产品源码声明 `.statusBar` 后还设置 `isFloatingPanel=true`，但该顺序是否造成层级变化本轮没有原生 probe；不把推断写为已证实因果。此次只纠正验收工具对已观察候选的假设，不修改产品或验收标准。
+
+区域／全屏请求额外验证：剔除候选自己的窗口之后，捕获矩形的每一部分都由同一已绑定目标进程的已知不透明窗口覆盖。任何其他窗口遮挡、边界／进程变化或未覆盖区域都会拒绝。系统菜单栏等较高层若遮挡整屏目标，`full-click` 必须继续拒绝；不能为完成全屏测试忽略它们或放松完整覆盖。只检查整块矩形的覆盖关系，不读取其他应用内容。
 
 ## 请求 schema
 
