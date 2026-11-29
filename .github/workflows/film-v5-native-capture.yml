@@ -1,7 +1,7 @@
 name: Nearpane film V5 native supplemental capture
 on:
   push:
-    branches: [creative/nearpane-film-v5-capture-20261129]
+    branches: [feature/film-v5-capture]
     paths:
       - Marketing/FirstFilmV5/capture/**
       - Marketing/FirstFilmV5/assets/**
