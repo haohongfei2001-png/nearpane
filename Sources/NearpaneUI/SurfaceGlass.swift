@@ -173,7 +173,9 @@ struct SurfaceGlassAppearance {
         } else {
             let transparency = min(100, max(0, settings.overallTransparency ?? 24))
             let strength = (100 - transparency) / 76
-            let base = role == .space ? (dark ? 0.44 : 0.36) : 0.76
+            // The native under-window material supplies the diffusion. A lighter
+            // neutral veil avoids stacking an opaque painted card over that blur.
+            let base = role == .space ? (dark ? 0.24 : 0.18) : 0.58
             opacity = min(1, base * strength)
             materialOpacity = min(1, strength)
         }
@@ -187,7 +189,7 @@ private struct SurfaceCardMaterial: NSViewRepresentable {
     let opacity: Double
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .popover
+        view.material = .underWindowBackground
         view.blendingMode = .behindWindow
         view.state = .active
         view.wantsLayer = true
@@ -232,6 +234,12 @@ struct SurfaceGlassRendering: View {
         let appearance = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: reduceTransparency)
         let edgeStrength = reduceTransparency ? 1 : appearance.materialOpacity
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let rimStrength = edgeStrength * (role == .space ? 0.8 : 1)
+        let rim = LinearGradient(colors: [
+            Color.white.opacity((dark ? 0.22 : 0.50) * rimStrength),
+            Color.white.opacity((dark ? 0.07 : 0.18) * rimStrength),
+            Color.black.opacity((dark ? 0.20 : 0.12) * rimStrength)
+        ], startPoint: .topLeading, endPoint: .bottomTrailing)
         ZStack {
             if appearance.materialOpacity > 0 {
                 SurfaceCardMaterial(radius: radius, opacity: appearance.materialOpacity)
@@ -240,12 +248,15 @@ struct SurfaceGlassRendering: View {
         }
             .clipShape(shape)
             .overlay {
-                shape.strokeBorder(increasedContrast ? Color.primary.opacity(0.65)
-                    : Color.white.opacity((dark ? 0.22 : 0.52) * edgeStrength),
-                    lineWidth: increasedContrast ? 1 : 0.7)
+                if increasedContrast {
+                    shape.strokeBorder(Color.primary.opacity(0.65), lineWidth: 1)
+                } else {
+                    // One directional, neutral rim replaces the two uniform
+                    // stacked outlines; its lower edge recedes into the desk.
+                    shape.strokeBorder(rim, lineWidth: 0.7)
+                }
             }
-            .overlay { shape.strokeBorder(Color.black.opacity((dark ? 0.16 : 0.06) * edgeStrength), lineWidth: 0.45) }
-            .shadow(color: .black.opacity((dark ? 0.16 : 0.10) * edgeStrength), radius: 4, y: 2)
+            .shadow(color: .black.opacity((dark ? 0.14 : 0.08) * edgeStrength), radius: 4, y: 2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

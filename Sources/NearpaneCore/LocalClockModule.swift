@@ -17,4 +17,11 @@ public enum LocalClock {
                             locale: Locale = .autoupdatingCurrent) -> String {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: zone))
     }
+
+    /// The same localized time with Foundation's field identities intact, so a
+    /// narrow presentation can give the day period a secondary visual weight.
+    public static func attributedTime(_ date: Date, zone: TimeZone = .autoupdatingCurrent,
+                                      locale: Locale = .autoupdatingCurrent) -> AttributedString {
+        Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: zone).attributed.format(date)
+    }
 }

@@ -344,7 +344,8 @@ struct DesktopSurface: View {
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil })
             }
         }
-        return SpacePreviewCard(size: previewSize, settings: settings.glass, selectBackground: { restore(nil) }) {
+        return SpacePreviewCard(size: previewSize, settings: settings.glass,
+                                hoverEnabled: true, selectBackground: { restore(nil) }) {
             ZStack {
                 Button { restore(nil) } label: { Color.clear.contentShape(Rectangle()) }
                     .buttonStyle(.plain)

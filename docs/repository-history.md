@@ -29,3 +29,7 @@
 - [历史验收依赖审计](https://github.com/haohongfei2001-png/nearpane/actions/runs/46125626421) 发现现行验收脚本仍读取 5.22 原始数据及部分 window-engine 记录，继续保留这些依赖和当前独立 Spaces、统一工作台证据，不把历史证据删除等同于测试成功。
 - 已从当前工作树移除 20 份废弃原型/历史副本以及 143 份旧 5.21 原始收据；[旧 5.21 验收目录](https://github.com/haohongfei2001-png/nearpane/tree/ff33373b16abfa98acc3c01844b5ee0e8cfb5a5f/engineering/verification/native-spaces) 全部保留于固定历史快照。文档历史链接改指固定提交。
 - 一次性分支归档、依赖审计工作流完成后移除；正常合并后的清理由 `.github/workflows/cleanup-merged-feature-branch.yml` 自动处理短期 feature/fix 分支及 Spaces 旧命名分支，且只删除精确匹配的已合并 head。
+
+## 侧栏视觉证据更新（2026-11-29）
+
+[V2.1 当前验收](verification/sidebar-v21/README.md)覆盖原有 15 场景并新增 3 个真实窗口几何场景。PR #24 的 48 个原始证据文件无源码／脚本读取依赖，已移出当前工作目录；[固定历史快照](https://github.com/haohongfei2001-png/nearpane/tree/e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5/docs/verification/sidebar-desktop-polish)保全完整报告及原图。其他专项验收与测试夹具不变。

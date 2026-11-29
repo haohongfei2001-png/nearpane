@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "Native material specimens, not product screenshots or dispatch qualification",
+  "runID": 46226514505,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46226514505",
+  "commit": "88291941c33913ae8d3e117b7965c1aae067564b",
+  "artifactID": 15295289226,
+  "artifactSHA256": "215040d0dfbcbc9f2c2977ec13fda3ca85bfe96372136db5374d0131f90019f0",
+  "scenesTested": 16,
+  "retainedDesktopComparisons": 4,
+  "originalMembers": [
+    {
+      "path": "light-popover-current-desktop.png",
+      "artifactPath": "light-popover-current-desktop.png",
+      "sha256": "e1ff2056219e4bf9fbdd211d67200186053a91cc5e6d67fd6724e4d72a04a236"
+    },
+    {
+      "path": "dark-popover-current-desktop.png",
+      "artifactPath": "dark-popover-current-desktop.png",
+      "sha256": "a77d7b25de3bb86bd5288cc3105de18c82d5317614c061324a5096861dbd70d6"
+    },
+    {
+      "path": "light-underWindowBackground-lower-desktop.png",
+      "artifactPath": "light-underWindowBackground-lower-desktop.png",
+      "sha256": "bd3f2771b7c55e2338a628468b0eae3d4dd782120b4afee31284d62d6994c4fa"
+    },
+    {
+      "path": "dark-underWindowBackground-lower-desktop.png",
+      "artifactPath": "dark-underWindowBackground-lower-desktop.png",
+      "sha256": "218ee1f606c87f0bc2e4dc162c2fc0830ebaee80398daa1a51ef6495477e3ae9"
+    },
+    {
+      "path": "material-study.json",
+      "artifactPath": "material-study.json",
+      "sha256": "77bb96927b1ef121485043c2b1dd7e333531b55c45bcd4aa9c060fcdc4177386"
+    },
+    {
+      "path": "environment.json",
+      "artifactPath": "environment.json",
+      "sha256": "7499a34688224e2896c283bb8c1feeac886c0811d6be7d76eabd8acf7169cce2"
+    }
+  ]
+}

@@ -55,17 +55,21 @@ struct SpacePreviewCard<Content: View>: View {
     let size: CGSize
     var settings = PanelGlassSettings()
     var selected = false
+    var hoverEnabled = false
     var selectBackground: (() -> Void)?
     let content: Content
+    @State private var hovered = false
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.isEnabled) private var isEnabled
 
     init(size: CGSize, settings: PanelGlassSettings = .init(), selected: Bool = false,
-         selectBackground: (() -> Void)? = nil,
+         hoverEnabled: Bool = false, selectBackground: (() -> Void)? = nil,
          @ViewBuilder content: () -> Content) {
         self.size = size
         self.settings = settings
         self.selected = selected
+        self.hoverEnabled = hoverEnabled
         self.selectBackground = selectBackground
         self.content = content()
     }
@@ -95,9 +99,21 @@ struct SpacePreviewCard<Content: View>: View {
                         .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.95 : scheme == .dark ? 0.72 : 0.56),
                                       lineWidth: contrast == .increased ? 2 : 1.4)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                } else if hoverEnabled && isEnabled && hovered {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.65 : scheme == .dark ? 0.24 : 0.18),
+                                      lineWidth: contrast == .increased ? 1 : 0.8)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onHover { hovered = $0 && hoverEnabled && isEnabled }
+            .onChange(of: hoverEnabled && isEnabled) { _, enabled in
+                if !enabled { hovered = false }
+            }
+            .onDisappear { hovered = false }
             .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
