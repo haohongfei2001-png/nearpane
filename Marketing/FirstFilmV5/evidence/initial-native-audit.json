@@ -1,0 +1,41 @@
+{
+  "run": 46227326039,
+  "sourceCommit": "29caa98854243c00de60e2a8395636958cf99449",
+  "A": {
+    "accepted": false,
+    "reason": "No current track/playing state during40s; main scene rejected"
+  },
+  "B": {
+    "acceptedAsActualEvidence": true,
+    "movie": "B-screenshot-draft/B-fullscreen.mov",
+    "duration": 32.216667,
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "firstActualScreenshotModelPTSApprox": 10.876209125666719,
+    "canonicalGeometry": {
+      "width": 280,
+      "emptyHeight": 76,
+      "populatedHeight": 144,
+      "right": 28,
+      "top": 52,
+      "gap": 8,
+      "backingScale": 2
+    },
+    "originalPNG": "B-screenshot-draft/actual-riftlet-intake/media/bc415f2d-d747-4b63-9983-62db1fb8f272.png",
+    "originalPNG_SHA256": "3e2c1e60f92a24c7a602c7ea6e11598318048c285ef8c5af8cfda4ee93c3eafb",
+    "visualLimit": "Actual crop excludes time column and cuts the first row; corrected capture bounds scheduled in authorized second take",
+    "attachmentAttempted": false
+  },
+  "C": {
+    "actualInputPosted": true,
+    "observedOrderChanged": false,
+    "acceptedAsReorder": false
+  },
+  "AI": {
+    "attemptedRealPage": false,
+    "reason": "codesign -R inline literal missing leading = in helper; validation syntax fixed for bounded retry, not bypassed"
+  },
+  "audio": "Native system audio retained; root separately measures waveform sourceclock; monotonic event offsets are approximate only"
+}

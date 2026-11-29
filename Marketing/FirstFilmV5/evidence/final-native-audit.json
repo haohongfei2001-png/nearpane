@@ -1,0 +1,100 @@
+{
+  "captureRun": 46228495847,
+  "captureCommit": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "productBaseline": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "A": {
+    "movie": "A-music-reading/A-fullscreen.mov",
+    "duration": 40.309166,
+    "pixels": [
+      3840,
+      2160
+    ],
+    "fullDecode": "PASS_VIDEO_AND_AUDIO",
+    "visualReview": "PASS_REAL_MUSIC_COVER_READING_SCROLL_AND_HOVER",
+    "firstAppearanceFromNoSessionInMainTake": false,
+    "mainTakeStart": "Real paused session already visible; actual source resumes near raw1.55s callback",
+    "openingCoverVerifiedEncodedFrame": 3.5,
+    "readingVerifiedEncodedFrame": 14.0,
+    "controlsCoverVerifiedEncodedFrame": 21.5,
+    "actualLyricWidthHeightPoints": [
+      280,
+      192
+    ]
+  },
+  "B": {
+    "movie": "B-screenshot-draft/B-fullscreen.mov",
+    "duration": 38.15,
+    "pixels": [
+      3840,
+      2160
+    ],
+    "fullDecode": "PASS_VIDEO_AND_AUDIO",
+    "visualReview": "PASS_REAL_FULL_SCHEDULE_CAPTURE_AND_NATIVE_TRAY_HEIGHT",
+    "cameraMouseDownPTSApprox": 15.64538,
+    "regionMouseDownPTSApprox": 17.4733,
+    "rectangleMouseDownPTSApprox": 19.47332,
+    "rectangleMouseUpPTSApprox": 22.46003,
+    "modelIntakeCallbackPTSApprox": 23.47093,
+    "lastOneRowEncodedPTS": 23.45,
+    "firstTwoRowAndThumbnailEncodedPTS": 23.5,
+    "intermediateHeightObservedInEncodedFrames": false,
+    "screenshotPNG": "B-screenshot-draft/actual-riftlet-intake/media/7e3e3a0f-c4ba-4494-942b-31f2f4eb802c.png",
+    "screenshotSHA256": "99c2c704102f8f7fa03b892301cdb665f0459a85f8ce94248942aa31f46b27fa",
+    "screenshotPixels": [
+      1700,
+      780
+    ],
+    "geometryPixels": {
+      "trayEmpty": [
+        3224,
+        104,
+        560,
+        152
+      ],
+      "trayWithImage": [
+        3224,
+        104,
+        560,
+        288
+      ],
+      "lyricsBefore": [
+        3224,
+        272,
+        560,
+        384
+      ],
+      "lyricsAfter": [
+        3224,
+        408,
+        560,
+        384
+      ]
+    },
+    "actualAttachmentAttempted": false
+  },
+  "AI": {
+    "realPageOpened": false,
+    "draftFilled": false,
+    "attachmentClaimed": false,
+    "reason": "OFFICIAL_CHROME_SIGNATURE_NOT_VERIFIED",
+    "actualDiagnostic": "/Applications/Google Chrome.app: resource fork, Finder information, or similar detritus not allowed\nIn subcomponent: /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/Current/Helpers/Google Chrome Helper (GPU).app\n",
+    "note": "Correct inline requirement syntax was used. Installed Chrome GPU helper had forbidden resource fork/Finder metadata under strict signature validation. No security validation was removed or bypassed."
+  },
+  "C": {
+    "status": "NOT_REPEATED",
+    "reason": "First actual drag posted but did not change the observed order; no successful swap claimed"
+  },
+  "QQ": {
+    "status": "NOT_CAPTURED",
+    "installedCandidatePaths": [],
+    "reason": "No prepared current-Host QQ recording entry in this disposable VM; A/B remain the bounded scope"
+  },
+  "timingNote": "Encoded PTS are taken from actual decoder showinfo. Driver event times are monotonic minus SCK firstPTS approximations. Root separately aligns original system audio against full licensed recording; no waveform offset is invented here.",
+  "originalArtifactSHA256": "539d8f679a6eae8a493a9d6c22ce05f68303ff644d5477e3d1a109a2c89b717a",
+  "productionAdaptation": "Disposable camera wrapper/current real views and actual product model; existing unreleased SBObject/NSAppleEventDescriptor unwrap preserves8MiB/identity guards; no main product changes.",
+  "durableRawMedia": {
+    "libraryFileID": "libfile_a5c1e4dfcb1c8191b3041e9b7e169f63",
+    "name": "Nearpane-V5-Native-A2-B2-Actual-Capture.zip",
+    "size": 102509226
+  }
+}
