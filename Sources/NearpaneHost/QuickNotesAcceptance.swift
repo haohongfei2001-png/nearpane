@@ -348,7 +348,7 @@ import NearpaneUI
                       navigation.selectedNotebookRecordID == current && window.windowNumber == originalWindowNumber && window.isVisible,
                       "The sidebar reused the retained management window and selected its active note.")
             window.setContentSize(NSSize(width: 920, height: 660))
-            var editedBody = currentBody + "\n仓库里的修改也立即回到侧栏。"
+            let editedBody = currentBody + "\n仓库里的修改也立即回到侧栏。"
             try await type(editedBody, id: "notebook-editor", in: window, name: "library-native-edit")
             try check("shared-live-record", record(current)?.body == editedBody && state().activeRecordID == current,
                       "Library edits changed the same current record shown by the sidebar.")
@@ -520,10 +520,26 @@ import NearpaneUI
                       Set(NSApp.windows.filter(\.isVisible).map(\.windowNumber)).isSubset(of: hoverWindows),
                       "Moving the real pointer over the actual note editor opens no preview window and does not expand tasks or change records.",
                       kind: "native-pointer-and-window-observation")
-            editedBody = "想法就在这张板上继续。\n需要行动时，再展开下面的待办。"
-            try await type(editedBody, id: "quick-notes-editor", in: full, name: "full-sidebar-direct-native-edit")
-            try check("full-sidebar-direct-edit-retains-identity", record(current)?.body == editedBody && state().activeRecordID == current,
+            // The earlier task-to-note action intentionally activated that
+            // converted identity. Library selection alone did not replace it.
+            let beforeFullEdit = state()
+            guard let fullActiveRecordID = beforeFullEdit.activeRecordID,
+                  let priorLibraryRecord = record(current) else {
+                throw Failure("The existing active note or earlier library note is missing before inline editing.")
+            }
+            try check("full-sidebar-resumes-converted-note", fullActiveRecordID == converted &&
+                      fullActiveRecordID != current && record(fullActiveRecordID)?.kind == "note" &&
+                      priorLibraryRecord.body == editedBody,
+                      "The same-identity task-to-note conversion remains the active sidebar note; selecting history did not replace it or modify the earlier library note.")
+            let fullBody = "想法就在这张板上继续。\n需要行动时，再展开下面的待办。"
+            try await type(fullBody, id: "quick-notes-editor", in: full, name: "full-sidebar-direct-native-edit")
+            try check("full-sidebar-direct-edit-retains-identity", record(fullActiveRecordID)?.body == fullBody &&
+                      state().activeRecordID == fullActiveRecordID,
                       "Mouse input reached the compressed, original sidebar editor and updated its existing record without opening another surface.")
+            try check("full-sidebar-direct-edit-preserves-other-records", record(current) == priorLibraryRecord &&
+                      state().records.filter { $0.id != fullActiveRecordID } ==
+                          beforeFullEdit.records.filter { $0.id != fullActiveRecordID },
+                      "Every other record retains its exact identity, content and metadata, including the earlier note edited in the library.")
             try saved("full-sidebar-direct-edit-autosaved")
             try await capture(full, "06-full-sidebar-tasks-closed")
             try await toggleTasks(true, in: full, name: "full-sidebar-open-tasks-in-place")
@@ -579,8 +595,9 @@ import NearpaneUI
             try await capture(temporary, "08-temporary-tools-workspace")
             try await toggleTasks(true, in: temporary, name: "temporary-tools-inline-task-disclosure")
             try await capture(temporary, "08a-temporary-tools-tasks-open")
-            try check("temporary-tools-share-records", state().records.contains { $0.id == current && $0.body == editedBody },
-                      "The production temporary workspace uses the existing domain instance; no real fullscreen transition claimed.")
+            try check("temporary-tools-share-records", state().activeRecordID == fullActiveRecordID &&
+                      record(fullActiveRecordID)?.body == fullBody && record(current) == priorLibraryRecord,
+                      "The production temporary workspace retains the actual active note and its updated body, alongside the unchanged earlier library note; no real fullscreen transition claimed.")
             tools.hide()
             try saved("final-ui-disk-readback")
             try saveExpected()
