@@ -133,7 +133,9 @@ public enum LayoutComposer {
             case BuiltinCatalog.desktop where hasWindows: length = desiredSpaces + railLength
             case sampleOnlyID: length = railLength
             case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
-                length = horizontal ? (voiceCompact ? 128 : 240) : (voiceCompact ? 44 : 144)
+                length = horizontal
+                    ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
+                    : (voiceCompact ? 44 : 144)
                 if voiceCompact { collapsed.insert(id) }
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
@@ -145,7 +147,9 @@ public enum LayoutComposer {
                     } else { length = horizontal ? 224 : min(192, lyricsHeight) }
                 } else { length = 0 }
             case BuiltinCatalog.memo where hasAuxiliaryTools:
-                length = notesHeight.isFinite ? (horizontal ? 240 : max(44, min(280, notesHeight))) : 0
+                length = notesHeight.isFinite
+                    ? (horizontal ? WorkbenchVisualPolicy.horizontalNotesWidth(intrinsicHeight: notesHeight) : max(44, min(280, notesHeight))) : 0
+                if horizontal && notesHeight <= 44 { collapsed.insert(id) }
             case BuiltinCatalog.clock where hasAuxiliaryTools: length = horizontal ? 80 : 32
             default: continue
             }
@@ -163,10 +167,18 @@ public enum LayoutComposer {
             guard let old = lengths[id], old > minimum, total() > available else { return }
             lengths[id] = discrete ? minimum : max(minimum, old - (total() - available))
         }
+        if horizontal && !hasWindows && total() > available {
+            // A few excess points must not clip the final tool when the text
+            // panels can comfortably yield them. Without Spaces, preserve all
+            // full controls; scroll the natural content only after these reading
+            // widths are exhausted, instead of stowing otherwise usable tools.
+            reduce(BuiltinCatalog.voice, to: WorkbenchVisualPolicy.horizontalPausedVoiceWidth)
+            reduce(BuiltinCatalog.memo, to: 160)
+        }
         if hasWindows && total() > available {
             // First reduce visible text inside existing controls. Lyric geometry
             // stays intact: its 192pt hover state is never compressed to fit.
-            reduce(BuiltinCatalog.voice, to: horizontal ? 192 : 80)
+            reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : 80)
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : 72)
             if total() > available, lengths[BuiltinCatalog.screenshots] != nil {
                 reduce(BuiltinCatalog.screenshots, to: horizontal ? 64 : 44, discrete: true)
@@ -174,7 +186,7 @@ public enum LayoutComposer {
             }
             if total() > available {
                 for id in ids where id != BuiltinCatalog.desktop && id != sampleOnlyID && id != BuiltinCatalog.clock {
-                    let compact = horizontal ? (id == BuiltinCatalog.voice ? 128.0 : 64.0) : 44.0
+                    let compact = horizontal ? (id == BuiltinCatalog.voice ? WorkbenchVisualPolicy.horizontalStowedVoiceWidth : 64.0) : 44.0
                     if let old = lengths[id] {
                         lengths[id] = min(old, compact)
                         collapsed.insert(id)

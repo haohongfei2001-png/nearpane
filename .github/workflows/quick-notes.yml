@@ -12,6 +12,7 @@ on:
       - 'Package.swift'
       - 'Dependencies/**'
       - 'scripts/acceptance/quick-notes/**'
+      - 'scripts/acceptance/sidebar-desktop/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,6 +77,9 @@ jobs:
       - name: Exercise existing native workbench regression suite
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
+      - name: Capture complete native desktop and actual window thumbnails
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
       - name: Exercise Quick Notes native input, screenshots and process recovery
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
@@ -111,4 +115,5 @@ jobs:
             build/quick-notes-evidence
             build/unified-workbench-evidence
             build/sidebar-visual-v2-evidence
+            build/sidebar-desktop-evidence
           if-no-files-found: warn

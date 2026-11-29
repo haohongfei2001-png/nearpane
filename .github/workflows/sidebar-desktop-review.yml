@@ -1,0 +1,64 @@
+name: Sidebar desktop visual review
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: Immutable candidate artifact ID from a completed native build
+        required: true
+      source_commit:
+        description: Exact checkout commit compiled into that candidate
+        required: true
+      candidate_sha256:
+        description: SHA-256 of the candidate ZIP inside the artifact
+        required: true
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: sidebar-desktop-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CANDIDATE_ARTIFACT: ${{ inputs.artifact_id }}
+      CANDIDATE_SOURCE: ${{ inputs.source_commit }}
+      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify unchanged native inputs and immutable candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_ARTIFACT" =~ ^[0-9]+$ ]]
+          [[ "$CANDIDATE_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$CANDIDATE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          git fetch --depth=1 origin "$CANDIDATE_SOURCE"
+          git diff --exit-code "$CANDIDATE_SOURCE" HEAD -- Sources Products/LyricTile Engine Dependencies Resources Package.swift Package.resolved scripts/build-app.sh scripts/build-window-engine.sh scripts/prepare-domains.py scripts/prepare-update-runtime.py
+          mkdir -p build/visual-replay build/sidebar-desktop-evidence
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$CANDIDATE_ARTIFACT/zip" > build/visual-replay/artifact.zip
+          unzip -q build/visual-replay/artifact.zip -d build/visual-replay
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          path = pathlib.Path('build/visual-replay/Nearpane-quick-notes-candidate.zip')
+          actual = hashlib.sha256(path.read_bytes()).hexdigest()
+          assert actual == os.environ['CANDIDATE_SHA256'], 'Candidate ZIP hash mismatch'
+          proof = {'candidateSourceCommit': os.environ['CANDIDATE_SOURCE'], 'captureCheckout': subprocess.check_output(['git','rev-parse','HEAD'], text=True).strip(), 'candidateArtifactID': os.environ['CANDIDATE_ARTIFACT'], 'candidateZIP_SHA256': actual, 'nativeBuildInputsUnchanged': True}
+          pathlib.Path('build/sidebar-desktop-evidence/candidate-equivalence.json').write_text(json.dumps(proof, indent=2) + '\n')
+          PY
+          ditto -x -k build/visual-replay/Nearpane-quick-notes-candidate.zip build/visual-replay
+      - name: Inspect the real desktop with transparency enabled
+        env:
+          NEARPANE_VISUAL_CANDIDATE_SOURCE: ${{ env.CANDIDATE_SOURCE }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/visual-replay/Nearpane.app
+      - name: Preserve original desktop captures and environment receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-sidebar-desktop-review
+          path: build/sidebar-desktop-evidence
+          if-no-files-found: error

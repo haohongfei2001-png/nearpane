@@ -1318,6 +1318,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #if DEBUG
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
+        let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
+        if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
                                        testSession: session.directory, candidate: true)
         modules = embedded
@@ -1337,7 +1339,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {
+            if desktopVisual {
+                try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
+            } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {
                 try await QuickNotesAcceptance.run(mode: mode, session: session, host: host, modules: embedded,
                     navigation: settingsNavigation, window: window, openMainWindow: { [self] in
                         showSettings()

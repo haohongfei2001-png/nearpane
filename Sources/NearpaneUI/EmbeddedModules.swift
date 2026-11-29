@@ -15,6 +15,14 @@ public final class EmbeddedModules {
     public let voice: VoiceModule
     public let tray: TrayModule
     let voicePasteboard: NSPasteboard
+    #if DEBUG
+    private let desktopVisualVoice: VoiceDesktopVerification?
+    /// Only the already-created, non-microphone fixture can answer this request.
+    public func setDesktopVisualVoice(active: Bool) async -> Bool {
+        guard let desktopVisualVoice else { return false }
+        return await desktopVisualVoice.setActive(active)
+    }
+    #endif
     #endif
 
     #if canImport(NearpaneLyricsModule)
@@ -123,9 +131,24 @@ public final class EmbeddedModules {
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil)
+        #if DEBUG
+        let visualSession = testSession.flatMap { UUID(uuidString: $0.lastPathComponent) }
+        let visualVoice = candidate && visualSession != nil
+            ? visualSession.flatMap { VoiceDesktopVerification(directory: support.appendingPathComponent("Voice", isDirectory: true), session: $0) }
+            : nil
+        desktopVisualVoice = visualVoice
+        if let visualVoice {
+            voice = visualVoice.module
+        } else {
+            voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
+                                requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
+                                allowManualInsertion: candidate && testSession == nil)
+        }
+        #else
         voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
                             requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
                             allowManualInsertion: candidate && testSession == nil)
+        #endif
         #endif
     }
 

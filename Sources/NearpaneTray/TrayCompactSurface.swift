@@ -48,10 +48,10 @@ public struct TrayCompactSurface: View {
                 if !module.expanded { module.toggleMenu() }
             }
         } label: {
-            Image(systemName: "camera").font(.system(size: 17, weight: .regular))
+            TrayCameraGlyph(width: 17)
                 .frame(width: 30, height: 26).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TrayEntryStyle(radius: 8))
         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
         .accessibilityLabel("展开截图方式")
         .accessibilityIdentifier("tray-camera-entry")
@@ -59,10 +59,10 @@ public struct TrayCompactSurface: View {
 
     private var folder: some View {
         Button(action: onExpand) {
-            Image(systemName: "folder").font(.system(size: 17, weight: .regular))
+            Image(systemName: "folder").font(.system(size: 16, weight: .regular))
                 .frame(width: 30, height: 26).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TrayEntryStyle(radius: 8))
         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
         .accessibilityLabel("展开文件拖放区")
         .accessibilityIdentifier("tray-file-drop")

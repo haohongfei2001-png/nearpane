@@ -8,6 +8,23 @@ public enum WorkbenchVisualPolicy {
     public static let moduleGap = 8.0
     public static let spacesSeparation = 12.0
     public static let spaceCanvasInset = 8.0
+    public static let horizontalVoiceWidth = 240.0
+    public static let horizontalPausedVoiceWidth = 192.0
+    public static let horizontalStowedVoiceWidth = 128.0
+
+    /// A horizontal bar has a shared height, so an idle note must relinquish
+    /// width instead of reserving an empty, full-sized sheet. The intrinsic
+    /// vertical request already accounts for the current draft, tasks and save
+    /// status; use that content signal to choose a comfortable reading measure.
+    public static func horizontalNotesWidth(intrinsicHeight: Double) -> Double {
+        guard intrinsicHeight.isFinite else { return 0 }
+        switch intrinsicHeight {
+        case ...44: return 64
+        case ...112: return 176
+        case ...192: return 208
+        default: return 240
+        }
+    }
 
     /// All cards on a display share one scale. Count affects the viewport, not
     /// this geometry; portrait screens therefore remain portrait at every edge.
