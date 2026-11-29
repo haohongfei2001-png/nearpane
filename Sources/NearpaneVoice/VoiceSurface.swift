@@ -7,14 +7,11 @@ import NearpaneCore
 // Use the public property wrapper on CLT installations without SwiftUIMacros.
 private typealias ViewState<T> = State<T>
 
-/// Presentation changes never create or stop a voice session. The host may
-/// stow the same domain in a narrow row and open its original transcript nearby.
-public enum VoiceSurfacePresentation: Equatable, Sendable {
-    case automatic, expanded, compact
-}
-
+/// The voice board stays directly usable in its sidebar slot. Space pressure
+/// reduces the scrollable reading area without creating a preview surface.
 public struct VoiceSurface: View {
     let module: VoiceModule
+    @ViewState private var surfaceID = UUID()
     @ViewState private var editing: UUID?
     @ViewState private var draft = ""
     @ViewState private var copied = false
@@ -24,103 +21,24 @@ public struct VoiceSurface: View {
     @FocusState private var captureFocused: Bool
     private let pasteboard: NSPasteboard
     private let settings: DisplaySettings
-    private let presentation: VoiceSurfacePresentation
-    private let onExpand: (() -> Void)?
 
     public init(_ module: VoiceModule, pasteboard: NSPasteboard = .general) {
         self.init(module, pasteboard: pasteboard, settings: .init())
     }
 
-    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings,
-                presentation: VoiceSurfacePresentation = .automatic, onExpand: (() -> Void)? = nil) {
+    public init(_ module: VoiceModule, pasteboard: NSPasteboard, settings: DisplaySettings) {
         self.settings = settings
         self.module = module
         self.pasteboard = pasteboard
-        self.presentation = presentation
-        self.onExpand = onExpand
     }
 
     public var body: some View {
         GeometryReader { geometry in
-            if presentation == .compact || (presentation == .automatic && editing == nil && module.panelIsCompact) {
-                compact(size: geometry.size)
-            } else {
-                content(size: geometry.size)
-            }
+            content(size: geometry.size)
         }
-    }
-
-    /// Keep the two familiar targets in their original left/right positions.
-    /// The unmarked middle is an accessible expand action, not a third icon or
-    /// a second capture button. Mouse input there cannot pause the recording.
-    private func compact(size: CGSize) -> some View {
-        Group {
-            if size.height >= 96 {
-                // Horizontal entries can be square or wider than their height.
-                // Use the available reading height, not the aspect ratio, to
-                // keep the original footer beneath the retained transcript.
-                VStack(spacing: 8) {
-                    compactMiddle(previewSize: size)
-                    HStack(spacing: 8) {
-                        copyControl
-                        Spacer(minLength: 0)
-                        captureControl
-                    }
-                }
-                .padding(.top, VoiceControlMetrics.top)
-                .padding(.bottom, VoiceControlMetrics.bottom)
-            } else {
-                HStack(spacing: 8) {
-                    copyControl
-                    compactMiddle()
-                    captureControl
-                }
-            }
-        }
-        .padding(.leading, VoiceControlMetrics.leading)
-        .padding(.trailing, VoiceControlMetrics.trailing)
-        .frame(maxHeight: .infinity)
-    }
-
-    @ViewBuilder private func compactMiddle(previewSize: CGSize? = nil) -> some View {
-        if let onExpand {
-            Button(action: onExpand) {
-                compactEntryLabel(previewSize: previewSize)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("展开语音板")
-            .accessibilityIdentifier("voice-expand")
-            .help(module.issue ?? module.insertionNotice ?? "展开语音板")
-        } else if module.microphoneDenied {
-            microphonePermissionButton.frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let issue = module.issue ?? module.insertionNotice {
-            Text(issue).font(.caption2).lineLimit(1).help(issue)
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } else {
-            Spacer(minLength: 0)
-        }
-    }
-
-    @ViewBuilder private func compactEntryLabel(previewSize: CGSize?) -> some View {
-        if let size = previewSize, !module.transcript.isEmpty {
-            // The horizontal entry retains a small amount of the actual reading
-            // surface. It does not fabricate a label when the transcript is empty.
-            let inset = settings.points(.textPadding, in: size.width)
-            Text(module.transcript)
-                .font(Font(transcriptFont(settings.readableFontSize(.textSize, in: size.height))))
-                .lineSpacing(settings.points(.lineGap, in: size.height))
-                .lineLimit(6)
-                .multilineTextAlignment(.leading)
-                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                .padding(.leading, max(0, inset - VoiceControlMetrics.leading))
-                .padding(.trailing, max(0, inset - VoiceControlMetrics.trailing))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        } else if module.microphoneDenied {
-            Text("麦克风不可用").font(.system(size: 11)).lineLimit(1)
-                .foregroundStyle(Color(nsColor: SidebarTextColor.secondary))
-        } else { Color.clear }
+        .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
+        .onChange(of: editing) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
+        .onDisappear { module.setBoardEditing(false, surface: surfaceID) }
     }
 
     private var microphonePermissionButton: some View {
@@ -140,7 +58,7 @@ public struct VoiceSurface: View {
 
     static func captureButtonSize(in size: CGSize, settings: DisplaySettings) -> CGSize {
         // Old per-element point/percentage overrides are retired. Reflow the
-        // transcript or stow its panel; never stretch or shrink a capture target.
+        // transcript within its board; never stretch or shrink a capture target.
         VoiceControlMetrics.captureSize
     }
 
@@ -162,11 +80,11 @@ public struct VoiceSurface: View {
                         Button("取消") {
                             settling = true
                             Task { if await module.discardDraft(id) { editing = nil }; settling = false }
-                        }
+                        }.accessibilityIdentifier("voice-edit-cancel")
                         Button("保存") {
                             settling = true
                             Task { if await module.saveEdit(id, text: draft) { editing = nil }; settling = false }
-                        }
+                        }.accessibilityIdentifier("voice-edit-save")
                     }.controlSize(.small).disabled(settling)
                 } else {
                     ScrollView {
@@ -204,8 +122,7 @@ public struct VoiceSurface: View {
                     }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 if module.microphoneDenied {
-                    // Keep the original permission action in the opened panel;
-                    // the stowed entry must remain a way back to saved text.
+                    // Permission guidance shares the same board as saved text.
                     microphonePermissionButton
                 } else if let issue = module.issue ?? module.insertionNotice {
                     Text(issue).font(.caption2).foregroundStyle(Color(nsColor: SidebarTextColor.secondary))

@@ -177,7 +177,19 @@ public final class VoiceModule: HostModule {
     public private(set) var active = false
     private(set) var busy = false
     public private(set) var capture: CaptureState = .paused
+    // Session-only presentation demand. Editing remains in the same sidebar
+    // board and never changes capture intent or the stored transcript schema.
+    private var editingBoardSurfaces = Set<UUID>()
+    public var isEditingOnBoard: Bool { !editingBoardSurfaces.isEmpty }
+    public var sidebarMinimumHeight: Double {
+        isEditingOnBoard || microphoneDenied || issue != nil || insertionNotice != nil ? 144 : 80
+    }
+    func setBoardEditing(_ editing: Bool, surface: UUID) {
+        if editing { editingBoardSurfaces.insert(surface) }
+        else { editingBoardSurfaces.remove(surface) }
+    }
     public var panelIsCompact: Bool {
+        if isEditingOnBoard { return false }
         switch capture {
         case .paused, .interrupted: return true
         case .starting, .listening, .speaking: return false

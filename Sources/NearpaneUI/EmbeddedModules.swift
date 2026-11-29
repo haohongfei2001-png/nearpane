@@ -54,6 +54,13 @@ public final class EmbeddedModules {
         translation = service
         service.bind(notebook: notebook, generation: generation)
     }
+    var voiceMinimumHeight: Double {
+        #if canImport(NearpaneVoice)
+        voice.sidebarMinimumHeight
+        #else
+        80
+        #endif
+    }
     var voiceCompact: Bool {
         #if canImport(NearpaneVoice)
         voice.panelIsCompact
@@ -177,7 +184,10 @@ public final class EmbeddedModules {
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {
-        let host = HostSession(store: store, provider: provider, includeSampleModules: !candidate, coreFactories: factories,
+        // Every assembled app uses the current product catalog, including local
+        // debug/release packages. Lifecycle samples belong to explicit core-test
+        // sessions, never to a different bundle identity's sidebar.
+        let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                publicRelease: installation != nil,
                                moduleMayStart: { [weak installation] id in installation?.permitsStart(id) ?? !PublicReleasePreset.isActive },
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })

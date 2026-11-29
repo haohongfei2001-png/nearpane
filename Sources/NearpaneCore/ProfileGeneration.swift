@@ -44,6 +44,10 @@ public final class ProfileLease {
     }
 
     public func activeGeneration() throws -> URL {
+        try activeGeneration(publicRelease: PublicReleasePreset.isActive)
+    }
+
+    func activeGeneration(publicRelease: Bool) throws -> URL {
         guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -63,12 +67,38 @@ public final class ProfileLease {
             throw CocoaError(.fileReadCorruptFile)
         }
         let generation = root.appendingPathComponent("generations/").appendingPathComponent(index.active)
+        // The public preset does not initialize unshipped voice storage or the
+        // optional screenshot database. Existing stores still require safe files.
+        let deferredFiles: Set<String> = publicRelease
+            ? ["Nearpane/Voice/Saytile.sqlite", "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite"] : []
         for path in ["profile.version", "Nearpane/host-configuration.json", "Nearpane/Voice/Saytile.sqlite",
                      "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite", "Riftlet/instance.lock"] {
             let file = generation.appendingPathComponent(path)
             try Self.checkPath(file)
             var info = stat()
-            guard lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+            if lstat(file.path, &info) != 0 {
+                guard deferredFiles.contains(path), errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
+                // A missing child below a dangling/symbolic directory is not an
+                // uninitialized store. Foundation can leave such paths unresolved.
+                var parent = file.deletingLastPathComponent()
+                while parent.path != generation.path {
+                    var directory = stat()
+                    if lstat(parent.path, &directory) == 0 {
+                        guard directory.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileReadCorruptFile) }
+                    } else if errno != ENOENT { throw CocoaError(.fileReadCorruptFile) }
+                    parent.deleteLastPathComponent()
+                }
+                if path.hasSuffix(".sqlite") {
+                    for suffix in ["-wal", "-shm", "-journal"] {
+                        var companion = stat()
+                        guard lstat(file.path + suffix, &companion) != 0, errno == ENOENT else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                    }
+                }
+                continue
+            }
+            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }

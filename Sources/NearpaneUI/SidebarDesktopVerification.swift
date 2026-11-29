@@ -166,7 +166,8 @@ import NearpaneCore
             voice: enabled.contains(BuiltinCatalog.voice), tray: enabled.contains(BuiltinCatalog.screenshots), floating: false,
             toolOrder: host.registry.preferences.filter(\.enabled).map(\.id), voiceCompact: modules.voiceCompact,
             trayRows: modules.trayRowCount, lyricsHeight: modules.lyricsHeight,
-            notesHeight: modules.notebook.sidebarHeight(width: notesWidth), pinnedCount: host.registry.pinnedModules.count,
+            notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
+            notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
             expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
             displayAspectRatio: screen.frame.width / max(1, screen.frame.height)) else {
             throw CocoaError(.coderInvalidValue)

@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "session": "36e50654-1171-4c92-967a-d4102e388189",
+  "sourceCommit": "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "captureCheckout": "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification",
+  "fixtureExecutableSHA256": "a3adef1cfbe5e237515023e521aad06fff61fd1207d801c6824d192ff5d6c907",
+  "sceneCount": 22,
+  "fullDesktopCaptured": true
+}

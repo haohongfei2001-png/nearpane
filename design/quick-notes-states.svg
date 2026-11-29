@@ -1,70 +1,72 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="896" height="764" viewBox="0 0 896 764">
-<title>随手记：V2 对齐的内容与交互示意</title>
-<desc>2026-11-29 设计示意，非原生截图。仅定义 Notes 内部内容；中性材质、14点圆角与空间规则继承侧栏 V2，真实视觉以联合原生验收为准。</desc>
-<style>text{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Noto Sans CJK SC',sans-serif}.heading{font-size:23px;fill:#242424;font-weight:600}.caption{font-size:12px;fill:#626262}.state{font-size:13px;fill:#626262}.body{font-size:16px;fill:#242424}.task{font-size:14px;fill:#242424}.prompt{font-size:16px;fill:#626262}</style>
-<rect width="896" height="764" fill="#eaeaea"/>
-<text x="48" y="43" class="heading">随手记 · V2 对齐</text>
-<text x="48" y="68" class="caption">设计示意 / 非运行截图 · 正文优先，操作后置，宿主负责独立中性玻璃</text>
-<text x="48" y="103" class="state">空闲 · 108 pt</text>
-<text x="328" y="103" class="state">正在书写</text>
-<text x="608" y="103" class="state">记录与待办共存</text>
-<rect x="48" y="119" width="240" height="108" rx="14" fill="#fff" fill-opacity=".9" stroke="#000000" stroke-opacity=".12" stroke-width=".7"/>
-<text x="64" y="151" class="prompt">随手记下一个</text>
-<text x="64" y="173" class="prompt">想法…</text>
-<g transform="translate(222 188)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<rect x="328" y="119" width="240" height="128" rx="14" fill="#fff" fill-opacity=".9" stroke="#000000" stroke-opacity=".12" stroke-width=".7"/>
-<text x="344" y="151" class="body">将语音和截图融入</text>
-<text x="344" y="173" class="body">更自然的工作流程。</text>
-<g transform="translate(502 208)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<path d="M507 159v18" stroke="#626262" stroke-width="1"/>
-<rect x="608" y="119" width="240" height="236" rx="14" fill="#fff" fill-opacity=".9" stroke="#000000" stroke-opacity=".12" stroke-width=".7"/>
-<text x="624" y="151" class="body">将语音和截图融入</text>
-<text x="624" y="173" class="body">更自然的工作流程。</text>
-<g transform="translate(782 208)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<path d="M624 244h208" stroke="#626262" stroke-opacity=".16" stroke-width=".5"/>
-<circle cx="638" cy="270" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="658" y="274" class="task" style="fill:#242424">修改侧栏设计</text>
-<circle cx="638" cy="302" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="658" y="306" class="task" style="fill:#242424">整理实验结果</text>
-<circle cx="638" cy="334" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<path d="M635 334l2 2 4-4" fill="none" stroke="#626262" stroke-width="1.1"/>
-<text x="658" y="338" class="task" style="fill:#626262">更新官网</text>
-<text x="48" y="412" class="state">仅待办 · 写作区自动收起</text>
-<text x="328" y="412" class="state">较多内容 · 服从宿主收纳</text>
-<text x="608" y="412" class="state">深色 · 继承共享中性材质</text>
-<rect x="48" y="428" width="240" height="160" rx="14" fill="#fff" fill-opacity=".9" stroke="#000000" stroke-opacity=".12" stroke-width=".7"/>
-<text x="64" y="460" class="task" style="fill:#626262">记下一个想法…</text>
-<g transform="translate(222 449)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<circle cx="78" cy="498" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="98" y="502" class="task" style="fill:#242424">修改侧栏设计</text>
-<circle cx="78" cy="530" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="98" y="534" class="task" style="fill:#242424">整理实验结果</text>
-<circle cx="78" cy="562" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="98" y="566" class="task" style="fill:#242424">给家里打个电话</text>
-<rect x="328" y="428" width="240" height="248" rx="14" fill="#fff" fill-opacity=".9" stroke="#000000" stroke-opacity=".12" stroke-width=".7"/>
-<text x="344" y="460" class="body">灵感不需要先整理。</text>
-<text x="344" y="482" class="body">先留下一句，再继续工作。</text>
-<g transform="translate(502 517)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<path d="M344 553h208" stroke="#626262" stroke-opacity=".16" stroke-width=".5"/>
-<circle cx="358" cy="579" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="378" y="583" class="task" style="fill:#242424">整理一份简短的作品清单</text>
-<circle cx="358" cy="611" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="378" y="615" class="task" style="fill:#242424">预约周末的图书馆座位</text>
-<circle cx="358" cy="643" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
-<text x="378" y="647" class="task" style="fill:#242424">把交互细节画下来</text>
-<rect x="558" y="445" width="3" height="72" rx="1.5" fill="#626262" opacity=".45"/>
-<rect x="608" y="428" width="240" height="236" rx="14" fill="#242424" fill-opacity=".9" stroke="#ffffff" stroke-opacity=".12" stroke-width=".7"/>
-<text x="624" y="460" class="body" style="fill:#F4F4F4">将语音和截图融入</text>
-<text x="624" y="482" class="body" style="fill:#F4F4F4">更自然的工作流程。</text>
-<g transform="translate(782 517)" fill="none" stroke="#BDBDBD" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
-<path d="M624 553h208" stroke="#BDBDBD" stroke-opacity=".16" stroke-width=".5"/>
-<circle cx="638" cy="579" r="7.5" fill="none" stroke="#BDBDBD" stroke-opacity=".6" stroke-width=".9"/>
-<text x="658" y="583" class="task" style="fill:#F4F4F4">修改侧栏设计</text>
-<circle cx="638" cy="611" r="7.5" fill="none" stroke="#BDBDBD" stroke-opacity=".6" stroke-width=".9"/>
-<text x="658" y="615" class="task" style="fill:#F4F4F4">整理实验结果</text>
-<circle cx="638" cy="643" r="7.5" fill="none" stroke="#BDBDBD" stroke-opacity=".6" stroke-width=".9"/>
-<path d="M635 643l2 2 4-4" fill="none" stroke="#BDBDBD" stroke-width="1.1"/>
-<text x="658" y="647" class="task" style="fill:#BDBDBD">更新官网</text>
-<text x="48" y="714" class="caption">checklist 始终添加待办 · ＋始终新建记录 · 转换与历史入口保留原生上下文操作</text>
-<text x="48" y="738" class="caption">本文图只说明内部层级；完整侧栏、透明度、受压展开与横纵布局以实际 macOS V2 候选验证。</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="896" height="820" viewBox="0 0 896 820">
+<title>随手记：原位书写与显式待办展开</title>
+<desc>2026-11-29 交互结构图，非原生截图。模块就是可直接使用的板；待办由小清单按钮在原位置向下展开。圆角及文字继承现行视觉权威，真实玻璃效果以原生验收为准。</desc>
+<style>text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC",sans-serif}.body{font-size:16px}.task{font-size:14px}.caption{font-size:12px;fill:#626262}.state{font-size:13px;fill:#626262}</style>
+<rect width="896" height="820" fill="#eaeaea"/>
+<text x="48" y="43" font-size="23" font-weight="600" fill="#242424">随手记 · 原位使用的板</text>
+<text x="48" y="68" class="caption">交互结构图 / 非运行截图 · 外观遵循现行 V2 · 不存在模块预览或放大页面</text>
+<text x="48" y="103" class="state" fill="#242424">01 空闲 · 待办默认收起</text>
+<text x="328" y="103" class="state" fill="#242424">02 原位输入 · 自动保存</text>
+<text x="608" y="103" class="state" fill="#242424">03 点击清单按钮 · 向下展开</text>
+<rect x="48" y="119" width="240" height="108" rx="14" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<text x="64" y="149" class="body" fill="#626262">随手记下一个</text>
+<text x="64" y="172" class="body" fill="#626262">想法…</text>
+<g transform="translate(210 190)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<rect x="328" y="119" width="240" height="128" rx="14" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<text x="344" y="149" class="body" fill="#242424">将语音和截图融入</text>
+<text x="344" y="172" class="body" fill="#242424">更自然的工作流程。</text>
+<g transform="translate(490 210)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<text x="328" y="276" class="caption" fill="#242424">已有待办也不自动出现。</text>
+<text x="328" y="297" class="caption" fill="#242424">正文就是编辑器，点击不打开另一层。</text>
+<rect x="608" y="119" width="240" height="240" rx="14" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<text x="624" y="149" class="body" fill="#242424">将语音和截图融入</text>
+<text x="624" y="172" class="body" fill="#242424">更自然的工作流程。</text>
+<rect x="764" y="202" width="28" height="28" rx="6" fill="#626262" fill-opacity=".08"/>
+<g transform="translate(770 210)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<path d="M624 239h208" stroke="#626262" stroke-opacity=".16" stroke-width=".5"/>
+<circle cx="638" cy="264" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
+<text x="658" y="268" class="task" fill="#242424">修改侧栏设计</text>
+<circle cx="638" cy="296" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
+<text x="658" y="300" class="task" fill="#242424">整理实验结果</text>
+<path d="M638 321v12M632 327h12" stroke="#626262" stroke-width="1.1" stroke-linecap="round"/>
+<text x="658" y="332" class="task" fill="#626262">添加待办</text>
+<text x="48" y="422" class="state" fill="#242424">04 再次点击 · 原位收起</text>
+<text x="328" y="422" class="state" fill="#242424">05 较多待办 · 列表有界滚动</text>
+<text x="608" y="422" class="state" fill="#242424">06 深色 · 同一结构与操作</text>
+<rect x="48" y="438" width="240" height="128" rx="14" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<text x="64" y="468" class="body" fill="#242424">将语音和截图融入</text>
+<text x="64" y="491" class="body" fill="#242424">更自然的工作流程。</text>
+<g transform="translate(210 529)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<text x="48" y="595" class="caption" fill="#242424">收起保留正文、待办及完成状态。</text>
+<text x="48" y="616" class="caption" fill="#242424">＋开始下一条记录，旧记录进入仓库。</text>
+<text x="48" y="637" class="caption" fill="#242424">仅截图和文件内容可有预览。</text>
+<rect x="328" y="438" width="240" height="268" rx="14" fill="#fff" stroke="#000" stroke-opacity=".12" stroke-width=".7"/>
+<text x="344" y="468" class="body" fill="#242424">灵感不需要先整理。</text>
+<text x="344" y="491" class="body" fill="#242424">先留下一句，再继续工作。</text>
+<rect x="484" y="521" width="28" height="28" rx="6" fill="#626262" fill-opacity=".08"/>
+<g transform="translate(490 529)" fill="none" stroke="#626262" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<path d="M344 558h208" stroke="#626262" stroke-opacity=".16" stroke-width=".5"/>
+<circle cx="358" cy="583" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
+<text x="378" y="587" class="task" fill="#242424">整理一份作品清单</text>
+<circle cx="358" cy="615" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
+<text x="378" y="619" class="task" fill="#242424">预约图书馆座位</text>
+<circle cx="358" cy="647" r="7.5" fill="none" stroke="#626262" stroke-opacity=".6" stroke-width=".9"/>
+<text x="378" y="651" class="task" fill="#242424">把交互细节画下来</text>
+<path d="M358 672v12M352 678h12" stroke="#626262" stroke-width="1.1" stroke-linecap="round"/>
+<text x="378" y="683" class="task" fill="#626262">添加待办</text>
+<rect x="558" y="574" width="3" height="48" rx="1.5" fill="#626262" opacity=".4"/>
+<rect x="608" y="438" width="240" height="240" rx="14" fill="#242424" stroke="#fff" stroke-opacity=".12" stroke-width=".7"/>
+<text x="624" y="468" class="body" fill="#F4F4F4">将语音和截图融入</text>
+<text x="624" y="491" class="body" fill="#F4F4F4">更自然的工作流程。</text>
+<rect x="764" y="521" width="28" height="28" rx="6" fill="#BDBDBD" fill-opacity=".08"/>
+<g transform="translate(770 529)" fill="none" stroke="#BDBDBD" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M0 3l1.5 1.5L4 1M0 11l1.5 1.5L4 9M8 3h6M8 11h6"/><path d="M45 1v12M39 7h12"/></g>
+<path d="M624 558h208" stroke="#BDBDBD" stroke-opacity=".16" stroke-width=".5"/>
+<circle cx="638" cy="583" r="7.5" fill="none" stroke="#BDBDBD" stroke-opacity=".6" stroke-width=".9"/>
+<text x="658" y="587" class="task" fill="#F4F4F4">修改侧栏设计</text>
+<circle cx="638" cy="615" r="7.5" fill="none" stroke="#BDBDBD" stroke-opacity=".6" stroke-width=".9"/>
+<text x="658" y="619" class="task" fill="#F4F4F4">整理实验结果</text>
+<path d="M638 640v12M632 646h12" stroke="#BDBDBD" stroke-width="1.1" stroke-linecap="round"/>
+<text x="658" y="651" class="task" fill="#BDBDBD">添加待办</text>
+<text x="48" y="759" class="caption" fill="#242424">小清单按钮只控制展开／收起；创建待办在展开区域内完成。展开方向默认向下，不另开窗口。</text>
+<text x="48" y="783" class="caption" fill="#242424">图示只说明状态与层级；完整侧栏、空间压力、浅深色及四边布局以实际 macOS 候选验收为准。</text>
 </svg>

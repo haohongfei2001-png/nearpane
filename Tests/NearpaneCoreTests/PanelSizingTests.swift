@@ -52,15 +52,15 @@ struct PanelSizingTests {
         #expect(settings.sizeForm(width: 240, height: 44, content: .voiceOnly, voice: true, tray: false) == .full)
     }
 
-    @Test func pressureStowsIndividualToolsWithoutFoldingTheWorkbench() {
+    @Test func pressureKeepsDirectBoardsWithoutFoldingTheWorkbench() {
         let settings = defaults
         let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.desktop]
         for count in [5, 8, 20] {
             let layout = LayoutComposer.compose(width: 240, height: 958, pinnedCount: 0, expanded: false,
                 settings: settings, trayRows: 2, lyricsHeight: 192, toolOrder: order, spaceCount: count)
-            #expect(layout.voice.height == 44 && layout.screenshots.height == 44)
-            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 44)
-            #expect(layout.collapsedTools == Set(order.filter { $0 != BuiltinCatalog.desktop }))
+            #expect(layout.voice.height == 80 && layout.screenshots.height == 76)
+            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+            #expect(layout.collapsedTools.isEmpty)
             #expect(layout.spaceCardSize == SurfaceRect(width: 240, height: 142))
             #expect(settings.sizeForm(width: 240, height: 958, content: .full, voice: true, tray: true,
                 trayRows: 2, lyricsHeight: 192, toolOrder: order, spaceCount: count) == .full)

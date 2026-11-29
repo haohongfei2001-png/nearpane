@@ -21,35 +21,47 @@ struct SidebarVisualV2LayoutTests {
         #expect(full.windowArea.y == 508)
     }
 
-    @Test func moreSpacesStowToolsBeforeScrollingTheirOwnStableCards() {
+    @Test func moreSpacesTightenDirectBoardsBeforeScrollingStableCards() {
         let four = layout(4), five = layout(5), eight = layout(8)
-        #expect(four.voice.height == 80 && four.screenshots.height == 44)
-        #expect(four.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
-        #expect(four.collapsedTools == [BuiltinCatalog.screenshots])
-        for value in [five, eight] {
-            #expect(value.voice.height == 44 && value.screenshots.height == 44)
-            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 44)
-            #expect(value.collapsedTools == Set(tools))
+        for value in [four, five, eight] {
+            #expect(value.voice.height == 80 && value.screenshots.height == 76)
+            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+            #expect(value.collapsedTools.isEmpty)
+            #expect(value.windowArea.height == 582 && value.contentHeight == 958)
         }
-        #expect(five.windowArea.height == 742 && five.contentHeight == 902)
-        #expect(eight.windowArea.height == 798 && eight.contentHeight == 958)
         for value in [layout(1), layout(3), four, five, eight] {
             #expect(value.spaceCardSize == .init(width: 240, height: 142))
         }
-        // Five whole cards plus a visible part of the next one, without scaling.
-        #expect(eight.windowArea.height > 5 * 142 + 4 * 8)
-        #expect(eight.windowArea.height < 6 * 142 + 5 * 8)
+        // Three whole cards plus most of the next one, without scaling. The
+        // actual controls stay directly available instead of becoming launchers.
+        #expect(eight.windowArea.height > 3 * 142 + 2 * 8)
+        #expect(eight.windowArea.height < 4 * 142 + 3 * 8)
     }
 
-    @Test func pausedVoiceRetainsAnExpandEntryWithoutRequiringCaptureToRestart() {
+    @Test func pausedVoiceKeepsItsBoardWithoutRequiringCaptureToRestart() {
         for edge in [SurfaceEdge.right, .bottom] {
             let value = LayoutComposer.compose(width: edge.isHorizontal ? 1800 : 240,
                 height: edge.isHorizontal ? 192 : 958, pinnedCount: 0, expanded: false,
                 content: .toolsOnly, voiceEnabled: true, trayEnabled: false, voiceCompact: true,
                 toolOrder: [BuiltinCatalog.voice], edge: edge, spaceCount: 0)
-            #expect(value.collapsedTools.contains(BuiltinCatalog.voice))
-            #expect(edge.isHorizontal ? value.voice.width == 192 : value.voice.height == 44)
+            #expect(value.collapsedTools.isEmpty)
+            #expect(edge.isHorizontal ? value.voice.width == 192 : value.voice.height == 144)
         }
+    }
+
+    @Test func voiceEditingGrowsTheOriginalBoardAndPreservesSpaceGeometry() {
+        let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.desktop]
+        func compose(_ minimum: Double) -> SurfaceLayout {
+            LayoutComposer.compose(width: 240, height: 832, pinnedCount: 0, expanded: false,
+                trayRows: 2, lyricsHeight: 192, notesHeight: 108, voiceMinimumHeight: minimum,
+                toolOrder: order, spaceCount: 8)
+        }
+        let reading = compose(80), editing = compose(144), finished = compose(80)
+        #expect(reading.voice.height == 80 && editing.voice.height == 144)
+        #expect(editing.voice.x == reading.voice.x && editing.voice.y == reading.voice.y)
+        #expect(editing.spaceCardSize == reading.spaceCardSize)
+        #expect(editing.collapsedTools.isEmpty && editing.contentHeight == 832)
+        #expect(finished == reading)
     }
 
     @Test func horizontalIdlePaperAndPausedTranscriptKeepTheirNaturalReadingWidths() throws {
@@ -59,24 +71,24 @@ struct SidebarVisualV2LayoutTests {
             toolOrder: order, edge: .bottom, spaceCount: 0)
         #expect(value.voice == .init(width: 192, height: 192))
         #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
-        #expect(value.collapsedTools == [BuiltinCatalog.voice])
+        #expect(value.collapsedTools.isEmpty)
         #expect(value.contentWidth == 920)
         #expect(value.windowArea.width == 0)
         let last = try #require(value.frame(for: BuiltinCatalog.clock))
         #expect(value.contentWidth == last.x + last.width)
     }
 
-    @Test func horizontalNotesUseTheirCurrentContentAndRetainTheCompressedEntry() {
-        // 108 is the current idle paper; 44 remains a legacy/compressed request,
-        // not the idle state of the owner-approved Notes paper presentation.
-        let widths = [44.0: 64.0, 108: 176, 168: 208, 260: 240]
+    @Test func horizontalNotesAlwaysRetainAnEditableReadingWidth() {
+        // Even an old 44pt request becomes a direct paper surface, never an
+        // icon or text preview that needs a second interaction surface.
+        let widths = [44.0: 176.0, 108: 176, 168: 208, 260: 240]
         for (height, width) in widths {
             let value = LayoutComposer.compose(width: 1888, height: 192, pinnedCount: 0, expanded: false,
                 content: .toolsOnly, voiceEnabled: false, trayEnabled: false, notesHeight: height,
                 toolOrder: [BuiltinCatalog.memo], edge: .top, spaceCount: 0)
             #expect(value.frame(for: BuiltinCatalog.memo) == .init(width: width, height: 192))
             #expect(value.contentWidth == width)
-            #expect(value.collapsedTools.contains(BuiltinCatalog.memo) == (height == 44))
+            #expect(value.collapsedTools.isEmpty)
         }
     }
 
@@ -106,7 +118,7 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
-    @Test func horizontalPressureStillStowsToolsBeforeChangingTheSpacesViewport() {
+    @Test func horizontalPressureKeepsAllBoardsDirectlyUsableBeforeScrollingSpaces() {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         var card: SurfaceRect?
         for count in [1, 2, 3, 5, 8] {
@@ -121,23 +133,23 @@ struct SidebarVisualV2LayoutTests {
                 #expect(value.frame(for: BuiltinCatalog.memo)?.width == 176)
                 #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
                 #expect(value.windowArea.width == Double(count) * value.spaceCardSize.width + Double(count - 1) * 8)
-                #expect(value.collapsedTools == [BuiltinCatalog.voice])
+                #expect(value.collapsedTools.isEmpty)
             } else if count == 3 {
-                // The full combination no longer fits once the idle paper is
-                // included: tighten Notes and stow the tray, not the Space cards.
                 #expect(value.voice.width == 192)
-                #expect(value.screenshots.width == 64)
+                #expect(value.screenshots.width >= 160 && value.screenshots.width < 216)
                 #expect(value.frame(for: BuiltinCatalog.memo)?.width == 160)
                 #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
                 #expect(value.windowArea.width == 3 * value.spaceCardSize.width + 16)
-                #expect(value.collapsedTools == [BuiltinCatalog.voice, BuiltinCatalog.screenshots])
-                #expect(value.contentWidth < 1888)
+                #expect(value.collapsedTools.isEmpty)
+                #expect(abs(value.contentWidth - 1888) < 0.0001)
             } else {
-                #expect(value.voice.width == 128)
-                #expect(value.screenshots.width == 64)
-                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 64)
-                #expect(value.windowArea.width == 1444)
+                #expect(value.voice.width == 192)
+                #expect(value.screenshots.width == 160)
+                #expect(value.frame(for: BuiltinCatalog.memo)?.width == 160)
+                #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
+                #expect(value.windowArea.width == 1028)
                 #expect(value.contentWidth == 1888)
+                #expect(value.collapsedTools.isEmpty)
             }
         }
     }
@@ -181,12 +193,12 @@ struct SidebarVisualV2LayoutTests {
         #expect(value.contentWidth == 1048)
     }
 
-    @Test func aThinnerHorizontalBarStowsLyricsInsteadOfClippingItsHoverControls() {
+    @Test func aThinnerHorizontalBarRetainsTheLyricBoardForInternalScrolling() {
         let value = LayoutComposer.compose(width: 1200, height: 160, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false,
             lyricsHeight: 192, toolOrder: [BuiltinCatalog.lyrics], edge: .bottom, spaceCount: 0)
-        #expect(value.collapsedTools == [BuiltinCatalog.lyrics])
-        #expect(value.frame(for: BuiltinCatalog.lyrics) == .init(width: 64, height: 160))
+        #expect(value.collapsedTools.isEmpty)
+        #expect(value.frame(for: BuiltinCatalog.lyrics) == .init(width: 224, height: 160))
         let noLyrics = LayoutComposer.compose(width: 1200, height: 160, pinnedCount: 0, expanded: false,
             content: .toolsOnly, voiceEnabled: false, trayEnabled: false,
             lyricsHeight: 104, toolOrder: [BuiltinCatalog.lyrics], edge: .bottom, spaceCount: 0)

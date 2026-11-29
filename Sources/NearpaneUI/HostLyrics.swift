@@ -156,7 +156,18 @@ struct HostLyricsCard: View {
     let lyrics: HostLyrics
     @State private var surfaceID = UUID()
     var body: some View {
-        lyrics.module.view
+        GeometryReader { geometry in
+            // Preserve the mature lyric/control geometry at small horizontal
+            // thicknesses. All interaction remains on this board; scroll the
+            // excess within it instead of replacing it with a preview button.
+            ScrollView(.vertical) {
+                lyrics.module.view
+                    .frame(height: max(geometry.size.height, CGFloat(lyrics.height)))
+                    .overlayScrollbars()
+            }
+            .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
+            .scrollIndicators(geometry.size.height < CGFloat(lyrics.height) ? .automatic : .hidden)
+        }
             .accessibilityIdentifier("nearpane-lyrics-card")
             .onAppear { lyrics.setMounted(true, surface: surfaceID) }
             .onDisappear { lyrics.setMounted(false, surface: surfaceID) }

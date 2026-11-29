@@ -126,6 +126,7 @@ import SaytileKit
         let daily = Array(full.prefix(3))
         struct Scene {
             let name: String, count: Int, dark: Bool, edge: SurfaceEdge, modules: [String], lyrics: String
+            var tasksExpanded = false
             var documentLayout = "natural"
             var documentCount: Int? = nil
         }
@@ -134,14 +135,18 @@ import SaytileKit
             Scene(name: "02-daily-three-spaces-dark", count: 3, dark: true, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "03-lightweight-tools", count: 0, dark: false, edge: .right, modules: daily, lyrics: "playing"),
             Scene(name: "04-full-one-space", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing"),
+            Scene(name: "04a-full-one-space-inline-tasks", count: 1, dark: false, edge: .right, modules: full, lyrics: "playing", tasksExpanded: true),
             Scene(name: "05-full-three-spaces", count: 3, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "06-full-five-spaces", count: 5, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "07-full-eight-spaces", count: 8, dark: false, edge: .right, modules: full, lyrics: "playing"),
             Scene(name: "08-full-dark", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing"),
+            Scene(name: "08a-full-dark-inline-tasks", count: 3, dark: true, edge: .right, modules: full, lyrics: "playing", tasksExpanded: true),
             Scene(name: "09-horizontal-tools", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "09a-horizontal-paused-voice", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
+            Scene(name: "09b-horizontal-inline-tasks", count: 0, dark: false, edge: .bottom, modules: full, lyrics: "playing", tasksExpanded: true),
             Scene(name: "10-horizontal-full", count: 3, dark: false, edge: .bottom, modules: full, lyrics: "playing"),
             Scene(name: "11-horizontal-full-dark", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing"),
+            Scene(name: "11a-horizontal-full-dark-inline-tasks", count: 3, dark: true, edge: .bottom, modules: full, lyrics: "playing", tasksExpanded: true),
             Scene(name: "12-lyrics-paused", count: 0, dark: false, edge: .right, modules: daily, lyrics: "paused"),
             Scene(name: "13-lyrics-no-lyrics", count: 0, dark: false, edge: .right, modules: daily, lyrics: "noLyrics"),
             Scene(name: "14-lyrics-no-song", count: 0, dark: false, edge: .right, modules: daily, lyrics: "exited"),
@@ -173,7 +178,18 @@ import SaytileKit
             }
         }
         do {
+            var tasksExpanded = false
             for scene in scenes {
+                // Scene setup uses the retained real disclosure button. The
+                // dedicated Notes suite separately checks its unassisted frame
+                // growth, same-window editing and durable data transitions.
+                if scene.tasksExpanded != tasksExpanded {
+                    guard let retainedPanel = native.controller.window,
+                          try await UnifiedWorkbenchAcceptance.press("quick-notes-toggle-tasks", in: retainedPanel, diagnostics: output) else {
+                        throw Failure("The retained Notes board did not accept its native task disclosure action.")
+                    }
+                    tasksExpanded = scene.tasksExpanded
+                }
                 NSApp.appearance = NSAppearance(named: scene.dark ? .darkAqua : .aqua)
                 let settings: [String: Any] = ["edge": scene.edge.rawValue, "dark": scene.dark,
                     "count": scene.documentCount ?? max(3, scene.count), "layout": scene.documentLayout]
@@ -205,6 +221,8 @@ import SaytileKit
                 result["appearance"] = panel.effectiveAppearance.name.rawValue
                 result["voiceCaptureSimulated"] = true
                 result["voiceFixtureState"] = activeVoice ? "speaking" : "paused"
+                result["notesTasksExpanded"] = scene.tasksExpanded
+                result["notesDisclosureSetup"] = "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes"
                 result["panelFrame"] = ["x": panel.frame.minX, "y": panel.frame.minY,
                                         "width": panel.frame.width, "height": panel.frame.height]
                 result["gallery"] = native.metrics

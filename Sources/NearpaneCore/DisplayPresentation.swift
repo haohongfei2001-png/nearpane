@@ -372,6 +372,7 @@ extension DisplaySettings {
     public func sizeForm(width: Double, height: Double, content: PanelContent, voice: Bool, tray: Bool,
                          referenceHeight: Double? = nil, temporarilyExpanded: Bool = false,
                          voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                         notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                          pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
                          displayAspectRatio: Double = 16.0 / 9.0) -> PanelSizeForm {
@@ -383,12 +384,12 @@ extension DisplaySettings {
         if content == .full, (voice || tray), (horizontal ? height : width) < 128, !temporarilyExpanded { return .compact }
         let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount, expanded: false,
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: toolOrder,
+            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+            notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
         if visualStyleRevision >= 2 || horizontal {
-            // V2 preserves an individually accessible compact entry for each
-            // tool. Do not collapse the entire workbench because its transcript
-            // or lyric context was deliberately stowed by the space allocator.
+            // Boards remain directly usable and scroll at their readable minima.
+            // Content pressure does not turn the workbench into a preview gate.
             let thickness = horizontal ? height : width
             return thickness >= 128 ? .full : .compact
         }
@@ -401,9 +402,9 @@ extension DisplaySettings {
         if content == .full || content == .toolsOnly {
             if toolOrder.contains(BuiltinCatalog.clock), width < 144 { return .compact }
             if toolOrder.contains(BuiltinCatalog.memo) {
-                // Notes keeps a compact entry or a usable editor/list. Short
-                // viewports scroll the stack instead of clipping that surface.
-                if width < 96 || (layout.additionalTools[BuiltinCatalog.memo]?.height ?? 0) < min(72, max(44, notesHeight)) { return .compact }
+                // Short viewports scroll the stack instead of clipping the
+                // current editor and explicitly opened task region.
+                if width < 96 || (layout.additionalTools[BuiltinCatalog.memo]?.height ?? 0) < min(notesMinimumHeight, max(80, notesHeight)) { return .compact }
             }
             if pinnedCount > 0 && (layout.moduleRail?.height ?? 0) < min(points(.railHeight, in: referenceHeight ?? height), 24) {
                 return .compact

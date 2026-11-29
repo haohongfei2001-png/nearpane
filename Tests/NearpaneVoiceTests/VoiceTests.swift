@@ -57,6 +57,22 @@ struct VoiceTests {
                 == VoiceSurface.captureButtonSize(in: .init(width: 240, height: 192), settings: settings))
     }
 
+    @Test func editingDemandsRoomOnTheSameBoardWithoutStartingCapture() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let module = VoiceModule(directory: dir)
+        #expect(module.panelIsCompact)
+        let editor = UUID(), otherSurface = UUID()
+        module.setBoardEditing(true, surface: editor)
+        module.setBoardEditing(false, surface: otherSurface)
+        #expect(module.sidebarMinimumHeight == 144 && !module.panelIsCompact)
+        #expect(module.capture == .paused && !module.active)
+        module.setBoardEditing(false, surface: editor)
+        #expect(module.panelIsCompact && module.capture == .paused)
+        // A denied microphone may retain room for its actual permission action.
+        #expect(module.sidebarMinimumHeight == (module.microphoneDenied ? 144 : 80))
+    }
+
     func directory() -> URL {
         URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             .appendingPathComponent(ProcessInfo.processInfo.environment["NEARPANE_TEST_DIRECTORY"] ?? ".build/test-data").appendingPathComponent("voice-" + UUID().uuidString)

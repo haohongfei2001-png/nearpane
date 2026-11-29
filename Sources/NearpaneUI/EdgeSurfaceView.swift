@@ -11,7 +11,6 @@ public struct EdgeSurfaceView: View {
     private let display: SurfaceDisplay?
     private let openManagement: ((String, String?) -> Void)?
     @State private var scrollOffset = 0.0
-    @State private var expandedTool: String?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,
@@ -33,20 +32,12 @@ public struct EdgeSurfaceView: View {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
     }
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
-    private var popoverEdge: Edge {
-        switch selectedEdge {
-        case .left: .leading
-        case .right: .trailing
-        case .top: .top
-        case .bottom: .bottom
-        }
-    }
 
     public var body: some View {
         GeometryReader { geometry in
             let horizontal = selectedEdge.isHorizontal
             let notesHeight = enabled(BuiltinCatalog.memo)
-                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 44) : 44
+                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 80) : 80
             let layout = LayoutComposer.compose(width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
                 height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
                 pinnedCount: display?.secondary == true ? 0 : host.registry.pinnedModules.count,
@@ -54,7 +45,8 @@ public struct EdgeSurfaceView: View {
                 voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
                 referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
                 trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-                notesHeight: notesHeight, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+                notesHeight: notesHeight, notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
+                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                 edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
                 displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
@@ -87,10 +79,9 @@ public struct EdgeSurfaceView: View {
             .clipped()
             .onChange(of: visibleLayout, initial: true) { _, next in
                 display?.updateMaterial?(next, notesHeight)
-                if let id = expandedTool, !next.collapsedTools.contains(id) { expandedTool = nil }
             }
             .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
-            .onChange(of: selectedEdge) { _, _ in expandedTool = nil; scrollOffset = 0 }
+            .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
             #if canImport(NearpaneTray)
             .contentShape(Rectangle())
             .simultaneousGesture(SpatialTapGesture().onEnded { event in
@@ -105,69 +96,36 @@ public struct EdgeSurfaceView: View {
         .nativeVerificationAccessibility()
     }
 
-    private func expandedBinding(_ id: String) -> Binding<Bool> {
-        .init(get: { expandedTool == id }, set: { if !$0, expandedTool == id { expandedTool = nil } })
-    }
-    private func toggleExpanded(_ id: String) { expandedTool = expandedTool == id ? nil : id }
-
     private func moduleContents(layout: SurfaceLayout, width: Double) -> some View {
         ZStack(alignment: .topLeading) {
             if layout.voice.width > 0, layout.voice.height > 0 {
-                let stowed = layout.collapsedTools.contains(BuiltinCatalog.voice)
-                voice(stowed: stowed, expanded: false)
+                voice
                     .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.voice)
                     .contextMenu {
                         Button("语音仓库…") { modules?.openManagementPage?(BuiltinCatalog.voice, "library") }
                         Button("语音设置…") { modules?.openManagementPage?(BuiltinCatalog.voice, nil) }
                     }
-                    .popover(isPresented: expandedBinding(BuiltinCatalog.voice), arrowEdge: popoverEdge) {
-                        voice(stowed: false, expanded: true)
-                            .surfaceCard(width: 240, settings: settings, moduleID: BuiltinCatalog.voice)
-                            .frame(width: 240, height: 144)
-                    }
                     .place(in: layout.voice)
             }
             if layout.screenshots.width > 0, layout.screenshots.height > 0 {
-                screenshots(stowed: layout.collapsedTools.contains(BuiltinCatalog.screenshots), horizontal: layout.isHorizontal)
+                screenshots
                     .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.screenshots)
                     .contextMenu {
                         Button("截图仓库…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, "library") }
                         Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
                     }
-                    .popover(isPresented: expandedBinding(BuiltinCatalog.screenshots), arrowEdge: popoverEdge) {
-                        screenshots(stowed: false, horizontal: false)
-                            .surfaceCard(width: 240, settings: settings, moduleID: BuiltinCatalog.screenshots)
-                            .frame(width: 240, height: (modules?.trayRowCount ?? 1) > 1 ? 144 : 76)
-                    }
                     .place(in: layout.screenshots)
             }
             #if canImport(NearpaneLyricsModule)
             if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {
-                Group {
-                    if layout.collapsedTools.contains(BuiltinCatalog.lyrics) {
-                        StowedLyricsCard(lyrics: lyrics, horizontal: layout.isHorizontal) { toggleExpanded(BuiltinCatalog.lyrics) }
-                    } else { HostLyricsCard(lyrics: lyrics) }
-                }
+                HostLyricsCard(lyrics: lyrics)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.lyrics)
-                .popover(isPresented: expandedBinding(BuiltinCatalog.lyrics), arrowEdge: popoverEdge) {
-                    HostLyricsCard(lyrics: lyrics)
-                        .surfaceCard(width: 240, settings: settings, moduleID: BuiltinCatalog.lyrics)
-                        .frame(width: 240, height: lyrics.height)
-                }
                 .place(in: rect)
             }
             #endif
             if let rect = layout.additionalTools[BuiltinCatalog.memo], let notebook = modules?.notebook {
-                Group {
-                    if layout.collapsedTools.contains(BuiltinCatalog.memo) {
-                        stowedNotes(notebook, horizontal: layout.isHorizontal)
-                    } else { notes(notebook) }
-                }
+                notes(notebook)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.memo)
-                .popover(isPresented: expandedBinding(BuiltinCatalog.memo), arrowEdge: popoverEdge) {
-                    notes(notebook).surfaceCard(width: 240, settings: settings, moduleID: BuiltinCatalog.memo)
-                        .frame(width: 240, height: notebook.sidebarHeight(width: 240))
-                }
                 .place(in: rect)
             }
             if let rect = layout.additionalTools[BuiltinCatalog.clock] {
@@ -191,22 +149,6 @@ public struct EdgeSurfaceView: View {
         QuickNotesCard(notebook: notebook) { record in
             modules?.openManagementPage?(BuiltinCatalog.memo, record.map { "record:" + $0.uuidString } ?? "library")
         }
-    }
-
-    private func stowedNotes(_ notebook: SidebarNotebook, horizontal: Bool) -> some View {
-        Button { toggleExpanded(BuiltinCatalog.memo) } label: {
-            let axis = horizontal ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
-            axis {
-                Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .regular))
-                Text(notebook.activeRecord.map { $0.body.isEmpty ? "记下一点想法…" : $0.body }
-                     ?? notebook.unfinishedTasks.first?.body ?? "记下一点想法…")
-                    .font(.system(size: 13)).lineLimit(horizontal ? 6 : 1)
-                    .multilineTextAlignment(.leading)
-                if !horizontal { Spacer(minLength: 0) }
-            }.padding(horizontal ? 8 : 12)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: horizontal ? .leading : .center)
-                .contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("展开随手记").accessibilityIdentifier("quick-notes-expand")
     }
 
     private func clock(horizontal: Bool) -> some View {
@@ -263,12 +205,10 @@ public struct EdgeSurfaceView: View {
         host.registry.preferences.first(where: { $0.id == id })?.enabled == true
     }
 
-    @ViewBuilder private func voice(stowed: Bool, expanded: Bool) -> some View {
+    @ViewBuilder private var voice: some View {
         #if canImport(NearpaneVoice)
         if let modules, host.registry.states[BuiltinCatalog.voice] == .resident {
-            VoiceSurface(modules.voice, pasteboard: modules.voicePasteboard, settings: settings,
-                presentation: stowed ? .compact : expanded ? .expanded : .automatic,
-                onExpand: stowed ? { toggleExpanded(BuiltinCatalog.voice) } : nil)
+            VoiceSurface(modules.voice, pasteboard: modules.voicePasteboard, settings: settings)
         } else { unavailableVoice }
         #else
         unavailableVoice
@@ -280,14 +220,10 @@ public struct EdgeSurfaceView: View {
             .font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary)).padding(8)
     }
 
-    @ViewBuilder private func screenshots(stowed: Bool, horizontal: Bool) -> some View {
+    @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            if stowed {
-                TrayCompactSurface(tray, horizontal: horizontal) { toggleExpanded(BuiltinCatalog.screenshots) }
-            } else {
-                TraySurface(tray, left: selectedEdge == .left, settings: settings)
-            }
+            TraySurface(tray, left: selectedEdge == .left, settings: settings)
         } else { unavailableTray }
         #else
         unavailableTray

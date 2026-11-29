@@ -219,7 +219,9 @@ private struct ToolPresentation: Equatable {
             pinnedCount: host.registry.pinnedModules.count, expandedSample: host.registry.expandedID != nil,
             voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook
-                ? domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)) : 44)
+                ? domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)) : 44,
+            notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
+            voiceMinimumHeight: domains.voiceMinimumHeight)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {
