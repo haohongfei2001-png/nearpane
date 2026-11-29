@@ -1,0 +1,356 @@
+{
+  "format": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "recordedAt": "2026-11-29T09:32:13.708Z",
+  "scope": "real_system_screenshot_collection_and_Riftlet_module_lifecycle_in_one_task_profile",
+  "result": "PASS_SCOPED_COLLECTION_AND_LIFECYCLE",
+  "releaseDecision": "HOLD",
+  "taskRoot": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836",
+  "generation": "d9001482-9dc7-4679-abc2-409ac85aa4fc",
+  "databaseRelativePath": "home/Library/Application Support/Nearpane Alpha Profiles/generations/d9001482-9dc7-4679-abc2-409ac85aa4fc/Riftlet/queue.sqlite",
+  "candidate": {
+    "pid": 53696,
+    "processBirth": 1795941475253891,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "executablePath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "sameUIDAndKernelBirthAndPathChecked": true
+  },
+  "initialCollection": {
+    "result": "PASS",
+    "initialAssetCount": 0,
+    "initialSourceDirectoryEmpty": true,
+    "sourceDirectory": "home/Downloads",
+    "actualCaptureCommand": [
+      "/usr/sbin/screencapture",
+      "-x",
+      "-l",
+      "124234",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/home/Downloads/Screenshot-Nearpane-9e-001.png"
+    ],
+    "captureWindow": "Task candidate Nearpane main window selected by root.",
+    "firstCaptureAt": "2026-11-29T08:58:26.387863Z",
+    "firstMetadataReadAt": "2026-11-29T08:58:43.130034Z",
+    "realScreenCaptureMetadata": true,
+    "metadataFabricated": false,
+    "firstMetadataProbeLimitation": "The first Python wrapper lacked os.getxattr. A separate native xattr read succeeded, and this verifier independently re-read all seven markers.",
+    "collectionUIReadback": "停止收录系统截图",
+    "globalKeyboardShortcutOrDefaultUserDirectoryVerified": false
+  },
+  "consecutiveCollection": {
+    "result": "PASS",
+    "captureNumbers": [
+      2,
+      3,
+      4,
+      5
+    ],
+    "from": "2026-11-29T09:06:22.191127Z",
+    "through": "2026-11-29T09:06:23.530499Z",
+    "screenshotExitCodes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "assetCountAtReadback": 5,
+    "privateCopyCountAtReadback": 5,
+    "separateAssetIDsForIdenticalImageBytes": true,
+    "boundary": "Four consecutive files from the actual macOS screenshot utility entered the actual watcher; this is not consecutive AI attachment."
+  },
+  "disabledCollection": {
+    "result": "PASS_FOR_OBSERVED_DISABLED_INTERVAL",
+    "controlIdentifier": "module-enabled-com.holdsnow.nearpane.riftlet",
+    "actionIssued": true,
+    "actionAXError": 0,
+    "checkboxReadback": 0,
+    "actionReceiptModifiedAt": "2026-11-29T09:12:22.921350+00:00",
+    "disabledCaptureNumber": 6,
+    "captureAt": "2026-11-29T09:12:56.496925Z",
+    "captureExit": 0,
+    "systemScreenshotMetadata": true,
+    "immediateAssetCount": 5,
+    "reportedOpenRiftletFiles": [],
+    "laterAssetCount": 5,
+    "laterReadAt": "2026-11-29T09:13:35.873264Z",
+    "boundary": "No import of the disabled-period capture was observed before reinstallation and enablement. No browser-listener activity was exercised."
+  },
+  "deletion": {
+    "result": "PASS_PRESERVED_PERSONAL_DATA",
+    "controlIdentifier": "module-delete-com.holdsnow.nearpane.riftlet",
+    "actionIssued": true,
+    "actionAXError": 0,
+    "actionReceiptModifiedAt": "2026-11-29T09:13:13.013339+00:00",
+    "readAt": "2026-11-29T09:13:35.873264Z",
+    "databaseRetained": true,
+    "assetCount": 5,
+    "allFivePrivateCopiesUnchanged": true,
+    "captureSourcePreferenceRetained": true,
+    "installedModuleBundlesAtReadback": [
+      "LyricTile.nearmodule"
+    ],
+    "RiftletDownloadButtonVisible": true
+  },
+  "reinstallation": {
+    "result": "PASS_PRODUCT_DOWNLOAD_AND_REENABLE",
+    "downloadActionIssued": true,
+    "downloadAXError": 0,
+    "downloadActionReceiptModifiedAt": "2026-11-29T09:13:50.253848+00:00",
+    "installedButDisabledUIReadback": true,
+    "reenableActionIssued": true,
+    "reenableAXError": 0,
+    "reenableActionReceiptModifiedAt": "2026-11-29T09:14:45.617769+00:00",
+    "currentReadAt": "2026-11-29T09:31:00.248228+00:00",
+    "moduleEnabledInHostConfig": true,
+    "moduleBundleExists": true,
+    "bundleRelativePath": "Nearpane/Modules/Installed/com.holdsnow.nearpane.riftlet/Riftlet.nearmodule",
+    "installReceipt": {
+      "id": "com.holdsnow.nearpane.riftlet",
+      "archiveSHA256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+      "format": 1,
+      "version": "0.0.0",
+      "installedAt": 817636432.630636,
+      "installedAtUTC": "2026-11-29T09:13:52.630Z"
+    },
+    "installReceiptSHA256": "71914da243779aca7aadb37d1a1527ee14d41d9e8dc2c4aadf74bd1638f18e13",
+    "scope": "The installed receipt and bundle presence were read after the real UI download. This verifier did not refetch the archive or repeat signature/Gatekeeper acceptance."
+  },
+  "backfill": {
+    "result": "PASS",
+    "captureNumber": 6,
+    "assetID": "ED41312C-237A-4791-BF75-E3377AA276BC",
+    "sourceExistedWhileDisabled": true,
+    "absentFromDatabaseWhileDisabledAndDeleted": true,
+    "firstSeenAt": "2026-11-29T09:14:45.664473+00:00",
+    "importedAt": "2026-11-29T09:14:45.838002+00:00",
+    "sameSourceAndPrivateSHA256": "aa5fb4cfee313001097e3f221eb4fe0c9c8aae2bc2c280732d86f389a2235744",
+    "assetCountBeforeCapture7": 6,
+    "timingNote": "Action receipt file modification times establish surrounding chronology; actionUptime was not converted into wall-clock time."
+  },
+  "resumedCollection": {
+    "result": "PASS",
+    "captureNumber": 7,
+    "assetID": "B528A920-7589-4D4A-B06B-B98BE8F15D9A",
+    "captureAt": "2026-11-29T09:15:02.176821Z",
+    "captureExit": 0,
+    "importedAt": "2026-11-29T09:15:02.370435+00:00",
+    "finalReadAt": "2026-11-29T09:28:31.527897+00:00",
+    "finalAssetCount": 7
+  },
+  "preservedAssets": {
+    "originalFiveIDsRetained": true,
+    "allSevenSourceAndPrivateHashesMatch": true,
+    "allStatuses": "pending",
+    "allVisibilities": "visible",
+    "allOrigins": "systemScreenshot",
+    "allPixelSizes": [
+      1932,
+      1476
+    ],
+    "imagePixelsDecodedOrPublished": false,
+    "assets": [
+      {
+        "number": 1,
+        "id": "09130598-D8DA-406F-8EC9-60363748F93C",
+        "sourceFile": "Screenshot-Nearpane-9e-001.png",
+        "privateFile": "media/09130598-d8da-406f-8ec9-60363748f93c.png",
+        "sha256": "1093c890c4e2ee897a645d092357e0257ff08fdbf2c36121ac56195e89b135d1",
+        "bytes": 343141,
+        "sourceCreatedNoLaterThan": "2026-11-29T08:58:26.379224+00:00",
+        "firstSeenAt": "2026-11-29T08:58:26.409002+00:00",
+        "importedAt": "2026-11-29T08:58:26.587323+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 2,
+        "id": "47E806C1-417F-4FB2-8A77-C0C3EE80C02E",
+        "sourceFile": "Screenshot-Nearpane-9e-002.png",
+        "privateFile": "media/47e806c1-417f-4fb2-8a77-c0c3ee80c02e.png",
+        "sha256": "b280ccc59ab0896fc707acbe793f7c588fdc8bb08c860ea9e787750a0d43d78d",
+        "bytes": 416407,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:06:22.179434+00:00",
+        "firstSeenAt": "2026-11-29T09:06:22.205077+00:00",
+        "importedAt": "2026-11-29T09:06:22.389363+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 3,
+        "id": "12876184-B858-4204-8241-C0A96C7DB8BE",
+        "sourceFile": "Screenshot-Nearpane-9e-003.png",
+        "privateFile": "media/12876184-b858-4204-8241-c0a96c7db8be.png",
+        "sha256": "b280ccc59ab0896fc707acbe793f7c588fdc8bb08c860ea9e787750a0d43d78d",
+        "bytes": 416407,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:06:22.629285+00:00",
+        "firstSeenAt": "2026-11-29T09:06:22.658464+00:00",
+        "importedAt": "2026-11-29T09:06:22.839968+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 4,
+        "id": "85DDC9B2-D32D-4446-B75E-310EB4105F09",
+        "sourceFile": "Screenshot-Nearpane-9e-004.png",
+        "privateFile": "media/85ddc9b2-d32d-4446-b75e-310eb4105f09.png",
+        "sha256": "b280ccc59ab0896fc707acbe793f7c588fdc8bb08c860ea9e787750a0d43d78d",
+        "bytes": 416407,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:06:23.058365+00:00",
+        "firstSeenAt": "2026-11-29T09:06:23.086513+00:00",
+        "importedAt": "2026-11-29T09:06:23.270865+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 5,
+        "id": "6CC89920-D8A5-424A-971E-BAB37BC19FB1",
+        "sourceFile": "Screenshot-Nearpane-9e-005.png",
+        "privateFile": "media/6cc89920-d8a5-424a-971e-bab37bc19fb1.png",
+        "sha256": "b280ccc59ab0896fc707acbe793f7c588fdc8bb08c860ea9e787750a0d43d78d",
+        "bytes": 416407,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:06:23.522876+00:00",
+        "firstSeenAt": "2026-11-29T09:06:23.552113+00:00",
+        "importedAt": "2026-11-29T09:06:23.724089+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 6,
+        "id": "ED41312C-237A-4791-BF75-E3377AA276BC",
+        "sourceFile": "Screenshot-Nearpane-9e-006-disabled.png",
+        "privateFile": "media/ed41312c-237a-4791-bf75-e3377aa276bc.png",
+        "sha256": "aa5fb4cfee313001097e3f221eb4fe0c9c8aae2bc2c280732d86f389a2235744",
+        "bytes": 346774,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:12:56.425257+00:00",
+        "firstSeenAt": "2026-11-29T09:14:45.664473+00:00",
+        "importedAt": "2026-11-29T09:14:45.838002+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      },
+      {
+        "number": 7,
+        "id": "B528A920-7589-4D4A-B06B-B98BE8F15D9A",
+        "sourceFile": "Screenshot-Nearpane-9e-007-reenabled.png",
+        "privateFile": "media/b528a920-7589-4d4a-b06b-b98be8f15d9a.png",
+        "sha256": "596e057d1cfecbe40808d9654a33607788affe7facf69dd365011086a264eef2",
+        "bytes": 348554,
+        "sourceCreatedNoLaterThan": "2026-11-29T09:15:02.162243+00:00",
+        "firstSeenAt": "2026-11-29T09:15:02.196024+00:00",
+        "importedAt": "2026-11-29T09:15:02.370435+00:00",
+        "sourceAndPrivateHashMatch": true,
+        "systemScreenshotMetadata": true
+      }
+    ]
+  },
+  "readOnlyCurrentRuntime": {
+    "checkedAt": "2026-11-29T09:29:35.762893+00:00",
+    "instanceLockFileOpenByBoundPID": true,
+    "databaseAndWALFilesOpenByBoundPID": true,
+    "exclusiveLockAcquisitionAttempted": false,
+    "lockObservationLimitation": "lsof established open descriptors; no competing lock was attempted.",
+    "sampleCPUPercent": 4.4,
+    "sampleResidentKB": 80704,
+    "resourceConclusion": "One bounded process sample only; not a resource soak test or proof that every unrelated service is absent.",
+    "databaseCounts": {
+      "assets": 7,
+      "operations": 0,
+      "upload_starts": 0,
+      "compensations": 0,
+      "handled_attachments": 0,
+      "attachment_reselections": 0,
+      "retired_media": 0
+    }
+  },
+  "notValidated": [
+    "Command-Shift-5 or Command-Shift-3/4 using the user's global default screenshot path",
+    "Clean OS-account/TCC first grant, refusal and regrant",
+    "AI draft attachment, supported-browser authorization, no-auto-send and multiple attachments",
+    "Native drag-and-drop fallback",
+    "20-item recent history, scrolling, pagination and restore-to-tray",
+    "Full archive UI traversal and missing-file recovery",
+    "Download failure/retry or malicious archive rejection in this real UI session",
+    "Application quit/relaunch restoration and prolonged combined workload"
+  ],
+  "evidenceFiles": [
+    {
+      "file": "riftlet-before-capture-profile.json",
+      "sha256": "c517dccd5d98f867e2288130c7478bb96d983f98c44703ff441a912dae42f839"
+    },
+    {
+      "file": "riftlet-system-capture-001.json",
+      "sha256": "67dec8931a0293238b91cb75b764a18fb52e9394ac598041e4e07a900938c850"
+    },
+    {
+      "file": "riftlet-system-capture-001-metadata-readback.json",
+      "sha256": "eddfa2d0ac943e7b9bb89f9148382d3a5c651e64b38b6dd09f576352fcd2ba59"
+    },
+    {
+      "file": "riftlet-first-capture-imported-row.json",
+      "sha256": "d5d2431f820de1cb24de26bf580ea807c37240ead3ca1a7d77740eb51a6c1ba7"
+    },
+    {
+      "file": "riftlet-system-capture-consecutive.json",
+      "sha256": "cfd67a41ce7f7a084b8428bdfd318edc0d04f7f13c6b99c2e2dc623a36dc7e79"
+    },
+    {
+      "file": "riftlet-consecutive-import-readback.json",
+      "sha256": "3854055e055e63c8a3cbd816aa9aa140e43ea2f8d33722792cea490ced06c489"
+    },
+    {
+      "file": "riftlet-lifecycle-disable-action.json",
+      "sha256": "fa2881fa677249081ceab55ea43e69dde603db697b330d372dd681888d00e97c"
+    },
+    {
+      "file": "riftlet-disabled-capture-and-locks.json",
+      "sha256": "545863865fe1fdb8f171305af39c0fc882dc2d7ca9543d8ccf4fbd3163415347"
+    },
+    {
+      "file": "riftlet-delete-module-action.json",
+      "sha256": "1582633314f9d8a20c0e4d69526a5f3490a9178693e15eeac2bada477ca5538c"
+    },
+    {
+      "file": "riftlet-deleted-preservation.json",
+      "sha256": "6440a2c71225fa69741a4dd28dc970be1e7b7c26a1c5d5cc9310654215ed49f9"
+    },
+    {
+      "file": "riftlet-redownload-action.json",
+      "sha256": "1e01fb4a8e77fe1fe9904cf8ee763b639d6526050a6e8bd27e2632dd02d2b914"
+    },
+    {
+      "file": "riftlet-redownload-enable-action.json",
+      "sha256": "e456d7ec400e6c41268ec9c7aeaab854b7a4c8f3b4e7a0000bc9ae7dfdd420af"
+    },
+    {
+      "file": "riftlet-reenabled-new-capture.json",
+      "sha256": "b188799a102fc0c7a8eeb4464b358db5972a795fd028f0dd9fc75ad39c6cae3e"
+    },
+    {
+      "file": "riftlet-collection-on-readback.json",
+      "sha256": "17a74742ea02261bd17f5fdf6437a8c624433b77a99687b09c9d29188817a5c3"
+    },
+    {
+      "file": "riftlet-disabled-ui-readback.json",
+      "sha256": "70deed46f21382e49896f4c4f59a0cce7f6e6c00f9519f648caf8505991ac5aa"
+    },
+    {
+      "file": "riftlet-deleted-ui-readback.json",
+      "sha256": "3433914065dabf28d27a53968f6e1e86ad60af21b01361940aaff815fd93908b"
+    },
+    {
+      "file": "riftlet-redownload-readback.json",
+      "sha256": "96e51e5cdde8e5954d6d4d3a4d8a65234ee4a10899f9ac9ef5e8fa9a11176180"
+    }
+  ],
+  "privacy": {
+    "onlyTaskDirectoryAndWhitelistedDatabaseAssets": true,
+    "otherUserFilesRead": false,
+    "GUIActionsByVerifier": 0,
+    "MusicCommandsByVerifier": 0,
+    "otherPlayerAXContentPublished": false,
+    "fullAXTreesPublished": false,
+    "screenshotsPublished": false,
+    "imageFilesReadOnlyForSHA256": true,
+    "credentialsOrBookmarksPublished": false,
+    "productSourceChanged": false,
+    "profileWritesByVerifier": false
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "format": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "scope": "private_engineering_draft_asset_persistence_and_authenticated_readback_only",
+  "decision": "HOLD",
+  "status": "PASS_DRAFT_PERSISTED_AND_ALL_14_ASSETS_BYTE_VERIFIED",
+  "repository": "haohongfei2001-png/nearpane",
+  "release": {
+    "id": 462207649,
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-9c31053b998b5c2d9292",
+    "tag_name": "nearpane-engineering-0.0.0-100-9e53cd4",
+    "target_commitish": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+    "name": "HOLD · Nearpane 0.0.0 (100) engineering 9e53cd4",
+    "draft": true,
+    "prerelease": true,
+    "published_at": null
+  },
+  "makeLatestRequested": false,
+  "publicApplicationReleaseCreated": false,
+  "publishedMusicModule": false,
+  "manifestSHA256": "9630fd0bb1661cfcaa3471b4adb4095c6e697c2c0193aa4e3a25e38ad1110256",
+  "assets": [
+    {
+      "id": 807710739,
+      "name": "Nearpane-0.0.0-100-arm64.dmg",
+      "byteCount": 28408890,
+      "sha256": "92a5b961f6f200dcd77f3845f18a5a60821ea6ee4569eb289ed923d1bea1b478",
+      "serverDigest": "sha256:92a5b961f6f200dcd77f3845f18a5a60821ea6ee4569eb289ed923d1bea1b478",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710763,
+      "name": "Nearpane-0.0.0-100-arm64.zip",
+      "byteCount": 24600922,
+      "sha256": "28f5d996fa072cd20f931c261a764b54f2d991f58e8fb111f1229b91aca6b380",
+      "serverDigest": "sha256:28f5d996fa072cd20f931c261a764b54f2d991f58e8fb111f1229b91aca6b380",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710740,
+      "name": "Nearpane-0.0.0-100-lyrics.zip",
+      "byteCount": 66060,
+      "sha256": "223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a",
+      "serverDigest": "sha256:223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710764,
+      "name": "Nearpane-0.0.0-100-riftlet.zip",
+      "byteCount": 284535,
+      "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+      "serverDigest": "sha256:0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710757,
+      "name": "OfficialModules.json",
+      "byteCount": 1290,
+      "sha256": "570246e8526e7ca2ea3c3d01876d688f041db865aed501cb55883063c187c301",
+      "serverDigest": "sha256:570246e8526e7ca2ea3c3d01876d688f041db865aed501cb55883063c187c301",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710899,
+      "name": "SHA256SUMS",
+      "byteCount": 383,
+      "sha256": "4c8037a6322de73e545ffda3d4aa0e63b06d6f3db747918c490e4b9f500e5d1d",
+      "serverDigest": "sha256:4c8037a6322de73e545ffda3d4aa0e63b06d6f3db747918c490e4b9f500e5d1d",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710885,
+      "name": "acceptance-template.json",
+      "byteCount": 1769,
+      "sha256": "9f19d88396b4db8dae355edeb3e69ace7a034d96d247fe512c2821f36781b801",
+      "serverDigest": "sha256:9f19d88396b4db8dae355edeb3e69ace7a034d96d247fe512c2821f36781b801",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710858,
+      "name": "final-artifact-readback.json",
+      "byteCount": 3387,
+      "sha256": "6c9d12b019dadb61bc5217be3f57ac74c33f918de3beaf34f0e8a929d9c6c12c",
+      "serverDigest": "sha256:6c9d12b019dadb61bc5217be3f57ac74c33f918de3beaf34f0e8a929d9c6c12c",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710883,
+      "name": "module-reuse.json",
+      "byteCount": 757,
+      "sha256": "118430e53157cf377fb184158a05bff84286f8667fda663e64d1602089334680",
+      "serverDigest": "sha256:118430e53157cf377fb184158a05bff84286f8667fda663e64d1602089334680",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710847,
+      "name": "native-notarization.json",
+      "byteCount": 3053,
+      "sha256": "6fc49971799c35f368f1d5970964d961c8c4053e5b4a6e2717bb11cb73e11ba0",
+      "serverDigest": "sha256:6fc49971799c35f368f1d5970964d961c8c4053e5b4a6e2717bb11cb73e11ba0",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710939,
+      "name": "notarization-evidence.zip",
+      "byteCount": 28603,
+      "sha256": "d1667130042c9b2975afc778375932c586c104f1b01c1e82adc01ffd2b25e2f7",
+      "serverDigest": "sha256:d1667130042c9b2975afc778375932c586c104f1b01c1e82adc01ffd2b25e2f7",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710823,
+      "name": "package-verification.json",
+      "byteCount": 5715,
+      "sha256": "70c2f5892488096c9f7f3876d97d4190c0db363675eb3d1e96bfd1d2828881ec",
+      "serverDigest": "sha256:70c2f5892488096c9f7f3876d97d4190c0db363675eb3d1e96bfd1d2828881ec",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710955,
+      "name": "riftlet-publication-evidence.zip",
+      "byteCount": 16486,
+      "sha256": "436e5e473261ddfe161fc97355106cc86ad8bd1fddf674bd6d7b0bb53be9f5f3",
+      "serverDigest": "sha256:436e5e473261ddfe161fc97355106cc86ad8bd1fddf674bd6d7b0bb53be9f5f3",
+      "authenticatedByteReadback": "PASS"
+    },
+    {
+      "id": 807710931,
+      "name": "verification-evidence.zip",
+      "byteCount": 507707,
+      "sha256": "e6d178aee9efb1b8559f0d45d8a312f3bc4056d97a3904894b74ea0fd8c98434",
+      "serverDigest": "sha256:e6d178aee9efb1b8559f0d45d8a312f3bc4056d97a3904894b74ea0fd8c98434",
+      "authenticatedByteReadback": "PASS"
+    }
+  ],
+  "latestBefore": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestAfter": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestUnchanged": true,
+  "existingAssetsReplaced": false,
+  "existingTagMoved": false,
+  "checkedAt": "2026-11-29T08:45:01.452520+00:00",
+  "procedureSHA256": "775b797fa20e92cd7a19594883e309ef9f0634cfd8e0600975839b4335421645"
+}

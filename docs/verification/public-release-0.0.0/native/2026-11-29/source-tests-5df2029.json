@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "compilation": "PASS",
+  "result": "PASS",
+  "testCount": 1091,
+  "suiteCount": 174,
+  "testDurationSeconds": 51.489,
+  "finishedAt": "2026-11-29T07:38:12.073808+00:00",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/source-tests-5df2029.log",
+    "sha256": "a2aef807773d706a1528d0c7a778d125edd9e8a287e1ced9acdb0e4afd0ffcae",
+    "byteCount": 248503
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN",
+  "releaseDecision": "HOLD",
+  "targetedRegression": {
+    "filter": "NotebookLayoutIsolationTests",
+    "result": "PASS",
+    "testCount": 1,
+    "suiteCount": 1,
+    "durationSeconds": 0.486,
+    "finishedAt": "2026-11-29T07:37:16.811846+00:00",
+    "rawLog": {
+      "path": "/private/tmp/nearpane-public-000-20261129/targeted-tests-5df2029.log",
+      "sha256": "94f0745ca7c4a450f4daca55ccee5c930b1e3f882ab6ebc32d2afcbf92138f9f",
+      "byteCount": 10948
+    }
+  }
+}

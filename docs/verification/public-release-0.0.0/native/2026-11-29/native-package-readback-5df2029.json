@@ -1,0 +1,77 @@
+{
+  "format": 1,
+  "scope": "signed_package_integrity_not_clean_install_or_business_acceptance",
+  "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "decision": "HOLD",
+  "applicationGUIStarted": false,
+  "personalDataAccessed": false,
+  "checks": {
+    "appSignatureAndIdentity": "PASS",
+    "packagedCatalogSelfCheck": "PASS_READ_ONLY_CLI_NOT_FIRST_LAUNCH",
+    "dmgIntegritySignatureAndExactAppReadback": "PASS",
+    "signedPackageIntegrity": "PASS"
+  },
+  "modules": [
+    {
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "archive": "Nearpane-0.0.0-100-lyrics.zip",
+      "sha256": "025cffa825fecd1f3ba0274192c4d2ec129016ec0acbcfcf44202e030a698e7d",
+      "byteCount": 66062,
+      "strictDeveloperIDSignature": "PASS",
+      "extractedTreeMatchesSignedInput": "PASS",
+      "preinstalled": true
+    },
+    {
+      "id": "com.holdsnow.nearpane.riftlet",
+      "archive": "Nearpane-0.0.0-100-riftlet.zip",
+      "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+      "byteCount": 284535,
+      "strictDeveloperIDSignature": "PASS",
+      "extractedTreeMatchesSignedInput": "PASS",
+      "preinstalled": false
+    }
+  ],
+  "gatekeeper": {
+    "appExitCode": 3,
+    "appOutput": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane.app: rejected\nsource=Unnotarized Developer ID",
+    "installerExitCode": 3,
+    "installerOutput": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane-0.0.0-100-arm64-unnotarized.dmg: rejected\nsource=Unnotarized Developer ID"
+  },
+  "notarization": {
+    "status": "NOT_NOTARIZED_CREDENTIALS_UNAVAILABLE",
+    "appTicketValidationExitCode": 65
+  },
+  "artifacts": [
+    {
+      "name": "Nearpane-0.0.0-100-arm64-unnotarized.dmg",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane-0.0.0-100-arm64-unnotarized.dmg",
+      "byteCount": 28391231,
+      "sha256": "4c5a943a0de0371a0c8a0b569ca7b59e32449a09c3f303c75bde5b5f9c6be996"
+    },
+    {
+      "name": "Nearpane-0.0.0-100-arm64.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane-0.0.0-100-arm64.zip",
+      "byteCount": 24592492,
+      "sha256": "bf64aae46b03005ec8940752f17059b2c191b94367ad73403de91bb847c7a8e0"
+    },
+    {
+      "name": "Nearpane-0.0.0-100-lyrics.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane-0.0.0-100-lyrics.zip",
+      "byteCount": 66062,
+      "sha256": "025cffa825fecd1f3ba0274192c4d2ec129016ec0acbcfcf44202e030a698e7d"
+    },
+    {
+      "name": "Nearpane-0.0.0-100-riftlet.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane-0.0.0-100-riftlet.zip",
+      "byteCount": 284535,
+      "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792"
+    }
+  ],
+  "finishedAt": "2026-11-29T07:47:56.901653+00:00",
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/package-readback-5df2029.log",
+    "sha256": "6e2bf1b2384991f3eb7dfb0821cbf17c6b6071cad2f2bb2e63c7a5883ff3b256",
+    "byteCount": 8176
+  },
+  "verificationProcedureSHA256": "505b57e0acaf027d90a44a69f8af6c73ba953d539edb259f637b4c65f5576354"
+}

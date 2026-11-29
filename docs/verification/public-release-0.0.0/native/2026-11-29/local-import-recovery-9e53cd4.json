@@ -1,0 +1,181 @@
+{
+  "format": 1,
+  "scope": "real_product_UI_local_LRC_import_and_current_track_binding_integrity_only",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "recordedAt": "2026-11-29T09:19:40.687Z",
+  "releaseDecision": "HOLD",
+  "result": "PASS_UI_IMPORT_AND_BINDING_INTEGRITY_ONLY",
+  "realUIImport": {
+    "observer": "root",
+    "reportedAt": "2026-11-29T09:17:42Z",
+    "result": "PASS_REPORTED_BY_ROOT",
+    "path": [
+      "Nearpane main window",
+      "为当前歌曲导入歌词…",
+      "NSOpenPanel selection of the task-owned LRC file",
+      "Native open-panel confirmation"
+    ],
+    "file": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/good-to-go-selected-sourceclock.lrc",
+    "fixtureUsed": false,
+    "internalCacheOrBindingFileWrittenByAcceptanceTool": false,
+    "productPerformedImportAndBinding": true
+  },
+  "readOnlyVerification": {
+    "checkedAt": "2026-11-29T09:18:55.870861+00:00",
+    "recording": {
+      "fingerprint": "com.apple.Music:id:C15C802CB78DE1D0",
+      "platformIDs": [
+        {
+          "value": "C15C802CB78DE1D0",
+          "namespace": "com.apple.Music.playerTrack"
+        }
+      ],
+      "artists": [
+        "Josh Woodward"
+      ],
+      "title": "Good To Go",
+      "durationMS": 187451,
+      "versionTags": [],
+      "album": "The Simple Life"
+    },
+    "bindingCount": 1,
+    "bindingFile": "a96473441a3356b45db2c9a0d43f6d874994cdb9e9a3dbe3b0e3dd649cce53d3.json",
+    "bindingFileSHA256": "48f65b73e82d87d908d32076d3deb1edc823d51cdffb4d0d9cc41dc70190d3d5",
+    "bindingModifiedAt": "2026-11-29T09:17:42.219080+00:00",
+    "source": {
+      "rights": {
+        "territories": [],
+        "contentRights": "userProvidedUnverified",
+        "apiAccess": "localFile",
+        "attributionText": "本地歌词",
+        "reviewedAt": 817636662.217081
+      },
+      "providerID": "local",
+      "fetchedAt": 817636662.217082
+    },
+    "documentID": "92053509-C78F-4ABB-A184-9AA9EF5A024E",
+    "contentHash": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+    "rawSHA256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+    "rawFormat": "lrc",
+    "originalFormat": "lrc",
+    "timingLevel": "line",
+    "sourceTiming": {
+      "sourceAdvanceMS": 0,
+      "interpretation": "normalizedKnownFormat",
+      "rawOffset": "0"
+    },
+    "rawBytes": 345,
+    "originalFile": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/good-to-go-selected-sourceclock.lrc",
+    "originalFileBytes": 345,
+    "originalFileSHA256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+    "rawMatchesOriginalBytes": true,
+    "contentHashMatchesOriginal": true,
+    "originalTimestampCount": 8,
+    "originalStartTimesMS": [
+      138200,
+      141900,
+      146600,
+      151700,
+      157800,
+      162750,
+      168340,
+      177740
+    ],
+    "originalOffsetTagsMS": [
+      0
+    ],
+    "parsedLanes": [
+      {
+        "kind": "lead",
+        "cueCount": 8,
+        "times": [
+          {
+            "sourceStartMS": 138200,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 141900,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 146600,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 151700,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 157800,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 162750,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 168340,
+            "sourceEndMS": null
+          },
+          {
+            "sourceStartMS": 177740,
+            "sourceEndMS": null
+          }
+        ]
+      }
+    ],
+    "parsedLeadStartsMatchOriginal": true,
+    "bindingStableAcrossRead": true,
+    "lyricsBodyIncluded": false,
+    "otherRecordingBodiesInspected": 0
+  },
+  "filePreparationReference": {
+    "receipt": "licensed-music-preparation-9e53cd4.json",
+    "expectedLRCBytes": 345,
+    "expectedLRCSHA256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+    "originalAndBindingMatchPreparedAsset": true,
+    "selectedTimedSectionOnly": true,
+    "firstCueSeconds": 138.2,
+    "lastCueSeconds": 177.74,
+    "fullTrackAbsoluteClockPreserved": true,
+    "fullSongLyricCoverageClaimed": false,
+    "rightsNote": "The prepared source and its authorization are documented separately. The product correctly records an imported file as local/userProvidedUnverified; import success is not a fresh rights adjudication."
+  },
+  "profile": {
+    "generation": "d9001482-9dc7-4679-abc2-409ac85aa4fc",
+    "lyricsDirectory": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/home/Library/Application Support/Nearpane Alpha Profiles/generations/d9001482-9dc7-4679-abc2-409ac85aa4fc/Nearpane/Lyrics",
+    "requestedFingerprint": "com.apple.Music:id:C15C802CB78DE1D0",
+    "previousBindingCount": 0,
+    "currentBindingCount": 1,
+    "onlyRequestedBindingBodyRead": true
+  },
+  "assessment": {
+    "actualLocalImportSource": "PASS",
+    "currentRecordingIdentity": "PASS",
+    "originalFileToStoredRawByteEquality": "PASS",
+    "storedDocumentHash": "PASS",
+    "cueCountAndStartTimestampPreservation": "PASS",
+    "bindingStableDuringRead": "PASS",
+    "liveClockSynchronization": "NOT_EVALUATED_IN_THIS_RECEIPT",
+    "nativeVisualScreenshot": "NOT_EVALUATED_IN_THIS_RECEIPT",
+    "lyricSemanticAccuracyAgainstActualAudio": "NOT_REEVALUATED_BY_THIS_READ_ONLY_INTEGRITY_CHECK",
+    "nextValidation": "Root will perform real playback and cue-boundary/visual checks. This receipt only establishes actual UI import and preserved binding bytes/times."
+  },
+  "originalAutomaticFailure": {
+    "receipt": "real-music-lyrics-source-mismatch-9e53cd4.json",
+    "result": "FAIL_SAME_TRACK_AUTOMATIC_LYRICS_CORRECTNESS",
+    "unchanged": true,
+    "recoveryCategory": "EXPLICIT_LOCAL_IMPORT",
+    "automaticProviderCorrectnessClaimed": false
+  },
+  "privacyAndMutation": {
+    "lyricsBodyIncluded": false,
+    "otherTrackCacheBodiesRead": 0,
+    "otherImagesRead": 0,
+    "guiActionsByVerifier": 0,
+    "MusicCommandsByVerifier": 0,
+    "profileWritesByVerifier": 0,
+    "productSourceModified": false,
+    "permissionOrTCCChanges": false
+  }
+}

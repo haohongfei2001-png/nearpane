@@ -1,0 +1,427 @@
+{
+  "format": 1,
+  "scope": "GitHub Actions source, optimized compilation, engineering package and isolated native-fixture checks; not signed public-release or real-player/browser acceptance",
+  "observedAtUTC": "2026-11-29 08:35:13 UTC",
+  "repository": "haohongfei2001-png/nearpane",
+  "pullRequest": 27,
+  "headSourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "sourceTree": "165290bf3cdaab254d72076a625701580edd4f9c",
+  "environment": {
+    "runnerImage": "macos-26-arm64",
+    "imageVersion": "20261123.0526.1",
+    "operatingSystem": "26.7.2",
+    "osBuild": "25G332"
+  },
+  "workflows": [
+    {
+      "name": "Nearpane 0.0.0 public candidate",
+      "workflowPath": ".github/workflows/public-release-000.yml",
+      "runID": 46241751135,
+      "runAttempt": 1,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751135",
+      "status": "completed",
+      "conclusion": "success",
+      "updatedAt": "2026-11-29T08:29:06Z",
+      "jobID": 141279883457,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751135/job/141279883457",
+      "startedAt": "2026-11-29T08:15:43Z",
+      "completedAt": "2026-11-29T08:29:05Z",
+      "runHeadSHA": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+      "checkedOutSourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+      "sourceTree": "165290bf3cdaab254d72076a625701580edd4f9c",
+      "sourceTreeEqualsPRHead": true,
+      "sourceTests": {
+        "status": "PASS",
+        "tests": 1095,
+        "suites": 174,
+        "durationSeconds": 55.669,
+        "logSummary": "✔ Test run with 1095 tests in 174 suites passed after 55.669 seconds."
+      },
+      "allStepsSucceeded": true,
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Identify native toolchain",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Run actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Verify public release rejection gates",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Verify optimized application compilation before the full suite",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Test integrated source",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Build the complete native application",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Preserve the exact native input for authorized Mac signing",
+          "conclusion": "success"
+        },
+        {
+          "number": 10,
+          "name": "Package both modules and the public Host preset",
+          "conclusion": "success"
+        },
+        {
+          "number": 11,
+          "name": "Inspect the actual packaged application",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Preserve engineering artifacts and explicit acceptance boundaries",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Preserve native build input independently of packaging results",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Run actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830",
+          "conclusion": "success"
+        },
+        {
+          "number": 28,
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "number": 29,
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "logEvidence": {
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/jobs/141279883457/logs",
+        "decodedCharacterCount": 1114420,
+        "errorAnnotationCount": 0,
+        "warningAnnotationCount": 1,
+        "warningSummary": "Actions using Node.js 20 were forced onto Node.js 24 by the runner; this warning did not fail the jobs. No claim of a warning-free compiler build.",
+        "fullLogEmbedded": false
+      },
+      "artifacts": [
+        {
+          "id": 15302667040,
+          "name": "Nearpane-0.0.0-100-native-build-input",
+          "byteCount": 24663266,
+          "digest": "sha256:972339410586fc92930eba76f91aca901ad7f56a0694cc5e9e5f05c9a824cfe5",
+          "expired": false,
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751135/artifacts/15302667040"
+        },
+        {
+          "id": 15302343509,
+          "name": "Nearpane-0.0.0-100-engineering-only",
+          "byteCount": 52765293,
+          "digest": "sha256:a0d1a24f3f9ea8640061916bcd14bf5bbe2347f6c713bea3cb7c3cac3eb5b41a",
+          "expired": false,
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751135/artifacts/15302343509"
+        }
+      ],
+      "publicReleaseRejectionTests": {
+        "status": "PASS",
+        "count": 6,
+        "durationSeconds": 0.028
+      },
+      "packaging": {
+        "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+        "sourceState": "clean",
+        "signing": "ADHOC_ENGINEERING_ONLY",
+        "decision": "HOLD",
+        "notarization": "NOT_RUN",
+        "gatekeeper": "NOT_RUN",
+        "realProductAcceptance": "NOT_RUN",
+        "executableSHA256": "2570547b7adab9c6979ff38dc5cd59bc5719fb5786607618b74bc950a30dd23c",
+        "bundleTreeSHA256": "566f08857b9da841edf587f4822f25d44cfd09ab5afaf4e3f4596da4ddd872f7",
+        "engineeringArchives": {
+          "Nearpane-0.0.0-100-arm64.zip": {
+            "byteCount": 25133822,
+            "sha256": "50ab938f9dda3ce59c1addf9d313065046f82eb8ca9463a34b74e85befd3324d"
+          },
+          "Nearpane-0.0.0-100-arm64.dmg": {
+            "sha256": "6bc27cd5867a596a5fa5b1a2cbe4920f08cbbfc9e91a7152ffd65326babbec09",
+            "byteCount": 29182615
+          }
+        },
+        "installerAppStapled": false,
+        "publishedModuleReuseAcceptance": "NOT_RUN_IN_THIS_ADHOC_ENGINEERING_JOB",
+        "scope": "These ad-hoc CI packages are engineering inputs, not the separately signed Mac candidate or published module bytes."
+      }
+    },
+    {
+      "name": "Quick Notes native acceptance",
+      "workflowPath": ".github/workflows/quick-notes.yml",
+      "runID": 46241751118,
+      "runAttempt": 1,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751118",
+      "status": "completed",
+      "conclusion": "success",
+      "updatedAt": "2026-11-29T08:31:11Z",
+      "jobID": 141279883703,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751118/job/141279883703",
+      "startedAt": "2026-11-29T08:15:43Z",
+      "completedAt": "2026-11-29T08:31:10Z",
+      "runHeadSHA": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+      "checkedOutSourceRevision": "d5e43d1d0d2f8fabd50bc0be87d5a6f93ee29af8",
+      "sourceTree": "165290bf3cdaab254d72076a625701580edd4f9c",
+      "sourceTreeEqualsPRHead": true,
+      "sourceTests": {
+        "status": "PASS",
+        "tests": 1095,
+        "suites": 174,
+        "durationSeconds": 52.647,
+        "logSummary": "✔ Test run with 1095 tests in 174 suites passed after 52.647 seconds."
+      },
+      "allStepsSucceeded": true,
+      "steps": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "number": 3,
+          "name": "Identify native toolchain",
+          "conclusion": "success"
+        },
+        {
+          "number": 4,
+          "name": "Restore verified dependency and native build caches",
+          "conclusion": "success"
+        },
+        {
+          "number": 5,
+          "name": "Run complete product test suite",
+          "conclusion": "success"
+        },
+        {
+          "number": 6,
+          "name": "Preserve complete source diagnostics",
+          "conclusion": "success"
+        },
+        {
+          "number": 7,
+          "name": "Compile and verify complete packaged Host",
+          "conclusion": "success"
+        },
+        {
+          "number": 8,
+          "name": "Exercise existing native workbench regression suite",
+          "conclusion": "success"
+        },
+        {
+          "number": 9,
+          "name": "Capture complete native desktop and actual window thumbnails",
+          "conclusion": "success"
+        },
+        {
+          "number": 10,
+          "name": "Exercise Quick Notes native input, screenshots and process recovery",
+          "conclusion": "success"
+        },
+        {
+          "number": 11,
+          "name": "Archive build candidate without publishing",
+          "conclusion": "success"
+        },
+        {
+          "number": 12,
+          "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+          "conclusion": "success"
+        },
+        {
+          "number": 13,
+          "name": "Preserve incremental compilation",
+          "conclusion": "success"
+        },
+        {
+          "number": 14,
+          "name": "Preserve all native evidence including failures",
+          "conclusion": "success"
+        },
+        {
+          "number": 28,
+          "name": "Post Run actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+          "conclusion": "success"
+        },
+        {
+          "number": 29,
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "logEvidence": {
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/jobs/141279883703/logs",
+        "decodedCharacterCount": 1235805,
+        "errorAnnotationCount": 0,
+        "warningAnnotationCount": 1,
+        "warningSummary": "Actions using Node.js 20 were forced onto Node.js 24 by the runner; this warning did not fail the jobs. No claim of a warning-free compiler build.",
+        "fullLogEmbedded": false
+      },
+      "artifacts": [
+        {
+          "id": 15302368900,
+          "name": "Nearpane-quick-notes-candidate",
+          "byteCount": 36253802,
+          "digest": "sha256:89aecde489a29dbf0565ab0ceee8e57f2486571f606ddb641081311a620263b7",
+          "expired": false,
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751118/artifacts/15302368900"
+        },
+        {
+          "id": 15302054867,
+          "name": "Nearpane-quick-notes-source-diagnostics",
+          "byteCount": 430644,
+          "digest": "sha256:4c76f0b64c1d8c65278d4e4989398b037c49f1fb5012efa94f34f9ba1b41c054",
+          "expired": false,
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751118/artifacts/15302054867"
+        },
+        {
+          "id": 15301954595,
+          "name": "Nearpane-quick-notes-evidence",
+          "byteCount": 39424932,
+          "digest": "sha256:d43d709e4946f65abc830252b80062a94af006b14ce46a1a909ad73e1ba92660",
+          "expired": false,
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46241751118/artifacts/15301954595"
+        }
+      ],
+      "workbenchFixture": {
+        "status": "PASS",
+        "scope": "Packaged native UI / isolated fixture data / no real Spaces qualification",
+        "sourceRevision": "d5e43d1d0d2f8fabd50bc0be87d5a6f93ee29af8",
+        "candidateExecutableSHA256": "cd5964e9ab7b5861595ab2d51b4d1b98b1c65aa2e5e202ba6d3705019cefd10c",
+        "fixtureExecutableSHA256": "64568a41c7a13990c52cfd246e67f1cbca208cc633f1ea38fdf2798cf38915c6"
+      },
+      "nativeDesktopCaptureStep": {
+        "status": "PASS_STEP",
+        "scope": "Workflow capture completed; no independent visual approval or real-player qualification is inferred."
+      },
+      "quickNotesFixture": {
+        "status": "PASS",
+        "scope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+        "sourceRevision": "d5e43d1d0d2f8fabd50bc0be87d5a6f93ee29af8",
+        "candidateExecutableSHA256": "cd5964e9ab7b5861595ab2d51b4d1b98b1c65aa2e5e202ba6d3705019cefd10c",
+        "fixtureExecutableSHA256": "ecbddcbbb790c8306d100af611a3d2674adf712d1d6331aeaac1a4b34533fed6",
+        "processCount": 6,
+        "processes": [
+          {
+            "mode": "ui",
+            "label": "native-ui",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "readback",
+            "label": "normal-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "crash-write",
+            "label": "crash-write",
+            "exit": -9,
+            "exited": true,
+            "passed": true,
+            "termination": "SIGKILL sent to the exact spawned process; no application close/flush path"
+          },
+          {
+            "mode": "crash-readback",
+            "label": "crash-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "migration",
+            "label": "legacy-migration",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          },
+          {
+            "mode": "migration",
+            "label": "legacy-migration-restart",
+            "exit": 0,
+            "exited": true,
+            "passed": true
+          }
+        ],
+        "checkCount": 3,
+        "checks": [
+          {
+            "check": "real-application-termination",
+            "passed": true
+          },
+          {
+            "check": "legacy-backup-and-other-domains",
+            "passed": true
+          },
+          {
+            "check": "migration-idempotent-relaunch",
+            "passed": true
+          }
+        ],
+        "materialPreferenceRestored": true
+      }
+    }
+  ],
+  "checkoutScope": {
+    "publicCandidate": "Explicit PR-head checkout",
+    "quickNotes": "GitHub synthetic pull-request merge checkout",
+    "syntheticMergeSourceRevision": "d5e43d1d0d2f8fabd50bc0be87d5a6f93ee29af8",
+    "syntheticMergeParents": [
+      "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+      "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d"
+    ],
+    "treesIdentical": true,
+    "note": "Matching Git trees support the source comparison; commit and executable identities remain separately recorded."
+  },
+  "artifactDigestScope": "GitHub artifact digests above identify the outer Actions artifact ZIP, not the inner application, module archive or final DMG.",
+  "productAcceptance": {
+    "sourceAndEngineeringCI": "PASS",
+    "isolatedNativeFixtures": "PASS_WITH_STATED_SCOPE",
+    "developerIDSignedMacCandidate": "NOT_EVALUATED_BY_THIS_RECEIPT",
+    "appleNotarization": "NOT_EVALUATED_BY_THIS_RECEIPT",
+    "gatekeeperCleanInstall": "NOT_RUN_IN_THESE_WORKFLOWS",
+    "realMusicPlayback": "NOT_RUN_IN_THESE_WORKFLOWS",
+    "realScreenshotAndBrowserDraftAttachment": "NOT_RUN_IN_THESE_WORKFLOWS",
+    "firstUseTCCDenialAndRecovery": "NOT_RUN_IN_THESE_WORKFLOWS",
+    "websiteFinalInstallerDownload": "NOT_RUN_IN_THESE_WORKFLOWS",
+    "publicReleaseDecision": "HOLD"
+  },
+  "publicationPerformed": false
+}
