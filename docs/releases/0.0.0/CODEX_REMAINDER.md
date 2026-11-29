@@ -1,34 +1,40 @@
 # Nearpane 0.0.0：具体剩余验收与发行操作
 
-**当前裁决 HOLD。9e 的签名、公证、附票、Gatekeeper 与工程草稿保存已经完成；当前优先项是音乐恢复播放失败及剩余真实产品验收。** 本文件截至 2026-11-29，第二轮仍由发行负责人继续执行。接手时先看新收据，只继续尚未完成项，不重新开发模块或重复包装已经合格且未变化的产物。
+**当前裁决 HOLD。35be 已通过源码/CI 和 Developer ID 签名，但未公证，真实首次资料初始化与错误后正常退出失败。修复源码 `88d623b` 已冻结，原生构建开始；先核对新包并复测启动/退出，再继续音乐及 Riftlet 业务。9e 的旧公证不授予新候选资格。** 本文件截至 2026-11-29；接手时先看精确源码与新收据，只继续尚未完成项。
 
 入口：[专项状态与证据索引](README.md) · [现有发行工具](../../release/0.0.0/ENGINEERING.md) · [草稿 PR #27](https://github.com/haohongfei2001-png/nearpane/pull/27)。
 
 ## 1. 接续准确的候选身份
 
-当前机器证据绑定源码 `9e53cd496fe1151f2936622b28b5d6e7d3d6e37d`，App 可执行文件 SHA-256 为 `337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8`。实际输出目录：
+最近受测签名候选是 `35be86cb9c1ebded96dbe3a7fba26dbbe730e064`，App 可执行文件 SHA-256 为 `cdee1034a2d8af8c9ffc5ccdb8db00a96af11a605b424fb04ae4159bb5351697`。它的输出目录为：
 
-`/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4`
+`/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-35be86c`
 
-后续证据或文档提交不会改变这份包的 source revision。音乐修复若改变代码，须登记新源 SHA、新可执行文件与新包收据，并复验受影响路径；不得把 9e 的原生测试、公证或真实业务 PASS 移植到新产物。仅保存证据的提交不要求无意义重建。
+后续修复源码已发布为 **`88d623b0176aa87e29d0d401d295e7b12362fe95`**，保留最新 main `6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2` 的 V2.2 与外部 `edd0d0cb`，包含首次目录及退出修正。原生构建刚开始，实际可执行文件、输出目录与验收结果待登记；不能把 35be 的测试、9e 的公证或旧业务 PASS 移植到新包。仅保存证据的提交不改变受测源身份。
 
-已完成、接手无需重复的工程部分：
+已有证据及其边界：
 
-| 已完成事项 | 直接证据 |
+| 已验证范围 | 直接证据 |
 | --- | --- |
-| 本机 1,095 项 / 174 套件、针对性 18 项 / 2 套件、6 项包装拒绝门禁 | [9e 源码收据](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-9e53cd4.json) |
-| 两条 CI 各 1,095 项 / 174 套件及各自工程包/夹具 | [CI 收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-9e53cd4.json)，保留 PR head 与同树 merge 提交区别 |
-| Developer ID 与嵌套组件；Host ZIP、音乐 ZIP、DMG 三项 Apple Accepted；App/DMG 附票和 Gatekeeper | [公证收据](../../verification/public-release-0.0.0/native/2026-11-29/native-notarization-9e53cd4.json)、[最终包回读](../../verification/public-release-0.0.0/native/2026-11-29/final-artifact-readback-9e53cd4.json) |
-| 工程 Draft `462207649` 的 14 个附件全部认证下载并核对 SHA-256/长度 | [工程草稿回读](../../verification/public-release-0.0.0/native/2026-11-29/engineering-draft-readback-9e53cd4.json)，`draft=true`、`published_at=null`，不是公开应用下载 |
-| 已公开 Riftlet ZIP 原签名与字节复用 | [模块复用](../../verification/public-release-0.0.0/native/2026-11-29/module-reuse-9e53cd4.json)、[资源匿名回读](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-publication-readback-5df2029.json) |
+| 35be 本机 1,120 项 / 177 套件，56.806 秒；针对性 40 项 / 3 套件 | [35be 源码收据](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-35be86c.json)，源码/离屏夹具 PASS，真实业务不在此范围 |
+| 35be 两条 CI 各 1,120 项 / 177 套件，52.956 / 46.866 秒 | [CI 收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-35be86c.json)，各 16 步成功；ad-hoc 工程包、同树 merge，均未包含后来 main `6a3a7ec` |
+| 35be Developer ID 与包完整性 | [包装登记](../../verification/public-release-0.0.0/native/2026-11-29/package-verification-35be86c-pre-notary.json)、[独立回读](../../verification/public-release-0.0.0/native/2026-11-29/native-package-readback-35be86c-pre-notary.json)：未公证/无附票，App 与 DMG 实际 Gatekeeper 均拒绝 |
+| 历史 9e 三项 Accepted、App/DMG 附票及 Gatekeeper；旧 Draft 14 附件回读 | [9e 公证](../../verification/public-release-0.0.0/native/2026-11-29/native-notarization-9e53cd4.json)、[最终包](../../verification/public-release-0.0.0/native/2026-11-29/final-artifact-readback-9e53cd4.json)、[Draft `462207649`](../../verification/public-release-0.0.0/native/2026-11-29/engineering-draft-readback-9e53cd4.json)。仅旧候选，非新包或公开应用下载 |
+| 已公开 Riftlet ZIP 原签名与字节复用 | [35be 模块复用](../../verification/public-release-0.0.0/native/2026-11-29/module-reuse-35be86c.json)、[资源匿名回读](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-publication-readback-5df2029.json) |
 
-原 `Riftlet-Notary` profile 已可用且本轮已实际公证成功，无需重新配置凭据。Mac 桌面已解锁；旧锁屏、欢迎页或 profile 缺失不是当前问题解释。不要重复提交已有 Accepted 的 9e 产物。公证前的工程 DMG 保留为历史，后续安装测试用最终附票包。
+`Riftlet-Notary` profile 曾成功完成 9e 公证；旧锁屏或凭据缺失不是当前失败解释。保留旧包与证据，新候选仍须完成自己的签名、公证、附票和 Gatekeeper，不能使用 9e 票据替代。
 
 ## 2. 当前必须解决的真实业务问题
 
+### 首先复测首次资料创建与启动失败退出
+
+[35be 真实失败收据](../../verification/public-release-0.0.0/native/2026-11-29/first-startup-failure-35be86c.json)记录了只含 Downloads 的 home：没有预建 Library/Application Support，普通启动因 `CandidateProfile.open` 缺少父目录而失败。随后正常退出请求虽被接受，启动主线程等待与 `terminateLater` 的异步任务互相等待，进程未退出。定点 SIGTERM 仅为失败清理，不计正常退出通过；这次没有进入音乐或 Riftlet 业务。
+
+后续修复候选必须从同样未预建父目录的 home 正常启动，独立创建资料、锁及模块预设；不能先手动补目录再算成功。另验证启动早期故意失败后的正常退出与锁释放，不依赖 SIGTERM。已有源码修改尚未取得这些真实结果；新候选的源、可执行文件及收据分别登记。该场景仍不是干净 OS/TCC 账户。
+
 ### 音乐恢复播放与状态反馈
 
-[真实音乐读取与控制收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)已确认一次实际宿主暂停成功、Music 暂停于 67.263 秒且音乐板保留。另一次板上播放 AX 动作成功发出后，Music 两次仍暂停于 68.645 秒，Nearpane 报告“播放器已退出。”，身份回读却确认原 Music PID/内核出生时间仍存活。因此恢复播放仍为 **FAIL / 修复中**。重连与低敏诊断修复正在进行；[独立只读 bridge 探针](../../verification/public-release-0.0.0/native/2026-11-29/music-bridge-readonly-probe-9e53cd4.json)仅补充存活、授权预检和读取事实，没有读取宿主内存或执行恢复命令，不足以单独定根因。
+[9e 真实音乐收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)确认一次宿主暂停与面板保留通过；另一次播放动作后 Music 两次仍暂停于 68.645 秒，宿主误报退出而原进程仍存活。因此恢复播放的真实结论仍为 **9e FAIL，后续未复验**。35be 已包含连接重建与低敏诊断代码，但因首次启动失败没有取得新播放器结果；[只读探针](../../verification/public-release-0.0.0/native/2026-11-29/music-bridge-readonly-probe-9e53cd4.json)也不单独证明根因或修复成功。
 
 继续完成具体修复和真实复验：同一真实会话中板上暂停、恢复、切歌、定位、悬停控制都正常；暂停保留、无歌撤下、播放器真正退出后撤下；权限反馈须与实际结果一致。记录每次动作、Music 的状态/曲目/进度、候选 PID 与界面结果。对照实际新包，不注入播放快照或仅以单元测试结案。
 
@@ -46,7 +52,7 @@
 
 ### Riftlet 后续验收
 
-[真实生命周期收据](../../verification/public-release-0.0.0/native/2026-11-29/real-riftlet-lifecycle-9e53cd4.json)已核实首张加连续四张系统截图收录、停用观察期不收录且无 Riftlet 打开文件、删除保留五个文件/数据库/来源设置、正常产品下载后重新启用。原五项保持不变，停用时产生的第六张随后补录，第七张新截图继续收录，来源与私有副本哈希全部一致。结论是 **PASS_SCOPED_COLLECTION_AND_LIFECYCLE**，独立于早期[安装/启用/连接快照](../../verification/public-release-0.0.0/native/2026-11-29/native-ui-9e53cd4-phase2-early.json)。接续不重做这段未变化的链路；新候选改动时复验受影响范围。
+[9e 真实生命周期收据](../../verification/public-release-0.0.0/native/2026-11-29/real-riftlet-lifecycle-9e53cd4.json)已核实首张加连续四张系统截图、停用期不收录、删除保留五项资料与来源设置、正常下载后启用；第六张补录、第七张继续收录，来源/副本哈希一致。该 **PASS_SCOPED_COLLECTION_AND_LIFECYCLE** 保留为 9e 证据。后续候选已变更目录初始化、连续截图/取消及布局，须复验这些受影响路径，不能搬用旧收据。
 
 仍须完成用户全局截图快捷键与默认截图目录、支持浏览器中的实际 AI 草稿附加、连续多图附加和拖拽替代路径；明确只附加、不自动发送。验证目标草稿不存在、不支持浏览器、权限不足及失败恢复。当前截图来自真实 macOS `screencapture` 对测试窗口和专用来源目录的操作；收录与生命周期已通过的部分不自动证明上述能力，也不自动证明完整历史翻页、仓库、下载失败重试与重启恢复。
 
@@ -55,7 +61,7 @@
 | 尚待动作 | 需要保留的真实结果 |
 | --- | --- |
 | 首次权限、拒绝、重新授权和恢复 | 按播放器/截图目录/实际草稿附加分别触发；状态来自实际授权结果；拒绝时保留其他能力。当前工具 AX/屏幕权限及既有 TCC 不能代替干净账户首次授权。 |
-| 音乐板四种状态、四边布局、浅深色与空间不足 | 无歌无空槽、仅音乐、仅截图、同时显示；新 main 的直接侧栏板保持板内操作，达到下限后滚动，不改回整模块展开浮窗；Riftlet 纵向下限 76 pt、横向 160 pt。 |
+| 音乐板四种状态、四边布局、浅深色与空间不足 | 无歌无空槽、仅音乐、仅截图、同时显示；保留 V2.2 紧凑相机菜单与固定槽位取消，歌词视口可让位而内部结构不缩放。Riftlet 纵向下限 76 pt、横向 160 pt；不为验证这些布局启用未发行 Spaces 业务。 |
 | 两模块组合、重启恢复及持续资源状态 | 模块选择、设置与资料持久化；停用无业务，未发行 Saytile/Spaces/Notes 不运行。已有单时点 CPU/RSS 不替代持续观察。 |
 | 宿主避让的授权、关闭与退出恢复 | 使用独立宿主能力，不启动 Spaces 引擎；拒绝后其他功能可用，关闭与退出恢复普通窗口。 |
 | 干净环境与最低系统 | 无旧 Nearpane/LyricTile/Riftlet、旧资料或开发工具依赖；最终 DMG 正常下载、挂载、拖入应用目录和首次启动。宣传 macOS 26+ 前需实际 macOS 26 产品结果，不能只引用 Mac 27 真实会话或 macOS 26 CI。 |
@@ -69,15 +75,15 @@
 
 资源 prerelease [`nearpane-modules-0.0.0-100`](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-100)目前只公开 Riftlet 三个资产，`make_latest=false`。其 ZIP 固定为 284,535 字节、SHA-256 `0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792`；不移动标签、不重新签名后覆盖原 URL。未来候选继续执行 `--reuse-riftlet-from` 的原字节与原资源核验。
 
-9e 音乐 ZIP 已取得 Apple Accepted，追加发布材料见[准备收据](../../verification/public-release-0.0.0/native/2026-11-29/lyrics-publication-prepared-9e53cd4.json)，但尚未公开。先确认最终候选的已签名目录仍引用该精确 ZIP，再由发行负责人接续发布和匿名 HTTPS 回读；若后续修复产生不同音乐包，先取得其独立签名/公证并更新真实目录。已有公开资产字节变化必须使用新构建号/资源标签，不能覆盖。
+9e 音乐 ZIP 已获 Apple Accepted，但其[发布材料](../../verification/public-release-0.0.0/native/2026-11-29/lyrics-publication-prepared-9e53cd4.json)仅适用于旧字节。35be 音乐 ZIP 已变为 `8243c10429374302dc3680878d13dad549218a4c632d6f6408c0c12e7595d580`，尚未公证。最终候选先核对精确目录和模块包，完成各自签名/公证，再接续公开分发与匿名 HTTPS 回读。已有公开资产字节变化必须使用新构建号/资源标签，不能覆盖。
 
 最新合入的所有者裁决要求预装音乐删除后显式优先从签名 App 的原装包恢复；正常 UI 显示“重新安装”，不能把它记作网络下载。接续验证原装校验、删除记录防止自动复活、安装后仍停用、启用及资料保留；Riftlet 则继续验证实际官方网络下载。若验证音乐的网络路径，必须先满足该路径确实被使用且目标资产真实公开，工程 Draft 的认证下载不能替代。已记录的 GitHub `immutable=false` 不是更换已公开字节的许可；若追加受仓库设置限制，使用新标签及匹配宿主，不修改保护规则。
 
 ### 修复后候选与最终安装包
 
-若应用代码改变，沿用现有构建、签名和公证工具生成新候选，保留旧 9e 包与收据，不原位冒充。先完成新源测试及相应真实功能复验，再核对精确最终 App/DMG 的签名、Accepted、附票、Gatekeeper 和归档字节。完整工程流程已在 9e 实际跑通，后续依据变化续做，不重新建立基础设施。
+后续修复候选沿用现有工具独立构建，先通过源码及首次启动/退出复测，再继续真实业务与精确最终 App/DMG 的签名、公证、附票、Gatekeeper 和字节回读。35be 的未公证包与 9e 的旧已公证包均保留为历史，不原位替换身份。
 
-9e 已有可供受控安装验收的附票 DMG：`Nearpane-0.0.0-100-arm64.dmg`，28,408,890 字节，SHA-256 `92a5b961f6f200dcd77f3845f18a5a60821ea6ee4569eb289ed923d1bea1b478`。它当前仅保存在[工程 Draft](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-9c31053b998b5c2d9292)，不能因其公证通过而公开发行。干净安装不得删除 quarantine 或关闭 Gatekeeper；新候选应使用其自己的最终 DMG。
+9e 的旧附票 DMG 仍在[工程 Draft](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-9c31053b998b5c2d9292)，不能作为修复后产品的验收包。35be 未公证 DMG 的 SHA-256 为 `9f65c40f6ca8fd7e2bbaccd47df8496ecd90564502f06adad3e64f25d48f944a`，28,554,330 字节，实际 Gatekeeper 拒绝。新候选应使用自己的最终附票 DMG；干净安装不得删除 quarantine 或关闭 Gatekeeper。
 
 ### 17 项真实门禁、正式 Release、官网与回读
 
@@ -99,4 +105,4 @@ python3 scripts/public-release.py gate \
 
 提供最终受测源 SHA 与代码/证据提交的区别、新候选如有的 App/模块/DMG 哈希、模块与正式应用固定 URL、全部真实门禁、实际支持的系统/播放器/浏览器组合，以及日常环境恢复结果。对 Good To Go 默认在线错误、Go 上游不完整或其他未解决问题保持原结论和实际影响。
 
-当前不缺签名身份、公证 profile 或工程归档；主要剩余是音乐控制修复、真实歌词与附件/权限/组合/干净安装验收，以及最终公开分发闭环。任何动态项的新结果均先以实际 JSON 回读，再更新本文件。
+当前优先级是新候选的首次资料创建与错误后正常退出复测，其次是宿主音乐控制、真实歌词及附件/权限/组合/干净安装，再完成该候选的正式工程与公开下载闭环。任何新结果均以对应源码的实际 JSON 回读为准。
