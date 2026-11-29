@@ -16,13 +16,6 @@ import Testing
     }
 }
 
-private final class ForegroundPublicationHint: @unchecked Sendable {
-    private let condition = NSCondition()
-    private var released = false
-    func wait() { condition.lock(); defer { condition.unlock() }; while !released { condition.wait() } }
-    func release() { condition.lock(); released = true; condition.broadcast(); condition.unlock() }
-}
-
 /// Only the native responses are supplied. The real queue, feed producer,
 /// management commit, observer barriers and publication order run unchanged.
 @MainActor private final class ForegroundPublicationRace {
@@ -33,7 +26,7 @@ private final class ForegroundPublicationHint: @unchecked Sendable {
     let fixture = StageHostGroupProjectionTests()
     let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
     private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
-    private let hint: ForegroundPublicationHint?
+    private let hint: StageHostAsyncObservationHint?
     private var pending = [UInt64: Pending]()
     private var holds = [UUID: ForegroundPublicationHold]()
     private var actions = [Task<DesktopSnapshot?, Never>]()
@@ -51,7 +44,7 @@ private final class ForegroundPublicationHint: @unchecked Sendable {
         guard let self else { throw ReaderFailure.unavailable }
         return try await self.read(request)
     }, sessionAvailable: { [weak self] in self?.sessionAvailable == true },
-       fingerprint: { [hint] in hint?.wait(); return nil }, navigation: navigation)
+       asynchronousFingerprint: { [hint] in await hint?.wait(); return nil }, navigation: navigation)
 
     init(blockHints: Bool = false) { hint = blockHints ? .init() : nil }
     func signal() { changes.continuation.yield(()) }

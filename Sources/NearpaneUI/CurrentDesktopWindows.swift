@@ -22,7 +22,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     #endif
     private let read: Read
     private let sessionAvailable: @MainActor () -> Bool
-    private let fingerprint: @Sendable () -> Int?
+    private let fingerprint: @Sendable () async -> Int?
     private let navigation: NativeSidebarNavigation
     private let session = UUID()
     private(set) var revision: UInt64 = 0
@@ -787,15 +787,23 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private var managementRequested = false
     private var stageOwnershipObserved = false
 
-    init(read: @escaping Read, sessionAvailable: @escaping @MainActor () -> Bool = WindowContentPreview.sessionAvailable,
+    convenience init(read: @escaping Read, sessionAvailable: @escaping @MainActor () -> Bool = WindowContentPreview.sessionAvailable,
          fingerprint: @escaping @Sendable () -> Int? = CurrentDesktopWindows.windowNumbersFingerprint,
+         readSidebarWindows: NativeSidebarWindowHistory.Read? = nil, stageGroupProfile: URL? = nil,
+         navigation: NativeSidebarNavigation = .shared) {
+        self.init(read: read, sessionAvailable: sessionAvailable, asynchronousFingerprint: { fingerprint() },
+                  readSidebarWindows: readSidebarWindows, stageGroupProfile: stageGroupProfile, navigation: navigation)
+    }
+
+    init(read: @escaping Read, sessionAvailable: @escaping @MainActor () -> Bool = WindowContentPreview.sessionAvailable,
+         asynchronousFingerprint: @escaping @Sendable () async -> Int?,
          readSidebarWindows: NativeSidebarWindowHistory.Read? = nil, stageGroupProfile: URL? = nil,
          navigation: NativeSidebarNavigation = .shared) {
         let store = StageGroupStore(profile: stageGroupProfile)
         groups = store
         stageEngine = StageWindowEngineHost(profile:stageGroupProfile,store:store)
         self.readSidebarWindows = readSidebarWindows
-        self.read = read; self.sessionAvailable = sessionAvailable; self.fingerprint = fingerprint
+        self.read = read; self.sessionAvailable = sessionAvailable; self.fingerprint = asynchronousFingerprint
         self.navigation = navigation
         stageEngine.attach(to:self)
     }

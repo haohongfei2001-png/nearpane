@@ -3,19 +3,6 @@ import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
-/// No detector poll can rescue a lost observation in these tests.
-private final class NavigationObservationHint: @unchecked Sendable {
-    private let condition = NSCondition()
-    private var released = false
-    func wait() {
-        condition.lock(); defer { condition.unlock() }
-        while !released { condition.wait() }
-    }
-    func release() {
-        condition.lock(); released = true; condition.broadcast(); condition.unlock()
-    }
-}
-
 @MainActor private final class NavigationObservationLatch {
     private var opened = false
     private let signal = AsyncStream<Void>.makeStream()
@@ -33,7 +20,8 @@ private final class NavigationObservationHint: @unchecked Sendable {
     })
     let confirmation = NavigationObservationLatch(), work = NavigationObservationLatch()
     private let fixture = StageHostGroupProjectionTests()
-    private let hint = NavigationObservationHint()
+    // No detector poll can rescue a lost observation in these tests.
+    private let hint = StageHostAsyncObservationHint()
     private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private var requests = [UInt64: DesktopReadRequest]()
     private var replies = [UInt64: AsyncStream<DesktopSnapshot>.Continuation]()
@@ -50,8 +38,8 @@ private final class NavigationObservationHint: @unchecked Sendable {
     lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
         guard let self else { throw ReaderFailure.unavailable }
         return try await self.read(request)
-    }, sessionAvailable: { true }, fingerprint: { [hint] in
-        hint.wait(); return nil
+    }, sessionAvailable: { true }, asynchronousFingerprint: { [hint] in
+        await hint.wait(); return nil
     }, navigation: navigation)
 
     init() {

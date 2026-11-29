@@ -3,18 +3,6 @@ import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
-private final class R4ObservationHint: @unchecked Sendable {
-    private let condition = NSCondition()
-    private var released = false
-    func wait() {
-        condition.lock(); defer { condition.unlock() }
-        while !released { condition.wait() }
-    }
-    func release() {
-        condition.lock(); released = true; condition.broadcast(); condition.unlock()
-    }
-}
-
 @MainActor private final class R4ObservationHold {
     private var opened = false
     private var waiters = [CheckedContinuation<Void, Never>]()
@@ -32,7 +20,7 @@ private final class R4ObservationHint: @unchecked Sendable {
 /// native reader. A detector tick cannot rescue a missed gate notification.
 @MainActor private final class R4ObservationRace {
     let navigation = NativeSidebarNavigation(beginUserActivity: { {} })
-    private let fixture = StageHostGroupProjectionTests(), hint = R4ObservationHint()
+    private let fixture = StageHostGroupProjectionTests(), hint = StageHostAsyncObservationHint()
     private let changes = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     private var requests = [UInt64: DesktopReadRequest]()
     private var replies = [UInt64: AsyncStream<DesktopSnapshot>.Continuation]()
@@ -46,8 +34,8 @@ private final class R4ObservationHint: @unchecked Sendable {
     lazy var feed = CurrentDesktopWindows(read: { [weak self] request in
         guard let self else { throw ReaderFailure.unavailable }
         return try await self.read(request)
-    }, sessionAvailable: { true }, fingerprint: { [hint] in
-        hint.wait(); return nil
+    }, sessionAvailable: { true }, asynchronousFingerprint: { [hint] in
+        await hint.wait(); return nil
     }, navigation: navigation)
 
     init() {
