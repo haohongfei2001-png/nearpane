@@ -100,6 +100,7 @@ public enum LayoutComposer {
                                settings: DisplaySettings = .init(), content: PanelContent = .full,
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
                                voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                               notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                                edge: SurfaceEdge? = nil, spaceCount: Int = 1,
                                displayAspectRatio: Double = 16.0 / 9.0) -> SurfaceLayout {
@@ -125,7 +126,8 @@ public enum LayoutComposer {
         if !hasWindows && railLength > 0 { order.append(sampleOnlyID) }
         var seen = Set<String>()
         var ids: [String] = []
-        var collapsed = Set<String>()
+        let voiceMinimum = voiceMinimumHeight.isFinite ? min(144, max(80, voiceMinimumHeight)) : 80
+        let notesMinimum = notesMinimumHeight.isFinite ? min(280, max(80, notesMinimumHeight)) : 80
         var lengths: [String: Double] = [:]
         for id in order where seen.insert(id).inserted {
             let length: Double
@@ -135,21 +137,16 @@ public enum LayoutComposer {
             case BuiltinCatalog.voice where hasTools && voiceEnabled && content != .trayOnly:
                 length = horizontal
                     ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
-                    : (voiceCompact ? 44 : 144)
-                if voiceCompact { collapsed.insert(id) }
+                    : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
                 length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
                 if lyricsHeight.isFinite && lyricsHeight > 0 {
-                    if horizontal && h < min(192, lyricsHeight) {
-                        length = 64
-                        collapsed.insert(id)
-                    } else { length = horizontal ? 224 : min(192, lyricsHeight) }
+                    length = horizontal ? 224 : min(192, lyricsHeight)
                 } else { length = 0 }
             case BuiltinCatalog.memo where hasAuxiliaryTools:
                 length = notesHeight.isFinite
-                    ? (horizontal ? WorkbenchVisualPolicy.horizontalNotesWidth(intrinsicHeight: notesHeight) : max(44, min(280, notesHeight))) : 0
-                if horizontal && notesHeight <= 44 { collapsed.insert(id) }
+                    ? (horizontal ? WorkbenchVisualPolicy.horizontalNotesWidth(intrinsicHeight: notesHeight) : max(notesMinimum, min(280, notesHeight))) : 0
             case BuiltinCatalog.clock where hasAuxiliaryTools: length = horizontal ? 80 : 32
             default: continue
             }
@@ -163,9 +160,9 @@ public enum LayoutComposer {
         }
         let gaps = zip(ids, ids.dropFirst()).reduce(0.0) { $0 + gap($1.0, $1.1) }
         func total() -> Double { lengths.values.reduce(0, +) + gaps }
-        func reduce(_ id: String, to minimum: Double, discrete: Bool = false) {
+        func reduce(_ id: String, to minimum: Double) {
             guard let old = lengths[id], old > minimum, total() > available else { return }
-            lengths[id] = discrete ? minimum : max(minimum, old - (total() - available))
+            lengths[id] = max(minimum, old - (total() - available))
         }
         if horizontal && !hasWindows && total() > available {
             // A few excess points must not clip the final tool when the text
@@ -176,23 +173,12 @@ public enum LayoutComposer {
             reduce(BuiltinCatalog.memo, to: 160)
         }
         if hasWindows && total() > available {
-            // First reduce visible text inside existing controls. Lyric geometry
-            // stays intact: its 192pt hover state is never compressed to fit.
-            reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : 80)
-            reduce(BuiltinCatalog.memo, to: horizontal ? 160 : 72)
-            if total() > available, lengths[BuiltinCatalog.screenshots] != nil {
-                reduce(BuiltinCatalog.screenshots, to: horizontal ? 64 : 44, discrete: true)
-                collapsed.insert(BuiltinCatalog.screenshots)
-            }
-            if total() > available {
-                for id in ids where id != BuiltinCatalog.desktop && id != sampleOnlyID && id != BuiltinCatalog.clock {
-                    let compact = horizontal ? (id == BuiltinCatalog.voice ? WorkbenchVisualPolicy.horizontalStowedVoiceWidth : 64.0) : 44.0
-                    if let old = lengths[id] {
-                        lengths[id] = min(old, compact)
-                        collapsed.insert(id)
-                    }
-                }
-            }
+            // Yield reading space within the actual boards. The minimum retains
+            // direct input and the existing controls; it is never a preview entry
+            // that opens another surface. Lyric geometry remains intact.
+            reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
+            reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
+            reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : 76)
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
             // On normal displays only Spaces scrolls. A physically tiny viewport
             // may require outer scrolling, but a thumbnail is never shrunk.
@@ -224,13 +210,13 @@ public enum LayoutComposer {
             screenshots: frames.removeValue(forKey: BuiltinCatalog.screenshots) ?? empty, additionalTools: frames,
             desktop: desktop, moduleRail: railRect, expanded: expandedRect,
             railCapacity: capacity, overflowCount: max(0, pinnedCount - capacity), isHorizontal: horizontal,
-            collapsedTools: collapsed, spaceCardSize: card,
+            collapsedTools: [], spaceCardSize: card,
             contentWidth: horizontal ? position : w, contentHeight: horizontal ? h : position)
     }
 
     static func minimumToolHeight(_ id: String, preferred: Double, width: Double,
                                   settings: DisplaySettings, voiceCompact: Bool) -> Double {
-        min(preferred, id == BuiltinCatalog.voice ? (voiceCompact ? 44 : 80)
-            : id == BuiltinCatalog.memo ? 72 : id == BuiltinCatalog.screenshots ? 44 : preferred)
+        min(preferred, id == BuiltinCatalog.voice ? 80
+            : id == BuiltinCatalog.memo ? 80 : id == BuiltinCatalog.screenshots ? 76 : preferred)
     }
 }

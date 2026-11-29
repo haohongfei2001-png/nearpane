@@ -3,7 +3,7 @@ import SwiftUI
 import NearpaneCore
 
 /// Notes owns its text layout. The host owns the material, radius and allocated
-/// frame, including the separate 44-point entry used under layout pressure.
+/// frame; even under pressure this remains the same directly editable board.
 private enum QuickNotesMetrics {
     static let inset = 16.0
     static let bodySize: CGFloat = 16
@@ -44,22 +44,38 @@ private struct QuickNotesControlStyle: ButtonStyle {
 }
 
 extension SidebarNotebook {
+    var sidebarMinimumHeight: Double {
+        guard readable else { return 128 }
+        return (isTaskListExpanded ? 144 : 80) + (issue == nil ? 0 : 56)
+    }
+
+    /// Opening the task region shares the board's reading room; the same native
+    /// editor keeps the rest of a long note available through internal scrolling.
+    func sidebarEditorHeight(_ body: String, width: Double) -> Double {
+        min(isTaskListExpanded ? 80 : 132, Self.editorHeight(body, width: width))
+    }
+
     /// An intrinsic request to the shared compositor, not another width or
     /// material system. The host can provide less space; content then scrolls.
     func sidebarHeight(width: Double) -> Double {
         if !readable { return 128 }
         let issueHeight = issue == nil ? 0.0 : 56.0
-        guard activeRecord != nil || !unfinishedTasks.isEmpty else { return QuickNotesMetrics.idleHeight + issueHeight }
         let contentWidth = width - 2 * QuickNotesMetrics.inset
         let note = activeRecord.map {
-            Self.editorHeight($0.body, width: contentWidth) + QuickNotesMetrics.actionGap + QuickNotesMetrics.actionSide
-        } ?? QuickNotesMetrics.actionSide
+            sidebarEditorHeight($0.body, width: contentWidth)
+        } ?? 44
+        let closedHeight = 2 * QuickNotesMetrics.inset + note
+            + QuickNotesMetrics.actionGap + QuickNotesMetrics.actionSide + issueHeight
+        guard isTaskListExpanded else { return min(280, closedHeight) }
+        let retainedClosedHeight = closedHeight + (activeRecord.map {
+            Self.editorHeight($0.body, width: contentWidth) - note
+        } ?? 0)
         let tasks = unfinishedTasks.prefix(3)
         let rows = tasks.reduce(0.0) {
             $0 + Self.taskRowHeight($1.body, width: contentWidth - QuickNotesMetrics.actionSide - QuickNotesMetrics.taskGap)
         } + Double(max(0, tasks.count - 1)) * QuickNotesMetrics.rowGap
-        let separation = tasks.isEmpty ? 0 : (activeRecord == nil ? 8 : QuickNotesMetrics.dividerExtent)
-        return min(280, 2 * QuickNotesMetrics.inset + note + separation + rows + issueHeight)
+        let listHeight = min(144, rows + (tasks.isEmpty ? 0 : QuickNotesMetrics.rowGap) + QuickNotesMetrics.actionSide)
+        return min(280, max(retainedClosedHeight, closedHeight + QuickNotesMetrics.dividerExtent + listHeight))
     }
 
     static func editorHeight(_ body: String, width: Double) -> Double {
@@ -73,7 +89,7 @@ extension SidebarNotebook {
     }
 }
 
-/// One piece of paper: an active thought followed by a bounded list of actions.
+/// One piece of paper: an active thought with an explicitly disclosed list below.
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     let openLibrary: (UUID?) -> Void
@@ -83,73 +99,33 @@ struct QuickNotesCard: View {
     @State private var taskFocus = 0
     @State private var completedFeedback: UUID?
     @State private var calculationResult: String?
+    @State private var conversionFeedback = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visibleTasks: [SidebarNotebook.Record] {
         notebook.records.filter { $0.kind == .task && (!$0.isCompleted || $0.id == completedFeedback) }
             .sorted { $0.createdAt < $1.createdAt }
     }
-    private var idle: Bool { notebook.activeRecord == nil && visibleTasks.isEmpty }
     private var secondary: Color { Color(nsColor: SidebarTextColor.secondary) }
 
     var body: some View {
         GeometryReader { geometry in
-            let verticalInset = geometry.size.height <= 72 ? 6.0
-                : (geometry.size.height < QuickNotesMetrics.idleHeight ? 8.0 : QuickNotesMetrics.inset)
-            let issueAllowance = notebook.issue == nil ? 0.0 : 56.0
-            let editorBudget = max(22, geometry.size.height - 2 * verticalInset
-                - QuickNotesMetrics.actionGap - QuickNotesMetrics.actionSide - issueAllowance)
-            if !notebook.readable {
-                ScrollView { NotebookSaveStatus(notebook: notebook) }.padding(QuickNotesMetrics.inset)
-            } else if idle {
-                if geometry.size.height < QuickNotesMetrics.idleHeight - 1, notebook.issue == nil {
-                    // The host may tighten a normal card before stowing it. Keep
-                    // capture and both primary actions reachable in that space.
-                    taskOnlyEntry.padding(.horizontal, QuickNotesMetrics.inset)
-                        .frame(maxHeight: .infinity)
-                } else {
-                    VStack(alignment: .leading, spacing: QuickNotesMetrics.actionGap) {
-                        startButton(paper: true).frame(minHeight: 44, maxHeight: .infinity, alignment: .topLeading)
-                        actionRow
-                        if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.top, 4) }
-                    }
-                    .padding(QuickNotesMetrics.inset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            if notebook.readable, notebook.issue != nil,
+               geometry.size.height < notebook.sidebarMinimumHeight {
+                // An error can need more room than a thin horizontal bar offers.
+                // Keep the editor and retry action on this board and scroll it.
+                ScrollView {
+                    board(width: geometry.size.width, height: notebook.sidebarMinimumHeight)
+                        .frame(height: notebook.sidebarMinimumHeight)
+                        .overlayScrollbars()
                 }
+                .scrollIndicators(.automatic)
+                .accessibilityIdentifier("quick-notes-save-recovery-scroll")
             } else {
-                VStack(spacing: 0) {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 0) {
-                                if let note = notebook.activeRecord {
-                                    noteEditor(note, width: geometry.size.width, availableHeight: editorBudget)
-                                        .id(note.id)
-                                    actionRow.padding(.top, QuickNotesMetrics.actionGap)
-                                    if !visibleTasks.isEmpty { taskDivider }
-                                } else {
-                                    taskOnlyEntry.padding(.bottom, visibleTasks.isEmpty ? 0 : 8)
-                                }
-                                VStack(alignment: .leading, spacing: QuickNotesMetrics.rowGap) {
-                                    ForEach(visibleTasks) { item in
-                                        taskRow(item, width: geometry.size.width).id(item.id)
-                                    }
-                                }
-                            }
-                            .overlayScrollbars()
-                        }.scrollIndicators(.automatic)
-                            .onChange(of: taskFocus) { _, _ in
-                                if let id = focusedTask { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { proxy.scrollTo(id, anchor: .bottom) } }
-                            }
-                            .onChange(of: noteFocus) { _, _ in
-                                if let id = notebook.activeRecordID { proxy.scrollTo(id, anchor: .top) }
-                            }
-                    }
-                    if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.top, 5) }
-                }
-                .padding(.horizontal, QuickNotesMetrics.inset)
-                .padding(.vertical, verticalInset)
+                board(width: geometry.size.width, height: geometry.size.height)
             }
         }
+        .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .task(id: completedFeedback) {
             guard completedFeedback != nil else { return }
@@ -157,7 +133,67 @@ struct QuickNotesCard: View {
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { completedFeedback = nil }
         }
+        .task(id: conversionFeedback) {
+            guard conversionFeedback else { return }
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            conversionFeedback = false
+        }
         .onDisappear { completedFeedback = nil }
+    }
+
+    @ViewBuilder private func board(width: Double, height: Double) -> some View {
+        let issueAllowance = notebook.issue == nil ? 0.0 : 56.0
+        let readingHeight = max(0, height - issueAllowance)
+        let verticalInset = notebook.isTaskListExpanded && readingHeight <= 192
+            ? (readingHeight < 176 ? 6.0 : 12.0)
+            : (readingHeight <= 72 ? 6.0 : (readingHeight < QuickNotesMetrics.idleHeight ? 8.0 : QuickNotesMetrics.inset))
+        let contentHeight = max(0, readingHeight - 2 * verticalInset)
+        let dividerPadding = notebook.isTaskListExpanded && readingHeight <= 192
+            ? (readingHeight < 176 ? 4.0 : 6.0) : 8.0
+        let firstTaskHeight = visibleTasks.first.map {
+            SidebarNotebook.taskRowHeight($0.body,
+                width: width - 2 * QuickNotesMetrics.inset - QuickNotesMetrics.actionSide - QuickNotesMetrics.taskGap)
+        } ?? 0
+        // Reserve the actual first row, including wrapped text, before assigning
+        // the note's reading area. A bounded long row can still scroll; the
+        // common two-line task must not be cut to a one-line viewport.
+        let taskViewportCapacity = max(QuickNotesMetrics.actionSide,
+            contentHeight - QuickNotesMetrics.actionGap - QuickNotesMetrics.actionSide
+                - 2 * dividerPadding - 0.5 - QuickNotesMetrics.actionSide - QuickNotesMetrics.rowGap - 26)
+        let firstTaskAllowance = min(firstTaskHeight, taskViewportCapacity)
+        let taskAllowance = notebook.isTaskListExpanded
+            ? 2 * dividerPadding + 0.5 + QuickNotesMetrics.actionSide
+                + (visibleTasks.isEmpty ? 0 : firstTaskAllowance + QuickNotesMetrics.rowGap)
+            : 0
+        let editorBudget = max(26, contentHeight - QuickNotesMetrics.actionGap
+            - QuickNotesMetrics.actionSide - taskAllowance)
+        let requestedEditorHeight = notebook.activeRecord.map {
+            notebook.sidebarEditorHeight($0.body, width: width - 2 * QuickNotesMetrics.inset)
+        } ?? 44
+        let editorHeight = min(requestedEditorHeight, editorBudget)
+        if !notebook.readable {
+            ScrollView { NotebookSaveStatus(notebook: notebook) }.padding(QuickNotesMetrics.inset)
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                if let note = notebook.activeRecord {
+                    noteEditor(note, availableHeight: editorHeight)
+                } else {
+                    startButton(paper: editorHeight >= 44)
+                        .frame(height: editorHeight, alignment: .topLeading)
+                }
+                actionRow.padding(.top, QuickNotesMetrics.actionGap)
+                if notebook.isTaskListExpanded {
+                    taskDivider(verticalPadding: dividerPadding)
+                    taskList(width: width)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+                if notebook.issue != nil { NotebookSaveStatus(notebook: notebook).padding(.top, 5) }
+            }
+            .padding(.horizontal, QuickNotesMetrics.inset)
+            .padding(.vertical, verticalInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
     }
 
     private func startButton(paper: Bool = false) -> some View {
@@ -182,27 +218,19 @@ struct QuickNotesCard: View {
             }
     }
 
-    private var taskOnlyEntry: some View {
-        HStack(spacing: 4) {
-            startButton().frame(maxWidth: .infinity, alignment: .leading)
-            primaryActions
-        }.frame(height: QuickNotesMetrics.actionSide)
-    }
-
-    private var taskDivider: some View {
+    private func taskDivider(verticalPadding: Double) -> some View {
         Rectangle().fill(secondary.opacity(0.16)).frame(height: 0.5)
-            .padding(.vertical, 8).accessibilityHidden(true)
+            .padding(.vertical, verticalPadding).accessibilityHidden(true)
     }
 
-    private func noteEditor(_ note: SidebarNotebook.Record, width: Double, availableHeight: Double) -> some View {
+    private func noteEditor(_ note: SidebarNotebook.Record, availableHeight: Double) -> some View {
         NotebookTextEditor(text: Binding(get: { notebook.records.first { $0.id == note.id }?.body ?? "" },
             set: { calculationResult = nil; _ = notebook.updateRecord(note.id, body: $0) }), identifier: "quick-notes-editor",
             fontSize: QuickNotesMetrics.bodySize, lineSpacing: QuickNotesMetrics.bodySpacing,
             foreground: SidebarTextColor.primary,
             focusRequest: noteFocus, contextMenuActions: noteActions(note))
             .id(note.id)
-            .frame(height: visibleTasks.isEmpty ? min(132, availableHeight)
-                : min(availableHeight, SidebarNotebook.editorHeight(note.body, width: width - 2 * QuickNotesMetrics.inset)))
+            .frame(height: availableHeight)
             .overlay(alignment: .topLeading) {
                 if note.body.isEmpty {
                     Text("随手记下一个\n想法…")
@@ -218,7 +246,11 @@ struct QuickNotesCard: View {
         [
             .init(id: "quick-notes-convert-to-task", title: "转为待办") {
                 NotebookTextEditor.finishMarkedText()
-                if notebook.convertRecord(note.id, to: .task) { focusedTask = note.id; taskFocus += 1; calculationResult = nil }
+                if notebook.convertRecord(note.id, to: .task) {
+                    calculationResult = nil
+                    if notebook.isTaskListExpanded { focusedTask = note.id; taskFocus += 1 }
+                    else { conversionFeedback = true }
+                }
             },
             .init(id: "quick-notes-open-library", title: "在仓库中查看") {
                 NotebookTextEditor.finishMarkedText(); openLibrary(note.id)
@@ -235,6 +267,44 @@ struct QuickNotesCard: View {
                 }
             }
         ]
+    }
+
+    private func taskList(width: Double) -> some View {
+        VStack(alignment: .leading, spacing: QuickNotesMetrics.rowGap) {
+            if !visibleTasks.isEmpty {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: QuickNotesMetrics.rowGap) {
+                            ForEach(visibleTasks) { item in
+                                taskRow(item, width: width).id(item.id)
+                            }
+                        }
+                        .overlayScrollbars()
+                    }
+                    .scrollIndicators(.automatic)
+                    .accessibilityIdentifier("quick-notes-tasks")
+                    .onChange(of: taskFocus) { _, _ in
+                        if let id = focusedTask {
+                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
+                                proxy.scrollTo(id, anchor: .bottom)
+                            }
+                        }
+                    }
+                }
+            }
+            Button(action: addTask) {
+                HStack(spacing: QuickNotesMetrics.taskGap) {
+                    Image(systemName: "plus").font(.system(size: 11, weight: .regular))
+                        .frame(width: QuickNotesMetrics.actionSide, height: QuickNotesMetrics.actionSide)
+                    Text("添加待办").font(.system(size: QuickNotesMetrics.taskSize))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(secondary).contentShape(Rectangle())
+            }
+            .buttonStyle(QuickNotesControlStyle())
+            .accessibilityLabel("添加待办").accessibilityIdentifier("quick-notes-add-task")
+            .frame(height: QuickNotesMetrics.actionSide)
+        }
     }
 
     private func taskRow(_ item: SidebarNotebook.Record, width: Double) -> some View {
@@ -287,7 +357,10 @@ struct QuickNotesCard: View {
 
     private var actionRow: some View {
         HStack(spacing: 4) {
-            if let result = calculationResult {
+            if conversionFeedback && !notebook.isTaskListExpanded {
+                Text("已转为待办").font(.caption).foregroundStyle(secondary)
+                    .lineLimit(1).accessibilityIdentifier("quick-notes-conversion-feedback")
+            } else if let result = calculationResult {
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(result, forType: .string)
@@ -306,22 +379,38 @@ struct QuickNotesCard: View {
 
     private var primaryActions: some View {
         HStack(spacing: 4) {
-            smallButton("添加待办", symbol: "checklist", id: "quick-notes-add-task", action: addTask)
+            smallButton(notebook.isTaskListExpanded ? "收起待办" : "展开待办",
+                symbol: "checklist", id: "quick-notes-toggle-tasks", selected: notebook.isTaskListExpanded) {
+                    NotebookTextEditor.finishMarkedText()
+                    notebook.toggleTaskList()
+                    focusedTask = nil
+                    conversionFeedback = false
+                }
+                .accessibilityValue(notebook.isTaskListExpanded ? "已展开" : "已收起")
             smallButton("新建记录", symbol: "plus", id: "quick-notes-new", action: newNote)
         }
     }
 
-    private func smallButton(_ label: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+    private func smallButton(_ label: String, symbol: String, id: String, selected: Bool = false,
+                             action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .regular))
-                .foregroundStyle(secondary)
+                .foregroundStyle(selected ? Color(nsColor: SidebarTextColor.primary) : secondary)
                 .frame(width: QuickNotesMetrics.actionSide, height: QuickNotesMetrics.actionSide).contentShape(Rectangle())
+                .background {
+                    if selected {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(secondary.opacity(0.07))
+                    }
+                }
         }.buttonStyle(QuickNotesControlStyle()).help(label).accessibilityLabel(label).accessibilityIdentifier(id)
     }
 
     private func newNote() {
         NotebookTextEditor.finishMarkedText()
-        if notebook.beginNote() != nil { noteFocus += 1; focusedTask = nil; calculationResult = nil }
+        if notebook.beginNote() != nil {
+            noteFocus += 1; focusedTask = nil; calculationResult = nil; conversionFeedback = false
+        }
     }
 
     private func addTask() {

@@ -21,7 +21,7 @@ struct LayoutTests {
                 let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false,
                     voiceCompact: paused, trayRows: rows, toolOrder: order)
                 #expect(layout.additionalTools[BuiltinCatalog.memo] == .init(width: 240, height: 128))
-                #expect(layout.voice.y == 136 && layout.voice.height == (paused ? 44 : 144))
+                #expect(layout.voice.y == 136 && layout.voice.height == 144)
                 #expect(layout.screenshots.y == layout.voice.y + layout.voice.height + 8)
                 #expect(layout.screenshots.height == (rows == 1 ? 76 : 144))
                 #expect(layout.windowArea.y == layout.screenshots.y + layout.screenshots.height + 12)

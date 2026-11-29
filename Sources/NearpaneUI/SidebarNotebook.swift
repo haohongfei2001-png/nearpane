@@ -44,6 +44,17 @@ import SwiftUI
     private(set) var readable = true
     private(set) var hasUnsavedChanges = false
     private(set) var recoveryAvailable = false
+    /// A presentation choice for the current session, never a property of the
+    /// saved document. Existing tasks must not open the board on launch.
+    private(set) var isTaskListExpanded = false
+
+    func setTaskListExpanded(_ expanded: Bool) {
+        isTaskListExpanded = expanded
+    }
+
+    func toggleTaskList() {
+        setTaskListExpanded(!isTaskListExpanded)
+    }
 
     init(directory: URL) {
         file = directory.appendingPathComponent("sidebar-notebook.json")

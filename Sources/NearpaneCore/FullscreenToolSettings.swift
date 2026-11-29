@@ -38,7 +38,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
 
     public init?(on screen: ScreenGeometry, settings: DisplaySettings, enabledModuleIDs: [String],
                  pinnedCount: Int = 0, expandedSample: Bool = false,
-                 voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128) {
+                 voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                 notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80) {
         guard screen.visibleFrame.geometry.isValid else { return nil }
         let width = WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
         let maximum = min(720, screen.visibleFrame.height - 16)
@@ -49,7 +50,8 @@ public struct FullscreenWorkspaceLayout: Equatable, Sendable {
                 expanded: expandedSample, settings: settings, content: .toolsOnly,
                 voiceEnabled: order.contains(BuiltinCatalog.voice), trayEnabled: order.contains(BuiltinCatalog.screenshots),
                 referenceHeight: screen.visibleFrame.height, voiceCompact: voiceCompact,
-                trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight, toolOrder: order,
+                trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+                notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: order,
                 edge: .right, spaceCount: 0)
         }
         let initial = compose(maximum - Self.headerHeight)

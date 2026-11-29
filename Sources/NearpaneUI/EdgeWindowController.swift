@@ -253,7 +253,8 @@ public final class EdgeWindowController: NSWindowController {
                                            content: content, voice: voice, tray: tray, floating: floating,
                                            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                                            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-                                           notesHeight: modules?.notebook.sidebarHeight(width: notesWidth) ?? 44,
+                                           notesHeight: modules?.notebook.sidebarHeight(width: notesWidth) ?? 80,
+                                           notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                                            pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
                                            expanded: host.registry.expandedID != nil,
                                            spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
@@ -281,7 +282,8 @@ public final class EdgeWindowController: NSWindowController {
                     open.sizeForm(width: frame.width, height: max(1, frame.height - PanelSizeMetrics.minimumSide),
                                   content: content, voice: voice, tray: tray, temporarilyExpanded: true,
                                   voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1,
-                                  lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: modules?.notebook.sidebarHeight(width: frame.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+                                  lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: modules?.notebook.sidebarHeight(width: frame.width) ?? 80,
+                                  notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                                   pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count) == .full
                 }
                 while !fits(frame) && frame.width < limit {
@@ -360,7 +362,8 @@ public final class EdgeWindowController: NSWindowController {
             pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count, expanded: false,
             settings: config, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-            notesHeight: modules?.notebook.sidebarHeight(width: horizontal ? 240 : size.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+            notesHeight: modules?.notebook.sidebarHeight(width: horizontal ? 240 : size.width) ?? 80,
+            notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
             edge: config.edge ?? host.configuration.edge,
             spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
             displayAspectRatio: display.displayAspectRatio)
