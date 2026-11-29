@@ -272,6 +272,7 @@ import NearpaneOrdinaryWindowRuntime
         let catalog: NativeSpaceCatalog
         let identities: [UInt32: NativeSpaceWindow]
         let rows: [UInt32: WindowObservation]
+        let newcomers: [UInt32: CatalogIssueWindowFacts.Sample]
     }
 
     private static func directoryIdentities(_ snapshot: DesktopSnapshot) -> [UInt32: NativeSpaceWindow] {
@@ -285,7 +286,17 @@ import NearpaneOrdinaryWindowRuntime
     static func initialOpeningCandidate(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
                                         session: UUID, topology: String, authorized: Set<NativeSpaceWindow>, state: InitialReadState,
                                         clock: @MainActor () -> (date: Date, uptime: Double)) -> InitialOpeningCandidate? {
-        guard state.allowsRetry, first.native?.catalogComplete == false,
+        guard state.allowsRetry else { return nil }
+        return initialDirectoryCandidate(first, display: display, scope: scope, session: session,
+            topology: topology, authorized: authorized, clock: clock)
+    }
+
+    /// Metadata comparison only. The caller must separately supply either its
+    /// actual unenrolled Witness state or the real Host's cold-owner seal.
+    static func initialDirectoryCandidate(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                          session: UUID, topology: String, authorized: Set<NativeSpaceWindow>,
+                                          clock: @MainActor () -> (date: Date, uptime: Double)) -> InitialOpeningCandidate? {
+        guard first.native?.catalogComplete == false,
               let issues = first.native?.catalogIssues, issues.count < 32,
               issues.filter({ $0 == "windowRosterChanged" }).count == 1 else { return nil }
         let authorizedNumbers = Set(authorized.map(\.number))
@@ -307,7 +318,39 @@ import NearpaneOrdinaryWindowRuntime
             before[key.number] == key && oldRows[key.number]?.displayID == display &&
                 oldRows[key.number]?.membership == .known(recordIDs: [opening.current.id])
         }) else { return nil }
-        return .init(catalog: opening, identities: before, rows: oldRows)
+        return .init(catalog: opening, identities: before, rows: oldRows, newcomers: [:])
+    }
+
+    /// The cold foreground path admits only positively described additions in
+    /// the second census. Their role is unknown, not inferred to be nonordinary.
+    static func coldOpeningCandidate(_ first: DesktopSnapshot, display: String, scope: StageGroupScope,
+                                     session: UUID, topology: String, authorized: Set<NativeSpaceWindow>,
+                                     clock: @MainActor () -> (date: Date, uptime: Double)) -> InitialOpeningCandidate? {
+        guard let candidate = initialDirectoryCandidate(first, display: display, scope: scope, session: session,
+            topology: topology, authorized: authorized, clock: clock),
+              let issues = first.native?.catalogIssues, let census = first.native?.catalogCensus else { return nil }
+        let details = first.native?.catalogIssueWindows ?? []
+        let extraIssues = issues.enumerated().filter { $0.element != "windowRosterChanged" }
+        guard !extraIssues.isEmpty, details.count == extraIssues.count, details.count <= CatalogIssueWindowFacts.limit,
+              Set(details.map(\.issueIndex)).count == details.count else { return nil }
+        let protected = Set(authorized.map(\.number))
+        var newcomers = [UInt32: CatalogIssueWindowFacts.Sample]()
+        for (index, issue) in extraIssues {
+            guard let facts = details.first(where: { $0.issueIndex == index }), facts.first == nil,
+                  !protected.contains(facts.number), candidate.rows[facts.number] == nil,
+                  let birth = facts.second.birth, birth > 0, facts.second.pid > 1,
+                  facts.second.frameValid, let frame = facts.second.frame, min(frame.width, frame.height) > 1,
+                  issue == "windowIdentityOrBounds:pid=\(facts.second.pid),window=\(facts.number)",
+                  facts.left.state == .unavailable, facts.right.state == .unavailable,
+                  !facts.left.truncated, !facts.right.truncated,
+                  facts.role.firstPID == nil, facts.role.source == .notRequested,
+                  !facts.role.ownerRead, !facts.role.windowRead,
+                  facts.role.everyNumberKnown == nil, facts.role.allRolesRead == nil,
+                  facts.role.ordinary == nil, facts.role.minimized == nil, facts.role.fullscreen == nil,
+                  newcomers.updateValue(facts.second, forKey: facts.number) == nil else { return nil }
+        }
+        guard census.second.acceptedWindows - census.first.acceptedWindows == newcomers.count else { return nil }
+        return .init(catalog: candidate.catalog, identities: candidate.identities, rows: candidate.rows, newcomers: newcomers)
     }
 
     /// One new directory before the first enrollment only. The failed directory
@@ -320,11 +363,24 @@ import NearpaneOrdinaryWindowRuntime
                                         retrying: @MainActor () -> Void = {}) async throws -> DesktopSnapshot {
         guard let candidate = initialOpeningCandidate(first, display: display, scope: scope, session: session,
             topology: topology, authorized: authorized, state: state(), clock: clock) else { return first }
+        return try await readInitialDirectoryReplacement(first, candidate: candidate, display: display,
+            session: session, topology: topology, authorized: authorized,
+            current: { state().allowsRetry && current() }, read: read, clock: clock, retrying: retrying)
+    }
+
+    /// Shared stateless comparison after a caller has established its own read
+    /// opportunity. It neither creates a Witness nor authorizes a window write.
+    static func readInitialDirectoryReplacement(_ first: DesktopSnapshot, candidate: InitialOpeningCandidate,
+                                               display: String, session: UUID, topology: String,
+                                               authorized: Set<NativeSpaceWindow>, current: @MainActor () -> Bool,
+                                               read: @MainActor () async -> DesktopSnapshot?,
+                                               clock: @MainActor () -> (date: Date, uptime: Double) = { (.now, ProcessInfo.processInfo.systemUptime) },
+                                               retrying: @MainActor () -> Void = {}) async throws -> DesktopSnapshot {
         let opening = candidate.catalog, before = candidate.identities, oldRows = candidate.rows
-        guard !Task.isCancelled, state().allowsRetry, current() else { throw StageSwitchError.interrupted }
+        guard !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
         retrying()
         let boundary = clock()
-        guard let fresh = await read(), !Task.isCancelled, state().allowsRetry, current() else { throw StageSwitchError.interrupted }
+        guard let fresh = await read(), !Task.isCancelled, current() else { throw StageSwitchError.interrupted }
         let finished = clock()
         guard fresh.sessionID == session, fresh.revision > first.revision,
               fresh.topologyFingerprint == topology, fresh.displays == first.displays, fresh.scopes == first.scopes,
@@ -341,6 +397,11 @@ import NearpaneOrdinaryWindowRuntime
                   after[key.number] == key && newRows[key.number]?.displayID == oldRows[key.number]?.displayID &&
                       newRows[key.number]?.membership == oldRows[key.number]?.membership &&
                       newRows[key.number]?.metadata?.globalFrame == oldRows[key.number]?.metadata?.globalFrame
+              }), candidate.newcomers.allSatisfy({ number, facts in
+                  guard let row = newRows[number] else { return true }
+                  guard let birth = facts.birth else { return false }
+                  return after[number] == NativeSpaceWindow(pid: facts.pid, birth: birth, number: number) &&
+                      row.metadata?.globalFrame == facts.frame
               }) else { throw StageSwitchError.ownership }
         return fresh
     }

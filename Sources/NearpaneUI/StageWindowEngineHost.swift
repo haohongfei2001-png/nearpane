@@ -91,6 +91,7 @@ import NearpaneOrdinaryWindowRuntime
     var wallpaperPaused: Bool { wallpaperState != .ordinary }
     private var wallpaperReturnedWithoutFocus = false
     private var revision: UInt64 = 0
+    private var coldOpeningRevision = UUID()
     @ObservationIgnored private let minimizeObserver = IndependentStageMinimizeObserver()
     @ObservationIgnored private var minimizeTask: Task<Void, Never>?
     private var pendingMinimized = [DesktopWindowKey]()
@@ -117,6 +118,25 @@ import NearpaneOrdinaryWindowRuntime
         self.feed = feed
         if candidateMode || !Self.shipped.isEmpty || holdsDispatch { watchSystem() }
         if coldReturnPending { feed.observeStageOwnership(true); reconcileColdSpacesOwner() }
+    }
+
+    /// A cold foreground selection may need one more directory before it has a
+    /// Witness. Absence of a controller is not proof that the old owner is gone.
+    func coldOpeningCurrent() -> (@MainActor () -> Bool)? {
+        guard let engine, let engineCurrent = engine.coldOpeningCurrent() else { return nil }
+        let token = revision, coldToken = coldOpeningRevision
+        func current() -> Bool {
+            !Task.isCancelled && self.revision == token && self.coldOpeningRevision == coldToken &&
+                self.engine === engine && engineCurrent() &&
+                self.witness == nil && self.returnedWitnesses.isEmpty && self.granted == nil && self.consentRequest == nil &&
+                self.heldGroups.isEmpty && self.heldSuccessor == nil && self.heldRefresh == nil &&
+                self.minimizeTask == nil && self.pendingMinimized.isEmpty && self.releaseInput == nil &&
+                !self.releasing && !self.recoveryRequested && !self.terminationOwnsLane && !self.unreadableLedger &&
+                !self.wallpaperPaused && !self.wallpaperReturnedWithoutFocus && self.shutdownTask == nil &&
+                self.coldReturnTask == nil && !self.coldReturnPending && self.resumeScopes.isEmpty && !self.resumeEnqueued
+        }
+        guard current() else { return nil }
+        return current
     }
 
     func idleObserverReadContext(navigation: NativeSidebarNavigation) -> CurrentDesktopWindows.IdleObserverReadContext? {
@@ -485,6 +505,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func freeze() {
+        coldOpeningRevision = UUID()
         if wallpaperPaused {
             groupProjection = nil
             minimizeObserver.stop()

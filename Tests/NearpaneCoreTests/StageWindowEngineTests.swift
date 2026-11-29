@@ -460,6 +460,187 @@ import Testing
         return controller
     }
 
+    @Test func aColdOpeningSealOnlyObservesTheUnownedControllerAndJournal() async throws {
+        let (profile, _, controller, fixture, _) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let coordinatorCurrent = try #require(controller.coordinator.coldOpeningCurrent())
+        let current = try #require(controller.coldOpeningCurrent())
+        #expect(current() && coordinatorCurrent() && !controller.holdsWindowDispatch)
+        await Task.yield()
+        #expect(current() && coordinatorCurrent() && controller.session == nil)
+        #expect(!FileManager.default.fileExists(atPath: profile.appendingPathComponent("stage-visibility-v1.json").path))
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty && fixture.sequence == 0)
+    }
+
+    @Test(arguments: ["controller", "coordinator"])
+    func invalidationCannotReviveAnEarlierColdOpeningSeal(_ boundary: String) throws {
+        let (profile, _, controller, _, _) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let current = try #require(controller.coldOpeningCurrent())
+        #expect(current())
+        if boundary == "controller" { controller.invalidate() }
+        else { controller.coordinator.invalidate() }
+        #expect(!current() && !controller.holdsWindowDispatch)
+        let replacement = try #require(controller.coldOpeningCurrent())
+        #expect(replacement() && !current())
+    }
+
+    @Test func aConfiguredSessionBlocksColdReadsBeforeItOwnsAnyWindowAndAfterFreeze() async throws {
+        let (profile, _, controller, fixture, _) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let current = try #require(controller.coldOpeningCurrent())
+        let journalCurrent = try #require(controller.coordinator.coldOpeningCurrent())
+        let configured = try await controller.configureSpacesCandidate(for: environment, exclusive: { true }) { env in
+            StageEngineSession(owner: .init(spacesCandidate: env, generation: fixture.epoch, evidence: UUID()),
+                               witness: fixture, transport: fixture)
+        }
+        #expect(configured && journalCurrent() && !controller.coordinator.hasWindowAuthority)
+        #expect(!current() && controller.coldOpeningCurrent() == nil && controller.holdsWindowDispatch)
+        controller.session?.freeze()
+        #expect(controller.coldOpeningCurrent() == nil)
+        try await controller.release()
+        #expect(controller.session == nil && !controller.holdsWindowDispatch && !current())
+        let replacement = try #require(controller.coldOpeningCurrent())
+        #expect(replacement() && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test(arguments: ["noCandidate", "invalidCandidate"])
+    func aColdSealCannotSurviveAConfigurationAttemptThatReturnsToAnEmptySession(_ outcome: String) async throws {
+        let (profile, _, controller, fixture, _) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let current = try #require(controller.coldOpeningCurrent())
+        var entered = false
+        let configured: Bool
+        if outcome == "noCandidate" {
+            configured = try await controller.configureSpacesCandidate(for: environment, exclusive: { true }) { _ in
+                entered = true
+                #expect(!current() && controller.coldOpeningCurrent() == nil)
+                return nil
+            }
+        } else {
+            configured = try await controller.configure(for: environment, records: [qualification(.corner)], exclusive: { true }) { _ in
+                entered = true
+                #expect(!current() && controller.coldOpeningCurrent() == nil)
+                // The configured Corner record cannot accept this Spaces owner.
+                // Releasing that temporary session returns to the same empty
+                // authority state without an ordinary controller invalidation.
+                return StageEngineSession(owner: .init(spacesCandidate: environment, generation: fixture.epoch, evidence: UUID()),
+                                          witness: fixture, transport: fixture)
+            }
+        }
+        #expect(entered && !configured && controller.session == nil && !controller.holdsWindowDispatch)
+        #expect(!current() && fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        let replacement = try #require(controller.coldOpeningCurrent())
+        #expect(replacement() && !current())
+        #expect(fixture.closes == (outcome == "invalidCandidate" ? 1 : 0))
+    }
+
+    @Test func anObservedOwnerLifecycleCannotTurnAnOldColdSealBackOn() async throws {
+        let (profile, _, controller, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let current = try #require(controller.coldOpeningCurrent())
+        let configured = try await controller.configureSpacesCandidate(for: environment, exclusive: { true }) { env in
+            StageEngineSession(owner: .init(spacesCandidate: env, generation: fixture.epoch, evidence: UUID()),
+                               witness: fixture, transport: fixture)
+        }
+        #expect(configured)
+        try await activate(groups[1], controller, fixture)
+        #expect(controller.coordinator.retainedOwner != nil && controller.coldOpeningCurrent() == nil && !current())
+        try await controller.release()
+        #expect(!controller.holdsWindowDispatch && controller.coordinator.retainedOwner == nil && !current())
+        let effects = fixture.effects.count
+        let replacement = try #require(controller.coldOpeningCurrent())
+        #expect(replacement() && fixture.effects.count == effects)
+    }
+
+    @Test(arguments: ["readRejected", "released"])
+    func aDirectCoordinatorTransactionCannotLeaveAnOldColdSealReusable(_ outcome: String) async throws {
+        let (profile, _, controller, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let coordinator = controller.coordinator
+        let current = try #require(controller.coldOpeningCurrent())
+        let journalCurrent = try #require(coordinator.coldOpeningCurrent())
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: fixture.epoch, evidence: UUID())
+        let session = StageEngineSession(owner: owner, witness: fixture, transport: fixture)
+        session.intentIsCurrent = { true }
+        let target = groups[1]
+        if outcome == "readRejected" {
+            fixture.nextReadFails = true
+            await #expect(throws: StageSwitchError.incomplete) {
+                try await coordinator.activate(target.id, member: target.members[0].id, in: fixture.scope,
+                    consent: true, session: session, current: { true })
+            }
+            // No journal was written and no controller revision changed. The
+            // coordinator's own transaction boundary must still retire its seal.
+            #expect(!FileManager.default.fileExists(atPath: profile.appendingPathComponent("stage-visibility-v1.json").path))
+            #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        } else {
+            try await coordinator.activate(target.id, member: target.members[0].id, in: fixture.scope,
+                consent: true, session: session, current: { true })
+            #expect(coordinator.hasWindowAuthority && coordinator.coldOpeningCurrent() == nil)
+            session.freeze(); session.beginRelease()
+            try await coordinator.releaseOwned(session)
+            try await session.close()
+            try coordinator.confirmReleased(owner)
+        }
+        #expect(controller.session == nil && !controller.holdsWindowDispatch && !current() && !journalCurrent())
+        let replacement = try #require(controller.coldOpeningCurrent())
+        #expect(replacement() && !current() && !journalCurrent())
+    }
+
+    @Test(arguments: ["owner", "legacyOwned", "pending", "release", "activeScopes"])
+    func aReloadedJournalWithAuthorityOrRecoveryMarkersIsNeverAColdOwner(_ state: String) throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let original = try #require(fixture.windows[groups[0].members[0].windowHint])
+        let owner = StageEngineOwner(spacesCandidate: environment, generation: fixture.epoch, evidence: UUID())
+        var ledger = StageGroupCoordinator.Ledger()
+        switch state {
+        case "owner": ledger.owner = owner
+        case "legacyOwned":
+            var hidden = original; hidden.visibility = .parked
+            ledger.owned = [.init(scope: fixture.scope, original: original, hidden: hidden)]
+        case "pending":
+            ledger.pending = .init(scope: fixture.scope, generation: fixture.epoch, target: groups[0].id,
+                preferred: original.window, originalFocus: original.window, before: [original], ownedBefore: [])
+        case "release":
+            var hidden = original; hidden.visibility = .stageSpace; hidden.hiddenSpaceID = 60
+            let retained = StageGroupCoordinator.Ownership(scope: fixture.scope, original: original, hidden: hidden,
+                owner: owner, group: groups[0].id, member: groups[0].members[0].id, nativeID: 22)
+            ledger.owner = owner
+            ledger.releases = [.init(intent: UUID(), owned: retained, restored: true)]
+        default: ledger.activeScopes = [fixture.scope]
+        }
+        let file = profile.appendingPathComponent("stage-visibility-v1.json")
+        try JSONEncoder().encode(ledger).write(to: file, options: .atomic)
+        let coordinator = try StageGroupCoordinator(store: store, profile: profile)
+        let controller = StageWindowEngineController(coordinator: coordinator)
+        #expect(controller.session == nil && coordinator.coldOpeningCurrent() == nil && controller.coldOpeningCurrent() == nil)
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test func aColdReadSealDoesNotReplaceTheOriginalJournalCheckBeforeAnyWindowWrite() async throws {
+        let (profile, _, controller, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let current = try #require(controller.coldOpeningCurrent()), before = fixture.windows, focus = fixture.focus
+        let file = profile.appendingPathComponent("stage-visibility-v1.json")
+        var external = try JSONEncoder().encode(StageGroupCoordinator.Ledger())
+        external.append(0x20)
+        try external.write(to: file, options: .atomic)
+        // Read eligibility only compares already-held memory. The original
+        // owner WAL update must still compare the actual durable file.
+        #expect(current())
+        let configured = try await controller.configureSpacesCandidate(for: environment, exclusive: { true }) { env in
+            StageEngineSession(owner: .init(spacesCandidate: env, generation: fixture.epoch, evidence: UUID()),
+                               witness: fixture, transport: fixture)
+        }
+        #expect(configured)
+        await #expect(throws: StageSwitchError.recoveryRequired) { try await activate(groups[1], controller, fixture) }
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty && fixture.writeIntents.isEmpty)
+        #expect(fixture.windows == before && fixture.focus == focus && controller.coordinator.retainedOwner == nil)
+        #expect(try Data(contentsOf: file) == external)
+    }
+
     @Test func aCoordinatedOpeningHasASealedPrefixButNoWALForItsNextVisibilityWrite() async throws {
         let (profile, store, _, fixture, groups) = try setup(3)
         defer { try? FileManager.default.removeItem(at: profile) }

@@ -161,6 +161,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
     private var journalCommitUnconfirmed = false
     private var busy = false
     private var epoch = UUID()
+    private var coldOpeningRevision = UUID()
     private var groupStacking = [UUID: [NativeSpaceWindow]]()
 
     // A queued card may outlive its parked representation. Only this executor's most
@@ -336,6 +337,18 @@ public enum StageSwitchError: LocalizedError, Equatable {
             ledger.owned.contains { $0.scope == scope && $0.group == group && $0.member == member && $0.hidden == state && $0.owner == owner }
     }
     public var hasWindowAuthority: Bool { busy || !ledger.owned.isEmpty || requiresRecovery || ledger.owner != nil }
+    /// Continuity for one extra directory read before enrollment. These are the
+    /// already loaded bytes, not a new disk attestation; the original WAL checks
+    /// still verify the file before any window operation may depend on it.
+    package func coldOpeningCurrent() -> (@MainActor () -> Bool)? {
+        guard !hasWindowAuthority, (ledger.activeScopes ?? []).isEmpty else { return nil }
+        let originalEpoch = epoch, originalRevision = coldOpeningRevision, originalBytes = bytes
+        return { [weak self] in
+            guard let self else { return false }
+            return self.epoch == originalEpoch && self.coldOpeningRevision == originalRevision &&
+                self.bytes == originalBytes && !self.hasWindowAuthority && (self.ledger.activeScopes ?? []).isEmpty
+        }
+    }
     public func permitsRetirement(of key: NativeSpaceWindow) -> Bool {
         !busy && !requiresRecovery && !ledger.owned.contains { $0.hidden.window == key }
     }
@@ -512,6 +525,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             throw StageSwitchError.unavailable
         }
         busy = true
+        coldOpeningRevision = UUID()
         defer {
             busy = false
             if Task.isCancelled || !newerChoice() || requiresRecovery { yieldedRestore = nil }

@@ -478,14 +478,20 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             }
             return true
         }
-        func readDirectory(_ phase: String) async -> DesktopSnapshot? {
+        func readDirectory(_ phase: String, staging: InitialDirectoryStaging? = nil) async -> DesktopSnapshot? {
             step = phase
             let began = ProcessInfo.processInfo.systemUptime
-            let result = await readAfterAction()
+            let result: DesktopSnapshot?
+            if let staging {
+                let cancellation = staging.cancellation
+                result = await withTaskCancellationHandler {
+                    await readAfterAction(staging: staging)
+                } onCancel: { cancellation.cancel() }
+            } else { result = await readAfterAction() }
             awaits.append(["step": phase, "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1000,
                            "resultPresent": result != nil, "revision": result?.revision ?? 0])
             if result == nil { rejectedBy = "directoryUnavailable" }
-            if tracing && returnedDirectories.count < 2 {
+            if tracing && returnedDirectories.count < 3 {
                 var facts: [String: Any] = ["step": phase, "snapshotPresent": result != nil,
                     "selectedPID": member.key.pid, "selectedBirth": member.key.birth, "selectedWindow": member.key.number]
                 if let result {
@@ -527,7 +533,41 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             }
             return result
         }
-        guard valid(), let first = await readDirectory("first-directory"), valid() else { throw StageSwitchError.interrupted }
+        guard valid() else { throw StageSwitchError.interrupted }
+        let coldHost = stageEngine.coldOpeningCurrent()
+        let coldScope = coldHost == nil ? nil : member.location.map { StageGroupScope(display: $0.display, nativeSpace: $0.spaceUUID) }
+        let originalDirectory = groups.directory
+        let protected = Set(coldScope.map { scope in
+            groups.groups(in: scope).filter { $0.needsReorganization != true }.flatMap { $0.members.map(\.windowHint) }
+        } ?? [])
+        let protectedKeys = protected.map { DesktopWindowKey(pid: $0.pid, birth: $0.birth, number: $0.number) }
+        let originalAppearances = Dictionary(uniqueKeysWithValues: protectedKeys.compactMap { key in lifetimes[key].map { (key, $0) } })
+        let originalGroupLifetimes = Dictionary(uniqueKeysWithValues: protectedKeys.compactMap { key in groupLifetime(of: key).map { (key, $0) } })
+        func coldCurrent() -> Bool {
+            valid() && coldHost?() == true && !protected.isEmpty && protected.count <= 64 &&
+                originalAppearances.count == protected.count && originalGroupLifetimes.count == protected.count &&
+                groups.directory == originalDirectory && originalAppearances.allSatisfy { lifetimes[$0.key] == $0.value } &&
+                originalGroupLifetimes.allSatisfy { groupLifetime(of: $0.key) == $0.value }
+        }
+        func coldCandidate(_ failed: DesktopSnapshot) -> StageWindowEngineWitness.InitialOpeningCandidate? {
+            guard let coldScope, coldCurrent() else { return nil }
+            return StageWindowEngineWitness.coldOpeningCandidate(failed, display: member.source.display, scope: coldScope,
+                session: member.source.session, topology: member.source.topology, authorized: protected,
+                clock: { (.now, ProcessInfo.processInfo.systemUptime) })
+        }
+        // Register before the producer reaches any lifetime, sidebar, group or
+        // management consumer. This is the first cold foreground read only.
+        let staging: InitialDirectoryStaging? = coldHost != nil && coldCurrent()
+            ? .coldOpening(eligible: { coldCandidate($0) != nil }) : nil
+        guard let opening = await readDirectory("first-directory", staging: staging), valid() else { throw StageSwitchError.interrupted }
+        let first: DesktopSnapshot
+        if let staging, staging.stagedRevision == opening.revision {
+            guard let candidate = coldCandidate(opening) else { throw StageSwitchError.interrupted }
+            first = try await StageWindowEngineWitness.readInitialDirectoryReplacement(opening, candidate: candidate,
+                display: member.source.display, session: member.source.session, topology: member.source.topology,
+                authorized: protected, current: coldCurrent,
+                read: { await readDirectory("cold-opening-directory") })
+        } else { first = opening }
         step = "first-home-catalog"
         let sample = stageEngine.snapshotForGroups(first)
         guard let catalog = member.source.resolve(sample), catalog.current.id == member.source.space,
@@ -654,7 +694,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
     private enum IdleObserverResolution { case publish(ReadOutcome?), discard }
     @MainActor final class InitialDirectoryStaging {
-        fileprivate enum Purpose: Equatable { case initial, heldPreparation, coordinatedOpening }
+        fileprivate enum Purpose: Equatable { case initial, heldPreparation, coordinatedOpening, coldOpening }
         fileprivate let id = UUID()
         fileprivate var registered = false
         fileprivate let purpose: Purpose
@@ -675,6 +715,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         static func coordinatedOpening(eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) -> InitialDirectoryStaging {
             .init(coordinatedOpening: eligible)
+        }
+        private init(coldOpening eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) {
+            self.eligible = eligible; purpose = .coldOpening
+        }
+        static func coldOpening(eligible: @escaping @MainActor (DesktopSnapshot) -> Bool) -> InitialDirectoryStaging {
+            .init(coldOpening: eligible)
         }
     }
     private struct InitialStage {
@@ -1387,6 +1433,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 case .initial: step = "initial-directory-staged"
                 case .heldPreparation: step = "held-opening-directory-staged"
                 case .coordinatedOpening: step = "coordinated-opening-directory-staged"
+                case .coldOpening: step = "cold-opening-directory-staged"
                 }
                 completed = true
                 IndependentStageTrace.record(step, ["revision": result.revision,

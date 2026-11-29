@@ -594,6 +594,7 @@ struct PreparedSpacesDispatch {
     public private(set) var session: StageEngineSession?
     public private(set) var lastFailure: StageSwitchError?
     private var busy = false, releaseRequested = false, revision = UUID()
+    private var coldOpeningRevision = UUID()
     private var failedEvidence = Set<UUID>()
     private let selectRecord: ([StageEngineQualification], StageEngineEnvironment, Set<UUID>) -> StageEngineQualification?
     public func preferredRecord(_ records: [StageEngineQualification], in environment: StageEngineEnvironment) -> StageEngineQualification? {
@@ -604,6 +605,17 @@ struct PreparedSpacesDispatch {
     public var canObserve: Bool { !busy && !releaseRequested && session?.qualifiedHiddenState != nil }
     public var canAttemptOwnedRelease: Bool { !busy && session?.canAttemptRelease == true }
     public var holdsWindowDispatch: Bool { busy || releaseRequested || session != nil || coordinator.hasWindowAuthority }
+    /// This seal grants a read opportunity only. A later empty state cannot
+    /// revive it after a configure attempt, even when that attempt had no writer.
+    package func coldOpeningCurrent() -> (@MainActor () -> Bool)? {
+        guard !holdsWindowDispatch, let coordinatorCurrent = coordinator.coldOpeningCurrent() else { return nil }
+        let originalRevision = revision, originalColdRevision = coldOpeningRevision
+        return { [weak self] in
+            guard let self else { return false }
+            return self.revision == originalRevision && self.coldOpeningRevision == originalColdRevision &&
+                !self.holdsWindowDispatch && coordinatorCurrent()
+        }
+    }
     public init(coordinator: StageGroupCoordinator) {
         self.coordinator = coordinator
         selectRecord = { StageEngineQualification.choose($0, in: $1, excluding: $2) }
@@ -688,6 +700,7 @@ struct PreparedSpacesDispatch {
         exclusive: () -> Bool, make: (StageEngineQualification) -> StageEngineSession?) async throws -> Bool {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
         busy = true
+        coldOpeningRevision = UUID()
         defer { busy = false }
         let next = preferredRecord(records, in: environment)
         if let session, let next, session.owner.environment == environment && session.owner.evidence == next.evidence &&
@@ -717,6 +730,7 @@ struct PreparedSpacesDispatch {
         exclusive: () -> Bool, make: (StageEngineEnvironment) -> StageEngineSession?) async throws -> Bool {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
         busy = true
+        coldOpeningRevision = UUID()
         defer { busy = false }
         if let session, session.owner.backend == .spaces, session.owner.environment == environment,
            session.qualifiedHiddenState == .stageSpace, exclusive() { return true }
