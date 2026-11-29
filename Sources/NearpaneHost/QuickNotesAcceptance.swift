@@ -325,9 +325,11 @@ import NearpaneUI
                 x: screen.frame.x + screen.frame.width / 2,
                 y: screen.frame.y + screen.frame.height / 2))
             let libraryHovered = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(x: sidebar.frame.midX, y: sidebar.frame.midY))
-            try check("sidebar-library-native-hover", libraryHovered,
-                      "The real pointer entered the production Notes card before its hover-only library control was pressed.",
-                      kind: "native-pointer")
+            let libraryControlVisible = try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(
+                ["quick-notes-open-library"], in: sidebar, diagnostics: output, name: "sidebar-library-hover-control")
+            try check("sidebar-library-native-hover", libraryHovered && libraryControlVisible,
+                      "The real pointer entered the card, and its hover-only library control appeared with an enabled, visible native frame before being pressed.",
+                      kind: "native-pointer-and-accessibility-geometry")
             try await press("quick-notes-open-library", in: sidebar, name: "sidebar-opens-selected-record")
             try check("same-main-window-and-exact-record", navigation.selectedSectionIdentifier == "library" &&
                       navigation.selectedNotebookRecordID == current && window.windowNumber == originalWindowNumber && window.isVisible,

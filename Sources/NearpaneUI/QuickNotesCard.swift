@@ -125,6 +125,7 @@ struct QuickNotesCard: View {
                 board(width: geometry.size.width, height: geometry.size.height)
             }
         }
+        .contentShape(Rectangle())
         .onHover { hovered = $0 }
         .task(id: completedFeedback) {
             guard completedFeedback != nil else { return }
@@ -144,15 +145,26 @@ struct QuickNotesCard: View {
     @ViewBuilder private func board(width: Double, height: Double) -> some View {
         let issueAllowance = notebook.issue == nil ? 0.0 : 56.0
         let readingHeight = max(0, height - issueAllowance)
-        let verticalInset = readingHeight <= 72
-            || (notebook.isTaskListExpanded && readingHeight < 160) ? 6.0
-            : (readingHeight < QuickNotesMetrics.idleHeight
-               || (notebook.isTaskListExpanded && readingHeight < 176) ? 8.0 : QuickNotesMetrics.inset)
+        let verticalInset = notebook.isTaskListExpanded && readingHeight <= 192
+            ? (readingHeight < 176 ? 6.0 : 12.0)
+            : (readingHeight <= 72 ? 6.0 : (readingHeight < QuickNotesMetrics.idleHeight ? 8.0 : QuickNotesMetrics.inset))
         let contentHeight = max(0, readingHeight - 2 * verticalInset)
-        let dividerPadding = notebook.isTaskListExpanded && readingHeight < 176 ? 6.0 : 8.0
+        let dividerPadding = notebook.isTaskListExpanded && readingHeight <= 192
+            ? (readingHeight < 176 ? 4.0 : 6.0) : 8.0
+        let firstTaskHeight = visibleTasks.first.map {
+            SidebarNotebook.taskRowHeight($0.body,
+                width: width - 2 * QuickNotesMetrics.inset - QuickNotesMetrics.actionSide - QuickNotesMetrics.taskGap)
+        } ?? 0
+        // Reserve the actual first row, including wrapped text, before assigning
+        // the note's reading area. A bounded long row can still scroll; the
+        // common two-line task must not be cut to a one-line viewport.
+        let taskViewportCapacity = max(QuickNotesMetrics.actionSide,
+            contentHeight - QuickNotesMetrics.actionGap - QuickNotesMetrics.actionSide
+                - 2 * dividerPadding - 0.5 - QuickNotesMetrics.actionSide - QuickNotesMetrics.rowGap - 26)
+        let firstTaskAllowance = min(firstTaskHeight, taskViewportCapacity)
         let taskAllowance = notebook.isTaskListExpanded
             ? 2 * dividerPadding + 0.5 + QuickNotesMetrics.actionSide
-                + (visibleTasks.isEmpty ? 0 : QuickNotesMetrics.actionSide + QuickNotesMetrics.rowGap)
+                + (visibleTasks.isEmpty ? 0 : firstTaskAllowance + QuickNotesMetrics.rowGap)
             : 0
         let editorBudget = max(26, contentHeight - QuickNotesMetrics.actionGap
             - QuickNotesMetrics.actionSide - taskAllowance)

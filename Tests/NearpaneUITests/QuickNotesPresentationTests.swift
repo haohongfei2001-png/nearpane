@@ -142,6 +142,62 @@ import Testing
         #expect(notebook.records == records)
     }
 
+    @Test func aWrappedFirstTaskRemainsFullyReadableInsideThinNativeBoards() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-wrapped-row-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        _ = try #require(notebook.beginNote())
+        #expect(notebook.updateActiveBody("让工作留一点呼吸的空间。\n先把冒出来的想法留在这里。"))
+        let first = try #require(notebook.createTask(body: "整理今天的观察"))
+        let second = try #require(notebook.createTask(body: "给家里打个电话"))
+        notebook.setTaskListExpanded(true)
+        for size in [NSSize(width: 160, height: 160), NSSize(width: 160, height: 192),
+                     NSSize(width: 240, height: 253)] {
+            let panel = NSPanel(contentRect: NSRect(origin: NSPoint(x: 10_000, y: 10_000), size: size),
+                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.hidesOnDeactivate = false
+            defer { panel.close() }
+            let hosting = NSHostingView(rootView: QuickNotesCard(notebook: notebook, openLibrary: { _ in })
+                .frame(width: size.width, height: size.height))
+            panel.contentView = hosting
+            panel.orderFront(nil)
+            func editor(_ id: UUID, in view: NSView) -> NSTextView? {
+                if let text = view as? NSTextView,
+                   text.accessibilityIdentifier() == "quick-notes-task-editor-" + id.uuidString { return text }
+                return view.subviews.lazy.compactMap { editor(id, in: $0) }.first
+            }
+            func allTextIsVisible(_ id: UUID) -> Bool {
+                guard let text = editor(id, in: hosting), let manager = text.layoutManager,
+                      let container = text.textContainer else { return false }
+                manager.ensureLayout(for: container)
+                let used = manager.usedRect(for: container).offsetBy(dx: text.textContainerInset.width,
+                    dy: text.textContainerInset.height)
+                return used.height > 0 && text.visibleRect.intersection(text.bounds)
+                    .insetBy(dx: -1, dy: -1).contains(used)
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !allTextIsVisible(first), ContinuousClock.now < deadline {
+                hosting.layoutSubtreeIfNeeded()
+                panel.displayIfNeeded()
+                try await Task.sleep(for: .milliseconds(20))
+            }
+            #expect(allTextIsVisible(first))
+            let text = try #require(editor(first, in: hosting))
+            let manager = try #require(text.layoutManager)
+            try #require(manager.numberOfGlyphs > 0)
+            if size.width == 160 {
+                let top = manager.lineFragmentUsedRect(forGlyphAt: 0, effectiveRange: nil)
+                let bottom = manager.lineFragmentUsedRect(forGlyphAt: manager.numberOfGlyphs - 1, effectiveRange: nil)
+                #expect(bottom.minY > top.minY)
+            } else {
+                #expect(allTextIsVisible(second))
+            }
+            #expect(panel.isVisible && !panel.isKeyWindow)
+        }
+    }
+
     @Test func longNotesAndSaveFailuresRetainRoomForDirectControls() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-readable-minimum-" + UUID().uuidString)
