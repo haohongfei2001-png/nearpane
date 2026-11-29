@@ -222,6 +222,54 @@ import Testing
         #expect(race.published.contains(second.revision) && race.feed.managementSnapshot == good && race.revocations == 0)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func aSelectionStartingDuringTheIdleFollowupRequiresItsOwnFreshReadWithoutOldOwnerRevocation(_ freshAvailable: Bool) async throws {
+        let race = IdleObserverRace(), scope = StageMetadataReadScope(purpose: .hide)
+        defer { race.feed.endMetadataReadScope(scope); race.close() }
+        try await race.start()
+        let (first, hold, _) = try await race.stageAndHold()
+        hold.open()
+        let second = try await race.nextRequest(after: first.revision)
+        var acquired = false, proceeded = false
+        var foregroundRevision: UInt64?
+        var outcome: NativeSidebarNavigation.Outcome?
+        let submitted = race.navigation.submit(stage: true, needsInitialObservation: true,
+            holdsObserverAdmissionUntilCompletion: true, outcome: { result in
+                outcome = result; race.signal()
+            }) { token in
+                try await race.feed.acquireMetadataReadScope(scope, current: { race.navigation.isCurrent(token) })
+                defer { race.feed.endMetadataReadScope(scope) }
+                acquired = true; race.signal()
+                guard let fresh = await race.feed.readAfterAction(within: scope),
+                      fresh.native?.catalogComplete == true,
+                      race.navigation.isCurrent(token) else { throw StageSwitchError.unavailable }
+                foregroundRevision = fresh.revision
+                proceeded = true; race.signal()
+            }
+        let token = try #require(submitted)
+        try await race.until { race.metadataWaits.contains("drain") }
+        #expect(race.navigation.isCurrent(token) && !acquired && !proceeded)
+        race.deliver(second, race.sample(second))
+        let fresh = try await race.nextRequest(after: second.revision)
+        // The observer drains its original publication, but cannot revoke the
+        // new job or supply that job's required post-input native evidence.
+        #expect(race.revocations == 0 && race.accepted.isEmpty)
+        #expect(!race.published.contains(second.revision) && acquired && !proceeded)
+        #expect(race.feed.hasMetadataReadScope(scope) && fresh.revision > second.revision)
+        race.deliver(fresh, freshAvailable ? race.sample(fresh) : nil)
+        try await race.until { outcome != nil }
+        let completed = try #require(outcome)
+        #expect(proceeded == freshAvailable && race.revocations == 0)
+        #expect(foregroundRevision == (freshAvailable ? fresh.revision : nil))
+        if freshAvailable {
+            if case .failure = completed { Issue.record("A fresh current selection should complete") }
+        } else {
+            if case .success = completed { Issue.record("A failed fresh native read must still reject the selection") }
+            #expect(race.feed.managementSnapshot == nil)
+        }
+        #expect(!race.feed.hasMetadataReadScope(scope))
+    }
+
     @Test(.timeLimit(.minutes(1)), arguments: ["incomplete", "missing", "rejected", "current", "owner-incomplete", "owner-missing"])
     func aFailedSecondReadCannotKeepOldManagementOrAskForAThird(_ failure: String) async throws {
         let race = IdleObserverRace()
@@ -279,7 +327,7 @@ import Testing
     }
 
     @Test(.timeLimit(.minutes(1)), arguments: ["context", "navigation", "owner"])
-    func losingCurrentBeforeTheSecondReadOnlyRevokesTheSameOwner(_ change: String) async throws {
+    func losingCurrentBeforeTheSecondReadOnlyRevokesItsUnchangedIdleOwner(_ change: String) async throws {
         let race = IdleObserverRace()
         defer { race.close() }
         try await race.start()
@@ -291,7 +339,7 @@ import Testing
         hold.open()
         try await race.until { race.finishedPublishing.contains(first.revision) }
         #expect(race.accepted.isEmpty && !race.published.contains(first.revision))
-        if change == "owner" {
+        if change == "owner" || change == "navigation" {
             #expect(race.revocations == 0 && race.nilPublications == 0 && race.feed.managementSnapshot == old)
         } else {
             #expect(race.revocations == 1 && race.nilPublications == 0 && race.feed.managementSnapshot == nil)

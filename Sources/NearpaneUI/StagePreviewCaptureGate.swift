@@ -1,0 +1,164 @@
+import Foundation
+
+/// Ownership of preview work starts before its first asynchronous framework
+/// call. A protected Stage job revokes that epoch, then waits for every admitted
+/// construction/start/stop to finish. An empty published-stream dictionary is
+/// deliberately not used as a teardown proof.
+@MainActor final class StagePreviewCaptureGate {
+    static let shared = StagePreviewCaptureGate()
+    struct Ticket: Hashable, Sendable {
+        fileprivate let id: UUID, epoch: UUID
+    }
+    private struct Entry {
+        var cancel: (() -> Void)?
+        var cancellationSent = false
+    }
+    private struct Hold {
+        var releaseRequested = false
+    }
+    private final class ResumeObserver {
+        weak var owner: AnyObject?
+        let resume: @MainActor () -> Void
+        init(owner: AnyObject, resume: @escaping @MainActor () -> Void) {
+            self.owner = owner; self.resume = resume
+        }
+    }
+    private var epoch = UUID()
+    private var entries = [Ticket: Entry]()
+    private var holds = [UUID: Hold]()
+    private var waiters = [UUID: [CheckedContinuation<Bool, Never>]]()
+    private var timeouts = [UUID: Task<Void, Never>]()
+    private var failedTeardown = false
+    private let drainTimeout: Duration
+    private var resumeObservers = [ObjectIdentifier: ResumeObserver]()
+
+    init(drainTimeout: Duration = .seconds(2)) { self.drainTimeout = drainTimeout }
+
+    var permitsCapture: Bool { holds.isEmpty && !failedTeardown }
+    var pendingCount: Int { entries.count }
+    var suspended: Bool { !holds.isEmpty }
+
+    /// Secondary preview readers have their own galleries. Register each owner
+    /// weakly so they cannot replace the host's notification or outlive it.
+    func observeResume<Owner: AnyObject>(owner: Owner, _ resume: @escaping @MainActor (Owner) -> Void) {
+        resumeObservers = resumeObservers.filter { $0.value.owner != nil }
+        resumeObservers[ObjectIdentifier(owner)] = .init(owner: owner) { [weak owner] in
+            guard let owner else { return }
+            resume(owner)
+        }
+    }
+
+    func begin() -> Ticket? {
+        guard permitsCapture, !Task.isCancelled else { return nil }
+        let ticket = Ticket(id: UUID(), epoch: epoch)
+        entries[ticket] = Entry()
+        return ticket
+    }
+
+    func current(_ ticket: Ticket) -> Bool {
+        permitsCapture && ticket.epoch == epoch && entries[ticket] != nil
+    }
+
+    func sameEpoch(as ticket: Ticket) -> Bool { permitsCapture && ticket.epoch == epoch }
+
+    /// A construction may return after suspension. Registering its cancellation
+    /// at that point must cancel it immediately, never admit a late stream start.
+    @discardableResult func onCancellation(_ ticket: Ticket, _ cancel: @escaping () -> Void) -> Bool {
+        guard var entry = entries[ticket] else { cancel(); return false }
+        entry.cancel = cancel
+        let allowed = current(ticket)
+        if !allowed && !entry.cancellationSent {
+            entry.cancellationSent = true
+            entries[ticket] = entry
+            cancel()
+        } else { entries[ticket] = entry }
+        return allowed
+    }
+
+    /// Called only after the original framework work and, if started, its actual
+    /// stop acknowledgement. An uncertain stop remains a failed drain even when
+    /// its Swift object has gone away; it never licenses a window transaction.
+    func finish(_ ticket: Ticket, stopped: Bool = true) {
+        guard entries.removeValue(forKey: ticket) != nil else { return }
+        if !stopped { failedTeardown = true }
+        completeDrainsIfReady()
+    }
+
+    func suspend() -> NativeSidebarNavigation.StageCaptureSuspension {
+        let hold = UUID()
+        holds[hold] = Hold()
+        epoch = UUID()
+        for ticket in Array(entries.keys) {
+            guard var entry = entries[ticket], !entry.cancellationSent, let cancel = entry.cancel else { continue }
+            entry.cancellationSent = true
+            entries[ticket] = entry
+            cancel()
+        }
+        IndependentStageTrace.record("preview-capture-suspension-began", [
+            "hold": hold.uuidString, "pending": entries.count, "holds": holds.count,
+            "failedTeardown": failedTeardown
+        ])
+        return .init(drain: { await self.drain(hold) }, resume: { self.release(hold) })
+    }
+
+    private func drain(_ hold: UUID) async -> Bool {
+        guard holds[hold] != nil else { return false }
+        let began = ProcessInfo.processInfo.systemUptime
+        let result: Bool
+        if entries.isEmpty { result = !failedTeardown }
+        else {
+            // Cancellation does not abandon already issued framework work. The
+            // navigation owner rechecks its cancellation/epoch after this drain.
+            result = await withCheckedContinuation { continuation in
+                waiters[hold, default: []].append(continuation)
+                if timeouts[hold] == nil {
+                    timeouts[hold] = Task { [weak self, drainTimeout] in
+                        do { try await Task.sleep(for: drainTimeout) } catch { return }
+                        guard let self else { return }
+                        let waiting = waiters.removeValue(forKey: hold) ?? []
+                        timeouts[hold] = nil
+                        IndependentStageTrace.record("preview-capture-suspension-timeout", [
+                            "hold": hold.uuidString, "pending": entries.count
+                        ])
+                        for continuation in waiting { continuation.resume(returning: false) }
+                    }
+                }
+            }
+        }
+        IndependentStageTrace.record("preview-capture-suspension-drained", [
+            "hold": hold.uuidString, "pending": entries.count, "completed": result,
+            "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1000,
+            "failedTeardown": failedTeardown
+        ])
+        return result
+    }
+
+    private func release(_ hold: UUID) {
+        guard var current = holds[hold] else { return }
+        // Even an early release cannot reopen admission while revoked creation
+        // or stop work is outstanding. Nested/replacement holds remain intact.
+        current.releaseRequested = true
+        holds[hold] = current
+        completeDrainsIfReady()
+    }
+
+    private func completeDrainsIfReady() {
+        guard entries.isEmpty else { return }
+        let waiting = waiters
+        waiters.removeAll()
+        for timeout in timeouts.values { timeout.cancel() }
+        timeouts.removeAll()
+        for continuations in waiting.values {
+            for continuation in continuations { continuation.resume(returning: !failedTeardown) }
+        }
+        let wasSuspended = !holds.isEmpty
+        holds = holds.filter { !$0.value.releaseRequested }
+        if wasSuspended && holds.isEmpty {
+            epoch = UUID()
+            resumeObservers = resumeObservers.filter { $0.value.owner != nil }
+            if !failedTeardown {
+                for observer in Array(resumeObservers.values) { observer.resume() }
+            }
+        }
+    }
+}

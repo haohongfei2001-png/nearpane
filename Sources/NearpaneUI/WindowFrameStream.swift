@@ -68,7 +68,9 @@ import os
             var published: UInt64?
         }
         private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
+        private let terminal = OSAllocatedUnfairLock(initialState: false)
         var epoch: UInt64 { delivery.withLock { $0.epoch } }
+        var stopped: Bool { terminal.withLock { $0 } }
         func published(_ frame: Frame) {
             delivery.withLock {
                 if $0.epoch == frame.epoch { $0.published = frame.sequence }
@@ -115,6 +117,7 @@ import os
             case .idle:
                 idle(now)
             case .stopped:
+                terminal.withLock { $0 = true }
                 unavailable(.stopped, now: now)
                 events.finish()
             case .blank: unavailable(.blank, now: now)
@@ -132,6 +135,7 @@ import os
             events.yield(.idle(state.epoch))
         }
         func stream(_ stream: SCStream, didStopWithError error: any Error) {
+            terminal.withLock { $0 = true }
             unavailable(.streamError)
             events.finish()
         }
@@ -140,7 +144,42 @@ import os
     let updates: AsyncStream<Update>
     let logicalSize: CGSize
     private let output: Output
-    private let stream: SCStream
+    private let lifetime: Lifetime
+
+    /// The original native start is never abandoned when its consumer is
+    /// cancelled. Stop joins that exact call before invoking native teardown,
+    /// so a late start cannot reappear behind a successful drain.
+    @MainActor final class Lifetime {
+        private let nativeStart: () async throws -> Void
+        private let nativeStop: (Bool) async -> Bool
+        private let finishOutput: () -> Void
+        private var startTask: Task<Void, Error>?
+        private var stopTask: Task<Bool, Never>?
+
+        init(start: @escaping () async throws -> Void, stop: @escaping (Bool) async -> Bool,
+             finishOutput: @escaping () -> Void) {
+            nativeStart = start; nativeStop = stop; self.finishOutput = finishOutput
+        }
+
+        func start() async throws {
+            guard startTask == nil, stopTask == nil else { throw CancellationError() }
+            let work = Task { try await nativeStart() }
+            startTask = work
+            try await work.value
+        }
+
+        func stop() async -> Bool {
+            if let stopTask { return await stopTask.value }
+            finishOutput()
+            let started = startTask
+            let work = Task {
+                if let started { _ = await started.result }
+                return await nativeStop(started != nil)
+            }
+            stopTask = work
+            return await work.value
+        }
+    }
 
     var epoch: UInt64 { output.epoch }
     func published(_ frame: Frame) { output.published(frame) }
@@ -219,14 +258,23 @@ import os
         logicalSize = ready.size
         updates = ready.updates
         output = ready.output
-        stream = ready.stream
+        lifetime = Lifetime(start: { [stream = ready.stream] in try await stream.startCapture() },
+            stop: { [stream = ready.stream, output = ready.output] attempted in
+                var stopped = !attempted
+                if attempted {
+                    do { try await stream.stopCapture(); stopped = true }
+                    catch { stopped = output.stopped }
+                }
+                try? stream.removeStreamOutput(output, type: .screen)
+                return stopped
+            }, finishOutput: { [output = ready.output] in output.events.finish() })
     }
 
-    func start() async throws { try await stream.startCapture() }
+    func start() async throws {
+        try await lifetime.start()
+    }
     func finishOutput() { output.events.finish() }
-    func stop() async {
-        finishOutput()
-        try? await stream.stopCapture()
-        try? stream.removeStreamOutput(output, type: .screen)
+    func stop() async -> Bool {
+        await lifetime.stop()
     }
 }

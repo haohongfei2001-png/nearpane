@@ -175,6 +175,34 @@ struct CrossSpaceFocusContinuity {
     typealias ReportOutcome = @MainActor (Outcome) -> Void
     typealias ActivityCompletion = @MainActor () -> Void
     typealias BeginUserActivity = @MainActor () -> ActivityCompletion
+    /// Acquiring a preview suspension closes admission synchronously. The job
+    /// retains its cleanup before awaiting the real capture create/start/stop
+    /// drain, so cancellation cannot abandon an acquired suspension.
+    @MainActor final class StageCaptureSuspension {
+        let drain: @MainActor () async -> Bool
+        private var finish: ActivityCompletion?
+        private var holds: Set<Int> = [0]
+        private var nextHold = 1
+
+        init(drain: @escaping @MainActor () async -> Bool, resume: @escaping ActivityCompletion) {
+            self.drain = drain; finish = resume
+        }
+        func resume() { release(0) }
+        fileprivate func retainCompletion() -> ActivityCompletion? {
+            guard holds.contains(0) else { return nil }
+            let hold = nextHold
+            nextHold += 1; holds.insert(hold)
+            return { self.release(hold) }
+        }
+        private func release(_ hold: Int) {
+            guard holds.remove(hold) != nil, holds.isEmpty else { return }
+            let completion = finish
+            finish = nil
+            completion?()
+        }
+    }
+    @ObservationIgnored var beginStageCaptureSuspension: (@MainActor () -> StageCaptureSuspension)?
+    @ObservationIgnored private var runningCaptureSuspension: StageCaptureSuspension?
     @ObservationIgnored private let beginUserActivity: BeginUserActivity
     @ObservationIgnored private var runningUserActivity: SidebarUserActivity?
     private(set) var generation = UUID()
@@ -329,9 +357,13 @@ struct CrossSpaceFocusContinuity {
         for waiter in waiting { waiter.resume(returning: ready) }
     }
     /// An ownership observer may start release from a different MainActor task.
-    /// Keep the running user's work alive until that particular release returns.
+    /// Keep the running user's activity and preview suspension alive until that
+    /// particular release returns. Unresolved ledger state does not retain either.
     func retainRunningUserActivity() -> ActivityCompletion? {
-        runningUserActivity?.retainCompletion()
+        let activity = runningUserActivity?.retainCompletion()
+        let captures = runningCaptureSuspension?.retainCompletion()
+        guard activity != nil || captures != nil else { return nil }
+        return { activity?(); captures?() }
     }
     private(set) var issue: String?
     private(set) var canSwitch = false
@@ -396,7 +428,10 @@ struct CrossSpaceFocusContinuity {
                 if !blocksObserverAdmission { finishObserverWaits(true) }
                 runningUserActivity = job.activity
                 var result: Outcome = .failure(StageSwitchError.interrupted)
+                var captureSuspension: StageCaptureSuspension?
                 defer {
+                    captureSuspension?.resume()
+                    runningCaptureSuspension = nil
                     finishObservationJob(job)
                     runningUserActivity = nil
                     job.activity?.completeJob()
@@ -418,7 +453,26 @@ struct CrossSpaceFocusContinuity {
                     guard confirmed, dispatchAvailable, job.epoch == ownershipEpoch,
                           !job.selection || isCurrent(job.token), job.stage || !stageOwnsWindowDispatch() else { continue }
                 }
-                do { try await job.run(job.token); result = .success(()) }
+                do {
+                    if job.stage, let beginStageCaptureSuspension {
+                        let suspension = beginStageCaptureSuspension()
+                        captureSuspension = suspension
+                        runningCaptureSuspension = suspension
+                        let began = ProcessInfo.processInfo.systemUptime
+                        IndependentStageTrace.record("navigation-preview-drain-began", ["job": job.token.uuidString])
+                        let drained = await suspension.drain()
+                        IndependentStageTrace.record("navigation-preview-drain-ended", [
+                            "job": job.token.uuidString, "drained": drained,
+                            "durationMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000])
+                        // Teardown is scheduling, never window authority. A
+                        // newer choice or system takeover still revokes this job.
+                        guard !Task.isCancelled, dispatchAvailable, job.epoch == ownershipEpoch,
+                              !job.selection || isCurrent(job.token) else { throw StageSwitchError.interrupted }
+                        guard drained else { throw StageSwitchError.unavailable }
+                    }
+                    try await job.run(job.token)
+                    result = .success(())
+                }
                 catch where job.epoch == ownershipEpoch && (!job.selection || job.token == generation) {
                     result = .failure(error)
                     IndependentStageTrace.record("navigation-job-failed", ["reason": error.localizedDescription])

@@ -39,6 +39,7 @@ struct Reader {
         var orderedAcrossSpaces = Set<UInt32>()
         var observedAcrossSpaces: Set<UInt32>?
         var observedOnscreen: Set<UInt32>?
+        var observedOnscreenOrder: [UInt32]?
         var unhiddenOwners = Set<Int32>()
     }
 
@@ -74,7 +75,10 @@ struct Reader {
             // WindowServer to construct every visible window's description just
             // to discard all fields except its ID. Opening/closing full records,
             // AX roles, process births and Space membership remain separate.
-            result.observedOnscreen = Self.onscreenNumberOrder().map(Set.init)
+            if let order = Self.onscreenNumberOrder() {
+                result.observedOnscreenOrder = order
+                result.observedOnscreen = Set(order)
+            }
             // The WindowServer enumeration and AppKit's ordered window numbers are
             // independent during a stage transition. Resolve a missing number against
             // its own CG record; never infer its owner or Space from another window.
@@ -213,11 +217,15 @@ struct Reader {
     }
 
     nonisolated static func windowNumberSet(_ raw: [NSNumber]?) -> Set<UInt32>? {
+        windowNumberOrder(raw).map { Set($0) }
+    }
+
+    nonisolated static func windowNumberOrder(_ raw: [NSNumber]?) -> [UInt32]? {
         guard let raw, raw.count <= 16_384 else { return nil }
         let numbers = raw.compactMap { SpaceInventory.integer($0).flatMap { UInt32($0.stringValue) } }
         let active = Set(numbers)
         guard numbers.count == raw.count, active.count == raw.count, !active.contains(0) else { return nil }
-        return active
+        return numbers
     }
 
     nonisolated static func onscreenNumberOrder(

@@ -9,7 +9,65 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current continuation: exact Stage raise and visible-group stacking repair
+## Current continuation: actual screen order and owned preview teardown
+
+The exact `e2faba34` FAST run reaches ten double physical confirmations and
+records successful real AXRaise calls. Its merged group still fails strict
+stack verification, expected `[52,55]` versus observed `[55,52]`. The older R4
+reader assigned depth from the all-window inventory. The current main already
+uses the independent on-screen order for visible depth; that narrow
+implementation is now incorporated here, without replacing the current main
+Host or sidebar. Missing/invalid visible order remains unavailable. The
+physical stack equality test is unchanged.
+
+The capture fix owns every admitted asynchronous preparation, start, stop and
+still-image callback before the first framework await. Stage navigation closes
+new capture admission synchronously and waits for actual native completion
+before taking its fresh directory. A cancelled stream consumer cannot abandon
+its original native start; teardown joins that call and its stop acknowledgement.
+Failed or timed-out drains reject the job. Nested ownership also spans real
+asynchronous return work. Cached pixels retain their existing presentation
+checks and confer no window-write authority.
+
+The observer acquires this hold before publication admission; hidden-window
+refresh and real group naming hold it through their own reads. Preview membership
+queries have a separate fresh, complete, structurally checked read path. They
+cannot join or publish management producers, mutate window lifetimes, or revive
+failed management evidence. All native requests retain unique increasing IDs.
+This prevents a capture consumer from waiting for a drain of its own stream.
+
+The `bfbef910` FULL trace also revealed an older successful idle observer
+revoking a newer foreground selection after losing its navigation turn. That
+obsolete read now loses publication authority without revoking its successor.
+Current-context failures, incomplete native samples, permission changes and
+worker health failures retain their original fail-closed paths.
+
+The [target source receipts](capture-order-target/README.md) preserve the new
+idle regression failing both cases on the original production feed, the Mac
+tests, and exact before/after source hashes. The original cloud source failure
+is preserved separately: a synthetic two-second MainActor handshake limit was
+replaced by an actual actor handshake with an enclosing test limit and an
+immediate wrong-thread failure. No product health budget was extended.
+
+These are source validations. The next exact-commit native run must establish
+that helper-window interference and merged-group ordering are actually fixed,
+then reach the outstanding yellow-button and final-return paths. Capture
+stop/resume can itself affect fingerprint events and preview delivery; the
+native phase records must expose that behavior before qualification.
+
+The original native failures remain unqualified. `e2faba34` FAST's arithmetic
+median is **2233.363 ms**, with a **6377.303 ms** maximum; its receipt's nearest-
+rank p50 is **2169.076 ms**. Input-to-handler median is 1.516 ms, while the
+handler-to-dequeue median is 280.090 ms and physical-confirmation-to-job-end
+median is 702.043 ms. Handler timing does not measure rendered feedback. These
+different-runner results are **not** a controlled speed comparison with
+`814dfc81` or a qualification pass. The same-runner ABBA run completed four cleanups but is **INCOMPLETE**:
+A1, B1 and A2 each obtained ten physical confirmations before the stack
+refusal; B2 reached its real eight-second deadline during the first switch.
+There is no common complete series across all four runs. Its original failures
+and cleanup obligations are retained separately; no speedup is claimed.
+
+## Previous increment: fresh number enumeration and exact Stage raise
 
 The next performance increment replaces the catalogue's on-screen description
 enumeration (only its IDs were consumed) with a fresh complete ordered number
@@ -62,10 +120,12 @@ native run must verify that, then exercise in-flight yellow minimize and final
 return. No performance improvement, main integration or release qualification is
 granted by this patch alone.
 
-The continuation checked main `44c9abd6ee30700f83472c1316b7a448bcdd1067` and its
+The continuation checked main `b17c1fd27de0cecf340ce79f0a51baa565dacffd` and its
 latest constitution/AGENTS: current use-state layout priority and one-card-per-
 workgroup remain authoritative. This focused engine work does not overwrite
 the unified Host, current sidebar, or PR #27's independent release candidate.
+The two commits since `44c9abd6` update only release README/website wording;
+those release documents are not changed by this work.
 
 ## 8ce0cf2: source passes; formal R4 still stops before its first window write
 

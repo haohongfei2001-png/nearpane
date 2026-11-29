@@ -89,6 +89,9 @@ private final class PreviewReadbackPanel: NSPanel {
         window.orderBack(nil)
         func panelPixels() async throws -> [Int] {
             try await Task.sleep(for: .milliseconds(320))
+            let gate = StagePreviewCaptureGate.shared
+            guard let ticket = gate.begin() else { throw CancellationError() }
+            defer { gate.finish(ticket) }
             guard safe(), window.isVisible, window.windowNumber > 0 else {
                 throw OrdinaryWindowFailure("Test panel focus or placement changed.")
             }
@@ -96,6 +99,7 @@ private final class PreviewReadbackPanel: NSPanel {
             // The only readback ID is the Host's own opaque panel. The filter never
             // samples another app, the desktop underneath it, or the whole display.
             let content = try await SCShareableContent.currentProcess
+            guard gate.current(ticket) else { throw CancellationError() }
             let matches = content.windows.filter { $0.windowID == UInt32(window.windowNumber) && $0.owningApplication?.processID == getpid() }
             guard matches.count == 1, let own = matches.first, own.isOnScreen else {
                 throw OrdinaryWindowFailure("The system could not identify the Host's own test panel.")
@@ -104,7 +108,7 @@ private final class PreviewReadbackPanel: NSPanel {
             config.width = Int(rect.width); config.height = Int(rect.height)
             config.ignoreShadowsSingleWindow = true; config.includeChildWindows = false; config.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: own), configuration: config)
-            guard safe() else { throw OrdinaryWindowFailure("Focus changed during panel readback.") }
+            guard safe(), gate.current(ticket) else { throw OrdinaryWindowFailure("Focus or capture ownership changed during panel readback.") }
             return try colors(in: image)
         }
         let before = try await panelPixels()

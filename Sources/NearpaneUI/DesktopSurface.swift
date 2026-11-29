@@ -117,7 +117,7 @@ struct DesktopSurface: View {
             let feed = previews.currentDesktop
             await previews.gallery.run(on: displayID, snapshot: { overview }, allowed: {
                 picturesPresented && previews.visibleDisplays.contains(displayID)
-            }, recheck: feed.map { feed in { await feed.readNow() } }, groups: { sample in
+            }, recheck: feed.map { feed in { await feed.readForPreview() } }, groups: { sample in
                 guard let screen = sample.displays.first(where: { $0.id == displayID }), let area = workArea(for: screen) else { return nil }
                 return feed?.pictureGroups(in: sample, screen: screen, area: area)
             })
@@ -408,7 +408,12 @@ struct DesktopSurface: View {
     private func saveName(_ edit: NameEdit, text: String) {
         guard canNavigate, let generation = navigation.idleGeneration, let feed = display?.pointer?.windowPreviews?.currentDesktop else { return }
         Task { @MainActor in
+            let captures = feed.suspendCapturesForManagement()
+            defer { captures?.resume() }
             do {
+                guard await captures?.drain() ?? true, canNavigate, navigation.idleGeneration == generation else {
+                    throw StageGroupError.staleBinding
+                }
                 guard let fresh = await feed.readNow(), canNavigate, navigation.idleGeneration == generation,
                       let catalog = edit.member.source.resolve(fresh), catalog.current.id == edit.member.source.space,
                       let w = feed.groupWindow(edit.member, in: fresh), let space = w.nativeSpace,

@@ -25,6 +25,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private let fingerprint: @Sendable () async -> Int?
     private let navigation: NativeSidebarNavigation
     private let session = UUID()
+    @ObservationIgnored private var nativeRequestRevision: UInt64 = 0
     private(set) var revision: UInt64 = 0
     private(set) var snapshot: DesktopSnapshot?
     /// The latest normally completed read, independently of the UI publisher's turn.
@@ -32,6 +33,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private(set) var managementSnapshot: DesktopSnapshot?
     @ObservationIgnored private var managementPendingReadID: UUID?
     @ObservationIgnored var makeIdleObserverReadContext: (@MainActor () -> IdleObserverReadContext?)?
+    @ObservationIgnored var makeManagementCaptureSuspension: (@MainActor () -> NativeSidebarNavigation.StageCaptureSuspension)?
+
+    func suspendCapturesForManagement() -> NativeSidebarNavigation.StageCaptureSuspension? {
+        if let makeManagementCaptureSuspension { return makeManagementCaptureSuspension() }
+        return stageGallery?.suspendStageCaptures()
+    }
 
     private func revokeManagementObservation() {
         managementPendingReadID = nil
@@ -942,7 +949,14 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func abandonIdleObserver(_ attempt: IdleObserverReadAttempt, request: (id: UUID, revision: UInt64)) {
-        if idleObserverOwnsLatest(attempt, request: request), attempt.context.revoke(),
+        // A foreground selection can begin while this admitted observer is
+        // finishing its native read. Losing that captured idle turn invalidates
+        // its publication, not the newer selection's unchanged engine owner.
+        // Bad/nil native reads still take the original environment failure path
+        // below; a current idle context losing authority still revokes here.
+        if navigation.ownershipEpoch == attempt.navigationEpoch,
+           navigation.idleGeneration == attempt.idleGeneration,
+           idleObserverOwnsLatest(attempt, request: request), attempt.context.revoke(),
            idleObserverOwnsLatest(attempt, request: request) {
             revokeManagementObservation()
         }
@@ -1114,14 +1128,28 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             for await _ in stream {
                 guard !Task.isCancelled, let self else { return }
                 let expected = epoch
+                // Drain before owning a publication token. A revoked capture
+                // may still be finishing its own read-only membership query.
+                let captures = suspendCapturesForManagement()
+                defer { captures?.resume() }
+                let capturesDrained = await captures?.drain() ?? true
+                guard !Task.isCancelled, expected == epoch, self.events != nil else { continue }
                 guard let observer = await admitObserver() else { continue }
                 defer {
                     if admittedObserver == observer { admittedObserver = nil }
                     metadataChanged()
                 }
-                let idleAttempt = idleObserverAttempt(observer)
+                let idleAttempt = capturesDrained ? idleObserverAttempt(observer) : nil
                 let publication = ObserverReadReceipt(epoch: expected, revision: revision)
-                var outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
+                var outcome: ReadOutcome?
+                if capturesDrained {
+                    outcome = await readOutcome(observer: observer, idleAttempt: idleAttempt, publication: publication)
+                } else {
+                    // Failed teardown supplies no fresh directory. Preserve the
+                    // ordinary nil publication/environment revocation below.
+                    revokeManagementObservation()
+                    latestReadIdentity = publication.identity
+                }
                 defer { didFinishPublishingRead?(outcome?.snapshot.revision) }
                 if let beforePublishingRead { await beforePublishingRead(outcome?.snapshot.revision) }
                 switch await resolveIdleObserver(outcome, attempt: idleAttempt, publication: publication) {
@@ -1316,6 +1344,29 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         (await readOutcome())?.snapshot
     }
 
+    /// A preview consumer may own a live stream while checking membership. Its
+    /// read cannot drain that same stream, join a management producer, or publish
+    /// management evidence while capture-created helper surfaces still exist.
+    func readForPreview() async -> DesktopSnapshot? {
+        let expected = epoch
+        guard !Task.isCancelled, events != nil, observationRequested, sessionAvailable(),
+              metadataReservation == nil, !navigation.isDispatching else { return nil }
+        nativeRequestRevision &+= 1
+        let request = DesktopReadRequest(session: session, revision: nativeRequestRevision, parentPID: getpid(),
+            fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+        let began = ProcessInfo.processInfo.systemUptime
+        let date = Date()
+        let result = try? await read(request)
+        guard !Task.isCancelled, expected == epoch, events != nil, observationRequested, sessionAvailable(),
+              metadataReservation == nil, !navigation.isDispatching,
+              let result, result.sessionID == request.session, result.revision == request.revision,
+              result.isStructurallyValid, result.sampledFrom >= date,
+              (result.native?.beganUptime ?? 0) >= began,
+              result.native?.catalogComplete == true, result.native?.windowLimitReached == false,
+              result.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else { return nil }
+        return result
+    }
+
     private func readOutcome(staging: InitialDirectoryStaging? = nil, within metadata: StageMetadataReadScope? = nil,
                              observer: UUID? = nil, idleAttempt: IdleObserverReadAttempt? = nil,
                              publication: ObserverReadReceipt? = nil) async -> ReadOutcome? {
@@ -1362,7 +1413,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             let result = await pending.task.value
             return expected == epoch && metadata.map(hasMetadataReadScope) != false ? result : nil
         }
-        revision &+= 1
+        nativeRequestRevision &+= 1
+        revision = nativeRequestRevision
         let token = UUID()
         let identity = ReadIdentity(epoch: expected, revision: revision, producer: token)
         latestReadIdentity = identity

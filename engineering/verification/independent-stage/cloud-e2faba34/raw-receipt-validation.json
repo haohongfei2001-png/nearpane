@@ -1,0 +1,115 @@
+{
+  "fast": {
+    "cleanupGate": {
+      "confirmed": true,
+      "failures": [],
+      "ledgers": [
+        {
+          "path": "product/profile/Nearpane/stage-visibility-v1.json",
+          "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+        }
+      ]
+    },
+    "singletonSamples": {
+      "samples": {
+        "singletonCycle/0": {
+          "pressToDoubleReadMS": 2938.590333333309,
+          "inputUptime": 794.9670953750001,
+          "confirmedUptime": 797.9056879583334
+        },
+        "singletonCycle/1": {
+          "pressToDoubleReadMS": 6377.302666666651,
+          "inputUptime": 799.46103225,
+          "confirmedUptime": 805.838337625
+        },
+        "singletonCycle/2": {
+          "pressToDoubleReadMS": 2169.075791666728,
+          "inputUptime": 806.29866,
+          "confirmedUptime": 808.4677394583334
+        },
+        "singletonCycle/3": {
+          "pressToDoubleReadMS": 2371.6667500000312,
+          "inputUptime": 808.911273,
+          "confirmedUptime": 811.282942
+        },
+        "singletonCycle/4": {
+          "pressToDoubleReadMS": 2507.7881250000473,
+          "inputUptime": 811.757617875,
+          "confirmedUptime": 814.2654140416668
+        },
+        "singletonCycle/5": {
+          "pressToDoubleReadMS": 2086.282666666648,
+          "inputUptime": 814.6568029166667,
+          "confirmedUptime": 816.7430875833334
+        },
+        "singletonCycle/6": {
+          "pressToDoubleReadMS": 2297.6494583333533,
+          "inputUptime": 817.2204463333334,
+          "confirmedUptime": 819.5180990833334
+        },
+        "singletonCycle/7": {
+          "pressToDoubleReadMS": 2084.5173750000185,
+          "inputUptime": 819.9380609166667,
+          "confirmedUptime": 822.0225809583334
+        },
+        "singletonCycle/8": {
+          "pressToDoubleReadMS": 2113.0987083332684,
+          "inputUptime": 822.3525207916667,
+          "confirmedUptime": 824.4656224583334
+        },
+        "singletonCycle/9": {
+          "pressToDoubleReadMS": 2151.7184999999017,
+          "inputUptime": 824.8756672500001,
+          "confirmedUptime": 827.02738925
+        }
+      },
+      "missingOrInvalidSteps": [],
+      "rawNearestRankSummary": {
+        "max": 6377.302666666651,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 2169.075791666728,
+        "p95": 6377.302666666651,
+        "samples": 10
+      }
+    }
+  },
+  "full": {
+    "cleanupGate": {
+      "confirmed": true,
+      "failures": [],
+      "ledgers": [
+        {
+          "path": "product/profile/Nearpane/stage-visibility-v1.json",
+          "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+        }
+      ]
+    },
+    "singletonSamples": {
+      "samples": {
+        "singletonCycle/0": {
+          "pressToDoubleReadMS": 1842.4222499997995,
+          "inputUptime": 1339.6402857083335,
+          "confirmedUptime": 1341.48270925
+        }
+      },
+      "missingOrInvalidSteps": [
+        "singletonCycle/1",
+        "singletonCycle/2",
+        "singletonCycle/3",
+        "singletonCycle/4",
+        "singletonCycle/5",
+        "singletonCycle/6",
+        "singletonCycle/7",
+        "singletonCycle/8",
+        "singletonCycle/9"
+      ],
+      "rawNearestRankSummary": {
+        "max": 1842.4222499997995,
+        "measurement": "R4 press to two matching physical readbacks",
+        "p50": 1842.4222499997995,
+        "p95": 1842.4222499997995,
+        "samples": 1
+      }
+    }
+  }
+}

@@ -1072,10 +1072,16 @@ import NearpaneOrdinaryWindowRuntime
               engine.coordinator.retainedOwner == session.owner,
               ProcessInfo.processInfo.systemUptime - lastVerifiedAt > 0.75 else { return }
         let token = revision, scope = witness.scope
+        let captures = feed.suspendCapturesForManagement()
         heldRefresh = Task { [weak self,weak feed] in
+            defer { captures?.resume() }
             guard let self, let feed else { return }
             defer { heldRefresh = nil }
             do {
+                guard await captures?.drain() ?? true,
+                      !Task.isCancelled, token == revision, self.engine?.session === session else {
+                    throw StageSwitchError.interrupted
+                }
                 do {
                     try await session.checkHealth()
                     let sample = try await session.read(scope)

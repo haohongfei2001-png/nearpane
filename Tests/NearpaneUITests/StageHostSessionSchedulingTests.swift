@@ -89,20 +89,33 @@ import Testing
         }
     }
 
-    @Test func aBlockingNativeQueryLeavesTheInputActorResponsive() async {
+    @Test(.timeLimit(.minutes(1))) func aBlockingNativeQueryLeavesTheInputActorResponsive() async {
         let result = OSAllocatedUnfairLock(initialState: (main: true, responsive: false, calls: 0))
         let reader = StageHostSessionReader(query: {
-            let signal = DispatchSemaphore(value: 0)
-            Task { @MainActor in signal.signal() }
-            let responsive = signal.wait(timeout: .now() + 2) == .success
-            result.withLock { $0 = (Thread.isMainThread, responsive, $0.calls + 1) }
+            let main = Thread.isMainThread
+            let responsive: Bool
+            // A regression onto MainActor must fail immediately without blocking
+            // it. Off-main, require a real actor handshake; concurrent source
+            // tests delaying that turn are not a native session latency result.
+            if !main {
+                let signal = DispatchSemaphore(value: 0)
+                Task { @MainActor in signal.signal() }
+                signal.wait()
+                responsive = true
+            } else { responsive = false }
+            result.withLock { $0 = (main, responsive, $0.calls + 1) }
             return true
         })
         let fixture = Fixture()
         let permitted = await fixture.check(reader)
         let observed = result.withLock { $0 }
-        #expect(permitted.allowed && !observed.main && observed.responsive && observed.calls == 1)
-        #expect(fixture.begins == [false] && fixture.refreshes == [false] && fixture.suffixes == [false])
+        #expect(permitted.allowed)
+        #expect(!observed.main)
+        #expect(observed.responsive)
+        #expect(observed.calls == 1)
+        #expect(fixture.begins == [false])
+        #expect(fixture.refreshes == [false])
+        #expect(fixture.suffixes == [false])
     }
 
     @Test func aRejectedPrefixDoesNotStartAnySessionQuery() async {
