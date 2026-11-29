@@ -9,7 +9,62 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current investigation: e070187a terminal failure and repairs
+## Current change: submit the Dock read before scheduling UI delivery
+
+The periodic ownership poll now submits its existing dedicated native queue in
+the requesting call, before creating a MainActor completion task. The immutable
+single-use result is stored before delivery, so the existing timer can consume
+it even when the delivery task has not run. Original request/generation matching,
+the 750 ms whole-observation freshness rule and UNKNOWN/EXPOSED refusal stay in
+force. The poll caller's priority is captured before crossing the native queue;
+idle delivery retains that priority and active delivery remains user-initiated.
+
+[Target component test receipt](dock-enqueue-target/receipt.json) records 17
+passing functions across five suites, with source hashes matching the four
+changed Swift files. The new held-MainActor test checks the real native queue,
+completion slot and consumers; it is a component regression, not an end-to-end
+production-poll or WindowServer acceptance claim. A second regression crosses
+a user-initiated GCD queue and preserves the original utility caller's delivery
+priority. Formal native R4 results for this later change remain pending.
+
+[The exact a4a2 target Mac run](target-a4a2c406/README.md) passed the complete
+source gate and candidate build but was blocked before R4 dispatch by the current
+desktop-scope precondition. It issued zero engine writes and zero R4 inputs;
+original cleanup and double fixture return checks passed. That restriction was
+not bypassed.
+
+## Previous native result: a4a2c406 source passes; R4 remains incomplete
+
+[Exact a4a2 source/native evidence](cloud-a4a2c406-latency/README.md) records
+Rust 188 passed, Swift 317 total functions (316 passed, one existing skip),
+all native checks and complete candidate/signature PASS. The new departure
+identity selftest passes 28 assertions without window writes or system
+enumeration. Qualification remains false.
+
+FAST issues 11 real AXPress inputs and obtains ten double physical confirmations.
+The last singleton settles and the production queued join handler completes;
+leaving the combined group then fails when the next Dock observation waits
+987.601 ms for its MainActor task to start. The prior observation expires before
+the new native read finishes. Ownership revocation precedes the directory
+cancellation; metadata-scope admission/drain itself is small. All 142 worker
+request receipts pass, and the new departure reader is exercised 465 times
+without a passive health fault. The next focused Dock enqueue repair requires
+its own native evidence; the original freshness rule stays in force.
+
+FULL independently issues one input and obtains no double physical confirmation.
+Its own launch panel allocation takes 488.663 ms and exceeds the existing
+300 ms native call deadline; the main-queue admission is only 0.923 ms. The
+expired guard refuses order-front. FULL never reaches departure or passive
+health reads. Both lanes' original product cleanup/release receipts and external
+double original-home checks pass, with original workers closed owned-zero.
+
+FAST's original debug physical p50 is 1668.869 ms and p95/max is 2539.538 ms.
+Independent receiver reads overlap, but these hosted runs use different machines
+and loads; they establish neither an overall speed improvement nor regression.
+Member/split, later lifecycle, system interactions, stability and release remain
+pending. The existing PR #16 and hidden-Space route remain the work boundary.
+
+## Earlier source/runtime checkpoint: e070187a
 
 [Exact e07018 native/source evidence](cloud-e070187a-latency/README.md) supersedes
 its earlier running status. FAST has eight double physical confirmations from

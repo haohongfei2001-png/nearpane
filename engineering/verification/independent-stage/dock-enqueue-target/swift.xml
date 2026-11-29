@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="TestResults" errors="0" tests="17" failures="0" skipped="0" time="1.0086965">
+    <testcase classname="NearpaneUITests.MissionControlReaderSchedulingTests" name="concurrentReadersRunFreshSerialSamplesOffMain()" time="1.00804975" />
+    <testcase classname="NearpaneUITests.SystemWindowDispatchTests" name="freshPreflightMustBelongToTheSameOwnershipPeriodAsTheClick()" time="0.103632083" />
+    <testcase classname="NearpaneUITests.SystemWindowDispatchTests" name="overlappingSystemOwnershipAndSessionTransitionsRefreshWithoutPersistingARequest()" time="0.103345667" />
+    <testcase classname="NearpaneUITests.SystemWindowDispatchTests" name="preparedHelperStepRereadsSystemOwnershipAndRechecksIntentAfterThatRead()" time="0.107562375" />
+    <testcase classname="NearpaneUITests.SystemWindowDispatchTests" name="aHandoffCancelsAWaitingSwitchMoveAndOldFocusEvenAfterReentry()" time="0.103615542" />
+    <testcase classname="NearpaneUITests.SystemWindowDispatchTests" name="onlyDirectOverviewOrOrdinaryDockListCanDecideOwnership()" time="0.103412542" />
+    <testcase classname="NearpaneUITests.IndependentStageDockFreshnessTests" name="queuedDockReadUsesActualObservationAgeWithoutExtendingFreshness()" time="0.103260916" />
+    <testcase classname="NearpaneUITests.IndependentStageDockFreshnessTests" name="dockFreshnessBoundsTheWholePhysicalReadAndDeliveryInterval()" time="0.1034265" />
+    <testcase classname="NearpaneUITests.StageHostOwnershipSchedulingTests" name="utilityCallerPrioritySurvivesNativeQueueBeforeActorDelivery(duringUserAction:)" time="0.107440083" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="aCompletedCurrentPollIsConsumedBeforeTheOldObservationExpires()" time="0.103360458" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="aConsumedPollCannotOverwriteItsResultOrClearTheNextRequest()" time="0.003340209" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="aCompletedOldPeriodCannotReopenDispatchAfterInvalidation(_:)" time="0.021262834" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="anUnfinishedReadStillExpiresAndItsLaterCompletionCannotReviveThatPeriod()" time="0.005929041" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="theNativeQueueStoresOneResultWhileActorApplicationIsHeld()" time="0.058564042" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="aCompletedPollStillUsesTheWholeOriginalPhysicalClockBudget(_:)" time="0.02682475" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="aCompletedUnknownOrExposedReadImmediatelyRevokesDispatch(_:)" time="0.0066255" />
+    <testcase classname="NearpaneUITests.IndependentStageDockCompletionTests" name="synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_:)" time="0.032846291" />
+  </testsuite>
+</testsuites>

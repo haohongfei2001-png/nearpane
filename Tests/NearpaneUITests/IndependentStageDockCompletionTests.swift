@@ -21,6 +21,31 @@ import Testing
     func close() { panels.stop(); primary.close() }
 }
 
+/// Lets a test occupy the UI actor until the independent native queue has
+/// completed. No actor Task can start the read on behalf of this semaphore.
+private final class EnqueuedDockReading: @unchecked Sendable {
+    private let ready = DispatchSemaphore(value: 0)
+    private let lock = NSLock()
+    private var result: (MissionControlVisibilityReader.Reading, Task<Void, Never>, Bool)?
+
+    func complete(_ reading: MissionControlVisibilityReader.Reading, delivery: Task<Void, Never>) {
+        lock.lock()
+        result = (reading, delivery, Thread.isMainThread)
+        lock.unlock()
+        ready.signal()
+    }
+    func wait() -> (MissionControlVisibilityReader.Reading, Task<Void, Never>, Bool)? {
+        guard ready.wait(timeout: .now() + 2) == .success else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        return result
+    }
+}
+
+@MainActor private final class DockDeliveryState {
+    var started = false
+    var consumed = false
+}
+
 @MainActor @Suite(.serialized) struct IndependentStageDockCompletionTests {
     @Test func aCompletedCurrentPollIsConsumedBeforeTheOldObservationExpires() throws {
         let fixture = DockCompletionFixture()
@@ -180,5 +205,43 @@ import Testing
         apply.continuation.yield(()); apply.continuation.finish()
         #expect(await callback.value == false)
         #expect(request.completion.take() == nil)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: [false, true])
+    func synchronousEnqueueCompletesBeforeAnyActorDeliveryCanRunAndCannotReviveAnOldPeriod(_ invalidate: Bool) async throws {
+        let reader = MissionControlVisibilityReader(sample: { (.ordinary, "synchronous-enqueue-sample") })
+        let fixture = DockCompletionFixture(reader: reader), received = EnqueuedDockReading()
+        let apply = AsyncStream<Void>.makeStream()
+        defer { apply.continuation.finish(); fixture.close() }
+        let old = ProcessInfo.processInfo.systemUptime - 1
+        fixture.panels.setMissionControl(.ordinary, evidence: "old-read", interval: (old, old + 0.01))
+        let epoch = fixture.lane.ownershipEpoch
+        let request = try fixture.request(at: ProcessInfo.processInfo.systemUptime)
+        let deliveryState = DockDeliveryState()
+        reader.enqueue(completion: request.completion) { reading in
+            let delivery = DisplayPanels.startOwnershipRead(duringUserAction: true) {
+                deliveryState.started = true
+                var application = apply.stream.makeAsyncIterator()
+                _ = await application.next()
+                deliveryState.consumed = fixture.panels.consumeMissionControlPoll(request, now: reading.endUptime + 0.05)
+            }
+            received.complete(reading, delivery: delivery)
+        }
+        // This is deliberately a synchronous bounded wait, not an await. The
+        // native queue must finish while this test still occupies MainActor.
+        let (reading, delivery, deliveredOnMain) = try #require(received.wait())
+        defer { delivery.cancel() }
+        #expect(!deliveredOnMain && !deliveryState.started)
+        #expect(reading.startUptime >= request.requestedAt && reading.endUptime >= reading.startUptime)
+        #expect(fixture.panels.missionControlReadInterval?.start == old)
+        if invalidate { fixture.panels.nativeDesktopChanged() }
+        #expect(fixture.panels.servicePendingMissionControlPoll(now: reading.endUptime + 0.05))
+        #expect(fixture.panels.windowDispatchEligible == !invalidate)
+        #expect((fixture.lane.ownershipEpoch == epoch) == !invalidate)
+        #expect((fixture.panels.missionControlDispatchEvidence == "synchronous-enqueue-sample") == !invalidate)
+        apply.continuation.yield(()); apply.continuation.finish()
+        await delivery.value
+        #expect(deliveryState.started && !deliveryState.consumed && request.completion.take() == nil)
+        #expect(fixture.panels.windowDispatchEligible == !invalidate)
     }
 }

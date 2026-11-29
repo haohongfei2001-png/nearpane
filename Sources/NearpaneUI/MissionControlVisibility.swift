@@ -60,13 +60,21 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
 
     func read(completion: PollCompletion? = nil) async -> Reading {
         await withCheckedContinuation { continuation in
-            queue.async { [self] in
-                let start = ProcessInfo.processInfo.systemUptime
-                let result = injectedSample.map { $0() } ?? sampleDock()
-                let reading: Reading = (result.0, result.1, start, ProcessInfo.processInfo.systemUptime)
-                completion?.store(reading)
-                continuation.resume(returning: reading)
-            }
+            enqueue(completion: completion) { continuation.resume(returning: $0) }
+        }
+    }
+
+    /// Submit on the calling turn. A periodic poll must reach the native queue
+    /// before scheduling its UI delivery; otherwise a busy UI can defer the
+    /// observation itself even though this dedicated queue is idle.
+    func enqueue(completion: PollCompletion? = nil,
+                 deliver: @escaping @Sendable (Reading) -> Void) {
+        queue.async { [self] in
+            let start = ProcessInfo.processInfo.systemUptime
+            let result = injectedSample.map { $0() } ?? sampleDock()
+            let reading: Reading = (result.0, result.1, start, ProcessInfo.processInfo.systemUptime)
+            completion?.store(reading)
+            deliver(reading)
         }
     }
 

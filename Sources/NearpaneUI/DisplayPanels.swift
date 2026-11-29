@@ -248,12 +248,15 @@ import NearpaneCore
         setMissionControl(.unknown, evidence: "panelOcclusionChanged")
     }
 
-    /// A live ownership read is part of the waiting user's action. Idle polls
-    /// retain their caller's scheduling priority; this changes no read budget.
+    /// Only completed observation delivery needs the UI executor. The native
+    /// queue is submitted synchronously before this task is created. Delivery
+    /// preserves the poll caller's priority across that queue; a waiting user's
+    /// delivery stays user-initiated without changing the read budget.
     @discardableResult
-    static func startOwnershipRead(duringUserAction: Bool,
-                                   operation: @escaping @MainActor @Sendable () async -> Void) -> Task<Void, Never> {
-        Task(priority: duringUserAction ? .userInitiated : nil, operation: operation)
+    nonisolated static func startOwnershipRead(duringUserAction: Bool,
+                                              originPriority: TaskPriority = Task.currentPriority,
+                                              operation: @escaping @MainActor @Sendable () async -> Void) -> Task<Void, Never> {
+        Task(priority: duringUserAction ? .userInitiated : originPriority, operation: operation)
     }
 
     func beginMissionControlPoll(at requestedAt: TimeInterval) -> MissionControlPoll? {
@@ -313,31 +316,32 @@ import NearpaneCore
         if servicePendingMissionControlPoll() { return }
         guard let request = beginMissionControlPoll(at: ProcessInfo.processInfo.systemUptime) else { return }
         let generation = request.generation, requestID = request.id, requestStarted = request.requestedAt
-        let duringUserAction = navigation.isDispatching
+        let duringUserAction = navigation.isDispatching, originPriority = Task.currentPriority
         IndependentStageTrace.record("dispatch-dock-poll-created", ["requestID": requestID.uuidString,
             "requestStart": requestStarted, "generation": generation.uuidString,
-            "dispatching": duringUserAction, "creatorPriority": Task.currentPriority.rawValue])
-        Self.startOwnershipRead(duringUserAction: duringUserAction) { [weak self] in
-            IndependentStageTrace.record("dispatch-dock-poll-started", ["requestID": requestID.uuidString,
-                "requestStart": requestStarted, "generation": generation.uuidString,
-                "dispatching": duringUserAction, "taskPriority": Task.currentPriority.rawValue])
-            let value = await missionControlReader.read(completion: request.completion)
-            var facts: [String: Any] = ["requestID": requestID.uuidString, "requestStart": requestStarted,
-                "generation": generation.uuidString, "taskPriority": Task.currentPriority.rawValue,
-                "readStart": value.startUptime, "readEnd": value.endUptime,
-                "visibility": value.visibility.rawValue, "evidence": value.evidence]
-            guard let self else {
-                facts["hostPresent"] = false
+            "dispatching": duringUserAction, "creatorPriority": originPriority.rawValue])
+        missionControlReader.enqueue(completion: request.completion) { [weak self] value in
+            Self.startOwnershipRead(duringUserAction: duringUserAction, originPriority: originPriority) { [weak self] in
+                var facts: [String: Any] = ["requestID": requestID.uuidString, "requestStart": requestStarted,
+                    "generation": generation.uuidString, "taskPriority": Task.currentPriority.rawValue,
+                    "creatorPriority": originPriority.rawValue,
+                    "readStart": value.startUptime, "readEnd": value.endUptime,
+                    "visibility": value.visibility.rawValue, "evidence": value.evidence,
+                    "nativeQueueSubmittedBeforeDeliveryTask": true,
+                    "deliveryAgeMilliseconds": (ProcessInfo.processInfo.systemUptime - value.endUptime) * 1000]
+                guard let self else {
+                    facts["hostPresent"] = false
+                    IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
+                    return
+                }
+                let sameGeneration = generation == sampleGeneration
+                facts["hostPresent"] = true
+                facts["sameGeneration"] = sameGeneration
+                facts["currentRequest"] = pendingMissionControlPoll?.id == requestID
                 IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
-                return
-            }
-            let sameGeneration = generation == sampleGeneration
-            facts["hostPresent"] = true
-            facts["sameGeneration"] = sameGeneration
-            facts["currentRequest"] = pendingMissionControlPoll?.id == requestID
-            IndependentStageTrace.record("dispatch-dock-poll-completed", facts)
-            consumeMissionControlPoll(request) {
-                self.setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+                consumeMissionControlPoll(request) {
+                    self.setSystemManagesWindows(StageManagerPreference.ownsWindowDispatch)
+                }
             }
         }
     }
