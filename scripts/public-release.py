@@ -24,8 +24,9 @@ ROOT = Path(__file__).resolve().parents[1]
 TEAM = signing.gate.PRODUCT_SIGNING_TEAM
 VERSION, BUILD = "0.0.0", 100
 TAG = "nearpane-v" + VERSION
+MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
-DOWNLOAD_BASE = "https://github.com/haohongfei2001-png/nearpane/releases/download/" + TAG
+DOWNLOAD_BASE = "https://github.com/haohongfei2001-png/nearpane/releases/download/" + MODULE_TAG
 MANUAL_UPDATE = "https://nearpane.com/#download"
 MODULES = (
     ("lyrics", "com.holdsnow.nearpane.lyrictile", "LyricTile.nearmodule", True),
@@ -276,7 +277,7 @@ def prepare(source, output, identity):
     archive = output / f"Nearpane-{VERSION}-{BUILD}-arm64.zip"
     archive_bundle(app, archive)
     report = {"format": 1, "decision": "HOLD", "version": VERSION, "build": BUILD,
-        "tag": TAG, "sourceRevision": revision, "sourceState": state, "app": verification,
+        "tag": TAG, "moduleTag": MODULE_TAG, "sourceRevision": revision, "sourceState": state, "app": verification,
         "signing": "DEVELOPER_ID" if distribution else "ADHOC_ENGINEERING_ONLY",
         "notarization": "NOT_RUN", "gatekeeper": "NOT_RUN", "realProductAcceptance": "NOT_RUN",
         "modules": catalog["modules"], "artifacts": {archive.name: {"sha256": sha(archive), "byteCount": archive.stat().st_size}}}
@@ -349,7 +350,11 @@ def make_dmg(output, identity):
     distribution = report["signing"] == "DEVELOPER_ID"
     require(distribution == (identity != "-"), "DMG signing mode differs from the App")
     verify_app(app, distribution=distribution)
-    dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64.dmg"
+    app_stapled = distribution and subprocess.run(
+        ["/usr/bin/xcrun", "stapler", "validate", str(app)], stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT, text=True).returncode == 0
+    suffix = "-unnotarized" if distribution and not app_stapled else ""
+    dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64{suffix}.dmg"
     require(not dmg.exists(), "DMG already exists; do not replace frozen candidate bytes")
     with tempfile.TemporaryDirectory(prefix="nearpane-dmg-") as work:
         stage = Path(work)
@@ -362,6 +367,8 @@ def make_dmg(output, identity):
     if distribution:
         # codesign's disk-image format supports the same Developer ID identity.
         seal(dmg, HOST_ID + ".installer")
+    report["installer"] = {"name": dmg.name, "appStapled": app_stapled,
+                           "scope": "candidate_container_not_product_acceptance"}
     report["artifacts"][dmg.name] = {"sha256": sha(dmg), "byteCount": dmg.stat().st_size}
     write_json(output / "package-verification.json", report)
     checksum_files(output)
@@ -404,6 +411,12 @@ def notarize(output, profile, identity):
         archive_bundle(app, app_archive)
     # The final DMG contains the stapled App, then receives its own ticket.
     # Resume an existing accepted submission rather than uploading duplicate bytes.
+    engineering_dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64-unnotarized.dmg"
+    if engineering_dmg.exists():
+        preserved = output / "engineering" / engineering_dmg.name
+        preserved.parent.mkdir(exist_ok=True)
+        require(not preserved.exists(), "An earlier unnotarized installer already exists in engineering evidence")
+        engineering_dmg.rename(preserved)
     dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64.dmg"
     if not dmg.exists():
         make_dmg(output, identity)

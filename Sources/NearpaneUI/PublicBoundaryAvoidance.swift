@@ -83,8 +83,7 @@ public final class PublicBoundaryAvoidance {
     }
 
     public func requestPermission() {
-        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-        _ = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
+        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         needsPermission = !AXIsProcessTrusted()
         Task { await refresh() }
     }
@@ -224,7 +223,7 @@ private actor PublicBoundaryWorker {
         let windows = snapshot(processes)
         do {
             if recoverFirst || !enabled || reservation != lastReservation {
-                try restore(windows: windows, processes: processes, visibleAreas: visibleAreas)
+                try restore(windows: windows, visibleAreas: visibleAreas)
                 recoverFirst = false
                 lastReservation = reservation
                 previous.removeAll()
@@ -265,7 +264,7 @@ private actor PublicBoundaryWorker {
         do {
             try load()
             guard entries.isEmpty || trusted else { return report("退出前需要恢复辅助功能授权，以还原窗口。") }
-            try restore(windows: snapshot(processes), processes: processes, visibleAreas: visibleAreas)
+            try restore(windows: snapshot(processes), visibleAreas: visibleAreas)
             if entries.isEmpty, lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1; loaded = false }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : "仍有 \(entries.count) 扇窗口等待恢复；请退出原生全屏或恢复授权后重试。")
         } catch { return .init(managed: entries.count, pending: max(1, entries.count), message: "窗口恢复尚未完成：" + error.localizedDescription) }
@@ -302,11 +301,16 @@ private actor PublicBoundaryWorker {
         }
     }
 
-    private func restore(windows: [Window], processes: [PublicBoundaryProcess], visibleAreas: [SurfaceRect]) throws {
+    private func restore(windows: [Window], visibleAreas: [SurfaceRect]) throws {
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
-        let liveProcesses = Set(processes.map(\.pid))
         for (key, record) in entries {
-            if !liveProcesses.contains(record.pid) || (try? OrdinaryProcessImage.read(record.pid).launch) != record.launch {
+            if record.isClosed(windowLookup(record.window)) {
+                entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
+            }
+            // Read failure is not proof that the process ended. Retain its
+            // journal until the original window's absence or PID reuse is known.
+            guard let launch = try? OrdinaryProcessImage.read(record.pid).launch else { continue }
+            if launch != record.launch {
                 entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
             }
             guard let element = matches[key]?.element ?? retained[key] else { continue }
@@ -319,9 +323,17 @@ private actor PublicBoundaryWorker {
                     windowLeases[key] = try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: record.pid, birth: record.launch, number: record.window))
                 }
                 guard let target = PublicBoundaryPolicy.recoveryTarget(record.original, visibleAreas: visibleAreas) else { continue }
+                // A crash or AX refusal between restoring size and position
+                // must leave enough durable evidence to retry that partial write.
+                entries[key]?.prepareRecovery(from: current, to: target)
+                try save()
                 try write(element, target)
-                if let actual = frame(element), PublicBoundaryPolicy.close(actual, target) {
-                    entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key)
+                if let actual = frame(element) {
+                    if PublicBoundaryPolicy.close(actual, target) {
+                        entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key)
+                    } else {
+                        entries[key]?.applied = actual; entries[key]?.pendingFrames = []
+                    }
                 }
             } catch { issue = error.localizedDescription }
         }
@@ -331,6 +343,14 @@ private actor PublicBoundaryWorker {
     private func verifyProcess(_ pid: Int32, launch: UInt64, bundle: String) throws {
         let owner = OrdinaryOwnerIdentity()
         try owner.verify(pid, launch: launch, bundle: bundle)
+    }
+
+    private func windowLookup(_ number: UInt32) -> PublicBoundaryWindowLookup {
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]] else { return .unavailable }
+        if rows.isEmpty { return .absent }
+        guard let row = rows.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number }),
+              let owner = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, owner > 0 else { return .unavailable }
+        return .present(owner: owner)
     }
 
     private func liveSurfaceMatches(_ window: Window) -> Bool {

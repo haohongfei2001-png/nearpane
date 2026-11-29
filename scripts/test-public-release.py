@@ -32,6 +32,7 @@ class PublicReleaseGates(unittest.TestCase):
             lambda c: c["modules"].append(copy.deepcopy(c["modules"][0])),
             lambda c: c["modules"][1].update(preinstalled=True),
             lambda c: c["modules"][0].update(url="https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml"),
+            lambda c: c["modules"][0].update(url=c["modules"][0]["url"].replace(release.MODULE_TAG, release.TAG)),
             lambda c: c["modules"][0].update(teamID="WRONGTEAM0"),
             lambda c: c["modules"][0].update(sha256="unknown"),
             lambda c: c["modules"][0].update(maximumHostBuild=99),

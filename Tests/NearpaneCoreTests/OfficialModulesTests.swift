@@ -336,7 +336,7 @@ private struct ModuleInstallFixture: Sendable {
                          bundleIdentifier: "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
                          version: PublicReleasePreset.version, bundleName: name + ".nearmodule", archiveName: archive,
                          sha256: sha, byteCount: Int64(bytes.count),
-                         url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/" + archive)!,
+                         url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/" + archive)!,
                          teamID: PublicReleasePreset.teamID, minimumHostBuild: PublicReleasePreset.build,
                          maximumHostBuild: PublicReleasePreset.build, preinstalled: music)
         }

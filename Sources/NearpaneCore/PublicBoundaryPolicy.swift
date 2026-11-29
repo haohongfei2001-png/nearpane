@@ -95,6 +95,12 @@ public enum PublicBoundaryPolicy {
 
 /// No window titles or document contents are persisted. Process birth and the
 /// WindowServer number prevent a recycled PID from inheriting a recovery record.
+public enum PublicBoundaryWindowLookup: Equatable, Sendable {
+    case unavailable
+    case absent
+    case present(owner: Int32)
+}
+
 public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
     public let pid: Int32
     public let launch: UInt64
@@ -113,6 +119,20 @@ public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
 
     public func owns(_ current: SurfaceRect) -> Bool {
         PublicBoundaryPolicy.close(current, applied) || pendingFrames.contains { PublicBoundaryPolicy.close(current, $0) }
+    }
+
+    /// A successful absence or a different owner proves the original window is
+    /// gone. An unreadable WindowServer response must preserve recovery data.
+    public func isClosed(_ lookup: PublicBoundaryWindowLookup) -> Bool {
+        switch lookup {
+        case .unavailable: false
+        case .absent: true
+        case .present(let owner): owner > 0 && owner != pid
+        }
+    }
+
+    public mutating func prepareRecovery(from current: SurfaceRect, to target: SurfaceRect) {
+        pendingFrames = [current, .init(x: current.x, y: current.y, width: target.width, height: target.height), target]
     }
 
     public var valid: Bool {

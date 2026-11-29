@@ -40,7 +40,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
                   item.archiveName.hasSuffix(".zip"),
                   item.url.scheme == "https", item.url.host == "github.com", item.url.port == nil,
                   item.url.user == nil, item.url.password == nil, item.url.query == nil, item.url.fragment == nil,
-                  item.url.path == "/haohongfei2001-png/nearpane/releases/download/nearpane-v" + item.version + "/" + item.archiveName
+                  item.url.path == "/haohongfei2001-png/nearpane/releases/download/nearpane-modules-" + item.version + "-" + String(build) + "/" + item.archiveName
             else { throw OfficialModuleError.catalog }
         }
         return self

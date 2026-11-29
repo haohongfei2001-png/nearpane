@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "scope": "release_authority_availability_not_product_acceptance",
+  "observedAt": "2026-11-29T06:10:32.621445+00:00",
+  "sourceRevision": "5f1b57f77ffeed2fdc15f5e94510a8bd2c9acdcd",
+  "notaryProfile": {
+    "profile": "Riftlet-Notary",
+    "status": "KEYCHAIN_PROFILE_UNAVAILABLE"
+  },
+  "repositorySecrets": {
+    "haohongfei2001-png/nearpane": {
+      "status": "PASS",
+      "secrets": []
+    },
+    "haohongfei2001-png/Riftlet": {
+      "status": "PASS",
+      "secrets": []
+    }
+  },
+  "notarization": "BLOCKED_CREDENTIALS_UNAVAILABLE",
+  "secretValuesExported": false
+}

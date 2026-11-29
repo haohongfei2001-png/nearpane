@@ -19,6 +19,10 @@ Release.
   Mac passing is not evidence for macOS 26 or Intel support.
 - Tag: `nearpane-v0.0.0`. Independent `lyrictile-*` releases and their previous
   update feeds remain intact. The Host never uses repository-wide `latest`.
+- Official module assets use the separate tag `nearpane-modules-0.0.0-100`.
+  This resource-only prerelease is never marked latest and never contains the App
+  or DMG. Its stable URLs permit real module-download acceptance before the Host
+  is released to ordinary users.
 - Updates in 0.0.0 are manual through `https://nearpane.com/#download`. The signed
   public Info.plist has `NearpaneUpdateMode=manual` and no Sparkle feed or public key.
   A later qualified updater can use the independent fixed Nearpane feed. Replacing
@@ -71,6 +75,11 @@ and DMG. The macOS Actions workflow uses that mode and preserves full logs,
 artifact hashes, `package-verification.json` and a NOT_RUN acceptance template.
 An ad-hoc module is not expected to pass the production Developer ID installer.
 CI compilation and source tests are distinct from signed-package business tests.
+The workflow additionally uploads the complete native build input before module
+splitting, with the exact PR head revision, archive hash and SDK receipt. An
+authorized signing Mac may unpack that input and run `public-release.py prepare`
+from the same unchanged source revision. It must verify the downloaded hash and
+source receipt first; the input is not an installable public release.
 
 The build wrapper reuses `build-app.sh`, `build-helper-runtime.py`, the existing
 signing certificate selection/verification helpers, pinned resource inventories,
@@ -95,6 +104,13 @@ inventory to the candidate, and refreshes final SHA-256 checksums. Known notary
 request IDs are polled on resume rather than blindly resubmitted. The Riftlet
 resource-only module has a Developer ID bundle seal and a pinned archive digest;
 it is not advertised as a separately stapled native application.
+
+When the authorized notary profile is temporarily unavailable, a signed candidate
+container can still be built with `public-release.py dmg OUTPUT --identity
+installed-product`. Its name ends in `-unnotarized.dmg`, its receipt remains HOLD,
+and it cannot enter the final release gate. The notarization operation preserves
+that engineering container separately and builds the final DMG from the stapled
+App; it never silently reuses a pre-notarization installer.
 
 No step installs into `/Applications`, resets TCC, disables Gatekeeper or opens
 an untrusted package by removing quarantine. Downloaded package/first-launch
@@ -125,6 +141,30 @@ website-download readback to remain NOT_RUN and returns
 **READY_FOR_PUBLIC_READBACK**, never GO. All other gates still need PASS. After the
 immutable artifacts are available, run the ordinary-user download check and then
 the unmodified final gate. This is event ordering, not a waived acceptance test.
+
+The executable publication order is:
+
+1. Freeze the source and the two signed module archives. Check the actual ZIP
+   extraction, resource inventory, signature identifier, Developer ID team,
+   SHA-256 and byte count. Obtain the music framework archive's Apple acceptance
+   before distributing its native code. Preserve those receipts.
+2. Create the resource-only GitHub prerelease `nearpane-modules-0.0.0-100`, with
+   `prerelease=true` and `make_latest=false`. Attach only the two verified module
+   ZIPs, catalog, checksums and module verification receipts. Do not attach the
+   App or DMG, or label this as the public Nearpane application release.
+3. Read both immutable asset URLs through HTTPS and compare their exact bytes to
+   the signed Host catalog. Then use the final candidate's normal module manager
+   to perform the real download, install, disable, delete, retry and redownload
+   acceptance. Fixture/local-file installation cannot satisfy these gates.
+4. Complete the signed App/DMG and every remaining real-product gate. Only then
+   may `gate --prepublish` authorize the Host release `nearpane-v0.0.0` and the
+   website download transition. Complete public readback and run the final gate.
+
+Published module bytes must never be replaced in place. A changed module archive
+requires a new monotonically increasing build and module tag, followed by a new
+Host catalog and acceptance. No resource prerelease is published while its
+signature/native-code acceptance is incomplete. This avoids the circular demand
+that the public Host must exist before its own real module download can be tested.
 
 Publication itself uses the existing GitHub release capability, with tag
 `nearpane-v0.0.0` on the integrated/verified main commit, these artifacts, the exact

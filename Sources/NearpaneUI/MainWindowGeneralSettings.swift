@@ -80,7 +80,7 @@ struct PublicBoundarySettings: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("窗口避让").font(.system(size: 12, weight: .semibold))
-            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: boundary.setEnabled))
+            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
                 .toggleStyle(.switch).controlSize(.small)
                 .accessibilityIdentifier("settings-public-boundary-enabled")
             Text("需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
@@ -89,9 +89,9 @@ struct PublicBoundarySettings: View {
                 .accessibilityIdentifier("settings-public-boundary-status")
             if boundary.needsPermission || boundary.pendingRecoveryCount > 0 {
                 HStack {
-                    Button("允许调整窗口…", action: boundary.requestPermission)
+                    Button("允许调整窗口…") { boundary.requestPermission() }
                         .accessibilityIdentifier("settings-public-boundary-authorize")
-                    Button("打开辅助功能设置…", action: boundary.openPermissionSettings)
+                    Button("打开辅助功能设置…") { boundary.openPermissionSettings() }
                 }
                 Text("允许后 Nearpane 会自动检查权限；若仍未生效，请重新打开 Nearpane。也可以暂不授权。")
                     .font(.caption).foregroundStyle(.secondary)
