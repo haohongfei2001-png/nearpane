@@ -1,0 +1,23 @@
+[
+  {
+    "id": "appleMusic",
+    "name": "Apple Music",
+    "icon": "assets/player-icons/apple-music-native.png"
+  },
+  {
+    "id": "qqMusic",
+    "name": "QQ 音乐",
+    "icon": "assets/player-icons/qq-official.png"
+  },
+  {
+    "id": "netease",
+    "name": "网易云音乐",
+    "icon": "assets/player-icons/netease-official.png"
+  },
+  {
+    "id": "spotify",
+    "name": "Spotify",
+    "icon": "assets/player-icons/spotify-official.png",
+    "status": "测试中"
+  }
+]

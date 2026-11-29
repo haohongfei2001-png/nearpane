@@ -1,15 +1,20 @@
 {
   "revision": 6,
-  "scope": "Chinese landscape, no narration",
-  "status": "Building actual video",
+  "state": "DELIVERED_RENDERED_VERIFIED_AND_SAVED",
+  "duration": 32.166666666666664,
+  "frames": 965,
+  "narration": false,
+  "feature_branch": "feature/film-v6",
+  "scope": "Chinese landscape only",
   "product_baseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
-  "changes": [
-    "Remove all narration",
-    "Show real supported player logos/names rather than QQ screen",
-    "Shorten reading scene",
-    "Remove outer rounded desktop viewport from product closeups",
-    "Native control and composition evidence where available",
-    "Retain truthful source clock and actual UI"
+  "capture_commit": "3d1aaaf3e6c3422f2898f61e9ad29b2464a37a86",
+  "primary_4K_sha256": "c561687296f7ac7923d7f1c8b803864bc165ed7f80c1d5b4c5a212fe157d5d39",
+  "primary_1080_sha256": "c18b1bd0de5e6b49222ddea47b8f4933b58101ccf14f0ddafeb189aa55e38bef",
+  "actual_limits": [
+    "Native management reorder did not succeed in this capture",
+    "AI draft attachment was not recorded",
+    "Spotify awaiting actual playback",
+    "Official integrated Nearpane release HOLD"
   ],
-  "source_files_recovered": true
+  "subjective_human_listening": false
 }

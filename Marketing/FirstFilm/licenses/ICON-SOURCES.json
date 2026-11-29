@@ -1,0 +1,42 @@
+{
+  "purpose": "Identification of implemented player compatibility, no partnership or endorsement claim",
+  "operations": "Original icon colors/shapes retained. Fully transparent external padding is trimmed for equal optical sizing. No redraw.",
+  "assets": [
+    {
+      "file": "assets/player-icons/apple-music-native.png",
+      "source": "Actual installed macOS Music.app appIcon.icns",
+      "native_archive": "V6 native capture; build-checkpoint/icons",
+      "note": "Actual native256px pixels, no source upscale",
+      "sha256": "b5f98ba6b79b5125f3449f540f3531ca1926ee4bc659e732d2d516f8df121a03"
+    },
+    {
+      "file": "assets/player-icons/qq-official.png",
+      "source": "https://apps.apple.com/cn/app/qq%E9%9F%B3%E4%B9%90-%E5%90%AC%E6%88%91%E6%83%B3%E5%90%AC/id595615424?mt=12&uo=4",
+      "asset_url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/0f/80/1b/0f801bc1-7eeb-aebb-b956-23bd345b1a0a/AppIcon-0-0-85-220-0-5-0-2x.png/512x512bb.png",
+      "publisher": "Tencent Technology (Shanghai) Company Limited",
+      "bundle_id": "com.tencent.QQMusicMac",
+      "sha256": "b452a77fe83d513a2e4d361f6e9fbcb679a943e67674904ed10f09cdf428dcb0"
+    },
+    {
+      "file": "assets/player-icons/netease-official.png",
+      "source": "https://apps.apple.com/cn/app/%E7%BD%91%E6%98%93%E4%BA%91%E9%9F%B3%E4%B9%90/id944848654?mt=12&uo=4",
+      "asset_url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/eb/ef/da/ebefda6b-43d9-e39b-8cfd-71e0472328c2/163Music.png/512x512bb.png",
+      "publisher": "Hangzhou Netease Cloud Music Technology Co., Ltd.",
+      "bundle_id": "com.netease.163music",
+      "sha256": "2daccb4870a64a17de81a9b417c8440b401231d3eb3581deb5efbf30bcadefc9"
+    },
+    {
+      "file": "assets/player-icons/spotify-official.png",
+      "source": "https://newsroom.spotify.com/media-kit/logo-and-brand-assets/",
+      "asset_url": "https://storage.googleapis.com/pr-newsroom-wp/1/2023/05/Spotify_Primary_Logo_RGB_Green.png",
+      "status_label": "测试中",
+      "sha256": "193ef6f3d236da9a1e1e2991bf44a75a082fb3c99255c9eec9b47ea5f66413f1"
+    },
+    {
+      "file": "assets/brand/nearpane-app-icon-source.png",
+      "source": "https://github.com/haohongfei2001-png/nearpane/blob/825af38cbe7f7dab2155d7f3aaae5518fc1e85c6/design/assets/2026-11-15-v2/app-icon-derived.png",
+      "rights": "User-owned project brand source",
+      "sha256": "0c45f018683689efe118a51812e949718fa8a2c3c3258fdfea1628ad778981b8"
+    }
+  ]
+}

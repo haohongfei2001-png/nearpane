@@ -1,0 +1,89 @@
+[
+  {
+    "file": "Nearpane-ZH-v6-4K.mp4",
+    "sha256": "c561687296f7ac7923d7f1c8b803864bc165ed7f80c1d5b4c5a212fe157d5d39",
+    "bytes": 13397498,
+    "duration": 32.166667,
+    "video": {
+      "codec_name": "h264",
+      "width": 3840,
+      "height": 2160,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "30/1",
+      "nb_frames": "965",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709"
+    },
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "bit_rate": "323187"
+    },
+    "decoded_without_errors": true,
+    "loudness_lufs": -15.98,
+    "true_peak_dbtp": -7.65,
+    "audio_listening_review": "NOT AVAILABLE IN THIS RUNTIME; numerical checks are not listening",
+    "not_a_quality_certification": "Composition and motion need visual review; package and product claims need their own evidence."
+  },
+  {
+    "file": "Nearpane-ZH-v6-1080p.mp4",
+    "sha256": "c18b1bd0de5e6b49222ddea47b8f4933b58101ccf14f0ddafeb189aa55e38bef",
+    "bytes": 5987949,
+    "duration": 32.166667,
+    "video": {
+      "codec_name": "h264",
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "30/1",
+      "nb_frames": "965",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709"
+    },
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "bit_rate": "323187"
+    },
+    "decoded_without_errors": true,
+    "loudness_lufs": -15.98,
+    "true_peak_dbtp": -7.65,
+    "audio_listening_review": "NOT AVAILABLE IN THIS RUNTIME; numerical checks are not listening",
+    "not_a_quality_certification": "Composition and motion need visual review; package and product claims need their own evidence."
+  },
+  {
+    "file": "Nearpane-v6-core-proof-1080p.mp4",
+    "sha256": "c95d902ea8ae8c3de114f075682769b4bf47f4ac2f5390f1c9b79745c2c3688a",
+    "bytes": 1845983,
+    "duration": 7.5,
+    "video": {
+      "codec_name": "h264",
+      "width": 1920,
+      "height": 1080,
+      "pix_fmt": "yuv420p",
+      "r_frame_rate": "30/1",
+      "nb_frames": "225",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "color_transfer": "bt709",
+      "color_primaries": "bt709"
+    },
+    "audio": {
+      "codec_name": "aac",
+      "sample_rate": "48000",
+      "channels": 2,
+      "bit_rate": "324832"
+    },
+    "decoded_without_errors": true,
+    "loudness_lufs": -17.67,
+    "true_peak_dbtp": -8.18,
+    "audio_listening_review": "NOT AVAILABLE IN THIS RUNTIME; numerical checks are not listening",
+    "not_a_quality_certification": "Composition and motion need visual review; package and product claims need their own evidence."
+  }
+]

@@ -1,0 +1,166 @@
+[
+  {
+    "id": "A",
+    "movie": "A-appearance-reading-control/A-fullscreen.mov",
+    "bytes": 41391563,
+    "sha256": "19a5c91d962a17f546564bbc0718d7ad51009ad61416760bfeb1184e4326b1db",
+    "formatDuration": 45.433333,
+    "streams": [
+      {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 3840,
+        "height": 2160,
+        "duration": "45.433333",
+        "nb_frames": "1118",
+        "avg_frame_rate": "33540/1363",
+        "r_frame_rate": "60/1",
+        "start_time": "0.000000"
+      },
+      {
+        "index": 1,
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "duration": "45.354667",
+        "nb_frames": "2126",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "r_frame_rate": "0/0",
+        "start_time": "0.067167"
+      }
+    ],
+    "decodeExitCode": 0,
+    "decodeErrors": "",
+    "extractedSystemAudio": {
+      "path": "A-appearance-reading-control/A-system-audio.wav",
+      "exitCode": 0,
+      "bytes": 13049574,
+      "errors": ""
+    }
+  },
+  {
+    "id": "B",
+    "movie": "B-screenshot-draft/B-fullscreen.mov",
+    "bytes": 11250289,
+    "sha256": "822d302ec4f52f25f450f0b9a286167ea4547d53d3e261a4f0703d7f876c3ed8",
+    "formatDuration": 26.041584,
+    "streams": [
+      {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 3840,
+        "height": 2160,
+        "duration": "24.016667",
+        "nb_frames": "201",
+        "avg_frame_rate": "12060/1441",
+        "r_frame_rate": "60/1",
+        "start_time": "0.000000"
+      },
+      {
+        "index": 1,
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "duration": "26.030792",
+        "nb_frames": "1222",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "r_frame_rate": "0/0",
+        "start_time": "0.010792"
+      }
+    ],
+    "decodeExitCode": 0,
+    "decodeErrors": "",
+    "extractedSystemAudio": {
+      "path": "B-screenshot-draft/B-system-audio.wav",
+      "exitCode": 0,
+      "bytes": 7495398,
+      "errors": ""
+    }
+  },
+  {
+    "id": "C",
+    "movie": "B-screenshot-draft/C-fullscreen.mov",
+    "bytes": 3110694,
+    "sha256": "24d5d9bfa67b55be191207c0d8d63106f995f6bc70b1edc622139b8101d30fd9",
+    "formatDuration": 12.107626,
+    "streams": [
+      {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 3840,
+        "height": 2160,
+        "duration": "11.500000",
+        "nb_frames": "77",
+        "avg_frame_rate": "154/23",
+        "r_frame_rate": "60/1",
+        "start_time": "0.000000"
+      },
+      {
+        "index": 1,
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "duration": "12.063812",
+        "nb_frames": "566",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "r_frame_rate": "0/0",
+        "start_time": "0.043812"
+      }
+    ],
+    "decodeExitCode": 0,
+    "decodeErrors": "",
+    "extractedSystemAudio": {
+      "path": "B-screenshot-draft/C-system-audio.wav",
+      "exitCode": 0,
+      "bytes": 3464934,
+      "errors": ""
+    }
+  },
+  {
+    "id": "D",
+    "movie": "D-clean-desktop/D-fullscreen.mov",
+    "bytes": 1813434,
+    "sha256": "b72e3ec64e42e8406a267948784c0c9f18ede226f1c47d43a10436fa074e7051",
+    "formatDuration": 9.197542,
+    "streams": [
+      {
+        "index": 0,
+        "codec_type": "video",
+        "codec_name": "h264",
+        "width": 3840,
+        "height": 2160,
+        "duration": "5.333333",
+        "nb_frames": "33",
+        "avg_frame_rate": "99/16",
+        "r_frame_rate": "60/1",
+        "start_time": "0.000000"
+      },
+      {
+        "index": 1,
+        "codec_type": "audio",
+        "codec_name": "aac",
+        "duration": "9.168771",
+        "nb_frames": "431",
+        "sample_rate": "48000",
+        "channels": 2,
+        "avg_frame_rate": "0/0",
+        "r_frame_rate": "0/0",
+        "start_time": "0.028771"
+      }
+    ],
+    "decodeExitCode": 0,
+    "decodeErrors": "",
+    "extractedSystemAudio": {
+      "path": "D-clean-desktop/D-system-audio.wav",
+      "exitCode": 0,
+      "bytes": 2635494,
+      "errors": ""
+    }
+  }
+]

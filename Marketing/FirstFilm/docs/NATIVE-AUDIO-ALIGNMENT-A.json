@@ -1,0 +1,210 @@
+{
+  "revision": 6,
+  "capture": "v6-native-capture/capture-1/A-appearance-reading-control/A-fullscreen.mov",
+  "source": "assets/music-source/candidates/good-to-go.ogg",
+  "capture_sha256": "19a5c91d962a17f546564bbc0718d7ad51009ad61416760bfeb1184e4326b1db",
+  "source_sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64",
+  "method": "Audio PTS preserved with copyts/aresample first_pts=0. Independent 2.5-second normalized waveform matches at12kHz,48kHz refinement, competing peak check. No time stretch.",
+  "segments": [
+    {
+      "capture_coverage": [
+        14.0,
+        38.5
+      ],
+      "source_equals_capture_plus": 127.45725052158,
+      "anchors": 12,
+      "max_offset_residual_ms": 7.509967758778657e-05,
+      "minimum_correlation": 0.9959824997350196
+    },
+    {
+      "capture_coverage": [
+        40.0,
+        44.5
+      ],
+      "source_equals_capture_plus": 126.72686989301505,
+      "anchors": 2,
+      "max_offset_residual_ms": 3.230081802030327e-05,
+      "minimum_correlation": 0.9996213479561423
+    }
+  ],
+  "anchors": [
+    {
+      "capture_start": 0.0,
+      "accepted": false,
+      "reason": "silence"
+    },
+    {
+      "capture_start": 2.0,
+      "accepted": false,
+      "reason": "silence"
+    },
+    {
+      "capture_start": 4.0,
+      "accepted": false,
+      "reason": "silence"
+    },
+    {
+      "capture_start": 6.0,
+      "accepted": false,
+      "reason": "silence"
+    },
+    {
+      "capture_start": 8.0,
+      "accepted": false,
+      "reason": "silence"
+    },
+    {
+      "capture_start": 10.0,
+      "capture_end": 12.5,
+      "source_start": 1.2231473289984298,
+      "offset": -8.77685267100157,
+      "correlation": 0.5531806707429664,
+      "coarse_competitor_margin": 0.17976710418525138,
+      "accepted": false
+    },
+    {
+      "capture_start": 12.0,
+      "capture_end": 14.5,
+      "source_start": 139.45725038481245,
+      "offset": 127.45725038481245,
+      "correlation": 0.5371245910624595,
+      "coarse_competitor_margin": 0.2932392374786972,
+      "accepted": false
+    },
+    {
+      "capture_start": 14.0,
+      "capture_end": 16.5,
+      "source_start": 141.45725052171005,
+      "offset": 127.45725052171005,
+      "correlation": 0.9999784242153332,
+      "coarse_competitor_margin": 0.8067023847249322,
+      "accepted": true
+    },
+    {
+      "capture_start": 16.0,
+      "capture_end": 18.5,
+      "source_start": 143.45725051941912,
+      "offset": 127.45725051941912,
+      "correlation": 0.9999751695586531,
+      "coarse_competitor_margin": 0.6857263554244217,
+      "accepted": true
+    },
+    {
+      "capture_start": 18.0,
+      "capture_end": 20.5,
+      "source_start": 145.45725051109142,
+      "offset": 127.45725051109142,
+      "correlation": 0.9999280895772942,
+      "coarse_competitor_margin": 0.7374991069856625,
+      "accepted": true
+    },
+    {
+      "capture_start": 20.0,
+      "capture_end": 22.5,
+      "source_start": 147.45725054937878,
+      "offset": 127.45725054937878,
+      "correlation": 0.9998683055178302,
+      "coarse_competitor_margin": 0.7898631809726937,
+      "accepted": true
+    },
+    {
+      "capture_start": 22.0,
+      "capture_end": 24.5,
+      "source_start": 149.45725059667967,
+      "offset": 127.45725059667967,
+      "correlation": 0.9959824997350196,
+      "coarse_competitor_margin": 0.7930078958877425,
+      "accepted": true
+    },
+    {
+      "capture_start": 24.0,
+      "capture_end": 26.5,
+      "source_start": 151.45725052586377,
+      "offset": 127.45725052586377,
+      "correlation": 0.9999589773655317,
+      "coarse_competitor_margin": 0.7860315892613945,
+      "accepted": true
+    },
+    {
+      "capture_start": 26.0,
+      "capture_end": 28.5,
+      "source_start": 153.45725052144994,
+      "offset": 127.45725052144994,
+      "correlation": 0.999961942705304,
+      "coarse_competitor_margin": 0.7577908583954714,
+      "accepted": true
+    },
+    {
+      "capture_start": 28.0,
+      "capture_end": 30.5,
+      "source_start": 155.45725049523915,
+      "offset": 127.45725049523915,
+      "correlation": 0.9999642557584377,
+      "coarse_competitor_margin": 0.6604764648910071,
+      "accepted": true
+    },
+    {
+      "capture_start": 30.0,
+      "capture_end": 32.5,
+      "source_start": 157.45725055558967,
+      "offset": 127.45725055558967,
+      "correlation": 0.9999589813025481,
+      "coarse_competitor_margin": 0.7633523098039704,
+      "accepted": true
+    },
+    {
+      "capture_start": 32.0,
+      "capture_end": 34.5,
+      "source_start": 159.45725051756338,
+      "offset": 127.45725051756338,
+      "correlation": 0.9999674464218439,
+      "coarse_competitor_margin": 0.7229782914328196,
+      "accepted": true
+    },
+    {
+      "capture_start": 34.0,
+      "capture_end": 36.5,
+      "source_start": 161.45725046741086,
+      "offset": 127.45725046741086,
+      "correlation": 0.9999591575603883,
+      "coarse_competitor_margin": 0.7462211846064869,
+      "accepted": true
+    },
+    {
+      "capture_start": 36.0,
+      "capture_end": 38.5,
+      "source_start": 163.4572505328874,
+      "offset": 127.4572505328874,
+      "correlation": 0.9999729578738767,
+      "coarse_competitor_margin": 0.594205836307361,
+      "accepted": true
+    },
+    {
+      "capture_start": 38.0,
+      "capture_end": 40.5,
+      "source_start": 164.72686977471605,
+      "offset": 126.72686977471605,
+      "correlation": 0.5259751811416967,
+      "coarse_competitor_margin": 0.22146184336581098,
+      "accepted": false
+    },
+    {
+      "capture_start": 40.0,
+      "capture_end": 42.5,
+      "source_start": 166.72686992531587,
+      "offset": 126.72686992531587,
+      "correlation": 0.9996213479561423,
+      "coarse_competitor_margin": 0.7584200350053096,
+      "accepted": true
+    },
+    {
+      "capture_start": 42.0,
+      "capture_end": 44.5,
+      "source_start": 168.72686986071423,
+      "offset": 126.72686986071423,
+      "correlation": 0.9997709151828449,
+      "coarse_competitor_margin": 0.7776260263620062,
+      "accepted": true
+    }
+  ]
+}

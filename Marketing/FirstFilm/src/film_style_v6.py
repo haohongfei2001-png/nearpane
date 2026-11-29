@@ -46,14 +46,16 @@ def player_layer(width,height,players):
     s=width/3840;im=Image.new('RGBA',(width,height),(0,0,0,0))
     text(im,'跟随你常用的播放器。',(240*s,530*s),120*s,INK,True)
     for n,p in enumerate(players):
-        cx=(530+670*n)*s;cy=920*s;side=240*s
+        cx=(530+670*n)*s;cy=920*s;side=260*s
         icon=Image.open(ROOT/p['icon']).convert('RGBA')
+        bbox=icon.getchannel('A').getbbox()
+        if bbox:icon=icon.crop(bbox)
         # Fit the complete original artwork; preserve shape/color/alpha.
         icon.thumbnail((round(side),round(side)),Image.Resampling.LANCZOS)
         im.alpha_composite(icon,(round(cx-icon.width/2),round(cy-icon.height/2)))
-        text(im,p['name'],(cx,1140*s),54*s,INK,False,'mm')
+        text(im,p['name'],(cx,1140*s),72*s,INK,False,'mm')
         if p.get('status'):
-            text(im,p['status'],(cx,1220*s),36*s,MUTED,False,'mm')
+            text(im,p['status'],(cx,1230*s),48*s,INK,False,'mm')
     return im
 
 def brand_frame(native,geometry,width=3840,height=2160,cover=False):

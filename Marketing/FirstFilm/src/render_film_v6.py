@@ -2,7 +2,7 @@
 """Re-render the V6 Chinese film. Native product imagery, music and intro copy."""
 import argparse,hashlib,json,subprocess
 from pathlib import Path
-from PIL import Image,ImageDraw
+from PIL import Image,ImageDraw,ImageFilter
 from render_camera_v6 import render as render_native
 from film_style_v6 import brand_frame
 ROOT=Path(__file__).resolve().parents[1];FPS=30
@@ -13,10 +13,16 @@ def render_brand(scene,out,width,height,crf=17):
     """Live native cards on an explicit editorial brand field, without an outer frame."""
     s=width/3840;frames=round(scene['duration']*FPS);first=round(scene['in']*FPS)
     bg=out.with_suffix('.background.png')
-    brand_frame(Image.new('RGB',(3840,2160)),{'cards':[]},width,height).save(bg)
+    background=brand_frame(Image.new('RGB',(3840,2160)),{'cards':[]},width,height)
     cards=scene['geometry']['cards'];pw=round(1080*s);gap=round(31*s)
     total=sum(round(pw*c['rect'][3]/c['rect'][2]) for c in cards)+gap*(len(cards)-1)
     x=round(2460*s);y=round((height-total)/2)
+    shadow=Image.new('RGBA',(width,height));shadow_draw=ImageDraw.Draw(shadow);shadow_y=y
+    for c in cards:
+        ph=round(pw*c['rect'][3]/c['rect'][2]);radius=c.get('radius',36)*pw/c['rect'][2]
+        shadow_draw.rounded_rectangle((x,shadow_y+round(12*s),x+pw,shadow_y+ph+round(12*s)),radius=radius,fill=(15,20,17,23))
+        shadow_y+=ph+gap
+    background.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(20*s)));background.save(bg)
     inputs=['-threads','1','-i',str(ROOT/scene['file']),'-loop','1','-framerate','30','-i',str(bg)]
     filters=[f'[0:v]fps=30:start_time=0,trim=start_frame={first}:end_frame={first+frames},setpts=N/(30*TB),split={len(cards)}'+''.join(f'[c{i}]'for i in range(len(cards)))]
     last='1:v'

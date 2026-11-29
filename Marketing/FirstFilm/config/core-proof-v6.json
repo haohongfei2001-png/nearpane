@@ -1,0 +1,106 @@
+{
+  "revision": 6,
+  "language": "zh-CN",
+  "aspect": "16:9",
+  "fps": 30,
+  "duration": 7.5,
+  "product_baseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+  "capture_commit": "3d1aaaf3e6c3422f2898f61e9ad29b2464a37a86",
+  "scope": "Chinese landscape. Original native product footage, four official player icons; music and large intro copy only.",
+  "audio": {
+    "source": "assets/music-source/candidates/good-to-go.ogg",
+    "source_start": 145.15725052157998,
+    "music_lufs": -16,
+    "entrance_fade": 0.12,
+    "ending_fade": 1.0,
+    "narration": false,
+    "continuous_song": true
+  },
+  "scenes": [
+    {
+      "base_crop": [
+        128,
+        72,
+        3712,
+        2088
+      ],
+      "anchor_x": [
+        [
+          0,
+          1
+        ]
+      ],
+      "anchor_y": [
+        [
+          0,
+          0
+        ]
+      ],
+      "id": "opening-and-reading",
+      "file": "assets/native-v6/A-appearance-reading-control/A-fullscreen.mov",
+      "in": 17.7,
+      "duration": 7.5,
+      "zoom": [
+        [
+          0,
+          4.2
+        ],
+        [
+          1.8,
+          4.2
+        ],
+        [
+          3.4,
+          1
+        ],
+        [
+          7.5,
+          1
+        ]
+      ],
+      "labels": [
+        {
+          "text": "让音乐，\n留在手边。",
+          "start": 0.08,
+          "end": 1.8,
+          "fade": 0.18,
+          "xy": [
+            190,
+            1050
+          ],
+          "size": 150,
+          "kicker": "Nearpane"
+        },
+        {
+          "text": "切换窗口，歌词继续。",
+          "start": 3.8,
+          "end": 7.4,
+          "fade": 0.25,
+          "xy": [
+            240,
+            2010
+          ],
+          "size": 110,
+          "color": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      ]
+    }
+  ],
+  "extra_native_evidence": [
+    "assets/native-v6/capture-summary.json",
+    "assets/native-v6/isolated-source-manifest.json",
+    "assets/native-v6/audio-source.json"
+  ],
+  "truth_limits": [
+    "Spotify adapter exists but actual playback unverified: visible 测试中 label.",
+    "Native card reorder failed in this recording and is not represented as successful.",
+    "AI draft attachment was not recorded and is not advertised by this edit.",
+    "Public integrated Nearpane release remains HOLD: website CTA is product preview.",
+    "The actual native hover is shown; the paused part of A is not used, preserving continuous music."
+  ]
+}

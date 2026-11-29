@@ -1,0 +1,107 @@
+{
+  "revision": 6,
+  "status": "ALL_DELIVERABLES_SAVED",
+  "deliverables": [
+    {
+      "file": "Nearpane-ZH-v6-1080p.mp4",
+      "library_file_id": "libfile_bfe1ffc43a188191b509ad3d44873864",
+      "url": "https://chatgpt.com/library?file_id=libfile_bfe1ffc43a188191b509ad3d44873864&account_id=personal",
+      "bytes": 5987949,
+      "sha256": "c18b1bd0de5e6b49222ddea47b8f4933b58101ccf14f0ddafeb189aa55e38bef",
+      "version": 5,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-ZH-v6-4K.mp4",
+      "library_file_id": "libfile_7ee08fad12e88191aac75fb5e5b5a257",
+      "url": "https://chatgpt.com/library?file_id=libfile_7ee08fad12e88191aac75fb5e5b5a257&account_id=personal",
+      "bytes": 13397498,
+      "sha256": "c561687296f7ac7923d7f1c8b803864bc165ed7f80c1d5b4c5a212fe157d5d39",
+      "version": 5,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-cover-4K.png",
+      "library_file_id": "libfile_0e5c06e6e4788191bd5f515859e41016",
+      "url": "https://chatgpt.com/library?file_id=libfile_0e5c06e6e4788191bd5f515859e41016&account_id=personal",
+      "bytes": 339468,
+      "sha256": "40c3051a8e95a5a9786fe436a93c9e4f2cb45784d1d741a613c8dbdbbdb49114",
+      "version": 4,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-keyframes.jpg",
+      "library_file_id": "libfile_6e940e99da1481919323998d4807df2e",
+      "url": "https://chatgpt.com/library?file_id=libfile_6e940e99da1481919323998d4807df2e&account_id=personal",
+      "bytes": 454399,
+      "sha256": "fb05411e9cc26dd2d76a4ce4a5970c5d1270fdf32cf4d36fa426d59ac7376ddf",
+      "version": 5,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-keyframes-and-cover.zip",
+      "library_file_id": "libfile_b608ed21e77081919c161ec7a7360705",
+      "url": "https://chatgpt.com/library?file_id=libfile_b608ed21e77081919c161ec7a7360705&account_id=personal",
+      "bytes": 12456468,
+      "sha256": "503bddc70fb4d9d32309a41e1b6921a5b094f36f17b8e91db5ee64e914dd9e1a",
+      "version": 2,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-core-proof-1080p.mp4",
+      "library_file_id": "libfile_fa98447825ec8191bd57d38bd5dd55b4",
+      "url": "https://chatgpt.com/library?file_id=libfile_fa98447825ec8191bd57d38bd5dd55b4&account_id=personal",
+      "bytes": 1845983,
+      "sha256": "c95d902ea8ae8c3de114f075682769b4bf47f4ac2f5390f1c9b79745c2c3688a",
+      "version": 3,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-Publication-Credits.txt",
+      "library_file_id": "libfile_5ffc7b0e18c081919f7e503ea5559a65",
+      "url": "https://chatgpt.com/library?file_id=libfile_5ffc7b0e18c081919f7e503ea5559a65&account_id=personal",
+      "bytes": 2300,
+      "sha256": "4af4977eea74e677d6ff025983bc971ad74c52c8ac27ea17463cc8946bde2747",
+      "version": 3,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-Acceptance.md",
+      "library_file_id": "libfile_247ae50956dc8191a70b5ccadbacf242",
+      "url": "https://chatgpt.com/library?file_id=libfile_247ae50956dc8191a70b5ccadbacf242&account_id=personal",
+      "bytes": 5386,
+      "sha256": "b5e96ed627cb96b6abdaae5d8cb6668b8b8cada216379129082cbe4cd517922f",
+      "version": 3,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-Intro-Copy.srt",
+      "library_file_id": "libfile_5e4be5c59ca881918f403e28055f09d0",
+      "url": "https://chatgpt.com/library?file_id=libfile_5e4be5c59ca881918f403e28055f09d0&account_id=personal",
+      "bytes": 497,
+      "sha256": "b8fb6322f279a593875106e4b1e9bed3422a74142cd19d04ced4bba73111e092",
+      "version": 3,
+      "status": "saved"
+    },
+    {
+      "file": "Nearpane-v6-Chinese-Production-Project.zip",
+      "library_file_id": "libfile_a66261a7fefc8191a31d154cc429264f",
+      "url": "https://chatgpt.com/library?file_id=libfile_a66261a7fefc8191a31d154cc429264f&account_id=personal",
+      "version": 3,
+      "status": "saved",
+      "bytes": 165985352,
+      "sha256": "e4cf2b63d435fdb29e3d3833bd064c592670c873602a78b38716c90e862fbf6b"
+    }
+  ],
+  "package_validation": {
+    "archive": "Nearpane-v6-Chinese-Production-Project.zip",
+    "bytes": 165985352,
+    "sha256": "e4cf2b63d435fdb29e3d3833bd064c592670c873602a78b38716c90e862fbf6b",
+    "files": 250,
+    "manifest_verified": true,
+    "crc_verified": true,
+    "required_sources_and_icons_present": true,
+    "old_voice_assets_excluded": true
+  },
+  "scope": "This is an external delivery receipt, intentionally not embedded inside its own archive."
+}

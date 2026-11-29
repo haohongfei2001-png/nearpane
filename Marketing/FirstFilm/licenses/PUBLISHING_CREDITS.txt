@@ -1,0 +1,24 @@
+NEARPANE — V6 PUBLICATION CREDITS
+
+音乐与歌词：《Good To Go》，Josh Woodward，选自 The Simple Life（2008）。
+原专辑封面：Josh Woodward，《The Simple Life》。
+音乐、词曲与封面依据 Creative Commons Attribution 3.0 United States（CC BY 3.0 US）使用。
+
+艺人：https://www.joshwoodward.com/
+授权：https://creativecommons.org/licenses/by/3.0/us/
+录音来源：https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg
+封面来源：https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg
+歌词核对来源（艺人官方发布）：https://www.youtube.com/watch?v=lqzEFoG2XUE
+
+本片连续节选原曲 145.157–177.324 秒，共 32.167 秒；作 120 毫秒入淡、最后 1 秒淡出、48 kHz 双声道准备和一次固定响度增益。不改变速度或音高，没有内部拼歌、循环、解说、语音合成或旁白触发的音量压低。原封面由真实 Music 播放传递到原生歌词板。艺人未参与或代言本产品。
+
+Music and lyrics: “Good To Go” by Josh Woodward, from The Simple Life (2008).
+Original album artwork: Josh Woodward, The Simple Life.
+Used under CC BY 3.0 US. Continuous 32.167-second excerpt, source 145.157–177.324;120ms entrance fade,1s endpoint fade,48kHz preparation and one constant gain. No internal song edit, time/pitch change, narration or voice-triggered ducking. No endorsement is implied.
+
+发布本片时，请在随附页面或社交媒体文案保留上述作者、作品、许可、来源及改动说明。不得将第三方录音登记为本产品独占的 Content ID 素材。
+
+字幕字体：Inter、Noto Sans CJK，SIL Open Font License1.1；完整许可随工程附带。
+四款播放器图标来自实际安装的原 App 或官方商店/品牌素材，完整来源、文件摘要与用途见 ICON-SOURCES.json；仅识别兼容对象，不表示合作或背书。Spotify 实际播放尚未验证，画面明确标注“测试中”。
+桌面水岸壁纸为本次产品影像工作中创作并实际设置的环境图；阅读文稿为原创制作内容。产品界面全部来自真实 macOS 原生录制。
+官网：nearpane.com。当前统一消费发行仍处于 HOLD，本片使用“产品预览”行动指引。

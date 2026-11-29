@@ -1,0 +1,3 @@
+take,raw_time_approx_seconds,uptime,song_position_ms,state,cameraVisible,controlsVisible,lyricsHeight,trayRowCount,frontmostBundleID
+D,0.040399,764.3242325416667,165261,paused,True,False,192,1,com.holdsnow.nearpane.alpha
+D,0.974729,765.25856275,159820,playing,True,False,192,1,com.holdsnow.nearpane.alpha

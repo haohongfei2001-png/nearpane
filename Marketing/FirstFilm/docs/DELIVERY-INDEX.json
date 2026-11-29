@@ -1,0 +1,94 @@
+{
+  "revision": 6,
+  "language": "zh-CN",
+  "format": "16:9",
+  "duration": 32.166666666666664,
+  "branch": "feature/film-v6",
+  "directory": "Marketing/FirstFilm",
+  "project_baseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+  "native_archive": {
+    "library_file_id": "libfile_b56b244f3d088191967cf1bd0a69ce7e",
+    "sha256": "95988fa72c37625a649127f487da7dc3853b7adcb35dc2ed88b523eaf33c3cda"
+  },
+  "deliverables": [
+    {
+      "file": "Nearpane-ZH-v6-1080p.mp4",
+      "library_file_id": "libfile_bfe1ffc43a188191b509ad3d44873864",
+      "target_version": 5,
+      "url": "https://chatgpt.com/library?file_id=libfile_bfe1ffc43a188191b509ad3d44873864&account_id=personal",
+      "bytes": 5987949,
+      "sha256": "c18b1bd0de5e6b49222ddea47b8f4933b58101ccf14f0ddafeb189aa55e38bef"
+    },
+    {
+      "file": "Nearpane-ZH-v6-4K.mp4",
+      "library_file_id": "libfile_7ee08fad12e88191aac75fb5e5b5a257",
+      "target_version": 5,
+      "url": "https://chatgpt.com/library?file_id=libfile_7ee08fad12e88191aac75fb5e5b5a257&account_id=personal",
+      "bytes": 13397498,
+      "sha256": "c561687296f7ac7923d7f1c8b803864bc165ed7f80c1d5b4c5a212fe157d5d39"
+    },
+    {
+      "file": "Nearpane-v6-cover-4K.png",
+      "library_file_id": "libfile_0e5c06e6e4788191bd5f515859e41016",
+      "target_version": 4,
+      "url": "https://chatgpt.com/library?file_id=libfile_0e5c06e6e4788191bd5f515859e41016&account_id=personal",
+      "bytes": 339468,
+      "sha256": "40c3051a8e95a5a9786fe436a93c9e4f2cb45784d1d741a613c8dbdbbdb49114"
+    },
+    {
+      "file": "Nearpane-v6-keyframes.jpg",
+      "library_file_id": "libfile_6e940e99da1481919323998d4807df2e",
+      "target_version": 5,
+      "url": "https://chatgpt.com/library?file_id=libfile_6e940e99da1481919323998d4807df2e&account_id=personal",
+      "bytes": 454399,
+      "sha256": "fb05411e9cc26dd2d76a4ce4a5970c5d1270fdf32cf4d36fa426d59ac7376ddf"
+    },
+    {
+      "file": "Nearpane-v6-keyframes-and-cover.zip",
+      "library_file_id": "libfile_b608ed21e77081919c161ec7a7360705",
+      "target_version": 2,
+      "url": "https://chatgpt.com/library?file_id=libfile_b608ed21e77081919c161ec7a7360705&account_id=personal",
+      "bytes": 12456468,
+      "sha256": "503bddc70fb4d9d32309a41e1b6921a5b094f36f17b8e91db5ee64e914dd9e1a"
+    },
+    {
+      "file": "Nearpane-v6-core-proof-1080p.mp4",
+      "library_file_id": "libfile_fa98447825ec8191bd57d38bd5dd55b4",
+      "target_version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_fa98447825ec8191bd57d38bd5dd55b4&account_id=personal",
+      "bytes": 1845983,
+      "sha256": "c95d902ea8ae8c3de114f075682769b4bf47f4ac2f5390f1c9b79745c2c3688a"
+    },
+    {
+      "file": "Nearpane-v6-Publication-Credits.txt",
+      "library_file_id": "libfile_5ffc7b0e18c081919f7e503ea5559a65",
+      "target_version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_5ffc7b0e18c081919f7e503ea5559a65&account_id=personal",
+      "bytes": 2300,
+      "sha256": "4af4977eea74e677d6ff025983bc971ad74c52c8ac27ea17463cc8946bde2747"
+    },
+    {
+      "file": "Nearpane-v6-Acceptance.md",
+      "library_file_id": "libfile_247ae50956dc8191a70b5ccadbacf242",
+      "target_version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_247ae50956dc8191a70b5ccadbacf242&account_id=personal",
+      "bytes": 5386,
+      "sha256": "b5e96ed627cb96b6abdaae5d8cb6668b8b8cada216379129082cbe4cd517922f"
+    },
+    {
+      "file": "Nearpane-v6-Intro-Copy.srt",
+      "library_file_id": "libfile_5e4be5c59ca881918f403e28055f09d0",
+      "target_version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_5e4be5c59ca881918f403e28055f09d0&account_id=personal",
+      "bytes": 497,
+      "sha256": "b8fb6322f279a593875106e4b1e9bed3422a74142cd19d04ced4bba73111e092"
+    },
+    {
+      "file": "Nearpane-v6-Chinese-Production-Project.zip",
+      "library_file_id": "libfile_a66261a7fefc8191a31d154cc429264f",
+      "target_version": 3,
+      "url": "https://chatgpt.com/library?file_id=libfile_a66261a7fefc8191a31d154cc429264f&account_id=personal"
+    }
+  ],
+  "archive_self_hash": "Published separately in the Git delivery receipt to avoid a self-referential archive hash."
+}

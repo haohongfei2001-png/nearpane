@@ -2,6 +2,9 @@ out/
 __pycache__/
 *.pyc
 assets/native/
+assets/native-v6/
+assets/brand/
+assets/player-icons/
 assets/audio/
 assets/environment/
 assets/fonts/

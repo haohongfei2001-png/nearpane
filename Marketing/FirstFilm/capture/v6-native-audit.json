@@ -1,0 +1,368 @@
+{
+  "schemaVersion": 1,
+  "captureBranch": "feature/film-v6-capture",
+  "captureCommit": "3d1aaaf3e6c3422f2898f61e9ad29b2464a37a86",
+  "productBaseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+  "runID": 46236789690,
+  "jobID": 141264484121,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46236789690",
+  "archive": {
+    "filename": "Nearpane-V6-Native-Actual-Capture.zip",
+    "bytes": 91647551,
+    "sha256": "95988fa72c37625a649127f487da7dc3853b7adcb35dc2ed88b523eaf33c3cda",
+    "githubArtifactID": 15300757041,
+    "libraryFileID": "libfile_b56b244f3d088191967cf1bd0a69ce7e",
+    "libraryFileVersion": 0
+  },
+  "status": "NATIVE_MEDIA_DELIVERED_WITH_EXPLICIT_LIMITS",
+  "actualUI": "Current native HostLyricsCard/TraySurface and V2.1 surfaceCard, captured by ScreenCaptureKit; no synthetic product frames",
+  "captureOnlyChanges": [
+    {
+      "path": "Sources/NearpaneUI/FilmDualCards.swift",
+      "scope": "capture-only",
+      "beforeSHA256": null,
+      "afterSHA256": "3f92fece98874228e0f0177b42be0cda95a1d328ec25c914f3c1860ae54a80bc"
+    },
+    {
+      "path": "Products/LyricTile/Sources/LyricUI/FilmLocalImport.swift",
+      "scope": "capture-only",
+      "beforeSHA256": null,
+      "afterSHA256": "29d278dfa157ad1f20d35ccf5df1ccce419da9affb082f11f631f8f8bc304076"
+    },
+    {
+      "path": "Sources/NearpaneHost/NearpaneApp.swift",
+      "scope": "capture-only",
+      "beforeSHA256": "349eae7f7ad87d732ad405cb69c56e2d3cdbe394ee115106361772c9a47d43f8",
+      "afterSHA256": "59d4e71f2410cc3dd78d4848afb18fda95e8c07812e2c7609d2481106ce80185"
+    },
+    {
+      "path": "Products/LyricTile/Sources/CPlayerBridge/CPlayerBridge.m",
+      "scope": "Unreleased real artwork descriptor fix previously proved on actual Music; original 8 MiB and track identity guards unchanged",
+      "beforeSHA256": "e76a73471a92f237dc8e8558b8117ae156d7ef75de6186402337e0bc82e6ce7f",
+      "afterSHA256": "9cb5acf10b00126631a7eca163544e5a1b70b699ed11327ab6266afba8e99df8"
+    }
+  ],
+  "geometry": {
+    "recordedPixels": [
+      3840,
+      2160
+    ],
+    "screenGlobalPoints": [
+      1920,
+      0,
+      1920,
+      1080
+    ],
+    "backingScale": 2,
+    "cardWidthPoints": 280,
+    "productDefaultWidthPoints": 240,
+    "rightMarginPoints": 28,
+    "topMarginPoints": 52,
+    "gapPoints": 8,
+    "lyricFullHeightPoints": 192,
+    "lyricCompactHeightPoints": 104,
+    "trayEmptyHeightPoints": 76,
+    "trayFilledHeightPoints": 144,
+    "nativeRectanglesPixels": {
+      "lyricOnly": [
+        3224,
+        104,
+        560,
+        384
+      ],
+      "emptyTray": [
+        3224,
+        104,
+        560,
+        152
+      ],
+      "lyricUnderEmptyTray": [
+        3224,
+        272,
+        560,
+        384
+      ],
+      "filledTray": [
+        3224,
+        104,
+        560,
+        288
+      ],
+      "lyricUnderFilledTray": [
+        3224,
+        408,
+        560,
+        384
+      ]
+    }
+  },
+  "A": {
+    "movie": "A-appearance-reading-control/A-fullscreen.mov",
+    "passed": [
+      "actual no-session Host before Music launch",
+      "actual Music track and original artwork bytes",
+      "native card appearance",
+      "native hover",
+      "real Preview reading/scrolling",
+      "native pause/resume"
+    ],
+    "firstAppearance": {
+      "compactCardRawApprox": 12.549,
+      "fullLyricsRawApprox": 12.725,
+      "songAtFirstAppearanceSeconds": 1.242,
+      "sourceSeekCommandRawApprox": 14.099423,
+      "sourceSeekMusicReadbackSeconds": 141.582,
+      "lrcSource": "Explicit import of verified LRC; not automatic online-matching proof"
+    },
+    "pauseResume": {
+      "firstMouseUpRawApprox": 38.496499,
+      "hostPausedRawApprox": 39.157,
+      "secondMouseUpRawApprox": 39.407645,
+      "hostPlayingRawApprox": 39.919,
+      "hostPausedDurationApprox": 0.762,
+      "sourceTrackPositionAtPauseApprox": 166.158,
+      "controlIdentifier": "lyric-playback-toggle",
+      "AXBefore": "Pause",
+      "AXAfterFirstClick": "Play",
+      "cardRemainedVisible": true
+    },
+    "alignment": "Source track begins near 0 and seeks to 141 inside recording; do not apply one global song offset. Parent editor owns waveform-based alignment."
+  },
+  "B": {
+    "movie": "B-screenshot-draft/B-fullscreen.mov",
+    "actualScreenshotCaptured": true,
+    "firstTwoRowsRawApprox": 12.991,
+    "assetID": "BC449741-C9E2-4237-8EB2-31366E30CD2C",
+    "asset": "B-screenshot-draft/actual-riftlet-intake/media/bc449741-c9e2-4237-8eb2-31366e30cd2c.png",
+    "assetPixels": [
+      1700,
+      780
+    ],
+    "assetBytes": 89820,
+    "assetSHA256": "e12099b589d7902c78bad57e58d42b3cd3fcd3ebc43f8fc6458abdb510ed0e9b",
+    "attachmentAttempted": false,
+    "attachmentSucceeded": false,
+    "metadataPrefix": "previous-capture-* / previous-media-probe.json; unprefixed B-folder recorder metadata belongs C"
+  },
+  "C": {
+    "movie": "B-screenshot-draft/C-fullscreen.mov",
+    "actualOrderChanged": false,
+    "beforeOrder": [
+      "com.holdsnow.nearpane.riftlet",
+      "com.holdsnow.nearpane.lyrictile"
+    ],
+    "afterOrder": [
+      "com.holdsnow.nearpane.riftlet",
+      "com.holdsnow.nearpane.lyrictile"
+    ],
+    "input": {
+      "sourceGlobalPoint": [
+        2693,
+        387
+      ],
+      "destinationGlobalPoint": [
+        2693,
+        317
+      ],
+      "mouseDownRawApprox": 2.932389459,
+      "mouseUpRawApprox": 6.623475334,
+      "hitTestOwnerPID": 21300
+    },
+    "review": "Correct lower LyricTile row toward upper Riftlet row, frontmost real management window. No visible drag preview, target highlight, or state change. Same CGEvent drag helper succeeded for region selection in B. No clearly established recording-input fix; no speculative rerun. Underlying cause remains unverified. Do not claim reorder success.",
+    "managementWindowExposesUnreleasedModules": true,
+    "editorialUse": "Exclude management window from final launch film. Clean desktop combination may be used without reorder claim."
+  },
+  "D": {
+    "movie": "D-clean-desktop/D-fullscreen.mov",
+    "cleanRealDesktop": true,
+    "actualFirstPlayingRawApprox": 0.975,
+    "sourcePositionAtFirstPlayingSeconds": 159.82,
+    "videoDurationSeconds": 5.333333,
+    "audioDurationSeconds": 9.168771,
+    "limit": "ScreenCaptureKit stopped producing changed video samples after about 5.33s while system audio continued; use first 5s or explicitly acknowledge an unchanged-frame hold."
+  },
+  "AI": {
+    "status": "BLOCKED",
+    "reason": "Strict official Chrome signature validation did not pass in disposable runner, including the fresh official copy. No security bypass attempted.",
+    "pageOpened": false,
+    "attachmentClicked": false,
+    "messagesSent": false
+  },
+  "validation": [
+    {
+      "id": "A",
+      "movie": "A-appearance-reading-control/A-fullscreen.mov",
+      "bytes": 41391563,
+      "sha256": "19a5c91d962a17f546564bbc0718d7ad51009ad61416760bfeb1184e4326b1db",
+      "formatDuration": 45.433333,
+      "streams": [
+        {
+          "index": 0,
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "duration": "45.433333",
+          "nb_frames": "1118",
+          "avg_frame_rate": "33540/1363",
+          "r_frame_rate": "60/1",
+          "start_time": "0.000000"
+        },
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "duration": "45.354667",
+          "nb_frames": "2126",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "r_frame_rate": "0/0",
+          "start_time": "0.067167"
+        }
+      ],
+      "decodeExitCode": 0,
+      "decodeErrors": "",
+      "extractedSystemAudio": {
+        "path": "A-appearance-reading-control/A-system-audio.wav",
+        "exitCode": 0,
+        "bytes": 13049574,
+        "errors": ""
+      }
+    },
+    {
+      "id": "B",
+      "movie": "B-screenshot-draft/B-fullscreen.mov",
+      "bytes": 11250289,
+      "sha256": "822d302ec4f52f25f450f0b9a286167ea4547d53d3e261a4f0703d7f876c3ed8",
+      "formatDuration": 26.041584,
+      "streams": [
+        {
+          "index": 0,
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "duration": "24.016667",
+          "nb_frames": "201",
+          "avg_frame_rate": "12060/1441",
+          "r_frame_rate": "60/1",
+          "start_time": "0.000000"
+        },
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "duration": "26.030792",
+          "nb_frames": "1222",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "r_frame_rate": "0/0",
+          "start_time": "0.010792"
+        }
+      ],
+      "decodeExitCode": 0,
+      "decodeErrors": "",
+      "extractedSystemAudio": {
+        "path": "B-screenshot-draft/B-system-audio.wav",
+        "exitCode": 0,
+        "bytes": 7495398,
+        "errors": ""
+      }
+    },
+    {
+      "id": "C",
+      "movie": "B-screenshot-draft/C-fullscreen.mov",
+      "bytes": 3110694,
+      "sha256": "24d5d9bfa67b55be191207c0d8d63106f995f6bc70b1edc622139b8101d30fd9",
+      "formatDuration": 12.107626,
+      "streams": [
+        {
+          "index": 0,
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "duration": "11.500000",
+          "nb_frames": "77",
+          "avg_frame_rate": "154/23",
+          "r_frame_rate": "60/1",
+          "start_time": "0.000000"
+        },
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "duration": "12.063812",
+          "nb_frames": "566",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "r_frame_rate": "0/0",
+          "start_time": "0.043812"
+        }
+      ],
+      "decodeExitCode": 0,
+      "decodeErrors": "",
+      "extractedSystemAudio": {
+        "path": "B-screenshot-draft/C-system-audio.wav",
+        "exitCode": 0,
+        "bytes": 3464934,
+        "errors": ""
+      }
+    },
+    {
+      "id": "D",
+      "movie": "D-clean-desktop/D-fullscreen.mov",
+      "bytes": 1813434,
+      "sha256": "b72e3ec64e42e8406a267948784c0c9f18ede226f1c47d43a10436fa074e7051",
+      "formatDuration": 9.197542,
+      "streams": [
+        {
+          "index": 0,
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 3840,
+          "height": 2160,
+          "duration": "5.333333",
+          "nb_frames": "33",
+          "avg_frame_rate": "99/16",
+          "r_frame_rate": "60/1",
+          "start_time": "0.000000"
+        },
+        {
+          "index": 1,
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "duration": "9.168771",
+          "nb_frames": "431",
+          "sample_rate": "48000",
+          "channels": 2,
+          "avg_frame_rate": "0/0",
+          "r_frame_rate": "0/0",
+          "start_time": "0.028771"
+        }
+      ],
+      "decodeExitCode": 0,
+      "decodeErrors": "",
+      "extractedSystemAudio": {
+        "path": "D-clean-desktop/D-system-audio.wav",
+        "exitCode": 0,
+        "bytes": 2635494,
+        "errors": ""
+      }
+    }
+  ],
+  "timingPrecision": "Host sample times minus SCK first video PTS give approximate raw movie offsets; model notifications and encoded frames can differ. The captured system audio and native movie are authoritative for editorial synchronization.",
+  "minimalProductFollowup": [
+    "Validate and ship the SBObject/NSAppleEventDescriptor artwork-unwrapping fix before claiming consumer release parity.",
+    "Reproduce real ModuleManagementRow drag on supported user macOS and test both target-before and end-drop paths; capture does not prove current reorder works.",
+    "If a later film promises click-to-AI attachment, obtain verified native footage on a normally usable signed browser."
+  ],
+  "noSyntheticOrderMutation": true,
+  "noMessagesSent": true,
+  "noSecurityBypass": true,
+  "noUserDailyConfigurationChanged": true,
+  "rootOwnsFinalFilmApproval": true
+}

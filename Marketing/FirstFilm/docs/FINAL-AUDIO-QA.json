@@ -1,0 +1,157 @@
+{
+  "revision": 6,
+  "narration_present": false,
+  "voice_assets_used": [],
+  "continuous_original_song": true,
+  "source_clock_validation": {
+    "revision": 6,
+    "capture": "film-v6-project/out/Nearpane-ZH-v6-1080p.mp4",
+    "source": "assets/music-source/candidates/good-to-go.ogg",
+    "capture_sha256": "c18b1bd0de5e6b49222ddea47b8f4933b58101ccf14f0ddafeb189aa55e38bef",
+    "source_sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64",
+    "method": "Audio PTS preserved with copyts/aresample first_pts=0. Independent 2.5-second normalized waveform matches at12kHz,48kHz refinement, competing peak check. No time stretch.",
+    "segments": [
+      {
+        "capture_coverage": [
+          0.0,
+          29.5
+        ],
+        "source_equals_capture_plus": 145.15725000186535,
+        "anchors": 10,
+        "max_offset_residual_ms": 2.5353074306622148e-05,
+        "minimum_correlation": 0.9852417033913916
+      }
+    ],
+    "anchors": [
+      {
+        "capture_start": 0.0,
+        "capture_end": 2.5,
+        "source_start": 145.15725000715437,
+        "offset": 145.15725000715437,
+        "correlation": 0.9852417033913916,
+        "coarse_competitor_margin": 0.6809894010565447,
+        "accepted": true
+      },
+      {
+        "capture_start": 3.0,
+        "capture_end": 5.5,
+        "source_start": 148.15724999687765,
+        "offset": 145.15724999687765,
+        "correlation": 0.9999116592553818,
+        "coarse_competitor_margin": 0.8233529649547698,
+        "accepted": true
+      },
+      {
+        "capture_start": 6.0,
+        "capture_end": 8.5,
+        "source_start": 151.15724999615742,
+        "offset": 145.15724999615742,
+        "correlation": 0.9999696880706608,
+        "coarse_competitor_margin": 0.7827857167121686,
+        "accepted": true
+      },
+      {
+        "capture_start": 9.0,
+        "capture_end": 11.5,
+        "source_start": 154.1572500148575,
+        "offset": 145.1572500148575,
+        "correlation": 0.9999276140418095,
+        "coarse_competitor_margin": 0.6536805219608237,
+        "accepted": true
+      },
+      {
+        "capture_start": 12.0,
+        "capture_end": 14.5,
+        "source_start": 157.15725001338345,
+        "offset": 145.15725001338345,
+        "correlation": 0.9999611941285027,
+        "coarse_competitor_margin": 0.8028758381315676,
+        "accepted": true
+      },
+      {
+        "capture_start": 15.0,
+        "capture_end": 17.5,
+        "source_start": 160.15725000000137,
+        "offset": 145.15725000000137,
+        "correlation": 0.9999495315834701,
+        "coarse_competitor_margin": 0.7756249189773119,
+        "accepted": true
+      },
+      {
+        "capture_start": 18.0,
+        "capture_end": 20.5,
+        "source_start": 163.157249994352,
+        "offset": 145.157249994352,
+        "correlation": 0.9999855226923139,
+        "coarse_competitor_margin": 0.5942213819976806,
+        "accepted": true
+      },
+      {
+        "capture_start": 21.0,
+        "capture_end": 23.5,
+        "source_start": 166.15724998036856,
+        "offset": 145.15724998036856,
+        "correlation": 0.999931288657605,
+        "coarse_competitor_margin": 0.7650621240018877,
+        "accepted": true
+      },
+      {
+        "capture_start": 24.0,
+        "capture_end": 26.5,
+        "source_start": 169.15725002721842,
+        "offset": 145.15725002721842,
+        "correlation": 0.9999597311734902,
+        "coarse_competitor_margin": 0.7581346427713431,
+        "accepted": true
+      },
+      {
+        "capture_start": 27.0,
+        "capture_end": 29.5,
+        "source_start": 172.1572500037293,
+        "offset": 145.1572500037293,
+        "correlation": 0.9999477520965321,
+        "coarse_competitor_margin": 0.8093788803382324,
+        "accepted": true
+      }
+    ]
+  },
+  "mastering_receipt": {
+    "revision": 6,
+    "duration": 32.166666666666664,
+    "sample_rate": 48000,
+    "channels": 2,
+    "narration": false,
+    "voice_assets_used": [],
+    "source": "assets/music-source/candidates/good-to-go.ogg",
+    "source_sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64",
+    "segments": [
+      {
+        "start": 145.15725052157998,
+        "duration": 32.166666666666664
+      }
+    ],
+    "music_lufs_target": -16,
+    "first_pass": {
+      "measurement": {
+        "input_lufs": -7.65,
+        "input_true_peak_db": 0.39,
+        "input_loudness_range": 4.6
+      },
+      "constant_gain_db": -8.35,
+      "target_lufs": -16,
+      "method": "loudnorm runs only as a discarded measurement pass. The saved track uses a single constant multiplier; no compressor, limiter, auto-duck or dynamic loudnorm."
+    },
+    "method": "Original speed/pitch. No narration or voice-triggered ducking. Only declared source edits/playback operations and endpoint fades.",
+    "sample_peak_dbfs": -8.158747673034668
+  },
+  "aac_against_exact_music_master": {
+    "comparison_samples_per_channel": 1481600,
+    "correlation": 0.9999111545765129,
+    "fitted_gain": 0.9989574135374678,
+    "snr_db": 37.503166459864694,
+    "residual_rms_dbfs": -55.94002827415181
+  },
+  "master_sha256": "9e0cee5d7ca9b4afca5cd63ac5d3ad8974074e2f870c5de5d81be47aaa3375ac",
+  "subjective_listening_review": "Not performed by a human listener in this runtime; waveform/source-clock/loudness/absence of narration checks are not a claim of human audition.",
+  "source_alignment_scope": "The selected native A/B/D frame clocks were matched independently to their captured system audio. The final song is a single continuous source interval; no selected shot depicts a paused player."
+}

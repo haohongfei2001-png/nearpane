@@ -1,0 +1,130 @@
+{
+  "revision": 6,
+  "capture": "v6-native-capture/capture-1/B-screenshot-draft/B-fullscreen.mov",
+  "source": "assets/music-source/candidates/good-to-go.ogg",
+  "capture_sha256": "822d302ec4f52f25f450f0b9a286167ea4547d53d3e261a4f0703d7f876c3ed8",
+  "source_sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64",
+  "method": "Audio PTS preserved with copyts/aresample first_pts=0. Independent 2.5-second normalized waveform matches at12kHz,48kHz refinement, competing peak check. No time stretch.",
+  "segments": [
+    {
+      "capture_coverage": [
+        0.0,
+        24.5
+      ],
+      "source_equals_capture_plus": 156.06231531620455,
+      "anchors": 11,
+      "max_offset_residual_ms": 16.349531699603403,
+      "minimum_correlation": 0.9498440889861919
+    }
+  ],
+  "anchors": [
+    {
+      "capture_start": 0.0,
+      "capture_end": 2.5,
+      "source_start": 156.0623152300778,
+      "offset": 156.0623152300778,
+      "correlation": 0.9498440889861919,
+      "coarse_competitor_margin": 0.6050253317748762,
+      "accepted": true
+    },
+    {
+      "capture_start": 2.0,
+      "capture_end": 4.5,
+      "source_start": 158.06231530173235,
+      "offset": 156.06231530173235,
+      "correlation": 0.9998435941770033,
+      "coarse_competitor_margin": 0.7249449630654567,
+      "accepted": true
+    },
+    {
+      "capture_start": 4.0,
+      "capture_end": 6.5,
+      "source_start": 160.0623152527571,
+      "offset": 156.0623152527571,
+      "correlation": 0.999840725301094,
+      "coarse_competitor_margin": 0.7712294603314555,
+      "accepted": true
+    },
+    {
+      "capture_start": 6.0,
+      "capture_end": 8.5,
+      "source_start": 162.06231522915235,
+      "offset": 156.06231522915235,
+      "correlation": 0.9999040803822363,
+      "coarse_competitor_margin": 0.5639044893164371,
+      "accepted": true
+    },
+    {
+      "capture_start": 8.0,
+      "capture_end": 10.5,
+      "source_start": 164.06231531620455,
+      "offset": 156.06231531620455,
+      "correlation": 0.9998985864627755,
+      "coarse_competitor_margin": 0.6176091424165514,
+      "accepted": true
+    },
+    {
+      "capture_start": 10.0,
+      "capture_end": 12.5,
+      "source_start": 166.06231533598898,
+      "offset": 156.06231533598898,
+      "correlation": 0.9998594120988034,
+      "coarse_competitor_margin": 0.772797380489337,
+      "accepted": true
+    },
+    {
+      "capture_start": 12.0,
+      "capture_end": 14.5,
+      "source_start": 168.062315258072,
+      "offset": 156.062315258072,
+      "correlation": 0.9998822692875531,
+      "coarse_competitor_margin": 0.7707222393484031,
+      "accepted": true
+    },
+    {
+      "capture_start": 14.0,
+      "capture_end": 16.5,
+      "source_start": 170.06231532725792,
+      "offset": 156.06231532725792,
+      "correlation": 0.9998505960909296,
+      "coarse_competitor_margin": 0.7318890280164201,
+      "accepted": true
+    },
+    {
+      "capture_start": 16.0,
+      "capture_end": 18.5,
+      "source_start": 172.06231537102985,
+      "offset": 156.06231537102985,
+      "correlation": 0.999831275806529,
+      "coarse_competitor_margin": 0.8022188309857496,
+      "accepted": true
+    },
+    {
+      "capture_start": 18.0,
+      "capture_end": 20.5,
+      "source_start": 174.0623154047064,
+      "offset": 156.0623154047064,
+      "correlation": 0.9998614426566227,
+      "coarse_competitor_margin": 0.7882617090128172,
+      "accepted": true
+    },
+    {
+      "capture_start": 20.0,
+      "capture_end": 22.5,
+      "source_start": 176.06229070016312,
+      "offset": 156.06229070016312,
+      "correlation": 0.5526259594968026,
+      "coarse_competitor_margin": 0.3366544723792636,
+      "accepted": false
+    },
+    {
+      "capture_start": 22.0,
+      "capture_end": 24.5,
+      "source_start": 178.07866484790415,
+      "offset": 156.07866484790415,
+      "correlation": 0.999932012147275,
+      "coarse_competitor_margin": 0.7733530428065435,
+      "accepted": true
+    }
+  ]
+}
