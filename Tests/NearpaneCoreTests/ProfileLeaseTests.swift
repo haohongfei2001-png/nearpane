@@ -25,6 +25,29 @@ struct ProfileLeaseTests {
         try JSONSerialization.data(withJSONObject: obj).write(to: root.appendingPathComponent("profile-index.json"), options: .atomic)
     }
 
+    @Test func firstRunCreatesMissingApplicationSupportParentAndLeavesExistingDataIntact() throws {
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString)
+        let fm = FileManager.default
+        try fm.createDirectory(at: home, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: home) }
+        let parent = home.appendingPathComponent("Library/Application Support")
+        #expect(!fm.fileExists(atPath: parent.path))
+        try ProfileLease.ensureProfileParent(parent)
+        var isDirectory: ObjCBool = false
+        #expect(fm.fileExists(atPath: parent.path, isDirectory: &isDirectory))
+        #expect(isDirectory.boolValue)
+        let marker = parent.appendingPathComponent("existing-data")
+        let data = Data("preserved".utf8)
+        try data.write(to: marker)
+        try ProfileLease.ensureProfileParent(parent)
+        #expect(try Data(contentsOf: marker) == data)
+        #expect(throws: (any Error).self) { try ProfileLease.ensureProfileParent(marker) }
+        let redirected = home.appendingPathComponent("redirected")
+        try fm.createSymbolicLink(at: redirected, withDestinationURL: parent)
+        #expect(throws: (any Error).self) { try ProfileLease.ensureProfileParent(redirected) }
+    }
+
     @Test func anotherHostCanOpenOnlyAfterTheFirstLeaseEnds() throws {
         let (root, generation) = try fixture()
         defer { try? FileManager.default.removeItem(at: root) }

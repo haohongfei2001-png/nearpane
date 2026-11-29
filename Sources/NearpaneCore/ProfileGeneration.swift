@@ -34,6 +34,17 @@ public final class ProfileLease {
         guard url.standardizedFileURL.path == url.resolvingSymlinksInPath().path else { throw CocoaError(.fileReadNoPermission) }
     }
 
+    /// A fresh user library may not have Application Support yet. Establish the
+    /// parent before staging the atomic profile, without following symbolic links.
+    public static func ensureProfileParent(_ parent: URL) throws {
+        try checkPath(parent)
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        try checkPath(parent)
+        var info = stat()
+        guard lstat(parent.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+              info.st_uid == getuid() else { throw CocoaError(.fileWriteNoPermission) }
+    }
+
     package static func syncDirectory(_ url: URL) throws {
         let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }

@@ -25,6 +25,8 @@ enum CandidateProfile {
         let root = parent.appendingPathComponent(containerName, isDirectory: true)
         try ProfileLease.checkPath(root)
         if !fm.fileExists(atPath: root.path) {
+            try ProfileLease.ensureProfileParent(parent)
+            try ProfileLease.checkPath(root)
             let stage = parent.appendingPathComponent(".nearpane-alpha-" + UUID().uuidString)
             let id = UUID().uuidString.lowercased()
             let generation = stage.appendingPathComponent("generations/" + id)
