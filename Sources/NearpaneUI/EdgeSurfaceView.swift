@@ -214,10 +214,7 @@ public struct EdgeSurfaceView: View {
             if clockVisible {
             TimelineView(.everyMinute) { tick in
                 let formattedTime = LocalClock.time(tick.date)
-                let visibleTime = horizontal
-                    ? formattedTime.replacingOccurrences(of: "\u{202F}", with: " ")
-                        .replacingOccurrences(of: "\u{00A0}", with: " ")
-                    : formattedTime
+                let visibleTime = horizontal ? horizontalClockTime(tick.date) : AttributedString(formattedTime)
                 let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                 axis {
                     // A narrow horizontal column shares the full sidebar height.
@@ -244,6 +241,22 @@ public struct EdgeSurfaceView: View {
             }
         }.buttonStyle(.plain).accessibilityLabel("时钟")
             .accessibilityIdentifier("sidebar-clock").help("时钟与时区")
+    }
+
+    private func horizontalClockTime(_ date: Date) -> AttributedString {
+        var time = LocalClock.attributedTime(date)
+        // Allow wrapping without discarding the localized period or its order.
+        // Replace separators first so Foundation's field ranges stay authoritative.
+        for separator in ["\u{202F}", "\u{00A0}"] {
+            while let range = time.range(of: separator) {
+                time.replaceSubrange(range, with: AttributedString(" "))
+            }
+        }
+        for run in time.runs where run.attributes.foundation.dateField == .amPM {
+            time[run.range].font = .system(size: 12, weight: .regular)
+            time[run.range].foregroundColor = Color(nsColor: SidebarTextColor.secondary)
+        }
+        return time
     }
 
     private func enabled(_ id: String) -> Bool {
