@@ -4,7 +4,7 @@
 
 未发布工程 Draft **462419585**（`nearpane-engineering-0.0.0-101-auto-51e81b8`）保持 draft/prerelease/HOLD，11 项资产已认证下载回读；Host ZIP asset **808710203**、DMG asset **808710804** 的完整哈希及公证 ID 见 [当前候选](FINAL_CANDIDATE.md#当前自动更新候选51e)。**16 项原生定向测试**及**28 项 Python 工程测试**通过；Python 范围按 68d 至 51e 未变脚本继承，不替代实际升级或业务验收。
 
-当前剩余业务收敛到：受控产品截图成功/收录/排自身及未覆盖的连续与执行中取消子项、同机真实浏览器双附件/不发送/基本拖拽、一次必要权限拒绝与正常恢复这三项原缺口。新的 [自动升级](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)、[干净安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)和 [本机安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)各自绑定实际 51e 成品；下方 7f 业务只保留原候选和子范围，不增加全矩阵，也不冒充新包全业务通过。官网仍 HOLD / download=null；签名空 feed 含 0 个条目，未公开 Host。工程 Draft 含私有升级夹具，正式发行须另建产品 Release。
+当前剩余业务收敛到四项有限操作：一首真实曲目的封面/正确歌词短段，受控产品截图成功/收录/排自身及未覆盖的连续与执行中取消子项，同机真实浏览器双附件/不发送/基本拖拽，一次必要权限拒绝与正常恢复。封面与正确歌词仍缺适用证据，不能由播放控制或资料哈希推定通过；历史错误来源 FAIL 保留。具体执行与 18 项门禁映射见 [有限剩余操作](CODEX_REMAINDER.md)。新的 [自动升级](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-automatic-update-51e81b8-verified.json)、[干净安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/clean-install-46276536647-verified.json)和 [本机安装](../../verification/public-release-0.0.0/automatic-update/2026-11-29/native-installed-51e81b8-verified.json)各自绑定实际 51e 成品；下方 7f 业务只保留原候选和子范围，不增加全矩阵，也不冒充新包全业务通过。官网仍 HOLD / download=null；签名空 feed 含 0 个条目，未公开 Host。工程 Draft 含私有升级夹具，正式发行须另建产品 Release。
 
 更新：2026-11-29。既有 [17 项生产门禁](../../release/0.0.0/ENGINEERING.md#final-evidence-and-publication)保留，新增自动更新完整链路检查，共 18 项。此次用户明确授权宿主功能改变，允许必要的新宿主构建、签名和公证，但只能保留一个当前候选；100／101 已公开模块归档继续按原哈希复用，不重签或覆盖。
 
