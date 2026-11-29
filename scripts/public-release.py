@@ -59,7 +59,17 @@ PUBLISHED_RIFTLET = {
 # Append a new tag only after its original signed candidate and exact archive
 # bytes have been verified, and before publishing that resource. Never replace
 # a historical pin or infer a new one from the current build number.
-PUBLISHED_RIFTLET_BY_TAG = {PUBLISHED_RIFTLET["moduleTag"]: PUBLISHED_RIFTLET}
+PUBLISHED_RIFTLET_BY_TAG = {
+    PUBLISHED_RIFTLET["moduleTag"]: PUBLISHED_RIFTLET,
+    # Original build-101 Developer ID candidate; frozen before resource publication.
+    "nearpane-modules-0.0.0-101": {
+        "hostBuild": 101, "moduleTag": "nearpane-modules-0.0.0-101",
+        "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+        "hostExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+        "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+        "byteCount": 284540,
+    },
+}
 
 
 def require(condition, reason):

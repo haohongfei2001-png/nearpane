@@ -65,17 +65,25 @@ NEARPANE_PUBLIC_SIGNING_IDENTITY=installed-product \
 
 `Resources/Info.plist` supplies the engineering version/build identity to the
 packager, shell default output and CI artifact naming. Build 101 pins Riftlet
-1.0.12 and therefore has new source-provenance bytes. Both module bundles are
-newly signed at the new resource tag; a build-100 archive is rejected as an input.
+1.0.12 and therefore has new source-provenance bytes. Its first candidate signed
+both module bundles at the new resource tag; a build-100 archive is rejected as an input.
 The already public build-100 Riftlet bytes and tag remain unchanged.
 
-Before publishing the first build-101 Riftlet archive, record and commit its
-actual frozen archive size/hash, original signed Host source/executable hash,
-build and resource tag in the existing packager's published-resource table.
-The table currently records only the verified build-100 publication. A new
-entry is evidence about a real signed archive, never a predicted hash or an
-instruction to overwrite a URL. Later builds at a registered tag must use that
-exact original candidate directory and seal.
+The packager's frozen-resource table now records historical build 100 and the
+actual build-101 archive, **not yet publicly released**. Its original source is
+`b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb`, Host executable SHA-256
+`a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6`,
+Riftlet ZIP SHA-256
+`d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161`
+and size 284,540 bytes; see the [actual freeze identity](../../verification/public-release-0.0.0/native/2026-11-29/resource-freeze-identity-b0f2deb.json).
+Commit this frozen entry and its evidence before publishing resource tag
+`nearpane-modules-0.0.0-101`. Registered values are evidence about real signed
+archives, never predicted hashes or instructions to overwrite URLs. The build
+command above now requires `--reuse-riftlet-from` followed by the original
+`public-0.0.0-101-b0f2deb` directory; choose a fresh output directory, and keep
+the original `Nearpane.app` and resource ZIP together. Direct `prepare` calls
+require the same argument. Reuse verifies the exact original candidate identity,
+payload and seal; it must not re-sign that Riftlet resource.
 
 The packager supports resource-only Riftlet reuse; it does not yet support reuse
 of an already published native music bundle. Once the music ZIP is public, do

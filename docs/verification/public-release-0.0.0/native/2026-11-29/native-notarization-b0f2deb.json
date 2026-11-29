@@ -1,0 +1,75 @@
+{
+  "format": 1,
+  "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "scope": "Apple_notarization_stapling_Gatekeeper_and_container_readback_not_real_product_acceptance",
+  "decision": "HOLD",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "signatureTeam": "ZB9D4T66QB",
+  "preExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+  "postExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+  "executableUnchanged": true,
+  "preArtifacts": {
+    "Nearpane-0.0.0-101-riftlet.zip": {
+      "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+      "byteCount": 284540
+    },
+    "Nearpane-0.0.0-101-arm64.zip": {
+      "sha256": "f3b4b58a6a535d7449d8d43f5f6dda7304c9173d4a812c974f57efec0c0a2e09",
+      "byteCount": 24702384
+    },
+    "Nearpane-0.0.0-101-lyrics.zip": {
+      "sha256": "ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594",
+      "byteCount": 66060
+    },
+    "Nearpane-0.0.0-101-arm64-unnotarized.dmg": {
+      "sha256": "30557844ce58e4805aea1b4e81b48e1055aa6bd68ea823ec9bc36edce592132b",
+      "byteCount": 28682308
+    }
+  },
+  "postArtifacts": {
+    "Nearpane-0.0.0-101-arm64.dmg": {
+      "sha256": "8d98d452d08cc6292437d8142eee8e5b23b8a4e39e19a020279adf870d83cb79",
+      "byteCount": 28681492
+    },
+    "Nearpane-0.0.0-101-riftlet.zip": {
+      "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+      "byteCount": 284540
+    },
+    "Nearpane-0.0.0-101-arm64.zip": {
+      "sha256": "1eeff1f80cf095a0eadc465f78ed4cb312a921008cdd46e9e3004c994a357859",
+      "byteCount": 24704042
+    },
+    "Nearpane-0.0.0-101-lyrics.zip": {
+      "sha256": "ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594",
+      "byteCount": 66060
+    }
+  },
+  "submissions": {
+    "lyrics": {
+      "id": "4877f275-0350-4950-83d7-b189e16fce0e",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594",
+      "appleLogSHA256": "cadda5736df3f4f987ed63bc6ae004cc3f1e0ddb41e547f09e808e6daa45421e",
+      "issueCount": 0
+    },
+    "app": {
+      "id": "3ff4b198-5743-44de-a901-941807db595a",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "f3b4b58a6a535d7449d8d43f5f6dda7304c9173d4a812c974f57efec0c0a2e09",
+      "appleLogSHA256": "45e40f0b49f258812bc77b129963118a5f5706a5d634aad1bf3d746afe95eec2",
+      "issueCount": 0
+    },
+    "installer": {
+      "id": "ee36edab-696b-47c3-a046-f0b575e28265",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "fc74fad38ea8a2998f2d88224b5a68d2285458da25d373d3b481257daaf1b8ac",
+      "appleLogSHA256": "11967aeafb3909fe75648abf7e5146f453b63fdba83ffa07fac6cf8d87c0ddca",
+      "issueCount": 0
+    }
+  },
+  "riftletArchiveSHA256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+  "riftletPublication": "NOT_PUBLISHED_BY_THIS_PROCEDURE",
+  "finishedAt": "2026-11-29T12:10:23.079617+00:00",
+  "driverSHA256": "7cf6bfbadb7f96a7b44cfde3ed3824834a4cc3c2a00551ddead8e6acd2fe4962"
+}

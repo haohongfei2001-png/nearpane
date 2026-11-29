@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "observedAt": "2026-11-29T11:56:49.281148+00:00",
+  "candidateSource": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "candidateBuild": 101,
+  "status": "BLOCKED",
+  "scope": "same-device browser UI access for real Riftlet attachment acceptance",
+  "tool": "Browser connected extension",
+  "operation": "documented runtime bootstrap only",
+  "observedResponse": "Browser access requires the originating browser context. Open ChatGPT in the browser with the connected extension and try again.",
+  "tabRead": false,
+  "tabOpened": false,
+  "draftModified": false,
+  "messageSent": false,
+  "fallbackBrowserControlUsed": false,
+  "candidateBusinessResult": "NOT_RUN",
+  "decision": "HOLD",
+  "nextAction": "Resume in an authorized browser context on the same Mac; create a new owned AI draft, then verify actual Riftlet attachment, multiple attachments and drag without sending. Existing private drafts must remain untouched."
+}
