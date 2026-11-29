@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "scope": "actual C bridge with isolated fake providers; source tests only",
+  "controlEventsSentToRealPlayers": 0,
+  "startedUTC": "2026-11-29T11:04:04.952352+00:00",
+  "steps": [
+    {
+      "name": "c-build",
+      "exitCode": 0,
+      "log": "/private/tmp/nearpane-public-000-20261129/bridge-cache-regression/c-build.log",
+      "logSHA256": "c761d226373012a8347eaf02a30333a66053aeb3921f8e07c86d28d8ed36e000"
+    },
+    {
+      "name": "swift-typecheck",
+      "exitCode": 0,
+      "log": "/private/tmp/nearpane-public-000-20261129/bridge-cache-regression/swift-typecheck.log",
+      "logSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "c-regressions",
+      "exitCode": 0,
+      "log": "/private/tmp/nearpane-public-000-20261129/bridge-cache-regression/c-regressions.log",
+      "logSHA256": "57ce5d26f16a9506eb2c0afa258b293b31d0fe7ddb92bf7cf3ad0569568639a6"
+    }
+  ],
+  "checks": {
+    "explicitReleaseNeedsFreshIdentity": true,
+    "reusedPIDRejectsOldReadAndCommand": true,
+    "unknownKernelBirthRetiresCache": true,
+    "newConnectionStillNeedsAppKitIdentity": true,
+    "initialConnectionVerified": true,
+    "identityChangeDuringCreationRejected": true,
+    "unknownExpectedBirthRejected": true,
+    "wrongPlayerCannotReuseCache": true,
+    "transientLookupAbsencePreservesReadAndSingleCommand": true,
+    "wrongBundleRejected": true
+  },
+  "sourceSHA256": {
+    "CPlayerBridge.m": "b1cc0b7c2661c63e62c276605859299c5a8283abc566764c4862acf81419cee0",
+    "CPlayerBridge.h": "2ce4cd836d737dea036100f68ef777c340c677c5fd2e67d391cef5445de87577",
+    "NativeBridgeCacheTests.swift": "93e3f26b941d2519db0d4ea75a36598a8c1e91dd21cbe68de29adb3d002254d4"
+  },
+  "result": "PASS",
+  "finishedUTC": "2026-11-29T11:04:12.523841+00:00"
+}

@@ -6,7 +6,7 @@ import CPlayerBridge
 #endif
 
 final class AppleEventClient: @unchecked Sendable {
-    static let revision = "holdsnow-appleevents-v2"
+    static let revision = "holdsnow-appleevents-v3"
     private let queue = DispatchQueue(label: "com.holdsnow.lyrictile.apple-events", qos: .utility)
     func authorize(_ player: PlayerID) async -> Int32 {
         #if os(macOS)
@@ -25,7 +25,7 @@ final class AppleEventClient: @unchecked Sendable {
     func read(_ process: PlayerProcess, artwork: Bool = false) async throws -> PlayerObservation {
         #if os(macOS)
         let data: Data = await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: LTPReadPlayer(process.pid, process.player == .spotify, artwork)) }
+            queue.async { continuation.resume(returning: LTPReadPlayer(process.pid, process.startMicros, process.player == .spotify, artwork)) }
         }
         let received = PlaybackClock.now()
         let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
@@ -68,7 +68,7 @@ final class AppleEventClient: @unchecked Sendable {
             guard milliseconds >= 0 else { throw PlaybackError.unsupported }; seconds = Double(milliseconds) / 1000
         } else { seconds = 0 }
         let data: Data = await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: LTPCommandPlayer(process.pid, process.player == .spotify, command.name, seconds)) }
+            queue.async { continuation.resume(returning: LTPCommandPlayer(process.pid, process.startMicros, process.player == .spotify, command.name, seconds)) }
         }
         let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
         try response.checkError(phase: "bridge_command_response", process: process)

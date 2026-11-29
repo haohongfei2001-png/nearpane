@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+  "compilation": "PASS",
+  "result": "PASS",
+  "testCount": 1132,
+  "suiteCount": 179,
+  "testDurationSeconds": 40.951,
+  "finishedAt": "2026-11-29T10:33:22.148330Z",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/source-tests-88d623b.log",
+    "sha256": "ba8d92e4e6c9f4b94fe4d1f26e8635cf884765a883e58bff8688999e40855f38",
+    "byteCount": 258815
+  },
+  "targetedRegression": {
+    "filter": "CandidateProfileFirstRunTests|ProfileLeaseTests|PlayerConnectionRecoveryTests|PlaybackSessionLifetimeTests|OfficialModulesTests|TrayCaptureSessionTests|TrayLayoutTests|SidebarVisualV2LayoutTests",
+    "result": "PASS",
+    "testCount": 72,
+    "suiteCount": 8,
+    "durationSeconds": 1.316,
+    "finishedAt": "2026-11-29T10:32:38.778126Z",
+    "rawLog": {
+      "path": "/private/tmp/nearpane-public-000-20261129/targeted-tests-88d623b.log",
+      "sha256": "0eaf4468b6f7df88b8c065facc14e4e147913f40fa4e7ecadf22514187942e51",
+      "byteCount": 127989
+    }
+  },
+  "firstUseParentRegression": {
+    "result": "PASS",
+    "scope": "Real CandidateProfile factory with a test-bundle development seed in isolated temporary storage. Library and Application Support were absent at entry. This does not substitute for ordinary signed-public-app first launch.",
+    "checks": [
+      "missing Library and Application Support created",
+      "invalid file/directory-link/dangling-link parents rejected",
+      "exclusive writer retained",
+      "same generation reopened",
+      "one published profile and no staging residue"
+    ]
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN_FOR_THIS_SOURCE",
+  "releaseDecision": "HOLD"
+}
