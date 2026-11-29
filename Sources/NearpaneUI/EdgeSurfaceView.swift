@@ -195,14 +195,16 @@ public struct EdgeSurfaceView: View {
 
     private func stowedNotes(_ notebook: SidebarNotebook, horizontal: Bool) -> some View {
         Button { toggleExpanded(BuiltinCatalog.memo) } label: {
-            let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
+            let axis = horizontal ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 8))
             axis {
                 Image(systemName: "square.and.pencil").font(.system(size: 14, weight: .regular))
                 Text(notebook.activeRecord.map { $0.body.isEmpty ? "记下一点想法…" : $0.body }
                      ?? notebook.unfinishedTasks.first?.body ?? "记下一点想法…")
-                    .font(.system(size: 13)).lineLimit(horizontal ? 3 : 1)
+                    .font(.system(size: 13)).lineLimit(horizontal ? 6 : 1)
+                    .multilineTextAlignment(.leading)
                 if !horizontal { Spacer(minLength: 0) }
-            }.padding(horizontal ? 8 : 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.padding(horizontal ? 8 : 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: horizontal ? .leading : .center)
                 .contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("展开随手记").accessibilityIdentifier("quick-notes-expand")
     }
@@ -211,10 +213,21 @@ public struct EdgeSurfaceView: View {
         Button { modules?.openManagementPage?(BuiltinCatalog.clock, nil) } label: {
             if clockVisible {
             TimelineView(.everyMinute) { tick in
-                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 10))
+                let formattedTime = LocalClock.time(tick.date)
+                let visibleTime = horizontal
+                    ? formattedTime.replacingOccurrences(of: "\u{202F}", with: " ")
+                        .replacingOccurrences(of: "\u{00A0}", with: " ")
+                    : formattedTime
+                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
                 axis {
-                    Text(LocalClock.time(tick.date)).font(.system(size: 15, weight: .medium)).monospacedDigit()
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                    // A narrow horizontal column shares the full sidebar height.
+                    // Give its primary content a readable scale; localized AM/PM
+                    // can wrap instead of shrinking the whole time to a caption.
+                    Text(visibleTime)
+                        .font(.system(size: horizontal ? 22 : 15, weight: horizontal ? .regular : .medium))
+                        .monospacedDigit().multilineTextAlignment(.center)
+                        .lineLimit(horizontal ? 2 : 1).minimumScaleFactor(horizontal ? 0.9 : 0.8)
+                        .accessibilityLabel(formattedTime)
                     if !horizontal { Spacer(minLength: 0) }
                     if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
                         Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()

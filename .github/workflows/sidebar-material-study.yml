@@ -1,10 +1,6 @@
 name: Sidebar native material study
 on:
-  push:
-    branches: ['fix/sidebar-v21-material-balance']
-    paths:
-      - 'scripts/acceptance/sidebar-desktop/MaterialStudy.swift'
-      - '.github/workflows/sidebar-material-study.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

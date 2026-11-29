@@ -57,8 +57,8 @@ import NearpaneCore
         for dark in [false, true] {
             let tool = SurfaceGlassAppearance(settings: .init(), role: .tool, dark: dark, opaque: false)
             let space = SurfaceGlassAppearance(settings: .init(), role: .space, dark: dark, opaque: false)
-            #expect(abs(tool.opacity - 0.76) < 0.00001)
-            #expect(abs(space.opacity - (dark ? 0.44 : 0.36)) < 0.00001)
+            #expect(abs(tool.opacity - 0.58) < 0.00001)
+            #expect(abs(space.opacity - (dark ? 0.24 : 0.18)) < 0.00001)
             var settings = PanelGlassSettings()
             settings.overallTransparency = 62
             let lightTool = SurfaceGlassAppearance(settings: settings, role: .tool, dark: dark, opaque: false)
