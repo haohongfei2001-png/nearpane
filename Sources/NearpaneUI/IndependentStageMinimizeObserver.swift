@@ -46,6 +46,17 @@ struct IndependentStageMinimizeOrder {
     private var sampling = Set<pid_t>()
     private var order = IndependentStageMinimizeOrder()
     private var minimized: Minimized?, changed: Changed?
+    private static let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+    private static func keyFacts(_ key: DesktopWindowKey) -> [String: Any] {
+        ["pid": key.pid, "birth": key.birth, "window": key.number]
+    }
+    private static func keysFacts(_ keys: [DesktopWindowKey]) -> [String: Any] {
+        ["count": keys.count, "values": keys.prefix(16).map { keyFacts($0) }, "truncated": keys.count > 16]
+    }
+    private static func trace(_ phase: String, _ fields: @autoclosure () -> [String: Any]) {
+        guard tracing else { return }
+        IndependentStageTrace.record(phase, fields())
+    }
 
     private struct Reading: Sendable { let minimized, onscreen: Bool }
     // This observer's source is installed only on the main run loop. Retain the
@@ -67,8 +78,10 @@ struct IndependentStageMinimizeOrder {
     isolated deinit { stop() }
 
     func update(targets: [DesktopWindowKey], minimized: @escaping Minimized, changed: @escaping Changed) {
+        Self.trace("minimize-observer-update", ["targets": Self.keysFacts(targets)])
         guard !targets.isEmpty, AXIsProcessTrusted(), !StageManagerPreference.ownsWindowDispatch else { stop(); return }
         desired = AppleStageMinimizeObserver.admitted(targets, ownPID: getpid())
+        Self.trace("minimize-observer-desired", ["targets": Self.keysFacts(desired.values.flatMap { $0 })])
         self.minimized = minimized; self.changed = changed
         order.retain(Set(desired.values.flatMap { $0 }))
         for (pid, existing) in registrations where existing.keys != desired[pid] { detach(pid) }
@@ -80,16 +93,27 @@ struct IndependentStageMinimizeOrder {
             queue.async { @Sendable [weak self] in
                 let prepared = Self.prepare(pid, keys: keys)
                 DispatchQueue.main.async { [weak self] in
-                    guard let self, self.preparing[pid] == token else { return }
+                    guard let self else { return }
+                    guard self.preparing[pid] == token else {
+                        Self.trace("minimize-registration-discarded", ["pid": pid, "preparation": token.uuidString,
+                            "reason": "preparation-changed", "targets": Self.keysFacts(Array(keys))])
+                        return
+                    }
                     self.preparing.removeValue(forKey: pid)
-                    guard self.desired[pid] == keys, let prepared else { return }
+                    let desiredMatches = self.desired[pid] == keys
+                    Self.trace("minimize-registration-prepared", ["pid": pid, "preparation": token.uuidString,
+                        "desiredMatches": desiredMatches, "prepared": prepared != nil,
+                        "targets": Self.keysFacts(Array(keys))])
+                    guard desiredMatches, let prepared else { return }
                     self.registrations[pid] = prepared
                     for (key, state) in prepared.initial {
-                        _ = self.order.observe(key, event: .snapshot, minimized: state.minimized, onscreen: state.onscreen)
+                        _ = self.observe(key, event: .snapshot, state: state, source: "registration")
                     }
                     let destination = Destination(); destination.value = self
                     Self.destinations[ObjectIdentifier(prepared.observer)] = destination
                     CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(prepared.observer), .commonModes)
+                    Self.trace("minimize-registration-completed", ["pid": pid, "preparation": token.uuidString,
+                        "targets": Self.keysFacts(Array(keys)), "registered": Self.keysFacts(Array(prepared.elements.keys))])
                 }
             }
         }
@@ -97,7 +121,12 @@ struct IndependentStageMinimizeOrder {
 
     func observes(_ key: DesktopWindowKey) -> Bool { registrations[key.pid]?.elements[key] != nil }
 
-    func stop() {
+    func stop(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        Self.trace("minimize-observer-stopped", [
+            "source": ["function": source, "file": String(describing: file), "line": line],
+            "desired": Self.keysFacts(desired.values.flatMap { $0 }),
+            "registered": Self.keysFacts(registrations.values.flatMap { Array($0.elements.keys) }),
+            "preparingCount": preparing.count, "samplingCount": sampling.count])
         desired.removeAll(); preparing.removeAll(); sampling.removeAll()
         for pid in Array(registrations.keys) { detach(pid) }
         order = IndependentStageMinimizeOrder(); minimized = nil; changed = nil
@@ -105,10 +134,22 @@ struct IndependentStageMinimizeOrder {
 
     private func detach(_ pid: pid_t) {
         guard let old = registrations.removeValue(forKey: pid) else { return }
+        Self.trace("minimize-registration-detached", ["pid": pid,
+            "registered": Self.keysFacts(Array(old.elements.keys))])
         sampling.remove(pid)
         Self.destinations.removeValue(forKey: ObjectIdentifier(old.observer))
         CFRunLoopRemoveSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(old.observer), .commonModes)
         for key in old.keys { order.remove(key) }
+    }
+
+    private func observe(_ key: DesktopWindowKey, event: IndependentStageMinimizeOrder.Event,
+                         state: Reading, source: String) -> Bool {
+        let requested = order.observe(key, event: event, minimized: state.minimized, onscreen: state.onscreen)
+        Self.trace("minimize-observation", ["key": Self.keyFacts(key), "source": source,
+            "eventKind": String(describing: event), "minimized": state.minimized, "onscreen": state.onscreen,
+            "visibleArmObservation": event != .miniaturized && !state.minimized && state.onscreen,
+            "requested": requested])
+        return requested
     }
 
     private nonisolated static func number(_ element: AXUIElement) -> UInt32 {
@@ -187,7 +228,7 @@ struct IndependentStageMinimizeOrder {
                 guard let self, self.registrations[pid] === registration else { return }
                 self.sampling.remove(pid)
                 for (key, state) in observations {
-                    _ = self.order.observe(key, event: .snapshot, minimized: state.minimized, onscreen: state.onscreen)
+                    _ = self.observe(key, event: .snapshot, state: state, source: "refresh")
                 }
             }
         }
@@ -197,9 +238,12 @@ struct IndependentStageMinimizeOrder {
         guard !StageManagerPreference.ownsWindowDispatch,
               let registration = registrations.values.first(where: { $0.observer === observer }) else { return }
         if event == kAXWindowCreatedNotification || event == kAXFocusedWindowChangedNotification {
+            Self.trace("minimize-application-notice", ["notification": event,
+                "registered": Self.keysFacts(Array(registration.elements.keys))])
             changed?(); return
         }
         guard let (key, _) = registration.elements.first(where: { CFEqual($0.value, element) }), desired[key.pid]?.contains(key) == true else { return }
+        Self.trace("minimize-window-notice", ["key": Self.keyFacts(key), "notification": event])
         if event == kAXUIElementDestroyedNotification { detach(key.pid); changed?(); return }
         let kind: IndependentStageMinimizeOrder.Event
         switch event {
@@ -222,9 +266,12 @@ struct IndependentStageMinimizeOrder {
             }
             let observed = state
             DispatchQueue.main.async { [weak self] in
+                Self.trace("minimize-notice-read", ["key": Self.keyFacts(key), "eventKind": String(describing: kind),
+                    "observed": observed != nil, "minimized": observed.map { $0.minimized as Any } ?? NSNull(),
+                    "onscreen": observed.map { $0.onscreen as Any } ?? NSNull()])
                 guard let self, self.registrations[key.pid] === registration, self.desired[key.pid]?.contains(key) == true,
                       !StageManagerPreference.ownsWindowDispatch, let observed else { return }
-                let requested = self.order.observe(key, event: kind, minimized: observed.minimized, onscreen: observed.onscreen)
+                let requested = self.observe(key, event: kind, state: observed, source: "notification")
                 self.changed?()
                 if requested { self.minimized?(key) }
             }

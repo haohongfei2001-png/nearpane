@@ -422,18 +422,47 @@ private struct StagePreparedHostWindow: Sendable {
     /// window's return even if a desktop gesture or native overview has changed what is current.
     /// An absent/invalid AX element is not a successful return; departure() supplies separate
     /// positive closure evidence. A failed yellow-button transaction may retain native minimization.
-    package func returnedHome(home: OrdinaryDesktopIdentity, frame: SurfaceRect, allowMinimized: Bool = false) -> Bool {
+    package func returnedHome(home: OrdinaryDesktopIdentity, frame: SurfaceRect, allowMinimized: Bool = false,
+                              rejected: ((String, [String: Any]) -> Void)? = nil) -> Bool {
+        var phase = "entry", checks = [String: Bool](), completed = false
+        var physicalReturned: Bool?, errorType: String?
+        func enter(_ step: String) { if rejected != nil { phase = step } }
+        func checked(_ value: Bool, _ step: String) -> Bool {
+            if rejected != nil { phase = step; checks[step] = value }
+            return value
+        }
+        defer {
+            if !completed, let rejected {
+                var facts: [String: Any] = ["checks": checks,
+                    "physicalReturned": physicalReturned.map { $0 as Any } ?? NSNull(),
+                    "boundLifetime": lifetime.map { $0.uuidString as Any } ?? NSNull()]
+                if let errorType { facts["errorType"] = errorType }
+                rejected("monitor/" + phase, facts)
+            }
+        }
         do {
-            guard accessPhase == .idle else { return false }
+            guard checked(accessPhase == .idle, "idle") else { return false }
+            enter("access-before")
             try access.check()
-            guard self.home == home, lifetime != nil, monitor.canListAgain else { return false }
+            guard checked(self.home == home, "home"), checked(lifetime != nil, "lifetime"),
+                  checked(monitor.canListAgain, "can-list-again") else { return false }
+            enter("owner-before")
             try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+            enter("physical")
             let returned = try StageWindowPhysicalReader.returnedHome(id, original: monitor.element, home: home,
-                frame: frame, allowMinimized: allowMinimized, retainedStandardWindow: true)
+                frame: frame, allowMinimized: allowMinimized, retainedStandardWindow: true, rejected: rejected)
+            physicalReturned = returned
+            enter("owner-after")
             try checkOwner(owner, pid: id.pid, launch: id.launch, bundle: bundle)
+            enter("access-after")
             try access.check()
+            completed = returned
+            enter(returned ? "complete" : "physical-rejected")
             return returned
-        } catch { return false }
+        } catch {
+            if rejected != nil { errorType = String(reflecting: type(of: error)) }
+            return false
+        }
     }
 
     package func beginCreation(_ token: UUID) throws {

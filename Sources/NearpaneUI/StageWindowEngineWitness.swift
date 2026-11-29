@@ -1562,14 +1562,78 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func confirmsSystemReturn(_ returned: StageWindowReturn) async -> Bool {
+        let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+        let boundLifetime = tracing ? bindings[returned.original.window]?.lifetime : nil
+        let boundHome = tracing ? home : nil
+        var phase = "binding", completed = false, homeReturned: Bool?
+        var rejectedReads = [[String: Any]](), departurePresent: Bool?, departureMatches: Bool?, exitedMatches: Bool?
+        var departureError: String?, exitedError: String?
+        defer {
+            if tracing {
+                let frame = returned.original.frame
+                let values = [frame.x, frame.y, frame.width, frame.height]
+                var facts: [String: Any] = ["step": phase, "completed": completed,
+                    "pid": returned.original.window.pid, "birth": returned.original.window.birth,
+                    "window": returned.original.window.number, "lifetime": returned.original.lifetime.uuidString,
+                    "display": returned.scope.display.uuidString, "homeUUID": returned.scope.nativeSpace.uuidString,
+                    "homeRecord": returned.nativeID, "scopeMatches": returned.scope == scope,
+                    "expectedFrame": values.map { $0.isFinite ? $0 as Any : NSNull() },
+                    "expectedFrameFinite": values.allSatisfy(\.isFinite),
+                    "originalVisibility": returned.original.visibility.rawValue,
+                    "allowMinimized": returned.original.visibility == .minimized,
+                    "boundLifetime": boundLifetime.map { $0.uuidString as Any } ?? NSNull(),
+                    "boundHomeRecord": boundHome.map { $0.record as Any } ?? NSNull(),
+                    "boundHomeUUID": boundHome.map { $0.uuid.uuidString as Any } ?? NSNull(),
+                    "boundHomeDisplay": boundHome.map { $0.display as Any } ?? NSNull(),
+                    "homeReturned": homeReturned.map { $0 as Any } ?? NSNull(),
+                    "rejectedReads": rejectedReads,
+                    "departurePresent": departurePresent.map { $0 as Any } ?? NSNull(),
+                    "departureMatches": departureMatches.map { $0 as Any } ?? NSNull(),
+                    "exitedMatches": exitedMatches.map { $0 as Any } ?? NSNull()]
+                if let departureError { facts["departureErrorType"] = departureError }
+                if let exitedError { facts["exitedErrorType"] = exitedError }
+                IndependentStageTrace.record("system-return-witness", facts)
+            }
+        }
         guard returned.scope == scope, let home, UInt64(home.record) == returned.nativeID,
               let binding = bindings[returned.original.window], binding.lifetime == returned.original.lifetime else { return false }
-        if binding.monitor.returnedHome(home: home, frame: returned.original.frame, allowMinimized: returned.original.visibility == .minimized) { return true }
-        if let closed = try? binding.monitor.departure(), closed.window == returned.original.window,
-           closed.lifetime == returned.original.lifetime { return true }
-        let gone = try? await StageWindowDeparture.exited(pid: returned.original.window.pid,
-            bound: [returned.original.window: returned.original.lifetime])
-        return gone?.contains { $0.window == returned.original.window && $0.lifetime == returned.original.lifetime } == true
+        let rejected: ((String, [String: Any]) -> Void)?
+        if tracing {
+            rejected = { step, facts in
+                guard rejectedReads.count < 4 else { return }
+                var facts = facts; facts["step"] = step
+                rejectedReads.append(facts)
+            }
+        } else { rejected = nil }
+        phase = "returned-home"
+        let returnedHome = binding.monitor.returnedHome(home: home, frame: returned.original.frame,
+            allowMinimized: returned.original.visibility == .minimized, rejected: rejected)
+        homeReturned = returnedHome
+        if returnedHome { completed = true; return true }
+        phase = "departure"
+        let closed: StageWindowDeparture?
+        do { closed = try binding.monitor.departure() }
+        catch {
+            closed = nil
+            if tracing { departureError = String(reflecting: type(of: error)) }
+        }
+        departurePresent = closed != nil
+        if let closed, closed.window == returned.original.window, closed.lifetime == returned.original.lifetime {
+            departureMatches = true; completed = true; return true
+        }
+        departureMatches = false
+        phase = "exited"
+        let gone: [StageWindowDeparture]?
+        do {
+            gone = try await StageWindowDeparture.exited(pid: returned.original.window.pid,
+                bound: [returned.original.window: returned.original.lifetime])
+        } catch {
+            gone = nil
+            if tracing { exitedError = String(reflecting: type(of: error)) }
+        }
+        let exited = gone?.contains { $0.window == returned.original.window && $0.lifetime == returned.original.lifetime } == true
+        exitedMatches = exited; completed = exited
+        return exited
     }
 
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws {

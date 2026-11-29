@@ -1,5 +1,22 @@
 import Foundation
 
+@MainActor private enum StageEngineLifecycleTrace {
+    private static let enabled = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+    static func record(_ phase: String, _ fields: @autoclosure () -> [String: Any]) {
+        guard enabled else { return }
+        var event = fields()
+        event["event"] = "stageEngineLifecycle"
+        event["phase"] = phase
+        event["uptime"] = ProcessInfo.processInfo.systemUptime
+        guard var data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) else { return }
+        data.append(0x0a)
+        try? FileHandle.standardError.write(contentsOf: data)
+    }
+    static func source(_ function: String, _ file: StaticString, _ line: UInt) -> [String: Any] {
+        ["function": function, "file": String(describing: file), "line": line]
+    }
+}
+
 /// Correlates one metadata scheduling scope. It grants no window-write authority.
 public struct StageMetadataReadScope: Hashable, Sendable {
     public enum Purpose: String, Sendable { case witness, hide, show, restoreShow }
@@ -235,11 +252,25 @@ struct PreparedSpacesDispatch {
     func withMetadataReadScope<T>(purpose: StageMetadataReadScope.Purpose,
                                   _ operation: @MainActor (StageMetadataReadScope?) async throws -> T) async throws -> T {
         let metadata = try await witness.beginMetadataReadScope(owner: owner, purpose: purpose)
-        defer { if let metadata { witness.endMetadataReadScope(metadata) } }
+        defer {
+            if let metadata {
+                StageEngineLifecycleTrace.record("metadata-wrapper-ended", ["scope": metadata.id.uuidString,
+                    "purpose": metadata.purpose.rawValue, "generation": owner.generation.uuidString,
+                    "cancelled": Task.isCancelled])
+                witness.endMetadataReadScope(metadata)
+            }
+        }
         return try await withTaskCancellationHandler {
             try await operation(metadata)
         } onCancel: { [weak self] in
-            if let metadata { Task { @MainActor in self?.witness.endMetadataReadScope(metadata) } }
+            if let metadata {
+                Task { @MainActor in
+                    guard let self else { return }
+                    StageEngineLifecycleTrace.record("metadata-wrapper-cancelled", ["scope": metadata.id.uuidString,
+                        "purpose": metadata.purpose.rawValue, "generation": self.owner.generation.uuidString])
+                    self.witness.endMetadataReadScope(metadata)
+                }
+            }
         }
     }
 
@@ -554,8 +585,16 @@ struct PreparedSpacesDispatch {
               command.restoreFrame != nil, witness.permits(owner, restoring: true) else { return false }
         return await transport.readsFinalRelease(command, owner: owner)
     }
-    func beginRelease() { preparedDispatch = nil; recovering = true; witness.cancelMetadataReadScopes(); witness.beginRelease() }
-    func freeze() {
+    func beginRelease(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        StageEngineLifecycleTrace.record("session-begin-release", [
+            "source": StageEngineLifecycleTrace.source(source, file, line), "generation": owner.generation.uuidString,
+            "frozen": frozen, "closed": closed, "recovering": recovering, "cancelled": Task.isCancelled])
+        preparedDispatch = nil; recovering = true; witness.cancelMetadataReadScopes(); witness.beginRelease()
+    }
+    func freeze(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        StageEngineLifecycleTrace.record("session-freeze", [
+            "source": StageEngineLifecycleTrace.source(source, file, line), "generation": owner.generation.uuidString,
+            "frozen": frozen, "closed": closed, "recovering": recovering, "cancelled": Task.isCancelled])
         preparedDispatch = nil
         witness.cancelMetadataReadScopes()
         guard !frozen, !closed else { return }
@@ -566,16 +605,30 @@ struct PreparedSpacesDispatch {
     /// switching the user's desktop, then independently verify that home twice.
     func returnToSystem(_ requirements: [StageWindowReturn]) async throws {
         guard owner.backend == .spaces else { throw StageSwitchError.unavailable }
+        StageEngineLifecycleTrace.record("system-return-started", ["generation": owner.generation.uuidString,
+            "requirements": requirements.count, "closed": closed])
         freeze()
         if !closed {
-            guard await transport.close() else { throw StageSwitchError.recoveryRequired }
+            let returned = await transport.close()
+            StageEngineLifecycleTrace.record("system-return-worker-closed", [
+                "generation": owner.generation.uuidString, "confirmed": returned])
+            guard returned else { throw StageSwitchError.recoveryRequired }
             closed = true
         }
         for window in requirements {
-            for _ in 0..<2 {
-                guard await witness.confirmsSystemReturn(window) else { throw StageSwitchError.recoveryRequired }
+            for confirmation in 1...2 {
+                let confirmed = await witness.confirmsSystemReturn(window)
+                StageEngineLifecycleTrace.record("system-return-window-confirmed", [
+                    "generation": owner.generation.uuidString, "pid": window.original.window.pid,
+                    "birth": window.original.window.birth, "window": window.original.window.number,
+                    "lifetime": window.original.lifetime.uuidString, "home": window.nativeID,
+                    "originalVisibility": window.original.visibility.rawValue,
+                    "confirmation": confirmation, "confirmed": confirmed])
+                guard confirmed else { throw StageSwitchError.recoveryRequired }
             }
         }
+        StageEngineLifecycleTrace.record("system-return-completed", [
+            "generation": owner.generation.uuidString, "requirements": requirements.count])
     }
 
     func close() async throws {
@@ -603,6 +656,10 @@ struct PreparedSpacesDispatch {
         return selectRecord(records, environment, unavailable)
     }
     public var canObserve: Bool { !busy && !releaseRequested && session?.qualifiedHiddenState != nil }
+    /// Diagnostic storage only. Reading these facts does not evaluate a permit.
+    package var observationSchedulingFacts: [String: Bool] {
+        ["busy": busy, "releaseRequested": releaseRequested, "hasSession": session != nil]
+    }
     public var canAttemptOwnedRelease: Bool { !busy && session?.canAttemptRelease == true }
     public var holdsWindowDispatch: Bool { busy || releaseRequested || session != nil || coordinator.hasWindowAuthority }
     /// This seal grants a read opportunity only. A later empty state cannot
@@ -627,8 +684,12 @@ struct PreparedSpacesDispatch {
         self.coordinator = coordinator; selectRecord = selection
     }
 
-    public func invalidate() {
-        revision = UUID(); session?.freeze(); coordinator.invalidate()
+    public func invalidate(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        StageEngineLifecycleTrace.record("controller-invalidate", [
+            "source": StageEngineLifecycleTrace.source(source, file, line), "revision": revision.uuidString,
+            "generation": session.map { $0.owner.generation.uuidString as Any } ?? NSNull(),
+            "busy": busy, "releaseRequested": releaseRequested, "cancelled": Task.isCancelled])
+        revision = UUID(); session?.freeze(source: source, file: file, line: line); coordinator.invalidate()
         do { try coordinator.withdrawVerifiedActivity() }
         catch { lastFailure = .recoveryRequired }
     }

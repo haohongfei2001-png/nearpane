@@ -99,6 +99,29 @@ import NearpaneOrdinaryWindowRuntime
     private var coldReturnPending = false
     private var lastColdReturnAttempt: TimeInterval = 0
 
+    private static let lifecycleTracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
+    private static func traceKey(_ key: DesktopWindowKey) -> [String: Any] {
+        ["pid": key.pid, "birth": key.birth, "window": key.number]
+    }
+    private func traceLifecycle(_ phase: String, source: String = #function,
+                                file: StaticString = #fileID, line: UInt = #line,
+                                fields: @autoclosure () -> [String: Any] = [:]) {
+        guard Self.lifecycleTracing else { return }
+        var facts = fields()
+        facts["source"] = ["function": source, "file": String(describing: file), "line": line]
+        facts["hostRevision"] = revision
+        facts["generation"] = (engine?.session).map { $0.owner.generation.uuidString as Any } ?? NSNull()
+        facts["releasing"] = releasing
+        facts["recoveryRequested"] = recoveryRequested
+        facts["terminationOwnsLane"] = terminationOwnsLane
+        facts["wallpaperState"] = String(describing: wallpaperState)
+        facts["minimizeTaskActive"] = minimizeTask != nil
+        facts["pendingMinimizedCount"] = pendingMinimized.count
+        facts["pendingMinimized"] = pendingMinimized.prefix(16).map { Self.traceKey($0) }
+        facts["pendingMinimizedTruncated"] = pendingMinimized.count > 16
+        IndependentStageTrace.record(phase, facts)
+    }
+
     init(profile: URL?, store: StageGroupStore) {
         self.profile = profile
         admissions = profile.map { folder in Self.shipped.compactMap { StageWindowEngineAttestation.read($0,profile:folder) } } ?? []
@@ -337,7 +360,7 @@ import NearpaneOrdinaryWindowRuntime
         for name in [NSWorkspace.willSleepNotification,NSWorkspace.sessionDidResignActiveNotification,
                      NSWorkspace.activeSpaceDidChangeNotification] {
             watchers.append((workspace,workspace.addObserver(forName:name,object:nil,queue:.main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.systemTakesOver() }
+                MainActor.assumeIsolated { self?.systemTakesOver(source: name.rawValue) }
             }))
         }
         for name in [NSWorkspace.didWakeNotification,NSWorkspace.sessionDidBecomeActiveNotification] {
@@ -350,7 +373,10 @@ import NearpaneOrdinaryWindowRuntime
         }
         let app = NotificationCenter.default
         let observer = app.addObserver(forName:NSApplication.didChangeScreenParametersNotification,object:nil,queue:.main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.systemTakesOver(); self?.needsReassessment = true; self?.feed?.changed() }
+            MainActor.assumeIsolated {
+                self?.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue)
+                self?.needsReassessment = true; self?.feed?.changed()
+            }
         }
         watchers.append((app,observer))
     }
@@ -504,8 +530,9 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
-    func freeze() {
+    func freeze(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         coldOpeningRevision = UUID()
+        traceLifecycle("host-freeze", source: source, file: file, line: line)
         if wallpaperPaused {
             groupProjection = nil
             minimizeObserver.stop()
@@ -519,6 +546,8 @@ import NearpaneOrdinaryWindowRuntime
         groupProjection = nil
         feed?.stageGallery?.clearHeldPictures()
         minimizeObserver.stop()
+        traceLifecycle("minimize-pending-cleared", source: source, file: file, line: line,
+                       fields: ["reason": "freeze"])
         pendingMinimized.removeAll()
         witness?.cancelArrivals()
         consentRequest = nil
@@ -528,16 +557,17 @@ import NearpaneOrdinaryWindowRuntime
         guard let engine, engine.holdsWindowDispatch else { return }
         revision &+= 1
         recoveryRequested = true
-        engine.invalidate()
+        engine.invalidate(source: source, file: file, line: line)
     }
 
-    func systemTakesOver() {
+    func systemTakesOver(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
+        traceLifecycle("host-system-takeover", source: source, file: file, line: line)
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
         if let witness, let feed, engine?.session?.owner.backend == .spaces,
            feed.groups.activeGroup(in: witness.scope) != nil { resumeScopes.insert(witness.scope) }
-        freeze()
-        if engine?.session?.owner.backend == .spaces { _ = beginRelease() }
+        freeze(source: source, file: file, line: line)
+        if engine?.session?.owner.backend == .spaces { _ = beginRelease(source: source, file: file, line: line) }
     }
 
     /// A takeover revokes new actions immediately. Restore under the old worker only after its independent
@@ -635,11 +665,14 @@ import NearpaneOrdinaryWindowRuntime
         feed?.observeStageOwnership(waitingForResume)
     }
 
-    private func beginRelease() -> Task<Void,Never>? {
+    private func beginRelease(source: String = #function, file: StaticString = #fileID, line: UInt = #line) -> Task<Void,Never>? {
+        traceLifecycle("host-release-requested", source: source, file: file, line: line)
         if let releaseTask { return releaseTask }
         guard let engine, engine.holdsWindowDispatch else { return nil }
         feed?.stageGallery?.clearHeldPictures()
         minimizeObserver.stop()
+        traceLifecycle("minimize-pending-cleared", source: source, file: file, line: line,
+                       fields: ["reason": "release"])
         pendingMinimized.removeAll()
         witness?.cancelArrivals()
         releaseInput = NativeSelectionPermit.inputCounters()
@@ -669,11 +702,11 @@ import NearpaneOrdinaryWindowRuntime
         return pending
     }
 
-    func release() async {
+    func release(source: String = #function, file: StaticString = #fileID, line: UInt = #line) async {
         wallpaperState = .ordinary
         wallpaperReturnedWithoutFocus = false
         resumeScopes.removeAll()
-        await beginRelease()?.value
+        await beginRelease(source: source, file: file, line: line)?.value
         if !holdsDispatch { updateReleasedObservation() }
     }
 
@@ -1102,7 +1135,10 @@ import NearpaneOrdinaryWindowRuntime
                 guard let state = witness.state(of: $0) else { return false }
                 return state.visibility == .visible || state.visibility == .minimized
             }
-            minimizeObserver.update(targets: presented.map { .init(pid:$0.pid,birth:$0.birth,number:$0.number) },
+            let targets = presented.map { DesktopWindowKey(pid:$0.pid,birth:$0.birth,number:$0.number) }
+            traceLifecycle("minimize-observer-arm-requested", fields: ["targetCount": targets.count,
+                "targets": targets.prefix(16).map { Self.traceKey($0) }, "targetsTruncated": targets.count > 16])
+            minimizeObserver.update(targets: targets,
                 minimized: { [weak self] key in self?.retireMinimized(key) }, changed: { [weak feed] in feed?.changed() })
         }
         await witness.armArrivals(in: feed.groups, authorized: granted.lifetimes) { [weak self] in
@@ -1112,6 +1148,7 @@ import NearpaneOrdinaryWindowRuntime
 
     private func retireMinimized(_ key: DesktopWindowKey) {
         if !pendingMinimized.contains(key) { pendingMinimized.append(key) }
+        traceLifecycle("minimize-event-queued", fields: ["key": Self.traceKey(key)])
         drainMinimized()
     }
 
@@ -1119,13 +1156,29 @@ import NearpaneOrdinaryWindowRuntime
         guard !wallpaperPaused else { return }
         guard let key = pendingMinimized.first else { return }
         let window = NativeSpaceWindow(pid:key.pid, birth:key.birth, number:key.number)
-        guard minimizeTask == nil, !releasing, !terminationOwnsLane, let engine, engine.canObserve, let session = engine.session,
-              session.owner.backend == .spaces, let witness, let feed,
-              granted?.lifetimes[window] == witness.lifetime(of:window) else { return }
+        var rejection: String?
+        func checked(_ value: Bool, _ reason: String) -> Bool {
+            if !value { rejection = reason }
+            return value
+        }
+        guard checked(minimizeTask == nil, "minimize-task"), checked(!releasing, "release-task"),
+              checked(!terminationOwnsLane, "termination"), let engine,
+              checked(engine.canObserve, "engine-can-observe"), let session = engine.session,
+              checked(session.owner.backend == .spaces, "backend"), let witness, let feed,
+              checked(granted?.lifetimes[window] == witness.lifetime(of:window), "lifetime") else {
+            traceLifecycle("minimize-drain-deferred", fields: ["key": Self.traceKey(key),
+                "reason": rejection ?? "missing-owner-context",
+                "controller": (self.engine?.observationSchedulingFacts).map { $0 as Any } ?? NSNull()])
+            return
+        }
         let token = revision, scope = witness.scope
+        traceLifecycle("minimize-drain-started", fields: ["key": Self.traceKey(key)])
         minimizeTask = Task { [weak self, weak feed] in
             guard let self, let feed else { return }
-            defer { minimizeTask = nil; feed.changed() }
+            defer {
+                traceLifecycle("minimize-drain-ended", fields: ["key": Self.traceKey(key)])
+                minimizeTask = nil; feed.changed()
+            }
             await heldRefresh?.value
             guard revision == token, !releasing, !session.isFrozen else { return }
             do {
@@ -1133,13 +1186,19 @@ import NearpaneOrdinaryWindowRuntime
                     self?.revision == token && self?.releasing == false && self?.wallpaperPaused == false && !Task.isCancelled
                 }
                 pendingMinimized.removeAll { $0 == key }
+                traceLifecycle("minimize-event-retired", fields: ["key": Self.traceKey(key)])
                 granted = try consent(for:scope, evidence:session.owner.evidence, feed:feed)
                 projectHeld(feed.groups, in:scope)
                 await armArrivals(in:feed, revision:token)
             } catch {
+                traceLifecycle("minimize-drain-rejected", fields: ["key": Self.traceKey(key),
+                    "error": (error as? StageSwitchError).map { String(describing: $0) } ?? "other"])
                 recoveryRequested = engine.coordinator.requiresRecovery
                 if recoveryRequested && !wallpaperPaused { systemTakesOver() }
-                else if (error as? StageSwitchError) != .busy { pendingMinimized.removeAll { $0 == key } }
+                else if (error as? StageSwitchError) != .busy {
+                    pendingMinimized.removeAll { $0 == key }
+                    traceLifecycle("minimize-event-discarded", fields: ["key": Self.traceKey(key)])
+                }
             }
         }
     }

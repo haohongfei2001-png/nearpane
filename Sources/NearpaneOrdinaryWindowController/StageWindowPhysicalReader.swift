@@ -92,41 +92,126 @@ enum StageWindowPhysicalReader {
     /// Unlike admission and normal switching, this read does not require the home desktop to
     /// be current. It observes only the retained AX window and the real Space membership.
     static func returnedHome(_ id: ManagedWindowID, original: AXUIElement, home: OrdinaryDesktopIdentity,
-                             frame: SurfaceRect, allowMinimized: Bool, retainedStandardWindow: Bool = false) throws -> Bool {
-        guard AXIsProcessTrusted(), NPProbeReadOnlyCatalog() == 1, let homeNumber = UInt64(home.record), homeNumber > 0 else {
+                             frame: SurfaceRect, allowMinimized: Bool, retainedStandardWindow: Bool = false,
+                             rejected: ((String, [String: Any]) -> Void)? = nil) throws -> Bool {
+        var phase = "environment/home-number"
+        func checked(_ value: Bool, _ step: String) -> Bool {
+            if rejected != nil { phase = step }
+            return value
+        }
+        func parseHomeNumber() -> UInt64? {
+            if rejected != nil { phase = "environment/home-number" }
+            return UInt64(home.record)
+        }
+        guard checked(AXIsProcessTrusted(), "environment/accessibility"),
+              checked(NPProbeReadOnlyCatalog() == 1, "environment/catalog-probe"),
+              let homeNumber = parseHomeNumber(), checked(homeNumber > 0, "environment/home-number") else {
+            rejected?("physical/" + phase, [:])
             throw StageSwitchError.unavailable
         }
-        func read() -> Bool {
+        func read(_ sample: Int) -> Bool {
             var pid: pid_t = 0
-            guard AXUIElementGetPid(original, &pid) == .success, pid == id.pid, number(original) == id.number,
-                  let fields = OrdinaryFocusAttributes(original, retainedStandardWindow: retainedStandardWindow),
-                  let inventory = NPReadInventory() as? [[String: Any]],
-                  let forward = NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64],
-                  let reverse = NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
-                  let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
-                  rows.count == 1, let row = rows.first else { return false }
+            var actualNumber: UInt32?, actualFrame: CGRect?, minimized: Bool?
+            var inventoryCount: Int?, forward: [UInt64]?, reverseCount: Int?, reverseMatches: Int?, rowCount: Int?
+            var reads = [String]()
+            func observed<T>(_ step: String, _ value: T, capture: (T) -> Void) -> T {
+                if rejected != nil { phase = step; reads.append(step); capture(value) }
+                return value
+            }
+            // Each wrapper receives the result of the original query at the same
+            // short-circuit position. Diagnostics never fetch a missing field.
+            guard checked(AXUIElementGetPid(original, &pid) == .success, "ax-pid-read"),
+                  checked(pid == id.pid, "ax-pid-match"),
+                  observed("ax-number", number(original), capture: { actualNumber = $0 }) == id.number,
+                  let fields = observed("ax-attributes", OrdinaryFocusAttributes(original, retainedStandardWindow: retainedStandardWindow),
+                      capture: { actualFrame = $0?.frame; minimized = $0?.minimized }),
+                  let inventory = observed("inventory", NPReadInventory() as? [[String: Any]], capture: { inventoryCount = $0?.count }),
+                  let members = observed("forward-membership", NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64], capture: { forward = $0 }),
+                  let reverse = observed("reverse-membership", NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
+                      capture: { reverseCount = $0?.count; reverseMatches = $0?.filter { $0 == id.number }.count }),
+                  let rows = observed("cg-description", CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
+                      capture: { rowCount = $0?.count }),
+                  checked(rows.count == 1, "cg-row-count"), let row = rows.first else {
+                if let rejected {
+                    var facts: [String: Any] = ["sample": sample, "actualAXPID": pid, "queriesCompleted": reads,
+                        "actualAXNumber": actualNumber.map { $0 as Any } ?? NSNull(),
+                        "actualMinimized": minimized.map { $0 as Any } ?? NSNull(),
+                        "inventoryDisplayCount": inventoryCount.map { $0 as Any } ?? NSNull(),
+                        "forwardMembership": forward.map { Array($0.prefix(16)) as Any } ?? NSNull(),
+                        "forwardMembershipCount": forward.map { $0.count as Any } ?? NSNull(),
+                        "forwardMembershipTruncated": forward.map { ($0.count > 16) as Any } ?? NSNull(),
+                        "reverseMembershipCount": reverseCount.map { $0 as Any } ?? NSNull(),
+                        "reverseHomeMatches": reverseMatches.map { $0 as Any } ?? NSNull(),
+                        "cgRowCount": rowCount.map { $0 as Any } ?? NSNull()]
+                    if let actualFrame { facts["actualAXFrame"] = returnFrameFacts(actualFrame) }
+                    rejected("physical/" + phase, facts)
+                }
+                return false
+            }
+            let matchRejected: ((String, [String: Any]) -> Void)?
+            if let rejected {
+                matchRejected = { step, facts in
+                    var facts = facts
+                    facts["sample"] = sample; facts["actualAXPID"] = pid
+                    facts["actualAXNumber"] = actualNumber.map { $0 as Any } ?? NSNull()
+                    rejected("physical/" + step, facts)
+                }
+            } else { matchRejected = nil }
             return returnedHomeMatches(id, home: home, expected: frame, frame: fields.frame, minimized: fields.minimized,
-                allowMinimized: allowMinimized, inventory: inventory, forward: forward, reverse: reverse, window: row)
+                allowMinimized: allowMinimized, inventory: inventory, forward: members, reverse: reverse, window: row,
+                rejected: matchRejected)
         }
         // The two independent samples also reject a Space deletion or membership change
         // during the read. Neither sample changes focus, desktop, window order or geometry.
-        return read() && read()
+        return read(1) && read(2)
+    }
+
+    private static func returnFrameFacts(_ frame: CGRect) -> [String: Any] {
+        let values = [frame.minX, frame.minY, frame.width, frame.height]
+        return ["values": values.map { $0.isFinite ? $0 as Any : NSNull() },
+                "finite": values.allSatisfy(\.isFinite), "positiveSize": frame.width > 0 && frame.height > 0]
     }
 
     static func returnedHomeMatches(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity, expected: SurfaceRect,
                                     frame: CGRect, minimized: Bool?, allowMinimized: Bool = false,
                                     inventory: [[String: Any]], forward: [UInt64], reverse: [UInt32],
-                                    window: [String: Any]) -> Bool {
+                                    window: [String: Any], rejected: ((String, [String: Any]) -> Void)? = nil) -> Bool {
+        var phase = "home-number", checks = [String: Bool]()
+        func checked(_ value: Bool, _ step: String) -> Bool {
+            if rejected != nil { phase = step; checks[step] = value }
+            return value
+        }
         guard let record = UInt64(home.record),
-              OrdinaryDesktopMembership.restored(display: home.display, record: record, uuid: home.uuid,
-                  inventory: inventory, members: forward),
-              reverse.filter({ $0 == id.number }).count == 1,
-              window[kCGWindowNumber as String] as? UInt32 == id.number,
-              window[kCGWindowOwnerPID as String] as? Int32 == id.pid,
-              window[kCGWindowLayer as String] as? Int == 0,
-              minimized == false || (allowMinimized && minimized == true),
-              frame.width > 0, frame.height > 0, [frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite),
-              frame == CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height) else { return false }
+              checked(OrdinaryDesktopMembership.restored(display: home.display, record: record, uuid: home.uuid,
+                  inventory: inventory, members: forward), "home-membership"),
+              checked(reverse.filter({ $0 == id.number }).count == 1, "reverse-home-membership"),
+              checked(window[kCGWindowNumber as String] as? UInt32 == id.number, "cg-window-number"),
+              checked(window[kCGWindowOwnerPID as String] as? Int32 == id.pid, "cg-window-pid"),
+              checked(window[kCGWindowLayer as String] as? Int == 0, "cg-window-layer"),
+              checked(minimized == false || (allowMinimized && minimized == true), "minimized"),
+              checked(frame.width > 0, "frame-width"), checked(frame.height > 0, "frame-height"),
+              checked([frame.minX, frame.minY, frame.width, frame.height].allSatisfy(\.isFinite), "frame-finite"),
+              checked(frame == CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height), "frame-match") else {
+            if let rejected {
+                var facts: [String: Any] = ["checks": checks, "actualMinimized": minimized.map { $0 as Any } ?? NSNull(),
+                    "allowMinimized": allowMinimized, "actualAXFrame": returnFrameFacts(frame),
+                    "frameMatchesExpected": frame == CGRect(x: expected.x, y: expected.y, width: expected.width, height: expected.height),
+                    "forwardMembership": Array(forward.prefix(16)), "forwardMembershipCount": forward.count,
+                    "forwardMembershipTruncated": forward.count > 16, "reverseMembershipCount": reverse.count,
+                    "reverseHomeMatches": reverse.filter { $0 == id.number }.count, "inventoryDisplayCount": inventory.count,
+                    "actualCGNumber": (window[kCGWindowNumber as String] as? UInt32).map { $0 as Any } ?? NSNull(),
+                    "actualCGPID": (window[kCGWindowOwnerPID as String] as? Int32).map { $0 as Any } ?? NSNull(),
+                    "actualCGLayer": (window[kCGWindowLayer as String] as? Int).map { $0 as Any } ?? NSNull(),
+                    "actualCGOnscreen": (window[kCGWindowIsOnscreen as String] as? Bool).map { $0 as Any } ?? NSNull(),
+                    "onscreenSource": "existing-exact-CG-description"]
+                if let bounds = window[kCGWindowBounds as String] as? [String: Any],
+                   let cgFrame = CGRect(dictionaryRepresentation: bounds as CFDictionary) {
+                    facts["actualCGFrame"] = returnFrameFacts(cgFrame)
+                }
+                rejected(phase, facts)
+            }
+            return false
+        }
         // Mission Control may transform CG bounds. The original AX frame is the layout
         // being restored; visibility and transformed screen geometry are not its identity.
         return true

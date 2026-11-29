@@ -9,7 +9,67 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current repair: protect the whole R4 job while publishing real foreground samples
+## 78bf65d: fifteen real selections, followed by a failed final return
+
+[The exact original run](cloud-78bf65d-scheduling/README.md) preserves all three
+lanes of [46256406288](https://github.com/haohongfei2001-png/nearpane/actions/runs/46256406288),
+including the source failure and final FULL recovery WAL. Qualification remains
+false. The original run was not retried.
+
+| Lane | Actual inputs / double physical confirmations | Result and remaining boundary |
+| --- | --- | --- |
+| FAST | **1 / 0** | C cold continuation succeeds; the first FOCUS preflight's closing directory loses three global rows and rejects before a fixture write; cleanup true |
+| FULL | **15 / 15**, **two explicit settled checkpoints** | Real hidden-Space HIDE/SHOW/focus and group merge/split pass; final closing scope is revoked, yellow routing fails, and cleanup is false |
+| Diagnostics | Formal R4 NOT_RUN | Independent controller and cleanup pass; this is not product qualification |
+
+D is exercised in all sixteen protected selection jobs, with zero new observer
+producers inside those jobs. FULL records 457 complete foreground publications.
+A also runs once, staged335 → confirmed336, and the next actual group choice
+succeeds with the same owner. C runs in FAST, staged5 → complete6. B has no hit
+in this run. These are actual coverage findings, not a controlled speed
+comparison or fifteen complete transaction settlements.
+
+FULL's first refusal occurs after its fifteenth physical confirmation: final
+Witness closing revision540 loses its metadata scope while the producer is
+still awaiting projection. The caller is not cancelled and its Feed epoch is
+unchanged. Source order narrows the path to external Session revocation, but
+the original trace does not identify the top-level Host callback. Scope
+ownership has no automatic timeout. The later unissued button attempt is not
+a sixteenth successful input.
+
+The old worker does return its two hidden leases and closes with owned=0.
+The product's independent return still fails for window55, and its WAL retains
+owner/pending/owned state. The raw failure does not distinguish that window's
+minimization, membership, frame or identity. That unresolved return remains a
+release blocker; worker teardown is narrower evidence.
+
+Original source checks report Rust188 PASS and Swift386: **384 pass, one fail,
+one skip**. The only failure is the original two-second MainActor response test.
+The [companion fixture repair](async-hint-target/README.md) removes synthetic
+blocking waits while preserving the original synchronous native injection and
+response assertions. On the isolated Mac, both the clean baseline and corrected
+patch pass the same CI scope: **385 pass, one skip**. This removes a known test
+scheduling risk but does not reproduce or uniquely explain the cloud failure.
+The broader baseline's unrelated layout failure and the first compile failure
+are retained alongside the final pass.
+
+## Current diagnostics: identify the revocation and exact return refusal
+
+The next narrow change records existing Host/Session revocation sources,
+actual minimize registrations and notices, pending-event deferral, worker close
+and each original return confirmation. It uses already-read facts and preserves
+all queries, short-circuit guards, deadlines and return permissions. The common
+`canObserve` getter has no new logging; pending-minimize refusal is the bounded
+location for stored scheduling facts.
+
+[Combined target verification](r4-revocation-target/README.md) passes the original
+CI scope: **386 cases, 385 pass, one skip, zero failures/errors**, with all eleven
+combined source/test hashes verified before and after. The original source FAIL
+and native cleanup failure are retained. The next exact-head native run must
+name the actual revocation and return condition before any recovery semantics
+can be changed.
+
+## Implemented repair: protect the whole R4 job while publishing real foreground samples
 
 The original 0c42 FAST seventh input completes its initial foreground read,
 then admits a new background observer between subsequent Witness stages. That

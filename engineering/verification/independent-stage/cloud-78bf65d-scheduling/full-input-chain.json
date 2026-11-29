@@ -1,0 +1,5119 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "full-product.stderr.log.gz",
+  "productReceipt": "full-product-result.json.gz",
+  "inputChains": [
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1567.2676785833335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1575.2676785833335,
+        "route": "externalAXPress",
+        "step": "singletonCycle/0",
+        "uptime": 1567.344515125,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 56,
+        "event": "independentStageProduct",
+        "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1567.2925807916668
+      },
+      "dequeue": {
+        "originalLine": 57,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 1567.2930749583334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 475,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "4B7BF7AE-D9E6-45BD-AD2D-196CBDD1AF52",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1573.0755304583333
+      },
+      "intervalEnd": 1573.0755304583333,
+      "workerOperationCounts": {
+        "LAUNCH": 1,
+        "HEALTH": 5,
+        "READBACK": 8,
+        "HIDE": 2
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 165,
+          "uptime": 1570.4256750416669,
+          "operation": 8,
+          "intent": "4B90B57B-E731-41C8-8241-BC47E9AAF8FE",
+          "status": 0,
+          "detail": 227,
+          "owned": 0,
+          "durationMS": 918.4292916665981,
+          "cancelled": false
+        },
+        {
+          "originalLine": 169,
+          "uptime": 1570.4273865,
+          "operation": 6,
+          "intent": "EA05B121-2FD2-4EFA-BA52-EC1CB25F22C5",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 0.6852500000604778,
+          "cancelled": false
+        },
+        {
+          "originalLine": 199,
+          "uptime": 1570.6479455,
+          "operation": 2,
+          "intent": "576D43D3-5887-49C5-BC80-58B4215FC776",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 30.524833333174684,
+          "cancelled": false
+        },
+        {
+          "originalLine": 203,
+          "uptime": 1570.6755104166668,
+          "operation": 2,
+          "intent": "576D43D3-5887-49C5-BC80-58B4215FC776",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 18.652666666866935,
+          "cancelled": false
+        },
+        {
+          "originalLine": 207,
+          "uptime": 1570.6930522916668,
+          "operation": 2,
+          "intent": "8CEC0F36-0F43-4E2B-B49A-69A6A2FC023A",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 15.47308333329056,
+          "cancelled": false
+        },
+        {
+          "originalLine": 211,
+          "uptime": 1570.717045,
+          "operation": 2,
+          "intent": "8CEC0F36-0F43-4E2B-B49A-69A6A2FC023A",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 22.12124999982734,
+          "cancelled": false
+        },
+        {
+          "originalLine": 215,
+          "uptime": 1570.746372,
+          "operation": 2,
+          "intent": "6C1B1CA1-5990-4B1B-A66C-BC76D789ED88",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 16.947041666526275,
+          "cancelled": false
+        },
+        {
+          "originalLine": 219,
+          "uptime": 1570.7618994583333,
+          "operation": 2,
+          "intent": "6C1B1CA1-5990-4B1B-A66C-BC76D789ED88",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 14.513583333382485,
+          "cancelled": false
+        },
+        {
+          "originalLine": 223,
+          "uptime": 1570.7711902916667,
+          "operation": 6,
+          "intent": "334C8191-82A2-4407-910A-6FE29ADFE8C5",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 5.8692499999324355,
+          "cancelled": false
+        },
+        {
+          "originalLine": 294,
+          "uptime": 1571.5811050416667,
+          "operation": 6,
+          "intent": "A428D819-51A5-44B0-B3C3-3624A86C48EB",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 19.73112499990748,
+          "cancelled": false
+        },
+        {
+          "originalLine": 318,
+          "uptime": 1571.8648757083333,
+          "operation": 3,
+          "intent": "A428D819-51A5-44B0-B3C3-3624A86C48EB",
+          "status": 0,
+          "detail": 224,
+          "owned": 1,
+          "durationMS": 90.3382916665123,
+          "cancelled": false
+        },
+        {
+          "originalLine": 322,
+          "uptime": 1571.8836922083335,
+          "operation": 2,
+          "intent": "A428D819-51A5-44B0-B3C3-3624A86C48EB",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 17.864250000002357,
+          "cancelled": false
+        },
+        {
+          "originalLine": 360,
+          "uptime": 1572.2310453750001,
+          "operation": 6,
+          "intent": "FCA90BBD-4072-4751-B864-337F2D8B6D9B",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 18.42337499988389,
+          "cancelled": false
+        },
+        {
+          "originalLine": 378,
+          "uptime": 1572.4021835833335,
+          "operation": 3,
+          "intent": "FCA90BBD-4072-4751-B864-337F2D8B6D9B",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 40.73225000001912,
+          "cancelled": false
+        },
+        {
+          "originalLine": 382,
+          "uptime": 1572.4242476666668,
+          "operation": 2,
+          "intent": "FCA90BBD-4072-4751-B864-337F2D8B6D9B",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 17.447749999973894,
+          "cancelled": false
+        },
+        {
+          "originalLine": 472,
+          "uptime": 1573.0470214583333,
+          "operation": 6,
+          "intent": "BE745A26-F718-40F0-89F0-AC0020274D28",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 20.199374999947395,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 154,
+          "uptime": 1569.4664767916668,
+          "sequence": 1,
+          "pid": 0,
+          "window": 0,
+          "local": false
+        },
+        {
+          "originalLine": 194,
+          "uptime": 1570.6119851666667,
+          "sequence": 2,
+          "pid": 0,
+          "window": 0,
+          "local": false
+        },
+        {
+          "originalLine": 248,
+          "uptime": 1570.9408699583335,
+          "sequence": 3,
+          "pid": 0,
+          "window": 0,
+          "local": false
+        },
+        {
+          "originalLine": 270,
+          "uptime": 1571.4245398333335,
+          "sequence": 4,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 287,
+          "uptime": 1571.5450258750002,
+          "sequence": 5,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 311,
+          "uptime": 1571.7608098750002,
+          "sequence": 6,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 336,
+          "uptime": 1572.0603602916667,
+          "sequence": 7,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 353,
+          "uptime": 1572.1996958333334,
+          "sequence": 8,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 374,
+          "uptime": 1572.3571057916668,
+          "sequence": 9,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 396,
+          "uptime": 1572.5245886666667,
+          "sequence": 10,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 413,
+          "uptime": 1572.6085832083334,
+          "sequence": 11,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 430,
+          "uptime": 1572.7625983333335,
+          "sequence": 12,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 447,
+          "uptime": 1572.8972735416667,
+          "sequence": 13,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 467,
+          "uptime": 1573.0254857083335,
+          "sequence": 14,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 5208.531250000078,
+          "step": "singletonCycle/0",
+          "uptime": 1572.4762266250002,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 61,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 1567.2994429166667,
+          "window": 55
+        },
+        {
+          "originalLine": 70,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 83.5093333334953,
+              "resultPresent": true,
+              "revision": 4,
+              "step": "first-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": true,
+          "durationMS": 85.65020833339076,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": false,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "revision": 4,
+          "step": "existing-group-binding",
+          "uptime": 1567.385483,
+          "window": 55
+        },
+        {
+          "originalLine": 473,
+          "completed": true,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "activate",
+          "phase": "group-choice-exit",
+          "uptime": 1573.0752585416667
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+        "inputUptime": 1573.7499615833335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1581.7499615833335,
+        "route": "externalAXPress",
+        "step": "singletonCycle/1",
+        "uptime": 1573.8924785833335,
+        "window": 57
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 523,
+        "event": "independentStageProduct",
+        "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1573.847015125
+      },
+      "dequeue": {
+        "originalLine": 527,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1573.8493072916667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 854,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "89EB7C5D-904F-48BB-A8B7-039B7255A2B8",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1577.211861125
+      },
+      "intervalEnd": 1577.211861125,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 577,
+          "uptime": 1574.3299004583334,
+          "operation": 6,
+          "intent": "9634C0A9-7EB9-4FF2-85AB-F453AA0B3373",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 30.73170833340555,
+          "cancelled": false
+        },
+        {
+          "originalLine": 598,
+          "uptime": 1574.5887674166668,
+          "operation": 2,
+          "intent": "FE723DE8-B9F6-40F8-9859-B8B3A700AD0F",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 12.189416666615216,
+          "cancelled": false
+        },
+        {
+          "originalLine": 602,
+          "uptime": 1574.5997320833335,
+          "operation": 2,
+          "intent": "FE723DE8-B9F6-40F8-9859-B8B3A700AD0F",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 6.944791666683159,
+          "cancelled": false
+        },
+        {
+          "originalLine": 608,
+          "uptime": 1574.6409833333335,
+          "operation": 6,
+          "intent": "13B79287-013B-466D-8B64-4D73096315C2",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 28.881083333317292,
+          "cancelled": false
+        },
+        {
+          "originalLine": 629,
+          "uptime": 1574.908828375,
+          "operation": 4,
+          "intent": "13B79287-013B-466D-8B64-4D73096315C2",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 78.97833333345261,
+          "cancelled": false
+        },
+        {
+          "originalLine": 633,
+          "uptime": 1574.9253617916668,
+          "operation": 2,
+          "intent": "13B79287-013B-466D-8B64-4D73096315C2",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 15.375166666672158,
+          "cancelled": false
+        },
+        {
+          "originalLine": 670,
+          "uptime": 1575.3328924583334,
+          "operation": 6,
+          "intent": "FAAB6798-2D4B-4A70-B85E-4EA197E5AD05",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 23.479124999994383,
+          "cancelled": false
+        },
+        {
+          "originalLine": 732,
+          "uptime": 1575.9037048333334,
+          "operation": 6,
+          "intent": "5748EDA1-0E1B-4FF8-9923-276FA13662C9",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 21.405958333161834,
+          "cancelled": false
+        },
+        {
+          "originalLine": 753,
+          "uptime": 1576.2484666666667,
+          "operation": 3,
+          "intent": "5748EDA1-0E1B-4FF8-9923-276FA13662C9",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 70.81637499982207,
+          "cancelled": false
+        },
+        {
+          "originalLine": 757,
+          "uptime": 1576.2842056250001,
+          "operation": 2,
+          "intent": "5748EDA1-0E1B-4FF8-9923-276FA13662C9",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 34.0165416664604,
+          "cancelled": false
+        },
+        {
+          "originalLine": 852,
+          "uptime": 1577.201615375,
+          "operation": 6,
+          "intent": "C737DFC8-886B-434C-929F-57DA787DB996",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 22.353125000108776,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 551,
+          "uptime": 1574.1108711666668,
+          "sequence": 15,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 570,
+          "uptime": 1574.2973283333333,
+          "sequence": 16,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 593,
+          "uptime": 1574.5747739583335,
+          "sequence": 17,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 625,
+          "uptime": 1574.816897875,
+          "sequence": 18,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 650,
+          "uptime": 1575.147128125,
+          "sequence": 19,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 664,
+          "uptime": 1575.2988487500002,
+          "sequence": 20,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 688,
+          "uptime": 1575.4795310000002,
+          "sequence": 21,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 708,
+          "uptime": 1575.7272752916667,
+          "sequence": 22,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 725,
+          "uptime": 1575.8773662083333,
+          "sequence": 23,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 749,
+          "uptime": 1576.1733895,
+          "sequence": 24,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 774,
+          "uptime": 1576.4496263333335,
+          "sequence": 25,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 788,
+          "uptime": 1576.6670820000002,
+          "sequence": 26,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 810,
+          "uptime": 1576.8143247500002,
+          "sequence": 27,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 827,
+          "uptime": 1576.9940343333335,
+          "sequence": 28,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 847,
+          "uptime": 1577.1779276666668,
+          "sequence": 29,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2561.0597083332323,
+          "step": "singletonCycle/1",
+          "uptime": 1576.3110229166668,
+          "window": 57
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 853,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1577.2116682916667
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "2E19D26B-2CC3-4EF3-8B90-EC42B240C239",
+        "inputUptime": 1576.734617,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1584.734617,
+        "route": "externalAXPress",
+        "step": "singletonCycle/2",
+        "uptime": 1576.8173340416668,
+        "window": 58
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 802,
+        "event": "independentStageProduct",
+        "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1576.749456875
+      },
+      "dequeue": {
+        "originalLine": 855,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1577.2120102916667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1198,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "7096F8B9-19AC-4755-9E60-2753B4359806",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1581.296961625
+      },
+      "intervalEnd": 1581.296961625,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 901,
+          "uptime": 1577.5591849166667,
+          "operation": 6,
+          "intent": "599B79F7-9242-4EE6-B39B-F736A2EDF2C7",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 27.775208333196133,
+          "cancelled": false
+        },
+        {
+          "originalLine": 922,
+          "uptime": 1577.6909135,
+          "operation": 2,
+          "intent": "B09F383D-DEC5-47F4-B770-C15BB5925D59",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.910458333337374,
+          "cancelled": false
+        },
+        {
+          "originalLine": 926,
+          "uptime": 1577.7118462916667,
+          "operation": 2,
+          "intent": "B09F383D-DEC5-47F4-B770-C15BB5925D59",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.738041666641948,
+          "cancelled": false
+        },
+        {
+          "originalLine": 932,
+          "uptime": 1577.7442707500002,
+          "operation": 6,
+          "intent": "E275CFE9-FA52-40DF-AEFB-4E4CD7E7242A",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 27.559708333228627,
+          "cancelled": false
+        },
+        {
+          "originalLine": 953,
+          "uptime": 1577.9444260416667,
+          "operation": 4,
+          "intent": "E275CFE9-FA52-40DF-AEFB-4E4CD7E7242A",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 66.66854166655867,
+          "cancelled": false
+        },
+        {
+          "originalLine": 957,
+          "uptime": 1577.9756549583335,
+          "operation": 2,
+          "intent": "E275CFE9-FA52-40DF-AEFB-4E4CD7E7242A",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 29.169166666633828,
+          "cancelled": false
+        },
+        {
+          "originalLine": 996,
+          "uptime": 1579.0153319583335,
+          "operation": 6,
+          "intent": "B7412C1A-F32F-40B5-8654-D8CC774554C2",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 20.197333333499046,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1059,
+          "uptime": 1579.8562298333334,
+          "operation": 6,
+          "intent": "322FB06D-D084-4D49-8D86-04FE4D117F09",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 12.958708333144386,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1080,
+          "uptime": 1580.0583538333335,
+          "operation": 3,
+          "intent": "322FB06D-D084-4D49-8D86-04FE4D117F09",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 80.58529166669359,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1084,
+          "uptime": 1580.0756980416668,
+          "operation": 2,
+          "intent": "322FB06D-D084-4D49-8D86-04FE4D117F09",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.762041666675941,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1196,
+          "uptime": 1581.2920132083334,
+          "operation": 6,
+          "intent": "9CCB6C05-FDC1-4941-AE9D-45FF24A97483",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 31.98483333335389,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 875,
+          "uptime": 1577.4075697916667,
+          "sequence": 30,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 896,
+          "uptime": 1577.5298840833334,
+          "sequence": 31,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 917,
+          "uptime": 1577.6683856666668,
+          "sequence": 32,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 946,
+          "uptime": 1577.8671314583335,
+          "sequence": 33,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 977,
+          "uptime": 1578.8727530833335,
+          "sequence": 34,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 991,
+          "uptime": 1578.99152475,
+          "sequence": 35,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1012,
+          "uptime": 1579.1310771666667,
+          "sequence": 36,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1035,
+          "uptime": 1579.6079477083335,
+          "sequence": 37,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1052,
+          "uptime": 1579.8280915833334,
+          "sequence": 38,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1076,
+          "uptime": 1579.9742608333333,
+          "sequence": 39,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1098,
+          "uptime": 1580.2341312083333,
+          "sequence": 40,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1115,
+          "uptime": 1580.4327249583334,
+          "sequence": 41,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1135,
+          "uptime": 1580.649656625,
+          "sequence": 42,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1154,
+          "uptime": 1580.8281208333335,
+          "sequence": 43,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1174,
+          "uptime": 1581.0501825416668,
+          "sequence": 44,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1191,
+          "uptime": 1581.257641875,
+          "sequence": 45,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 3425.6512916667816,
+          "step": "singletonCycle/2",
+          "uptime": 1580.1602834166667,
+          "window": 58
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 853,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1577.2116682916667
+        },
+        {
+          "originalLine": 1197,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1581.2967795833333
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1580.6616135000002,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1588.6616135000002,
+        "route": "externalAXPress",
+        "step": "singletonCycle/3",
+        "uptime": 1580.6720460416668,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 1142,
+        "event": "independentStageProduct",
+        "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1580.662292375
+      },
+      "dequeue": {
+        "originalLine": 1199,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1581.2970847083334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1525,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "CC47F31B-A6D0-4B3F-A6AC-B91001579764",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1584.5317359583335
+      },
+      "intervalEnd": 1584.5317359583335,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 1248,
+          "uptime": 1581.6920441250002,
+          "operation": 6,
+          "intent": "25638B41-E347-4879-B243-992E7330BF55",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 28.871041666661768,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1269,
+          "uptime": 1581.9001734166668,
+          "operation": 2,
+          "intent": "2E7532CF-D7F8-4D1E-B4E0-32941CEBBC77",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.347333333371353,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1273,
+          "uptime": 1581.9257791250002,
+          "operation": 2,
+          "intent": "2E7532CF-D7F8-4D1E-B4E0-32941CEBBC77",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 17.734333333237373,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1279,
+          "uptime": 1581.9758396250002,
+          "operation": 6,
+          "intent": "AB8CB625-7C97-4033-9A23-CE2528795179",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 41.99645833341492,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1300,
+          "uptime": 1582.244625125,
+          "operation": 4,
+          "intent": "AB8CB625-7C97-4033-9A23-CE2528795179",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 131.7120833334684,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1304,
+          "uptime": 1582.2588635000002,
+          "operation": 2,
+          "intent": "AB8CB625-7C97-4033-9A23-CE2528795179",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 13.201375000107873,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1340,
+          "uptime": 1582.6315833333335,
+          "operation": 6,
+          "intent": "816E27FB-005C-4CDA-BE24-0A183A063367",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 19.337875000019267,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1403,
+          "uptime": 1583.2810875416667,
+          "operation": 6,
+          "intent": "4E285359-E27E-4C01-A239-F964556D4152",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 17.320291666692356,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1424,
+          "uptime": 1583.5587312083335,
+          "operation": 3,
+          "intent": "4E285359-E27E-4C01-A239-F964556D4152",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 112.56054166688045,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1428,
+          "uptime": 1583.5752039583335,
+          "operation": 2,
+          "intent": "4E285359-E27E-4C01-A239-F964556D4152",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.23733333351629,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1523,
+          "uptime": 1584.5188614166668,
+          "operation": 6,
+          "intent": "23A69ACD-475D-4453-AEC9-85E7F34D969D",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 38.06520833313698,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 1222,
+          "uptime": 1581.4832522083334,
+          "sequence": 46,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1243,
+          "uptime": 1581.6615244166667,
+          "sequence": 47,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1264,
+          "uptime": 1581.878762625,
+          "sequence": 48,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1296,
+          "uptime": 1582.100616125,
+          "sequence": 49,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1321,
+          "uptime": 1582.4502034583334,
+          "sequence": 50,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1335,
+          "uptime": 1582.6075052083334,
+          "sequence": 51,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1359,
+          "uptime": 1582.7985250000002,
+          "sequence": 52,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 1379,
+          "uptime": 1583.1313505833334,
+          "sequence": 53,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1396,
+          "uptime": 1583.2598656666667,
+          "sequence": 54,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1420,
+          "uptime": 1583.44151925,
+          "sequence": 55,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1445,
+          "uptime": 1583.7766195416668,
+          "sequence": 56,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1459,
+          "uptime": 1583.9980872916667,
+          "sequence": 57,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1481,
+          "uptime": 1584.1565005833334,
+          "sequence": 58,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1498,
+          "uptime": 1584.3155497500002,
+          "sequence": 59,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1516,
+          "uptime": 1584.4767356250002,
+          "sequence": 60,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2916.617041666541,
+          "step": "singletonCycle/3",
+          "uptime": 1583.5782332916667,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 1197,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1581.2967795833333
+        },
+        {
+          "originalLine": 1524,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1584.5315650416667
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+        "inputUptime": 1584.0114646666668,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1592.0114646666668,
+        "route": "externalAXPress",
+        "step": "singletonCycle/4",
+        "uptime": 1584.0765750416667,
+        "window": 57
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 1466,
+        "event": "independentStageProduct",
+        "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1584.0121075000002
+      },
+      "dequeue": {
+        "originalLine": 1526,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1584.5318619583334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 1832,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "CE0501E2-D60E-47F3-B362-D534B937D35B",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1587.7462842916668
+      },
+      "intervalEnd": 1587.7462842916668,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 1572,
+          "uptime": 1584.9009600833335,
+          "operation": 6,
+          "intent": "E12BF03E-0274-41C4-B6EB-51314DA40D44",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 22.70025000007081,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1593,
+          "uptime": 1585.1110343750001,
+          "operation": 2,
+          "intent": "8864F16D-7C18-4CAE-8FC4-98D3AEA4DF6A",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.89704166667616,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1597,
+          "uptime": 1585.1254680000002,
+          "operation": 2,
+          "intent": "8864F16D-7C18-4CAE-8FC4-98D3AEA4DF6A",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 13.282249999974738,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1603,
+          "uptime": 1585.1587530416668,
+          "operation": 6,
+          "intent": "871CD61E-01A9-4C10-B154-EDBEFB484AB7",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 29.215791666729274,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1624,
+          "uptime": 1585.3978404583333,
+          "operation": 4,
+          "intent": "871CD61E-01A9-4C10-B154-EDBEFB484AB7",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 83.50650000011228,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1628,
+          "uptime": 1585.4237525,
+          "operation": 2,
+          "intent": "871CD61E-01A9-4C10-B154-EDBEFB484AB7",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 24.428833333331568,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1667,
+          "uptime": 1585.8781883333334,
+          "operation": 6,
+          "intent": "9FF93EF1-1A56-4FD9-ABA0-B8D675893D58",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 15.058833333341681,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1728,
+          "uptime": 1586.5922800416668,
+          "operation": 6,
+          "intent": "ED047277-6B1C-449B-889A-C4CFB2D06FD8",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 26.34408333324245,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1748,
+          "uptime": 1586.8809122500002,
+          "operation": 3,
+          "intent": "ED047277-6B1C-449B-889A-C4CFB2D06FD8",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 135.20316666654253,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1755,
+          "uptime": 1586.9351082083335,
+          "operation": 2,
+          "intent": "ED047277-6B1C-449B-889A-C4CFB2D06FD8",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 37.98183333333327,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1830,
+          "uptime": 1587.7339514166667,
+          "operation": 6,
+          "intent": "12508989-E58D-408E-814E-58E1E3E8FD02",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 41.115750000017215,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 1546,
+          "uptime": 1584.7088072083334,
+          "sequence": 61,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1567,
+          "uptime": 1584.8764050416667,
+          "sequence": 62,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1588,
+          "uptime": 1585.0854612500002,
+          "sequence": 63,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1620,
+          "uptime": 1585.2997037916668,
+          "sequence": 64,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1645,
+          "uptime": 1585.6280010416667,
+          "sequence": 65,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1660,
+          "uptime": 1585.860128,
+          "sequence": 66,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1683,
+          "uptime": 1586.0241475833334,
+          "sequence": 67,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 1703,
+          "uptime": 1586.4102980416667,
+          "sequence": 68,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1720,
+          "uptime": 1586.5610864583334,
+          "sequence": 69,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1744,
+          "uptime": 1586.731700625,
+          "sequence": 70,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1769,
+          "uptime": 1587.1683340000002,
+          "sequence": 71,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1788,
+          "uptime": 1587.4275840416667,
+          "sequence": 72,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1805,
+          "uptime": 1587.5601385833334,
+          "sequence": 73,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1825,
+          "uptime": 1587.6910201666667,
+          "sequence": 74,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2902.14012499996,
+          "step": "singletonCycle/4",
+          "uptime": 1586.9136152916667,
+          "window": 57
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 1524,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1584.5315650416667
+        },
+        {
+          "originalLine": 1831,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1587.7461122500001
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "2E19D26B-2CC3-4EF3-8B90-EC42B240C239",
+        "inputUptime": 1587.3633582916668,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1595.3633582916668,
+        "route": "externalAXPress",
+        "step": "singletonCycle/5",
+        "uptime": 1587.4001077916669,
+        "window": 58
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 1783,
+        "event": "independentStageProduct",
+        "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1587.3644127083335
+      },
+      "dequeue": {
+        "originalLine": 1833,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1587.7464129166667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2156,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "D7AF029D-F09B-496C-A175-DE38D07E7F4A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1590.8799280416667
+      },
+      "intervalEnd": 1590.8799280416667,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 1879,
+          "uptime": 1588.0896796666668,
+          "operation": 6,
+          "intent": "9A201812-2DCB-4089-B508-24DFF4B21811",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 14.409958333317263,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1900,
+          "uptime": 1588.228339875,
+          "operation": 2,
+          "intent": "89AC7FE5-D1E1-45EB-80AC-1BCBF47BD56D",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 16.341583333314702,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1904,
+          "uptime": 1588.2548880416668,
+          "operation": 2,
+          "intent": "89AC7FE5-D1E1-45EB-80AC-1BCBF47BD56D",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 25.385624999898937,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1911,
+          "uptime": 1588.292226625,
+          "operation": 6,
+          "intent": "7CC6ABB7-ADAC-4219-8B64-730DA1DD9DCA",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 30.053208333129078,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1931,
+          "uptime": 1588.4921442916668,
+          "operation": 4,
+          "intent": "7CC6ABB7-ADAC-4219-8B64-730DA1DD9DCA",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 80.94320833333768,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1935,
+          "uptime": 1588.5088980416667,
+          "operation": 2,
+          "intent": "7CC6ABB7-ADAC-4219-8B64-730DA1DD9DCA",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 15.448125000148138,
+          "cancelled": false
+        },
+        {
+          "originalLine": 1974,
+          "uptime": 1589.028672875,
+          "operation": 6,
+          "intent": "794A8D0A-F1D2-45A4-BA8B-2B91B889A663",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 31.267916666820383,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2037,
+          "uptime": 1589.7757563750001,
+          "operation": 6,
+          "intent": "A542C16A-9705-4369-90AF-85B9B85A2280",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 14.839208333341958,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2055,
+          "uptime": 1590.0093519583334,
+          "operation": 3,
+          "intent": "A542C16A-9705-4369-90AF-85B9B85A2280",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 126.18737499997223,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2059,
+          "uptime": 1590.0451678333334,
+          "operation": 2,
+          "intent": "A542C16A-9705-4369-90AF-85B9B85A2280",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 31.235749999950713,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2154,
+          "uptime": 1590.8761226666668,
+          "operation": 6,
+          "intent": "7A32EF78-B24B-46DD-8D93-D3E935187D9E",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 32.48520833312796,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 1853,
+          "uptime": 1587.945159,
+          "sequence": 75,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1874,
+          "uptime": 1588.0670255416667,
+          "sequence": 76,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1895,
+          "uptime": 1588.2024857083334,
+          "sequence": 77,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1927,
+          "uptime": 1588.4072359583333,
+          "sequence": 78,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1952,
+          "uptime": 1588.7329617916669,
+          "sequence": 79,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1966,
+          "uptime": 1588.9937812083335,
+          "sequence": 80,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 1990,
+          "uptime": 1589.2122148750002,
+          "sequence": 81,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2010,
+          "uptime": 1589.5823895,
+          "sequence": 82,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2030,
+          "uptime": 1589.7494040833335,
+          "sequence": 83,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2051,
+          "uptime": 1589.8787864166668,
+          "sequence": 84,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2076,
+          "uptime": 1590.2974061666669,
+          "sequence": 85,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2090,
+          "uptime": 1590.4663951666669,
+          "sequence": 86,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2112,
+          "uptime": 1590.6130283333334,
+          "sequence": 87,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2129,
+          "uptime": 1590.7253407916667,
+          "sequence": 88,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2149,
+          "uptime": 1590.842172375,
+          "sequence": 89,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2687.237416666676,
+          "step": "singletonCycle/5",
+          "uptime": 1590.0505970833335,
+          "window": 58
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 1831,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1587.7461122500001
+        },
+        {
+          "originalLine": 2155,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1590.8797449583335
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1590.4764240833335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1598.4764240833335,
+        "route": "externalAXPress",
+        "step": "singletonCycle/6",
+        "uptime": 1590.5137987083335,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 2097,
+        "event": "independentStageProduct",
+        "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1590.4770240416667
+      },
+      "dequeue": {
+        "originalLine": 2157,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1590.8800552916668,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2483,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "5AE154E0-F31B-47CF-8CFD-7BC1163113A7",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1594.3962263750002
+      },
+      "intervalEnd": 1594.3962263750002,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 2203,
+          "uptime": 1591.1815996666667,
+          "operation": 6,
+          "intent": "2CA10D03-7DBE-4795-A765-0C3A0BBEBA2E",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 22.73787500007529,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2224,
+          "uptime": 1591.42573175,
+          "operation": 2,
+          "intent": "02183A38-66B0-48BD-A8F0-FB0DAEAC6388",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 76.10216666671477,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2228,
+          "uptime": 1591.4419917916669,
+          "operation": 2,
+          "intent": "02183A38-66B0-48BD-A8F0-FB0DAEAC6388",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 14.615583333352333,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2237,
+          "uptime": 1591.4923196666668,
+          "operation": 6,
+          "intent": "AE7A0F46-6CD1-4D39-8D93-FF57567FF4E0",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 45.5445416666862,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2255,
+          "uptime": 1591.7169589166667,
+          "operation": 4,
+          "intent": "AE7A0F46-6CD1-4D39-8D93-FF57567FF4E0",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 85.40079166664327,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2259,
+          "uptime": 1591.742277125,
+          "operation": 2,
+          "intent": "AE7A0F46-6CD1-4D39-8D93-FF57567FF4E0",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 16.760499999918466,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2298,
+          "uptime": 1592.1754857083333,
+          "operation": 6,
+          "intent": "A13F8103-A0FC-44FF-8664-52F30AF334F9",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 26.943833333461953,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2364,
+          "uptime": 1593.2963706666667,
+          "operation": 6,
+          "intent": "493DB896-536C-47FD-A469-1C84AEAF9C22",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 19.43004166651008,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2385,
+          "uptime": 1593.5808212916668,
+          "operation": 3,
+          "intent": "493DB896-536C-47FD-A469-1C84AEAF9C22",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 113.8911250000092,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2389,
+          "uptime": 1593.601653875,
+          "operation": 2,
+          "intent": "493DB896-536C-47FD-A469-1C84AEAF9C22",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.257541666547695,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2481,
+          "uptime": 1594.3919661250002,
+          "operation": 6,
+          "intent": "DC3DB069-3DD2-4A25-A374-03EF188B14AA",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 16.02512499994191,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 2177,
+          "uptime": 1591.0318845833335,
+          "sequence": 90,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2198,
+          "uptime": 1591.1504690833335,
+          "sequence": 91,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2219,
+          "uptime": 1591.3480325416667,
+          "sequence": 92,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2251,
+          "uptime": 1591.6169926666669,
+          "sequence": 93,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2276,
+          "uptime": 1591.9407888750002,
+          "sequence": 94,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2290,
+          "uptime": 1592.14423175,
+          "sequence": 95,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2314,
+          "uptime": 1592.4436621250002,
+          "sequence": 96,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 2337,
+          "uptime": 1592.9940208333335,
+          "sequence": 97,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2354,
+          "uptime": 1593.2641056250002,
+          "sequence": 98,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2378,
+          "uptime": 1593.46092,
+          "sequence": 99,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2403,
+          "uptime": 1593.8136293750001,
+          "sequence": 100,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2420,
+          "uptime": 1594.0082240000002,
+          "sequence": 101,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2439,
+          "uptime": 1594.1427055833335,
+          "sequence": 102,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2459,
+          "uptime": 1594.25791525,
+          "sequence": 103,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2476,
+          "uptime": 1594.3741369583333,
+          "sequence": 104,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 3152.6740416666144,
+          "step": "singletonCycle/6",
+          "uptime": 1593.629100375,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 2155,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1590.8797449583335
+        },
+        {
+          "originalLine": 2482,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1594.3960664166668
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+        "inputUptime": 1594.0131637916668,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1602.0131637916668,
+        "route": "externalAXPress",
+        "step": "singletonCycle/7",
+        "uptime": 1594.0314442083334,
+        "window": 57
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 2427,
+        "event": "independentStageProduct",
+        "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1594.013677875
+      },
+      "dequeue": {
+        "originalLine": 2484,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1594.396349,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 2807,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "C9856C4D-63DE-46B5-B44A-D3AF28D71387",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1597.5783676666667
+      },
+      "intervalEnd": 1597.5783676666667,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 2530,
+          "uptime": 1594.8739637916667,
+          "operation": 6,
+          "intent": "F5D0C910-1B12-4FAD-8F83-0DB0504C6331",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 125.90104166656602,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2554,
+          "uptime": 1595.0461432916668,
+          "operation": 2,
+          "intent": "EE61CE8A-EBDD-4EE6-A743-1DE171E85228",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 32.31520833332979,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2558,
+          "uptime": 1595.0669830000002,
+          "operation": 2,
+          "intent": "EE61CE8A-EBDD-4EE6-A743-1DE171E85228",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.811125000160246,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2564,
+          "uptime": 1595.101185,
+          "operation": 6,
+          "intent": "59865BA3-21D9-4EDF-8805-5E420C98BA4E",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 23.010291666651028,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2585,
+          "uptime": 1595.3738415833334,
+          "operation": 4,
+          "intent": "59865BA3-21D9-4EDF-8805-5E420C98BA4E",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 92.02687500010143,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2589,
+          "uptime": 1595.3951659583333,
+          "operation": 2,
+          "intent": "59865BA3-21D9-4EDF-8805-5E420C98BA4E",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 19.826875000035216,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2625,
+          "uptime": 1595.7193214583335,
+          "operation": 6,
+          "intent": "9CCA32CB-8F03-4099-8D5F-46DCF75EC1C3",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 19.138208333288276,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2688,
+          "uptime": 1596.386455,
+          "operation": 6,
+          "intent": "A82D0EFD-A1A3-46CD-8ADC-2760BB4E5DE3",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 23.440833333324917,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2707,
+          "uptime": 1596.6845378333335,
+          "operation": 3,
+          "intent": "A82D0EFD-A1A3-46CD-8ADC-2760BB4E5DE3",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 124.39849999987018,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2713,
+          "uptime": 1596.7013828333334,
+          "operation": 2,
+          "intent": "A82D0EFD-A1A3-46CD-8ADC-2760BB4E5DE3",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 11.037583333518342,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2805,
+          "uptime": 1597.5678784583333,
+          "operation": 6,
+          "intent": "AF177701-ADCE-4422-BE04-8C9B69300FD8",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 25.16370833336623,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 2507,
+          "uptime": 1594.61036525,
+          "sequence": 105,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2525,
+          "uptime": 1594.7466658333335,
+          "sequence": 106,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2546,
+          "uptime": 1595.0118582500002,
+          "sequence": 107,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2578,
+          "uptime": 1595.2781672083333,
+          "sequence": 108,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2603,
+          "uptime": 1595.5637752083335,
+          "sequence": 109,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2620,
+          "uptime": 1595.6979747083335,
+          "sequence": 110,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2641,
+          "uptime": 1595.96131925,
+          "sequence": 111,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 2661,
+          "uptime": 1596.2103446666667,
+          "sequence": 112,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2681,
+          "uptime": 1596.3593663333334,
+          "sequence": 113,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2702,
+          "uptime": 1596.54863225,
+          "sequence": 114,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2727,
+          "uptime": 1596.8924898333335,
+          "sequence": 115,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2741,
+          "uptime": 1597.0258748333333,
+          "sequence": 116,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2763,
+          "uptime": 1597.1980015000001,
+          "sequence": 117,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2780,
+          "uptime": 1597.3628304166668,
+          "sequence": 118,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2800,
+          "uptime": 1597.5411144166667,
+          "sequence": 119,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2681.3711666666222,
+          "step": "singletonCycle/7",
+          "uptime": 1596.6945413333335,
+          "window": 57
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 2482,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1594.3960664166668
+        },
+        {
+          "originalLine": 2806,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1597.5781823333334
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "2E19D26B-2CC3-4EF3-8B90-EC42B240C239",
+        "inputUptime": 1597.0421726250001,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1605.0421726250001,
+        "route": "externalAXPress",
+        "step": "singletonCycle/8",
+        "uptime": 1597.05663075,
+        "window": 58
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 2748,
+        "event": "independentStageProduct",
+        "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1597.0428653333333
+      },
+      "dequeue": {
+        "originalLine": 2808,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1597.5785117500002,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 3131,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "9E7EA78D-16CD-43E5-840D-EFAB7F77E40B",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1600.6124597916667
+      },
+      "intervalEnd": 1600.6124597916667,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 2854,
+          "uptime": 1597.9342934166668,
+          "operation": 6,
+          "intent": "1157B698-B252-4B8C-A400-CB66330C67CE",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 23.408208333194125,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2875,
+          "uptime": 1598.0683825416668,
+          "operation": 2,
+          "intent": "1499EFC4-1433-4FAB-8075-E00D1F3F4975",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 5.796791666625722,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2879,
+          "uptime": 1598.0939850000002,
+          "operation": 2,
+          "intent": "1499EFC4-1433-4FAB-8075-E00D1F3F4975",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.050041666787365,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2888,
+          "uptime": 1598.1179441250001,
+          "operation": 6,
+          "intent": "5F89F9C6-1CFE-4142-861E-4980743BDFB9",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 18.63983333350916,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2906,
+          "uptime": 1598.3266355833334,
+          "operation": 4,
+          "intent": "5F89F9C6-1CFE-4142-861E-4980743BDFB9",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 65.34033333332445,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2910,
+          "uptime": 1598.342384875,
+          "operation": 2,
+          "intent": "5F89F9C6-1CFE-4142-861E-4980743BDFB9",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 13.80612499997369,
+          "cancelled": false
+        },
+        {
+          "originalLine": 2946,
+          "uptime": 1598.7254372083335,
+          "operation": 6,
+          "intent": "750EA5EB-1F4F-40E0-B6E6-D98A5E4E8E4E",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 25.516874999993888,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3009,
+          "uptime": 1599.5036835416668,
+          "operation": 6,
+          "intent": "5083B9FA-2FA4-449D-9C4F-1C1D807CF665",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 24.128083333380346,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3030,
+          "uptime": 1599.7101796666668,
+          "operation": 3,
+          "intent": "5083B9FA-2FA4-449D-9C4F-1C1D807CF665",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 98.24574999993274,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3034,
+          "uptime": 1599.7271096250001,
+          "operation": 2,
+          "intent": "5083B9FA-2FA4-449D-9C4F-1C1D807CF665",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.85712499991132,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3129,
+          "uptime": 1600.6092542916667,
+          "operation": 6,
+          "intent": "E67BB94E-0241-4EE7-932E-9E89261E567F",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 27.329250000093452,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 2828,
+          "uptime": 1597.7426772916667,
+          "sequence": 120,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2849,
+          "uptime": 1597.9081404583335,
+          "sequence": 121,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2870,
+          "uptime": 1598.0610396666668,
+          "sequence": 122,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2902,
+          "uptime": 1598.2499788333334,
+          "sequence": 123,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2927,
+          "uptime": 1598.5467730416667,
+          "sequence": 124,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2941,
+          "uptime": 1598.6969128750002,
+          "sequence": 125,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2965,
+          "uptime": 1598.8982457916668,
+          "sequence": 126,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 2985,
+          "uptime": 1599.2820785416668,
+          "sequence": 127,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3002,
+          "uptime": 1599.4748379583334,
+          "sequence": 128,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3026,
+          "uptime": 1599.6086315,
+          "sequence": 129,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3051,
+          "uptime": 1599.8621290833335,
+          "sequence": 130,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3065,
+          "uptime": 1600.1604010416668,
+          "sequence": 131,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3087,
+          "uptime": 1600.36289325,
+          "sequence": 132,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3104,
+          "uptime": 1600.4665470833334,
+          "sequence": 133,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3124,
+          "uptime": 1600.580752,
+          "sequence": 134,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2722.1309166666288,
+          "step": "singletonCycle/8",
+          "uptime": 1599.7643050000001,
+          "window": 58
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 2806,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1597.5781823333334
+        },
+        {
+          "originalLine": 3130,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1600.6123147916667
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1600.2973365416667,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1608.2973365416667,
+        "route": "externalAXPress",
+        "step": "singletonCycle/9",
+        "uptime": 1600.3131796666667,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 3081,
+        "event": "independentStageProduct",
+        "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1600.2999595
+      },
+      "dequeue": {
+        "originalLine": 3132,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1600.6125925000001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 3446,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1603.1829632083334
+      },
+      "intervalEnd": 1603.1829632083334,
+      "workerOperationCounts": {
+        "HEALTH": 5,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 3175,
+          "uptime": 1600.8379362083335,
+          "operation": 6,
+          "intent": "674BDB1F-6611-43DC-8063-31F033A4356C",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 12.256666666644378,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3199,
+          "uptime": 1601.0433252916669,
+          "operation": 2,
+          "intent": "E1B79080-8F31-4F81-BA12-2295BCE0C7EF",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 110.92108333332362,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3203,
+          "uptime": 1601.0595312500002,
+          "operation": 2,
+          "intent": "E1B79080-8F31-4F81-BA12-2295BCE0C7EF",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 15.03654166663182,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3209,
+          "uptime": 1601.0941084166668,
+          "operation": 6,
+          "intent": "15BAEF5D-71E7-4ACB-AB2C-8B52D575CC18",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 30.465791666529185,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3230,
+          "uptime": 1601.3008952500002,
+          "operation": 4,
+          "intent": "15BAEF5D-71E7-4ACB-AB2C-8B52D575CC18",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 105.29379166678154,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3234,
+          "uptime": 1601.3254310416667,
+          "operation": 2,
+          "intent": "15BAEF5D-71E7-4ACB-AB2C-8B52D575CC18",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 17.094999999926586,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3270,
+          "uptime": 1601.6175894166668,
+          "operation": 6,
+          "intent": "30E0BAB8-52F9-4DEA-8378-807EF0CA9908",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 6.193541666789315,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3331,
+          "uptime": 1602.2876919166667,
+          "operation": 6,
+          "intent": "DBF8ED4A-222F-4D36-BABC-B20E15791826",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 23.30066666672792,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3351,
+          "uptime": 1602.5163648750001,
+          "operation": 3,
+          "intent": "DBF8ED4A-222F-4D36-BABC-B20E15791826",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 92.591666666749,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3355,
+          "uptime": 1602.537769125,
+          "operation": 2,
+          "intent": "DBF8ED4A-222F-4D36-BABC-B20E15791826",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 20.664791666604287,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3445,
+          "uptime": 1603.1528185833333,
+          "operation": 6,
+          "intent": "C4FBE110-ECC2-4266-8947-CC07FD876603",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 18.919750000122804,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 3152,
+          "uptime": 1600.729714,
+          "sequence": 135,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3170,
+          "uptime": 1600.8237016666667,
+          "sequence": 136,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3194,
+          "uptime": 1600.9307711666668,
+          "sequence": 137,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3223,
+          "uptime": 1601.192348,
+          "sequence": 138,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3248,
+          "uptime": 1601.4839685000002,
+          "sequence": 139,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3265,
+          "uptime": 1601.6089972083334,
+          "sequence": 140,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3286,
+          "uptime": 1601.7490432916668,
+          "sequence": 141,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 3306,
+          "uptime": 1602.1502253333335,
+          "sequence": 142,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3323,
+          "uptime": 1602.2611953750002,
+          "sequence": 143,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3347,
+          "uptime": 1602.4146869166668,
+          "sequence": 144,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3372,
+          "uptime": 1602.6673543333334,
+          "sequence": 145,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3386,
+          "uptime": 1602.7788184583335,
+          "sequence": 146,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3403,
+          "uptime": 1602.8908707500002,
+          "sequence": 147,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3423,
+          "uptime": 1603.0143503333334,
+          "sequence": 148,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3440,
+          "uptime": 1603.1327147083334,
+          "sequence": 149,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2213.9054166666483,
+          "step": "singletonCycle/9",
+          "uptime": 1602.5112439166667,
+          "window": 55
+        },
+        {
+          "exactMember": true,
+          "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+          "navigationIdle": true,
+          "navigationIssue": "none",
+          "newSelection": true,
+          "originalDeadlineUptime": 1608.2973365416667,
+          "phase": "R4SelectionSettled",
+          "pressToSettlementMS": 2947.546708333448,
+          "sameOwnershipEpoch": true,
+          "sameSelection": true,
+          "selectedMember": "0D405A26-CCC2-46D9-B87B-10C7BB73DE54",
+          "selection": "5D1927B3-407B-41D7-9C76-DBB39D5D3CF6",
+          "step": "singletonCycle/9",
+          "uptime": 1603.2449086666668,
+          "verifiedActive": true,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 3130,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1600.6123147916667
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+        "inputUptime": 1606.6159662083335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1614.6159662083335,
+        "route": "externalAXPress",
+        "step": "leaveCombinedGroup",
+        "uptime": 1606.7876607083335,
+        "window": 57
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 3799,
+        "event": "independentStageProduct",
+        "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1606.69602175
+      },
+      "dequeue": {
+        "originalLine": 3801,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1606.6969067500002,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4223,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "8EBAF2E9-4329-4BA7-89F5-39B079A5526D",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1611.966898375
+      },
+      "intervalEnd": 1611.966898375,
+      "workerOperationCounts": {
+        "HEALTH": 7,
+        "READBACK": 7,
+        "SHOW": 1,
+        "HIDE": 2
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 3807,
+          "uptime": 1606.718928125,
+          "operation": 6,
+          "intent": "6346F1F7-5477-4B9F-9EB6-93F03927186C",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 22.006041666827514,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3869,
+          "uptime": 1607.3087991666669,
+          "operation": 6,
+          "intent": "8B178736-402A-47E6-9BC8-07F192ACACD9",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 15.33508333318423,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3890,
+          "uptime": 1607.5143098333335,
+          "operation": 2,
+          "intent": "3873B9EF-83EA-4D0E-BB17-4F27F7A1B9BE",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 31.622916666719902,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3895,
+          "uptime": 1607.5344285,
+          "operation": 2,
+          "intent": "3873B9EF-83EA-4D0E-BB17-4F27F7A1B9BE",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 18.708583333364004,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3901,
+          "uptime": 1607.5591488750001,
+          "operation": 2,
+          "intent": "11DA5DD1-9F8D-4623-B202-5C8ACB508847",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 14.44133333325226,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3905,
+          "uptime": 1607.5753373750001,
+          "operation": 2,
+          "intent": "11DA5DD1-9F8D-4623-B202-5C8ACB508847",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 14.545916666747871,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3911,
+          "uptime": 1607.592173125,
+          "operation": 6,
+          "intent": "167589B7-AD74-4948-A12A-2271D6BDA12D",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 13.145166666845398,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3929,
+          "uptime": 1607.8281214166668,
+          "operation": 4,
+          "intent": "167589B7-AD74-4948-A12A-2271D6BDA12D",
+          "status": 0,
+          "detail": 223,
+          "owned": 0,
+          "durationMS": 63.99470833321175,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3933,
+          "uptime": 1607.8411997083335,
+          "operation": 2,
+          "intent": "167589B7-AD74-4948-A12A-2271D6BDA12D",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 11.874249999891617,
+          "cancelled": false
+        },
+        {
+          "originalLine": 3972,
+          "uptime": 1608.3632304166667,
+          "operation": 6,
+          "intent": "A8FA209E-1099-4B4B-BA91-FC52D0EF405D",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 18.08212499986439,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4035,
+          "uptime": 1609.181466875,
+          "operation": 6,
+          "intent": "CD7382BE-4F7C-450F-B56F-A4DFC0D5AF3F",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 14.619833333426868,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4056,
+          "uptime": 1609.5342882916668,
+          "operation": 3,
+          "intent": "CD7382BE-4F7C-450F-B56F-A4DFC0D5AF3F",
+          "status": 0,
+          "detail": 224,
+          "owned": 1,
+          "durationMS": 117.1569166667723,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4060,
+          "uptime": 1609.5548565000001,
+          "operation": 2,
+          "intent": "CD7382BE-4F7C-450F-B56F-A4DFC0D5AF3F",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 11.302541666736943,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4101,
+          "uptime": 1610.2854295833333,
+          "operation": 6,
+          "intent": "ED4A6BF8-EE65-4A66-8C3A-55E7067C66F7",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 18.993958333339833,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4122,
+          "uptime": 1610.7278607083335,
+          "operation": 3,
+          "intent": "ED4A6BF8-EE65-4A66-8C3A-55E7067C66F7",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 115.2804583332454,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4126,
+          "uptime": 1610.745001125,
+          "operation": 2,
+          "intent": "ED4A6BF8-EE65-4A66-8C3A-55E7067C66F7",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 16.02670833335651,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4222,
+          "uptime": 1611.9459281250001,
+          "operation": 6,
+          "intent": "DC94C27C-F22F-4E70-BE15-B447D23BED9A",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 17.765083333415532,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 3823,
+          "uptime": 1606.93337775,
+          "sequence": 9,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3843,
+          "uptime": 1607.1166537916667,
+          "sequence": 10,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3864,
+          "uptime": 1607.28313475,
+          "sequence": 11,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3885,
+          "uptime": 1607.4813177083333,
+          "sequence": 12,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3925,
+          "uptime": 1607.7610338333334,
+          "sequence": 13,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3950,
+          "uptime": 1608.1432889583334,
+          "sequence": 14,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3967,
+          "uptime": 1608.342615125,
+          "sequence": 15,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 3988,
+          "uptime": 1608.5793263333335,
+          "sequence": 16,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4008,
+          "uptime": 1608.954657875,
+          "sequence": 17,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4028,
+          "uptime": 1609.1631007916667,
+          "sequence": 18,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4052,
+          "uptime": 1609.413403125,
+          "sequence": 19,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4080,
+          "uptime": 1610.0923927916667,
+          "sequence": 20,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4094,
+          "uptime": 1610.26004775,
+          "sequence": 21,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4118,
+          "uptime": 1610.5953610833335,
+          "sequence": 22,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4146,
+          "uptime": 1611.228039625,
+          "sequence": 23,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4163,
+          "uptime": 1611.4490855000001,
+          "sequence": 24,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4180,
+          "uptime": 1611.6116949583334,
+          "sequence": 25,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4197,
+          "uptime": 1611.7770924166668,
+          "sequence": 26,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4217,
+          "uptime": 1611.9266649583335,
+          "sequence": 27,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 4134.483041666726,
+          "step": "leaveCombinedGroup",
+          "uptime": 1610.7504514166667,
+          "window": 57
+        }
+      ],
+      "milestones": []
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1612.645320625,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1620.645320625,
+        "route": "externalAXPress",
+        "step": "restoreCombinedGroup",
+        "uptime": 1612.7020408333335,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 4270,
+        "event": "independentStageProduct",
+        "job": "4703B74B-909F-489A-9302-78840A9E0264",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1612.6819178333335
+      },
+      "dequeue": {
+        "originalLine": 4271,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4703B74B-909F-489A-9302-78840A9E0264",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1612.6821524166667,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4673,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "4703B74B-909F-489A-9302-78840A9E0264",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1616.2635152083335
+      },
+      "intervalEnd": 1616.2635152083335,
+      "workerOperationCounts": {
+        "HEALTH": 6,
+        "READBACK": 5,
+        "SHOW": 2,
+        "HIDE": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 4318,
+          "uptime": 1613.1003980833334,
+          "operation": 6,
+          "intent": "80422C03-06CA-4782-A738-46AFE6FDDE9C",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 23.45120833342662,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4342,
+          "uptime": 1613.2746699166667,
+          "operation": 2,
+          "intent": "FA46CACC-EE8C-424D-9BE9-86BBA06F3B26",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 13.59616666650254,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4346,
+          "uptime": 1613.2843685416667,
+          "operation": 2,
+          "intent": "FA46CACC-EE8C-424D-9BE9-86BBA06F3B26",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 8.727750000161905,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4352,
+          "uptime": 1613.31791825,
+          "operation": 6,
+          "intent": "3301D181-BC92-4F22-9FB8-488FEEAA1667",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 21.633666666502904,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4373,
+          "uptime": 1613.5589962916667,
+          "operation": 4,
+          "intent": "3301D181-BC92-4F22-9FB8-488FEEAA1667",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 95.04645833339964,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4377,
+          "uptime": 1613.5757675000002,
+          "operation": 2,
+          "intent": "3301D181-BC92-4F22-9FB8-488FEEAA1667",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 15.25670833325421,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4412,
+          "uptime": 1613.9419063750001,
+          "operation": 6,
+          "intent": "6445B20A-E0D7-4A28-80A7-0EFCA1C1E8D1",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 15.791166666531353,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4433,
+          "uptime": 1614.1621146250002,
+          "operation": 4,
+          "intent": "6445B20A-E0D7-4A28-80A7-0EFCA1C1E8D1",
+          "status": 0,
+          "detail": 223,
+          "owned": 0,
+          "durationMS": 69.57962499996029,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4438,
+          "uptime": 1614.1850079166668,
+          "operation": 2,
+          "intent": "6445B20A-E0D7-4A28-80A7-0EFCA1C1E8D1",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 21.92004166681727,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4473,
+          "uptime": 1614.47553925,
+          "operation": 6,
+          "intent": "E09B4E10-2ECD-46ED-9ED5-217580624282",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 15.45870833342633,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4536,
+          "uptime": 1614.9770610416667,
+          "operation": 6,
+          "intent": "39F448C6-7982-4441-910F-258FE336B97F",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 15.781083333195056,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4554,
+          "uptime": 1615.211823625,
+          "operation": 3,
+          "intent": "39F448C6-7982-4441-910F-258FE336B97F",
+          "status": 0,
+          "detail": 224,
+          "owned": 1,
+          "durationMS": 100.16737499995543,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4558,
+          "uptime": 1615.2346829583335,
+          "operation": 2,
+          "intent": "39F448C6-7982-4441-910F-258FE336B97F",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 21.703375000015512,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4671,
+          "uptime": 1616.259260125,
+          "operation": 6,
+          "intent": "80D96615-F861-4255-B0FD-722EC2D5D715",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 16.47633333345766,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 4295,
+          "uptime": 1612.9097055833333,
+          "sequence": 28,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4313,
+          "uptime": 1613.0749862916668,
+          "sequence": 29,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4337,
+          "uptime": 1613.2594376666668,
+          "sequence": 30,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4366,
+          "uptime": 1613.4594752916669,
+          "sequence": 31,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4391,
+          "uptime": 1613.7784855833333,
+          "sequence": 32,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4405,
+          "uptime": 1613.9160988333335,
+          "sequence": 33,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4429,
+          "uptime": 1614.0831542083333,
+          "sequence": 34,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4454,
+          "uptime": 1614.3412915000001,
+          "sequence": 35,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4468,
+          "uptime": 1614.4573863750002,
+          "sequence": 36,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4492,
+          "uptime": 1614.6267955416668,
+          "sequence": 37,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 4509,
+          "uptime": 1614.8257145833334,
+          "sequence": 38,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4529,
+          "uptime": 1614.9579813750001,
+          "sequence": 39,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4550,
+          "uptime": 1615.1083220833334,
+          "sequence": 40,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4575,
+          "uptime": 1615.3837497916668,
+          "sequence": 41,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4589,
+          "uptime": 1615.4963390416667,
+          "sequence": 42,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4609,
+          "uptime": 1615.7275898750001,
+          "sequence": 43,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4629,
+          "uptime": 1615.8992736666667,
+          "sequence": 44,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4647,
+          "uptime": 1616.0601886250001,
+          "sequence": 45,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4666,
+          "uptime": 1616.2412447916668,
+          "sequence": 46,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2669.629750000013,
+          "step": "restoreCombinedGroup",
+          "uptime": 1615.3149566250001,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 4672,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1616.2633332083335
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": true,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1615.7323277083335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1623.7323277083335,
+        "route": "externalAXPress",
+        "step": "exactMemberWithinCombinedGroup",
+        "uptime": 1615.79926075,
+        "window": 58
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 4617,
+        "event": "independentStageProduct",
+        "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1615.7340343750002
+      },
+      "dequeue": {
+        "originalLine": 4674,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1616.2636527500001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 4943,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "7CAC8A8A-5369-4CFA-8E11-23E1BA6F24DC",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1618.2615762500002
+      },
+      "intervalEnd": 1618.2615762500002,
+      "workerOperationCounts": {
+        "HEALTH": 4,
+        "READBACK": 4
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 4742,
+          "uptime": 1616.5538725833335,
+          "operation": 6,
+          "intent": "76510F39-AF5A-45B8-ABDB-DF46AD890BDB",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 20.923083333173054,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4766,
+          "uptime": 1616.7128097083335,
+          "operation": 2,
+          "intent": "48BB0D85-147B-4304-96C3-EF4C0620FD22",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 19.660416666511082,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4770,
+          "uptime": 1616.7433135833335,
+          "operation": 2,
+          "intent": "48BB0D85-147B-4304-96C3-EF4C0620FD22",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 29.26962500009722,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4774,
+          "uptime": 1616.7653445,
+          "operation": 2,
+          "intent": "0B505BB7-3D13-4FA2-8BE8-9356133DFF96",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 20.04695833329606,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4778,
+          "uptime": 1616.7863192916668,
+          "operation": 2,
+          "intent": "0B505BB7-3D13-4FA2-8BE8-9356133DFF96",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 19.277499999816428,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4782,
+          "uptime": 1616.8169951250002,
+          "operation": 6,
+          "intent": "A4D35DCA-34B7-47AE-8B68-F96FE9B46EAB",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 21.279208333453425,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4843,
+          "uptime": 1617.5203929166667,
+          "operation": 6,
+          "intent": "B0BF84A9-B9BA-4862-BAB8-F1E37303E7B8",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 21.214208333276474,
+          "cancelled": false
+        },
+        {
+          "originalLine": 4940,
+          "uptime": 1618.2577715833334,
+          "operation": 6,
+          "intent": "49C8C9C1-8909-41A7-821E-81B3CA999B5B",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 15.03812500004642,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 4737,
+          "uptime": 1616.5312532500002,
+          "sequence": 47,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4761,
+          "uptime": 1616.6916433333333,
+          "sequence": 48,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4798,
+          "uptime": 1616.9981138333335,
+          "sequence": 49,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4821,
+          "uptime": 1617.3820582083333,
+          "sequence": 50,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 4838,
+          "uptime": 1617.4967670833335,
+          "sequence": 51,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 4859,
+          "uptime": 1617.6243853333335,
+          "sequence": 52,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 4879,
+          "uptime": 1617.8807405416667,
+          "sequence": 53,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4898,
+          "uptime": 1618.0250194583334,
+          "sequence": 54,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4915,
+          "uptime": 1618.1249250833334,
+          "sequence": 55,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4935,
+          "uptime": 1618.2414543333334,
+          "sequence": 56,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 1754.2206250000163,
+          "step": "exactMemberWithinCombinedGroup",
+          "uptime": 1617.4865509583335,
+          "window": 58
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 4672,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1616.2633332083335
+        },
+        {
+          "originalLine": 4679,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 1616.3116247916669,
+          "window": 58
+        },
+        {
+          "originalLine": 4688,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 60.15049999996336,
+              "resultPresent": true,
+              "revision": 416,
+              "step": "first-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": true,
+          "durationMS": 63.221208333288814,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": true,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "revision": 416,
+          "step": "existing-group-binding",
+          "uptime": 1616.375098375,
+          "window": 58
+        },
+        {
+          "originalLine": 4941,
+          "completed": false,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "activate",
+          "permittedRejection": {
+            "expectedHostRevision": 1,
+            "phase": "activate",
+            "reason": "current",
+            "snapshotRevision": 416,
+            "snapshotSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+            "window": 58
+          },
+          "phase": "group-choice-exit",
+          "uptime": 1618.2612960833335
+        },
+        {
+          "originalLine": 4942,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1618.2614586250002
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+        "inputUptime": 1617.9593317083334,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1625.9593317083334,
+        "route": "externalAXPress",
+        "step": "holdCombinedForSplit",
+        "uptime": 1617.9821538333335,
+        "window": 57
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 4891,
+        "event": "independentStageProduct",
+        "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1617.9758503750002
+      },
+      "dequeue": {
+        "originalLine": 4944,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1618.2616650833334,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 5326,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1621.0775483333334
+      },
+      "intervalEnd": 1621.0775483333334,
+      "workerOperationCounts": {
+        "HEALTH": 6,
+        "READBACK": 7,
+        "SHOW": 1,
+        "HIDE": 2
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 4990,
+          "uptime": 1618.5183350833333,
+          "operation": 6,
+          "intent": "D20CE5FF-C96B-4508-B0C6-E0CAFBA8748A",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 20.058500000004642,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5011,
+          "uptime": 1618.7247819166669,
+          "operation": 2,
+          "intent": "6D1B0A16-153B-4B8A-8A94-6FCDF49675BA",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 96.50670833320873,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5015,
+          "uptime": 1618.7310104166668,
+          "operation": 2,
+          "intent": "6D1B0A16-153B-4B8A-8A94-6FCDF49675BA",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 5.081875000087166,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5019,
+          "uptime": 1618.7545399583335,
+          "operation": 2,
+          "intent": "03C5E19F-150F-4A81-8995-A327C91A6E85",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 22.19337499991525,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5023,
+          "uptime": 1618.7797225416668,
+          "operation": 2,
+          "intent": "03C5E19F-150F-4A81-8995-A327C91A6E85",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 19.78183333335437,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5032,
+          "uptime": 1618.8027085,
+          "operation": 6,
+          "intent": "FC7C7906-AB71-41B7-B8DD-BBDE63CB178A",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 19.097583333405055,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5050,
+          "uptime": 1619.0088062916668,
+          "operation": 4,
+          "intent": "FC7C7906-AB71-41B7-B8DD-BBDE63CB178A",
+          "status": 0,
+          "detail": 223,
+          "owned": 0,
+          "durationMS": 67.1207499999582,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5054,
+          "uptime": 1619.0264414166668,
+          "operation": 2,
+          "intent": "FC7C7906-AB71-41B7-B8DD-BBDE63CB178A",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 16.561416666718287,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5090,
+          "uptime": 1619.3255806250002,
+          "operation": 6,
+          "intent": "F5A26CDE-1D79-4ABC-A49A-BA086EBEC946",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 14.467833333355884,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5151,
+          "uptime": 1619.7876514583334,
+          "operation": 6,
+          "intent": "5CB1AC52-E863-4F40-9C62-50C0E08F0BB5",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 22.073166666586985,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5171,
+          "uptime": 1619.9843165833333,
+          "operation": 3,
+          "intent": "5CB1AC52-E863-4F40-9C62-50C0E08F0BB5",
+          "status": 0,
+          "detail": 224,
+          "owned": 1,
+          "durationMS": 73.7035833333266,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5175,
+          "uptime": 1620.0127024583335,
+          "operation": 2,
+          "intent": "5CB1AC52-E863-4F40-9C62-50C0E08F0BB5",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 22.215999999843916,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5213,
+          "uptime": 1620.3368336666667,
+          "operation": 6,
+          "intent": "F3A44139-FDC2-4A51-A124-1153623027CD",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 22.28600000012193,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5234,
+          "uptime": 1620.5344821666667,
+          "operation": 3,
+          "intent": "F3A44139-FDC2-4A51-A124-1153623027CD",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 86.11666666661222,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5238,
+          "uptime": 1620.5535177916668,
+          "operation": 2,
+          "intent": "F3A44139-FDC2-4A51-A124-1153623027CD",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 13.63608333326738,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5325,
+          "uptime": 1621.0601750833334,
+          "operation": 6,
+          "intent": "2E58635C-EACC-4889-B7BD-83A2088433D2",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 31.2648750000335,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 4964,
+          "uptime": 1618.3914918750002,
+          "sequence": 57,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 4985,
+          "uptime": 1618.4966777500001,
+          "sequence": 58,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5006,
+          "uptime": 1618.6267060833334,
+          "sequence": 59,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5046,
+          "uptime": 1618.9330874583334,
+          "sequence": 60,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5071,
+          "uptime": 1619.1920055833334,
+          "sequence": 61,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5085,
+          "uptime": 1619.3084543333334,
+          "sequence": 62,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5106,
+          "uptime": 1619.4410272083335,
+          "sequence": 63,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5126,
+          "uptime": 1619.6431129166667,
+          "sequence": 64,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5143,
+          "uptime": 1619.7625138750002,
+          "sequence": 65,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5167,
+          "uptime": 1619.9074492500001,
+          "sequence": 66,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5189,
+          "uptime": 1620.1764426666668,
+          "sequence": 67,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5206,
+          "uptime": 1620.3105546666668,
+          "sequence": 68,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5227,
+          "uptime": 1620.4451256666669,
+          "sequence": 69,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5252,
+          "uptime": 1620.6669636666668,
+          "sequence": 70,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5266,
+          "uptime": 1620.7616822500001,
+          "sequence": 71,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5286,
+          "uptime": 1620.8562787916667,
+          "sequence": 72,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5303,
+          "uptime": 1620.9416277083335,
+          "sequence": 73,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        },
+        {
+          "originalLine": 5320,
+          "uptime": 1621.0279553333335,
+          "sequence": 74,
+          "pid": 51751,
+          "window": 57,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 2638.679375000038,
+          "step": "holdCombinedForSplit",
+          "uptime": 1620.598012375,
+          "window": 57
+        },
+        {
+          "exactMember": true,
+          "group": "FC24CFE4-72D5-4904-935B-091EE9DBD4A2",
+          "navigationIdle": true,
+          "navigationIssue": "none",
+          "newSelection": true,
+          "originalDeadlineUptime": 1625.9593317083334,
+          "phase": "R4SelectionSettled",
+          "pressToSettlementMS": 3150.57650000017,
+          "sameOwnershipEpoch": true,
+          "sameSelection": true,
+          "selectedMember": "A25E4F58-EA72-433D-8BC8-3DB6B911E12D",
+          "selection": "26CB974C-A91C-4456-8262-B9157A5F0B0E",
+          "step": "holdCombinedForSplit",
+          "uptime": 1621.1099184166667,
+          "verifiedActive": true,
+          "window": 57
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 4941,
+          "completed": false,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "activate",
+          "permittedRejection": {
+            "expectedHostRevision": 1,
+            "phase": "activate",
+            "reason": "current",
+            "snapshotRevision": 416,
+            "snapshotSession": "3D8F3604-11AA-4A4F-9CC7-17F9E94F933E",
+            "window": 58
+          },
+          "phase": "group-choice-exit",
+          "uptime": 1618.2612960833335
+        },
+        {
+          "originalLine": 4942,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-superseded",
+          "reason": "已收到新的工作集合选择。",
+          "uptime": 1618.2614586250002
+        }
+      ]
+    },
+    {
+      "input": {
+        "exactMember": false,
+        "group": "B599133A-6FCE-4C82-8282-28CF36F6A31D",
+        "inputUptime": 1624.0593432083335,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 1632.0593432083335,
+        "route": "externalAXPress",
+        "step": "returnAfterSplit",
+        "uptime": 1624.1013010000001,
+        "window": 55
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 5776,
+        "event": "independentStageProduct",
+        "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 1624.0601798750001
+      },
+      "dequeue": {
+        "originalLine": 5777,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "8444A9F8-A47E-4ADD-8E97-62AF1B2F7983",
+        "event": "independentStageProduct",
+        "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": true,
+        "taskPriority": 25,
+        "uptime": 1624.0605868750001,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 6069,
+        "completionHolds": 1,
+        "event": "independentStageProduct",
+        "job": "4658F1FA-56EA-4505-985C-8F50C0D533D1",
+        "phase": "navigation-user-activity-end",
+        "uptime": 1626.7837553333334
+      },
+      "intervalEnd": 1626.7837553333334,
+      "workerOperationCounts": {
+        "HEALTH": 4,
+        "READBACK": 4,
+        "SHOW": 1,
+        "HIDE": 1,
+        "RELEASE_SPACES": 1
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 5821,
+          "uptime": 1624.3514475000002,
+          "operation": 6,
+          "intent": "E1FACE7B-146A-4A90-A919-E1CF30E14055",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 19.794916666569407,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5845,
+          "uptime": 1624.4770747916668,
+          "operation": 2,
+          "intent": "5F593262-021E-4FE3-BD3D-4C55104CC808",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 11.13887499991506,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5849,
+          "uptime": 1624.4975327083334,
+          "operation": 2,
+          "intent": "5F593262-021E-4FE3-BD3D-4C55104CC808",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 19.74662499992519,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5855,
+          "uptime": 1624.5248707083335,
+          "operation": 6,
+          "intent": "A65D1A0C-2552-4AE0-A9A4-E1E98B88146A",
+          "status": 0,
+          "detail": 226,
+          "owned": 2,
+          "durationMS": 18.642416666580175,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5873,
+          "uptime": 1624.6973130833335,
+          "operation": 4,
+          "intent": "A65D1A0C-2552-4AE0-A9A4-E1E98B88146A",
+          "status": 0,
+          "detail": 223,
+          "owned": 1,
+          "durationMS": 81.3937083332803,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5877,
+          "uptime": 1624.7090050416668,
+          "operation": 2,
+          "intent": "A65D1A0C-2552-4AE0-A9A4-E1E98B88146A",
+          "status": 0,
+          "detail": 200,
+          "owned": 1,
+          "durationMS": 10.906874999818683,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5913,
+          "uptime": 1624.9953240833333,
+          "operation": 6,
+          "intent": "6C81A0CF-3FC0-4109-A2DD-4B7B710C51AF",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 22.054249999882813,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5976,
+          "uptime": 1625.492054,
+          "operation": 6,
+          "intent": "51799672-93A2-4C2C-8464-9C663A3751B2",
+          "status": 0,
+          "detail": 226,
+          "owned": 1,
+          "durationMS": 17.409125000085623,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5994,
+          "uptime": 1625.659094375,
+          "operation": 3,
+          "intent": "51799672-93A2-4C2C-8464-9C663A3751B2",
+          "status": 0,
+          "detail": 224,
+          "owned": 2,
+          "durationMS": 69.38295833333541,
+          "cancelled": false
+        },
+        {
+          "originalLine": 5998,
+          "uptime": 1625.6734245416667,
+          "operation": 2,
+          "intent": "51799672-93A2-4C2C-8464-9C663A3751B2",
+          "status": 0,
+          "detail": 200,
+          "owned": 2,
+          "durationMS": 13.53345833331332,
+          "cancelled": false
+        },
+        {
+          "originalLine": 6066,
+          "uptime": 1626.741847125,
+          "operation": 13,
+          "intent": "78F1116C-1867-4620-A341-0C0FBF58B184",
+          "status": 0,
+          "detail": 225,
+          "owned": 0,
+          "durationMS": 125.34741666650007,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 5798,
+          "uptime": 1624.2108626250001,
+          "sequence": 15,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5816,
+          "uptime": 1624.3302012083334,
+          "sequence": 16,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5840,
+          "uptime": 1624.4648497916667,
+          "sequence": 17,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5869,
+          "uptime": 1624.6134187500002,
+          "sequence": 18,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5894,
+          "uptime": 1624.8584590833334,
+          "sequence": 19,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5908,
+          "uptime": 1624.9658616666668,
+          "sequence": 20,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5932,
+          "uptime": 1625.099256375,
+          "sequence": 21,
+          "pid": 51870,
+          "window": 58,
+          "local": true
+        },
+        {
+          "originalLine": 5949,
+          "uptime": 1625.3746422916668,
+          "sequence": 22,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5969,
+          "uptime": 1625.4665165833335,
+          "sequence": 23,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 5990,
+          "uptime": 1625.5816922916667,
+          "sequence": 24,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 6015,
+          "uptime": 1625.7807582500002,
+          "sequence": 25,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        },
+        {
+          "originalLine": 6029,
+          "uptime": 1625.8665313333333,
+          "sequence": 26,
+          "pid": 51751,
+          "window": 55,
+          "local": true
+        }
+      ],
+      "confirmations": [
+        {
+          "phase": "R4SwitchConfirmed",
+          "pressToDoubleReadMS": 1617.832083333269,
+          "step": "returnAfterSplit",
+          "uptime": 1625.6771770416667,
+          "window": 55
+        }
+      ],
+      "milestones": [
+        {
+          "originalLine": 6053,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-failed",
+          "reason": "窗口或焦点已变化，本次切换已停止。",
+          "uptime": 1626.581418125
+        }
+      ]
+    }
+  ],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 499,
+    "recordsExcludingExplicitNonordinary": 245,
+    "exclusionCountAcrossRosterCalls": 267,
+    "maxExcludedPerRoster": 2,
+    "roleReadsAcrossRosterCalls": 9,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetricDetails": "Full raw metrics remain in the preserved host stderr; aggregate counts above are computed across calls, not unique surfaces.",
+  "hostTraceFile": "full-product.stderr.log.gz",
+  "revision": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+}

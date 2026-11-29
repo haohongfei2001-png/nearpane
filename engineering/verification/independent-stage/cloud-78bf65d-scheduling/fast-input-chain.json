@@ -1,0 +1,246 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "fast-product.stderr.log.gz",
+  "productReceipt": "fast-product-result.json.gz",
+  "inputChains": [
+    {
+      "input": {
+        "exactMember": false,
+        "group": "DD75F081-A802-4AE3-9D59-695218B4E7C3",
+        "inputUptime": 710.4826946666667,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 718.4826946666667,
+        "route": "externalAXPress",
+        "step": "singletonCycle/0",
+        "uptime": 710.6967968333333,
+        "window": 54
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 66,
+        "event": "independentStageProduct",
+        "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 710.615713625
+      },
+      "dequeue": {
+        "originalLine": 67,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "FF4E6C16-2326-419D-8717-30C29D83E59E",
+        "event": "independentStageProduct",
+        "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 710.6244872083333,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 275,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "2DD9CAEA-80A5-4746-8E76-A55596896F2A",
+        "phase": "navigation-user-activity-end",
+        "uptime": 715.1385194166667
+      },
+      "intervalEnd": 715.1385194166667,
+      "workerOperationCounts": {
+        "LAUNCH": 1,
+        "HEALTH": 2,
+        "READBACK": 6
+      },
+      "workerRequestsDuringJob": [
+        {
+          "originalLine": 183,
+          "uptime": 714.0652804583334,
+          "operation": 8,
+          "intent": "6217D46E-8A77-4FBB-A404-C55259EC6C63",
+          "status": 0,
+          "detail": 227,
+          "owned": 0,
+          "durationMS": 1032.0115416667477,
+          "cancelled": false
+        },
+        {
+          "originalLine": 187,
+          "uptime": 714.0690484166668,
+          "operation": 6,
+          "intent": "420FC4F5-0672-41A3-BC3B-771BB30FB9B9",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 0.9860416665787852,
+          "cancelled": false
+        },
+        {
+          "originalLine": 220,
+          "uptime": 714.709446625,
+          "operation": 2,
+          "intent": "01A39678-F21A-43DE-92EB-5377AE7A01FE",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 34.59691666660092,
+          "cancelled": false
+        },
+        {
+          "originalLine": 224,
+          "uptime": 714.7271209166668,
+          "operation": 2,
+          "intent": "01A39678-F21A-43DE-92EB-5377AE7A01FE",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 15.129541666624391,
+          "cancelled": false
+        },
+        {
+          "originalLine": 228,
+          "uptime": 714.7509234583334,
+          "operation": 2,
+          "intent": "A27C6407-C339-40CB-85F0-78D12F571395",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 21.448583333381066,
+          "cancelled": false
+        },
+        {
+          "originalLine": 232,
+          "uptime": 714.7754080416668,
+          "operation": 2,
+          "intent": "A27C6407-C339-40CB-85F0-78D12F571395",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 16.25562499998523,
+          "cancelled": false
+        },
+        {
+          "originalLine": 239,
+          "uptime": 714.80874725,
+          "operation": 2,
+          "intent": "A38ECF18-D804-4CA5-BCF4-39E846CDCA4E",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 25.75029166666809,
+          "cancelled": false
+        },
+        {
+          "originalLine": 243,
+          "uptime": 714.8416089166667,
+          "operation": 2,
+          "intent": "A38ECF18-D804-4CA5-BCF4-39E846CDCA4E",
+          "status": 0,
+          "detail": 200,
+          "owned": 0,
+          "durationMS": 29.44850000005772,
+          "cancelled": false
+        },
+        {
+          "originalLine": 247,
+          "uptime": 714.8677421666667,
+          "operation": 6,
+          "intent": "EF8CE19C-DF6C-4A5E-BCFA-A1D6DE451BE4",
+          "status": 0,
+          "detail": 226,
+          "owned": 0,
+          "durationMS": 20.967374999941057,
+          "cancelled": false
+        }
+      ],
+      "completeWitnessFocuses": [
+        {
+          "originalLine": 169,
+          "uptime": 713.0284745416667,
+          "sequence": 1,
+          "pid": 0,
+          "window": 0,
+          "local": false
+        },
+        {
+          "originalLine": 213,
+          "uptime": 714.6492500833334,
+          "sequence": 2,
+          "pid": 0,
+          "window": 0,
+          "local": false
+        }
+      ],
+      "confirmations": [],
+      "milestones": [
+        {
+          "originalLine": 70,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 710.6390897916667,
+          "window": 54
+        },
+        {
+          "originalLine": 97,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 1008.6169166665968,
+              "resultPresent": true,
+              "revision": 5,
+              "step": "first-directory"
+            },
+            {
+              "durationMS": 378.3415000000332,
+              "resultPresent": true,
+              "revision": 6,
+              "step": "cold-opening-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": true,
+          "durationMS": 1444.4313333333412,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": false,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "revision": 6,
+          "step": "existing-group-binding",
+          "uptime": 712.0837564166667,
+          "window": 54
+        },
+        {
+          "originalLine": 273,
+          "completed": false,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "activate",
+          "phase": "group-choice-exit",
+          "uptime": 715.1380468750001
+        },
+        {
+          "originalLine": 274,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-failed",
+          "reason": "窗口或焦点已变化，本次切换已停止。",
+          "uptime": 715.1382940416667
+        }
+      ]
+    }
+  ],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 5,
+    "recordsExcludingExplicitNonordinary": 5,
+    "exclusionCountAcrossRosterCalls": 15,
+    "maxExcludedPerRoster": 3,
+    "roleReadsAcrossRosterCalls": 3,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetricDetails": "Full raw metrics remain in the preserved host stderr; aggregate counts above are computed across calls, not unique surfaces.",
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "78bf65d7a958cbcde63122bc2111c18464eb0262"
+}
