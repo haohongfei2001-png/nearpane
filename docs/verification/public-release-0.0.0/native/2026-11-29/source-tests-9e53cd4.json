@@ -1,0 +1,57 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "compilation": "PASS",
+  "result": "PASS",
+  "testCount": 1095,
+  "suiteCount": 174,
+  "testDurationSeconds": 57.009,
+  "finishedAt": "2026-11-29T08:18:13.466733+00:00",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/source-tests-9e53cd4.log",
+    "sha256": "584d8fc816a1bcb5f3ba0ceb36ab4a243c068bf2157e9019e34f1148466c4539",
+    "byteCount": 249239
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN",
+  "releaseDecision": "HOLD",
+  "targetedRegression": {
+    "filter": "RiftletReleaseTests|PlaybackSessionLifetimeTests",
+    "result": "PASS",
+    "testCount": 18,
+    "suiteCount": 2,
+    "durationSeconds": 0.437,
+    "finishedAt": "2026-11-29T08:17:12.369219+00:00",
+    "rawLog": {
+      "path": "/private/tmp/nearpane-public-000-20261129/targeted-tests-9e53cd4.log",
+      "sha256": "b168d24fe9502b7b00c4026d70a220e5892a42c59687ce53de1fc3ec2581cbb2",
+      "byteCount": 14489
+    }
+  },
+  "packageRejectionTests": {
+    "result": "PASS",
+    "exitCode": 0,
+    "testCount": 6,
+    "rawLog": {
+      "path": "/private/tmp/nearpane-public-000-20261129/public-package-tests-9e53cd4.log",
+      "sha256": "f8a706b81b9d5a7063df2bdbb739f0d79cf585a8cb8d6b50d373a43340619273",
+      "byteCount": 104
+    },
+    "scope": "Python package rejection gates; actual Developer ID reuse checked separately by the native packager"
+  }
+}

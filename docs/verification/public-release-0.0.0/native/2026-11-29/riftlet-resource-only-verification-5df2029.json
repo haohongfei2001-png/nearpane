@@ -1,0 +1,45 @@
+{
+  "format": 1,
+  "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "checkedAt": "2026-11-29T07:48:16.276706+00:00",
+  "scope": "resource_only_module_integrity_and_distribution_eligibility_not_app_release_or_business_acceptance",
+  "status": "PASS_RESOURCE_ONLY_PREPUBLICATION_CHECKS",
+  "publicApplicationDecision": "HOLD",
+  "module": {
+    "archiveName": "Nearpane-0.0.0-100-riftlet.zip",
+    "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+    "bundleName": "Riftlet.nearmodule",
+    "byteCount": 284535,
+    "id": "com.holdsnow.nearpane.riftlet",
+    "maximumHostBuild": 100,
+    "minimumHostBuild": 100,
+    "preinstalled": false,
+    "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+    "teamID": "ZB9D4T66QB",
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/Nearpane-0.0.0-100-riftlet.zip",
+    "version": "0.0.0"
+  },
+  "signedHostExecutableSHA256": "c5df1181887b3b1eeb8a392e3b5ca0ce63601a2eea1fa310e8f539823b5a3f15",
+  "checks": {
+    "archiveCRC": "PASS",
+    "archiveSHA256AndSize": "PASS",
+    "singleSafeRoot": "PASS",
+    "strictDeveloperIDAndTeam": "PASS",
+    "extractedTreeMatchesSignedInput": "PASS",
+    "pinnedUpstreamResources": "PASS",
+    "nativeMachOCount": 0,
+    "declaredBundleExecutables": [],
+    "symlinks": [],
+    "regularFileCount": 19
+  },
+  "fileInventorySHA256": "9912f36c066e1ea68995c9637e6b793212f5835fd5557411fe3f4f5cb38f039e",
+  "signatureDisplay": "Executable=/private/tmp/nearpane-public-000-20261129/riftlet-only-5df2029-dwhiu23q/Riftlet.nearmodule/Contents/Info.plist\nIdentifier=com.holdsnow.nearpane.module.riftlet\nFormat=bundle\nCodeDirectory v=20200 size=228 flags=0x10000(runtime) hashes=1+3 location=embedded\nHash type=sha256 size=32\nCandidateCDHash sha256=74532f923b9d0d061a8cc9155b5f0bcc17cc82d2\nCandidateCDHashFull sha256=74532f923b9d0d061a8cc9155b5f0bcc17cc82d23978955532c50c496f27c0c3\nHash choices=sha256\nCMSDigest=74532f923b9d0d061a8cc9155b5f0bcc17cc82d23978955532c50c496f27c0c3\nCMSDigestType=2\nPage size=none\nCDHash=74532f923b9d0d061a8cc9155b5f0bcc17cc82d2\nSignature size=9043\nAuthority=Developer ID Application: hongfei hao (ZB9D4T66QB)\nAuthority=Developer ID Certification Authority\nAuthority=Apple Root CA\nTimestamp=Nov 29, 2026 at 15:47:12\nInfo.plist entries=9\nTeamIdentifier=ZB9D4T66QB\nSealed Resources version=2 rules=13 files=14\nInternal requirements count=1 size=196\nTotal signatures=1\nChosen signature=1\n",
+  "notarization": "NOT_SUBMITTED_RESOURCE_ONLY_NO_NATIVE_PAYLOAD",
+  "eligibility": "Riftlet resource ZIP alone may be published as a non-latest resource prerelease; no App, DMG or native music ZIP is authorized by this receipt.",
+  "immutability": "Published URL, name and exact archive bytes must not be replaced. Reuse frozen bytes, or assign a new host build and resource tag.",
+  "authorityReferences": [
+    "https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle",
+    "https://developer.apple.com/documentation/security/customizing-the-notarization-workflow/"
+  ],
+  "verificationProcedureSHA256": "d5495a079d00a9fcd383e77a2b59ce478b361d8bf38add7cddd16727bea0f97e"
+}

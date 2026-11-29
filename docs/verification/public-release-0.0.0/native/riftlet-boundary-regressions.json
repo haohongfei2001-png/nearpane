@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "observedOn": "2026-11-29",
+  "sourceBaseline": "043708b",
+  "status": "source boundary fixes passed targeted and full native tests at 9be5b94; the subsequent packaging-preflight correction still requires actual App re-verification",
+  "evidenceCategory": "native source and synthetic regression evidence, not release-package or real-browser acceptance",
+  "upstream": {
+    "tag": "v1.0.11",
+    "build": "67",
+    "commit": "2598c0004d1f897880951e6c8a38c7503eb61948",
+    "schemaWriter": "Sources/RiftletCore/SQLiteDatabase.swift",
+    "legacyV6MigrationSource": "4a0f9cb81bb6ead51b08f749110266fea1069668:Sources/RiftletCore/QueueStore.swift"
+  },
+  "nativeEnvironment": {
+    "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "target": "arm64-apple-macosx26.0",
+    "isolatedCheckout": "/tmp/nearpane-public-000-20261129/source"
+  },
+  "libraryReopen": {
+    "affectedTests": [
+      "RiftletReleaseTests.newHostLibraryIsIndependentAndReopensWithoutStandaloneRiftlet",
+      "RiftletReleaseTests.savedLibraryRemainsReadableAfterModuleDeletionWithoutStartingBusiness"
+    ],
+    "originalNativeObservation": {
+      "freshWriterSchema": 4,
+      "freshWriterMode": "production",
+      "readOnlyOpenSQLiteResult": 0,
+      "readOnlyNoFollowOpenSQLiteResult": 14,
+      "hostReopen": "LibraryError.incompatible"
+    },
+    "rootCause": "Foundation retains the macOS /var ancestor alias after resolvingSymlinksInPath; SQLite OPEN_NOFOLLOW rejects that ancestor alias.",
+    "fix": "Resolve only the already-validated parent directory with POSIX realpath, then append queue.sqlite and retain SQLITE_OPEN_NOFOLLOW on that unresolved leaf.",
+    "patchedNativeProbe": {
+      "compileExit": 0,
+      "checkpointRecoveredOnReopen": true,
+      "stdoutMarker": "REOPENED true",
+      "log": "/tmp/nearpane-public-000-20261129/riftlet-library-probe-patched.log"
+    },
+    "originalProbeLog": "/tmp/nearpane-public-000-20261129/riftlet-library-probe.log",
+    "existingAssertionsRemoved": false
+  },
+  "profileSchemaBoundary": {
+    "affectedTest": "IntegratedHostTests.profileProjectionReadsBothEmbeddedWritersAndPreservesRetiredMedia",
+    "rootCause": "Riftlet 1.0.11 adds attachment_reselections and recent_tray_history before schema 7 activation; the old exact sqlite_master allowlist omitted those writer shapes.",
+    "fingerprintAlgorithm": "SHA-256 of Python json.dumps(SELECT type,name,tbl_name,sql FROM sqlite_master ORDER BY type,name, separators=(',', ':')).encode()",
+    "fingerprintSource": "A native probe linked the already-compiled pinned RiftletCore writer and invoked SQLiteDatabase and enableExplicitRecovery. The legacy v6 DDL was replayed verbatim from the recorded upstream migration; its hash exactly matched the previously accepted v6 hash.",
+    "nativeProbeSourcesAndOutputs": "/tmp/nearpane-public-000-20261129/riftlet-schema-probe.swift and riftlet-schema-probe/*.json",
+    "fingerprints": [
+      {"shape": "v4/v5 current", "sha256": "b9a750884e919786c7b1c27f28e84c0206b247a09d3b416d57a99a4f54245075"},
+      {"shape": "v6 legacy before current writer", "sha256": "9c81809eb2880c260fb9cd4dbccffba13fd4a556acec12aeebcff651dae4aa01"},
+      {"shape": "v6 opened by current writer", "sha256": "0e2809182b4efcf99bdab4d2fafee79222d1585ca3c45e34fb0954cbe5acc9b3"},
+      {"shape": "v7 from current v4/v5", "sha256": "76ccad8f9d5fb2f05d9c98dac3d26df18d5a8b4fb47d149d523040af6da02e48"},
+      {"shape": "v7 from legacy v6", "sha256": "3807fbeb5aef22c94d403d35007ab4987bf4e13d27371193f40ed976c89599c0"}
+    ],
+    "fix": "Retain prior approved hashes, add only verified current writer hashes, and copy attachment_reselections with the existing operation records.",
+    "regressionCoverageAdded": "The existing retired-media projection test retains its original schema-5 assertions and gains a schema-7 parameter case asserting the exact original UNKNOWN-to-successor relationship survives projection.",
+    "strictSchemaCheckRetained": true,
+    "integrityAndForeignKeyChecksRetained": true,
+    "existingAssertionsRemoved": false
+  },
+  "sourceRegressionRerun": {
+    "sourceRevision": "9be5b94e16068e16a5f41f24ff81be139052f394",
+    "receipt": "/tmp/nearpane-public-000-20261129/source-tests-9be5b94-receipt.json",
+    "targeted": {"result": "PASS", "tests": 36, "suites": 4},
+    "full": {"result": "PASS", "tests": 1081, "suites": 174, "testDurationSeconds": 44.517},
+    "fullLogSHA256": "415081e425002c4b51a3df31e2a3c631e7814069b7efadee15fe05d86f46fa47",
+    "finalProductAcceptance": false
+  },
+  "packagingResourcePreflight": {
+    "failedSourceRevision": "9be5b94e16068e16a5f41f24ff81be139052f394",
+    "context": "Release compilation and resource-pin checks passed; the old all-domain staging NearpaneHost --verify-bundled-resources branch then failed before public-package transformation.",
+    "oldCall": "LegacyWebObservationProgram.wrapping(ChatGPTWebPageProgram.load())",
+    "rootCause": "The current 1.0.11 program and historical observer together exceed the pinned maximumSourceBytes. Ordinary production intentionally loads the current program separately; the old staging check still tried to compose both.",
+    "byteCounts": {
+      "currentProgram": 151055,
+      "historicalObserver": 4728,
+      "wrapperTemplateOverhead": 196,
+      "combinedProgram": 155979,
+      "pinnedMaximumSourceBytes": 155648,
+      "excess": 331
+    },
+    "nativeProbe": {
+      "compileExit": 0,
+      "processExit": 0,
+      "log": "/tmp/nearpane-public-000-20261129/riftlet-program-resource-probe.log",
+      "currentLoad": "CURRENT_LOAD_OK 151055 LIMIT 155648",
+      "oldCombinedLoad": "OLD_COMBINED_WRAP_FAILED programUnavailable",
+      "separateHistoricalLoad": "SEPARATE_LEGACY_RESOURCE_OK 4970",
+      "resourceDirectory": "/tmp/nearpane-public-000-20261129/riftlet-program-resource-probe",
+      "scope": "Compiled pinned adapter loaded a copied actual build resource bundle through the explicit module directory. No JavaScript, browser, GUI or daily installed application was executed."
+    },
+    "correctionSourceRevision": "0cda1ba1730439a8b76f58338cfa9c8ee14821f5",
+    "correction": "Load the real current program independently. Validate historical resource loading through the existing wrapping API using a small explicitly resource-check-only function; never execute that function or present this as combined-program or historical-business acceptance.",
+    "dependencyAlgorithmChanged": false,
+    "maximumSourceBytesChanged": false,
+    "actualPackagedAppReverification": "PENDING"
+  },
+  "javascriptRegression": {
+    "nativeSourceLog": "/tmp/nearpane-public-000-20261129/source-tests-043708b.log",
+    "swiftTest": "TestTargetBindingTests.completeLockedProgramRunsAgainstSyntheticFileReceivers",
+    "javascriptTestFile": "scripts/acceptance/test-composed-target.js",
+    "tests": 18,
+    "passed": 18,
+    "failed": 0,
+    "swiftTestPassed": true,
+    "scope": "Exact Swift-composed pinned program and the isolated acceptance guard against synthetic file receivers, including ownership changes and duplicate-input rejection.",
+    "doesNotVerify": ["Real Chrome or Edge", "macOS Automation authorization", "Real ChatGPT draft attachment", "Final signed installation package"]
+  }
+}

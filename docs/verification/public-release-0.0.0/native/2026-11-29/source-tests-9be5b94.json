@@ -1,0 +1,52 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "9be5b94e16068e16a5f41f24ff81be139052f394",
+  "compilation": "PASS",
+  "result": "PASS",
+  "phases": [
+    {
+      "name": "targeted-tests",
+      "status": "PASS",
+      "tests": 36,
+      "suites": 4,
+      "testDurationSeconds": 4.181,
+      "finishedAt": "2026-11-29T06:37:02.444468+00:00",
+      "log": {
+        "path": "/tmp/nearpane-public-000-20261129/targeted-tests-9be5b94.log",
+        "sha256": "41f3626df4037f7328af1aa6be8bdfbd1e18b51ac4fe940d50c56570cb4fd394",
+        "byteCount": 26348
+      }
+    },
+    {
+      "name": "source-tests",
+      "status": "PASS",
+      "tests": 1081,
+      "suites": 174,
+      "testDurationSeconds": 44.517,
+      "finishedAt": "2026-11-29T06:37:48.718320+00:00",
+      "log": {
+        "path": "/tmp/nearpane-public-000-20261129/source-tests-9be5b94.log",
+        "sha256": "415081e425002c4b51a3df31e2a3c631e7814069b7efadee15fe05d86f46fa47",
+        "byteCount": 245963
+      }
+    }
+  ],
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "previousFailuresRechecked": [
+    "symlinkedInstallationDirectoriesNeverTouchTheirTargets",
+    "newHostLibraryIsIndependentAndReopensWithoutStandaloneRiftlet",
+    "savedLibraryRemainsReadableAfterModuleDeletionWithoutStartingBusiness",
+    "profileProjectionReadsBothEmbeddedWritersAndPreservesRetiredMedia",
+    "spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent"
+  ],
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN",
+  "releaseDecision": "HOLD"
+}

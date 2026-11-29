@@ -1,0 +1,80 @@
+{
+  "format": 1,
+  "scope": "published_riftlet_resource_assets_and_anonymous_readback_only_not_application_release_or_host_business_acceptance",
+  "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "hostBuild": 100,
+  "status": "PASS_PUBLISHED_RESOURCE_ONLY_AND_ANONYMOUS_READBACK",
+  "publicApplicationDecision": "HOLD",
+  "release": {
+    "id": 462167680,
+    "tag_name": "nearpane-modules-0.0.0-100",
+    "name": "Nearpane 0.0.0 (100) · Riftlet 纯资源预发布",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-100",
+    "target_commitish": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+    "draft": false,
+    "prerelease": true,
+    "published_at": "2026-11-29T07:59:32Z",
+    "immutable": false
+  },
+  "makeLatestRequested": false,
+  "repositoryImmutability": {
+    "enabled": false,
+    "enforced_by_owner": false
+  },
+  "targetTagCommit": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "assets": [
+    {
+      "id": 807579854,
+      "name": "Nearpane-0.0.0-100-riftlet.sha256",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/Nearpane-0.0.0-100-riftlet.sha256",
+      "byteCount": 97,
+      "sha256": "448fc6994f7626c849ffbab45831c76e6ccb87e50eb92ff80a5ca2a653218627",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 807579855,
+      "name": "Nearpane-0.0.0-100-riftlet.zip",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/Nearpane-0.0.0-100-riftlet.zip",
+      "byteCount": 284535,
+      "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 807579904,
+      "name": "riftlet-resource-only-verification.json",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/riftlet-resource-only-verification.json",
+      "byteCount": 3213,
+      "sha256": "e504cfe067d7c34fe300b2d4a2ffb2433800dec4c06a74e3a4496a4c165947c8",
+      "anonymousHTTPStatus": 200
+    }
+  ],
+  "anonymousDownload": {
+    "authorizationHeadersSent": false,
+    "curlConfigurationDisabled": true,
+    "HTTPSOnly": true,
+    "allThreeAssetsByteCompared": true,
+    "archiveCRC": "PASS",
+    "strictDeveloperIDAndTeam": "PASS",
+    "pinnedUpstreamResources": "PASS",
+    "exactModuleTree": "PASS",
+    "nativeMachOCount": 0
+  },
+  "latestBefore": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestAfter": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestUnchanged": true,
+  "publicationScope": "Only Riftlet ZIP, its resource-only verification receipt and its single-archive SHA256 file were published. App, DMG and native music ZIP remain unpublished.",
+  "existingAssetsReplaced": false,
+  "existingTagMoved": false,
+  "checkedAt": "2026-11-29T07:59:42.127722+00:00",
+  "verificationProcedureSHA256": "d805c8c29b7337ff1ba14714a4ac18f93e8ffabe167fd3e2b386ea720a68ec34"
+}
