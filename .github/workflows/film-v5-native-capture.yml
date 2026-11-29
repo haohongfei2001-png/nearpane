@@ -84,7 +84,7 @@ jobs:
             --page2 Marketing/FirstFilmV5/assets/weekend-plan-page2-zh.pdf \
             --wallpaper Marketing/FirstFilmV5/assets/morning-water-photography.jpg \
             --recorder "$RUNNER_TEMP/film-av-capture" --output build/film-v5 \
-            --native Marketing/FirstFilmV5/capture --a-source 138.20 --b-source 148.20 --a-seconds 40 --b-seconds 32
+            --native Marketing/FirstFilmV5/capture --a-source 138.20 --b-source 148.20 --a-seconds 40 --b-seconds 38
       - name: Preserve original videos and honest scoped evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

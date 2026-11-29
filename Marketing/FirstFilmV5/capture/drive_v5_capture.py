@@ -69,14 +69,20 @@ def seek_bounded(seconds):
 def play_verified():
     script='tell application "Music"\nset filmList to first user playlist whose name is "The Simple Life"\nset shuffle enabled to false\nset song repeat to off\nplay filmList\nend tell'
     apple(script,timeout=12)
-    deadline=time.monotonic()+12
+    deadline=time.monotonic()+16;next_retry=time.monotonic()+3;attempts=1;observations=[]
     while time.monotonic()<deadline:
         value=apple('tell application "Music" to return {player state,name of current track,persistent ID of current track,player position}',timeout=4,required=False)
         try:good='playing' in value and initial_verified['persistentID'] in value and float(value.split(',')[-1])>=0
         except ValueError:good=False
-        if good:event('verified-source-playing',readback=value);return True
+        observations.append({'uptime':time.monotonic(),'readback':value})
+        if good:event('verified-source-playing',readback=value,attempts=attempts);return True
+        # Music may accept play immediately after LaunchServices opens it yet
+        # still have no current track. Retry the same verified local playlist
+        # before recording; never substitute a track or relax the identity gate.
+        if time.monotonic()>=next_retry and attempts<3:
+            apple(script,timeout=8,required=False);attempts+=1;next_retry=time.monotonic()+3
         time.sleep(.2)
-    event('verified-source-not-ready',readback=value);return False
+    event('verified-source-not-ready',readback=value,attempts=attempts,observations=observations);return False
 
 def stage_app():
     global staged
@@ -223,18 +229,30 @@ try:
     save('actual-music-quit.json',{'remainingPIDs':subprocess.run(['pgrep','-x','Music'],capture_output=True,text=True).stdout.strip(),'uptime':time.monotonic(),'forceQuitUsed':False})
     stage_app()
 
-    # A: one continuous real desktop take, no opacity synthesis or record patch.
+    # A: confirm actual Music and the production view before the main timer.
+    # The earlier no-session state is evidence only. The filmed start resumes
+    # a real paused session; it does not claim the card first appeared in-take.
     start_host('lyrics',base/'A-music-reading')
     initial=wait_state(lambda s:s.get('lyricsHeight')==0 and not s.get('cameraVisible'),8)
     event('actual-no-session-before-opening',state=initial)
     snap('before-player-start-4k.png')
-    start=start_recording('A-fullscreen.mov',a.a_seconds)
-    wait_offset(start,.8);subprocess.run(['open','-a','Music'],check=True)
-    native_window('com.apple.Music','music-take-position.json',window_x,112,1352,838)
+    subprocess.run(['open','-a','Music'],check=True)
     played=play_verified();seeked=seek_bounded(a.a_source)
+    if not played or not seeked:raise RuntimeError('A source preparation did not verify real playing identity and source position; main take not started')
+    native_window('com.apple.Music','music-take-position.json',window_x,112,1352,838)
     apple('tell application "Music" to reveal current track',required=False)
     event('actual-take-source-ready',played=played,seekConfirmed=seeked,readback=apple('tell application "Music" to return {player state,name of current track,player position}',required=False))
-    wait_state(lambda s:s.get('artworkBytes',0)>0 and s.get('lyricsHeight',0)>0,5)
+    ready=wait_state(lambda s:s.get('artworkBytes',0)>0 and s.get('lyricsHeight',0)>0 and s.get('state')=='playing' and s.get('title')=='Good To Go',8)
+    if not (ready.get('artworkBytes',0)>0 and ready.get('lyricsHeight',0)>0 and ready.get('state')=='playing'):
+        raise RuntimeError('A production view did not confirm real lyrics and artwork; main take not started')
+    seeked=seek_bounded(a.a_source)
+    if not seeked:raise RuntimeError('A final source position not confirmed before recording')
+    apple('tell application "Music" to pause')
+    snap('actual-main-take-prepared-4k.png')
+    start=start_recording('A-fullscreen.mov',a.a_seconds)
+    wait_offset(start,.6);apple('tell application "Music" to play')
+    event('A-actual-source-resumed',readback=apple('tell application "Music" to return {player state,name of current track,persistent ID of current track,player position}',required=False))
+    wait_offset(start,1.0)
     input_action('hover-lyrics',report_label='opening-real-cover');time.sleep(1.3);input_action('leave')
     wait_offset(start,7);show_preview(a.pdf,'reading-take')
     input_action('scroll-reading',window_x+850,560,-400,report_label='reading-scroll-1')
@@ -246,7 +264,7 @@ try:
     wait_offset(start,25);input_action('leave');snap('clean-following-lyrics-4k.png')
     complete=finish_recording('A-fullscreen.mov')
     timeline=json.loads((out/'host-state-timeline.json').read_text()) if (out/'host-state-timeline.json').exists() else {}
-    summary['A']={'status':'CAPTURED','noSessionBeforeOpening':initial.get('lyricsHeight')==0 and not initial.get('cameraVisible'),'seekConfirmed':seeked,'systemAudio':True,'requestedSource':a.a_source,'writer':complete,'finalState':state(),'realAIPageShown':ai_ready}
+    summary['A']={'status':'CAPTURED','noSessionBeforeOpening':initial.get('lyricsHeight')==0 and not initial.get('cameraVisible'),'mainTakeStartedAfterVerifiedProductionState':True,'cardFirstAppearanceClaimedInMainTake':False,'seekConfirmed':seeked,'systemAudio':True,'requestedSource':a.a_source,'writer':complete,'finalState':state(),'realAIPageShown':ai_ready}
     close_host();summary_save()
 
     # B: fresh actual tray, real page-2 screenshot and optional real AI draft.
@@ -266,10 +284,12 @@ try:
     apple('tell application "Music" to play');b_seeked=seek_bounded(a.b_source);apple('tell application "Music" to pause')
     start=start_recording('B-fullscreen.mov',a.b_seconds)
     apple('tell application "Music" to play');event('B-actual-source-resumed',readback=apple('tell application "Music" to return {player state,player position}',required=False))
-    wait_offset(start,2);input_action('camera');input_action('region');time.sleep(.5)
+    wait_offset(start,14);input_action('camera');input_action('region');time.sleep(.5)
     # Page 2 at native Actual Size, inside the verified Preview window. This
     # captures its actual schedule table; the output PNG itself is preserved.
-    input_action('select-region',window_x+395,412,560,300)
+    # Bounds measured from the first actual 4K take: include the header,
+    # time column and all three complete rows, without changing the PDF.
+    input_action('select-region',window_x+250,290,850,390)
     shot=wait_state(lambda s:bool(s.get('trayVisibleIDs')),8)
     event('actual-screenshot-in-store',state=shot);input_action('leave');time.sleep(.6)
     snap('actual-screenshot-in-tray-4k.png')
@@ -284,28 +304,13 @@ try:
     summary['B']={'status':'CAPTURED','actualScreenshotInStore':bool(shot.get('trayVisibleIDs')),'actualAssetIDs':shot.get('trayVisibleIDs',[]),'requestedSource':a.b_source,'seekConfirmed':b_seeked,'actualNativeAttachmentClick':attached_attempt,'draftReadback':draft_after,'attachmentSuccessClaimed':False,'messagesSent':False,'writer':complete,'finalState':state()}
     summary_save()
 
-    # C is optional and independent: actual management drag, never desktop drag.
-    try:
-        b_out=out;b_events=events
-        (b_out/'command.json').write_text(json.dumps({'id':str(uuid.uuid4()),'action':'show-management'}))
-        wait_json('management-shown.json',8)
-        apple('tell application "Music" to play');c_seeked=seek_bounded(162.20);apple('tell application "Music" to pause')
-        out=base/'C-real-management-order';out.mkdir(exist_ok=True);events=[]
-        start=start_recording('C-fullscreen.mov',7)
-        apple('tell application "Music" to play');wait_offset(start,.8);changed=input_action('reorder')
-        time.sleep(.4);readback=json.loads((b_out/'host-state.json').read_text());event('actual-order-readback',state=readback)
-        snap('actual-order-result-4k.png');complete=finish_recording('C-fullscreen.mov')
-        summary['C']={'status':'CAPTURED','actualManagementDragPosted':changed,'readback':readback,'requestedSource':162.2,'seekConfirmed':c_seeked,'writer':complete}
-        out=b_out;events=b_events
-    except Exception as error:
-        if recorder and recorder.poll() is None:
-            (out/'stop-recorder').touch()
-            try:recorder.wait(timeout=20)
-            except subprocess.TimeoutExpired:pass
-        recorder=None
-        summary['C']={'status':'OPTIONAL_BLOCKED','error':str(error)}
-        out=base/'B-screenshot-draft';events=b_events if 'b_events' in globals() else []
+    # C from the first take did not prove an order change. Do not repeat the
+    # unrelated management interaction while repairing the required A/B take.
+    summary['C']={'status':'NOT_REPEATED','reason':'First actual drag posted but did not change the observed order; no successful swap claimed'}
+    qq_paths=[Path('/Applications/QQMusic.app'),Path('/Applications/QQ音乐.app')]
+    summary['QQSupplement']={'status':'NOT_CAPTURED','installedCandidatePaths':[str(x) for x in qq_paths if x.exists()],'reason':'No prepared current-Host QQ recording entry in this disposable VM; A/B remain the bounded scope'}
     close_host();summary['status']='CAPTURED';summary_save()
+
 except Exception as error:
     summary['status']='PARTIAL_OR_BLOCKED';summary['error']=str(error);summary_save()
     try:snap('failure-desktop-4k.png')

@@ -73,7 +73,7 @@ def main():
                 if rc:status['reason']='CHROME_COPY_FAILED';status['error']=error[-600:];return
             finally:run(['hdiutil','detach',mount],20)
         requirement='anchor apple generic and identifier "com.google.Chrome" and certificate leaf[subject.OU] = "EQHXZ8M8AV"'
-        rc,_,error=run(['/usr/bin/codesign','--verify','--strict','--deep','-R',requirement,chrome],30)
+        rc,_,error=run(['/usr/bin/codesign','--verify','--strict','--deep','-R','='+requirement,chrome],30)
         if rc:status['reason']='OFFICIAL_CHROME_SIGNATURE_NOT_VERIFIED';status['error']=error[-600:];return
         info=plistlib.loads((chrome/'Contents/Info.plist').read_bytes())
         status['chrome']={'app':str(chrome),'version':info.get('CFBundleShortVersionString'),'signatureVerified':True}
