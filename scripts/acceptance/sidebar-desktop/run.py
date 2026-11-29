@@ -20,6 +20,31 @@ import time
 import uuid
 
 
+def helper_inventory(app: Path) -> dict:
+    """Record every nested helper byte without following symbolic links."""
+    root = app / "Contents/Helpers"
+    if not root.is_dir() or root.is_symlink():
+        raise RuntimeError("Candidate helpers directory is absent or redirected")
+    result = {}
+    for path in sorted(root.rglob("*")):
+        name = path.relative_to(app / "Contents").as_posix()
+        if path.is_symlink():
+            result[name] = {"kind": "symlink", "target": os.readlink(path)}
+        elif path.is_file():
+            data = path.read_bytes()
+            result[name] = {"kind": "file", "bytes": len(data),
+                            "sha256": hashlib.sha256(data).hexdigest()}
+        elif not path.is_dir():
+            raise RuntimeError("Unsupported candidate helper entry: " + name)
+    if not result:
+        raise RuntimeError("Candidate helpers inventory is empty")
+    return result
+
+
+def inventory_sha256(inventory: dict) -> str:
+    return hashlib.sha256(json.dumps(inventory, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
     candidate = Path(sys.argv[1]).resolve()
@@ -41,10 +66,40 @@ def main() -> int:
         subprocess.run(["/usr/bin/ditto", str(candidate), str(app)], check=True)
         info = app / "Contents/Info.plist"
         values = plistlib.loads(info.read_bytes())
+        before = helper_inventory(app)
+        reader = before.get("Helpers/NearpaneDesktopReader", {})
+        expected_reader = values.get("NearpaneDesktopReaderSHA256")
+        signing = receipt["candidateSigning"] = {
+            "status": "RUNNING", "helpersDirectory": "Contents/Helpers",
+            "signingArguments": ["--force", "--sign", "-"],
+            "verificationArguments": ["--verify", "--strict", "--deep"],
+            "helpersBefore": before, "helpersBeforeSHA256": inventory_sha256(before),
+            "readerExpectedBeforeSHA256": expected_reader,
+            "readerActualBeforeSHA256": reader.get("sha256")}
+        if reader.get("kind") != "file" or reader.get("sha256") != expected_reader:
+            raise RuntimeError("Original packaged desktop reader does not match its existing SHA-256 seal")
         values["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
         values["NearpaneUnifiedWorkbenchCommit"] = receipt["sourceCommit"]
         info.write_bytes(plistlib.dumps(values))
-        subprocess.run(["/usr/bin/codesign", "--force", "--deep", "--sign", "-", str(app)], check=True, capture_output=True)
+        # Only the outer acceptance identity changed. Recursive re-signing would
+        # change sealed helper bytes and correctly fail the production reader pin.
+        subprocess.run(["/usr/bin/codesign", *signing["signingArguments"], str(app)], check=True, capture_output=True)
+        after = helper_inventory(app)
+        after_expected = plistlib.loads(info.read_bytes()).get("NearpaneDesktopReaderSHA256")
+        signing.update({"helpersAfter": after, "helpersAfterSHA256": inventory_sha256(after),
+                        "helperBytesPreserved": before == after,
+                        "readerExpectedAfterSHA256": after_expected,
+                        "readerActualAfterSHA256": after.get("Helpers/NearpaneDesktopReader", {}).get("sha256")})
+        if before != after or after_expected != expected_reader:
+            raise RuntimeError("Outer acceptance signing changed the sealed helper inventory or reader pin")
+        verification = subprocess.run(["/usr/bin/codesign", *signing["verificationArguments"], str(app)],
+                                      capture_output=True, text=True)
+        signing["strictDeepVerificationExit"] = verification.returncode
+        signing["strictDeepVerificationPassed"] = verification.returncode == 0
+        if verification.returncode != 0:
+            signing["verificationError"] = verification.stderr.strip()
+            verification.check_returncode()
+        signing["status"] = "PASS"
         binary = app / "Contents/MacOS/NearpaneHost"
         receipt["fixtureExecutableSHA256"] = hashlib.sha256(binary.read_bytes()).hexdigest()
         env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo), NEARPANE_SIDEBAR_DESKTOP_VISUAL=identifier)
