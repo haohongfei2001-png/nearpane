@@ -650,7 +650,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 throw StageSwitchError.interrupted
             }
         }
-        func validate(_ next: StageWindowSample) throws -> StageWindowSample {
+        // Keep the captured session actor-bound through nested predicate/autoclosure lowering.
+        @MainActor func validate(_ next: StageWindowSample) throws -> StageWindowSample {
             guard epoch == token, directory.hasSameWindowGroups(as: store.directory, in: scope), session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
                   next.nativeID == first.nativeID,
                   next.scope == scope, next.generation == first.generation, next.workArea == first.workArea,
@@ -715,8 +716,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 originalFocus: first.focus, before: Array(first.windows.values), ownedBefore: originalHeld,
                 owner: owner, intent: intent, nativeID: first.nativeID, workArea: first.workArea)
         }
-        func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
-                     check: (StageWindowState, StageWindowSample) -> Bool) async throws {
+        @MainActor func perform(_ action: StageWindowAction, id: NativeSpaceWindow,
+                                check: (StageWindowState, StageWindowSample) -> Bool) async throws {
             try requireCurrentIntent()
             let pre = try await read()
             try requireCurrentIntent()
