@@ -286,10 +286,93 @@ class Smoke:
         finally:
             os.close(fd)
 
+
+    def launch_diagnostics(self, label, started, reason, process=None):
+        """Read-only failure evidence; never accepts prompts or changes policy."""
+        evidence = {"observedAt": now(), "reason": reason, "openPID": process.pid if process else None,
+                    "openExitCodeAtObservation": process.poll() if process else None, "commands": [],
+                    "matchingCrashReports": [], "securitySettingsChanged": False}
+        environment = dict(os.environ)
+        environment.pop("GH_TOKEN", None)
+        environment.pop("GITHUB_TOKEN", None)
+        try:
+            evidence["applicationState"] = self.observe(label + "-failure-state")
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            evidence["applicationStateError"] = str(error)
+        predicate = ('process == "NearpaneHost" OR process == "CoreServicesUIAgent" OR '
+                     '((process == "syspolicyd" OR process == "amfid" OR process == "lsd") AND '
+                     '(eventMessage CONTAINS[c] "Nearpane" OR eventMessage CONTAINS[c] "com.holdsnow.nearpane"))')
+        probes = [
+            ("processes", ["/bin/ps", "-axo", "pid=,ppid=,lstart=,stat=,comm="], 10),
+            ("desktop", ["/usr/sbin/screencapture", "-x", str(self.output / (label + "-desktop.png"))], 10),
+            ("launch-system-log", ["/usr/bin/log", "show", "--last", "90s", "--style", "compact",
+                                   "--info", "--predicate", predicate], 15),
+        ]
+        for name, arguments, timeout in probes:
+            item = {"name": name, "arguments": arguments}
+            try:
+                with (self.output / (label + "-" + name + ".stdout")).open("wb") as out, \
+                     (self.output / (label + "-" + name + ".stderr")).open("wb") as err:
+                    result = subprocess.run(arguments, stdout=out, stderr=err, timeout=timeout, env=environment)
+                item["exitCode"] = result.returncode
+            except (OSError, subprocess.SubprocessError) as error:
+                item["error"] = str(error)
+            evidence["commands"].append(item)
+        for directory in [Path.home() / "Library/Logs/DiagnosticReports", Path("/Library/Logs/DiagnosticReports")]:
+            try:
+                candidates = list(directory.glob("Nearpane*"))
+                for path in candidates:
+                    info = path.lstat()
+                    if not stat.S_ISREG(info.st_mode) or info.st_mtime < started:
+                        continue
+                    item = {"path": str(path), "byteCount": info.st_size, "modifiedAt": info.st_mtime}
+                    if info.st_size <= 8 * 1024 * 1024:
+                        target = self.output / (label + "-crash-" + str(len(evidence["matchingCrashReports"])) + "-" + path.name)
+                        shutil.copyfile(path, target)
+                        item.update(evidence=target.name, sha256=digest(target))
+                    else:
+                        item["notCopied"] = "Exceeds bounded diagnostic size"
+                    evidence["matchingCrashReports"].append(item)
+            except OSError as error:
+                evidence.setdefault("crashReportReadErrors", []).append(str(error))
+        self.write(label + "-launch-diagnostics.json", evidence)
+
+    def normal_open(self, label):
+        # Wait on the open utility itself. A GUI descendant retaining an inherited
+        # pipe must not make communicate() look like an open-process timeout.
+        arguments = ["/usr/bin/open", str(self.app)]
+        started = time.time()
+        environment = dict(os.environ)
+        environment.pop("GH_TOKEN", None)
+        environment.pop("GITHUB_TOKEN", None)
+        record = {"requestedAt": now(), "arguments": arguments, "timeoutSeconds": 30,
+                  "stdout": label + "-open.stdout", "stderr": label + "-open.stderr"}
+        self.write(label + "-open-request.json", record)
+        with (self.output / record["stdout"]).open("xb") as out, \
+             (self.output / record["stderr"]).open("xb") as err:
+            process = subprocess.Popen(arguments, stdout=out, stderr=err, env=environment)
+            record["pid"] = process.pid
+            self.write(label + "-open-request.json", record)
+            try:
+                code = process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                record.update(status="TIMEOUT", finishedAt=now(), exitCode=process.poll())
+                self.write(label + "-open-request.json", record)
+                self.launch_diagnostics(label, started, "Normal open process exceeded 30 seconds", process)
+                # No second launch, prompt approval, signal, or forced App exit.
+                raise
+        record.update(status="RETURNED", finishedAt=now(), exitCode=code,
+                      elapsedSeconds=time.time() - started)
+        self.write(label + "-open-request.json", record)
+        if code:
+            self.launch_diagnostics(label, started, "Normal open returned a nonzero exit code", process)
+        require(code == 0, "Normal open failed; see the exact utility stdout/stderr")
+        return started
+
     def launch(self, label, *, require_window):
         before = self.observe(label + "-before")
         require(not before["productProcesses"], "A product process is already running before launch")
-        self.run(label + "-normal_open", ["/usr/bin/open", str(self.app)])
+        launch_started = self.normal_open(label)
         deadline = time.monotonic() + 60
         last_issue = "App process not yet observed"
         while time.monotonic() < deadline:
@@ -320,6 +403,7 @@ class Smoke:
             elif len(pids) > 1:
                 raise ValueError("More than one matching application instance")
             time.sleep(2)
+        self.launch_diagnostics(label, launch_started, last_issue)
         raise Blocked(label + " did not reach an observable normal app window/profile: " + last_issue)
 
     def terminate(self, label):
