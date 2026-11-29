@@ -86,12 +86,29 @@ private actor NoCaptureAttachment: AttachmentAdapter {
     }
 }
 
+/// Keep the state read inside View.body, as it is in production TraySurface.
+/// Building the background once in the test would freeze its active flag.
+@MainActor private struct CaptureReviewSurface: View {
+    let module: TrayModule
+    let size: CGSize
+
+    var body: some View {
+        TrayCaptureControls(module: module, cell: size)
+            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background(Color(nsColor: .windowBackgroundColor))
+            .environment(\.accessibilityEnabled, true)
+            .environment(\.colorScheme, .light)
+            .transaction { $0.disablesAnimations = true }
+    }
+}
+
 @MainActor @Suite(.serialized)
 struct TrayCaptureSessionTests {
-    private func until(_ ready: () -> Bool) async throws {
+    private func until(_ stage: String = "capture state", diagnostics: () -> String = { "" },
+                       _ ready: () -> Bool) async throws {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(ready())
+        try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
     }
 
     @Test func activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() async throws {
@@ -185,21 +202,29 @@ struct TrayCaptureSessionTests {
         let panel = NSPanel(contentRect: CGRect(origin: origin, size: size),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isReleasedWhenClosed = false; panel.hidesOnDeactivate = false; panel.level = .floating
-        let view = NSHostingView(rootView: TrayCaptureControls(module: f.module, cell: size)
-            .background { TrayCaptureWindowLevel(active: f.module.captureSelection != nil) }
-            .environment(\.accessibilityEnabled, true)
-            .transaction { $0.disablesAnimations = true })
+        let view = NSHostingView(rootView: CaptureReviewSurface(module: f.module, size: size))
+        view.appearance = NSAppearance(named: .aqua)
         panel.contentView = view; panel.orderFront(nil)
-        defer { panel.orderOut(nil); panel.close() }
+        defer { f.module.stop(); panel.orderOut(nil); panel.close() }
+        func diagnostic() -> String {
+            let ids = Self.accessibilityNodes(in: panel).compactMap {
+                Self.objectValue($0, "accessibilityIdentifier") as? String
+            }
+            return "level=\(panel.level.rawValue), expected=\(InteractiveScreenshotController.controlsWindowLevel.rawValue), "
+                + "selection=\(String(describing: f.module.captureSelection)), active=\(f.controller.isActive), "
+                + "expanded=\(f.module.expanded), identifiers=\(ids)"
+        }
         view.layoutSubtreeIfNeeded()
         try await render(view, name: "capture-controls-idle")
         f.module.capture(.region)
-        try await until { view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel }
+        try await until("raising capture controls above selection", diagnostics: diagnostic) {
+            view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
+        }
         try await render(view, name: "capture-controls-region-cancel")
         f.module.capture(.defaultMode)
         try await render(view, name: "capture-controls-default-cancel")
         var cancel: NSObject?
-        try await until {
+        try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)
             return cancel != nil && Self.accessibilityNode("tray-capture-mode-region", in: panel) != nil
         }
@@ -209,7 +234,9 @@ struct TrayCaptureSessionTests {
         let local = view.convert(panel.convertPoint(fromScreen: CGPoint(x: frame.midX, y: frame.midY)), from: nil)
         #expect(view.hitTest(local) != nil)
         #expect(Self.accessibilityPress(control))
-        try await until { view.layoutSubtreeIfNeeded(); return panel.level == .floating }
+        try await until("restoring the original floating level after X", diagnostics: diagnostic) {
+            view.layoutSubtreeIfNeeded(); return panel.level == .floating
+        }
         #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
         await f.close()
@@ -234,18 +261,22 @@ struct TrayCaptureSessionTests {
         return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
     }
     private static func accessibilityNode(_ identifier: String, in panel: NSPanel) -> NSObject? {
+        accessibilityNodes(in: panel).first { objectValue($0, "accessibilityIdentifier") as? String == identifier }
+    }
+    private static func accessibilityNodes(in panel: NSPanel) -> [NSObject] {
         var queue: [NSObject] = [panel]
         if let view = panel.contentView { queue.append(view) }
         var seen = Set<ObjectIdentifier>()
+        var result: [NSObject] = []
         while let object = queue.popLast(), seen.count < 500 {
             guard seen.insert(ObjectIdentifier(object)).inserted else { continue }
-            if objectValue(object, "accessibilityIdentifier") as? String == identifier { return object }
+            result.append(object)
             if let view = object as? NSView { queue.append(contentsOf: view.subviews) }
             for name in ["accessibilityChildren", "accessibilityContents", "accessibilityChildrenInNavigationOrder"] {
                 queue.append(contentsOf: (objectValue(object, name) as? [NSObject] ?? []).prefix(100))
             }
         }
-        return nil
+        return result
     }
     private static func accessibilityFrame(_ object: NSObject) -> CGRect {
         let selector = NSSelectorFromString("accessibilityFrame")
