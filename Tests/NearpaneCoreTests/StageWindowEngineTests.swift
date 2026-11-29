@@ -794,11 +794,95 @@ import Testing
                 #expect(journal.pending == nil && journal.owned.count == 1 && !controller.coordinator.requiresRecovery)
             } else {
                 #expect(journal.pending?.entries.last?.after != nil && controller.coordinator.requiresRecovery)
+                #expect(journal.pending?.focusAtCancellation == keys[0])
             }
         }
         fixture.afterVisibilityWrite = nil; fixture.beforeMetadataEnd = nil
         try await controller.release()
         #expect(fixture.windows == original && !controller.coordinator.hasWindowAuthority)
+    }
+
+    @Test(arguments: ["unchanged", "focus", "bystander", "lifetime"])
+    func cancelledSealedPrefixReleasesOnlyAfterCompleteUnchangedReadback(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let original = fixture.windows, preferred = groups[0].members[0].windowHint
+        let bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.beforeMetadataEnd = { scope in
+            guard scope.purpose == .hide else { return }
+            #expect((try? readJournal(profile))?.pending?.entries.last?.after != nil)
+            withUnsafeCurrentTask { $0?.cancel() }
+        }
+        let action = Task { try await activate(groups[0], controller, fixture) }
+        await #expect(throws: StageSwitchError.interrupted) { try await action.value }
+        fixture.beforeMetadataEnd = nil
+        let pending = try #require(readJournal(profile).pending)
+        #expect(pending.focusAtCancellation == preferred && pending.entries.count == 1)
+        #expect(pending.entries.first?.action == .hide && pending.entries.first?.after != nil)
+        #expect(controller.session?.isFrozen == true && fixture.effects.count == 1 && fixture.ordinaryEffects.isEmpty)
+        #expect(store.activeGroup(in: fixture.scope) == nil)
+        if change == "focus" { fixture.focus = bystander }
+        if change == "bystander" { fixture.windows[bystander]?.frame.x += 15 }
+        if change == "lifetime" {
+            let old = try #require(fixture.windows[bystander])
+            fixture.windows[bystander] = .init(window: old.window, lifetime: UUID(), frame: old.frame, visibility: old.visibility)
+        }
+        if change == "unchanged" {
+            try await controller.release()
+            let journal = try readJournal(profile), proof = try #require(journal.lastInterruptedRelease)
+            #expect(proof.transaction == pending.intent && proof.focus == preferred && proof.firstSequence < proof.secondSequence)
+            #expect(fixture.windows == original && fixture.closes == 1 && !controller.holdsWindowDispatch)
+        } else {
+            await #expect(throws: StageSwitchError.recoveryRequired) { try await controller.release() }
+            let journal = try readJournal(profile)
+            #expect(journal.pending?.intent == pending.intent && journal.lastInterruptedRelease == nil && fixture.closes == 0)
+            #expect(controller.holdsWindowDispatch && controller.coordinator.requiresRecovery)
+            #expect(fixture.focus == (change == "focus" ? bystander : preferred))
+        }
+        // Only the explicit release returns the one sealed hide; cancellation
+        // never raises another member or commits the interrupted selection.
+        #expect(fixture.effects.map(\.0) == [3, 5] && fixture.ordinaryEffects.isEmpty)
+        #expect(fixture.visible.isEmpty && store.activeGroup(in: fixture.scope) == nil)
+    }
+
+    @Test(arguments: ["unknown-hide", "layout"])
+    func cancellationCannotQualifyAnUnknownWriteOrChangedLayoutForRelease(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        if boundary == "layout" {
+            try store.saveObservedActivity(nil, in: fixture.scope, expected: store.directory,
+                verifiedLayouts: [groups[0].members[0].id: .init(x: 0, y: 0, width: 0.5, height: 1)])
+            fixture.beforeRead = {
+                guard let entry = try? readJournal(profile).pending?.entries.last,
+                      case .place = entry.action, entry.after != nil else { return }
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        } else {
+            fixture.afterVisibilityWrite = { [unowned fixture] in
+                guard fixture.effects.last?.0 == 3 else { return }
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        let action = Task { try await activate(groups[0], controller, fixture) }
+        await #expect(throws: StageSwitchError.interrupted) { try await action.value }
+        fixture.beforeRead = nil; fixture.afterVisibilityWrite = nil
+        let pending = try #require(readJournal(profile).pending)
+        #expect(pending.focusAtCancellation == nil && controller.coordinator.requiresRecovery)
+        if boundary == "unknown-hide" {
+            #expect(pending.entries.last?.action == .hide && pending.entries.last?.after == nil)
+        } else {
+            let last = try #require(pending.entries.last)
+            guard case .place = last.action else { Issue.record("Expected a sealed layout write"); return }
+            #expect(last.after != nil && pending.entries.allSatisfy { $0.after != nil })
+        }
+        await #expect(throws: StageSwitchError.recoveryRequired) { try await controller.release() }
+        #expect(try readJournal(profile).pending?.intent == pending.intent)
+        #expect(try readJournal(profile).lastInterruptedRelease == nil)
+        #expect(fixture.closes == 0 && controller.holdsWindowDispatch && store.activeGroup(in: fixture.scope) == nil)
+        #expect(fixture.effects.map(\.0) == (boundary == "unknown-hide" ? [3] : [3, 5]))
     }
 
     @Test func yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() async throws {

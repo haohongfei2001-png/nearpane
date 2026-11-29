@@ -19,6 +19,9 @@ int32_t np_stage_occupants(int32_t connection, uint64_t space, uint64_t *out, ui
 /* Optional read-only diagnostics, not a qualification of a numeric private Space type. */
 int32_t np_stage_space_type(int32_t connection, uint64_t space, int32_t *out);
 int32_t np_stage_window(uint32_t number, NPStageWindow *out);
+/* Exact CG identity + paired kernel birth only; 1 departed, 0 original, -1 unknown.
+ * Does not attest visibility/geometry/AX or replace the complete health witness. */
+int32_t np_stage_departed(uint32_t number, int32_t pid, uint64_t birth);
 int32_t np_stage_create(int32_t connection, uint64_t *created);
 int32_t np_stage_destroy(int32_t connection, uint64_t space);
 int32_t np_stage_move(int32_t connection, uint32_t route, uint32_t number, uint64_t space, uint32_t mask);

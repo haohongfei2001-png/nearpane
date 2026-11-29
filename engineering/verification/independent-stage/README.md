@@ -9,7 +9,24 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current source/runtime checkpoint: 90edd11f
+## Current investigation: e070187a terminal failure and repairs
+
+[Exact e07018 native/source evidence](cloud-e070187a-latency/README.md) supersedes
+its earlier running status. FAST has eight double physical confirmations from
+nine issued inputs, followed by a 650 ms passive health timeout. FULL has one
+issued input, no double confirmation and an incomplete product shutdown. Its
+source gate also exposes cancellation after a sealed HIDE leaving release stuck.
+The later source repairs that recovery boundary, removes unnecessary visibility
+scanning from identity-only departure checks, and bounds concurrent independent
+read-only receivers inside the original complete witness. New native results are
+required before claiming improvement or qualification. The original hidden-Space
+route and PR #16 remain unchanged; current main's unified host is preserved.
+
+The target Mac was online on 2026-11-29 and reproduced the e070 cancellation
+failure in the original StageWindowEngineTests suite. Isolated patch validation
+is now possible there; this does not itself qualify the interactive product.
+
+## Earlier source/runtime checkpoint: 90edd11f
 
 Actual source checks pass **309 Swift functions (one existing skip), 188 Rust and
 25 native C checks**. The ten new functions / 44 parameter cases run successfully;

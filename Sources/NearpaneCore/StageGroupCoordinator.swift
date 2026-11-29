@@ -129,6 +129,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var workArea: SurfaceRect? = nil
         var yieldedFocus: NativeSpaceWindow? = nil
         var focusAtSurfaceInterruption: NativeSpaceWindow? = nil
+        var focusAtCancellation: NativeSpaceWindow? = nil
     }
     struct Release: Codable {
         let intent: UUID, owned: Ownership
@@ -1009,6 +1010,24 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     yieldedRestore = .init(group: group, owner: owner, sample: last,
                         formerLeases: resumed?.formerLeases ?? originalHeld.filter { $0.group == group && $0.owner == owner }, shown: shown)
                 }
+            } else if (error as? StageSwitchError) == .interrupted, Task.isCancelled,
+                      epoch == token, current(), let owner, owner.backend == .spaces,
+                      session.engineOwner == owner, let pending = ledger.pending,
+                      pending.intent == intent, pending.owner == owner, !pending.verifiedDirectoryCommit,
+                      pending.yieldedFocus == nil, pending.focusAtSurfaceInterruption == nil,
+                      last.generation == pending.generation, last.scope == pending.scope,
+                      last.nativeID == pending.nativeID, last.workArea == pending.workArea,
+                      last.sequence > first.sequence, last.focus == pending.preferred, last.foreignFocusScope == nil,
+                      !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
+                          guard entry.intent != nil, entry.after != nil, entry.undoIntent == nil,
+                                entry.guardianPending != true else { return false }
+                          switch entry.action { case .hide, .show, .focus: return true; case .place: return false }
+                      }), (ledger.releases ?? []).isEmpty {
+                // Cancellation after a fully confirmed prefix revokes every further
+                // switch write. Preserve only its last verified focus for the old
+                // owner's release; fresh complete readback must still prove the
+                // original windows and unchanged focus before the journal can close.
+                try update { $0.pending?.focusAtCancellation = last.focus }
             } else if epoch == token, current(), !Task.isCancelled, ledger.pending?.verifiedDirectoryCommit == false {
                 // A revoked generation or a may-have-issued entry cannot be rolled back by inference.
                 _ = try? await compensate(session, token: token, current: current)
@@ -1253,13 +1272,15 @@ public enum StageSwitchError: LocalizedError, Equatable {
         // Retain the durable owner until the prior worker has also positively confirmed zero leases and closed.
     }
 
-    /// Closing a yielded Stage transaction is read-only. An uncertain primitive, layout change
+    /// Closing a yielded or cancelled Stage transaction is read-only. An uncertain primitive, layout change
     /// or incomplete Guardian exchange remains the former worker's responsibility.
     private func confirmInterruptedRelease(_ pending: Transaction, owner: StageEngineOwner,
                                            session: StageWindowSession, token: UUID) async throws {
         guard pending.owner == owner, pending.generation == owner.generation, let transaction = pending.intent,
-              let focus = pending.yieldedFocus ?? pending.focusAtSurfaceInterruption,
-              pending.focusAtSurfaceInterruption.map({ $0 == pending.preferred && pending.yieldedFocus == nil }) != false,
+              let focus = pending.yieldedFocus ?? pending.focusAtSurfaceInterruption ?? pending.focusAtCancellation,
+              pending.focusAtSurfaceInterruption.map({ $0 == pending.preferred && pending.yieldedFocus == nil && pending.focusAtCancellation == nil }) != false,
+              pending.focusAtCancellation.map({ $0 == pending.preferred && owner.backend == .spaces &&
+                  pending.yieldedFocus == nil && pending.focusAtSurfaceInterruption == nil }) != false,
               let area = pending.workArea, !pending.verifiedDirectoryCommit,
               !pending.entries.isEmpty, pending.entries.allSatisfy({ entry in
                   guard entry.intent != nil, entry.after != nil, entry.undoIntent == nil, entry.guardianPending != true else { return false }
@@ -1276,7 +1297,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             let sample = try await session.read(pending.scope)
             guard epoch == token, session.engineOwner == owner, sample.generation == owner.generation, sample.scope == pending.scope,
                   sample.nativeID == pending.nativeID, sample.workArea == area, sample.focus == focus,
-                  (pending.focusAtSurfaceInterruption == nil || sample.foreignFocusScope == nil),
+                  ((pending.focusAtSurfaceInterruption == nil && pending.focusAtCancellation == nil) || sample.foreignFocusScope == nil),
                   sample.windows == expected else { throw StageSwitchError.recoveryRequired }
             return sample.sequence
         }

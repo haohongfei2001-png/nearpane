@@ -352,6 +352,12 @@ def source_checks(out, env):
         "-o", binding_test], out, "binding-attributes-build", env, 30)
     if checks["bindingAttributesBuild"]["status"] == "PASS":
         checks["bindingAttributes"] = execute([binding_test], out, "binding-attributes", env, 30)
+    departure_test = out / "departure-identity-selftest"
+    checks["departureIdentityBuild"] = execute(["xcrun", "clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror",
+        HERE / "departure-identity-selftest.c", "-framework", "CoreGraphics", "-framework", "CoreFoundation",
+        "-o", departure_test], out, "departure-identity-build", env, 30)
+    if checks["departureIdentityBuild"]["status"] == "PASS":
+        checks["departureIdentity"] = execute([departure_test], out, "departure-identity", env, 30)
     checks["rust"] = execute(["cargo", "test", "--manifest-path", ROOT / "Engine/nearpane-window-engine/Cargo.toml",
         "--locked", "--offline", "--no-default-features", "--features", "corner,spaces,isolated-fixtures"], out, "rust", env)
     archive_build = execute(["bash", "scripts/build-window-engine.sh"], out, "build-engine", env)
@@ -375,7 +381,7 @@ def source_checks(out, env):
             checks["readOnlyContext"] = {"status": "FAIL", "reason": type(error).__name__ + ": " + str(error)}
     # The filtered run uses real Core/Host/UI code. It does not grant WindowServer qualification.
     pattern = "|".join(("IndependentStage", "StageGroup", "StageWindow", "StageHost", "EngineABI",
-                        "NativeMinimize", "AppleStageMinimize", "OrdinaryDesktopMembership", "StageCreationFocus",
+                        "NativeMinimize", "AppleStageMinimize", "OrdinaryDesktopMembership", "StageCreationFocus", "StagePhysicalReadBatch",
                         "SpaceInventoryTests", "SpacesWorkerLifecycleTests", "NativeSidebarNavigationTests",
                         "DesktopPreviewContinuityTests", "DesktopReaderFrameTests", "DesktopOverviewReaderTests",
                         "MissionControlReaderSchedulingTests", "SystemWindowDispatchTests"))

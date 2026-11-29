@@ -40,6 +40,7 @@ mod mac {
         fn np_stage_occupants(c: i32, s: u64, out: *mut u64, n: u32) -> i32;
         fn np_stage_space_type(c: i32, s: u64, kind: *mut i32) -> i32;
         fn np_stage_window(w: u32, out: *mut WindowRow) -> i32;
+        fn np_stage_departed(w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_bind(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_adopt_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_is_minimized(witness: *mut c_void) -> i32;
@@ -348,10 +349,12 @@ mod mac {
             }
         }
         fn departed(&self, window: Window) -> Check<bool> {
-            let mut row = WindowRow::default();
-            match unsafe { np_stage_window(window.number, &mut row) } {
-                0 => Ok(true),
-                1 => Ok(row.pid != window.pid || row.birth != window.birth),
+            // Reaping only needs positive absence or lifetime replacement. The
+            // unchanged health read below still witnesses visibility, geometry,
+            // original AX identity and membership within its original budget.
+            match unsafe { np_stage_departed(window.number, window.pid, window.birth) } {
+                1 => Ok(true),
+                0 => Ok(false),
                 _ => Err(unknown(Why::Readback)),
             }
         }

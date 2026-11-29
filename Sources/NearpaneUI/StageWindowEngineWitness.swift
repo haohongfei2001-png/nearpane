@@ -911,19 +911,46 @@ import NearpaneOrdinaryWindowRuntime
         guard home == desktop, keys.isSubset(of:Set(observedBindings.keys)) else { throw StageSwitchError.interrupted }
         let bindingsReady = ProcessInfo.processInfo.systemUptime
         var states = [NativeSpaceWindow:StageWindowState](), focuses = [NativeSpaceWindow?]()
-        for (key,b) in observedBindings {
-            step = "physical-window-observation"; reading = key
-            observationPhase = "before"
-            guard unchanged() else { throw StageSwitchError.interrupted }
-            observationPhase = "await"
-            let observed = try await b.monitor.observationAsync(home: desktop)
-            observationPhase = "after"
-            let sameBinding = bindings[key] == b || (bindings[key] == nil && candidate?.0 == key && candidate?.1 == b)
-            guard unchanged() else { throw StageSwitchError.interrupted }
-            guard sameBinding else {
-                guardRejection = ["reason": "same-binding"]; throw StageSwitchError.interrupted
+        let readingBindings = observedBindings
+        var physicalFailure: (window: NativeSpaceWindow, phase: String, rejection: [String: Any]?)?
+        let observations: [NativeSpaceWindow: StageWindowPhysicalObservation]
+        step = "physical-window-observation"
+        do {
+            observations = try await StagePhysicalReadBatch.read(Array(readingBindings.keys)) { key in
+                var phase = "before"
+                do {
+                    guard let binding = readingBindings[key], unchanged() else { throw StageSwitchError.interrupted }
+                    phase = "await"
+                    // Every original receiver performs the same fresh owner, AX,
+                    // CG, global-focus and bidirectional membership checks. Only
+                    // independent receivers' read-only waits can overlap.
+                    let observed = try await binding.monitor.observationAsync(home: desktop)
+                    phase = "after"
+                    let sameBinding = self.bindings[key] == binding ||
+                        (self.bindings[key] == nil && candidate?.0 == key && candidate?.1 == binding)
+                    guard unchanged() else { throw StageSwitchError.interrupted }
+                    guard sameBinding else {
+                        guardRejection = ["reason": "same-binding"]; throw StageSwitchError.interrupted
+                    }
+                    return observed
+                } catch {
+                    // Other children must drain, but cannot overwrite the first
+                    // rejection's attribution while doing their cancellation checks.
+                    if physicalFailure == nil { physicalFailure = (key, phase, guardRejection) }
+                    throw error
+                }
             }
-            observationPhase = nil
+            guard unchanged() else { throw StageSwitchError.interrupted }
+        } catch {
+            if let physicalFailure {
+                reading = physicalFailure.window; observationPhase = physicalFailure.phase
+                guardRejection = physicalFailure.rejection
+            }
+            throw error
+        }
+        for (key,b) in readingBindings {
+            reading = key
+            guard let observed = observations[key] else { throw StageSwitchError.incomplete }
             step = "physical-window-classification"
             if let (target, landing) = measured, key == target {
                 let frame = CGRect(x: landing.x, y: landing.y, width: landing.width, height: landing.height)

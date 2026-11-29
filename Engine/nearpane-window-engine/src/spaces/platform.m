@@ -16,6 +16,7 @@
 #import <stdio.h>
 #import <stdlib.h>
 #import "binding-attributes.h"
+#import "departure-identity.h"
 
 static const char *sky_path = "/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight";
 typedef CFArrayRef (*CopyManaged)(int);
@@ -266,6 +267,28 @@ static int32_t windowReadFailure(uint32_t number,const char *phase,long long fir
         fprintf(stderr,"{\"event\":\"spacesCGReadFailure\",\"window\":%u,\"phase\":\"%s\",\"first\":%lld,\"second\":%lld}\n",
             number,phase,first,second);
     return -1;
+}
+static CFArrayRef departureDescriptions(CFArrayRef ids,void *context) {
+    (void)context;
+    return CGWindowListCreateDescriptionFromArray(ids);
+}
+static uint64_t departureBirth(int32_t pid,void *context) {
+    (void)context;
+    return birth(pid);
+}
+static double departureUptime(void *context) {
+    (void)context;
+    return NSProcessInfo.processInfo.systemUptime;
+}
+int32_t np_stage_departed(uint32_t number,int32_t pid,uint64_t started) {
+    @autoreleasepool { @try {
+        BOOL trace=getenv("NP_SPACES_LAUNCH_TRACE")!=NULL;
+        NPStageDepartureRead read=np_stage_read_departure(number,pid,started,
+            (NPStageDepartureReader){NULL,departureDescriptions,departureBirth,trace?departureUptime:NULL});
+        if(trace)fprintf(stderr,"{\"event\":\"spacesDepartureTiming\",\"window\":%u,\"pid\":%d,\"state\":%d,\"phase\":\"%s\",\"beganUptime\":%.9f,\"endedUptime\":%.9f,\"durationMS\":%.3f,\"descriptionMS\":%.3f,\"birthMS\":%.3f}\n",
+            number,pid,read.state,read.phase,read.began,read.ended,(read.ended-read.began)*1000,read.description_ms,read.birth_ms);
+        return read.state;
+    } @catch(NSException *e) { return windowReadFailure(number,"departure-exception",0,0); } }
 }
 int32_t np_stage_window(uint32_t number,NPStageWindow *out) {
     @autoreleasepool { @try {
