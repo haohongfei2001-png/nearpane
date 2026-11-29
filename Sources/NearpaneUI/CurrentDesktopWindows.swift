@@ -286,29 +286,138 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let appearances: [NativeSpaceWindow: UUID]
     }
 
-    private func rebindingRoster(_ raw: DesktopSnapshot, source: NativeSidebarDestination) throws -> RebindingRoster {
+    /// These facts come only from an already returned row. They neither classify
+    /// an unknown surface nor ask the live directory or AX receiver for more data.
+    private static func rebindingRowFacts(_ row: WindowObservation) -> [String: Any] {
+        func known<T>(_ value: T?) -> Any { value.map { $0 as Any } ?? NSNull() }
+        var facts: [String: Any] = ["display": String(row.displayID.prefix(80)),
+            "displayTruncated": row.displayID.count > 80, "metadataPresent": row.metadata != nil]
+        switch row.membership {
+        case .unknown: facts["membership"] = "unknown"
+        case .known(let ids):
+            facts["membership"] = "known"; facts["membershipCount"] = ids.count
+            facts["membershipRecords"] = ids.prefix(8).map { String($0.prefix(80)) }
+            facts["membershipTruncated"] = ids.count > 8 || ids.contains { $0.count > 80 }
+        }
+        if let meta = row.metadata {
+            facts["pid"] = meta.pid; facts["birth"] = known(meta.launchMicroseconds); facts["window"] = meta.number
+            facts["ordinaryRole"] = known(meta.overviewOrdinaryRole); facts["minimized"] = known(meta.minimized)
+            facts["fullscreen"] = known(meta.fullScreen); facts["onscreen"] = known(meta.isOnscreen)
+            facts["onActiveDesktop"] = known(meta.onActiveDesktop); facts["presented"] = known(meta.overviewIsPresented)
+            facts["hasCatalogGeometry"] = known(meta.hasCatalogGeometry)
+            let frame = meta.globalFrame
+            let finite = [frame.x, frame.y, frame.width, frame.height].allSatisfy(\.isFinite)
+            facts["frameFinite"] = finite
+            facts["frame"] = finite ? [frame.x, frame.y, frame.width, frame.height] as Any : NSNull()
+        }
+        return facts
+    }
+
+    private static func rebindingDifference(_ before: RebindingRoster, _ after: RebindingRoster) -> [String: Any] {
+        func identities(_ keys: Set<NativeSpaceWindow>) -> [String: Any] {
+            let ordered = keys.sorted { ($0.pid, $0.birth, $0.number) < ($1.pid, $1.birth, $1.number) }
+            return ["count": ordered.count, "truncated": ordered.count > 8,
+                "identities": ordered.prefix(8).map { ["pid": $0.pid as Any, "birth": $0.birth, "window": $0.number] }]
+        }
+        let oldWindows = Dictionary(grouping: before.windows, by: \.identity)
+        let newWindows = Dictionary(grouping: after.windows, by: \.identity)
+        let oldKeys = Set(oldWindows.keys), newKeys = Set(newWindows.keys)
+        let changedWindows = oldKeys.intersection(newKeys).filter { oldWindows[$0] != newWindows[$0] }
+        let frameKeys = Set(before.frames.keys).union(after.frames.keys)
+        let appearanceKeys = Set(before.appearances.keys).union(after.appearances.keys)
+        let oldDisplays = Dictionary(grouping: before.displays, by: \.id)
+        let newDisplays = Dictionary(grouping: after.displays, by: \.id)
+        let displayIDs = Set(oldDisplays.keys).union(newDisplays.keys)
+            .filter { oldDisplays[$0] != newDisplays[$0] }.sorted()
+        return ["homeEqual": before.home == after.home, "displaysEqual": before.displays == after.displays,
+            "windowsEqual": before.windows == after.windows, "framesEqual": before.frames == after.frames,
+            "appearancesEqual": before.appearances == after.appearances,
+            "beforeHome": ["display": String(before.home.display.prefix(80)), "record": String(before.home.record.prefix(80)),
+                           "uuid": before.home.uuid.uuidString],
+            "afterHome": ["display": String(after.home.display.prefix(80)), "record": String(after.home.record.prefix(80)),
+                          "uuid": after.home.uuid.uuidString],
+            "displayOrderEqual": before.displays.map(\.id) == after.displays.map(\.id),
+            "changedDisplayCount": displayIDs.count, "changedDisplays": displayIDs.prefix(8).map { String($0.prefix(80)) },
+            "changedDisplaysTruncated": displayIDs.count > 8 || displayIDs.contains { $0.count > 80 },
+            "windowOrderEqual": before.windows.map(\.identity) == after.windows.map(\.identity),
+            "addedWindows": identities(newKeys.subtracting(oldKeys)), "removedWindows": identities(oldKeys.subtracting(newKeys)),
+            "changedWindows": identities(changedWindows),
+            "changedFrames": identities(frameKeys.filter { before.frames[$0] != after.frames[$0] }),
+            "changedAppearances": identities(appearanceKeys.filter { before.appearances[$0] != after.appearances[$0] })]
+    }
+
+    private func rebindingRoster(_ raw: DesktopSnapshot, source: NativeSidebarDestination,
+                                 rejected: (([String: Any]) -> Void)? = nil) throws -> RebindingRoster {
         let sample = stageEngine.snapshotForGroups(raw)
-        guard source.kind == .ordinary, sample.native?.catalogComplete == true,
-              sample.native?.stageManagerEnabled == false, sample.native?.windowLimitReached == false,
-              let catalog = source.resolve(sample), catalog.current.id == source.space,
-              catalog.current.ordinaryUUID == source.uuid, let number = UInt64(source.space), number > 0 else {
+        func reject(_ reason: String, row: WindowObservation? = nil, details: [String: Any] = [:]) {
+            guard let rejected else { return }
+            var facts = details
+            facts["reason"] = reason; facts["revision"] = sample.revision
+            facts["sourceDisplay"] = String(source.display.prefix(80)); facts["sourceSpace"] = String(source.space.prefix(80))
+            facts["sourceUUID"] = source.uuid.uuidString
+            facts["sourceSessionMatches"] = sample.sessionID == source.session
+            facts["sourceTopologyMatches"] = sample.topologyFingerprint == source.topology
+            facts["catalogComplete"] = sample.native?.catalogComplete.map { $0 as Any } ?? NSNull()
+            facts["stageManagerEnabled"] = sample.native?.stageManagerEnabled.map { $0 as Any } ?? NSNull()
+            facts["windowLimitReached"] = sample.native.map { $0.windowLimitReached as Any } ?? NSNull()
+            if let row { facts["row"] = Self.rebindingRowFacts(row) }
+            rejected(facts)
+        }
+        func checked(_ value: Bool, _ reason: String, row: WindowObservation? = nil) -> Bool {
+            if !value { reject(reason, row: row) }
+            return value
+        }
+        // Preserve the original short-circuit order. Optional binding failures
+        // are split out only to identify the decision already made by this read.
+        guard checked(source.kind == .ordinary, "source-kind"),
+              checked(sample.native?.catalogComplete == true, "catalog-complete"),
+              checked(sample.native?.stageManagerEnabled == false, "native-stage-manager"),
+              checked(sample.native?.windowLimitReached == false, "window-limit") else {
             throw StageSwitchError.incomplete
         }
-        let keys = try StageWindowEngineWitness.ordinaryRoster(sample.windows, on: source.display, current: source.space) { key in
+        guard let catalog = source.resolve(sample) else { reject("source-resolve"); throw StageSwitchError.incomplete }
+        guard checked(catalog.current.id == source.space, "current-space"),
+              checked(catalog.current.ordinaryUUID == source.uuid, "current-space-uuid") else { throw StageSwitchError.incomplete }
+        guard let number = UInt64(source.space) else { reject("native-home-number"); throw StageSwitchError.incomplete }
+        guard checked(number > 0, "native-home-positive") else { throw StageSwitchError.incomplete }
+        let keys = try StageWindowEngineWitness.ordinaryRoster(sample.windows, on: source.display, current: source.space,
+            rejected: rejected == nil ? nil : { facts in reject("ordinary-roster", details: ["candidate": facts]) }) { key in
             if IndependentStagePolicy.candidateRequested && !IndependentStagePolicy.candidateIncludes(key.pid) { return false }
-            guard let row = sample.windows.first(where: { DesktopWindowKey($0) == .init(pid: key.pid, birth: key.birth, number: key.number) }),
-                  let meta = row.metadata else { throw StageSwitchError.incomplete }
+            guard let row = sample.windows.first(where: { DesktopWindowKey($0) == .init(pid: key.pid, birth: key.birth, number: key.number) }) else {
+                reject("candidate-row", details: ["pid": key.pid, "birth": key.birth, "window": key.number])
+                throw StageSwitchError.incomplete
+            }
+            guard let meta = row.metadata else { reject("candidate-metadata", row: row); throw StageSwitchError.incomplete }
             if meta.overviewOrdinaryRole == false || meta.minimized == true { return false }
-            guard meta.overviewOrdinaryRole == true, meta.minimized == false, meta.fullScreen == false,
-                  meta.isOnscreen == true, meta.globalFrame.geometry.isValid else { throw StageSwitchError.incomplete }
+            guard checked(meta.overviewOrdinaryRole == true, "candidate-ordinary-role", row: row),
+                  checked(meta.minimized == false, "candidate-minimized", row: row),
+                  checked(meta.fullScreen == false, "candidate-fullscreen", row: row),
+                  checked(meta.isOnscreen == true, "candidate-onscreen", row: row),
+                  checked(meta.globalFrame.geometry.isValid, "candidate-frame", row: row) else { throw StageSwitchError.incomplete }
             return true
         }
         let live = stageWindows(in: sample, on: catalog.display).sorted { $0.identity.number < $1.identity.number }
-        guard !live.isEmpty, Set(live.map(\.identity)) == keys else { throw StageSwitchError.incomplete }
+        guard checked(!live.isEmpty, "live-roster-empty") else { throw StageSwitchError.incomplete }
+        let projected = Set(live.map(\.identity))
+        guard projected == keys else {
+            if rejected != nil {
+                let differing = keys.symmetricDifference(projected).sorted { ($0.pid, $0.birth, $0.number) < ($1.pid, $1.birth, $1.number) }
+                reject("live-roster-identities", details: ["candidateCount": keys.count, "liveCount": live.count,
+                    "differenceCount": differing.count, "differencesTruncated": differing.count > 8,
+                    "differences": differing.prefix(8).map { ["pid": $0.pid as Any, "birth": $0.birth, "window": $0.number,
+                        "candidate": keys.contains($0), "live": projected.contains($0)] }])
+            }
+            throw StageSwitchError.incomplete
+        }
         var frames = [NativeSpaceWindow: SurfaceRect](), appearances = [NativeSpaceWindow: UUID]()
         for window in live {
             let key = DesktopWindowKey(pid: window.identity.pid, birth: window.identity.birth, number: window.identity.number)
-            guard let appearance = lifetime(of: key), let frame = sample.windows.first(where: { DesktopWindowKey($0) == key })?.metadata?.globalFrame else {
+            guard let appearance = lifetime(of: key) else {
+                reject("live-appearance", details: ["pid": key.pid, "birth": key.birth, "window": key.number])
+                throw StageSwitchError.interrupted
+            }
+            guard let frame = sample.windows.first(where: { DesktopWindowKey($0) == key })?.metadata?.globalFrame else {
+                reject("live-frame", details: ["pid": key.pid, "birth": key.birth, "window": key.number])
                 throw StageSwitchError.interrupted
             }
             appearances[window.identity] = appearance; frames[window.identity] = frame
@@ -328,6 +437,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         var step = "entry", rejectedBy = "none", completed = false
         var awaits = [[String: Any]]()
         var returnedDirectories = [[String: Any]]()
+        var rebindingRejection: [String: Any]?, rebindingDifference: [String: Any]?
+        let rejectRebinding: (([String: Any]) -> Void)? = tracing ? { facts in
+            var details = facts; details["step"] = step
+            rebindingRejection = details
+        } : nil
         defer {
             var facts: [String: Any] = ["window": member.key.number,
                 "completed": completed, "step": step, "rejectedBy": rejectedBy,
@@ -336,7 +450,11 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 "appearanceMatches": lifetimes[member.key] == appearance,
                 "groupLifetimePresent": groupLifetime(of: member.key) != nil,
                 "revision": revision, "pendingRead": pending != nil, "holdsDispatch": stageEngine.holdsDispatch]
-            if tracing && !completed { facts["returnedDirectories"] = returnedDirectories }
+            if tracing && !completed {
+                facts["returnedDirectories"] = returnedDirectories
+                if let rebindingRejection { facts["rebindingRejection"] = rebindingRejection }
+                if let rebindingDifference { facts["rebindingDifference"] = rebindingDifference }
+            }
             IndependentStageTrace.record("group-selection-preparation-exit", facts)
         }
         func valid() -> Bool {
@@ -413,7 +531,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         step = "opening-rebinding-roster"
         guard !stageEngine.holdsDispatch else { throw StageSwitchError.recoveryRequired }
-        let before = try rebindingRoster(first, source: member.source), directory = groups.directory
+        let before = try rebindingRoster(first, source: member.source, rejected: rejectRebinding), directory = groups.directory
         let native: (@Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation?)?
         step = "directory-reader-access"
         if supplied == nil { native = try StageHostAccess.directoryReader() }
@@ -451,8 +569,10 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         guard let second = await readDirectory("second-directory"), second.sessionID == first.sessionID, second.revision > first.revision,
               valid(), !stageEngine.holdsDispatch else { throw StageSwitchError.interrupted }
         step = "closing-rebinding-roster"
-        let after = try rebindingRoster(second, source: member.source)
-        guard after == before, try await physical(after, phase: "second-physical") == firstRead, valid(), !stageEngine.holdsDispatch,
+        let after = try rebindingRoster(second, source: member.source, rejected: rejectRebinding)
+        let sameRoster = after == before
+        if tracing && !sameRoster { rebindingDifference = Self.rebindingDifference(before, after) }
+        guard sameRoster, try await physical(after, phase: "second-physical") == firstRead, valid(), !stageEngine.holdsDispatch,
               second.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
             throw StageSwitchError.interrupted
         }

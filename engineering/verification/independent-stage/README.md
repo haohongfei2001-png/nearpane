@@ -9,7 +9,41 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current change: submit the Dock read before scheduling UI delivery
+## Current follow-up: preserve the exact roster rejection
+
+The a12 native run below exercises the Dock repair but stops at two distinct
+roster checks. The follow-up records only already returned candidate rows and
+the exact existing predicates: an unbound role-read error now retains its source
+row; current-click rebinding reports whether construction failed or which of
+home/displays/windows/frames/appearances differed. Data is bounded and excludes
+titles, paths and content. No native query, retry, deadline, classification,
+permission, window operation or recovery rule is added or relaxed.
+[Target compilation and regression receipt](roster-diagnostic-target/receipt.json)
+records 89 passing functions across 21 suites, with the two changed Swift source
+hashes verified. Its formal native validation remains separate from a12 evidence.
+
+## a12afb6: Dock admission exercised; formal R4 still incomplete
+
+[Exact a12 source/native evidence](cloud-a12afb6-latency/README.md) records
+Rust 188 passed, Swift 318 total (317 passed and one existing skip), native checks,
+and complete candidate/signature PASS. All 64 new periodic Dock polls complete
+and are consumed without an observation expiry. Request-to-native-begin maxima
+are 7.186 ms in FAST and 2.544 ms in FULL. This run establishes actual execution
+of synchronous admission; it is not a controlled overall speed comparison or
+proof of behavior under every long callback.
+
+FAST has one real input and zero double physical confirmations. After five
+successful full witnesses and an observed exact-focus change, an additional
+FixtureA candidate has no matching AX window, so the next closing roster is
+rejected before HIDE/SHOW. That does not make the transaction a zero-write run.
+FULL has two real inputs and one double confirmation (1737.418 ms); its second
+selection fails closing roster construction or equality before the second
+physical read. Later automatic activation does not replace the failed input:
+its requested window remains hidden and a different window has focus.
+Both original cleanup/release receipts and external double return checks pass;
+all three workers close owned-zero. R4, stability and release remain unqualified.
+
+### Dock implementation and target component checks
 
 The periodic ownership poll now submits its existing dedicated native queue in
 the requesting call, before creating a MainActor completion task. The immutable
@@ -25,11 +59,15 @@ changed Swift files. The new held-MainActor test checks the real native queue,
 completion slot and consumers; it is a component regression, not an end-to-end
 production-poll or WindowServer acceptance claim. A second regression crosses
 a user-initiated GCD queue and preserves the original utility caller's delivery
-priority. Formal native R4 results for this later change remain pending.
+priority. Formal native R4 results for this implementation are recorded above;
+the component tests do not replace their failed window-path conclusions.
 
 [The exact a4a2 target Mac run](target-a4a2c406/README.md) passed the complete
-source gate and candidate build but was blocked before R4 dispatch by the current
-desktop-scope precondition. It issued zero engine writes and zero R4 inputs;
+source gate and candidate build. Its direct acceptance Controller stopped at a
+global current-Space count across two displays; its product R4 independently
+yielded to native Stage Manager ownership before opening or starting the desktop
+reader. These are separate gates, not proof that the production engine lacks
+display-aware topology. It issued zero engine writes and zero R4 inputs;
 original cleanup and double fixture return checks passed. That restriction was
 not bypassed.
 

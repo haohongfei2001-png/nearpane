@@ -502,12 +502,83 @@ import NearpaneOrdinaryWindowRuntime
                     }
                 }
                 ordinary = try await Task.detached(priority: .userInitiated) { try access.role(of: key) }.value
+            } catch {
+                if let rejected {
+                    rejected(Self.rosterRoleRejection(error, key: key, snapshot: snapshot,
+                        display: display, current: catalog.current.id,
+                        retained: originalBindings[key] != nil, authorized: authorizedLifetimes[key] != nil))
+                }
+                throw error
             }
             guard !Task.isCancelled, current(), bindings == originalBindings, claims == originalClaims,
                   home == originalHome, owner == originalOwner else { throw StageSwitchError.interrupted }
             if ordinary { keys.insert(key) }
         }
         return (catalog,keys)
+    }
+
+    /// Diagnostics from the original candidate read only. A failed AX role read
+    /// remains an error; these rows never establish a role, departure or write permit.
+    private static func rosterRoleRejection(_ error: Error, key: NativeSpaceWindow, snapshot: DesktopSnapshot,
+                                            display: String, current: String, retained: Bool, authorized: Bool) -> [String: Any] {
+        let code: String
+        if let failure = error as? StageSwitchError {
+            switch failure {
+            case .busy: code = "busy"
+            case .unavailable: code = "unavailable"
+            case .interrupted: code = "interrupted"
+            case .workAreaObstructed: code = "workAreaObstructed"
+            case .incomplete: code = "incomplete"
+            case .ownership: code = "ownership"
+            case .recoveryRequired: code = "recoveryRequired"
+            case .superseded: code = "superseded"
+            }
+        } else { code = error is CancellationError ? "cancelled" : "other" }
+        func frame(_ rect: SurfaceRect?) -> [String: Any] {
+            guard let rect else { return ["present": false] }
+            guard [rect.x, rect.y, rect.width, rect.height].allSatisfy(\.isFinite) else {
+                return ["present": true, "finite": false]
+            }
+            return ["present": true, "finite": true, "x": rect.x, "y": rect.y,
+                    "width": rect.width, "height": rect.height]
+        }
+        func known(_ value: Bool?) -> Any { value.map { $0 as Any } ?? NSNull() }
+        let numbered = snapshot.windows.filter { $0.metadata?.number == key.number }
+        let exact = numbered.filter { $0.metadata?.pid == key.pid && $0.metadata?.launchMicroseconds == key.birth }
+        let rows = exact.prefix(4).map { row -> [String: Any] in
+            var facts: [String: Any] = ["display": String(row.displayID.prefix(80)),
+                "displayTruncated": row.displayID.count > 80, "identityConfidence": row.confidence.rawValue,
+                "bounds": frame(row.bounds)]
+            switch row.membership {
+            case .unknown: facts["membership"] = "unknown"
+            case .known(let records):
+                facts["membership"] = "known"
+                facts["membershipCount"] = records.count
+                facts["membershipRecords"] = records.prefix(8).map { String($0.prefix(80)) }
+                facts["membershipRecordsTruncated"] = records.count > 8 || records.contains { $0.count > 80 }
+            }
+            if let metadata = row.metadata {
+                facts["pid"] = metadata.pid
+                facts["birth"] = metadata.launchMicroseconds.map { $0 as Any } ?? NSNull()
+                facts["window"] = metadata.number; facts["frontToBack"] = metadata.frontToBack
+                facts["globalFrame"] = frame(metadata.globalFrame); facts["axFrame"] = frame(metadata.axFrame)
+                facts["catalogLogicalFrame"] = frame(metadata.catalogLogicalFrame)
+                facts["overviewOrdinaryRole"] = known(metadata.overviewOrdinaryRole)
+                facts["overviewIsPresented"] = known(metadata.overviewIsPresented)
+                facts["hasCatalogGeometry"] = known(metadata.hasCatalogGeometry)
+                facts["minimized"] = known(metadata.minimized); facts["fullScreen"] = known(metadata.fullScreen)
+                facts["isOnscreen"] = known(metadata.isOnscreen); facts["onActiveDesktop"] = known(metadata.onActiveDesktop)
+                facts["axStandardWindowNumber"] = metadata.axStandardWindowNumber.map { $0 as Any } ?? NSNull()
+            }
+            return facts
+        }
+        return ["stage": "ordinary-roster", "reason": "role-read-error", "errorCode": code,
+            "errorType": String(String(reflecting: type(of: error)).prefix(160)),
+            "pid": key.pid, "birth": key.birth, "window": key.number, "revision": snapshot.revision,
+            "display": String(display.prefix(80)), "currentRecord": String(current.prefix(80)),
+            "retained": retained, "authorized": authorized,
+            "sameNumberRowCount": numbered.count, "exactIdentityRowCount": exact.count,
+            "rows": rows, "rowsTruncated": exact.count > 4]
     }
 
     static func ordinaryRoster(_ windows: [WindowObservation], on display: String, current: String,
