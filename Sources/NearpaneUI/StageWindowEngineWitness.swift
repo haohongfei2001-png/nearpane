@@ -472,11 +472,12 @@ import NearpaneOrdinaryWindowRuntime
                         rejected: (([String: Any]) -> Void)? = nil,
                         metrics: (([String: Any]) -> Void)? = nil,
                         current: @MainActor () -> Bool) async throws -> (NativeSpaceCatalog,Set<NativeSpaceWindow>) {
-        var candidateCount = 0, retainedCount = 0, roleReadCount = 0, candidateEnumerationCompleted = false
+        var candidateCount = 0, retainedCount = 0, roleReadCount = 0, explicitNonordinaryCount = 0, candidateEnumerationCompleted = false
         var roleReadTotalMS: Double = 0, roleReadMaxMS: Double = 0
         defer {
             metrics?(["candidateCount": candidateCount, "candidateEnumerationCompleted": candidateEnumerationCompleted,
                       "retainedCount": retainedCount, "roleReadCount": roleReadCount,
+                      "explicitNonordinaryCount": explicitNonordinaryCount,
                       "roleReadTotalMS": roleReadTotalMS, "roleReadMaxMS": roleReadMaxMS,
                       "roleTimingIncludesTaskQueueAndActorResume": true, "nestedInPhaseDurations": true])
         }
@@ -491,6 +492,10 @@ import NearpaneOrdinaryWindowRuntime
             // An already retained standard window can be unlisted after our same-desktop action.
             // Its original AX object and current physical state are still verified in the binding loop.
             if bindings[key] != nil { retainedCount += 1; keys.insert(key); continue }
+            if Self.excludesExplicitNonordinaryCandidate(key, in: snapshot, display: display, current: catalog.current.id,
+                retained: originalBindings[key] != nil, authorized: authorizedLifetimes[key] != nil) {
+                explicitNonordinaryCount += 1; continue
+            }
             let ordinary: Bool
             do {
                 let began = metrics == nil ? 0 : ProcessInfo.processInfo.systemUptime
@@ -515,6 +520,22 @@ import NearpaneOrdinaryWindowRuntime
             if ordinary { keys.insert(key) }
         }
         return (catalog,keys)
+    }
+
+    /// The caller validates the complete home catalogue first. Only an extra, unowned
+    /// surface may reuse its exact role row; retained and authorized windows still need
+    /// their existing Host checks. Missing or duplicate AX numbers produce false with
+    /// no attributes, so bare false cannot exclude a candidate.
+    static func excludesExplicitNonordinaryCandidate(_ key: NativeSpaceWindow, in snapshot: DesktopSnapshot,
+                                                     display: String, current: String, retained: Bool, authorized: Bool) -> Bool {
+        guard !retained, !authorized, snapshot.native?.catalogComplete == true else { return false }
+        let numbered = snapshot.windows.filter { $0.metadata?.number == key.number }
+        guard numbered.count == 1, let row = numbered.first, let identity = DesktopWindowKey(row),
+              identity.pid == key.pid, identity.birth == key.birth, identity.number == key.number,
+              row.displayID == display, row.membership == .known(recordIDs: [current]),
+              let metadata = row.metadata, metadata.overviewOrdinaryRole == false else { return false }
+        // Keep the same positive other-role distinction as BoundSidebarPair.observe.
+        return metadata.minimized != nil || metadata.fullScreen != nil
     }
 
     /// Diagnostics from the original candidate read only. A failed AX role read

@@ -9,7 +9,42 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current follow-up: preserve the exact roster rejection
+## Current repair: use explicit nonordinary evidence for unowned candidates
+
+The 67bc native diagnostics identify the same conflict in both lanes: a complete
+fresh directory has already read an extra surface's nonordinary AX role, with
+minimized/fullscreen attributes present, but the Host then tries to rediscover
+that surface as an ordinary AX window. FAST rejects a zero match; FULL spends
+595.474 ms in the redundant role attempt and then rejects the window-list read.
+
+The witness now excludes only an unretained, unauthorized extra candidate whose
+same complete snapshot contains one exact PID/birth/window identity, this display
+and exclusive home membership, and explicit other-role evidence. The distinction
+already used by BoundSidebarPair is retained: `overviewOrdinaryRole == false`
+requires at least one read minimized/fullscreen attribute. Missing-number and
+duplicate-number fallbacks have neither attribute; bare false, unknown, ordinary,
+retained and authorized candidates retain their original Host checks. No size,
+position, title, absence assumption or cached old role authorizes this exclusion.
+The new branch adds no native query or retry. All original physical bindings,
+opening/closing equality, focus, claims, permissions and window operations remain.
+
+[Target regression receipt](explicit-role-target/receipt.json) records 94 passing
+functions across 22 suites and exact source hashes, including five new functions
+covering positive evidence and conflicting identity/scope/ownership cases. These
+component checks do not establish the repaired native R4 path; that requires its
+own new revision's receipts.
+
+[Exact 67bc evidence](cloud-67bc965-role/README.md) retains FAST two inputs/one
+double confirmation and FULL three inputs/two confirmations, with both original
+cleanup/release and external double return checks passing. FAST's second click
+was captured by the existing retained-member queue; the prior transaction's
+interrupted witness leads to recovery/frozen authority, which explains the later
+stamp refusal by source and trace inference. FULL separately demonstrates a
+normal superseded handoff into the held-member path before the same role conflict.
+The fix does not add another click fallback or allow frozen stamps. a12 FULL's
+different rebinding refusal did not recur and is not explained by these receipts.
+
+## 67bc diagnostic implementation and target checks
 
 The a12 native run below exercises the Dock repair but stops at two distinct
 roster checks. The follow-up records only already returned candidate rows and
