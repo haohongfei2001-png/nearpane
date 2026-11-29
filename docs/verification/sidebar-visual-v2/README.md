@@ -1,6 +1,6 @@
 # 侧栏 V2：实现与原生验收
 
-**状态：外观实现与本页范围内验收通过。** 日期：2026-11-29（北京时间）。
+**当前桌面精修与正常透明度验收见[最新运行记录](../sidebar-desktop-polish/README.md)。** 本页保留初版 V2 的实现与原生检查证据，不能替代后续完整桌面的材质与动态窗口尺寸复核。日期：2026-11-29（北京时间）。
 
 依据[当前视觉权威](../../../design/NEARPANE-VISUAL-AUTHORITY.md)实现。开发基线为 main `e16798e90343b859f485e623ee902b2b37814777`；对应 [PR #20](https://github.com/haohongfei2001-png/nearpane/pull/20)。批准的设计稿、SVG 与原始参数保存在[设计资产目录](../../../design/assets/sidebar-v2-20261128/)。
 

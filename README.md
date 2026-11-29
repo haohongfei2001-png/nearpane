@@ -8,14 +8,14 @@ Nearpane 是可自由组合的 macOS 桌面伴随式工作台：在同一应用�
 
 | 范围 | 当前入口 |
 | --- | --- |
-| 侧栏视觉 V2（已实现） | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [实现与原生验收](docs/verification/sidebar-visual-v2/README.md) |
+| 侧栏视觉 V2（已实现） | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [桌面精修与当前原生验收](docs/verification/sidebar-desktop-polish/README.md) |
 | 统一主窗口、模块、仓库、设置与动态侧栏 | [设计](docs/design/2026-11-28-unified-workbench.md) · [设置](docs/design/2026-11-28-settings-convergence.md) · [原生 UI 验收](docs/verification/unified-workbench/8c884573/README.md) |
 | Spaces 独立真实窗口调度 | [PR #16（Spaces 引擎专项）](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) · [工程证据](engineering/verification/independent-stage/README.md) |
 | 随手记：统一便签与待办 | [设计与交互](design/QUICK-NOTES.md) · [纸面外观与 V2 原生验收](docs/verification/quick-notes-visual-alignment/README.md) · [首版数据迁移证据](docs/verification/quick-notes/README.md)；[PR #21](https://github.com/haohongfei2001-png/nearpane/pull/21) 精修纸面布局并适应主线 V2，完整构建、原生输入与数据恢复通过；原始图片及边界见报告 |
 | 全屏临时工具工作台 | [设计与实现范围](docs/design/2026-11-28-fullscreen-workspace.md) |
 | 既有 LyricTile 独立发行 | [已发布 build 49](https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49)；原更新通道仅为兼容保留，不是产品主线 |
 
-侧栏 V2 已通过 1,039 个源码测试、57 项原生工作台检查与 53 项随手记原生 UI 检查；四边 NSPanel 定位、动态收纳、稳定尺寸缩略图、歌词状态显示及资料恢复已在各自验收范围内通过。原始截图、源码版本及收据见[当前验收记录](docs/verification/sidebar-visual-v2/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
+侧栏 V2 桌面精修已通过 1,045 个源码测试、57 项原生工作台检查与 64 项随手记原生 UI 检查，并完成 1920×1080、正常透明度和系统壁纸下的 15 个真实桌面场景。横向窗口随 Spaces 增减正确扩展／恢复，缩略图保持正常尺寸；原始截图、尺寸收据和资料恢复结果见[当前验收记录](docs/verification/sidebar-desktop-polish/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
 
 ## 仓库导航
 
