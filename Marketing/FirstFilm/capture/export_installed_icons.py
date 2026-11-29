@@ -15,7 +15,7 @@ for slug,candidates in [('apple-music',['/System/Applications/Music.app','/Appli
  if not icon or not icon.exists():
   choices=list(res.glob('*.icns'));icon=choices[0] if len(choices)==1 else None
  if not icon or not icon.exists():records.append({'slug':slug,'status':'NO_UNAMBIGUOUS_ICNS','app':str(app),'iconField':name});continue
- copied=out/(slug+'.icns');shutil.copy2(icon,copied)
+ copied=out/(slug+'.icns');shutil.copyfile(icon,copied)
  png=out/(slug+'.png');r=subprocess.run(['sips','-s','format','png',str(copied),'--out',str(png)],capture_output=True,text=True)
  if r.returncode==0:subprocess.run(['sips','-Z','512',str(png)],check=True,capture_output=True)
  records.append({'slug':slug,'status':'EXPORTED','app':str(app),'bundleID':info.get('CFBundleIdentifier'),'version':info.get('CFBundleShortVersionString'),'source':str(icon),'icnsSHA256':hashlib.sha256(copied.read_bytes()).hexdigest(),'pngSHA256':hashlib.sha256(png.read_bytes()).hexdigest() if png.exists() else None,'usage':'Actual compatibility identification only; no endorsement'})

@@ -71,11 +71,13 @@ jobs:
         run: |
           command -v ffmpeg || brew install ffmpeg
           python3 Marketing/FirstFilm/capture/build_good_to_go.py --output "$RUNNER_TEMP/good-to-go.m4a" --source-dir "$RUNNER_TEMP/song-originals" > build/film-v6/audio-source.json
-          python3 Marketing/FirstFilm/capture/export_installed_icons.py build/film-v6/icons
           python3 Marketing/FirstFilm/capture/set_motion_preference.py build/film-v6
           python3 Marketing/FirstFilm/capture/prepare_hidpi.py build/film-v6
           defaults write com.apple.dock autohide -bool true
           killall Dock || true
+      - name: Export installed official player icons
+        continue-on-error: true
+        run: python3 Marketing/FirstFilm/capture/export_installed_icons.py build/film-v6/icons
       - name: Capture actual player reading hover and screenshot draft
         run: |
           python3 Marketing/FirstFilm/capture/drive_v6_capture.py \
