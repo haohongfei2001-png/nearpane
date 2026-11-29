@@ -1,0 +1,31 @@
+{
+  "revision": 5,
+  "scope": "Chinese landscape only",
+  "state": "Native supplemental capture building; director-owned camera, type, reading PDF and continuous audio master implemented",
+  "completed": [
+    "V4 source and master recovery with hashes",
+    "Current main and visual authority checked",
+    "Original three-page Chinese activity PDF created, rendered and visually reviewed",
+    "6-second camera proof rendered and frame sequence reviewed",
+    "Continuous earlier music excerpt with a single closing line mastered; no ducking",
+    "Native audio matching tool crosschecked against the prior independently aligned capture",
+    "Official site and GitHub releases checked; consumer release still unverified"
+  ],
+  "pending": [
+    "New native A/B/C/QQ source recordings",
+    "Final locked source-synchronized edit",
+    "Native sample review",
+    "Final 4K and1080p exports and frame/audio QA",
+    "Packaging, Git persistence and final delivery"
+  ],
+  "source_branch_base": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "native_capture_branch": "feature/film-v5-capture",
+  "native_capture_run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46227326039",
+  "audio_provisional": {
+    "source_start": 138.2,
+    "source_end": 175.2,
+    "duration": 37,
+    "closing_start": 34.35
+  },
+  "quality_scope": "No new native capability is treated as passed before observed recording and state evidence."
+}
