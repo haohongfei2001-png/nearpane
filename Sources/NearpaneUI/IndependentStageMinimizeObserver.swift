@@ -152,33 +152,42 @@ struct IndependentStageMinimizeOrder {
 
     /// A cue for read-only full-state revalidation, never a write permit. The
     /// caller captured its owner/navigation/input context before this await.
-    func probeMinimized(_ original: Original, current: @escaping @MainActor () -> Bool) async -> Bool {
-        guard retains(original), order.hasVisibleOriginal(original.key), current(), !Task.isCancelled else { return false }
+    enum TransitionProbe: Equatable, Sendable { case minimized, unavailable, rejected }
+
+    func probeMinimized(_ original: Original, deadline: TimeInterval,
+                        current: @escaping @MainActor () -> Bool) async -> TransitionProbe {
+        guard retains(original), order.hasVisibleOriginal(original.key), current(), !Task.isCancelled,
+              ProcessInfo.processInfo.systemUptime < deadline else { return .rejected }
         var observed: Reading?
-        let valid = await Self.readTransitionCandidate(current: { current() && self.retains(original) }) {
+        let result = await Self.readTransitionCandidate(current: {
+            current() && self.retains(original) && ProcessInfo.processInfo.systemUptime < deadline
+        }) {
             observed = await withCheckedContinuation { continuation in
                 self.queue.async { @Sendable in
-                    let state = Self.readMinimizationOriginal(original.key, element: original.element)
+                    let state = Self.readMinimizationOriginal(original.key, element: original.element, deadline: deadline)
                     continuation.resume(returning: state)
                 }
             }
-            return observed?.minimized == true && observed?.onscreen == false
+            guard let observed else { return .unavailable }
+            return observed.minimized && !observed.onscreen ? .minimized : .rejected
         }
         Self.trace("minimize-physical-transition-probe", ["key": Self.keyFacts(original.key),
-            "candidate": valid, "observed": observed != nil,
+            "candidate": result == .minimized, "result": String(describing: result), "deadline": deadline,
+            "observed": observed != nil,
             "minimized": observed.map { $0.minimized as Any } ?? NSNull(),
             "onscreen": observed.map { $0.onscreen as Any } ?? NSNull()])
-        return valid
+        return result
     }
 
     /// Both the Host's captured epoch and the original registration are checked
     /// before submitting IPC and after it resumes. A good late reply cannot
     /// recreate authority that changed during the read.
     static func readTransitionCandidate(current: @MainActor () -> Bool,
-                                        read: @MainActor () async -> Bool) async -> Bool {
-        guard !Task.isCancelled, current() else { return false }
+                                        read: @MainActor () async -> TransitionProbe) async -> TransitionProbe {
+        guard !Task.isCancelled, current() else { return .rejected }
         let observed = await read()
-        return !Task.isCancelled && current() && observed
+        guard !Task.isCancelled, current() else { return .rejected }
+        return observed
     }
 
     func confirmPhysicalTransition(_ original: Original) -> Bool {
@@ -271,12 +280,14 @@ struct IndependentStageMinimizeOrder {
         return result
     }
 
-    private nonisolated static func readMinimizationOriginal(_ key: DesktopWindowKey, element: AXUIElement) -> Reading? {
+    private nonisolated static func readMinimizationOriginal(_ key: DesktopWindowKey, element: AXUIElement,
+                                                            deadline: TimeInterval? = nil) -> Reading? {
+        guard deadline.map({ ProcessInfo.processInfo.systemUptime < $0 }) != false else { return nil }
         var state = read(key, element: element, allowMinimizedWithoutDescription: true)
         // Reuse the existing notification path's bounded compositor settling.
         // Only positive actual minimization can wait for its onscreen animation;
         // nil/identity failure and non-minimized observations are never retried.
-        let end = ProcessInfo.processInfo.systemUptime + 0.5
+        let end = deadline ?? (ProcessInfo.processInfo.systemUptime + 0.5)
         while state?.minimized == true && state?.onscreen == true && ProcessInfo.processInfo.systemUptime < end {
             Thread.sleep(forTimeInterval: 0.02)
             state = read(key, element: element, allowMinimizedWithoutDescription: true)

@@ -483,9 +483,49 @@ extension Reader {
                 }
             }
         }
+        let currentRolesComplete = completeRoles(targets, roles, current: true)
+        let backgroundRolesComplete = completeRoles(others, otherRoles, current: false)
         let retry = Self.unavailableOverviewOwners(first: first, second: second, issues: issues, snapshot: result,
             activeBefore: activeBeforeRead, activeAfter: activeAfterRead,
-            rolesComplete: completeRoles(targets, roles, current: true) && completeRoles(others, otherRoles, current: false))
+            rolesComplete: currentRolesComplete && backgroundRolesComplete)
+        if diagnostic != nil, retry == nil,
+           (first.census?.ownersUnavailable ?? 0) > 0 || (second.census?.ownersUnavailable ?? 0) > 0 {
+            // Failure-only facts from the reads already completed. A matching
+            // census alone does not establish which strict retry gate rejected.
+            func roleFacts(_ targets: [OverviewWindowRole.Target], _ owners: [Int32: OverviewWindowRole.Owner]) -> [String: Int] {
+                var facts = ["targets": targets.count, "windows": 0, "ownerUnavailable": 0,
+                    "numbersIncomplete": 0, "rolesIncomplete": 0, "missingRow": 0,
+                    "ordinary": 0, "nonordinary": 0, "unknownOrdinary": 0, "ordinaryMinimizedUnknown": 0]
+                for target in targets {
+                    facts["windows", default: 0] += target.numbers.count
+                    guard let owner = owners[target.pid] else { facts["ownerUnavailable", default: 0] += 1; continue }
+                    if !owner.everyNumberKnown { facts["numbersIncomplete", default: 0] += 1 }
+                    if !owner.allRolesRead { facts["rolesIncomplete", default: 0] += 1 }
+                    for number in target.numbers {
+                        guard let role = owner.windows[number] else { facts["missingRow", default: 0] += 1; continue }
+                        let kind = role.ordinary.map { $0 ? "ordinary" : "nonordinary" } ?? "unknownOrdinary"
+                        facts[kind, default: 0] += 1
+                        if role.ordinary == true, role.minimized == nil { facts["ordinaryMinimizedUnknown", default: 0] += 1 }
+                    }
+                }
+                return facts
+            }
+            let facts: [String: Any] = ["event": "desktopOverviewOwnerRetryRejected",
+                "readSession": request.session.uuidString, "requestRevision": request.revision,
+                "nativeBeganUptime": start, "nativeEndedUptime": result.native!.endedUptime,
+                "currentRolesComplete": currentRolesComplete, "backgroundRolesComplete": backgroundRolesComplete,
+                "currentRoles": roleFacts(targets, roles), "backgroundRoles": roleFacts(others, otherRoles),
+                "firstBackgroundComplete": first.backgroundCollectionComplete,
+                "secondBackgroundComplete": second.backgroundCollectionComplete,
+                "onscreenKnownUnchanged": first.observedOnscreen != nil && first.observedOnscreen == second.observedOnscreen,
+                "acrossSpacesKnownUnchanged": first.observedAcrossSpaces != nil && first.observedAcrossSpaces == second.observedAcrossSpaces,
+                "activeKnownUnchanged": activeBeforeRead != nil && activeBeforeRead == activeAfterRead,
+                "issueCount": issues.count, "rosterChanges": issues.rosterChanges,
+                "missingFirstRows": issues.missingFirstRows, "otherIssue": issues.otherFailure]
+            if var bytes = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+                bytes.append(0x0a); try? FileHandle.standardError.write(contentsOf: bytes)
+            }
+        }
         return .init(snapshot: result, unavailableOwners: retry, issueCount: issues.count, ownerLookupsComplete: ownerLookupsComplete)
     }
 }

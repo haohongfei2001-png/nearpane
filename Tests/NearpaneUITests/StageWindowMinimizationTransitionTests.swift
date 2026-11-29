@@ -128,25 +128,122 @@ import Testing
             case .owner: context.owner = UUID()
             case .permission: context.permitted = false
             }
-            return true
+            return .minimized
         }
         #expect(reads == 1)
-        #expect(!result)
+        #expect(result == .rejected)
     }
 
     @Test func revokedContextDoesNotIssueAProbeAndUnknownPhysicalStateDoesNotCreateACandidate() async {
         var reads = 0
         let revoked = await IndependentStageMinimizeObserver.readTransitionCandidate(current: { false }) {
-            reads += 1; return true
+            reads += 1; return .minimized
         }
-        #expect(!revoked && reads == 0)
+        #expect(revoked == .rejected && reads == 0)
         let unavailable = await IndependentStageMinimizeObserver.readTransitionCandidate(current: { true }) {
-            reads += 1; await Task.yield(); return false
+            reads += 1; await Task.yield(); return .unavailable
         }
-        #expect(!unavailable && reads == 1)
+        #expect(unavailable == .unavailable && reads == 1)
         let candidate = await IndependentStageMinimizeObserver.readTransitionCandidate(current: { true }) {
-            reads += 1; await Task.yield(); return true
+            reads += 1; await Task.yield(); return .minimized
         }
-        #expect(candidate && reads == 2)
+        #expect(candidate == .minimized && reads == 2)
+    }
+
+    @Test(arguments: [false, true])
+    func onlyAnIndependentJoinedNoticeCanCompleteAnUnreadableProbe(_ beforeProbeReturns: Bool) async {
+        var now: TimeInterval = 100.314
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { now })
+        let event = UUID()
+        if beforeProbeReturns {
+            #expect(cue.join(event))
+            #expect(cue.complete(event, positive: true))
+        }
+        var finished = false
+        let action = Task {
+            let result = await cue.resolve(.unavailable, current: { true })
+            finished = true
+            return result
+        }
+        if !beforeProbeReturns {
+            while !cue.isWaiting && !finished { await Task.yield() }
+            #expect(cue.isWaiting && cue.result == nil)
+            // The native failure arrived 26 ms before its original AX notice.
+            // A deterministic clock preserves that ordering under loaded CI.
+            now += 0.026
+            #expect(cue.join(event))
+            #expect(cue.result == nil && cue.isWaiting)
+            now += 0.026
+            #expect(cue.complete(event, positive: true))
+        }
+        #expect(await action.value)
+        #expect(!cue.isWaiting && cue.event == event && cue.result == true)
+    }
+
+    @Test func aRealNegativeProbeCannotBeOverriddenByAnEarlierPositiveNotice() async {
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { 100.3 }), event = UUID()
+        #expect(cue.join(event))
+        #expect(cue.complete(event, positive: true))
+        #expect(!(await cue.resolve(.rejected, current: { true })))
+        #expect(!cue.isWaiting)
+    }
+
+    @Test(arguments: [IndependentStageMinimizeObserver.TransitionProbe.minimized, .unavailable, .rejected])
+    func anIndependentNegativeNoticeAlwaysRejectsTheCue(_ probe: IndependentStageMinimizeObserver.TransitionProbe) async {
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { 100.3 }), event = UUID()
+        #expect(cue.join(event))
+        #expect(cue.complete(event, positive: false))
+        #expect(!(await cue.resolve(probe, current: { true })))
+        #expect(!cue.isWaiting)
+    }
+
+    @Test func onlyTheOnceJoinedEventCanCompleteItsOwnCue() async {
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { 100.3 }), event = UUID()
+        #expect(cue.join(event))
+        #expect(!cue.join(UUID()))
+        #expect(!cue.complete(UUID(), positive: true))
+        #expect(cue.result == nil)
+        #expect(cue.complete(event, positive: true))
+        #expect(!cue.complete(event, positive: false))
+        #expect(!cue.complete(UUID(), positive: false))
+        #expect(await cue.resolve(.unavailable, current: { true }))
+        #expect(cue.result == true && !cue.isWaiting)
+    }
+
+    @Test(arguments: ["context", "cancel", "stop", "deadline", "notice-without-read"])
+    func waitingForANoticeCannotOutliveItsOriginalContextOrBudget(_ boundary: String) async {
+        var now: TimeInterval = 100.314, current = true, finished = false
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { now }), event = UUID()
+        let action = Task {
+            let result = await cue.resolve(.unavailable, current: { current })
+            finished = true
+            return result
+        }
+        while !cue.isWaiting && !finished { await Task.yield() }
+        #expect(cue.isWaiting)
+        switch boundary {
+        case "context": current = false
+        case "cancel": action.cancel()
+        case "stop": cue.cancel()
+        case "notice-without-read":
+            #expect(cue.join(event))
+            now = 100.5
+        default: now = 100.5
+        }
+        #expect(!(await action.value))
+        #expect(!cue.isWaiting && cue.cancelled)
+        #expect(!cue.join(event))
+        #expect(!cue.complete(event, positive: true))
+    }
+
+    @Test func aNoticeNeverRestartsTheFirstProbeDeadline() async {
+        var now: TimeInterval = 100.49
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { now }), event = UUID()
+        #expect(cue.join(event))
+        #expect(cue.complete(event, positive: true))
+        now = 100.501
+        #expect(!(await cue.resolve(.unavailable, current: { true })))
+        #expect(!(await cue.resolve(.minimized, current: { true })))
+        #expect(!cue.isWaiting && cue.deadline == 100.5)
     }
 }

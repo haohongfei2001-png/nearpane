@@ -95,11 +95,71 @@ import NearpaneOrdinaryWindowRuntime
     @ObservationIgnored private let minimizeObserver = IndependentStageMinimizeObserver()
     @ObservationIgnored private var minimizeTask: Task<Void, Never>?
     private var pendingMinimized = [DesktopWindowKey]()
+    /// A late original-object AX notice can supply the missing read-only cue.
+    /// It never confirms retirement and never extends the first probe's budget.
+    @MainActor final class MinimizationNoticeCue {
+        let deadline: TimeInterval
+        private let clock: @MainActor () -> TimeInterval
+        private(set) var event: UUID?
+        private(set) var result: Bool?
+        private(set) var cancelled = false
+        private var waiter: CheckedContinuation<Void, Never>?
+        var isWaiting: Bool { waiter != nil }
+
+        init(deadline: TimeInterval, clock: @escaping @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+            self.deadline = deadline; self.clock = clock
+        }
+        func join(_ event: UUID) -> Bool {
+            guard !cancelled, clock() < deadline, self.event == nil else { return false }
+            self.event = event
+            return true
+        }
+        func complete(_ event: UUID, positive: Bool) -> Bool {
+            guard !cancelled, clock() < deadline, self.event == event, result == nil else { return false }
+            result = positive; wake()
+            return true
+        }
+        private func wake() {
+            let waiting = waiter; waiter = nil; waiting?.resume()
+        }
+        func cancel() { cancelled = true; wake() }
+
+        func resolve(_ probe: IndependentStageMinimizeObserver.TransitionProbe,
+                     current: @escaping @MainActor () -> Bool) async -> Bool {
+            guard probe != .rejected, !Task.isCancelled, !cancelled, result != false,
+                  current(), clock() < deadline else { return false }
+            if probe == .minimized { return true }
+            if let result { return result }
+            // Only unreadable physical state waits for an independent real
+            // notice. This monitor checks context/time, never window state.
+            let monitor = Task { @MainActor [weak self] in
+                while let self, !Task.isCancelled {
+                    let remaining = self.deadline - self.clock()
+                    guard current(), remaining > 0 else { self.cancel(); return }
+                    do { try await Task.sleep(for: .seconds(min(0.02, remaining))) }
+                    catch { return }
+                }
+            }
+            defer { monitor.cancel() }
+            await withTaskCancellationHandler {
+                await withCheckedContinuation { continuation in
+                    guard !Task.isCancelled, !cancelled, current(), clock() < deadline, result == nil else {
+                        continuation.resume(); return
+                    }
+                    waiter = continuation
+                }
+            } onCancel: { [weak self] in
+                Task { @MainActor in self?.cancel() }
+            }
+            return !Task.isCancelled && !cancelled && current() && clock() < deadline && result == true
+        }
+    }
     private struct PendingMinimization {
         let intent: StageWindowMinimization, owner: StageEngineOwner, revision: UInt64
         let navigation: UUID, input: [UInt32]
         let original: IndependentStageMinimizeObserver.Original, topology: DesktopDisplayTopology
         let baseline: StageWindowSample?
+        var noticeCue: MinimizationNoticeCue?
         var promotedTopology: DesktopDisplayTopology?
         var probePassed = false
         var confirmed = false
@@ -1256,6 +1316,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func clearMinimizations() {
+        for pending in minimizations.values { pending.noticeCue?.cancel() }
         pendingMinimized.removeAll(); minimizations.removeAll(); minimizationsChanged()
     }
 
@@ -1315,18 +1376,25 @@ import NearpaneOrdinaryWindowRuntime
               let original = minimizeObserver.original(key) else { return nil }
         minimizeObserver.rememberVisibleOriginal(key)
         let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: state.lifetime, source: .physicalTransition)
+        let cue = MinimizationNoticeCue(deadline: ProcessInfo.processInfo.systemUptime + 0.5)
         // Capture the original context before the first suspended native read.
         // The pending record blocks a new primitive but cannot authorize retire.
         minimizations[key] = .init(intent: intent, owner: owner, revision: revision,
             navigation: NativeSidebarNavigation.shared.generation, input: NativeSelectionPermit.inputCounters(),
-            original: original, topology: topology, baseline: nil)
+            original: original, topology: topology, baseline: nil, noticeCue: cue)
         minimizationsChanged()
-        let observed = await minimizeObserver.probeMinimized(original) { [weak self] in
-            self?.minimizationIsCurrent(intent, owner: owner, requireConfirmation: false) == true
+        let current: @MainActor () -> Bool = { [weak self] in
+            !cue.cancelled && cue.result != false &&
+                self?.minimizationIsCurrent(intent, owner: owner, requireConfirmation: false) == true
         }
+        let probe = await minimizeObserver.probeMinimized(original, deadline: cue.deadline, current: current)
+        let observed = await cue.resolve(probe, current: current)
         guard observed, minimizationIsCurrent(intent, owner: owner, requireConfirmation: false),
               var pending = minimizations[key] else {
-            if minimizations[key]?.intent == intent { minimizations.removeValue(forKey: key); minimizationsChanged() }
+            cue.cancel()
+            if minimizations[key]?.intent == intent {
+                minimizations.removeValue(forKey: key); pendingMinimized.removeAll { $0 == key }; minimizationsChanged()
+            }
             return nil
         }
         pending.probePassed = true; minimizations[key] = pending
@@ -1357,6 +1425,18 @@ import NearpaneOrdinaryWindowRuntime
 
     private func minimizationNotice(_ key: DesktopWindowKey, event: UUID, confirmed: Bool?) {
         if let confirmed {
+            if let pending = minimizations[key], pending.intent.source == .physicalTransition {
+                guard !pending.confirmed, let cue = pending.noticeCue,
+                      minimizationIsCurrent(pending.intent, owner: pending.owner, requireConfirmation: false) else { return }
+                if cue.complete(event, positive: confirmed) {
+                    traceLifecycle("minimize-joined-notice-read", fields: ["key": Self.traceKey(key),
+                        "event": event.uuidString, "transition": pending.intent.event.uuidString,
+                        "positive": confirmed, "deadline": cue.deadline])
+                }
+                // A positive read only supplies the cue to the still-suspended
+                // Core call. Its two full witnesses and commit retain authority.
+                return
+            }
             guard var pending = minimizations[key], pending.intent.event == event else { return }
             if confirmed {
                 pending.confirmed = true; minimizations[key] = pending
@@ -1374,10 +1454,13 @@ import NearpaneOrdinaryWindowRuntime
               !releasing, !terminationOwnsLane, let witness,
               let lifetime = granted?.lifetimes[window], witness.lifetime(of: window) == lifetime,
               let original = minimizeObserver.original(key), let topology = watchedTopology else { return }
-        if let pending = minimizations[key], pending.intent.source == .physicalTransition,
-           minimizationIsCurrent(pending.intent, owner: session.owner, requireConfirmation: false) {
-            traceLifecycle("minimize-notice-joined-physical-transition", fields: ["key": Self.traceKey(key),
-                "event": event.uuidString, "transition": pending.intent.event.uuidString])
+        if let pending = minimizations[key], pending.intent.source == .physicalTransition {
+            guard !pending.confirmed, let cue = pending.noticeCue,
+                  minimizationIsCurrent(pending.intent, owner: session.owner, requireConfirmation: false) else { return }
+            if cue.join(event) {
+                traceLifecycle("minimize-notice-joined-physical-transition", fields: ["key": Self.traceKey(key),
+                    "event": event.uuidString, "transition": pending.intent.event.uuidString, "deadline": cue.deadline])
+            }
             return
         }
         if let state = witness.state(of: window), state.lifetime == lifetime,
@@ -1400,6 +1483,7 @@ import NearpaneOrdinaryWindowRuntime
         let key = DesktopWindowKey(pid: intent.window.pid, birth: intent.window.birth, number: intent.window.number)
         guard let pending = minimizations[key], pending.intent == intent, pending.owner == owner,
               !requireConfirmation || pending.confirmed,
+              pending.noticeCue?.cancelled != true, pending.noticeCue?.result != false,
               pending.revision == revision, engine?.session?.owner == owner, engine?.session?.isFrozen == false,
               !releasing, !recoveryRequested, !terminationOwnsLane, !wallpaperPaused,
               pending.navigation == NativeSidebarNavigation.shared.generation,

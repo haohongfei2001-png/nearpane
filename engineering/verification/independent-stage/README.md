@@ -11,6 +11,22 @@ The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAG
 
 ## Current continuation: real stack passes; yellow-button lifecycle remains open
 
+The [a1408 native run](cloud-a1408ca4/README.md) retains FAST9/9+merge PASS,
+yellow/return FAIL, and FULL5/6 with genuine return/cleanup PASS. Its FAST
+original-object probe has no observation, then a real AXMini arrives26ms after
+the original scope ends. The new bounded notice join retains that same scope
+and500ms budget; a real independently confirmed notice supplies only a cue for
+the unchanged double whole-state proof. [Mac receipts](joined-minimize-notice-target/README.md):
+111 targeted passes;472 cases(471 pass,one skip),35 unchanged source pins.
+New native yellow/return qualification is pending.
+
+The [same-code trace experiment](cloud-926f7a5b-instrumentation/README.md) is
+COMPARABLE: four rounds each10/10 real switches and strict cleanup PASS. Warm
+medians are971.260ms diagnostic and964.700ms production(18 samples each),
+only6.561ms difference. This does not demonstrate source-code speedup or make
+logging the principal bottleneck. Yellow/Guardian/release are outside that
+measurement and formal R4 remains FAIL.
+
 [d092dabf native evidence](cloud-d092dabf/README.md) keeps its original failures:
 FAST9/9+merge but yellow/return fail; FULL13/14, yellow not reached, three-window
 return and all cleanup pass. Ordinary Release ABBA is INCOMPLETE(10,10,3,10),
