@@ -387,12 +387,31 @@ import NearpaneOrdinaryWindowRuntime
                 let current = try? DesktopDisplayTopology()
                 let unchanged = current != nil && current == self.watchedTopology
                 self.traceLifecycle("screen-parameters-observed", fields: ["unchanged": unchanged,
-                    "readable": current != nil, "previousReadable": self.watchedTopology != nil])
+                    "readable": current != nil, "previousReadable": self.watchedTopology != nil,
+                    "previousTopology": Self.traceTopology(self.watchedTopology),
+                    "currentTopology": Self.traceTopology(current)])
                 if !unchanged { self.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue) }
                 self.needsReassessment = true; self.feed?.changed()
             }
         }
         watchers.append((app,observer))
+    }
+
+    /// Serialize only the two authoritative values already used by the screen
+    /// guard. Diagnostics cannot reread NSScreen or turn a change into a pass.
+    private static func traceTopology(_ topology: DesktopDisplayTopology?) -> Any {
+        guard let topology else { return NSNull() }
+        func rect(_ value: SurfaceRect?) -> Any {
+            guard let value else { return NSNull() }
+            let values = [value.x, value.y, value.width, value.height]
+            return values.allSatisfy(\.isFinite) ? values as Any : NSNull()
+        }
+        return ["fingerprint": topology.fingerprint, "separateSpaces": topology.separateSpaces,
+            "displays": topology.displays.map { display -> [String: Any] in
+                ["id": display.id, "frame": rect(display.frame), "usable": rect(display.usable),
+                 "scale": display.backingScale.isFinite ? display.backingScale as Any : NSNull(),
+                 "rotation": display.rotationDegrees]
+            }] as [String: Any]
     }
 
     private func stopWatching() {

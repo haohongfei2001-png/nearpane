@@ -254,8 +254,14 @@ struct IndependentStageMinimizeOrder {
         let callback: AXObserverCallback = { observer, element, event, _ in
             let notice = Notice(observer: observer, element: element, name: event as String)
             MainActor.assumeIsolated {
-                IndependentStageMinimizeObserver.destinations[ObjectIdentifier(notice.observer)]?.value?.receive(
-                    notice.observer, element: notice.element, event: notice.name)
+                guard let destination = IndependentStageMinimizeObserver.destinations[ObjectIdentifier(notice.observer)]?.value else {
+                    if notice.name == kAXWindowMiniaturizedNotification {
+                        IndependentStageMinimizeObserver.trace("minimize-notice-discarded", ["reason": "destination-not-registered",
+                            "observerMatchEvaluated": false, "originalMatchEvaluated": false])
+                    }
+                    return
+                }
+                destination.receive(notice.observer, element: notice.element, event: notice.name)
             }
         }
         var observer: AXObserver?
@@ -300,14 +306,37 @@ struct IndependentStageMinimizeOrder {
     }
 
     private func receive(_ observer: AXObserver, element: AXUIElement, event: String) {
-        guard !StageManagerPreference.ownsWindowDispatch,
-              let registration = registrations.values.first(where: { $0.observer === observer }) else { return }
+        let miniaturized = event == kAXWindowMiniaturizedNotification
+        guard !StageManagerPreference.ownsWindowDispatch else {
+            if miniaturized {
+                Self.trace("minimize-notice-discarded", ["reason": "native-stage-owner",
+                    "observerMatchEvaluated": false, "originalMatchEvaluated": false])
+            }
+            return
+        }
+        guard let registration = registrations.values.first(where: { $0.observer === observer }) else {
+            if miniaturized {
+                Self.trace("minimize-notice-discarded", ["reason": "observer-not-registered",
+                    "observerMatchEvaluated": true, "matchedObserver": false, "originalMatchEvaluated": false,
+                    "registeredProcessCount": registrations.count])
+            }
+            return
+        }
         if event == kAXWindowCreatedNotification || event == kAXFocusedWindowChangedNotification {
             Self.trace("minimize-application-notice", ["notification": event,
                 "registered": Self.keysFacts(Array(registration.elements.keys))])
             changed?(); return
         }
-        guard let (key, _) = registration.elements.first(where: { CFEqual($0.value, element) }), desired[key.pid]?.contains(key) == true else { return }
+        let original = registration.elements.first(where: { CFEqual($0.value, element) })
+        guard let (key, _) = original, desired[key.pid]?.contains(key) == true else {
+            if miniaturized {
+                Self.trace("minimize-notice-discarded", ["reason": original == nil ? "original-not-registered" : "target-no-longer-desired",
+                    "observerMatchEvaluated": true, "matchedObserver": true,
+                    "originalMatchEvaluated": true, "exactOriginalMatch": original != nil,
+                    "registered": Self.keysFacts(Array(registration.elements.keys))])
+            }
+            return
+        }
         Self.trace("minimize-window-notice", ["key": Self.keyFacts(key), "notification": event])
         if event == kAXUIElementDestroyedNotification { detach(key.pid); changed?(); return }
         let kind: IndependentStageMinimizeOrder.Event

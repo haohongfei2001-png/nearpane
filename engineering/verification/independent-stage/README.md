@@ -53,9 +53,28 @@ original AX witness can use this paired observation; clearing minimization
 must return to the ordinary strict CG path. The [target source evidence](minimize-handoff-target/README.md)
 pins all nineteen changed source/test files and passes **429 Swift cases
 (428 pass, one skip), 191 Rust tests, 56 C proof checks**, the Release archive,
-the actual worker link and its protocol self-test. This is source verification;
-the next exact-commit native run must establish yellow-button routing,
-restoration and final external cleanup before any qualification change.
+the actual worker link and its protocol self-test.
+
+The resulting [c94419df native run](cloud-c94419df/README.md) again obtains
+**15/15 physical confirmations and group merge/split PASS in FAST and FULL**,
+but yellow routing and external cleanup still fail. All original receivers
+are registered. In FULL the real AXMini notice is already pending when the
+screen comparison reports two readable but unequal topologies; takeover
+clears the registration and event. The successful original-window minimized
+read arrives approximately 34.7 ms after that takeover. Neither product lane
+reaches operation14. Independent-controller yellow passes use the positive
+CG-row route, so they do not establish native success for the new paired-CG0
+worker path.
+
+The original trace does not identify the different display field. The next
+[small diagnostic increment](topology-diagnostic-target/README.md) serializes
+the already-read before/after topology and existing AXMini rejection boundaries,
+with all decisions retained. It passes the exact two-file Mac source check,
+**429 cases: 428 pass, one skip**. A Dock-only explanation or a safe work-area
+transition has not yet been established. FAST's final requirements include
+all three windows but the visible return of minimized window51 fails. FULL's
+Host return succeeds only for its two listed leases,55/56; minimized window53
+still fails externally. Formal qualification remains false.
 
 ### Measured latency and comparison limits
 
@@ -65,6 +84,8 @@ restoration and final external cleanup before any qualification change.
 | b7247b3d FULL | 1122.676 ms | 1138.666 / 1626.264 ms | FAIL |
 | f3bc9aca FAST | 2281.656 ms | 2307.475 / 2954.647 ms | FAIL |
 | f3bc9aca FULL | See original per-step receipt | 1568.876 / 2202.603 ms | FAIL |
+| c94419df FAST | 1731.258 ms | 1628.912 / 2417.011 ms | FAIL |
+| c94419df FULL | 1601.307 ms | 1608.661 / 2934.737 ms | FAIL |
 
 These builds ran on different workers. They are actual latency results, **not
 a controlled improvement claim**. The f3 FAST trace executes nine real final
