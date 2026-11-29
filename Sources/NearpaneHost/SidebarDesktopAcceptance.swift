@@ -203,6 +203,7 @@ import SaytileKit
                 "voice": "Real VoiceModule/store/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
                 "voiceFixture": voiceFixture,
                 "lastDocumentHandshake": native.metrics["documentHandshake"] ?? [:],
+                "lastRenderReadiness": native.metrics["renderReadiness"] ?? [:],
                 "qualification": "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
             if let error { receipt["error"] = error }
@@ -228,6 +229,7 @@ import SaytileKit
                     "count": scene.groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? scene.documentCount ?? max(3, scene.count),
                     "layout": scene.documentLayout]
                 if let groups = scene.groupMemberCounts { settings["groupSizes"] = groups }
+                let commandUptime = ProcessInfo.processInfo.systemUptime
                 try JSONSerialization.data(withJSONObject: settings, options: .sortedKeys)
                     .write(to: cohortDirectory.appendingPathComponent("command.json"), options: .atomic)
                 let enabled = Set(scene.modules + (scene.count > 0 ? [BuiltinCatalog.desktop] : []))
@@ -243,9 +245,10 @@ import SaytileKit
                 _ = modules.installLyricsVerificationState(scene.lyrics)
                 try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
                                          documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
-                                         documentCount: scene.documentCount)
+                                         documentCount: scene.documentCount, commandUptime: commandUptime)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
+                let beforeCapture = try native.validateCaptureState()
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
                 try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), panelURL.path], target: panelURL)
                 var result = try imageReceipt(panelURL)
@@ -277,15 +280,42 @@ import SaytileKit
                     try capture(arguments: ["-x", "-R" + rect, contextURL.path], target: contextURL)
                     result["context"] = try imageReceipt(contextURL)
                 }
+                result["captureBoundary"] = ["passed": true, "before": beforeCapture,
+                    "after": try native.validateCaptureState()]
                 if scene.checkCaptureMenu {
-                    result["captureMenu"] = try await verifyCaptureMenu(in: panel, modules: modules,
+                    let beforeMenu = try native.validateCaptureState()
+                    var menu = try await verifyCaptureMenu(in: panel, modules: modules,
                         output: output, name: scene.name + "-capture-menu")
+                    menu["captureBoundary"] = ["passed": true, "before": beforeMenu,
+                        "after": try native.validateCaptureState()]
+                    result["captureMenu"] = menu
                 }
                 if scene.checkGroupScroll {
+                    let beforeLyrics = native.layoutMetrics
+                    let beforeLyricsCapture = try native.validateCaptureState()
+                    var lyrics = try await SidebarLyricsViewportAcceptance.verify(in: panel, modules: modules,
+                        output: output, name: scene.name + "-lyrics-viewport")
+                    let afterLyrics = native.layoutMetrics
+                    guard let beforeCards = beforeLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
+                          let afterCards = afterLyrics["nativeGroupCardFrames"] as? [String: [String: Double]],
+                          beforeCards == afterCards,
+                          afterLyrics["panelFitPassed"] as? Bool == true,
+                          afterLyrics["groupCardSizePassed"] as? Bool == true else {
+                        throw Failure("The lyric viewport check changed the native group frames or panel extent.")
+                    }
+                    lyrics["groupFramesBefore"] = beforeCards
+                    lyrics["groupFramesAfter"] = afterCards
+                    lyrics["nativeGroupFramesUnchanged"] = true
+                    lyrics["captureBoundary"] = ["passed": true, "before": beforeLyricsCapture,
+                        "after": try native.validateCaptureState()]
+                    result["lyricsViewport"] = lyrics
                     result["groupScroll"] = try await native.exerciseGroupScroll()
+                    let beforeScrollCapture = try native.validateCaptureState()
                     let scrollURL = output.appendingPathComponent(scene.name + "-scrolled-sidebar.png")
                     try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), scrollURL.path], target: scrollURL)
                     result["scrolledSidebar"] = try imageReceipt(scrollURL)
+                    result["scrolledCaptureBoundary"] = ["passed": true, "before": beforeScrollCapture,
+                        "after": try native.validateCaptureState()]
                 }
                 pictures.append(result)
                 writeReceipt("RUNNING")

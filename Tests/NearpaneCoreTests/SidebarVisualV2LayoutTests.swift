@@ -25,17 +25,60 @@ struct SidebarVisualV2LayoutTests {
         let four = layout(4), five = layout(5), eight = layout(8)
         for value in [four, five, eight] {
             #expect(value.voice.height == 80 && value.screenshots.height == 76)
-            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
             #expect(value.collapsedTools.isEmpty)
-            #expect(value.windowArea.height == 582 && value.contentHeight == 958)
+            #expect(value.contentHeight == 958)
+        }
+        // Yield only the missing ten points before making four normal cards
+        // scroll. With more groups, stop at the direct lyric viewport minimum.
+        #expect(four.additionalTools[BuiltinCatalog.lyrics]?.height == 182)
+        #expect(four.windowArea.height == 592)
+        for value in [five, eight] {
+            #expect(value.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
+            #expect(value.windowArea.height == 614)
         }
         for value in [layout(1), layout(3), four, five, eight] {
             #expect(value.spaceCardSize == .init(width: 240, height: 142))
         }
-        // Three whole cards plus most of the next one, without scaling. The
+        // Four whole cards plus a glimpse of the next one, without scaling. The
         // actual controls stay directly available instead of becoming launchers.
-        #expect(eight.windowArea.height > 3 * 142 + 2 * 8)
-        #expect(eight.windowArea.height < 4 * 142 + 3 * 8)
+        #expect(eight.windowArea.height > 4 * 142 + 3 * 8)
+        #expect(eight.windowArea.height < 5 * 142 + 4 * 8)
+    }
+
+    @Test func fullBoardsYieldOnlyTheMissingLyricReadingHeightBeforeSpacesScroll() {
+        let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
+        func compose(_ count: Int, height: Double = 940, lyrics: Double = 192) -> SurfaceLayout {
+            LayoutComposer.compose(width: 240, height: height, pinnedCount: 0, expanded: false,
+                trayRows: 2, lyricsHeight: lyrics, notesHeight: 128,
+                toolOrder: order, edge: .right, spaceCount: count)
+        }
+        let noSpaces = compose(0), three = compose(3), eight = compose(8)
+        #expect(three.additionalTools[BuiltinCatalog.lyrics]?.height == 186)
+        #expect(three.windowArea.height == 442 && three.windowArea.y == 498)
+        #expect(three.contentHeight == 940)
+        #expect(eight.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
+        #expect(eight.windowArea.height == 468 && eight.contentHeight == 940)
+        #expect(noSpaces.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+        #expect(noSpaces.voice.height == 144 && noSpaces.screenshots.height == 144)
+        for value in [three, eight, compose(3, height: 914), compose(3, height: 913), compose(3, height: 500)] {
+            #expect(value.spaceCardSize == .init(width: 240, height: 142))
+            #expect(value.voice.height == 80 && value.screenshots.height == 76)
+            #expect(value.frame(for: BuiltinCatalog.memo)?.height == 80)
+            #expect(value.frame(for: BuiltinCatalog.clock)?.height == 32)
+            #expect(value.collapsedTools.isEmpty)
+        }
+        // The real lower bound, not a special case for three groups: at 914pt
+        // all three fit; one point below that, keep 160pt and scroll the cards.
+        let exact = compose(3, height: 914), below = compose(3, height: 913)
+        #expect(exact.frame(for: BuiltinCatalog.lyrics)?.height == 160 && exact.windowArea.height == 442)
+        #expect(below.frame(for: BuiltinCatalog.lyrics)?.height == 160 && below.windowArea.height == 441)
+        let tiny = compose(3, height: 500)
+        #expect(tiny.frame(for: BuiltinCatalog.lyrics)?.height == 160)
+        #expect(tiny.windowArea.height == 142 && tiny.contentHeight == 614)
+        // Existing compact/no-lyrics content is never expanded to this minimum.
+        #expect(compose(8, lyrics: 104).frame(for: BuiltinCatalog.lyrics)?.height == 104)
+        let noSong = compose(8, lyrics: 0)
+        #expect(noSong.frame(for: BuiltinCatalog.lyrics) == nil)
     }
 
     @Test func pausedVoiceKeepsItsBoardWithoutRequiringCaptureToRestart() {

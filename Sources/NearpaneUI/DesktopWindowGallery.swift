@@ -349,6 +349,35 @@ struct DesktopWindowTarget: Equatable {
     @ObservationIgnored private(set) var deliveredFrameCount: UInt64 = 0
     // Includes asynchronously stopping streams until ScreenCaptureKit acknowledges teardown.
     var activeStreamCount: Int { streams.count }
+    #if DEBUG
+    private struct DesktopVisualFrameStamp {
+        let stream: UUID
+        let epoch: UInt64
+        let sequence: UInt64
+        let received: TimeInterval
+        let published: TimeInterval
+    }
+    @ObservationIgnored private var desktopVisualFrames = [DesktopWindowKey: DesktopVisualFrameStamp]()
+
+    /// Read-only evidence for the isolated desktop fixture. A previous/resize
+    /// fallback never supplies this receipt; the original SCStream receive time
+    /// must belong to the same currently accepted, stored frame and stream.
+    func desktopVisualFrameReceipt(for target: DesktopWindowTarget) -> [String: Any]? {
+        guard image(for: target, permitted: true) != nil,
+              let live = streams[target.key], let stamp = desktopVisualFrames[target.key],
+              let still = stills.peek(.current(target.key)),
+              stamp.stream == live.identity, stamp.epoch == live.stream.epoch,
+              stamp.sequence == live.sequence, stamp.published == still.time,
+              live.target.samePicture(as: target), still.target.samePicture(as: target) else { return nil }
+        return ["number": target.key.number, "pid": target.key.pid, "birth": target.key.birth,
+                "sequence": stamp.sequence, "epoch": stamp.epoch,
+                "receivedUptime": stamp.received, "publishedUptime": stamp.published,
+                "pixelWidth": still.capture.image.width, "pixelHeight": still.capture.image.height,
+                "logicalWidth": still.capture.logicalSize.width, "logicalHeight": still.capture.logicalSize.height,
+                "source": "Current accepted SCStream frame; never previousImage"]
+    }
+    #endif
+
     func frameSequence(for target: DesktopWindowTarget) -> UInt64 {
         guard stills.peek(.current(target.key)) != nil, let live = streams[target.key], !live.cancelled, live.target.samePicture(as: target),
               live.incarnation == lifetime(target.key), live.publishedEpoch == live.stream.epoch else { return 0 }
@@ -1194,6 +1223,13 @@ struct DesktopWindowTarget: Equatable {
                                   time: published, signedOwner: live.owner,
                                   original: target.stageEnabled && !finalHidden ? live.original : nil)
                 if !finalHidden { stills.store(still, for: .current(key), cost: cost) }
+                #if DEBUG
+                if !finalHidden, let stored = stills.peek(.current(key)), stored.capture.image === capture.image,
+                   stored.time == published, case .frame = update {
+                    desktopVisualFrames[key] = .init(stream: live.identity, epoch: epoch,
+                        sequence: live.sequence, received: received, published: published)
+                }
+                #endif
                 if let pending = finalPending, pendingHeld[key] === pending,
                    let held = pending.accepts(still, stream: live.identity, now: published, currentSurface: currentSurface) {
                     stills.store(held, for: .held(key), cost: cost)

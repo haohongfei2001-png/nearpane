@@ -11,6 +11,8 @@ import NearpaneCore
         let number: UInt32
         let frame: SurfaceRect
         let frontToBack: Int?
+        let dark: Bool
+        let contentSHA256: String
     }
     private struct Documents: Decodable {
         struct Command: Codable, Equatable {
@@ -27,6 +29,33 @@ import NearpaneCore
         let expectedWindowCount: Int
         let command: Command
     }
+    private struct PhysicalWindow: Equatable {
+        let number: UInt32
+        let frame: SurfaceRect
+    }
+    private struct CaptureState: Equatable {
+        let windows: [PhysicalWindow]
+        let frontToBack: [UInt32]
+        let pixelInputs: [UInt32: PixelInput]
+    }
+    private struct PixelInput: Equatable {
+        let number: UInt32
+        let pid: Int32
+        let birth: UInt64
+        let width, height: Double
+        let dark: Bool
+        let contentSHA256: String
+        var json: [String: Any] {
+            ["number": number, "pid": pid, "birth": birth, "width": width, "height": height,
+             "dark": dark, "contentSHA256": contentSHA256,
+             "contentScope": "Read-only SHA-256 of the real fixture NSTextView text; typography is immutable for each window lifetime"]
+        }
+    }
+    private struct FrameRequirement {
+        let input: PixelInput
+        let receivedFloor: TimeInterval
+        let reusedUnchangedPixelState: Bool
+    }
     @MainActor private final class Source {
         let url: URL
         let pid: Int32
@@ -36,6 +65,7 @@ import NearpaneCore
         var maximumCount = 0
         var documentLayout = "natural"
         private(set) var documentHandshake: [String: Any] = [:]
+        private(set) var requestedCommand: Documents.Command?
 
         init(url: URL, screen: ScreenGeometry) throws {
             self.url = url; self.screen = screen
@@ -82,7 +112,10 @@ import NearpaneCore
                        documents.expectedWindowCount == command.count,
                        documents.windows.count == command.count,
                        Set(documents.windows.map(\.number)).count == documents.windows.count,
-                       documents.windows.allSatisfy({ $0.number > 0 && $0.frame.geometry.isValid }) {
+                       documents.windows.allSatisfy({ $0.number > 0 && $0.frame.geometry.isValid
+                           && $0.dark == command.dark && $0.contentSHA256.count == 64
+                           && $0.contentSHA256.allSatisfy({ $0.isHexDigit }) }) {
+                        requestedCommand = command
                         documentHandshake = ["passed": true, "attempts": attempts, "requested": requested,
                             "observed": last, "fixedDelayUsed": false,
                             "scope": "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"]
@@ -98,6 +131,61 @@ import NearpaneCore
                 "Document handshake timed out after 6 seconds. Requested: \(requested). Last observed: \(last)."])
         }
 
+        func pixelInputs(_ documents: Documents) -> [UInt32: PixelInput] {
+            Dictionary(uniqueKeysWithValues: documents.windows.map { window in
+                (window.number, PixelInput(number: window.number, pid: pid, birth: birth,
+                    width: window.frame.width, height: window.frame.height, dark: window.dark,
+                    contentSHA256: window.contentSHA256))
+            })
+        }
+
+        /// Independent WindowServer read at the screenshot boundary. Absolute
+        /// row indices may change with system overlays; only the owned windows'
+        /// actual relative order is compared with the displayed snapshot.
+        func physicalCohort() throws -> CaptureState {
+            let live = try OrdinaryProcessImage.read(pid)
+            let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
+            guard live.launch == birth, live.executable == executable,
+                  documents.pid == pid, documents.executable == executable.path,
+                  NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.visualdocuments",
+                  documents.ready, documents.command == requestedCommand,
+                  documents.expectedWindowCount == requestedCommand?.count,
+                  documents.windows.count == documents.expectedWindowCount,
+                  documents.windows.allSatisfy({ $0.dark == requestedCommand?.dark }) else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                    "The final physical cohort no longer matches its ready command, attributed owner or window appearance."])
+            }
+            let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+            let publicIDs = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
+            var actual: [PhysicalWindow] = []
+            for document in documents.windows {
+                let matches = rows.filter { ($0[kCGWindowNumber as String] as? UInt32) == document.number }
+                guard matches.count == 1, let row = matches.first,
+                      row[kCGWindowOwnerPID as String] as? Int32 == pid,
+                      row[kCGWindowLayer as String] as? Int == 0,
+                      row[kCGWindowIsOnscreen as String] as? Bool == true,
+                      publicIDs.contains(document.number),
+                      let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                      let frame = CGRect(dictionaryRepresentation: bounds) else {
+                    throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                        "The final independent WindowServer read cannot confirm ordinary owned window \(document.number)."])
+                }
+                let observed = SurfaceRect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
+                guard observed == document.frame else {
+                    throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                        "Window \(document.number) moved or resized after document publication: manifest \(document.frame), current CG \(observed)."])
+                }
+                actual.append(.init(number: document.number, frame: observed))
+            }
+            let ids = Set(actual.map(\.number))
+            guard ids.count == actual.count else { throw CocoaError(.fileReadCorruptFile) }
+            let order = rows.compactMap { row -> UInt32? in
+                guard let number = row[kCGWindowNumber as String] as? UInt32, ids.contains(number) else { return nil }
+                return number
+            }
+            return CaptureState(windows: actual, frontToBack: order, pixelInputs: pixelInputs(documents))
+        }
+
         func read(_ request: DesktopReadRequest) throws -> DesktopSnapshot {
             let began = Date(), up = ProcessInfo.processInfo.systemUptime
             let mainTop = Double(NSScreen.screens.first?.frame.maxY ?? CGFloat(screen.frame.height))
@@ -110,7 +198,7 @@ import NearpaneCore
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
             guard documents.pid == pid, documents.executable == executable.path,
                   documents.ready, documents.windows.count == documents.expectedWindowCount,
-                  documents.windows.count >= maximumCount,
+                  documents.windows.count >= maximumCount, documents.command == requestedCommand,
                   (documents.command.layout ?? "natural") == documentLayout else { throw CocoaError(.fileReadCorruptFile) }
             let active = Set(NSWindow.windowNumbers(options: .allApplications)?.map(\.uint32Value) ?? [])
             let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
@@ -164,6 +252,14 @@ import NearpaneCore
     private let modules: EmbeddedModules
     private var expectedPanelFrame: NSRect?
     private var expectedCardSize: CGSize?
+    private var sceneRequestUptime: TimeInterval = 0
+    private var documentVisualChangeUptime: TimeInterval = 0
+    private var documentCommandUnchanged = false
+    private var acceptedDocumentCommand: Documents.Command?
+    private var acceptedPixelStates = [UInt32: FrameRequirement]()
+    private var frameRequirements = [UInt32: FrameRequirement]()
+    private var acceptedCaptureState: CaptureState?
+    private var renderReadiness: [String: Any] = [:]
 
     public init(host: HostSession, modules: EmbeddedModules, screen: ScreenGeometry,
                 cohort: URL, support: URL) throws {
@@ -192,14 +288,33 @@ import NearpaneCore
     }
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
-                        groupMemberCounts: [Int]? = nil, documentCount: Int? = nil) async throws {
+                        groupMemberCounts: [Int]? = nil, documentCount: Int? = nil,
+                        commandUptime: TimeInterval) async throws {
+        sceneRequestUptime = commandUptime
+        acceptedCaptureState = nil
+        renderReadiness = [:]
         let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
         let expectedDocumentCount = groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
         if let counts = groupMemberCounts {
             guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
         }
-        let documents = try await source.waitForDocuments(.init(layout: documentLayout, edge: edge.rawValue,
-            dark: dark, count: expectedDocumentCount, groupSizes: groupMemberCounts))
+        let command = Documents.Command(layout: documentLayout, edge: edge.rawValue,
+            dark: dark, count: expectedDocumentCount, groupSizes: groupMemberCounts)
+        documentCommandUnchanged = acceptedDocumentCommand == command
+        // Record full-command transitions separately from per-window pixels.
+        // A group-count change can retain an unchanged first document; only a
+        // changed actual pixel input requires a newly received SCStream frame.
+        if !documentCommandUnchanged { documentVisualChangeUptime = commandUptime }
+        let documents = try await source.waitForDocuments(command)
+        let inputs = source.pixelInputs(documents)
+        frameRequirements = Dictionary(uniqueKeysWithValues: documents.windows.prefix(windowCount).map { window in
+            let input = inputs[window.number]!
+            let prior = acceptedPixelStates[window.number]
+            let unchanged = prior?.input == input
+            return (window.number, FrameRequirement(input: input,
+                receivedFloor: unchanged ? prior!.receivedFloor : commandUptime,
+                reusedUnchangedPixelState: unchanged))
+        })
         source.maximumCount = windowCount
         source.documentLayout = documentLayout
         if let counts = groupMemberCounts {
@@ -220,19 +335,9 @@ import NearpaneCore
         controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
-        // Every owned document in this small visual cohort must have actual
-        // pixels before recording an overflow scene, including off-screen cards.
-        let requiredPictures = windowCount
-        for _ in 0..<60 {
-            if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == windowCount && renderedImageCount >= requiredPictures) { break }
-            try await Task.sleep(for: .milliseconds(150))
-        }
-        guard controller.window?.isVisible == true,
-              spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == windowCount && renderedImageCount >= requiredPictures) else {
-            throw NSError(domain: "Nearpane.DesktopVisual", code: 1, userInfo: [NSLocalizedDescriptionKey:
-                "The production gallery did not deliver real document pixels: \(metrics)."])
-        }
-        try await Task.sleep(for: .milliseconds(500))
+        // Source publication, native layout and capture delivery are independent.
+        // The final barrier below checks all three against this command before
+        // admitting a screenshot; a same-count prior snapshot cannot pass it.
         let enabled = Set(host.registry.preferences.filter(\.enabled).map(\.id))
         let resolved = host.panelPresentationSettings(on: screen.id)
         let notesWidth = edge.isHorizontal ? 240 : (resolved.panel(on: screen, fallbackEdge: edge)?.width ?? 240)
@@ -269,6 +374,124 @@ import NearpaneCore
             throw NSError(domain: "Nearpane.DesktopVisual", code: 2, userInfo: [NSLocalizedDescriptionKey:
                 "The native panel did not settle at its intrinsic content extent: \(layoutMetrics)."])
         }
+        try await waitForCaptureReadiness()
+        acceptedDocumentCommand = command
+        acceptedPixelStates = frameRequirements
+    }
+
+    private func captureObservation() throws -> (CaptureState, [String: Any]) {
+        let physical = try source.physicalCohort()
+        let expected = Array(physical.windows.prefix(source.maximumCount))
+        let expectedIDs = Set(expected.map(\.number))
+        var facts: [String: Any] = ["sceneRequestUptime": sceneRequestUptime,
+            "documentVisualChangeUptime": documentVisualChangeUptime,
+            "documentCommandUnchanged": documentCommandUnchanged,
+            "physicalFrontToBack": physical.frontToBack.filter { expectedIDs.contains($0) },
+            "physicalWindows": expected.map { window in
+                ["number": window.number,
+                 "frame": ["x": window.frame.x, "y": window.frame.y,
+                           "width": window.frame.width, "height": window.frame.height]] as [String: Any]
+            },
+            "documentWindowCount": physical.windows.count,
+            "expectedWindowCount": source.maximumCount, "physicalOwnerPID": source.pid,
+            "physicalOwnerBirth": source.birth, "physicalGeometryMatched": true,
+            "panelVisible": controller.window?.isVisible == true,
+            "panelFitPassed": panelFitsExpectedFrame, "groupCardSizePassed": groupCardsFitExpectedSize]
+        var frames: [[String: Any]] = []
+        if source.maximumCount > 0 {
+            guard let snapshot = previews.currentDesktop?.snapshot, let native = snapshot.native,
+                  native.beganUptime >= sceneRequestUptime, snapshot.windows.count == source.maximumCount else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                    "Current displayed snapshot is absent, belongs to an earlier command or has the wrong window count."])
+            }
+            let sampled = snapshot.windows.compactMap { window -> PhysicalWindow? in
+                guard let metadata = window.metadata, metadata.pid == source.pid,
+                      metadata.launchMicroseconds == source.birth else { return nil }
+                return .init(number: metadata.number, frame: metadata.globalFrame)
+            }
+            guard sampled == expected else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                    "Displayed snapshot does not match the independently read current owned window geometry."])
+            }
+            let sampledOrder = snapshot.windows.sorted {
+                ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max)
+            }.compactMap { $0.metadata?.number }
+            let actualOrder = physical.frontToBack.filter { expectedIDs.contains($0) }
+            guard sampledOrder == actualOrder else {
+                throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                    "Displayed relative window order \(sampledOrder) differs from current WindowServer order \(actualOrder)."])
+            }
+            for window in snapshot.windows {
+                guard let number = window.metadata?.number, let requirement = frameRequirements[number],
+                      physical.pixelInputs[number] == requirement.input,
+                      let target = DesktopWindowTarget.preview(window, in: snapshot),
+                      var frame = previews.gallery.desktopVisualFrameReceipt(for: target),
+                      let received = frame["receivedUptime"] as? TimeInterval, received >= requirement.receivedFloor else {
+                    throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                        "A current post-command SCStream image is unavailable for owned window \(window.metadata?.number ?? 0); previousImage is not screenshot evidence."])
+                }
+                frame["pixelState"] = requirement.input.json
+                frame["requiredReceivedUptime"] = requirement.receivedFloor
+                frame["reusedUnchangedPixelState"] = requirement.reusedUnchangedPixelState
+                frame["receivedAfterSceneRequest"] = received >= sceneRequestUptime
+                frames.append(frame)
+            }
+            facts["snapshotBeganUptime"] = native.beganUptime
+            facts["snapshotRevision"] = snapshot.revision
+            facts["snapshotFrontToBack"] = sampledOrder
+        }
+        guard controller.window?.isVisible == true, panelFitsExpectedFrame,
+              groupCardsFitExpectedSize, frames.count == source.maximumCount else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 6, userInfo: [NSLocalizedDescriptionKey:
+                "Native panel/card geometry or the complete current-frame cohort is not ready."])
+        }
+        facts["passed"] = true
+        facts["currentFrames"] = frames
+        facts["scope"] = "Current real SCStream frames: changed window identity, dimensions, appearance or document text requires post-request pixels; unchanged pixel inputs retain their previously verified real-frame floor. Geometry/order and displayed snapshot are independently current; no previous-image fallback"
+        return (physical, facts)
+    }
+
+    private func waitForCaptureReadiness() async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(12))
+        var stable = 0
+        var previous: CaptureState?
+        repeat {
+            previews.currentDesktop?.changed()
+            controller.window?.contentView?.layoutSubtreeIfNeeded()
+            controller.window?.displayIfNeeded()
+            do {
+                let (state, facts) = try captureObservation()
+                stable = state == previous ? stable + 1 : 1
+                previous = state
+                renderReadiness = facts
+                renderReadiness["stableSamples"] = stable
+                if stable >= 3 {
+                    acceptedCaptureState = state
+                    return
+                }
+            } catch {
+                stable = 0; previous = nil
+                renderReadiness = ["passed": false, "sceneRequestUptime": sceneRequestUptime,
+                    "documentVisualChangeUptime": documentVisualChangeUptime,
+                    "documentCommandUnchanged": documentCommandUnchanged,
+                    "error": error.localizedDescription, "stableSamples": 0]
+            }
+            try await Task.sleep(for: .milliseconds(150))
+        } while ContinuousClock.now < deadline
+        throw NSError(domain: "Nearpane.DesktopVisual", code: 7, userInfo: [NSLocalizedDescriptionKey:
+            "Native screenshot readiness timed out: \(renderReadiness)."])
+    }
+
+    /// Synchronous checks bracket the actual WindowServer capture. A mutation
+    /// between readiness and capture fails evidence instead of relabelling a
+    /// previous frame or changing the window composition to make it look ready.
+    public func validateCaptureState() throws -> [String: Any] {
+        let (state, facts) = try captureObservation()
+        guard let acceptedCaptureState, state == acceptedCaptureState else {
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 8, userInfo: [NSLocalizedDescriptionKey:
+                "The physical document cohort changed across the native screenshot boundary."])
+        }
+        return facts
     }
 
     private var panelFitsExpectedFrame: Bool {
@@ -314,6 +537,7 @@ import NearpaneCore
          "deliveredFrames": previews.gallery.deliveredFrameCount,
          "documentLayout": source.documentLayout,
          "documentHandshake": source.documentHandshake,
+         "renderReadiness": renderReadiness,
          "windows": previews.currentDesktop?.snapshot?.windows.compactMap { window -> [String: Any]? in
              guard let metadata = window.metadata else { return nil }
              let frame = metadata.globalFrame

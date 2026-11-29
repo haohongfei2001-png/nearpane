@@ -175,10 +175,13 @@ public enum LayoutComposer {
         if hasWindows && total() > available {
             // Yield reading space within the actual boards. The minimum retains
             // direct input and the existing controls; it is never a preview entry
-            // that opens another surface. Lyric geometry remains intact.
+            // that opens another surface. The lyric board may also yield its
+            // visible reading height; HostLyricsCard keeps the mature 192pt
+            // content at its original scale inside the scrollable viewport.
             reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
             reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : 76)
+            if !horizontal { reduce(BuiltinCatalog.lyrics, to: 160) }
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
             // On normal displays only Spaces scrolls. A physically tiny viewport
             // may require outer scrolling, but a thumbnail is never shrunk.

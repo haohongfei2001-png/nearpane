@@ -1,4 +1,5 @@
 import AppKit
+import CryptoKit
 import Foundation
 
 // Disposable native documents. These are real AppKit windows containing original
@@ -235,8 +236,12 @@ final class Documents: NSObject, NSApplicationDelegate {
                   row[kCGWindowIsOnscreen as String] as? Bool == true,
                   row[kCGWindowLayer as String] as? Int == 0,
                   let raw = row[kCGWindowBounds as String] as? NSDictionary,
-                  let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0 else { return nil }
+                  let frame = CGRect(dictionaryRepresentation: raw), frame.width > 0, frame.height > 0,
+                  let scroll = window.contentView as? NSScrollView,
+                  let text = scroll.documentView as? NSTextView else { return nil }
             return ["number": window.windowNumber,
+                    "dark": window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+                    "contentSHA256": SHA256.hash(data: Data(text.string.utf8)).map { String(format: "%02x", $0) }.joined(),
                     "frontToBack": rows.firstIndex { ($0[kCGWindowNumber as String] as? Int) == window.windowNumber } ?? 0,
                     "frame": ["x": frame.minX, "y": frame.minY, "width": frame.width, "height": frame.height]]
         }
