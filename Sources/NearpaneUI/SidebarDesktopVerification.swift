@@ -13,7 +13,13 @@ import NearpaneCore
         let frontToBack: Int?
     }
     private struct Documents: Decodable {
-        struct Command: Decodable { let layout: String? }
+        struct Command: Codable, Equatable {
+            let layout: String?
+            let edge: String?
+            let dark: Bool?
+            let count: Int?
+            let groupSizes: [Int]?
+        }
         let pid: Int32
         let executable: String
         let windows: [DocumentWindow]
@@ -29,6 +35,7 @@ import NearpaneCore
         let screen: ScreenGeometry
         var maximumCount = 0
         var documentLayout = "natural"
+        private(set) var documentHandshake: [String: Any] = [:]
 
         init(url: URL, screen: ScreenGeometry) throws {
             self.url = url; self.screen = screen
@@ -40,6 +47,55 @@ import NearpaneCore
                 throw CocoaError(.fileReadNoPermission)
             }
             pid = documents.pid; birth = process.launch; executable = process.executable
+        }
+
+        /// A new AppKit window can be allocated before WindowServer publishes
+        /// it. Wait for the exact requested command and ready owned cohort;
+        /// neither a fixed delay nor a previous same-layout manifest is evidence.
+        func waitForDocuments(_ command: Documents.Command) async throws -> Documents {
+            let requested = try JSONSerialization.jsonObject(with: JSONEncoder().encode(command))
+            let began = ContinuousClock.now
+            let deadline = began.advanced(by: .seconds(6))
+            var attempts = 0
+            var last: [String: Any] = [:]
+            repeat {
+                try Task.checkCancellation()
+                let live = try OrdinaryProcessImage.read(pid)
+                guard live.launch == birth, live.executable == executable,
+                      NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.holdsnow.visualdocuments" else {
+                    throw NSError(domain: "Nearpane.DesktopVisual", code: 4, userInfo: [NSLocalizedDescriptionKey:
+                        "Document handshake rejected: the original PID, process birth, executable or fixture bundle changed."])
+                }
+                attempts += 1
+                do {
+                    let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
+                    let commandReadback = try JSONSerialization.jsonObject(with: JSONEncoder().encode(documents.command))
+                    let sameOwner = documents.pid == pid && documents.executable == executable.path
+                    last = ["ready": documents.ready, "expectedWindowCount": documents.expectedWindowCount,
+                        "publishedWindowCount": documents.windows.count, "command": commandReadback,
+                        "ownerMatches": sameOwner, "windowNumbers": documents.windows.map(\.number)]
+                    guard sameOwner else {
+                        throw NSError(domain: "Nearpane.DesktopVisual", code: 4, userInfo: [NSLocalizedDescriptionKey:
+                            "Document handshake rejected: published cohort owner differs from the original attributed process."])
+                    }
+                    if documents.command == command, documents.ready,
+                       documents.expectedWindowCount == command.count,
+                       documents.windows.count == command.count,
+                       Set(documents.windows.map(\.number)).count == documents.windows.count,
+                       documents.windows.allSatisfy({ $0.number > 0 && $0.frame.geometry.isValid }) {
+                        documentHandshake = ["passed": true, "attempts": attempts, "requested": requested,
+                            "observed": last, "fixedDelayUsed": false,
+                            "scope": "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"]
+                        return documents
+                    }
+                } catch let error as NSError where error.domain == "Nearpane.DesktopVisual" { throw error }
+                catch { last = ["readError": error.localizedDescription] }
+                try await Task.sleep(for: .milliseconds(50))
+            } while ContinuousClock.now < deadline
+            documentHandshake = ["passed": false, "attempts": attempts, "requested": requested,
+                "observed": last, "fixedDelayUsed": false]
+            throw NSError(domain: "Nearpane.DesktopVisual", code: 5, userInfo: [NSLocalizedDescriptionKey:
+                "Document handshake timed out after 6 seconds. Requested: \(requested). Last observed: \(last)."])
         }
 
         func read(_ request: DesktopReadRequest) throws -> DesktopSnapshot {
@@ -136,15 +192,17 @@ import NearpaneCore
     }
 
     public func present(edge: SurfaceEdge, spaceCount: Int, dark: Bool, documentLayout: String = "natural",
-                        groupMemberCounts: [Int]? = nil) async throws {
+                        groupMemberCounts: [Int]? = nil, documentCount: Int? = nil) async throws {
         let windowCount = groupMemberCounts?.reduce(0, +) ?? spaceCount
+        let expectedDocumentCount = groupMemberCounts.map { max(1, $0.reduce(0, +)) } ?? documentCount ?? max(3, spaceCount)
+        if let counts = groupMemberCounts {
+            guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
+        }
+        let documents = try await source.waitForDocuments(.init(layout: documentLayout, edge: edge.rawValue,
+            dark: dark, count: expectedDocumentCount, groupSizes: groupMemberCounts))
         source.maximumCount = windowCount
         source.documentLayout = documentLayout
         if let counts = groupMemberCounts {
-            guard counts.count == spaceCount, counts.allSatisfy({ $0 > 0 }) else { throw CocoaError(.coderInvalidValue) }
-            let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: source.url))
-            guard documents.ready, documents.windows.count >= windowCount,
-                  (documents.command.layout ?? "natural") == documentLayout else { throw CocoaError(.fileReadCorruptFile) }
             var offset = 0
             let numbers = counts.map { count -> [UInt32] in
                 defer { offset += count }
@@ -255,6 +313,7 @@ import NearpaneCore
          "liveStreams": previews.gallery.activeStreamCount,
          "deliveredFrames": previews.gallery.deliveredFrameCount,
          "documentLayout": source.documentLayout,
+         "documentHandshake": source.documentHandshake,
          "windows": previews.currentDesktop?.snapshot?.windows.compactMap { window -> [String: Any]? in
              guard let metadata = window.metadata else { return nil }
              let frame = metadata.globalFrame

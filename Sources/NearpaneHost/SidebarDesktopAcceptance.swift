@@ -202,6 +202,7 @@ import SaytileKit
                 "content": "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
                 "voice": "Real VoiceModule/store/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
                 "voiceFixture": voiceFixture,
+                "lastDocumentHandshake": native.metrics["documentHandshake"] ?? [:],
                 "qualification": "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
             if let error { receipt["error"] = error }
@@ -229,7 +230,6 @@ import SaytileKit
                 if let groups = scene.groupMemberCounts { settings["groupSizes"] = groups }
                 try JSONSerialization.data(withJSONObject: settings, options: .sortedKeys)
                     .write(to: cohortDirectory.appendingPathComponent("command.json"), options: .atomic)
-                try await Task.sleep(for: .milliseconds(500))
                 let enabled = Set(scene.modules + (scene.count > 0 ? [BuiltinCatalog.desktop] : []))
                 for preference in host.registry.preferences where preference.enabled != enabled.contains(preference.id) {
                     host.handle(.setEnabled(preference.id, enabled.contains(preference.id)))
@@ -242,7 +242,8 @@ import SaytileKit
                 }
                 _ = modules.installLyricsVerificationState(scene.lyrics)
                 try await native.present(edge: scene.edge, spaceCount: scene.count, dark: scene.dark,
-                                         documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts)
+                                         documentLayout: scene.documentLayout, groupMemberCounts: scene.groupMemberCounts,
+                                         documentCount: scene.documentCount)
                 guard let panel = native.controller.window else { throw Failure("Native edge panel unavailable.") }
                 panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
                 let panelURL = output.appendingPathComponent(scene.name + "-sidebar.png")
