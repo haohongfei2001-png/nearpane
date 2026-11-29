@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-11-29T12:37:25.871489+00:00",
+  "sourceCommit": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "binarySHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "status": "BLOCKED",
+  "checks": [
+    "real_browser_attachment",
+    "multiple_attachments_and_drag"
+  ],
+  "observed": {
+    "browser": "Microsoft Edge connected browser",
+    "website": "https://nearpane.com",
+    "websiteResult": "Rendered HOLD / download unavailable",
+    "attemptedURL": "https://chatgpt.com/",
+    "result": "Browser host security policy denied navigation; egress was not granted"
+  },
+  "constraints": "Do not retry the blocked outcome via native browser scripting, raw browser commands, cloud browser, or another surface.",
+  "scope": "No final-candidate real AI draft attachment, multiple attachment, drag-to-AI, or no-auto-send result was obtained. This is an environment access block, not a product PASS or evidence of product failure.",
+  "remaining": "On an allowed local browser session, open a disposable real ChatGPT draft, click two real Nearpane screenshot thumbnails, verify both appear without sending, then verify drag fallback without sending. Record the same app source and binary identity.",
+  "observedAt": "earlier in this session; see browser tool trace"
+}

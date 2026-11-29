@@ -1,6 +1,6 @@
 # Nearpane 0.0.0 首次公开发行
 
-**发行裁决：HOLD。唯一最终候选是 Nearpane 0.0.0（101），产品源码 `7f1a3166a0b5c5536fc07c0d0c6be726f16a2822`。** 同一候选已完成构建、Developer ID 签名、公证及模块公开发布；源码测试和部分真实音乐操作已有通过证据，剩余实际产品门禁尚未完成，官网正式 App 下载保持关闭。
+**发行裁决：HOLD。唯一最终候选是 Nearpane 0.0.0（101），产品源码 `7f1a3166a0b5c5536fc07c0d0c6be726f16a2822`。** 同一候选已完成构建、Developer ID 签名、公证及模块公开发布；干净 macOS 26 安装/启动/正常退出/重启、源码测试和部分真实业务已有通过证据，剩余产品门禁尚未完成，官网正式 App 下载保持关闭。
 
 更新：2026-11-29。候选身份和不可变资产以 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md) 为唯一权威入口；接续操作见 [CODEX_REMAINDER.md](CODEX_REMAINDER.md)。既有 [17 项生产门禁](../../release/0.0.0/ENGINEERING.md#final-evidence-and-publication)保持不变。本次仅更新证据与文档，不能因此生成另一份 build 101 App、重新运行 `prepare` 或重签已公开模块。
 
@@ -15,7 +15,8 @@
 | 官方模块 | [build 101 模块 prerelease](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-101)已公开，Release **462330008**。Riftlet ZIP 为 **284,533 字节**，SHA-256 `03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81`；音乐 ZIP 身份见最终候选。不得替换这些字节。7f 内通过正常模块 UI 下载 Riftlet 已成功，保留既有启用意图；截图、删除重下和附加另行验收。 |
 | 新增真实业务 | [实际回读](../../verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json)确认指定目录的两张系统窗口截图被收录；选择等待阶段鼠标 X 取消后无新资产；音乐删除、原装重装及显式启用保持三份歌词资料和两张 Riftlet 资产；真实 Music 退出后音乐板撤下。默认快捷键、SCK 成图、在途取消、Riftlet 删除重下和 Host 退出尚未由此证明。 |
 | Riftlet 来源 | 正式 [v1.0.12（69）](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12)，固定源码 `51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f`；[上游收据](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)不替代宿主实际截图验收。 |
-| 最终安装 | [run 46262693805](https://github.com/haohongfei2001-png/nearpane/actions/runs/46262693805) 已验证最终 DMG 下载、Gatekeeper 开启、保留 quarantine、签名/附票/评估及安装后 7f 身份；旧驱动 `open` 30 秒超时，原 run 为 FAIL；第三次真实诊断已定位标准首次 Open/Cancel 窗口等待。已修订验收工具以一次正常 Open 继续同包测试，尚未据此宣布首次启动通过；[原始结果回读](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-attempts.json)保留失败与已通过子项。 |
+| 最终安装 | [run 46266578227](https://github.com/haohongfei2001-png/nearpane/actions/runs/46266578227) 整体 SUCCESS；[实际收据](../../verification/public-release-0.0.0/native/2026-11-29/clean-install-smoke-7f1a316-pass.json)确认同一 7f DMG 在干净 macOS 26.7.2 正常 Open、首启、两次 kernel0 正常退出、writer 释放及重启 profile/音乐状态保持。只音乐预装启用，Riftlet 未安装/停用。无 fixture、TCC 修改或去 quarantine；不替代业务、首次权限或官网浏览器下载。 |
+| 宿主避让 | [真实增量](../../verification/public-release-0.0.0/native/2026-11-29/real-host-boundary-exit-increment-7f1a316.json)确认自有普通窗口避让启闭、再启用及随 Host 普通退出复位，尺寸不变、journal 清空；本机进程消失没有 kernel 退出码，不与 CI kernel0 混记。 |
 
 ## 发行预设与官网
 
@@ -29,15 +30,15 @@
 
 升级保留既有选择和资料；删除模块默认保留个人资料。已安装音乐随宿主升级离线刷新，显式删除记录阻止静默恢复。未发行源码与休眠设置保留，但不运行业务或请求权限。无有效歌曲不留空卡，暂停保留有效会话。
 
-[nearpane.com](https://nearpane.com) 的原首页及新增音乐展示保留，当前清单为 **build 101 / HOLD / download=null**。已有 [线上回读](../../verification/public-release-0.0.0/website/2026-11-29/online-verification-build101.json)不代表普通用户已可下载 App。后续只需在生产门禁满足后完成正式下载过渡及实际回读，不重新设计官网。
+[nearpane.com](https://nearpane.com) 的原首页及新增音乐展示保留，当前清单为 **build 101 / HOLD / download=null**，[最后线上回读](../../verification/public-release-0.0.0/website/2026-11-29/current-site-hold-readback.json)确认原首屏之后仍首先展示音乐板。已有 [线上回读](../../verification/public-release-0.0.0/website/2026-11-29/online-verification-build101.json)不代表普通用户已可下载 App。后续只需在生产门禁满足后完成正式下载过渡及实际回读，不重新设计官网。
 
 ## 当前尚缺的真实闭环
 
 - **音乐剩余项：**真实上一首换曲、暂停态 seek、播放器选择与重连规则、相应间隔/连续控制，以及本候选真实封面、歌词来源与同步。已有六项控制及一次真实 Music 退出撤板结果按原范围保留；其他播放器未验证的支持不对外宣传。
 - **截图与文件：**目录选择、两张指定路径系统窗口截图收录和选择阶段 X 取消已有证据；仍须补默认系统截图路径、区域/全屏及跨屏 SCK、Host 排除、连续截图、鼠标 X/Escape 与取消后的迟到结果检查；历史/仓库/翻页、失败恢复和启停/删除保资料/重下仍须绑定 7f。现有 [自有目标工具](../../../scripts/acceptance/public-000-sck-README.md)只是工具准备；两块已知显示器均为 2×，没有混合 1×/2× 实测证据。
 - **草稿与拖拽：**真实 ChatGPT 访问受当前工具访问策略阻塞，单图/连续附加、拖拽和不自动发送保持 **NOT_RUN/BLOCKED**；不改记产品失败或通过，不以云浏览器或夹具替代。
-- **权限、组合与恢复：**首次授权、拒绝/重新授权、四种模块显示组合与四边浅深色、Riftlet 停用/删除重下及资料保持、默认宿主避让的关闭/退出恢复、正常退出/重启及资料持久化。复制的任务 profile 和既有 TCC 不能证明干净首次使用。
-- **安装与发行：**继续同包首次启动诊断，完成安装 smoke 覆盖外的实际门禁，再按现有流程开放官网并回读最终下载包。最低系统、架构、播放器与浏览器兼容范围以实际证据确定。
+- **权限、组合与恢复：**首次授权、拒绝/重新授权、四种模块显示组合与四边浅深色、Riftlet 停用/删除重下及资料保持、其他窗口/显示条件及有实际资料和两模块选择的重启持久化；已完成自有普通窗口避让和干净 CI 退出重启不重做。复制的任务 profile 和既有 TCC 不能证明干净首次使用。
+- **安装与发行：**保留已通过的同包干净安装与退出重启，完成其覆盖外的实际门禁，再按现有流程开放官网并回读最终下载包。最低系统、架构、播放器与浏览器兼容范围以实际证据确定。
 
 ## 历史记录
 

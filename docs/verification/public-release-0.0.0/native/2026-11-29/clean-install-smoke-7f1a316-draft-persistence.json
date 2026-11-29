@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "scope": "append_only_private_draft_installation_evidence_persistence",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "workflowRun": 46266578227,
+  "releaseID": 462329518,
+  "tag": "nearpane-engineering-0.0.0-101-7f1a316",
+  "draft": true,
+  "prerelease": true,
+  "publicReleasePerformed": false,
+  "releaseMetadataPatched": false,
+  "existingAssetsReplaced": false,
+  "startedAt": "2026-11-29T13:24:24.156482+00:00",
+  "assets": [
+    {
+      "id": 808475728,
+      "name": "installation-smoke-46266578227.zip",
+      "byteCount": 302735,
+      "sha256": "a423aff997ed3daffe25f989bc62982e7a37442d7408464b54c9d79a41de9805",
+      "serverDigest": "sha256:a423aff997ed3daffe25f989bc62982e7a37442d7408464b54c9d79a41de9805",
+      "operation": "uploaded_new_name",
+      "actualAuthenticatedDownloadSHA256Matched": true
+    },
+    {
+      "id": 808475974,
+      "name": "installation-smoke-46266578227-pass.json",
+      "byteCount": 9657,
+      "sha256": "47aa565423dcc872e344c1a9862343f8dab94f2cf5cf327e1e32802e38cf549d",
+      "serverDigest": "sha256:47aa565423dcc872e344c1a9862343f8dab94f2cf5cf327e1e32802e38cf549d",
+      "operation": "uploaded_new_name",
+      "actualAuthenticatedDownloadSHA256Matched": true
+    },
+    {
+      "id": 808476212,
+      "name": "installation-smoke-46266578227-dispatch.json",
+      "byteCount": 1212,
+      "sha256": "c42a09820280c5a26323318b10b0263f256fdd29242ed3f5577445dc8387cbd1",
+      "serverDigest": "sha256:c42a09820280c5a26323318b10b0263f256fdd29242ed3f5577445dc8387cbd1",
+      "operation": "uploaded_new_name",
+      "actualAuthenticatedDownloadSHA256Matched": true
+    }
+  ],
+  "status": "PASS",
+  "finishedAt": "2026-11-29T13:24:42.049353+00:00",
+  "latestBefore": {
+    "id": 460855402,
+    "tag": "lyrictile-v1.0.0-build49"
+  },
+  "latestAfter": {
+    "id": 460855402,
+    "tag": "lyrictile-v1.0.0-build49"
+  },
+  "existingAssetCount": 21,
+  "finalAssetCount": 24,
+  "allPreexistingAssetIdentitiesPreserved": true
+}
