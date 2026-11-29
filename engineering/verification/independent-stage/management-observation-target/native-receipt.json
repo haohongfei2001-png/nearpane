@@ -1,0 +1,26 @@
+{
+  "baseRevision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f",
+  "checks": {
+    "archive": {
+      "exitCode": 0,
+      "seconds": 10.183169875,
+      "status": "PASS"
+    },
+    "protocol": {
+      "exitCode": 0,
+      "seconds": 0.30597033299999943,
+      "status": "PASS"
+    },
+    "worker": {
+      "exitCode": 0,
+      "seconds": 1.222685834,
+      "status": "PASS"
+    }
+  },
+  "nativeWindowOperations": false,
+  "qualificationGranted": false,
+  "sourceSHA256": {
+    "Engine/nearpane-window-engine/src/spaces/platform.m": "ae00b34ada3748dc31ba1d7ed1a43a192b73c9d524334df0418e5c801e0bd5de"
+  },
+  "targetKernelBuild": "26A428"
+}

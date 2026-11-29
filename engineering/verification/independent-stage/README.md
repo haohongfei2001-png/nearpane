@@ -9,7 +9,70 @@ rules do not change this R4 engine work. The existing PR #16 branch remains the 
 no main-app source refactor is overwritten by this focused R4 change.
 The [single product/technical decision](../../research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) governs this work.
 
-## Current repair: use explicit nonordinary evidence for unowned candidates
+## Current repair: hand completed foreground observations to management
+
+The cd6 FAST trace exposes a split between selection and management: the actual
+click receives a fresh complete revision 5, while the independently published UI
+snapshot remains incomplete revision 4. The candidate management callback reads
+that published property and rejects `native-catalog` before the first worker.
+The rejection's outer revision 5 identifies the selection, not the management
+sample; this cause is supported by the publication sequence and callback source.
+
+`CurrentDesktopWindows` now keeps a separate `managementSnapshot` from the latest
+normally completed producer. The UI publisher is unchanged. Both production and
+acceptance management callbacks read this value dynamically, with the original
+freshness, topology, complete catalog, ordinary Space and system ownership guards.
+New incomplete/capped results replace old good results, and missing, rejected or
+revoked producer outcomes clear the value. Epoch, request/revision and an active
+producer ID prevent late replies or a delayed UI publisher from restoring stale
+authority. Ending an already completed metadata scope keeps its result; cancelling
+one waiter does not invalidate another waiter's shared producer. Existing staged
+incomplete reads retain their original nonpublication semantics and cannot grant
+a new write permission. No native query or window operation is added.
+
+[Target component receipt](management-observation-target/receipt.json) records
+**102 passing functions across 23 suites**, including eight new functions with
+13 ordered scenarios using the real feed, fake reader, metadata drain and UI
+publication barriers. Source hashes and original XML are retained. These tests
+do not establish the new revision's formal R4 runtime result.
+
+The cd6 FULL failure separately isolates 612.859 ms inside an existing native
+CG read. Its three query categories were not individually timed. A trace-only
+`spacesWindowReadTiming` event now measures the original exact-window description,
+paired kernel births and on-screen ID list, plus the remaining local work.
+The query order, count, guards, return values, ownership and deadlines are
+unchanged; these nested elapsed times must not be added to the enclosing read.
+[Native build receipt](management-observation-target/native-receipt.json) records
+the production archive, strict worker build and protocol selftest passing with
+the exact source hash. This compilation/selftest performs no native window action.
+
+## cd6da82: nonordinary filtering runs; management and native read failures remain
+
+[Exact cd6 source and native evidence](cloud-cd6da82-role/README.md) preserves
+Rust 188 passed, Swift 322 passed and one existing skip, complete candidate and
+strict signature PASS. FAST has one real R4 input and no double physical
+confirmation; it stops at the management mismatch above before the new roster
+predicate executes. FULL has three inputs and two double confirmations, taking
+1510.626 and 2096.286 ms. The second starts a new worker after the prior owner is
+released and is not a steady-state comparison. Sixty of 88 roster calls actually
+exclude explicitly nonordinary extras, totalling 108 exclusions across repeated
+calls, not 108 distinct windows. No role-read rejection occurs in that lane.
+
+FULL's third click queues through the existing owned-member fallback, completes
+the previous selection's superseded handoff, and sends real SHOW. Its two complete
+physical views are positive, but the second costs 626.722 ms, including the
+612.859 ms CG read. Total confirmation reaches 727.428 ms beyond the original
+650 ms bound, so SHOW returns TIMEOUT/Uncertain with ownership retained; the later
+focus write is not reached. This is not a successful third selection and does
+not justify extending deadlines or reissuing an uncertain move. Original cleanup,
+release and external double return checks pass in both product lanes.
+
+The separate diagnostics lane fails an original minimized-window AX list read
+before its retire move; it never runs R4. All raw verdicts remain separate, and
+qualification remains false. Background incomplete-catalog recovery, continuous
+R4 operation, target desktop acceptance and release are still unfinished.
+
+## Prior repair: use explicit nonordinary evidence for unowned candidates
 
 The 67bc native diagnostics identify the same conflict in both lanes: a complete
 fresh directory has already read an extra surface's nonordinary AX role, with

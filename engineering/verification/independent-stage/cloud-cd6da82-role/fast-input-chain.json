@@ -1,0 +1,130 @@
+{
+  "qualificationGranted": false,
+  "hostTrace": "fast-product.stderr.log.gz",
+  "productReceipt": "fast-product-result.json.gz",
+  "inputChains": [
+    {
+      "input": {
+        "exactMember": false,
+        "group": "F8A4FE7D-4507-4826-A3F8-0684BD08FF66",
+        "inputUptime": 327.42867725,
+        "phase": "R4AccessibilityButton",
+        "physicalDeadlineUptime": 335.42867725,
+        "route": "externalAXPress",
+        "step": "singletonCycle/0",
+        "uptime": 327.77990570833333,
+        "window": 54
+      },
+      "jobAssociation": "First user-activity begin after this physical input; worker requests are interval observations, not independent proof of causation.",
+      "activity": {
+        "originalLine": 97,
+        "event": "independentStageProduct",
+        "job": "16F33DEA-15BD-4AA2-BA47-EA0371DB8722",
+        "phase": "navigation-user-activity-begin",
+        "uptime": 327.57908187500004
+      },
+      "dequeue": {
+        "originalLine": 99,
+        "currentSelection": true,
+        "dispatchAvailable": true,
+        "epoch": "F30A2C51-A8B9-459E-99EC-359C5635ABC6",
+        "event": "independentStageProduct",
+        "job": "16F33DEA-15BD-4AA2-BA47-EA0371DB8722",
+        "needsInitialObservation": true,
+        "phase": "navigation-dequeue",
+        "sameEpoch": true,
+        "stage": true,
+        "stageOwnsDispatch": false,
+        "taskPriority": 25,
+        "uptime": 327.58155600000003,
+        "userActivity": true
+      },
+      "activityEnd": {
+        "originalLine": 156,
+        "completionHolds": 0,
+        "event": "independentStageProduct",
+        "job": "16F33DEA-15BD-4AA2-BA47-EA0371DB8722",
+        "phase": "navigation-user-activity-end",
+        "uptime": 328.94637070833335
+      },
+      "intervalEnd": 328.94637070833335,
+      "workerOperationCounts": {},
+      "workerRequestsDuringJob": [],
+      "completeWitnessFocuses": [],
+      "confirmations": [],
+      "milestones": [
+        {
+          "originalLine": 102,
+          "current": true,
+          "event": "independentStageProduct",
+          "phase": "group-job-start",
+          "uptime": 327.59494704166667,
+          "window": 54
+        },
+        {
+          "originalLine": 122,
+          "appearanceMatches": true,
+          "awaits": [
+            {
+              "durationMS": 1285.0317500000301,
+              "resultPresent": true,
+              "revision": 5,
+              "step": "first-directory"
+            }
+          ],
+          "cancelled": false,
+          "completed": true,
+          "durationMS": 1290.811916666712,
+          "epochMatches": true,
+          "event": "independentStageProduct",
+          "groupLifetimePresent": true,
+          "holdsDispatch": false,
+          "pendingRead": false,
+          "phase": "group-selection-preparation-exit",
+          "rejectedBy": "none",
+          "revision": 5,
+          "step": "existing-group-binding",
+          "uptime": 328.8859987916667,
+          "window": 54
+        },
+        {
+          "originalLine": 154,
+          "completed": false,
+          "event": "spacesHostLifecycle",
+          "lastPhase": "current-intent",
+          "permittedRejection": {
+            "environmentRejection": {
+              "reason": "management/native-catalog"
+            },
+            "expectedHostRevision": 0,
+            "phase": "current-intent",
+            "reason": "environment",
+            "snapshotRevision": 5,
+            "snapshotSession": "3068D3FB-E074-40C5-81F2-D8B2AD73FC0E",
+            "window": 54
+          },
+          "phase": "group-choice-exit",
+          "uptime": 328.94571575000003
+        },
+        {
+          "originalLine": 155,
+          "event": "independentStageProduct",
+          "phase": "navigation-job-failed",
+          "reason": "已有窗口操作正在进行。",
+          "uptime": 328.94615000000005
+        }
+      ]
+    }
+  ],
+  "explicitNonordinary": {
+    "rosterMetricRecords": 0,
+    "recordsExcludingExplicitNonordinary": 0,
+    "exclusionCountAcrossRosterCalls": 0,
+    "maxExcludedPerRoster": 0,
+    "roleReadsAcrossRosterCalls": 0,
+    "note": "Counts are repeated per roster call, not unique surfaces; opening and closing are distinct reads."
+  },
+  "rosterMetrics": [],
+  "hostTraceFile": "fast-product.stderr.log.gz",
+  "revision": "cd6da821c9adb91b38a131f7ec3e7d5f23d8f74f"
+}

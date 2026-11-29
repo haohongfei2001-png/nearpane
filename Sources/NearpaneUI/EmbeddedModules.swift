@@ -39,7 +39,7 @@ public final class EmbeddedModules {
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
         guard IndependentStagePolicy.candidateHasScope else { return }
-        workRect?.independentStageSnapshot = { [weak self] in self?.windowPreviews.currentDesktop?.snapshot }
+        workRect?.independentStageSnapshot = { [weak self] in self?.windowPreviews.currentDesktop?.managementSnapshot }
     }
     public func stopWindowContentPreview(spaceChanged: Bool = false, reason: String = "lifecycle") {
         windowPreviews.invalidate(keepingDisplayedFrames: spaceChanged, reason: reason)

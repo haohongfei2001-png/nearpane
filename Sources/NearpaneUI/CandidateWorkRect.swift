@@ -14,8 +14,9 @@ import SwiftUI
     var independentStageSnapshot: (@MainActor () -> DesktopSnapshot?)?
     func permitsStageEngine(on display: String,
                             onRejection: (@MainActor (String, [String: Any]) -> Void)? = nil) -> Bool {
+        var managementFacts = [String: Any]()
         func checked(_ value: Bool, _ reason: String) -> Bool {
-            if !value { onRejection?(reason, [:]) }
+            if !value { onRejection?(reason, managementFacts) }
             return value
         }
         if IndependentStagePolicy.candidateRequested {
@@ -26,7 +27,12 @@ import SwiftUI
                   checked(desktopTiling.scope == nil, "tiling-scope"),
                   checked(!desktopTiling.starting, "tiling-starting") else { return false }
             guard let snapshot = independentStageSnapshot?() else {
-                onRejection?("snapshot-missing", [:]); return false
+                onRejection?("snapshot-missing", ["managementSnapshotPresent": false]); return false
+            }
+            if onRejection != nil {
+                managementFacts = ["managementSnapshotRevision": snapshot.revision,
+                    "managementSnapshotSession": snapshot.sessionID.uuidString,
+                    "managementCatalogComplete": (snapshot.native?.catalogComplete).map { $0 as Any } ?? NSNull()]
             }
             guard checked(snapshot.topologyConsistent, "snapshot-topology") else { return false }
             let now = Date.now, uptime = ProcessInfo.processInfo.systemUptime
@@ -34,11 +40,12 @@ import SwiftUI
                 // Record the inputs to this actual check; do not repeat a native
                 // read or use diagnostic state to grant a later permission.
                 if let onRejection {
-                    var facts: [String: Any] = ["snapshotRevision": snapshot.revision,
+                    var facts: [String: Any] = managementFacts
+                    facts.merge(["snapshotRevision": snapshot.revision,
                         "snapshotSession": snapshot.sessionID.uuidString, "checkedUptime": uptime,
                         "checkedWallTime": now.timeIntervalSince1970,
                         "sampledFrom": snapshot.sampledFrom.timeIntervalSince1970,
-                        "sampledTo": snapshot.sampledTo.timeIntervalSince1970]
+                        "sampledTo": snapshot.sampledTo.timeIntervalSince1970]) { _, value in value }
                     if let native = snapshot.native {
                         facts["nativeBeganUptime"] = native.beganUptime
                         facts["nativeEndedUptime"] = native.endedUptime
@@ -50,7 +57,7 @@ import SwiftUI
             guard checked(snapshot.native?.stageManagerEnabled == false, "native-stage-manager"),
                   checked(snapshot.native?.catalogComplete == true, "native-catalog") else { return false }
             guard let scope = snapshot.scopes.first(where: { $0.displayID == display }) else {
-                onRejection?("display-scope", [:]); return false
+                onRejection?("display-scope", managementFacts); return false
             }
             guard checked(scope.records.filter(\.isCurrent).count == 1, "current-record-count"),
                   checked(scope.records.first(where: \.isCurrent)?.ordinaryUUID != nil, "ordinary-record") else { return false }

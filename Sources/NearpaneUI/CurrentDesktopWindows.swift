@@ -27,6 +27,15 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private let session = UUID()
     private(set) var revision: UInt64 = 0
     private(set) var snapshot: DesktopSnapshot?
+    /// The latest normally completed read, independently of the UI publisher's turn.
+    /// Bad results replace good ones; staged failures never grant management permission.
+    @ObservationIgnored private(set) var managementSnapshot: DesktopSnapshot?
+    @ObservationIgnored private var managementPendingReadID: UUID?
+
+    private func revokeManagementObservation() {
+        managementPendingReadID = nil
+        managementSnapshot = nil
+    }
     struct DepartingPictures {
         let snapshot: DesktopSnapshot
         let appearances: [DesktopWindowKey: UUID]
@@ -753,7 +762,12 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             metadataReservation = nil
             // An owner cancelled/frozen while its read awaited the helper. Its
             // late result cannot mutate the feed after this scope was revoked.
-            if pending?.metadata == scope { pending?.task.cancel() }
+            if let pending, pending.metadata == scope {
+                pending.task.cancel()
+                // A finished producer may still have a waiter draining pending.
+                // Ending that completed scope must preserve its verified result.
+                if managementPendingReadID == pending.id { revokeManagementObservation() }
+            }
             IndependentStageTrace.record("metadata-scope-ended", ["scope": scope.id.uuidString,
                 "purpose": scope.purpose.rawValue, "epoch": reservation.epoch.uuidString, "drained": reservation.ready,
                 "durationMS": (ProcessInfo.processInfo.systemUptime - reservation.started) * 1000])
@@ -820,6 +834,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         pending?.task.cancel()
         pending = nil
         snapshot = nil
+        revokeManagementObservation()
         nativeFullscreenSeen = false
         publishPairs([])
         if preservingOriginalWindows && splitObservationAllowed {
@@ -1068,6 +1083,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
            priorResult.sampledFrom > afterDate, native.beganUptime > started {
             step = "session-after-prior"
             guard sessionAvailable() else {
+                revokeManagementObservation()
                 departingPictures = nil
                 boundSidebarPair?.revoke(.feedInvalidated)
                 lifetimes.removeAll()
@@ -1119,6 +1135,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let available = events != nil && sessionAvailable()
         let availabilityChecked = ProcessInfo.processInfo.systemUptime
         guard available else {
+            revokeManagementObservation()
             departingPictures = nil
             boundSidebarPair?.revoke(.feedInvalidated)
             lifetimes.removeAll()
@@ -1140,6 +1157,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         }
         revision &+= 1
         let token = UUID()
+        managementPendingReadID = token
         stageableRead = token
         // Only the action's actual fresh-read call can bind its shared request.
         // A background read completed while it waits for a prior read cannot.
@@ -1159,7 +1177,21 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
             var readerMS: Double = 0, historyMS: Double = 0, projectionMS: Double = 0, directoryMS: Double = 0
             var nativeTiming = [String: Double]()
             var incompleteCatalogFacts: [String: Any]?
+            var managementResult: DesktopSnapshot?
+            var managementStaged = false
             defer {
+                // Only the current producer can update management evidence.
+                // Waiters and delayed UI publishers cannot replay an older result.
+                if let self, self.epoch == expected, self.revision == request.revision,
+                   self.pending?.id == token, self.managementPendingReadID == token {
+                    self.managementPendingReadID = nil
+                    if Task.isCancelled || !self.observationRequested || self.events == nil ||
+                        metadata.map(self.hasMetadataReadScope) == false {
+                        self.managementSnapshot = nil
+                    } else if !managementStaged {
+                        self.managementSnapshot = managementResult
+                    }
+                }
                 if self?.stageableRead == token { self?.stageableRead = nil }
                 let totalMS = (ProcessInfo.processInfo.systemUptime - taskStarted) * 1000
                 var fields: [String: Any] = ["readSession": request.session.uuidString, "requestRevision": request.revision,
@@ -1236,6 +1268,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                result.sampledFrom > stage.date, let native = result.native, native.beganUptime > stage.uptime,
                !stage.token.cancellation.isCancelled, stage.token.eligible(result), !stage.token.cancellation.isCancelled {
                 stage.token.stagedRevision = result.revision
+                managementStaged = true
                 step = stage.token.purpose == .initial ? "initial-directory-staged" : "held-opening-directory-staged"
                 completed = true
                 IndependentStageTrace.record(step, ["revision": result.revision,
@@ -1251,6 +1284,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 self.holdDisplayedRoster()
                 if self.departingPictures?.retainAcrossCappedInventory(result) != true { self.departingPictures = nil }
                 self.lifetimes.removeAll()
+                managementResult = result
                 step = "capped-inventory"; completed = true
                 return .init(snapshot: result, stagedFor: nil)
             }
@@ -1322,6 +1356,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                     }
                 }
             }
+            managementResult = result
             step = "complete"; completed = true
             return .init(snapshot: result, stagedFor: nil)
         }

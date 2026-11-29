@@ -290,36 +290,83 @@ int32_t np_stage_departed(uint32_t number,int32_t pid,uint64_t started) {
         return read.state;
     } @catch(NSException *e) { return windowReadFailure(number,"departure-exception",0,0); } }
 }
+typedef struct {
+    BOOL enabled, descriptionReturned;
+    uint32_t number, calls;
+    int32_t pid, result, onscreen;
+    uint64_t firstBirth, lastBirth;
+    unsigned phase;
+    double began, last, elapsed[5];
+} NPWindowReadTiming;
+static void windowReadTimingPhase(NPWindowReadTiming *timing,unsigned next) {
+    if(!timing->enabled)return;
+    double now=NSProcessInfo.processInfo.systemUptime;
+    timing->elapsed[timing->phase]+=(now-timing->last)*1000;
+    timing->phase=next;timing->last=now;
+    if(next)timing->calls|=1u<<(next-1);
+}
+static void windowReadTimingEnd(NPWindowReadTiming *timing) {
+    if(!timing->enabled)return;
+    windowReadTimingPhase(timing,timing->phase);
+    double total=(timing->last-timing->began)*1000;
+    double other=fmax(0,total-timing->elapsed[1]-timing->elapsed[2]-timing->elapsed[3]-timing->elapsed[4]);
+    fprintf(stderr,"{\"event\":\"spacesWindowReadTiming\",\"nestedInCallerRead\":true,\"window\":%u,\"pid\":%d,\"result\":%d,\"beganUptime\":%.9f,\"endedUptime\":%.9f,\"durationMS\":%.3f,\"activePhase\":%u,\"otherMS\":%.3f,\"descriptionMS\":%.3f,\"birthBeforeMS\":%.3f,\"onscreenIDsMS\":%.3f,\"birthAfterMS\":%.3f,\"descriptionCalled\":%s,\"descriptionReturned\":%s,\"birthBeforeCalled\":%s,\"birthBefore\":%llu,\"onscreenCalled\":%s,\"onscreenResult\":%d,\"birthAfterCalled\":%s,\"birthAfter\":%llu}\n",
+        timing->number,timing->pid,timing->result,timing->began,timing->last,total,
+        timing->phase,other,timing->elapsed[1],timing->elapsed[2],timing->elapsed[3],timing->elapsed[4],
+        (timing->calls&1)?"true":"false",timing->descriptionReturned?"true":"false",
+        (timing->calls&2)?"true":"false",(unsigned long long)timing->firstBirth,
+        (timing->calls&4)?"true":"false",timing->onscreen,
+        (timing->calls&8)?"true":"false",(unsigned long long)timing->lastBirth);
+}
 int32_t np_stage_window(uint32_t number,NPStageWindow *out) {
-    @autoreleasepool { @try {
+    @autoreleasepool {
+        NPWindowReadTiming timing={.enabled=getenv("NP_SPACES_LAUNCH_TRACE")!=NULL,.number=number,.result=-1,.onscreen=-1};
+        if(timing.enabled)timing.began=timing.last=NSProcessInfo.processInfo.systemUptime;
+        @try {
         if (!number || !out) return windowReadFailure(number,"arguments",0,0);
         const void *raw=(const void *)(uintptr_t)number;
         CFArrayRef ids=CFArrayCreate(NULL,&raw,1,NULL);
         if (!ids) return windowReadFailure(number,"id-array",0,0);
-        NSArray *rows=copied(CGWindowListCreateDescriptionFromArray(ids));CFRelease(ids);
+        windowReadTimingPhase(&timing,1);
+        CFArrayRef descriptions=CGWindowListCreateDescriptionFromArray(ids);
+        timing.descriptionReturned=descriptions!=NULL;
+        windowReadTimingPhase(&timing,0);
+        NSArray *rows=copied(descriptions);CFRelease(ids);
         if (!rows || rows.count>1) return windowReadFailure(number,"description-count",rows!=nil,(long long)rows.count);
-        if (!rows.count) return 0;
+        if (!rows.count) { timing.result=0;return 0; }
         NSDictionary *r=rows[0];uint64_t n=0,p=0;
         if (![r isKindOfClass:NSDictionary.class] || !exactNumber(r[(id)kCGWindowNumber],&n,NO) || n!=number ||
             !exactNumber(r[(id)kCGWindowOwnerPID],&p,NO) || p>INT32_MAX) return windowReadFailure(number,"description-identity",(long long)n,(long long)p);
+        timing.pid=(int32_t)p;
         NSNumber *layer=r[(id)kCGWindowLayer], *on=r[(id)kCGWindowIsOnscreen];
+        windowReadTimingPhase(&timing,2);
         uint64_t owner=birth((int32_t)p);
+        timing.firstBirth=owner;
+        windowReadTimingPhase(&timing,0);
         if (!owner || ![layer isKindOfClass:NSNumber.class] || (on && CFGetTypeID((__bridge CFTypeRef)on)!=CFBooleanGetTypeID())) return windowReadFailure(number,"description-types",(long long)owner,on?CFGetTypeID((__bridge CFTypeRef)on):0);
         CGRect rect=CGRectNull;
         NSDictionary *bounds=r[(id)kCGWindowBounds];
         if (![bounds isKindOfClass:NSDictionary.class] || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds,&rect) ||
             !isfinite(rect.origin.x) || !isfinite(rect.origin.y) || !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
             rect.size.width<=0 || rect.size.height<=0) return windowReadFailure(number,"geometry",0,0);
+        windowReadTimingPhase(&timing,3);
         int visible=screenContains(number);
+        timing.onscreen=visible;
+        windowReadTimingPhase(&timing,0);
         // The optional onscreen property is often absent when a surface is parked.
         // An absent property alone cannot establish invisibility.
         if (visible<0 || (on && on.boolValue!=visible) || (visible && !on))
             return windowReadFailure(number,"onscreen-samples",on?on.boolValue:-1,visible);
+        windowReadTimingPhase(&timing,4);
         uint64_t finalBirth=birth((int32_t)p);
+        timing.lastBirth=finalBirth;
+        windowReadTimingPhase(&timing,0);
         if(finalBirth!=owner)return windowReadFailure(number,"process-birth",(long long)owner,(long long)finalBirth);
         *out=(NPStageWindow){number,(int32_t)p,owner,(uint32_t)visible,layer.intValue==0,{rect.origin.x,rect.origin.y,rect.size.width,rect.size.height}};
-        return 1;
-    } @catch(NSException *e) { return windowReadFailure(number,"exception",0,0); } }
+        timing.result=1;return 1;
+        } @catch(NSException *e) { return windowReadFailure(number,"exception",0,0); }
+        @finally { windowReadTimingEnd(&timing); }
+    }
 }
 
 int32_t np_stage_create(int32_t c,uint64_t *created) {

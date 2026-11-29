@@ -122,7 +122,7 @@ import Security
         host.setSurfaceHidden(false)
         let controller = EdgeWindowController(host: host, modules: modules)
         let panels = DisplayPanels(host: host, primary: controller, domains: modules)
-        modules.workRect?.independentStageSnapshot = { [weak modules] in modules?.windowPreviews.currentDesktop?.snapshot }
+        modules.workRect?.independentStageSnapshot = { [weak modules] in modules?.windowPreviews.currentDesktop?.managementSnapshot }
         panels.refresh = { [weak panels] in panels?.update(screens: SystemScreens.geometry()) }
         panels.managementChanged = { [weak modules] id, state, deadline in
             modules?.workRect?.ordinaryPresentation(state, display: id, deadline: deadline)
