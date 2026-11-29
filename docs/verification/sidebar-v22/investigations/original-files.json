@@ -1,0 +1,317 @@
+{
+  "schema": 1,
+  "scope": "Failed original evidence; never counted as final PASS",
+  "artifacts": {
+    "96d447ee": {
+      "artifactID": 15301032549,
+      "runID": 46238326614,
+      "sha256": "8c03444f1e607452313223bb824bdfd5d2d75a8b711253d3f6199c0375daf5ab",
+      "bytes": 42304794
+    },
+    "830f881": {
+      "artifactID": 15301708511,
+      "runID": 46239651534,
+      "sha256": "6da62625758210eb32ace2172d2786c51a8b9bbd71f7063e14b9bda2ae787ec6",
+      "bytes": 50218624
+    },
+    "a19b3622": {
+      "artifactID": 15302637171,
+      "runID": 46242238045,
+      "sha256": "35cdea3bfc3ebd00e475fb0d066cff58c6ef4c35096a3ae2211f3c9fab6066c4",
+      "bytes": 33443950
+    },
+    "cc82b360": {
+      "artifactID": 15303702661,
+      "runID": 46244231710,
+      "sha256": "202c5b1ec07cf564db15743dbcdbefc44ed9b7c9ef6d3dc084d236791193ea0c",
+      "bytes": 37085631
+    },
+    "0718c2fc": {
+      "artifactID": 15304571198,
+      "runID": 46245651947,
+      "sha256": "4c283d5c15cb78c82c2f5c0e53b89f90e44b9062eac2efaa41d6fafd131d5a3e",
+      "bytes": 50312046
+    },
+    "1f37dd89": {
+      "artifactID": 15305435838,
+      "runID": 46248045540,
+      "sha256": "cd369bc62a3c3995dc54a09fa8de671122657eab9382db1702d43e1d5ad15f98",
+      "bytes": 42771836
+    }
+  },
+  "files": [
+    {
+      "path": "96d447ee/native-desktop-visual-receipt.json",
+      "artifact": "96d447ee",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "ad2f48dcd9d5578beb5fad30ac2cf7b17a900b38aec36f74d902f5f841769f93",
+      "bytes": 75820
+    },
+    {
+      "path": "96d447ee/command.json",
+      "artifact": "96d447ee",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "a0f2739324d92d6903e0498c9c4dc937b5af37c17c2c460ff641d2275890c96b",
+      "bytes": 84
+    },
+    {
+      "path": "96d447ee/windows.json",
+      "artifact": "96d447ee",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "260ae335b85c6c3e9041f29bc8c4f3eaf055b96af283e479ba1575f375c68e8e",
+      "bytes": 1688
+    },
+    {
+      "path": "96d447ee/native-desktop.log",
+      "artifact": "96d447ee",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "e3006633ae360c75de28e1605ee37b641d712ebe7ff78d232cb31af6593a7adf",
+      "bytes": 203
+    },
+    {
+      "path": "96d447ee/runner-receipt.json",
+      "artifact": "96d447ee",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "005b83aafbd326fdc4b85f7eeff647b259930a58efbcf1b115665c62ec244610",
+      "bytes": 715
+    },
+    {
+      "path": "830f881/sidebar-desktop-receipt.json",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "264339093b99c050ff090bb1ceccde671a87d4f81894182c803295b3e208c8bc",
+      "bytes": 160303
+    },
+    {
+      "path": "830f881/command.json",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "0682dd758f71476f167cbf5b6a4e9a49b935cf3bba9240a97264e2a6ce0c91d5",
+      "bytes": 84
+    },
+    {
+      "path": "830f881/windows.json",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "600036e32b91ca66f1dc49d18a2b545244cb3841ef08dbc5c4ac467c97cdd5ad",
+      "bytes": 1993
+    },
+    {
+      "path": "830f881/native-desktop.log",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "1feb6f3985dd69dbd3976afefb6f04868fc15ad2f84af4529a61affb182d7f1c",
+      "bytes": 228
+    },
+    {
+      "path": "830f881/runner-receipt.json",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "7035c3fb8c1097ba7992b0702f724b2740df4983f5934730059d3cdc606df0ff",
+      "bytes": 715
+    },
+    {
+      "path": "830f881/23-group-overlapping-windows-desktop.png",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/native/23-group-overlapping-windows-desktop.png",
+      "sha256": "fc70edeede7d9890ac7b0ae3acd3ef87bb69b54c4d00188ccdb0b8aa622aea1f",
+      "bytes": 1547830
+    },
+    {
+      "path": "830f881/27-dynamic-three-groups-sidebar.png",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/native/27-dynamic-three-groups-sidebar.png",
+      "sha256": "a6cca14fb0ba4486576884ed2b6d1a525ee13fa2e44213774917cdd425bd9961",
+      "bytes": 71364
+    },
+    {
+      "path": "830f881/28a-dynamic-three-after-scroll-sidebar.png",
+      "artifact": "830f881",
+      "artifactPath": "sidebar-desktop-evidence/native/28a-dynamic-three-after-scroll-sidebar.png",
+      "sha256": "6a817932eee0537f95833bbb3d97751fb3397e86509ee0bd087b58edf9584fb0",
+      "bytes": 71308
+    },
+    {
+      "path": "a19b3622/native-desktop-visual-receipt.json",
+      "artifact": "a19b3622",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "91f5394d7a0c4855ec5823d02fde4e53662f0403eda8b5d279baa82e473c31dc",
+      "bytes": 304365
+    },
+    {
+      "path": "a19b3622/command.json",
+      "artifact": "a19b3622",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "b541adb4473a620d8e77b3b3726eb092cadae475bbd74bb6a0deae284709d55a",
+      "bytes": 58
+    },
+    {
+      "path": "a19b3622/windows.json",
+      "artifact": "a19b3622",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "0c64827e2fb461a26c22260b550360a8211395ddfd858560306020b1e763ef57",
+      "bytes": 843
+    },
+    {
+      "path": "a19b3622/native-desktop.log",
+      "artifact": "a19b3622",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "713cb4c525e59ece7572d6b9edc1984715f1e3d09e7cfd93f0a39cbcbc39d1b6",
+      "bytes": 813
+    },
+    {
+      "path": "a19b3622/runner-receipt.json",
+      "artifact": "a19b3622",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "92a4783eb5ea1587aa439eb0d2d0e09cae7288b8634317729c3f9098cd7c1f56",
+      "bytes": 715
+    },
+    {
+      "path": "cc82b360/native-desktop-visual-receipt.json",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "d7daf96fcdd21bb5d5f2cdbbbf503434d6ebda9f10fa59d96573e3ad1204ddc3",
+      "bytes": 355379
+    },
+    {
+      "path": "cc82b360/command.json",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "ab2feb4a1ba07fdc0cbc0fe4daf4b51c0c462cf992b65550141834eef3e9f43a",
+      "bytes": 81
+    },
+    {
+      "path": "cc82b360/windows.json",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "6c834cf5556691cf58f3c97e49cfba914873a859eb291a342f5a244e81a340fd",
+      "bytes": 885
+    },
+    {
+      "path": "cc82b360/native-desktop.log",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "2831a1f5e65be15edb661fe5e309eb4d3e9d14f8a5ade1d2d789f8c5d967f135",
+      "bytes": 3237
+    },
+    {
+      "path": "cc82b360/runner-receipt.json",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "74deb3e12328d09418a7de346862fc03879f526a4f4c3594ccc0bf2b1c491a97",
+      "bytes": 715
+    },
+    {
+      "path": "cc82b360/failed-18-group-single-work-area-desktop.png",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-18-group-single-work-area-desktop.png",
+      "sha256": "8b6ee6880ddb1ce83672dc23a0aaaa6b49fa05518eadb71ec03ad19aee76dc2e",
+      "bytes": 874845
+    },
+    {
+      "path": "cc82b360/failed-18-group-single-work-area-sidebar.png",
+      "artifact": "cc82b360",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-18-group-single-work-area-sidebar.png",
+      "sha256": "a855a79979aaeb1766bbe2078c828b2d26397def71e5a8f4afd623b71e13d578",
+      "bytes": 57564
+    },
+    {
+      "path": "0718c2fc/native-desktop-visual-receipt.json",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "3308f98ec272548bb54f6b815037ba59d5ef6dcece7313d090c4fd8da98217d3",
+      "bytes": 868574
+    },
+    {
+      "path": "0718c2fc/command.json",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "0682dd758f71476f167cbf5b6a4e9a49b935cf3bba9240a97264e2a6ce0c91d5",
+      "bytes": 84
+    },
+    {
+      "path": "0718c2fc/windows.json",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "41051ce51bc4c941ac688304abb99763f5e02e050cf2d4f6f5773b27b3d63827",
+      "bytes": 6741
+    },
+    {
+      "path": "0718c2fc/native-desktop.log",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "83b2cff2bcb224a5952ac2c92a651fb9b61f197203b2a470ccf28a854dffae29",
+      "bytes": 49
+    },
+    {
+      "path": "0718c2fc/runner-receipt.json",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "cdf20c470ce3cc2348ad9c6e71c6e53099771a12f2939c6bb6a795d65afc3e4a",
+      "bytes": 470
+    },
+    {
+      "path": "0718c2fc/23-group-overlapping-windows-desktop.png",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/native/23-group-overlapping-windows-desktop.png",
+      "sha256": "e410e90bdc8637d5a48b3a2b5144d7c84c9413a4124bbd5d72cf74c2443fa971",
+      "bytes": 1548955
+    },
+    {
+      "path": "0718c2fc/23-group-overlapping-windows-sidebar.png",
+      "artifact": "0718c2fc",
+      "artifactPath": "sidebar-desktop-evidence/native/23-group-overlapping-windows-sidebar.png",
+      "sha256": "181cc2d97b5fd7b4c8c81da8227a44d7fe1ea58b27265e34b5a7d7015626a588",
+      "bytes": 55253
+    },
+    {
+      "path": "1f37dd89/native-desktop-visual-receipt.json",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "582379bb395628722ad2b326576e352c294f5dbafaad5dc56bf883459a529aba",
+      "bytes": 554502
+    },
+    {
+      "path": "1f37dd89/command.json",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/cohort/command.json",
+      "sha256": "1ac639a87e8cb8d4ab08ba7d4ae0532835144dc5f1fd30cfaa325b82b7057740",
+      "bytes": 80
+    },
+    {
+      "path": "1f37dd89/windows.json",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/cohort/windows.json",
+      "sha256": "1fb66b1f7103303f5d98415bea2edc7c733f2ea3ff73f6c11c6d77bce0dee864",
+      "bytes": 3106
+    },
+    {
+      "path": "1f37dd89/native-desktop.log",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/native-desktop.log",
+      "sha256": "f334029023d71c5c1aed494e4c505038d79e1b8fc2040eea6166accded07aa01",
+      "bytes": 100
+    },
+    {
+      "path": "1f37dd89/runner-receipt.json",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "d2ac8b05b36bc8c13047f5f4818d2184a26d0ff595ee06f76d5ebdc479f89722",
+      "bytes": 715
+    },
+    {
+      "path": "1f37dd89/failed-23-group-overlapping-windows-desktop.png",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-23-group-overlapping-windows-desktop.png",
+      "sha256": "60aaa7ab6123ca17974697ced57c89facac0fbe0e054b7698ecb9aa3e971409f",
+      "bytes": 1546868
+    },
+    {
+      "path": "1f37dd89/failed-23-group-overlapping-windows-sidebar.png",
+      "artifact": "1f37dd89",
+      "artifactPath": "sidebar-desktop-evidence/native/failed-23-group-overlapping-windows-sidebar.png",
+      "sha256": "b08f6803f73eb199f125809d0a0e3ad0f138766848049fa3ee3b8953fab77e43",
+      "bytes": 53458
+    }
+  ]
+}

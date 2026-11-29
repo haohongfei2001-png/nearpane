@@ -1,0 +1,9 @@
+{
+  "actionFrame" : "{{932, 312}, {28, 28}}",
+  "evidenceKind" : "Actual AppKit screen frames: task viewport below the inline disclosure control",
+  "frameOrScrollOverride" : false,
+  "passed" : true,
+  "taskViewport" : "{{818, 276}, {174, 28}}",
+  "windowFrame" : "{{768, 79}, {240, 643}}",
+  "windowNumber" : 200
+}

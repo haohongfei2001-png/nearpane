@@ -1,0 +1,35 @@
+{
+  "appKitWindows" : [
+    {
+      "frame" : "{{28, 106}, {1620, 916}}",
+      "number" : 88,
+      "onActiveSpace" : true,
+      "visible" : true
+    }
+  ],
+  "command" : {
+    "count" : 1,
+    "dark" : false,
+    "edge" : "right",
+    "layout" : "focused"
+  },
+  "executable" : "\/Users\/runner\/work\/nearpane\/nearpane\/build\/sidebar-desktop.7ae2fde8-520e-4a4d-91c0-5ff36de46960\/Visual Documents.app\/Contents\/MacOS\/VisualDocuments",
+  "expectedWindowCount" : 1,
+  "pid" : 23702,
+  "ready" : true,
+  "windows" : [
+    {
+      "contentSHA256" : "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 12,
+      "number" : 88
+    }
+  ],
+  "windowServerOwnRowCount" : 2
+}

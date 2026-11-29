@@ -473,6 +473,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationCommitted = false
+    private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
     private var updateMenuObservation: AnyCancellable?
     // A passive material observation must not create a menu, move the pointer, or fall back to the main display.
@@ -686,7 +687,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if independent {
             support.appendPathComponent("Nearpane Independent Stage", isDirectory: true)
             do { try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true) }
-            catch { NSApp.presentError(error); NSApp.terminate(nil); return }
+            catch { NSApp.presentError(error); terminateAfterEarlyStartupFailure(); return }
         }
         var testSession: URL?
         #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -712,7 +713,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             catch {
                 if acceptanceSession == nil { NSApp.presentError(error) }
                 else { FileHandle.standardError.write(Data("Candidate profile initialization failed: \(error)\n".utf8)) }
-                NSApp.terminate(nil)
+                terminateAfterEarlyStartupFailure()
                 return
             }
         }
@@ -944,7 +945,23 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
+    private func terminateAfterEarlyStartupFailure() {
+        // Called only by initialization failures before any host is constructed.
+        // Do not queue a MainActor drain behind this startup task's synchronous
+        // NSApp.terminate call when there is no host, module or profile to drain.
+        #if canImport(SaytileKit)
+        failedBeforeHostInitialization = host == nil && modules == nil && profileLease == nil
+        #else
+        failedBeforeHostInitialization = host == nil && modules == nil
+        #endif
+        NSApp.terminate(nil)
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if failedBeforeHostInitialization {
+            terminationCommitted = true
+            return .terminateNow
+        }
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else { return .terminateLater }

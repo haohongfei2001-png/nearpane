@@ -1,0 +1,17 @@
+{
+  "controls" : [
+    {
+      "enabled" : true,
+      "identifier" : "quick-notes-open-library",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{784, 608}, {28, 28}}"
+    }
+  ],
+  "evidenceKind" : "Public native accessibility control frames within the visible production window",
+  "frameOverride" : false,
+  "passed" : true,
+  "windowFrame" : "{{768, 515}, {240, 207}}",
+  "windowNumber" : 200
+}

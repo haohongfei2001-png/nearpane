@@ -22,6 +22,11 @@ public extension EmbeddedModules {
     }
 
     @discardableResult
+    func showLyricsVerificationControls() -> Bool {
+        lyrics?.showVerificationControls() ?? false
+    }
+
+    @discardableResult
     func installLyricsVerificationState(_ state: String) -> Bool {
         guard let lyrics else { return false }
         guard ["playing", "paused", "noLyrics", "exited", "idle"].contains(state) else { return false }

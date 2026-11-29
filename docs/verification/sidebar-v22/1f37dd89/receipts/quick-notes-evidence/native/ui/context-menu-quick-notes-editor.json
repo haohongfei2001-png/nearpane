@@ -1,0 +1,178 @@
+{
+  "actionNotificationObserved" : true,
+  "constructedMenu" : false,
+  "directModelWrite" : false,
+  "editorFound" : true,
+  "evidenceKind" : "AppKit right-click, observed NSMenu tracking and public NSMenu.performActionForItem",
+  "identifier" : "quick-notes-editor",
+  "invokedAction" : "performContextMenuAction:",
+  "invokedTitle" : "转为待办",
+  "menuTrackingObserved" : true,
+  "nativeEditorVisible" : true,
+  "nativeRightMouseDownHitEditor" : true,
+  "observedItems" : [
+    {
+      "action" : "_rvMenuItemAction",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_rvMenuItemAction",
+      "index" : 0,
+      "title" : "Look Up “下来”"
+    },
+    {
+      "action" : "_rvMenuItemAction",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_rvMenuItemAction",
+      "index" : 1,
+      "title" : "Translate “下来”"
+    },
+    {
+      "action" : "",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "",
+      "index" : 2,
+      "title" : ""
+    },
+    {
+      "action" : "cut:",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "_NS:7",
+      "index" : 3,
+      "title" : "Cut"
+    },
+    {
+      "action" : "copy:",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "_NS:23",
+      "index" : 4,
+      "title" : "Copy"
+    },
+    {
+      "action" : "paste:",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "_NS:29",
+      "index" : 5,
+      "title" : "Paste"
+    },
+    {
+      "action" : "pasteAsPlainText:",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "_NS:270",
+      "index" : 6,
+      "title" : "Paste and Match Style"
+    },
+    {
+      "action" : "",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "_NS:314",
+      "index" : 7,
+      "title" : ""
+    },
+    {
+      "action" : "_performStandardShareMenuItem:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_performStandardShareMenuItem:",
+      "index" : 8,
+      "title" : "Share…"
+    },
+    {
+      "action" : "",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "",
+      "index" : 9,
+      "title" : ""
+    },
+    {
+      "action" : "submenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_NS:315",
+      "index" : 10,
+      "title" : "Font"
+    },
+    {
+      "action" : "submenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "__NSTextViewContextSubmenuIdentifierSpellingAndGrammar",
+      "index" : 11,
+      "title" : "Spelling and Grammar"
+    },
+    {
+      "action" : "submenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "__NSTextViewContextSubmenuIdentifierSubstitutions",
+      "index" : 12,
+      "title" : "Substitutions"
+    },
+    {
+      "action" : "submenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_NS:352",
+      "index" : 13,
+      "title" : "Speech"
+    },
+    {
+      "action" : "submenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "_NS:377",
+      "index" : 14,
+      "title" : "Layout Orientation"
+    },
+    {
+      "action" : "",
+      "enabled" : false,
+      "hidden" : false,
+      "identifier" : "",
+      "index" : 15,
+      "title" : ""
+    },
+    {
+      "action" : "performContextMenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "quick-notes-convert-to-task",
+      "index" : 16,
+      "title" : "转为待办"
+    },
+    {
+      "action" : "performContextMenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "quick-notes-open-library",
+      "index" : 17,
+      "title" : "在仓库中查看"
+    },
+    {
+      "action" : "performContextMenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "quick-notes-end",
+      "index" : 18,
+      "title" : "结束当前记录"
+    },
+    {
+      "action" : "performContextMenuAction:",
+      "enabled" : true,
+      "hidden" : false,
+      "identifier" : "quick-notes-calculate",
+      "index" : 19,
+      "title" : "计算最后一行"
+    }
+  ],
+  "passed" : true,
+  "requestedTitle" : "转为待办",
+  "windowNumber" : 200
+}

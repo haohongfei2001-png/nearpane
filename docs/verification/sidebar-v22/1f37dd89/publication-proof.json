@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "runtimeBranchCommit": "1f37dd89437f79357c6a7337f83ca679fd61c21d",
+  "compiledCheckoutCommit": "5b0c60a26ac50d2bcd94790616770d92f8447339",
+  "compiledTree": "aec357c5223db2cbbb85066c935433ec9d9e3969",
+  "runtimeAndCompiledFullTreesIdentical": true,
+  "desktopCaptureCheckoutCommit": "de3b18ea14cb20e9723c144312e9cb0e78bf92f8",
+  "captureTree": "14aee764fff99df69b7375a9829b556f02190aca",
+  "runtimeToCaptureChanges": [
+    "scripts/acceptance/sidebar-desktop/run.py"
+  ],
+  "nativeBuildInputPaths": [
+    "Sources",
+    "Products/LyricTile",
+    "Engine",
+    "Dependencies",
+    "Resources",
+    "Package.swift",
+    "Package.resolved",
+    "scripts/build-app.sh",
+    "scripts/build-window-engine.sh",
+    "scripts/prepare-domains.py",
+    "scripts/prepare-update-runtime.py"
+  ],
+  "nativeBuildInputsUnchanged": true,
+  "captureOnlyChange": "Temporary verification identity signs only the outer app; all sealed helper bytes must remain unchanged and strict deep verification must pass.",
+  "candidateArtifactID": 15305520371,
+  "candidateZIP_SHA256": "605216fa538263920e05111438a9606f0d266ce4fb6ca5c000037e59893741e4",
+  "desktopReplayRunID": 46249755871,
+  "desktopReplayArtifactID": 15305851156,
+  "desktopReplayArtifactSHA256": "3f58803bde0c1bf41ea2f6ad98e8f7ef97d5b0a9f8594eed6467449a80c286e7",
+  "publicationAllowedPaths": [
+    "README.md",
+    "design/NEARPANE-VISUAL-AUTHORITY.md",
+    "docs/verification/sidebar-v22/**"
+  ],
+  "publicationInputFingerprint": {
+    "referenceCommit": "de3b18ea14cb20e9723c144312e9cb0e78bf92f8",
+    "count": 4760,
+    "sha256": "c316fa5afa561a620d1b3902ef4da9c9e305918280ac3b2d530cbf329c7b13e7",
+    "encoding": "UTF-8 git ls-tree -r rows, excluding .md and docs/verification/, each followed by LF"
+  },
+  "scope": "The tested application is unchanged. The capture runner change is separately disclosed and verified. The subsequent archive commit must change only the listed documentation/evidence paths. No self-referential commit hash is claimed."
+}

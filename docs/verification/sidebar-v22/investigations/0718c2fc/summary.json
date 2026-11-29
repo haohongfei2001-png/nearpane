@@ -1,0 +1,10 @@
+{
+  "status": "VISUAL_REJECTED",
+  "nativeAutomationStatus": "PASS",
+  "sourceTests": "1059/169 PASS",
+  "branchCommit": "0718c2fc676b2bbf39439ae3095e7f31cf31699f",
+  "runID": 46245651947,
+  "artifactID": 15304571198,
+  "artifactSHA256": "4c283d5c15cb78c82c2f5c0e53b89f90e44b9062eac2efaa41d6fafd131d5a3e",
+  "finding": "Scene23 desktop shows body window86 in front of code156, but metadata/thumbnail claim156 first. Fixture used optionAll as stacking order; Apple documents front-to-back only for optionOnScreenOnly. Current images/sizes passed; overlap visual rejects this run. No arbitrary reverse or zIndex patch is applied."
+}

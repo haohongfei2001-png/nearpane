@@ -41,6 +41,59 @@ struct SpacePreviewGeometry {
     }
 }
 
+/// A workgroup is one composition, not a collection of independently fitted
+/// window cards. Every member uses the same display transform; front members
+/// paint last and an unavailable position never becomes a guessed tile.
+struct SpacePreviewGroupLayout {
+    struct Member: Identifiable {
+        let id: DesktopWindowKey
+        let window: WindowObservation
+        let frame: CGRect
+    }
+
+    let members: [Member]
+
+    init(windows: [WindowObservation], display: DisplayObservation, size: CGSize) {
+        let projection = SpacePreviewGeometry(displayFrame: display.frame, size: size)
+        let frontToBack = windows.sorted { ($0.metadata?.frontToBack ?? .max) < ($1.metadata?.frontToBack ?? .max) }
+        members = DesktopWindowRow.rows(frontToBack).reversed().compactMap { row in
+            guard let frame = SpacePreviewGeometry.frame(of: row.window, on: display),
+                  let rect = projection.project(frame) else { return nil }
+            return Member(id: row.id, window: row.window, frame: rect)
+        }
+    }
+}
+
+/// Shared by the live workgroup and native visual acceptance. This view only
+/// positions already attributed members; it cannot invent membership or actions.
+struct SpacePreviewGroupCanvas<Content: View>: View {
+    let windows: [WindowObservation]
+    let display: DisplayObservation
+    let content: (WindowObservation, CGSize) -> Content
+
+    init(windows: [WindowObservation], display: DisplayObservation,
+         @ViewBuilder content: @escaping (WindowObservation, CGSize) -> Content) {
+        self.windows = windows
+        self.display = display
+        self.content = content
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let layout = SpacePreviewGroupLayout(windows: windows, display: display, size: proxy.size)
+            ZStack(alignment: .topLeading) {
+                ForEach(layout.members) { member in
+                    content(member.window, member.frame.size)
+                        .frame(width: member.frame.width, height: member.frame.height)
+                        .offset(x: member.frame.minX, y: member.frame.minY)
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+        }
+        .clipped()
+    }
+}
+
 struct SpacePreviewPresentation {
     let displayFrame: SurfaceRect
     let windowFrame: SurfaceRect?
@@ -118,16 +171,37 @@ struct SpacePreviewCard<Content: View>: View {
     }
 }
 
+/// A single physical-pixel contour separates adjacent light or dark documents
+/// from neutral glass without adding a second card or tinting captured pixels.
+struct SpaceWindowSurface: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
+
+    func body(content: Content) -> some View {
+        content
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { Rectangle().fill(DesktopWindowCard.windowBacking(for: scheme)) }
+            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 2, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(contrast == .increased ? 0.65 : scheme == .dark ? 0.30 : 0.23),
+                                  lineWidth: contrast == .increased ? 1 : 1 / max(1, displayScale))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+    }
+}
+
 /// Opaque window backing prevents alpha in a captured window from becoming a
 /// transparent hole in the miniature. The surrounding canvas remains shared glass.
 struct SpaceWindowPixels: View {
     let image: CGImage?
     var icon: NSImage?
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         ZStack {
-            Rectangle().fill(DesktopWindowCard.windowBacking(for: scheme))
+            Color.clear
             if let image {
                 Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fit)
             } else if let icon {
@@ -135,10 +209,6 @@ struct SpaceWindowPixels: View {
                     .frame(maxWidth: 24, maxHeight: 24).padding(2)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .strokeBorder(.primary.opacity(0.20), lineWidth: 0.5)
-        }
+        .modifier(SpaceWindowSurface())
     }
 }

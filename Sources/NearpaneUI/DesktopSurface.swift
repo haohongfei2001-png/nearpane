@@ -108,6 +108,12 @@ struct DesktopSurface: View {
         let now = departing == nil ? Date.now : snapshot.sampledTo
         let uptime = departing == nil ? ProcessInfo.processInfo.systemUptime : native.endedUptime
         guard snapshot.nativeIsFresh(now: now, uptime: uptime) else { return result }
+        #if DEBUG
+        if let visual = display?.pointer?.windowPreviews?.desktopVisualGroups {
+            result.count = visual.groups.count; result.resolved = true
+            return result
+        }
+        #endif
         if snapshot.currentSplitView(on: screen.id, now: now, uptime: uptime) != nil {
             result.count = 1; result.resolved = true; return result
         }
@@ -250,38 +256,21 @@ struct DesktopSurface: View {
                             : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
                         ScrollView(horizontal ? .horizontal : .vertical) {
                             stack {
-                                if native.stageManagerEnabled == true {
-                                    if IndependentStagePolicy.mirrorsAppleStrip, current?.kind == .ordinary, appleStages.matches(snapshot, display: screen.id) {
-                                        appleWorksets(snapshot, screen: screen, width: previewSize.width)
-                                    } else if let split {
-                                        splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
-                                    } else {
-                                        Text("使用 Nearpane 窗口组前，请关闭系统台前调度。")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                            .frame(width: previewSize.width).padding(.vertical, 8)
-                                    }
-                                } else if let split {
-                                    splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
+                                #if DEBUG
+                                if let visual = display?.pointer?.windowPreviews?.desktopVisualGroups {
+                                    SidebarDesktopVisualGroupCards(fixture: visual, snapshot: snapshot,
+                                        screen: screen, gallery: display?.pointer?.windowPreviews?.gallery,
+                                        permitted: picturesPresented, size: previewSize, glass: settings.glass)
                                 } else {
-                                    if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:previewSize.width,source:current,now:now,uptime:uptime) }
-                                    if let feed, let current {
-                                        ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
-                                            $0.scope.nativeSpace == current.uuid }) { held in
-                                            heldCard(held, feed:feed, snapshot:snapshot, screen:screen)
-                                        }
-                                        if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
-                                            let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
-                                            let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
-                                            let held = Set(feed.stageEngine.heldGroups.map(\.id))
-                                            ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
-                                                if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
-                                                   group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
-                                                    observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot,screen:screen)
-                                                }
-                                            }
-                                        }
-                                    }
+                                    productionCards(snapshot: snapshot, native: native, screen: screen,
+                                        feed: feed, windows: windows, current: current, split: split,
+                                        now: now, uptime: uptime)
                                 }
+                                #else
+                                productionCards(snapshot: snapshot, native: native, screen: screen,
+                                    feed: feed, windows: windows, current: current, split: split,
+                                    now: now, uptime: uptime)
+                                #endif
                             }
                             .overlayScrollbars()
                         }
@@ -303,6 +292,43 @@ struct DesktopSurface: View {
             }
             .allowsHitTesting(departing == nil)
             .accessibilityHidden(departing != nil)
+        }
+    }
+
+    @ViewBuilder private func productionCards(snapshot: DesktopSnapshot, native: DesktopReadEvidence,
+        screen: DisplayObservation, feed: CurrentDesktopWindows?, windows: [WindowObservation],
+        current: NativeSidebarDestination?, split: NativeSplitViewLayout?, now: Date, uptime: TimeInterval) -> some View {
+        if native.stageManagerEnabled == true {
+            if IndependentStagePolicy.mirrorsAppleStrip, current?.kind == .ordinary, appleStages.matches(snapshot, display: screen.id) {
+                appleWorksets(snapshot, screen: screen, width: previewSize.width)
+            } else if let split {
+                splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
+            } else {
+                Text("使用 Nearpane 窗口组前，请关闭系统台前调度。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(width: previewSize.width).padding(.vertical, 8)
+            }
+        } else if let split {
+            splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
+        } else {
+            if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:previewSize.width,source:current,now:now,uptime:uptime) }
+            if let feed, let current {
+                ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
+                    $0.scope.nativeSpace == current.uuid }) { held in
+                    heldCard(held, feed:feed, snapshot:snapshot, screen:screen)
+                }
+                if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
+                    let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
+                    let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
+                    let held = Set(feed.stageEngine.heldGroups.map(\.id))
+                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
+                        if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
+                           group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
+                            observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot,screen:screen)
+                        }
+                    }
+                }
+            }
         }
     }
 

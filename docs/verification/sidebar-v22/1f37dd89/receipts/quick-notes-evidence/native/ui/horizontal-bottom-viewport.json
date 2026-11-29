@@ -1,0 +1,10 @@
+{
+  "edge" : "bottom",
+  "editorViewport" : "{{0, 0}, {208, 64}}",
+  "evidenceKind" : "Actual production window and native editor viewport on the real cloud display",
+  "textMatches" : true,
+  "viewportVisible" : true,
+  "visibleViewport" : "{{-16, -12}, {240, 192}}",
+  "windowFrame" : "{{392, 79}, {240, 192}}",
+  "windowNumber" : 200
+}

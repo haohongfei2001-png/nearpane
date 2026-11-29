@@ -1,0 +1,38 @@
+{
+  "evidenceKind" : "Observed native disclosure controls, editor tree and stable window frames; no model state write",
+  "expectedExpanded" : true,
+  "observations" : [
+    {
+      "addTaskPresent" : true,
+      "attempt" : 0,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : true,
+      "noteEditorPresent" : true,
+      "stableSamples" : 0,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : true,
+      "attempt" : 1,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : true,
+      "noteEditorPresent" : true,
+      "stableSamples" : 1,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    },
+    {
+      "addTaskPresent" : true,
+      "attempt" : 2,
+      "disclosurePresent" : true,
+      "matchesExpectedState" : true,
+      "noteEditorPresent" : true,
+      "stableSamples" : 2,
+      "taskEditorCount" : 7,
+      "windowFrame" : "{{776, 71}, {240, 659}}"
+    }
+  ],
+  "passed" : true,
+  "windowNumber" : 221
+}

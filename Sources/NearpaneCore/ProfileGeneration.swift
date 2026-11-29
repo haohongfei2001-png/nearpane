@@ -37,8 +37,35 @@ public final class ProfileLease {
     /// A fresh user library may not have Application Support yet. Establish the
     /// parent before staging the atomic profile, without following symbolic links.
     public static func ensureProfileParent(_ parent: URL) throws {
-        try checkPath(parent)
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        var current = parent
+        var missing: [URL] = []
+        // Inspect the missing chain before writing anything. A dangling link is
+        // an existing non-directory, not permission to create its destination.
+        while true {
+            try checkPath(current)
+            var info = stat()
+            if lstat(current.path, &info) == 0 {
+                guard info.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileWriteNoPermission) }
+                break
+            }
+            guard errno == ENOENT else { throw CocoaError(.fileWriteNoPermission) }
+            missing.append(current)
+            let next = current.deletingLastPathComponent()
+            guard next.path != current.path else { throw CocoaError(.fileWriteNoPermission) }
+            current = next
+        }
+        for directory in missing.reversed() {
+            try checkPath(directory)
+            do { try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]) }
+            catch {
+                // Another normal first launch may have created the same parent.
+                // Accept only a real directory, then reapply the path check.
+                var info = stat()
+                guard lstat(directory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw error }
+            }
+            try checkPath(directory)
+        }
         try checkPath(parent)
         var info = stat()
         guard lstat(parent.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,

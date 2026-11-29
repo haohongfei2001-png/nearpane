@@ -122,17 +122,20 @@ struct AppleNativeStageCard: View {
     private func member(_ key: DesktopWindowKey) -> some View {
         let picture = target(key)
         return Button { choose(key) } label: {
-            if let picture {
-                WindowPanePicture(gallery: gallery, target: picture, permitted: permitted, icon: badges[key]?.icon,
-                                  groupHistory: { history(key) }, showsHistoryBadge: false)
-            } else if let last = history(key) {
-                Image(decorative: last, scale: 1).resizable().aspectRatio(contentMode: .fit)
-                    .accessibilityValue("上次画面")
-            } else {
-                (badges[key].map { Image(nsImage: $0.icon) } ?? Image(systemName: "macwindow"))
-                    .resizable().scaledToFit().frame(maxWidth: 24, maxHeight: 24)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            Group {
+                if let picture {
+                    WindowPanePicture(gallery: gallery, target: picture, permitted: permitted, icon: badges[key]?.icon,
+                                      groupHistory: { history(key) }, showsHistoryBadge: false)
+                } else if let last = history(key) {
+                    Image(decorative: last, scale: 1).resizable().aspectRatio(contentMode: .fit)
+                        .accessibilityValue("上次画面")
+                } else {
+                    (badges[key].map { Image(nsImage: $0.icon) } ?? Image(systemName: "macwindow"))
+                        .resizable().scaledToFit().frame(maxWidth: 24, maxHeight: 24)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
+            .modifier(SpaceWindowSurface())
         }
         .buttonStyle(.plain).disabled(!interactive)
         .modifier(GalleryCardExposure(gallery: gallery, target: picture))

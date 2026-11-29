@@ -1,0 +1,79 @@
+{
+  "beforeOrigin" : "{0, 0}",
+  "bottomOrigin" : "{0, 32}",
+  "contentHeight" : 192,
+  "controlsAtBottom" : [
+    {
+      "enabled" : false,
+      "frame" : "{{1769, 733}, {30, 30}}",
+      "identifier" : "lyric-playback-toggle",
+      "label" : "Pause",
+      "role" : "AXButton"
+    },
+    {
+      "enabled" : false,
+      "frame" : "{{1708, 715}, {152, 12}}",
+      "identifier" : "",
+      "label" : "Track position",
+      "role" : "AXSlider"
+    }
+  ],
+  "controlsBefore" : [
+    {
+      "enabled" : false,
+      "frame" : "{{1708, 683}, {152, 12}}",
+      "identifier" : "",
+      "label" : "Track position",
+      "role" : "AXSlider"
+    },
+    {
+      "enabled" : false,
+      "frame" : "{{1769, 701}, {30, 30}}",
+      "identifier" : "lyric-playback-toggle",
+      "label" : "Pause",
+      "role" : "AXButton"
+    }
+  ],
+  "directScrollOffsetWrite" : false,
+  "matureContentSizeUnchanged" : true,
+  "nativeWheelDispatches" : [
+    {
+      "deltaY" : -96,
+      "direction" : "bottom",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    },
+    {
+      "deltaY" : -96,
+      "direction" : "bottom",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    },
+    {
+      "deltaY" : 96,
+      "direction" : "top",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    },
+    {
+      "deltaY" : 96,
+      "direction" : "top",
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "windowNumber" : 44
+    }
+  ],
+  "panelFrameUnchanged" : true,
+  "passed" : true,
+  "playbackCommandInvoked" : false,
+  "realPlayerSessionOwned" : false,
+  "restoredOrigin" : "{0, 0}",
+  "scope" : "DEBUG controls presentation; actual native clip, disabled fixture AX frames and hit-tested AppKit wheel input; no playback qualification",
+  "screenshot" : {
+    "file" : "28-dynamic-eight-groups-lyrics-viewport-sidebar.png",
+    "pixelsHigh" : 940,
+    "pixelsWide" : 240,
+    "sha256" : "c87f02aa14681e4d49eb4b39405a9f0dbf407f1651d93d84a4852bd77b9ce314"
+  },
+  "viewportHeight" : 160,
+  "viewportScreenFrame" : "{{1664, 702}, {240, 160}}"
+}

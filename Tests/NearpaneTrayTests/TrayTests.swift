@@ -3,6 +3,27 @@ import Testing
 @testable import NearpaneTray
 
 struct TrayLayoutTests {
+    @Test func captureModesKeepUsableTargetsInBothPressuredBoardDirections() {
+        // The real two-column tray leaves 6pt outside and between cells. At
+        // minimum horizontal width, four actions in one cell were only 17pt
+        // wide. The vertical minimum instead has width but little height.
+        let boards: [CGSize] = [.init(width: 160, height: 192),
+                                .init(width: 216, height: 160),
+                                .init(width: 220, height: 76),
+                                .init(width: 240, height: 76)]
+        for board in boards {
+            let cell = CGSize(width: (board.width - 18) / 2, height: (board.height - 18) / 2)
+            let menu = TrayCaptureMenuLayout(cell: cell, count: TrayCapture.menuCases.count)
+            #expect(menu.itemSize.width >= 24)
+            #expect(menu.itemSize.height >= 26)
+            #expect(CGFloat(menu.columns) * menu.itemSize.width + CGFloat(menu.columns - 1) * menu.spacing <= cell.width)
+            #expect(CGFloat(menu.rows) * menu.itemSize.height + CGFloat(menu.rows - 1) * menu.spacing <= cell.height)
+            #expect(menu.columns * menu.rows == TrayCapture.menuCases.count)
+        }
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 4).columns == 2)
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 4).rows == 1)
+    }
+
     @Test func motionPreferenceProtectsUnreadableBytesAndHonorsReducedMotion() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-motion-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
