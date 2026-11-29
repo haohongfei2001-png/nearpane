@@ -1,0 +1,132 @@
+{
+  "format": 1,
+  "candidateSourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "decision": "HOLD",
+  "publication": "APP_REMAINS_PRIVATE_PENDING_REAL_PRODUCT_ACCEPTANCE",
+  "outputDirectory": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb",
+  "signatureTeam": "ZB9D4T66QB",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "executableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+  "notarySubmissions": {
+    "lyrics": {
+      "id": "4877f275-0350-4950-83d7-b189e16fce0e",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594",
+      "appleLogSHA256": "cadda5736df3f4f987ed63bc6ae004cc3f1e0ddb41e547f09e808e6daa45421e",
+      "issueCount": 0
+    },
+    "app": {
+      "id": "3ff4b198-5743-44de-a901-941807db595a",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "f3b4b58a6a535d7449d8d43f5f6dda7304c9173d4a812c974f57efec0c0a2e09",
+      "appleLogSHA256": "45e40f0b49f258812bc77b129963118a5f5706a5d634aad1bf3d746afe95eec2",
+      "issueCount": 0
+    },
+    "installer": {
+      "id": "ee36edab-696b-47c3-a046-f0b575e28265",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "fc74fad38ea8a2998f2d88224b5a68d2285458da25d373d3b481257daaf1b8ac",
+      "appleLogSHA256": "11967aeafb3909fe75648abf7e5146f453b63fdba83ffa07fac6cf8d87c0ddca",
+      "issueCount": 0
+    }
+  },
+  "resourcePublication": {
+    "status": "NOT_PUBLISHED_BY_THIS_PROCEDURE",
+    "moduleTag": "nearpane-modules-0.0.0-101",
+    "name": "Nearpane-0.0.0-101-riftlet.zip",
+    "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+    "doNotReplacePublishedAsset": true
+  },
+  "preNotarizationEvidence": {
+    "name": "verification-evidence.zip",
+    "sha256": "645f7f4fd805cb8009fba98f6cc18d85a3d2cb7d27f0a88dd5edfa807d1a1b23"
+  },
+  "assets": [
+    {
+      "name": "Nearpane-0.0.0-101-arm64.dmg",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-arm64.dmg",
+      "byteCount": 28681492,
+      "sha256": "8d98d452d08cc6292437d8142eee8e5b23b8a4e39e19a020279adf870d83cb79"
+    },
+    {
+      "name": "Nearpane-0.0.0-101-arm64.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-arm64.zip",
+      "byteCount": 24704042,
+      "sha256": "1eeff1f80cf095a0eadc465f78ed4cb312a921008cdd46e9e3004c994a357859"
+    },
+    {
+      "name": "Nearpane-0.0.0-101-lyrics.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-lyrics.zip",
+      "byteCount": 66060,
+      "sha256": "ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594"
+    },
+    {
+      "name": "Nearpane-0.0.0-101-riftlet.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-riftlet.zip",
+      "byteCount": 284540,
+      "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161"
+    },
+    {
+      "name": "OfficialModules.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/OfficialModules.json",
+      "byteCount": 1290,
+      "sha256": "23f302687e76645707f968ae2d59d105e5a8bcb59e82188b385740131815448c"
+    },
+    {
+      "name": "package-verification.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/package-verification.json",
+      "byteCount": 4910,
+      "sha256": "d2c7a887eaec7c060b6d28325d9573af68e3fb85466167d03036dc4ee2d548ab"
+    },
+    {
+      "name": "native-notarization.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/native-notarization.json",
+      "byteCount": 3110,
+      "sha256": "99188d95219ba0d9afb877d93ebc34767caec4af20304a483a290a6db97f4fcb"
+    },
+    {
+      "name": "final-artifact-readback.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/final-artifact-readback.json",
+      "byteCount": 3409,
+      "sha256": "ce2b772af22e8bc764b6493acedc3ceb6f10e0e830376564c785e2fd7fbedd91"
+    },
+    {
+      "name": "native-package-readback.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/native-package-readback.json",
+      "byteCount": 3561,
+      "sha256": "3a4908b1c633135c85289f91fe149210f69e67fd644735ed2fd5ec3500c8e45a"
+    },
+    {
+      "name": "riftlet-resource-only-verification.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/riftlet-resource-only-verification.json",
+      "byteCount": 3213,
+      "sha256": "4616b7a3c684e10f30ed283b73ea464cd24ab0f6cfc8305326dc4eb3a4d8c032"
+    },
+    {
+      "name": "acceptance-template.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/acceptance-template.json",
+      "byteCount": 1769,
+      "sha256": "cecfe995cf0a139976b2eb49501659084175a4cd011b25b1f2cb4cda1b28ac71"
+    },
+    {
+      "name": "SHA256SUMS",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/SHA256SUMS",
+      "byteCount": 383,
+      "sha256": "f28a35143057358883a6c4db02ebdd7b4d7288e1bb787e7c8a0ae57bf2c4c887"
+    },
+    {
+      "name": "verification-evidence.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/engineering/verification-evidence.zip",
+      "byteCount": 690151,
+      "sha256": "645f7f4fd805cb8009fba98f6cc18d85a3d2cb7d27f0a88dd5edfa807d1a1b23"
+    },
+    {
+      "name": "notarization-evidence.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/engineering/notarization-evidence.zip",
+      "byteCount": 40022,
+      "sha256": "bc977fde45dfb8e32e045864263288636cf1a0afbb50aa7cf11534a234f1d29f"
+    }
+  ],
+  "createdAt": "2026-11-29T12:17:21.895283+00:00"
+}
