@@ -1,4 +1,5 @@
 import CryptoKit
+import Darwin
 import Foundation
 import Testing
 @testable import NearpaneCore
@@ -275,7 +276,7 @@ struct OfficialModulesTests {
         let resources = try #require(store.resources(for: BuiltinCatalog.lyrics))
         let binary = resources.appendingPathComponent("MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter")
         #expect(try binary.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true)
-        #expect(binary.resolvingSymlinksInPath().path.hasPrefix(fixture.installed(fixture.music).path + "/"))
+        #expect(binary.resolvingSymlinksInPath().path.hasPrefix(fixture.installed(fixture.music).resolvingSymlinksInPath().path + "/"))
     }
 
     @Test(arguments: ["LyricTile.nearmodule/../../escape.txt", "../escape.txt", "/absolute.txt", "Other.nearmodule/file", "LyricTile.nearmodule/..\\escape.txt"])
@@ -320,8 +321,14 @@ private struct ModuleInstallFixture: Sendable {
     let riftlet: OfficialModuleArtifact
 
     init() throws {
-        // Resolve macOS /var -> /private/var before testing intentional symlinks.
-        base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("NearpaneOfficialModulesTests-" + UUID().uuidString)
+        // Foundation preserves macOS's /var alias. Canonicalize only this
+        // trusted system temp directory, before creating controlled test paths.
+        guard let directory = realpath(FileManager.default.temporaryDirectory.path, nil) else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        defer { free(directory) }
+        base = URL(fileURLWithPath: String(cString: directory), isDirectory: true)
+            .appendingPathComponent("NearpaneOfficialModulesTests-" + UUID().uuidString)
         root = base.appendingPathComponent("Nearpane/Modules")
         bundled = base.appendingPathComponent("BundledModules")
         downloads = base.appendingPathComponent("Downloads")

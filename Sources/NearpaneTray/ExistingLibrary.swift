@@ -1,5 +1,6 @@
 import Foundation
 import CSQLite
+import Darwin
 import RiftletCore
 
 enum LibraryError: LocalizedError {
@@ -37,15 +38,21 @@ struct ExistingLibrary {
         }
         guard root.standardizedFileURL.path == root.resolvingSymlinksInPath().path,
               (try? root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true else { throw LibraryError.absent }
-        let db = root.appendingPathComponent("queue.sqlite")
         for name in ["queue.sqlite", "instance.lock"] {
             let url = root.appendingPathComponent(name)
             guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true else { throw LibraryError.absent }
         }
         guard let lock = try? ApplicationInstanceOwnership(root: root) else { throw LibraryError.busy }
+        // Foundation preserves macOS's /var and /tmp system aliases even after
+        // resolvingSymlinksInPath. SQLite NOFOLLOW rejects those ancestors. Resolve
+        // only the already-checked directory with POSIX realpath; keep the database
+        // leaf unresolved so NOFOLLOW still rejects a replaced/symbolic queue file.
+        guard let directory = realpath(root.path, nil) else { throw LibraryError.absent }
+        defer { free(directory) }
+        let checkedPath = String(cString: directory) + "/queue.sqlite"
         var handle: OpaquePointer?
-        let rc = sqlite3_open_v2(db.path, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil)
+        let rc = sqlite3_open_v2(checkedPath, &handle, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, nil)
         defer { sqlite3_close(handle) }
         func scalar(_ query: String) -> String? {
             var statement: OpaquePointer?
@@ -59,6 +66,6 @@ struct ExistingLibrary {
               scalar("SELECT value FROM metadata WHERE key='mode'") == StoreMode.production.rawValue else {
             throw LibraryError.incompatible
         }
-        return try .init(lock: lock, store: QueueStore(databaseURL: db, mode: .production))
+        return try .init(lock: lock, store: QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .production))
     }
 }

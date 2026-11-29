@@ -105,7 +105,9 @@ public final class OfficialModuleStore {
                 verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
                 fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
                 extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
-        self.root = root.standardizedFileURL
+        // Preserve a caller's physical path. Foundation can abbreviate
+        // /private/var to the symbolic /var alias when standardizing a URL.
+        self.root = root
         self.bundledDirectory = bundledDirectory
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
@@ -161,10 +163,11 @@ public final class OfficialModuleStore {
         guard let item = artifact(id) else { throw OfficialModuleError.catalog }
         guard !busy.contains(id) else { throw OfficialModuleError.busy }
         try safeDirectory(root)
-        // Publish deletion intent first, so a crash cannot silently reinstall music.
-        try Data("removed\n".utf8).write(to: tombstone(item), options: .atomic)
         let installed = installedContainer(item)
         try checkPath(installed)
+        try checkPath(tombstone(item))
+        // Publish deletion intent first, so a crash cannot silently reinstall music.
+        try Data("removed\n".utf8).write(to: tombstone(item), options: .atomic)
         if FileManager.default.fileExists(atPath: installed.path) { try FileManager.default.removeItem(at: installed) }
         states[id] = .notInstalled
     }
@@ -235,7 +238,23 @@ public final class OfficialModuleStore {
         try checkPath(url)
     }
     private func checkPath(_ url: URL) throws {
-        guard url.standardizedFileURL.path == url.resolvingSymlinksInPath().standardizedFileURL.path else { throw OfficialModuleError.unsafePath }
+        guard url.isFileURL,
+              url.standardizedFileURL.path == url.resolvingSymlinksInPath().standardizedFileURL.path else { throw OfficialModuleError.unsafePath }
+        // Foundation can leave a nonexistent final component unresolved. Check
+        // each existing ancestor so Installed -> personal data is refused even
+        // when that module has never been downloaded.
+        var cursor = url
+        while true {
+            var info = stat()
+            if lstat(cursor.path, &info) == 0 {
+                guard info.st_mode & S_IFMT != S_IFLNK else { throw OfficialModuleError.unsafePath }
+            } else if errno != ENOENT && errno != ENOTDIR {
+                throw OfficialModuleError.unsafePath
+            }
+            let parent = cursor.deletingLastPathComponent()
+            if parent.path == cursor.path { break }
+            cursor = parent
+        }
     }
 
     nonisolated private static func checkManifest(_ bundle: URL, _ item: OfficialModuleArtifact) throws {
