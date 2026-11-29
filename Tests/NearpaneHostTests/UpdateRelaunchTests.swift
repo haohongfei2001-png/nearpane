@@ -80,10 +80,11 @@ import Testing
         var requests = 0
         var installs = 0
         let updater = ApplicationUpdater(allowNetwork: false)
-        #expect(updater.registerInstallationOnQuit(version: "0.0.0（102）") { [weak updater] in
+        let accepted = updater.registerInstallationOnQuit(version: "0.0.0（102）") { [weak updater] in
             requests += 1
             updater?.deferInstallation { installs += 1 }
-        })
+        }
+        #expect(accepted)
         updater.installPreparedUpdate()
         for _ in 0..<100 where installs == 0 { await Task.yield() }
         #expect(requests == 1 && installs == 1 && !updater.installationDeferred)
