@@ -887,6 +887,7 @@ extension TrayDomainTests {
         let library = base.appendingPathComponent("library"), source = base.appendingPathComponent("screenshots")
         try fm.createDirectory(at: source, withIntermediateDirectories: true)
         let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        try await store.setCapturePaused(true)
         func host() -> TrayModule {
             let tray = TrayModule(productAttachments: true) { change, error in
                 TrayOwner(store: store, root: library, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
@@ -898,8 +899,10 @@ extension TrayDomainTests {
         let initial = host()
         try initial.start(); await initial.connect()
         #expect(!initial.collectionEnabled)
+        #expect(try await store.capturePaused())
         await initial.collect(from: source)
         try #require(initial.collectionEnabled && initial.hasSavedCollection)
+        #expect(try await !store.capturePaused())
         initial.stop(); await initial.finishStopping()
         let next = host()
         try next.start(); await next.connect()

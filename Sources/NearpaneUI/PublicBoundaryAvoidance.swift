@@ -21,7 +21,7 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private var preferenceIssue: String?
     @ObservationIgnored private var finishing = false
 
-    private struct Preferences: Codable { var format = 1; var enabled: Bool }
+    private struct Preferences: Codable { var format = 1; var enabled: Bool; var migratedFrom: String? = nil }
 
     public init(support: URL) {
         directory = support.appendingPathComponent("PublicBoundary", isDirectory: true)
@@ -35,6 +35,23 @@ public final class PublicBoundaryAvoidance {
                 guard saved.format == 1 else { throw CocoaError(.fileReadCorruptFile) }
                 enabled = saved.enabled
             } catch { preferenceIssue = "无法读取窗口避让设置，原文件已保留。"; status = preferenceIssue! }
+        } else {
+            let legacy = support.deletingLastPathComponent().appendingPathComponent("WorkRect/management.json")
+            if FileManager.default.fileExists(atPath: legacy.path) {
+                do {
+                    guard legacy.standardizedFileURL == legacy.resolvingSymlinksInPath().standardizedFileURL,
+                          directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else {
+                        throw CocoaError(.fileReadNoPermission)
+                    }
+                    if let selected = try PublicBoundaryPolicy.legacyEnabled(from: Data(contentsOf: legacy)) {
+                        enabled = selected
+                        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                                attributes: [.posixPermissions: 0o700])
+                        try JSONEncoder().encode(Preferences(enabled: selected, migratedFrom: "WorkRect/management.json"))
+                            .write(to: file, options: .atomic)
+                    }
+                } catch { preferenceIssue = "旧版窗口设置无法迁移，原文件已保留。请在这里重新选择避让设置。"; status = preferenceIssue! }
+            }
         }
     }
 
@@ -154,6 +171,7 @@ private actor PublicBoundaryWorker {
     private var journal: URL { directory.appendingPathComponent("recovery.json") }
     private var entries: [String: PublicBoundaryRecord] = [:]
     private var retained: [String: AXUIElement] = [:]
+    private var windowLeases: [String: OrdinaryFileLease] = [:]
     private var previous: [String: SurfaceRect] = [:]
     private var lastReservation: PublicBoundaryReservation?
     private var lease: Int32 = -1
@@ -169,7 +187,7 @@ private actor PublicBoundaryWorker {
         guard !loaded else { return }
         guard directory.standardizedFileURL == directory.resolvingSymlinksInPath().standardizedFileURL else { throw CocoaError(.fileReadNoPermission) }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_NOFOLLOW, mode_t(0o600))
+        let fd = Darwin.open(directory.appendingPathComponent("owner.lock").path, O_RDWR | O_CREAT | O_CLOEXEC | O_NOFOLLOW, mode_t(0o600))
         guard fd >= 0 else { throw CocoaError(.fileWriteNoPermission) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { _ = Darwin.close(fd); throw CocoaError(.fileLocking) }
         lease = fd
@@ -226,7 +244,7 @@ private actor PublicBoundaryWorker {
                 guard ordinary(window.element, forRecovery: false) else { continue }
                 guard let target = try PublicBoundaryPolicy.correction(window.frame, reservation: reservation, minimum: minimum(window.element)) else {
                     if let record = entries[window.id], !record.owns(window.frame) {
-                        entries.removeValue(forKey: window.id); retained.removeValue(forKey: window.id); try save()
+                        entries.removeValue(forKey: window.id); retained.removeValue(forKey: window.id); windowLeases.removeValue(forKey: window.id); try save()
                     }
                     continue
                 }
@@ -260,6 +278,9 @@ private actor PublicBoundaryWorker {
         guard !CGEventSource.buttonState(.combinedSessionState, button: .left),
               let current = frame(window.element), PublicBoundaryPolicy.close(current, window.frame),
               ordinary(window.element, forRecovery: false), liveSurfaceMatches(window) else { throw CocoaError(.featureUnsupported) }
+        if windowLeases[window.id] == nil {
+            windowLeases[window.id] = try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: window.pid, birth: window.launch, number: window.number))
+        }
         let existing = entries[window.id]
         let original = existing?.owns(current) == true ? existing!.original : current
         entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
@@ -286,18 +307,21 @@ private actor PublicBoundaryWorker {
         let liveProcesses = Set(processes.map(\.pid))
         for (key, record) in entries {
             if !liveProcesses.contains(record.pid) || (try? OrdinaryProcessImage.read(record.pid).launch) != record.launch {
-                entries.removeValue(forKey: key); retained.removeValue(forKey: key); continue
+                entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
             }
             guard let element = matches[key]?.element ?? retained[key] else { continue }
             guard ordinary(element, forRecovery: true), let current = frame(element) else { continue }
             // A user's later move/resize takes precedence over our older geometry.
-            guard record.owns(current) else { entries.removeValue(forKey: key); retained.removeValue(forKey: key); continue }
+            guard record.owns(current) else { entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue }
             do {
                 try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
+                if windowLeases[key] == nil {
+                    windowLeases[key] = try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: record.pid, birth: record.launch, number: record.window))
+                }
                 guard let target = PublicBoundaryPolicy.recoveryTarget(record.original, visibleAreas: visibleAreas) else { continue }
                 try write(element, target)
                 if let actual = frame(element), PublicBoundaryPolicy.close(actual, target) {
-                    entries.removeValue(forKey: key); retained.removeValue(forKey: key)
+                    entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key)
                 }
             } catch { issue = error.localizedDescription }
         }

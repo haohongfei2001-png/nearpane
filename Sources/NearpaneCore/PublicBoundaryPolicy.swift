@@ -14,6 +14,22 @@ public struct PublicBoundaryReservation: Equatable, Sendable {
 }
 
 public enum PublicBoundaryPolicy {
+    /// Old compatibility management wrote mode=off on a first ordinary quit as
+    /// well as on explicit disable. Only a previous display/session establishes
+    /// that an off value followed an actual management choice.
+    public static func legacyEnabled(from data: Data) throws -> Bool? {
+        guard data.count <= 64 * 1024,
+              let values = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let mode = values["mode"] as? String, ["off", "active", "paused"].contains(mode) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if values["pendingStop"] as? String == "disable" { return false }
+        if mode == "paused" { return false }
+        if mode == "active" { return true }
+        if values["display"] as? String != nil || values["session"] as? String != nil { return false }
+        return nil
+    }
+
     public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
         guard let first = screens.first,
               let selected = screens.first(where: { $0.id == configuration.preferredDisplayID }) ?? screens.first else { return nil }

@@ -1,0 +1,426 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import NearpaneCore
+
+/// Real temporary directories, receipts, hashes and archive listings. Signature and
+/// network seams are injected: these tests do not certify Developer ID signatures.
+@MainActor
+struct OfficialModulesTests {
+    @Test func firstLaunchSeedsMusicOfflineAndLeavesRiftletUndownloaded() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in
+            probe.fetched()
+            throw OfficialModuleError.unavailable
+        })
+
+        await store.prepare()
+
+        #expect(probe.fetches == 0)
+        #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: PublicReleasePreset.version))
+        #expect(store.state(BuiltinCatalog.screenshots) == .notInstalled)
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!store.permitsStart(BuiltinCatalog.screenshots))
+        #expect(FileManager.default.fileExists(atPath: fixture.receipt(fixture.music).path))
+        #expect(!FileManager.default.fileExists(atPath: fixture.installed(fixture.riftlet).path))
+        #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let personal = Data("[00:01.00]A personally imported lyric\n".utf8)
+        let photo = Data([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+        let lyrics = fixture.userData.appendingPathComponent("personal.lrc")
+        let screenshot = fixture.userData.appendingPathComponent("screenshot.png")
+        try personal.write(to: lyrics)
+        try photo.write(to: screenshot)
+        let store = fixture.store()
+        await store.prepare()
+
+        try store.remove(BuiltinCatalog.lyrics)
+        let restarted = fixture.store(fetch: { _ in throw OfficialModuleError.unavailable })
+        await restarted.prepare()
+
+        #expect(store.state(BuiltinCatalog.lyrics) == .notInstalled)
+        #expect(restarted.state(BuiltinCatalog.lyrics) == .notInstalled)
+        #expect(!restarted.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+        #expect(FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(try Data(contentsOf: lyrics) == personal)
+        #expect(try Data(contentsOf: screenshot) == photo)
+        #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
+    }
+
+    @Test func explicitRedownloadClearsDeletionIntentAndPersists() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { url in
+            probe.fetched()
+            return try fixture.download(for: url)
+        })
+        await store.prepare()
+        try store.remove(BuiltinCatalog.lyrics)
+
+        try await store.install(BuiltinCatalog.lyrics)
+
+        #expect(probe.fetches == 1)
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(fixture.music).path))
+        #expect(try fixture.downloadsRemaining().isEmpty)
+        let restarted = fixture.store(fetch: { _ in throw OfficialModuleError.unavailable })
+        await restarted.prepare()
+        #expect(restarted.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func optionalModuleUsesAnActualDownloadedArchiveAndRestoresItsReceipt() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { url in
+            #expect(url == fixture.riftlet.url)
+            probe.fetched()
+            return try fixture.download(for: url)
+        })
+        await store.prepare()
+        #expect(probe.fetches == 0)
+
+        try await store.install(BuiltinCatalog.screenshots)
+
+        #expect(probe.fetches == 1)
+        #expect(store.permitsStart(BuiltinCatalog.screenshots))
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        let resources = try #require(store.resources(for: BuiltinCatalog.screenshots))
+        #expect(FileManager.default.fileExists(atPath: resources.appendingPathComponent("Riftlet_RiftletAdapters.bundle").path))
+        let restarted = fixture.store(fetch: { _ in throw OfficialModuleError.unavailable })
+        await restarted.prepare()
+        #expect(restarted.permitsStart(BuiltinCatalog.screenshots))
+        #expect(try fixture.downloadsRemaining().isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func alteredHashOrLengthIsRejectedBeforeExtraction(shorten: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let damaged = shorten ? fixture.archiveBytes.dropLast() : Data(repeating: 0, count: fixture.archiveBytes.count)
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in try fixture.download(bytes: Data(damaged)) }, extract: { _, _, _ in
+            probe.extracted()
+        })
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.screenshots) }
+
+        #expect(probe.extractions == 0)
+        #expect(!store.isInstalled(BuiltinCatalog.screenshots))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.riftlet).path))
+        #expect(try fixture.downloadsRemaining().isEmpty)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func failedSignaturePreservesThePreviousValidInstallation() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(signature: { bundle, _ in
+            if probe.rejectStaging && bundle.deletingLastPathComponent().lastPathComponent.hasPrefix(".install-") {
+                throw OfficialModuleError.signature
+            }
+        })
+        await store.prepare()
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        let originalReceipt = try Data(contentsOf: fixture.receipt(fixture.music))
+        let originalPayload = try Data(contentsOf: fixture.payload(fixture.music))
+        probe.rejectNewSignatures()
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+
+        #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: PublicReleasePreset.version))
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try Data(contentsOf: fixture.receipt(fixture.music)) == originalReceipt)
+        #expect(try Data(contentsOf: fixture.payload(fixture.music)) == originalPayload)
+        #expect(try fixture.stagingDirectories().isEmpty)
+        #expect(try fixture.downloadsRemaining().isEmpty)
+    }
+
+    @Test func changedInstalledReceiptIsRecheckedBeforeEveryStart() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        await store.prepare()
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        var receipt = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: fixture.receipt(fixture.music))) as? [String: Any])
+        receipt["archiveSHA256"] = String(repeating: "0", count: 64)
+        try JSONSerialization.data(withJSONObject: receipt).write(to: fixture.receipt(fixture.music), options: .atomic)
+
+        #expect(!store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.music).path))
+    }
+
+    @Test func successfulReinstallReplacesTheContainerAndCleansOldStaging() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store()
+        await store.prepare()
+        let stale = fixture.container(fixture.music).appendingPathComponent("old-install-marker")
+        try Data("belongs to previous container".utf8).write(to: stale)
+
+        try await store.install(BuiltinCatalog.lyrics)
+
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: stale.path))
+        #expect(try Data(contentsOf: fixture.payload(fixture.music)) == fixture.archiveBytes)
+        #expect(try fixture.stagingDirectories().isEmpty)
+        #expect(try fixture.downloadsRemaining().isEmpty)
+    }
+
+    @Test(arguments: ["root", "Installed", "module"])
+    func symlinkedInstallationDirectoriesNeverTouchTheirTargets(component: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let sentinel = fixture.userData.appendingPathComponent("do-not-touch.txt")
+        let saved = Data("existing user data".utf8)
+        try saved.write(to: sentinel)
+        let link: URL
+        switch component {
+        case "root": link = fixture.root
+        case "Installed": link = fixture.root.appendingPathComponent("Installed")
+        default: link = fixture.container(fixture.music)
+        }
+        try FileManager.default.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.userData)
+        let store = fixture.store()
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+        #expect(throws: OfficialModuleError.self) { try store.remove(BuiltinCatalog.lyrics) }
+
+        #expect(try Data(contentsOf: sentinel) == saved)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.userData.path) == ["do-not-touch.txt"])
+        #expect(!store.permitsStart(BuiltinCatalog.lyrics))
+    }
+
+    @Test func downloadedArchiveSymlinkIsRefusedWithoutDeletingItsTarget() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let probe = ModuleInstallProbe()
+        let store = fixture.store(fetch: { _ in
+            let link = fixture.downloads.appendingPathComponent(UUID().uuidString + ".zip")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.seed(fixture.music))
+            return link
+        }, extract: { _, _, _ in probe.extracted() })
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+
+        #expect(probe.extractions == 0)
+        #expect(try Data(contentsOf: fixture.seed(fixture.music)) == fixture.archiveBytes)
+        #expect(try fixture.downloadsRemaining().isEmpty)
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+    }
+
+    @Test func resourceSymlinkOutsideThePackageIsRefused() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store(extract: { archive, staging, item in
+            try ModuleInstallFixture.extractValidBundle(archive, staging, item)
+            let link = staging.appendingPathComponent(item.bundleName + "/Contents/Resources/escape")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: fixture.userData)
+        })
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(try fixture.stagingDirectories().isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fixture.installed(fixture.music).path))
+    }
+
+    @Test func extractedBundleItselfCannotBeAnExternalSymlink() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        try ModuleInstallFixture.extractValidBundle(fixture.seed(fixture.music), fixture.userData, fixture.music)
+        let external = fixture.userData.appendingPathComponent(fixture.music.bundleName)
+        let store = fixture.store(extract: { _, staging, item in
+            try FileManager.default.createSymbolicLink(at: staging.appendingPathComponent(item.bundleName), withDestinationURL: external)
+        })
+
+        await #expect(throws: OfficialModuleError.self) { try await store.install(BuiltinCatalog.lyrics) }
+
+        #expect(!store.isInstalled(BuiltinCatalog.lyrics))
+        #expect(!FileManager.default.fileExists(atPath: fixture.container(fixture.music).path))
+        #expect(FileManager.default.fileExists(atPath: external.path))
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test func legitimateFrameworkSymlinksStayInsideTheInstalledPackage() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let store = fixture.store(extract: { archive, staging, item in
+            try ModuleInstallFixture.extractValidBundle(archive, staging, item)
+            let framework = staging.appendingPathComponent(item.bundleName + "/Contents/Resources/MediaRemote/MediaRemoteAdapter.framework")
+            let binary = framework.appendingPathComponent("MediaRemoteAdapter")
+            let version = framework.appendingPathComponent("Versions/A")
+            try FileManager.default.createDirectory(at: version, withIntermediateDirectories: true)
+            try FileManager.default.moveItem(at: binary, to: version.appendingPathComponent("MediaRemoteAdapter"))
+            try FileManager.default.createSymbolicLink(atPath: framework.appendingPathComponent("Versions/Current").path, withDestinationPath: "A")
+            try FileManager.default.createSymbolicLink(atPath: binary.path, withDestinationPath: "Versions/Current/MediaRemoteAdapter")
+        })
+
+        try await store.install(BuiltinCatalog.lyrics)
+
+        #expect(store.permitsStart(BuiltinCatalog.lyrics))
+        let resources = try #require(store.resources(for: BuiltinCatalog.lyrics))
+        let binary = resources.appendingPathComponent("MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter")
+        #expect(try binary.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true)
+        #expect(binary.resolvingSymlinksInPath().path.hasPrefix(fixture.installed(fixture.music).path + "/"))
+    }
+
+    @Test(arguments: ["LyricTile.nearmodule/../../escape.txt", "../escape.txt", "/absolute.txt", "Other.nearmodule/file", "LyricTile.nearmodule/..\\escape.txt"])
+    func realZipListingRejectsPathsOutsideTheExpectedBundle(entry: String) throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let archive = fixture.downloads.appendingPathComponent("malformed.zip")
+        try ModuleInstallFixture.zip(entry: entry, payload: Data("untrusted".utf8)).write(to: archive)
+        let destination = fixture.base.appendingPathComponent("Unpacked")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        #expect(throws: OfficialModuleError.self) { try OfficialModuleStore.unpack(archive, destination, fixture.music) }
+
+        #expect(try FileManager.default.contentsOfDirectory(atPath: destination.path).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: fixture.base.appendingPathComponent("escape.txt").path))
+    }
+
+    @Test func realZipExtractorAcceptsARegularFileInTheExpectedBundle() throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let archive = fixture.downloads.appendingPathComponent("valid.zip")
+        let entry = fixture.music.bundleName + "/Contents/Resources/source.txt"
+        let payload = Data("ordinary package resource".utf8)
+        try ModuleInstallFixture.zip(entry: entry, payload: payload).write(to: archive)
+        let destination = fixture.base.appendingPathComponent("Unpacked")
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+
+        try OfficialModuleStore.unpack(archive, destination, fixture.music)
+
+        #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
+    }
+}
+
+private struct ModuleInstallFixture: Sendable {
+    let base: URL
+    let root: URL
+    let bundled: URL
+    let downloads: URL
+    let userData: URL
+    let archiveBytes: Data
+    let music: OfficialModuleArtifact
+    let riftlet: OfficialModuleArtifact
+
+    init() throws {
+        // Resolve macOS /var -> /private/var before testing intentional symlinks.
+        base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("NearpaneOfficialModulesTests-" + UUID().uuidString)
+        root = base.appendingPathComponent("Nearpane/Modules")
+        bundled = base.appendingPathComponent("BundledModules")
+        downloads = base.appendingPathComponent("Downloads")
+        userData = base.appendingPathComponent("Nearpane/UserData")
+        let bytes = Data("Authenticated fixture archive bytes; extraction is injected.\n".utf8)
+        archiveBytes = bytes
+        let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+        func artifact(music: Bool) -> OfficialModuleArtifact {
+            let name = music ? "LyricTile" : "Riftlet"
+            let archive = name + "-0.0.0.zip"
+            return .init(id: music ? BuiltinCatalog.lyrics : BuiltinCatalog.screenshots,
+                         bundleIdentifier: "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
+                         version: PublicReleasePreset.version, bundleName: name + ".nearmodule", archiveName: archive,
+                         sha256: sha, byteCount: Int64(bytes.count),
+                         url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/" + archive)!,
+                         teamID: PublicReleasePreset.teamID, minimumHostBuild: PublicReleasePreset.build,
+                         maximumHostBuild: PublicReleasePreset.build, preinstalled: music)
+        }
+        music = artifact(music: true)
+        riftlet = artifact(music: false)
+        for directory in [bundled, downloads, userData] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        try archiveBytes.write(to: bundled.appendingPathComponent(music.archiveName))
+    }
+
+    @MainActor func store(
+        signature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = { _, _ in },
+        fetch: (@Sendable (URL) async throws -> URL)? = nil,
+        extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = ModuleInstallFixture.extractValidBundle
+    ) -> OfficialModuleStore {
+        OfficialModuleStore(root: root, catalog: .init(format: 1, hostBuild: PublicReleasePreset.build, modules: [music, riftlet]),
+                            hostBuild: PublicReleasePreset.build, bundledDirectory: bundled, verifySignature: signature,
+                            fetch: fetch ?? { [self] url in try self.download(for: url) }, extract: extract)
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: base) }
+    func seed(_ item: OfficialModuleArtifact) -> URL { bundled.appendingPathComponent(item.archiveName) }
+    func container(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent("Installed/" + item.id) }
+    func installed(_ item: OfficialModuleArtifact) -> URL { container(item).appendingPathComponent(item.bundleName) }
+    func receipt(_ item: OfficialModuleArtifact) -> URL { container(item).appendingPathComponent("install-receipt.json") }
+    func payload(_ item: OfficialModuleArtifact) -> URL { installed(item).appendingPathComponent("Contents/Resources/payload.bin") }
+    func tombstone(_ item: OfficialModuleArtifact) -> URL { root.appendingPathComponent(item.id + ".removed") }
+    func downloadsRemaining() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: downloads.path) }
+    func stagingDirectories() throws -> [String] {
+        guard FileManager.default.fileExists(atPath: root.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: root.path).filter { $0.hasPrefix(".install-") }
+    }
+    func download(for url: URL) throws -> URL { try download(bytes: archiveBytes) }
+    func download(bytes: Data) throws -> URL {
+        let file = downloads.appendingPathComponent(UUID().uuidString + ".zip")
+        try bytes.write(to: file, options: .withoutOverwriting)
+        return file
+    }
+
+    static func extractValidBundle(_ archive: URL, _ staging: URL, _ item: OfficialModuleArtifact) throws {
+        let contents = staging.appendingPathComponent(item.bundleName + "/Contents")
+        let resources = contents.appendingPathComponent("Resources")
+        let required = resources.appendingPathComponent(item.id == BuiltinCatalog.lyrics
+            ? "MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter" : "Riftlet_RiftletAdapters.bundle/marker")
+        try FileManager.default.createDirectory(at: required.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("test resource".utf8).write(to: required)
+        try Data(contentsOf: archive).write(to: resources.appendingPathComponent("payload.bin"))
+        let info = ["CFBundleIdentifier": item.bundleIdentifier, "CFBundleShortVersionString": item.version]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+    }
+
+    /// A real, single-entry uncompressed ZIP; no Python or third-party archiver dependency.
+    static func zip(entry: String, payload: Data) -> Data {
+        let name = Data(entry.utf8)
+        var crc: UInt32 = 0xffff_ffff
+        for byte in payload {
+            crc ^= UInt32(byte)
+            for _ in 0..<8 { crc = (crc >> 1) ^ ((crc & 1) == 1 ? 0xedb8_8320 : 0) }
+        }
+        crc ^= 0xffff_ffff
+        func words(_ fields: [(UInt32, Int)]) -> Data {
+            Data(fields.flatMap { value, size in (0..<size).map { UInt8(truncatingIfNeeded: value >> ($0 * 8)) } })
+        }
+        let size = UInt32(payload.count), length = UInt32(name.count)
+        var local = words([(0x0403_4b50, 4), (20, 2), (0, 2), (0, 2), (0, 2), (0, 2), (crc, 4), (size, 4), (size, 4), (length, 2), (0, 2)])
+        local.append(name); local.append(payload)
+        var central = words([(0x0201_4b50, 4), (20, 2), (20, 2), (0, 2), (0, 2), (0, 2), (0, 2), (crc, 4), (size, 4), (size, 4), (length, 2), (0, 2), (0, 2), (0, 2), (0, 2), (0, 4), (0, 4)])
+        central.append(name)
+        let end = words([(0x0605_4b50, 4), (0, 2), (0, 2), (1, 2), (1, 2), (UInt32(central.count), 4), (UInt32(local.count), 4), (0, 2)])
+        local.append(central); local.append(end)
+        return local
+    }
+}
+
+private final class ModuleInstallProbe: @unchecked Sendable {
+    private let lock = NSLock()
+    private var fetchCount = 0
+    private var extractionCount = 0
+    private var reject = false
+    var fetches: Int { lock.withLock { fetchCount } }
+    var extractions: Int { lock.withLock { extractionCount } }
+    var rejectStaging: Bool { lock.withLock { reject } }
+    func fetched() { lock.withLock { fetchCount += 1 } }
+    func extracted() { lock.withLock { extractionCount += 1 } }
+    func rejectNewSignatures() { lock.withLock { reject = true } }
+}

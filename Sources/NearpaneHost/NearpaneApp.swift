@@ -1,6 +1,7 @@
 import AppKit
 import OSLog
 import Combine
+import CryptoKit
 import SwiftUI
 import NearpaneCore
 import NearpaneUI
@@ -136,6 +137,28 @@ struct NearpaneApp {
             guard Bundle.main.bundleURL.pathExtension == "app" else {
                 FileHandle.standardError.write(Data("Resource check requires a packaged app.\n".utf8))
                 exit(1)
+            }
+            if PublicReleasePreset.isActive {
+                guard args.count == 1 else { exit(2) }
+                do {
+                    guard let catalogURL = Bundle.main.url(forResource: "OfficialModules", withExtension: "json"),
+                          let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init),
+                          let resourceURL = Bundle.main.resourceURL else { throw OfficialModuleError.catalog }
+                    let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: Data(contentsOf: catalogURL)).validated(for: build)
+                    for item in catalog.modules where item.preinstalled {
+                        let archive = resourceURL.appendingPathComponent("BundledModules/" + item.archiveName)
+                        let bytes = try Data(contentsOf: archive, options: .mappedIfSafe)
+                        guard Int64(bytes.count) == item.byteCount,
+                              SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == item.sha256 else {
+                            throw OfficialModuleError.integrity
+                        }
+                    }
+                    print("Public catalog and bundled music archive verified. Installed module signatures are checked before every start.")
+                    return
+                } catch {
+                    FileHandle.standardError.write(Data("Public bundled resources failed verification: \(error.localizedDescription)\n".utf8))
+                    exit(1)
+                }
             }
             #if canImport(SaytileKit) && canImport(RiftletAdapters)
             do {
@@ -672,9 +695,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
                     profileLease = lease
                     support = active
-                    profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
-                        guard let self else { throw CancellationError() }
-                        return try await switchProfile(action, source: source, groups: groups, token: token)
+                    if !PublicReleasePreset.isActive {
+                        profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
+                            guard let self else { throw CancellationError() }
+                            return try await switchProfile(action, source: source, groups: groups, token: token)
+                        }
                     }
                 }
             }
@@ -1322,7 +1347,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateSettingsContent() {
         #if canImport(SaytileKit)
         guard profileSwitch == nil else { return }
-        let importer = profileOptions.map { AnyView(ProfileImportSettings(options: $0)) }
+        let importer = PublicReleasePreset.isActive ? nil : profileOptions.map { AnyView(ProfileImportSettings(options: $0)) }
         #else
         let importer: AnyView? = nil
         #endif
@@ -1468,6 +1493,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     #if canImport(SaytileKit)
     private func switchProfile(_ action: String, source: URL?, groups: [String], token: String) async throws -> ProfileReply {
+        guard !PublicReleasePreset.isActive else {
+            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 3,
+                          userInfo: [NSLocalizedDescriptionKey: "此版本未开放旧测试版的资料导入。当前资料已保留。"])
+        }
         guard updater?.canSwitchProfile != false else {
             throw NSError(domain: "com.holdsnow.nearpane.profile", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])

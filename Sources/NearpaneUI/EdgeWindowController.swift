@@ -253,7 +253,7 @@ public final class EdgeWindowController: NSWindowController {
                                            content: content, voice: voice, tray: tray, floating: floating,
                                            toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                                            voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-                                           notesHeight: modules?.notebook.sidebarHeight(width: notesWidth) ?? 44,
+                                           notesHeight: notebookHeight(width: notesWidth, content: content),
                                            pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count,
                                            expanded: host.registry.expandedID != nil,
                                            spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
@@ -281,7 +281,7 @@ public final class EdgeWindowController: NSWindowController {
                     open.sizeForm(width: frame.width, height: max(1, frame.height - PanelSizeMetrics.minimumSide),
                                   content: content, voice: voice, tray: tray, temporarilyExpanded: true,
                                   voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1,
-                                  lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: modules?.notebook.sidebarHeight(width: frame.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+                                  lyricsHeight: modules?.lyricsHeight ?? 0, notesHeight: notebookHeight(width: frame.width, content: content), toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                                   pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count) == .full
                 }
                 while !fits(frame) && frame.width < limit {
@@ -360,12 +360,21 @@ public final class EdgeWindowController: NSWindowController {
             pinnedCount: display.secondary ? 0 : host.registry.pinnedModules.count, expanded: false,
             settings: config, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
             voiceCompact: modules?.voiceCompact ?? false, trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
-            notesHeight: modules?.notebook.sidebarHeight(width: horizontal ? 240 : size.width) ?? 44, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+            notesHeight: notebookHeight(width: horizontal ? 240 : size.width, content: content), toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
             edge: config.edge ?? host.configuration.edge,
             spaceCount: display.spaceCountResolved ? display.spaceCount : 0,
             displayAspectRatio: display.displayAspectRatio)
         material.configure(size: size, layout: materialLayout, settings: config)
         hasPlacement = true
+    }
+
+    private func notebookHeight(width: Double, content: PanelContent) -> Double {
+        // Loading a legacy notebook may migrate it. A layout measurement must
+        // not open an unavailable or disabled module's personal data.
+        guard content == .full || content == .toolsOnly,
+              host.registry.manifests.contains(where: { $0.id == BuiltinCatalog.memo }),
+              host.registry.preferences.contains(where: { $0.id == BuiltinCatalog.memo && $0.enabled }) else { return 44 }
+        return modules?.notebook.sidebarHeight(width: width) ?? 44
     }
 
     @objc func toggleTemporaryExpansion() {

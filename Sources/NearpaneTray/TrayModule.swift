@@ -186,8 +186,12 @@ public final class TrayModule: HostModule {
         collectionAttempt = ticket
         await collectionDrain?.value
         guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
+        var failureContext = CaptureDiagnosticContext.source
         do {
-            guard try await !owner.store.capturePaused() else { issue = "Riftlet 已暂停截图收录。"; return }
+            let paused = try await owner.store.capturePaused()
+            guard !paused || (productAttachments && restoring == nil) else {
+                issue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
+            }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
             do { currentSource = try await provider.currentDirectory() }
@@ -204,16 +208,23 @@ public final class TrayModule: HostModule {
                 self.issue = notice
             }
             collection = current
+            // Restoring a saved choice preserves its pause. Selecting a source
+            // explicitly is the user's request to resume this host-owned module.
+            if paused { try await owner.store.setCapturePaused(false) }
+            guard self.owner === owner, collection === current, collectionAttempt == ticket else { return }
             try await current.start()
             guard collection === current, collectionAttempt == ticket else { return }
-            if let consent, restoring == nil { try consent.save(in: owner.root) }
+            if let consent, restoring == nil {
+                failureContext = .privateStorage
+                try consent.save(in: owner.root)
+            }
             hasSavedCollection = consent != nil
             collectionEnabled = true; issue = nil
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
                 haltCollection()
                 issue = (error as? CaptureFolderFailure)?.localizedDescription
-                    ?? CaptureDiagnostic.classify(error, context: .source).userMessage
+                    ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage
             }
         }
     }

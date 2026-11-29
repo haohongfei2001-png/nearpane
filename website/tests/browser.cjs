@@ -17,7 +17,7 @@ const assert = require('node:assert/strict');
       userDataDir: profile,
       args: ['--no-first-run', '--disable-extensions']
     });
-    const report = { kind: 'isolated-static-site-browser-test', browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
+    const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
     for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
       const page = await browser.newPage();
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
@@ -46,9 +46,14 @@ const assert = require('node:assert/strict');
       report.screenshots.push(viewport.name + '-release.png');
       for (const file of ['help.html', 'privacy.html', 'credits.html']) {
         const response = await page.goto(report.baseURL + file, { waitUntil: 'networkidle0' });
-        assert(response.ok());
+        // A second viewport may revalidate an already loaded HTML page.
+        assert(response && (response.ok() || response.status() === 304), file + ': HTTP ' + response?.status());
         assert(await page.$('h1'));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (file === 'help.html' && viewport.name === 'desktop') {
+          await page.screenshot({ path: path.join(out, 'desktop-help.png') });
+          report.screenshots.push('desktop-help.png');
+        }
       }
       report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, realImagesLoaded: true, modeSwitchPassed: true, HOLDExposesNoDownload: true, allHelpPagesLoadWithoutOverflow: true });
       await page.close();

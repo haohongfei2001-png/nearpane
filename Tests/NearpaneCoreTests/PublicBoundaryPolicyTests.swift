@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NearpaneCore
 
@@ -5,12 +6,20 @@ struct PublicBoundaryPolicyTests {
     private let screen = ScreenGeometry(id: "display", frame: .init(width: 1440, height: 900),
                                         visibleFrame: .init(x: 0, y: 30, width: 1440, height: 840))
 
+    @Test func upgradePreservesExplicitDisableAndPauseWithoutTreatingOldDefaultAsAChoice() throws {
+        #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"off","ratio":0.5}"#.utf8)) == nil)
+        #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"off","display":"previous-display"}"#.utf8)) == false)
+        #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"paused"}"#.utf8)) == false)
+        #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"active"}"#.utf8)) == true)
+        #expect(try PublicBoundaryPolicy.legacyEnabled(from: Data(#"{"mode":"active","pendingStop":"disable"}"#.utf8)) == false)
+    }
+
     @Test func emptyContentAndHiddenSidebarKeepTheSameReservation() throws {
         var configuration = HostConfiguration()
-        let ordinary = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        let ordinary = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
         configuration.surfaceHidden = true
         configuration.modules = []
-        let hidden = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        let hidden = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
         #expect(ordinary == hidden)
         #expect(ordinary.ordinary.width < ordinary.usable.width)
     }
@@ -18,8 +27,8 @@ struct PublicBoundaryPolicyTests {
     @Test func allFourEdgesUseCommittedThicknessWithoutTilingSiblings() throws {
         for edge in SurfaceEdge.allCases {
             var configuration = HostConfiguration(); configuration.edge = edge
-            let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
-            let corrected = try #require(PublicBoundaryPolicy.correction(reservation.usable, reservation: reservation))
+            let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+            let corrected = try #require(try PublicBoundaryPolicy.correction(reservation.usable, reservation: reservation))
             #expect(corrected == reservation.ordinary)
             #expect(try PublicBoundaryPolicy.correction(corrected, reservation: reservation) == nil)
             if edge.isHorizontal { #expect(corrected.width == reservation.usable.width) }
@@ -29,14 +38,14 @@ struct PublicBoundaryPolicyTests {
 
     @Test func anotherDisplayIsNotDraggedIntoTheReservedDisplay() throws {
         let configuration = HostConfiguration()
-        let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
+        let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: configuration, screens: [screen]))
         #expect(try PublicBoundaryPolicy.correction(.init(x: -900, y: 100, width: 600, height: 500), reservation: reservation) == nil)
     }
 
     @Test func spanningWindowAlsoLeavesTheReservedStripClear() throws {
-        let reservation = try #require(PublicBoundaryPolicy.reservation(configuration: HostConfiguration(), screens: [screen]))
+        let reservation = try #require(try PublicBoundaryPolicy.reservation(configuration: HostConfiguration(), screens: [screen]))
         let crossing = SurfaceRect(x: 1350, y: 100, width: 600, height: 500)
-        let corrected = try #require(PublicBoundaryPolicy.correction(crossing, reservation: reservation))
+        let corrected = try #require(try PublicBoundaryPolicy.correction(crossing, reservation: reservation))
         #expect(corrected.x >= 1440)
         #expect(corrected.width == crossing.width)
     }

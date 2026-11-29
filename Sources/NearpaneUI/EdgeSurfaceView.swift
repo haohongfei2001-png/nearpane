@@ -157,7 +157,7 @@ public struct EdgeSurfaceView: View {
                 .place(in: rect)
             }
             #endif
-            if let notebook = modules?.notebook, let rect = layout.additionalTools[BuiltinCatalog.memo] {
+            if let rect = layout.additionalTools[BuiltinCatalog.memo], let notebook = modules?.notebook {
                 Group {
                     if layout.collapsedTools.contains(BuiltinCatalog.memo) {
                         stowedNotes(notebook, horizontal: layout.isHorizontal)
