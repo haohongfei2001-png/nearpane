@@ -1,0 +1,43 @@
+{
+  "product_baseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+  "adapter_enum": "Products/LyricTile/Sources/LyricPlayback/PlaybackTypes.swift",
+  "verified_release": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49",
+  "native_evidence_run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46024615269",
+  "players": [
+    {
+      "id": "appleMusic",
+      "name": "Apple Music",
+      "implementation": "Apple Events adapter",
+      "status": "Actual local playback, lyrics, seek, pause/resume, hover, two-track switching verified in build49; current Nearpane capture also observed"
+    },
+    {
+      "id": "qqMusic",
+      "name": "QQ 音乐",
+      "implementation": "MediaRemote adapter",
+      "status": "Actual local playback, lyrics, seek, pause/resume and hover verified in build49; previous Nearpane recording available"
+    },
+    {
+      "id": "netease",
+      "name": "网易云音乐",
+      "implementation": "MediaRemote adapter",
+      "status": "Actual local playback, lyrics, seek, pause/resume and hover verified in build49; no new visual footage claimed"
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "implementation": "Apple Events adapter exists, including metadata, artwork URL and controls",
+      "status": "No actual signed-in playback verification found",
+      "film_label": "测试中"
+    }
+  ],
+  "scope": "All four implemented PlayerID values are named. Distinguish actual tested clients from Spotify pending real playback. No claim of entire subscription catalog coverage or universal online lyrics.",
+  "excluded": [
+    "IINA",
+    "Cog",
+    "VLC",
+    "酷狗音乐",
+    "酷我音乐",
+    "YouTube Music"
+  ],
+  "reason_excluded": "No admitted source in the current PlayerID enum."
+}

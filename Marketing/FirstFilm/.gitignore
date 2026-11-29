@@ -1,0 +1,14 @@
+out/
+__pycache__/
+*.pyc
+assets/native/
+assets/audio/
+assets/environment/
+assets/fonts/
+assets/music-source/candidates/
+assets/music-source/player-ready/*.m4a
+assets/music-source/qq-compatibility/*.mp3
+assets/workspace/*.pdf
+assets/workspace/*.png
+assets/workspace/fonts/
+*.zip

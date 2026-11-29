@@ -1,0 +1,15 @@
+{
+  "revision": 6,
+  "scope": "Chinese landscape, no narration",
+  "status": "Building actual video",
+  "product_baseline": "825af38cbe7f7dab2155d7f3aaae5518fc1e85c6",
+  "changes": [
+    "Remove all narration",
+    "Show real supported player logos/names rather than QQ screen",
+    "Shorten reading scene",
+    "Remove outer rounded desktop viewport from product closeups",
+    "Native control and composition evidence where available",
+    "Retain truthful source clock and actual UI"
+  ],
+  "source_files_recovered": true
+}
