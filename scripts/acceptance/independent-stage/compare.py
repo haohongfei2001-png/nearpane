@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Same-runner ABBA measurements through an explicit native R4 scenario.
 
-Each donor retains its own clean source pin and embedded worker. The current
-checkout supplies one common external harness. Original failures remain failures;
-this report grants no product, target-OS or release qualification.
+Code comparisons retain each donor's clean source pin and embedded worker.
+Instrumentation comparisons run one identical sealed donor with diagnostic then
+production trace policies. The current checkout supplies one common external
+harness. Original failures remain failures; no result grants qualification.
 """
 import argparse
 import hashlib
@@ -19,9 +20,28 @@ import subprocess
 import sys
 import uuid
 
-from run import ROOT, atomic, runtime_checks, select_toolchain
+from run import ROOT, TRACE_VARIABLES, atomic, runtime_checks, select_toolchain
 
 MEASUREMENT_SOURCE = "Sources/NearpaneUI/IndependentStageAcceptance.swift"
+TRACE_POLICIES = {"code": {"A": "diagnostic", "B": "diagnostic"},
+                  "instrumentation": {"A": "diagnostic", "B": "production"}}
+
+
+def validate_comparison(bundles, comparison_kind, product_scenario, order="ABBA"):
+    if comparison_kind not in TRACE_POLICIES: raise ValueError("unknownComparisonKind")
+    if comparison_kind == "code":
+        if bundles["A"]["revision"] == bundles["B"]["revision"]:
+            raise ValueError("distinctBaselineAndCandidateRequired")
+    else:
+        donor = bundles["A"]
+        if order != "ABBA": raise ValueError("instrumentationRequiresABBAOrder")
+        if product_scenario != "switching": raise ValueError("instrumentationRequiresSwitchingMeasurement")
+        if (donor != bundles["B"] or not Path(donor.get("app", "")).is_absolute()
+                or not re.fullmatch(r"[0-9a-f]{40}", donor.get("revision", ""))
+                or any(not re.fullmatch(r"[0-9a-f]{64}", donor.get(key, ""))
+                       for key in ("hostSHA256", "workerSHA256", "infoSHA256"))):
+            raise ValueError("instrumentationRequiresIdenticalSealedDonor")
+    return dict(TRACE_POLICIES[comparison_kind])
 
 
 def digest(path):
@@ -197,10 +217,17 @@ def distribution(values):
             "p95MS": ordered[math.ceil(len(ordered) * .95) - 1], "maxMS": ordered[-1]}
 
 
-def comparison(runs, order, iterations, product_scenario="full"):
+def comparison(runs, order, iterations, product_scenario="full", comparison_kind="code"):
+    if comparison_kind not in TRACE_POLICIES: raise ValueError("unknownComparisonKind")
+    policies = TRACE_POLICIES[comparison_kind]
+    environments = {label: dict.fromkeys(TRACE_VARIABLES, "1") if policy == "diagnostic" else {}
+                    for label, policy in policies.items()}
     expected = {f"singletonCycle/{index}" for index in range(1 + iterations * 3)}
     common = set.intersection(*(set(r["measurement"]["samples"]) for r in runs)) if runs else set()
-    complete = (len(runs) == len(order) and common == expected and
+    complete = ([r.get("label") for r in runs] == list(order) and common == expected and
+                all(r.get("tracePolicy") == policies[r["label"]] and
+                    r.get("traceEnvironment") == environments[r["label"]] for r in runs) and
+                (comparison_kind != "instrumentation" or (product_scenario == "switching" and order == "ABBA")) and
                 all(r["cleanup"]["confirmed"] and r.get("conditions") == runs[0].get("conditions") for r in runs)
                 and bool(runs[0].get("conditions")) and product_scenario in ("full", "switching")
                 and all(r.get("productScenario", "full") == product_scenario for r in runs)
@@ -208,27 +235,37 @@ def comparison(runs, order, iterations, product_scenario="full"):
                     r.get("productStatus") == "MEASUREMENT_COMPLETE" and r.get("actualR4Inputs") == len(expected)
                     and r.get("productQualificationGranted") is False for r in runs)))
     result = {"status": "COMPARABLE" if complete else "INCOMPLETE", "qualificationGranted": False,
-              "productScenario": product_scenario,
+              "productScenario": product_scenario, "comparisonKind": comparison_kind, "tracePolicies": dict(policies),
+              "measurementScope": "same-code instrumentation overhead" if comparison_kind == "instrumentation" else "code revision comparison",
               "sharedSteps": sorted(common, key=lambda s: int(s.rsplit("/", 1)[1])),
               "expectedSamplesPerRun": len(expected), "completedRuns": len(runs),
               "statistics": "medianMS averages the two middle values for an even count; receipt p50 is nearest-rank",
               "limits": "Same runner and boot, fresh profiles/fixtures; OS caches and background load are not eliminated. "
                         "Later product failures remain failures. These timings end at double physical confirmation, not WAL settlement."}
+    if comparison_kind == "instrumentation":
+        result["limits"] += " The code is identical; a trace-policy difference is not a source-code speedup."
     for group, steps in (("cold", common & {"singletonCycle/0"}), ("warm", common - {"singletonCycle/0"})):
         values = {label: distribution([r["measurement"]["samples"][step]["pressToDoubleReadMS"]
                   for r in runs if r["label"] == label for step in steps]) for label in "AB"}
         if complete and all(values[label]["samples"] for label in "AB"):
-            delta = values["B"]["medianMS"] - values["A"]["medianMS"]
-            values["candidateMinusBaselineMedianMS"] = delta
-            values["candidateMedianChangePercent"] = 100 * delta / values["A"]["medianMS"]
+            if comparison_kind == "instrumentation":
+                delta = values["A"]["medianMS"] - values["B"]["medianMS"]
+                values["diagnosticMinusProductionMedianMS"] = delta
+                values["diagnosticMedianOverheadPercent"] = 100 * delta / values["B"]["medianMS"]
+            else:
+                delta = values["B"]["medianMS"] - values["A"]["medianMS"]
+                values["candidateMinusBaselineMedianMS"] = delta
+                values["candidateMedianChangePercent"] = 100 * delta / values["A"]["medianMS"]
         result[group] = values
     return result
 
 
-def collect(output, env, archive, bundles, order, iterations, initial_host, product_scenario="full"):
+def collect(output, env, archive, bundles, order, iterations, initial_host, product_scenario="full", comparison_kind="code"):
     if product_scenario not in ("full", "switching"): raise ValueError("unknownProductScenario")
+    policies = validate_comparison(bundles, comparison_kind, product_scenario, order)
     report = {"schema": 1, "order": order, "iterations": iterations, "qualificationGranted": False,
-              "productScenario": product_scenario,
+              "productScenario": product_scenario, "comparisonKind": comparison_kind, "tracePolicies": policies,
+              "measurementScope": "same-code instrumentation overhead" if comparison_kind == "instrumentation" else "code revision comparison",
               "host": initial_host, "harnessRevision": bundles["B"]["revision"],
               "externalControllerArchiveSHA256": digest(archive), "bundles": bundles, "runs": [],
               "hostSampling": "disabledByRequest", "comparison": {"status": "NOT_RUN"}}
@@ -242,25 +279,31 @@ def collect(output, env, archive, bundles, order, iterations, initial_host, prod
         except (OSError, ValueError, subprocess.SubprocessError) as error:
             report["stoppedReason"] = type(error).__name__ + ": " + str(error); break
         directory = output / f"{ordinal:02d}-{label}-{donor['revision'][:8]}"
-        print(f"comparison {ordinal}/{len(order)} {label} {donor['revision']}", flush=True)
+        policy = policies[label]
+        print(f"comparison {ordinal}/{len(order)} {label} {donor['revision']} trace={policy}", flush=True)
         try:
             result = runtime_checks(directory, env, archive, Path(donor["app"]), iterations,
-                                    donor["revision"], host_sampling=False, product_scenario=product_scenario)
+                                    donor["revision"], host_sampling=False, product_scenario=product_scenario,
+                                    trace_policy=policy)
             product = result.get("productReceipt") or {}
             gate = cleanup_gate(result, directory)
             run = {"ordinal": ordinal, "label": label, "revision": donor["revision"], "directory": directory.name,
                    "runtimeSummarySHA256": digest(directory / "summary.json"),
                    "productStatus": product.get("status"), "productReason": product.get("reason"),
                    "productScenario": product.get("productScenario", "full"),
+                   "tracePolicy": result.get("tracePolicy"), "traceEnvironment": result.get("traceEnvironment"),
                    "actualR4Inputs": product.get("actualR4Inputs"), "productQualificationGranted": product.get("qualificationGranted"),
                    "originalOverall": result.get("overall"), "cleanup": gate, "conditions": fixture_conditions(directory),
                    "measurement": singleton_samples(product, iterations)}
             atomic(directory / "comparison-run.json", run)
             report["runs"].append(run)
-            report["comparison"] = comparison(report["runs"], order, iterations, product_scenario)
+            report["comparison"] = comparison(report["runs"], order, iterations, product_scenario, comparison_kind)
             atomic(output / "comparison.json", report)
             if not gate["confirmed"]:
                 report["stoppedReason"] = "cleanupUnconfirmed"; break
+            expected_environment = dict.fromkeys(TRACE_VARIABLES, "1") if policy == "diagnostic" else {}
+            if run["tracePolicy"] != policy or run["traceEnvironment"] != expected_environment:
+                report["stoppedReason"] = "tracePolicyUnconfirmed"; break
             if run["productScenario"] != product_scenario:
                 report["stoppedReason"] = "productScenarioMismatch"; break
         except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError) as error:
@@ -268,7 +311,7 @@ def collect(output, env, archive, bundles, order, iterations, initial_host, prod
             # runtime_checks owns native cleanup. Never issue another run after
             # an exception whose cleanup outcome this orchestrator cannot prove.
             break
-    report["comparison"] = comparison(report["runs"], order, iterations, product_scenario)
+    report["comparison"] = comparison(report["runs"], order, iterations, product_scenario, comparison_kind)
     atomic(output / "comparison.json", report)
     return report
 
@@ -281,6 +324,8 @@ def main():
         parser.add_argument("--" + label + "-revision", required=True)
     parser.add_argument("--archive", type=Path, required=True, help="common external harness archive; products keep their own worker")
     parser.add_argument("--order", choices=("ABBA", "BAAB", "AB", "BA"), default="ABBA")
+    parser.add_argument("--comparison-kind", choices=("code", "instrumentation"), default="code",
+                        help="instrumentation requires one identical sealed donor; A=diagnostic, B=production")
     parser.add_argument("--product-scenario", choices=("full", "switching"), default="full",
                         help="same explicit scenario for both donors; switching grants measurement only")
     parser.add_argument("--iterations", type=int, choices=range(1, 11), default=3)
@@ -296,20 +341,23 @@ def main():
         if (command("git", "rev-parse", "HEAD") != args.candidate_revision
                 or command("git", "status", "--porcelain", "--untracked-files=no")):
             raise ValueError("cleanCandidateHarnessCheckoutRequired")
-        if args.baseline_revision == args.candidate_revision:
+        if args.comparison_kind == "code" and args.baseline_revision == args.candidate_revision:
             raise ValueError("distinctBaselineAndCandidateRequired")
         blobs = [command("git", "rev-parse", revision + ":" + MEASUREMENT_SOURCE)
                  for revision in (args.baseline_revision, args.candidate_revision)]
         if blobs[0] != blobs[1]: raise ValueError("productMeasurementSourceChanged")
         bundles = {label: bundle_identity(app.resolve(strict=True), revision) for label, app, revision in
                    (("A", args.baseline_app, args.baseline_revision), ("B", args.candidate_app, args.candidate_revision))}
+        validate_comparison(bundles, args.comparison_kind, args.product_scenario, args.order)
         archive = args.archive.resolve(strict=True)
         toolchain = select_toolchain(env)
         if toolchain["status"] != "AVAILABLE": raise ValueError("installedCargoUnavailable")
-        report = collect(output, env, archive, bundles, args.order, args.iterations, host_identity(), args.product_scenario)
+        report = collect(output, env, archive, bundles, args.order, args.iterations, host_identity(), args.product_scenario,
+                         args.comparison_kind)
         return 0 if report["comparison"]["status"] == "COMPARABLE" else 1
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         atomic(output / "comparison.json", {"schema": 1, "status": "BLOCKED", "qualificationGranted": False,
+               "comparisonKind": args.comparison_kind,
                "reason": type(error).__name__ + ": " + str(error)})
         return 2
 

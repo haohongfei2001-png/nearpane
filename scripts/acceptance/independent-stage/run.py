@@ -24,6 +24,7 @@ from host_crash import run_host_crash
 from package import package
 
 HERE = Path(__file__).resolve().parent
+TRACE_VARIABLES = ("NP_SPACES_TOPOLOGY_TRACE", "NP_SPACES_LAUNCH_TRACE")
 HOST_SAMPLE_REASONS = {
     "host-startup-main-thread": "hostExitedBeforeStartupSample",
     "host-main-thread": "successfulR4PressNotObserved",
@@ -498,11 +499,18 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
-def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full"):
+def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
+                   trace_policy="diagnostic"):
     if product_scenario not in ("full", "switching"):
         raise ValueError("unknownProductScenario")
+    if trace_policy not in ("diagnostic", "production"):
+        raise ValueError("unknownTracePolicy")
     out.mkdir()
-    env = dict(env, NP_SPACES_TOPOLOGY_TRACE="1", NP_SPACES_LAUNCH_TRACE="1")
+    env = dict(env)
+    for name in TRACE_VARIABLES:
+        if trace_policy == "diagnostic": env[name] = "1"
+        else: env.pop(name, None)  # Presence enables several native traces, including a value of "0".
+    trace_environment = {name: env[name] for name in TRACE_VARIABLES if name in env}
     sampling_policy = "enabled" if host_sampling else "disabledByRequest"
     try:
         with (out / "kit-build.log").open("x") as stdout, (out / "kit-build.stderr.log").open("x") as stderr:
@@ -513,6 +521,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   "engine": "NOT_RUN", "R4ProductPath": "NOT_RUN", "platformForeignMechanism": "NOT_RUN",
                   "fixtureProcessesStarted": 0, "foreignWindowWrites": 0, "qualificationGranted": False,
                   "hostSampling": sampling_policy, "productScenario": product_scenario,
+                  "tracePolicy": trace_policy, "traceEnvironment": trace_environment,
                   "buildLog": "kit-build.log", "buildStderr": "kit-build.stderr.log"}
         atomic(out / "summary.json", result)
         return result
@@ -663,6 +672,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     result = evaluate(engine, product, platform_diagnostic)
     result.update(engineReceipt=engine, productReceipt=product, fixtureCleanup=cleanup, hostSampling=sampling_policy,
                   productScenario=product_scenario,
+                  tracePolicy=trace_policy, traceEnvironment=trace_environment,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -684,6 +694,8 @@ def main():
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
     p.add_argument("--no-host-sampling", action="store_true",
                    help="run the unchanged product acceptance without diagnostic Host sampling")
+    p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
+                   help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
     os.umask(0o077)
     out = a.output.resolve()
@@ -694,7 +706,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     summary = {"schema": 1, "revision": revision, "buildRunID": env["NEARPANE_RUN_ID"], "toolchain": toolchain,
                "hostSampling": "disabledByRequest" if a.no_host_sampling else "enabled",
-               "productScenario": a.product_scenario,
+               "productScenario": a.product_scenario, "tracePolicy": a.trace_policy,
                "source": "NOT_RUN", "runtime": "NOT_RUN",
                "candidate": {"status": "SUPPLIED", "completeApp": str(a.product_host)} if a.product_host else {"status": "NOT_RUN"}}
     print("revision", revision, "buildRunID", env["NEARPANE_RUN_ID"], "scope", a.scope, flush=True)
@@ -720,7 +732,7 @@ def main():
         if archive and archive.is_file():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
-                                                  product_scenario=a.product_scenario)
+                                                  product_scenario=a.product_scenario, trace_policy=a.trace_policy)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

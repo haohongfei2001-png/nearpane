@@ -18,6 +18,10 @@ on:
         description: 'Optional exact 40-character baseline SHA for same-runner Release ABBA comparison'
         type: string
         default: ''
+      instrumentation_comparison:
+        description: 'Measure opt-in trace overhead with one identical Release donor (diagnostic/production/production/diagnostic)'
+        type: boolean
+        default: false
   push:
     branches: ['pro/independent-stage-engine-20261126']
 permissions:
@@ -94,8 +98,58 @@ jobs:
             ${{ runner.temp }}/independent-comparison-build/
           if-no-files-found: warn
           retention-days: 30
+  instrumentation-comparison:
+    name: Same-code trace overhead (ABBA)
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.instrumentation_comparison == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    concurrency:
+      group: independent-stage-instrumentation-${{ github.ref }}-${{ github.run_id }}
+      cancel-in-progress: false
+    env:
+      NEARPANE_RUN_ID: instrumentation-${{ github.run_id }}
+      NEARPANE_HOSTED_PLATFORM_ONLY: '0'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate comparison and cleanup contracts
+        run: |
+          python3 -B scripts/acceptance/independent-stage/test_compare.py
+          python3 -B scripts/acceptance/independent-stage/test_lifecycle_runner.py
+      - name: Build one complete Release donor
+        run: |
+          mkdir -p "$RUNNER_TEMP/independent-instrumentation-build"
+          bash scripts/build-app.sh release > "$RUNNER_TEMP/independent-instrumentation-build/release.log" 2>&1
+      - name: Measure diagnostic and production trace policies with the same sealed app
+        run: |
+          release_app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app"
+          native_archive="$(bash scripts/build-window-engine.sh)"
+          python3 -B scripts/acceptance/independent-stage/compare.py "$RUNNER_TEMP/independent-instrumentation" \
+            --baseline-app "$release_app" --baseline-revision "$GITHUB_SHA" \
+            --candidate-app "$release_app" --candidate-revision "$GITHUB_SHA" \
+            --archive "$native_archive" --comparison-kind instrumentation \
+            --order ABBA --iterations 3 --product-scenario switching
+      - name: Preserve trace-overhead receipts and original failures
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-independent-instrumentation-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/independent-instrumentation/**/*.json
+            ${{ runner.temp }}/independent-instrumentation/**/*.jsonl
+            ${{ runner.temp }}/independent-instrumentation/**/*.log
+            ${{ runner.temp }}/independent-instrumentation/**/*.xml
+            !${{ runner.temp }}/independent-instrumentation/**/*.app/**
+            ${{ runner.temp }}/independent-instrumentation-build/
+          if-no-files-found: warn
+          retention-days: 30
   implementation:
     name: Independent Stage (${{ matrix.lane }})
+    # An explicit instrumentation-only request measures identical code. The
+    # preceding product commit has its own unchanged FAST/FULL qualification run.
+    if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.instrumentation_comparison == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]'))) }}
     strategy:
       fail-fast: false
       matrix:

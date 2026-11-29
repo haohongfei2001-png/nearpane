@@ -5,12 +5,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from compare import cleanup_gate, collect, comparison, distribution, singleton_samples
+from compare import TRACE_VARIABLES, cleanup_gate, collect, comparison, distribution, singleton_samples, validate_comparison
 
 
-def product_receipt():
+def product_receipt(iterations=1):
     events = []
-    for index, milliseconds in enumerate((100, 200, 300, 400)):
+    for index in range(1 + iterations * 3):
+        milliseconds = (index + 1) * 100
         start = 10 + index * 5
         end = start + milliseconds / 1000
         step = f"singletonCycle/{index}"
@@ -23,13 +24,14 @@ def product_receipt():
     # The later stack failure remains a failure even if these four inputs were
     # measured and all native state was positively returned.
     return {"status": "FAIL", "reason": "stack", "events": events, "cleanup": True,
-            "actualR4Inputs": 4, "productScenario": "full", "qualificationGranted": False,
+            "actualR4Inputs": 1 + iterations * 3, "productScenario": "full", "qualificationGranted": False,
             "stageWindowShutdown": {"released": True},
             "shutdownReturnReadback": {"confirmed": True, "observations": [{}, {}]}}
 
 
-def result_receipt():
-    return {"engineReceipt": {"cleanup": True}, "productReceipt": product_receipt(),
+def result_receipt(iterations=1):
+    return {"engineReceipt": {"cleanup": True}, "productReceipt": product_receipt(iterations),
+            "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
             "ciWorkspaceCleanup": {"status": "READY", "cleanup": True, "process": {"exit": 0}},
             "fixtureCleanup": [{"exit": 0}, {"exit": 0}], "overall": "INCOMPLETE"}
 
@@ -88,6 +90,7 @@ class NativeComparisonTests(unittest.TestCase):
     def test_only_common_labels_are_reported_and_incomplete_series_cannot_claim_improvement(self):
         measurement = singleton_samples(product_receipt(), 1)
         runs = [{"label": label, "measurement": copy.deepcopy(measurement),
+                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
                  "cleanup": {"confirmed": True}, "conditions": [[1, 2], [3]]} for label in "ABBA"]
         complete = comparison(runs, "ABBA", 1)
         self.assertEqual(complete["status"], "COMPARABLE")
@@ -101,12 +104,14 @@ class NativeComparisonTests(unittest.TestCase):
 
     def test_changed_fixture_layout_does_not_become_controlled_comparison(self):
         runs = [{"label": label, "measurement": singleton_samples(product_receipt(), 1),
+                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
                  "cleanup": {"confirmed": True}, "conditions": [[index], [3]]}
                 for index, label in enumerate("AB")]
         self.assertEqual(comparison(runs, "AB", 1)["status"], "INCOMPLETE")
 
     def test_switching_requires_matching_explicit_measurement_receipts(self):
         runs = [{"label": label, "measurement": singleton_samples(product_receipt(), 1),
+                 "tracePolicy": "diagnostic", "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1"),
                  "cleanup": {"confirmed": True}, "conditions": [[1, 2], [3]], "productScenario": "switching",
                  "productStatus": "MEASUREMENT_COMPLETE", "actualR4Inputs": 4, "productQualificationGranted": False}
                 for label in "ABBA"]
@@ -170,14 +175,120 @@ class NativeComparisonTests(unittest.TestCase):
     def test_orchestrator_passes_one_explicit_switching_scenario_to_every_donor(self):
         self.run_collect(failed_cleanup=False, product_scenario="switching")
 
+    def test_instrumentation_requires_the_same_sealed_donor_and_code_comparisons_stay_distinct(self):
+        donor = {"app": "/sealed/Nearpane.app", "revision": "a" * 40,
+                 "hostSHA256": "1" * 64, "workerSHA256": "2" * 64, "infoSHA256": "3" * 64}
+        bundles = {"A": donor, "B": dict(donor)}
+        self.assertEqual(validate_comparison(bundles, "instrumentation", "switching"),
+                         {"A": "diagnostic", "B": "production"})
+        with self.assertRaisesRegex(ValueError, "distinctBaseline"):
+            validate_comparison(bundles, "code", "switching")
+        with self.assertRaisesRegex(ValueError, "RequiresSwitching"):
+            validate_comparison(bundles, "instrumentation", "full")
+        for order in ("AB", "BA", "BAAB"):
+            with self.subTest(order=order), self.assertRaisesRegex(ValueError, "RequiresABBAOrder"):
+                validate_comparison(bundles, "instrumentation", "switching", order)
+        for field in donor:
+            with self.subTest(field=field):
+                changed = copy.deepcopy(bundles)
+                changed["B"][field] = "/another/Nearpane.app" if field == "app" else "b" * len(donor[field])
+                with self.assertRaisesRegex(ValueError, "IdenticalSealedDonor"):
+                    validate_comparison(changed, "instrumentation", "switching")
+        unsealed = {"A": {"app": donor["app"], "revision": donor["revision"]},
+                    "B": {"app": donor["app"], "revision": donor["revision"]}}
+        with self.assertRaisesRegex(ValueError, "IdenticalSealedDonor"):
+            validate_comparison(unsealed, "instrumentation", "switching")
+
+    def test_instrumentation_reports_overhead_only_and_rejects_mismatched_policy_or_presence(self):
+        runs = [{"label": label, "measurement": singleton_samples(product_receipt(3), 3),
+                 "cleanup": {"confirmed": True}, "conditions": [[1, 2], [3]], "productScenario": "switching",
+                 "productStatus": "MEASUREMENT_COMPLETE", "actualR4Inputs": 10, "productQualificationGranted": False,
+                 "tracePolicy": "diagnostic" if label == "A" else "production",
+                 "traceEnvironment": dict.fromkeys(TRACE_VARIABLES, "1") if label == "A" else {}}
+                for label in "ABBA"]
+        complete = comparison(runs, "ABBA", 3, "switching", "instrumentation")
+        self.assertEqual(complete["status"], "COMPARABLE")
+        self.assertEqual(complete["expectedSamplesPerRun"], 10)
+        self.assertEqual(complete["measurementScope"], "same-code instrumentation overhead")
+        self.assertFalse(complete["qualificationGranted"])
+        for order, selected in (("AB", runs[:2]), ("BAAB", [runs[i] for i in (1, 0, 3, 2)])):
+            self.assertEqual(comparison(selected, order, 3, "switching", "instrumentation")["status"], "INCOMPLETE")
+        for group in ("cold", "warm"):
+            self.assertEqual(complete[group]["diagnosticMinusProductionMedianMS"], 0)
+            self.assertNotIn("candidateMinusBaselineMedianMS", complete[group])
+            self.assertNotIn("candidateMedianChangePercent", complete[group])
+        for index, key, value in ((1, "tracePolicy", "diagnostic"), (3, "tracePolicy", None),
+                                  (1, "traceEnvironment", dict.fromkeys(TRACE_VARIABLES, "0")),
+                                  (3, "traceEnvironment", {}), (3, "productStatus", "FAIL")):
+            with self.subTest(index=index, key=key):
+                changed = copy.deepcopy(runs); changed[index][key] = value
+                report = comparison(changed, "ABBA", 3, "switching", "instrumentation")
+                self.assertEqual(report["status"], "INCOMPLETE")
+                self.assertNotIn("diagnosticMinusProductionMedianMS", report["warm"])
+        self.assertEqual(comparison(runs, "ABBA", 3, "switching")["status"], "INCOMPLETE")
+
+    def test_instrumentation_keeps_failures_and_strict_terminal_wal_cleanup_with_one_donor(self):
+        for fault in (None, "product", "cleanup", "terminal", "wal", "policy"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temporary:
+                output = Path(temporary)
+                archive = output / "archive.a"; archive.write_bytes(b"unchanged external controller")
+                donor = {"app": str(output / "same.app"), "revision": "a" * 40,
+                         "hostSHA256": "1" * 64, "workerSHA256": "2" * 64, "infoSHA256": "3" * 64}
+                bundles = {"A": donor, "B": dict(donor)}
+                called = []
+                def execute(directory, env, actual_archive, app, iterations, revision,
+                            host_sampling, product_scenario, trace_policy):
+                    called.append(trace_policy)
+                    self.assertEqual((app, revision, iterations, actual_archive),
+                                     (Path(donor["app"]), donor["revision"], 3, archive))
+                    self.assertFalse(host_sampling)
+                    self.assertEqual(product_scenario, "switching")
+                    result = result_receipt(3)
+                    result.update(tracePolicy=trace_policy, traceEnvironment=
+                                  dict.fromkeys(TRACE_VARIABLES, "1") if trace_policy == "diagnostic" else {})
+                    product = result["productReceipt"]
+                    product.update(productScenario="switching", status="MEASUREMENT_COMPLETE")
+                    if len(called) == 2:
+                        if fault == "product": product.update(status="FAIL", reason="realFocusFailure")
+                        if fault == "cleanup": product["cleanup"] = False
+                        if fault == "policy": result["traceEnvironment"] = dict.fromkeys(TRACE_VARIABLES, "0")
+                    write_native_result(directory, result)
+                    profile = directory / "product/profile/Nearpane"
+                    if len(called) == 2 and fault == "terminal":
+                        path = next(profile.glob("spaces-worker-*.jsonl"))
+                        terminal = json.loads(path.read_text()); terminal["owned"] = 1
+                        path.write_text(json.dumps(terminal) + "\n")
+                    if len(called) == 2 and fault == "wal":
+                        (profile / "stage-visibility-v1.json").write_text(json.dumps({"version": 1, "owned": [1]}))
+                    return result
+                with patch("compare.host_identity", return_value={"boot": "same"}), \
+                        patch("compare.bundle_identity", return_value=donor), \
+                        patch("compare.runtime_checks", side_effect=execute):
+                    report = collect(output, {}, archive, bundles, "ABBA", 3, {"boot": "same"},
+                                     "switching", "instrumentation")
+                self.assertEqual(called, ["diagnostic", "production"] if fault in
+                                 ("cleanup", "terminal", "wal", "policy") else
+                                 ["diagnostic", "production", "production", "diagnostic"])
+                self.assertEqual(report["comparison"]["status"], "COMPARABLE" if fault is None else "INCOMPLETE")
+                self.assertFalse(report["qualificationGranted"])
+                self.assertTrue(all(r["revision"] == donor["revision"] and r["actualR4Inputs"] == 10
+                                    for r in report["runs"]))
+                if fault == "product":
+                    self.assertEqual((report["runs"][1]["productStatus"], report["runs"][1]["productReason"]),
+                                     ("FAIL", "realFocusFailure"))
+                if fault in ("cleanup", "terminal", "wal"):
+                    self.assertEqual(report["stoppedReason"], "cleanupUnconfirmed")
+                if fault == "policy": self.assertEqual(report["stoppedReason"], "tracePolicyUnconfirmed")
+
     def run_collect(self, failed_cleanup, product_scenario="full"):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary)
             archive = output / "archive.a"; archive.write_bytes(b"common external controller")
             bundles = {label: {"app": str(output / (label + ".app")), "revision": label.lower() * 40} for label in "AB"}
             called = []
-            def execute(directory, env, actual_archive, app, iterations, revision, host_sampling, product_scenario):
+            def execute(directory, env, actual_archive, app, iterations, revision, host_sampling, product_scenario, trace_policy):
                 called.append(revision)
+                self.assertEqual(trace_policy, "diagnostic")
                 self.assertEqual(product_scenario, expected_scenario)
                 self.assertFalse(host_sampling)
                 self.assertEqual(actual_archive, archive)

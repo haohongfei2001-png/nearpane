@@ -231,13 +231,15 @@ class LifecycleRunnerTests(unittest.TestCase):
             root = Path(directory)
             archive = root / "engine.a"
             archive.touch()
-            for disabled, scenario in ((False, "full"), (True, "full"), (True, "switching")):
-                output = root / (("disabled-" if disabled else "enabled-") + scenario)
+            for disabled, scenario, policy in ((False, "full", "diagnostic"), (True, "full", "diagnostic"),
+                                               (True, "switching", "diagnostic"), (True, "switching", "production")):
+                output = root / (("disabled-" if disabled else "enabled-") + scenario + "-" + policy)
                 argv = ["run.py", str(output), "--scope", "runtime", "--archive", str(archive),
                         "--product-host", str(root / "Nearpane.app")]
                 if disabled:
                     argv.append("--no-host-sampling")
                 if scenario == "switching": argv += ["--product-scenario", "switching"]
+                if policy == "production": argv += ["--trace-policy", policy]
                 with patch.object(sys, "argv", argv), patch("run.platform.system", return_value="Darwin"), \
                         patch("run.os.umask"), patch("run.select_toolchain", return_value={"status": "AVAILABLE"}), \
                         patch("run.subprocess.check_output", return_value="fixture-revision\n"), \
@@ -247,9 +249,11 @@ class LifecycleRunnerTests(unittest.TestCase):
                     self.assertEqual(main(), 1 if scenario == "switching" else 0)
                 self.assertEqual(runtime.call_args.kwargs["host_sampling"], not disabled)
                 self.assertEqual(runtime.call_args.kwargs["product_scenario"], scenario)
+                self.assertEqual(runtime.call_args.kwargs["trace_policy"], policy)
                 receipt = json.loads((output / "summary.json").read_text())
                 self.assertEqual(receipt["hostSampling"], "disabledByRequest" if disabled else "enabled")
                 self.assertEqual(receipt["productScenario"], scenario)
+                self.assertEqual(receipt["tracePolicy"], policy)
 
     def test_switching_receipt_cannot_launch_crash_or_lifecycle_or_claim_full_pass(self):
         apps = {name: {"executable": name} for name in ("FixtureA", "FixtureB", "Controller", "SplitViewHelper")}
@@ -294,13 +298,36 @@ class LifecycleRunnerTests(unittest.TestCase):
                 if status == "FAIL": self.assertEqual(result["productReceipt"]["reason"], "focus")
 
     def test_disabled_sampling_runs_the_product_command_and_records_explicit_disabled_receipts(self):
+        self.run_unsampled_product("diagnostic")
+
+    def test_production_trace_policy_reaches_the_real_child_without_either_inherited_trace_variable(self):
+        self.run_unsampled_product("production")
+
+    def test_unknown_trace_policy_cannot_build_or_launch_native_tools(self):
+        with tempfile.TemporaryDirectory() as directory, patch("run.build") as build:
+            output = Path(directory) / "runtime"
+            with self.assertRaisesRegex(ValueError, "unknownTracePolicy"):
+                runtime_checks(output, {}, Path(directory) / "engine.a", "host", 3, "revision", trace_policy="off")
+            self.assertFalse(output.exists())
+            build.assert_not_called()
+
+    def run_unsampled_product(self, trace_policy):
         real_popen = subprocess.Popen
         product_sampling = []
         fixture_pids = iter((601, 602))
+        original_env = {"NP_SPACES_LAUNCH_TRACE": "inherited", "NP_SPACES_TOPOLOGY_TRACE": "0", "UNCHANGED": "kept"}
+        expected_trace = {"NP_SPACES_LAUNCH_TRACE": "1", "NP_SPACES_TOPOLOGY_TRACE": "1"} if trace_policy == "diagnostic" else {}
+
+        def check_environment(env):
+            self.assertEqual({key: env[key] for key in expected_names if key in env}, expected_trace)
+            self.assertEqual(env["UNCHANGED"], "kept")
+
+        expected_names = ("NP_SPACES_LAUNCH_TRACE", "NP_SPACES_TOPOLOGY_TRACE")
 
         def popen(command, **kwargs):
             self.assertNotEqual(str(command[0]), "/usr/bin/sample")
             if command[0] in ("fixture-a", "fixture-b"):
+                check_environment(kwargs["env"])
                 return type("Fixture", (), {"pid": next(fixture_pids)})()
             return real_popen(command, **kwargs)
 
@@ -308,6 +335,7 @@ class LifecycleRunnerTests(unittest.TestCase):
             return {"pid": child.pid, "birth": 1, "windows": [{"number": index + 1} for index in range(count)]}
 
         def run_process(command, out, name, env, *args, **kwargs):
+            check_environment(env)
             if name == "engine":
                 config = json.loads((out / "config.json").read_text())
                 (out / "engine-result.json").write_text(json.dumps({"status": "PASS", "cleanup": True, "nonce": config["nonce"]}))
@@ -321,12 +349,14 @@ class LifecycleRunnerTests(unittest.TestCase):
             host = root / "controlled-product"
             host.write_text("#!" + sys.executable + "\n" + """
 from pathlib import Path
-import json, sys
+import json, os, sys
 config = json.loads(Path(sys.argv[-1]).read_text())
 output = Path(config['output'])
 (output / 'product-action-ran').write_text('controlled action executed')
 (output / 'product-result.json').write_text(json.dumps({'status': 'FAIL', 'cleanup': True,
-    'nonce': config['nonce'], 'reason': 'controlledProductActionCompleted'}))
+    'nonce': config['nonce'], 'reason': 'controlledProductActionCompleted',
+    'traceSeen': {key: os.environ[key] for key in ('NP_SPACES_LAUNCH_TRACE', 'NP_SPACES_TOPOLOGY_TRACE') if key in os.environ},
+    'unrelatedEnvironment': os.environ['UNCHANGED']}))
 """)
             host.chmod(0o700)
             apps = {name: {"executable": executable} for name, executable in
@@ -335,12 +365,21 @@ output = Path(config['output'])
             with patch("run.build", return_value=apps), patch("run.wait_fixture", side_effect=prepared_fixture), \
                     patch("run.close_fixture", return_value={"exit": 0}), patch("run.candidate_copy", return_value=host), \
                     patch("run.execute", side_effect=run_process), patch("run.subprocess.Popen", side_effect=popen):
-                result = runtime_checks(root / "runtime", {}, root / "engine.a", host, 1, "fixture-revision", host_sampling=False)
+                options = {} if trace_policy == "diagnostic" else {"trace_policy": trace_policy}
+                result = runtime_checks(root / "runtime", original_env, root / "engine.a", host, 1, "fixture-revision",
+                                        host_sampling=False, **options)
             self.assertEqual(product_sampling, [None])
             self.assertTrue((root / "runtime/product/product-action-ran").is_file())
             self.assertEqual(result["hostSampling"], "disabledByRequest")
             self.assertEqual(result["productReceipt"]["reason"], "controlledProductActionCompleted")
             self.assertEqual(result["productReceipt"]["hostSampling"], "disabledByRequest")
+            self.assertEqual(result["tracePolicy"], trace_policy)
+            self.assertEqual(result["traceEnvironment"], expected_trace)
+            self.assertEqual(result["productReceipt"]["traceSeen"], expected_trace)
+            self.assertEqual(result["productReceipt"]["unrelatedEnvironment"], "kept")
+            self.assertEqual(result["productReceipt"]["status"], "FAIL")
+            self.assertFalse(result["qualificationGranted"])
+            self.assertEqual(original_env, {"NP_SPACES_LAUNCH_TRACE": "inherited", "NP_SPACES_TOPOLOGY_TRACE": "0", "UNCHANGED": "kept"})
             receipts = list((root / "runtime/product").glob("host-*-sample.json"))
             self.assertEqual(len(receipts), 4)
             for path in receipts:
