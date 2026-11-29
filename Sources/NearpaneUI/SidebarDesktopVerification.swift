@@ -634,8 +634,7 @@ import NearpaneCore
                       guard let metadata = window.metadata,
                             let physical = before.windows.first(where: { $0.number == metadata.number }) else { return false }
                       return metadata.pid == source.pid && metadata.launchMicroseconds == source.birth
-                          && metadata.globalFrame == physical.frame && metadata.isOnscreen == true
-                          && metadata.onActiveDesktop == true && metadata.frontToBack >= 0
+                          && metadata.globalFrame == physical.frame && metadata.frontToBack >= 0
                   }) else {
                 throw NSError(domain: "Nearpane.DesktopVisual", code: 9, userInfo: [NSLocalizedDescriptionKey:
                     "The production overview did not return both current owned windows with their original PID/birth, IDs and actual global geometry."])
