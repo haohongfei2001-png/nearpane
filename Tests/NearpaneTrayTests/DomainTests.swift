@@ -753,6 +753,26 @@ struct TrayDomainTests {
 }
 
 extension TrayDomainTests {
+    @Test func explicitCancelWaitsForTheChildButNeverImportsItsLateSuccessfulOutput() async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))
+        let child = SyntheticCaptureChild()
+        var reports = 0
+        let owner = TrayOwner(store: store, root: dir, adapter: Transport(), policy: .init(), captureEntry: true,
+            makeSystemCapture: { child }, pin: { throw CancellationError() }, permission: { _, _ in .denied },
+            notify: {}, report: { _ in reports += 1 })
+        owner.capture(.system)
+        let end = try #require(child.ended)
+        owner.cancelCapture(); owner.cancelCapture()
+        #expect(child.terminations == 1 && owner.hasPendingWork && owner.activeCapture == nil)
+        try makePNG(try #require(child.output))
+        await end(0); await end(0)
+        await owner.finishWork()
+        #expect(!owner.hasPendingWork && reports == 0)
+        #expect(try await store.assets().isEmpty)
+        owner.close()
+    }
+
     @Test func systemCaptureUsesUniqueWritableNamesAndRejectsMissingOutputEvenOnZeroExit() async throws {
         let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
         let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"))

@@ -25,7 +25,13 @@ final class TrayOwner {
     var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
     var webAdapter: WebAttachmentAdapter?
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
-    private var captureController: InteractiveScreenshotController?
+    private var captureController: (any TrayInteractiveCapture)?
+    private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
+    private var selectedCapture: TrayCapture?
+    private(set) var activeCapture: TrayCapture? {
+        didSet { if oldValue != activeCapture { captureSessionChanged(activeCapture) } }
+    }
+    var captureSessionChanged: (TrayCapture?) -> Void = { _ in }
     let magnetEnabled: Bool
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
@@ -138,12 +144,14 @@ final class TrayOwner {
     init(store: QueueStore, root: URL, adapter: any AttachmentAdapter, policy: ReceiptPolicy,
          captureEntry: Bool, defaultMode: ScreenshotMode = .window, ownership: ApplicationInstanceOwnership? = nil, magnetEnabled: Bool = false,
          makeSystemCapture: @escaping @MainActor () -> any SystemCaptureProcess = { MacSystemCaptureProcess() },
+         makeInteractiveCapture: @escaping @MainActor (URL) -> any TrayInteractiveCapture = { InteractiveScreenshotController(outputDirectory: $0) },
          pin: @escaping () throws -> Task<TargetLease, Error>, permission: @escaping (Bool, String?) async -> AutomationPermissionState,
          notify: @escaping @MainActor () async -> Void, report: @escaping @MainActor (String) -> Void) {
         self.receiptPolicy = policy
         self.store = store; self.root = root; self.ownership = ownership; self.captureEntry = captureEntry
         self.defaultMode = defaultMode; self.pinTarget = pin; self.checkPermission = permission
         self.makeSystemCapture = makeSystemCapture
+        self.makeInteractiveCapture = makeInteractiveCapture
         self.magnetEnabled = magnetEnabled
         self.notify = notify; self.report = report
         let authority = SelectionAuthority()
@@ -202,9 +210,21 @@ final class TrayOwner {
         guard !cancelled else { return }
         cancelled = true; cancelPresses()
         webAdapter?.stopPreparingForExit()
+        cancelCapture()
         captureController?.setEnabled(false); captureController = nil
-        if let job = systemCapture, !job.completing { job.process.terminate() }
         exposureChanged(false); thumbnails.clear()
+    }
+
+    /// Cancels only capture work. Completed queue items and already admitted
+    /// attachment work retain their own identities and lifecycle.
+    func cancelCapture() {
+        selectedCapture = nil
+        captureController?.cancel()
+        if let job = systemCapture, !job.completing, !job.cancelRequested {
+            job.cancelRequested = true
+            job.process.terminate()
+        }
+        activeCapture = nil
     }
 
     func capture(_ action: TrayCapture) {
@@ -228,15 +248,20 @@ final class TrayOwner {
                     try job.process.start(output: target) { [weak self, weak job] status in
                         guard let self, let job, self.systemCapture === job, !job.completing else { return }
                         job.completing = true
-                        defer { self.systemCapture = nil; job.owner = nil; self.endWork() }
+                        defer {
+                            self.systemCapture = nil; job.owner = nil; self.endWork()
+                            self.activeCapture = nil
+                        }
                         guard !self.cancelled else { return }
                         self.exposureChanged(false)
+                        guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
                             self.report("未取得截图，队列保持不变。")
                             return
                         }
                         await self.importCapture(target, directory: output)
                     }
+                    activeCapture = .system
                     exposureChanged(true)
                 } catch {
                     job.owner = nil
@@ -246,8 +271,9 @@ final class TrayOwner {
                 }
             } catch { exposureChanged(false); report("无法启动系统截图。") }
         } else {
-            let controller = captureController ?? InteractiveScreenshotController(outputDirectory: output)
+            let controller = captureController ?? makeInteractiveCapture(output)
             captureController = controller
+            selectedCapture = action
             controller.onCapture = { [weak self] capture in
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
@@ -255,8 +281,19 @@ final class TrayOwner {
                 Task { await self?.importCapture(capture.sourceURL, directory: output, source: source) }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
+            controller.onStateChange = { [weak self] state in
+                guard let self else { return }
+                activeCapture = state == .idle ? nil : selectedCapture
+            }
+            controller.onCancel = { [weak self] in
+                self?.selectedCapture = nil
+                self?.activeCapture = nil
+            }
             controller.onError = { [weak self] error in self?.report(error.localizedDescription) }
-            controller.start(mode: action.mode ?? defaultMode)
+            controller.start(mode: action.mode ?? defaultMode, options: .init())
+            // Updating the next mode during a pending shot deliberately emits
+            // no state event upstream. The cover still follows that new slot.
+            activeCapture = controller.isActive ? action : nil
         }
     }
 
@@ -275,14 +312,15 @@ final class TrayOwner {
 }
 
 public enum TrayCapture: CaseIterable, Hashable {
-    case region, window, fullScreen, system
+    case region, window, fullScreen, defaultMode, system
+    static var menuCases: [Self] { [.region, .window, .fullScreen, .defaultMode] }
     var mode: ScreenshotMode? {
-        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .system: nil }
+        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .defaultMode, .system: nil }
     }
     var label: String {
-        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .system: "系统截图" }
+        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .defaultMode: "默认截图"; case .system: "系统截图" }
     }
     var symbol: String {
-        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .system: "camera" }
+        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .defaultMode, .system: "camera" }
     }
 }

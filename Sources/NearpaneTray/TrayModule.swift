@@ -126,8 +126,10 @@ public final class TrayModule: HostModule {
     public private(set) var attachmentAccessNotice: String?
     public private(set) var mayAttach = false
     public private(set) var captureEntry = false
+    public private(set) var captureSelection: TrayCapture?
+    private(set) var defaultCapture: TrayCapture = .window
     public private(set) var issue: String?
-    private(set) var menuOrder = Array(TrayCapture.allCases)
+    private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
     private(set) var flyingID: UUID?
@@ -348,6 +350,13 @@ public final class TrayModule: HostModule {
             value.exposureChanged = { [weak self] hidden in
                 guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
             }
+            value.captureSessionChanged = { [weak self] selection in
+                guard let self, self.epoch == entry else { return }
+                let wasSelecting = captureSelection != nil
+                captureSelection = selection
+                if selection != nil { expanded = true }
+                else if wasSelecting { expanded = false }
+            }
             value.reviewCaptureWindow = reviewCaptureWindow
             if productAttachments {
                 let saved = try await value.store.checkpoint(for: Self.consentKey)
@@ -360,9 +369,10 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
-            // Current default is the rightmost system key; relative shortcuts follow the domain's preferred mode.
-            let preferred = TrayCapture.allCases.first { $0.mode == value.defaultMode }
-            menuOrder = ([preferred].compactMap { $0 } + TrayCapture.allCases.filter { $0 != preferred && $0 != .system }) + [.system]
+            // Three fixed mode slots and the saved default entry. Selecting a
+            // mode moves only the cancel cover, never the slots or preference.
+            defaultCapture = TrayCapture.allCases.first { $0.mode == value.defaultMode } ?? .window
+            menuOrder = TrayCapture.menuCases
             // No target discovery, external observation, capture or upload on opening a library.
             await refresh()
             if epoch == entry {
@@ -404,6 +414,7 @@ public final class TrayModule: HostModule {
         rows = []; recentRows = []; showingRecentHistory = false; pageIndex = 0; activePageIndex = 0
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
+        captureSelection = nil
         captureEntry = false; mayAttach = false; connected = false; connecting = false; issue = nil
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
@@ -518,12 +529,27 @@ public final class TrayModule: HostModule {
         guard let web = owner?.webAdapter else { return }
         Task { if case .success(let frozen) = await target.result { web.abandonFrozenTarget(frozen) } }
     }
-    public func collapseMenu() { expanded = false }
+    public func collapseMenu() {
+        owner?.cancelCapture()
+        captureSelection = nil
+        expanded = false
+    }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
-    func toggleMenu() { if connected && captureEntry { cancelArrival(); expanded.toggle(); acceptanceEvent?("trayButton") } }
+    func toggleMenu() {
+        if connected && captureEntry {
+            cancelArrival()
+            if expanded { collapseMenu() } else { expanded = true }
+            acceptanceEvent?("trayButton")
+        }
+    }
+    func captureLabel(for action: TrayCapture) -> String {
+        if captureSelection == action { return "退出截图" }
+        return action == .defaultMode ? "默认截图，" + defaultCapture.label : action.label
+    }
     func capture(_ action: TrayCapture) {
         guard active, !hidden, expanded, captureEntry else { return }
-        owner?.capture(action)
+        if captureSelection == action { collapseMenu() }
+        else { owner?.capture(action) }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.

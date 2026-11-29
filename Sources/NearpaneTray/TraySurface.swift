@@ -39,16 +39,7 @@ public struct TraySurface: View {
                             }
                         case .camera:
                             if module.expanded {
-                                HStack(spacing: 1) {
-                                    ForEach(module.menuOrder, id: \.self) { action in
-                                        Button { module.capture(action) } label: {
-                                            Image(systemName: action.symbol).frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        }.accessibilityLabel(action.label).help(action.label)
-                                    }
-                                }.buttonStyle(TrayEntryStyle(radius: 7))
-                                .font(.system(size: 13, weight: .regular))
-                                .frame(maxHeight: settings.measures[.trayMenuHeight]?.points(in: room.height) ?? cell.height)
-                                .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
+                                TrayCaptureControls(module: module, cell: cell)
                             } else {
                                 Button {
                                     Task {
@@ -90,6 +81,7 @@ public struct TraySurface: View {
             .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
             .contentShape(Rectangle())
             .background { TrayScrollObserver(module: module) }
+            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
             .onHover { inside in if inside { module.prepareAttachments() } }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
@@ -163,6 +155,67 @@ public struct TraySurface: View {
         case .transferring: "ellipsis"
         case .used, .pending: nil
         }
+    }
+}
+
+/// Each physical key retains its mouse target while the X cover moves over the
+/// active slot. It is a cancellable continuous session, not a progress spinner.
+struct TrayCaptureControls: View {
+    let module: TrayModule
+    let cell: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
+        Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
+            ForEach(0..<layout.rows, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<layout.columns, id: \.self) { column in
+                        let index = row * layout.columns + column
+                        if index < module.menuOrder.count {
+                            let action = module.menuOrder[index]
+                            Button { module.capture(action) } label: {
+                                Group {
+                                    if action == .defaultMode { TrayCameraGlyph(width: 15) }
+                                    else { Image(systemName: action.symbol) }
+                                }
+                                .opacity(module.captureSelection == action ? 0 : 1)
+                                .frame(width: layout.itemSize.width, height: layout.itemSize.height)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(module.captureLabel(for: action))
+                            .help(module.captureLabel(for: action))
+                            .accessibilityIdentifier(module.captureSelection == action
+                                ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(TrayEntryStyle(radius: 7))
+        .font(.system(size: 13, weight: .regular))
+        .overlay(alignment: .topLeading) {
+            if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
+                let frame = layout.frame(at: index)
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: max(0, frame.width - 2), height: max(0, frame.height - 2))
+                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
+                    }
+                    .offset(x: frame.minX + 1, y: frame.minY + 1)
+                    .transition(reduceMotion ? .identity : .move(edge: .leading).combined(with: .opacity))
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .frame(width: cell.width, height: cell.height)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
+        .accessibilityAction(named: "退出截图") { module.collapseMenu() }
     }
 }
 
