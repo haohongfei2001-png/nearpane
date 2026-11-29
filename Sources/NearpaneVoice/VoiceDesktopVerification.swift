@@ -25,7 +25,8 @@ import SaytileKit
 
     public func setActive(_ active: Bool) async -> Bool {
         await module.waitForTransition()
-        guard module.active else { return false }
+        guard module.active, !module.rows.isEmpty,
+              module.rows.allSatisfy({ $0.recognitionState == .completed && $0.audioState == .available }) else { return false }
         if module.capture.isRunning != active { await module.toggle(requestPermission: false) }
         return module.capture.isRunning == active
     }

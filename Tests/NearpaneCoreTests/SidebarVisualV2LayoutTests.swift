@@ -80,6 +80,32 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
+    @Test func horizontalToolsOnlyYieldEightPointsBeforeClippingTheLastTool() throws {
+        let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock]
+        // Current paper Notes with a short draft and one unfinished task.
+        func compose(_ width: Double) -> SurfaceLayout {
+            LayoutComposer.compose(width: width, height: 192, pinnedCount: 0, expanded: false,
+                content: .toolsOnly, voiceCompact: false, trayRows: 2, lyricsHeight: 192, notesHeight: 172.5,
+                toolOrder: order, edge: .bottom, spaceCount: 0)
+        }
+        let natural = compose(1888), fitted = compose(992), overflowing = compose(880)
+        #expect(natural.contentWidth == 1000 && natural.voice.width == 240)
+        #expect(fitted.contentWidth == 992 && fitted.voice.width == 232)
+        #expect(fitted.frame(for: BuiltinCatalog.memo)?.width == 208)
+        let clock = try #require(fitted.frame(for: BuiltinCatalog.clock))
+        #expect(clock.x + clock.width == 992)
+        #expect(overflowing.voice.width == 192)
+        #expect(overflowing.frame(for: BuiltinCatalog.memo)?.width == 160)
+        #expect(overflowing.contentWidth == 904)
+        for value in [natural, fitted, overflowing] {
+            #expect(value.collapsedTools.isEmpty)
+            #expect(value.screenshots.width == 216)
+            #expect(value.frame(for: BuiltinCatalog.lyrics)?.width == 224)
+            #expect(value.frame(for: BuiltinCatalog.clock)?.width == 80)
+            #expect(value.windowArea.width == 0)
+        }
+    }
+
     @Test func horizontalPressureStillStowsToolsBeforeChangingTheSpacesViewport() {
         let order = tools + [BuiltinCatalog.memo, BuiltinCatalog.clock, BuiltinCatalog.desktop]
         var card: SurfaceRect?

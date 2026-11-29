@@ -167,6 +167,14 @@ public enum LayoutComposer {
             guard let old = lengths[id], old > minimum, total() > available else { return }
             lengths[id] = discrete ? minimum : max(minimum, old - (total() - available))
         }
+        if horizontal && !hasWindows && total() > available {
+            // A few excess points must not clip the final tool when the text
+            // panels can comfortably yield them. Without Spaces, preserve all
+            // full controls; scroll the natural content only after these reading
+            // widths are exhausted, instead of stowing otherwise usable tools.
+            reduce(BuiltinCatalog.voice, to: WorkbenchVisualPolicy.horizontalPausedVoiceWidth)
+            reduce(BuiltinCatalog.memo, to: 160)
+        }
         if hasWindows && total() > available {
             // First reduce visible text inside existing controls. Lyric geometry
             // stays intact: its 192pt hover state is never compressed to fit.

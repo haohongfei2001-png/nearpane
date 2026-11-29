@@ -1,5 +1,6 @@
 #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
+import AVFoundation
 import CryptoKit
 import Foundation
 import NearpaneCore
@@ -48,12 +49,59 @@ import SaytileKit
             try capture(arguments: ["-x", "-o", "-l", String(document.number), target.path], target: target)
             try await importer.importFile(at: target, origin: .synthetic)
         }
-        let voice = try SaytileStore(directory: session.support.appendingPathComponent("Nearpane/Voice"))
-        let record = try await voice.createRecording()
-        try await voice.finishRecording(id: record.id)
-        try await voice.saveEdit(recordingID: record.id,
-            text: "把这几个窗口放在一起。先核对布局，再把今天的想法整理下来。")
-        try await voice.close()
+        try await prepareVoiceFixture(session)
+    }
+
+    private static func prepareVoiceFixture(_ session: NativeAcceptanceSession) async throws {
+        let directory = session.support.appendingPathComponent("Nearpane/Voice")
+        let voice = try SaytileStore(directory: directory)
+        do {
+            let input = directory.appendingPathComponent("synthetic-visual-input.wav")
+            // The existing Saytile capture tests use this 120/660 Hz signal.
+            // The public fixture ingress runs VAD → PCMJournal → SQLite with
+            // recognition disabled; it never opens an input or output device.
+            try autoreleasepool {
+                guard let format = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16_000, channels: 1, interleaved: false),
+                      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 3_200),
+                      let samples = buffer.int16ChannelData?[0] else { throw Failure("Synthetic PCM allocation failed.") }
+                buffer.frameLength = 3_200
+                for index in 0..<3_200 {
+                    let time = Double(index) / 16_000
+                    samples[index] = Int16(10_000 * sin(2 * .pi * 120 * time) + 4_000 * sin(2 * .pi * 660 * time))
+                }
+                let file = try AVAudioFile(forWriting: input, settings: format.settings, commonFormat: .pcmFormatInt16, interleaved: false)
+                try file.write(from: buffer)
+            }
+            _ = try await AudioDiagnostics.exerciseCaptureFixture(url: input, repetitions: 1, store: voice)
+            let rows = try await voice.listRecordings()
+            guard rows.count == 1, let record = rows.first else { throw Failure("Synthetic capture did not produce exactly one owned recording.") }
+            let ticket = try await voice.beginRecognition(recordingID: record.id)
+            guard try await voice.applyRecognition(ticket: ticket,
+                text: "把这几个窗口放在一起。先核对布局，再把今天的想法整理下来。", isFinal: true) else {
+                throw Failure("Synthetic transcript publication was rejected.")
+            }
+            try await voice.finishRecording(id: record.id)
+            try await voice.finishRecognition(ticket: ticket)
+            _ = try await AudioDiagnostics.recoverAudio(store: voice)
+            guard let completed = try await voice.recording(id: record.id), !completed.isRecording,
+                  completed.audioState == .available, completed.recognitionState == .completed else {
+                throw Failure("Synthetic voice fixture failed actual audio recovery.")
+            }
+            let chunks = try await voice.audioChunks(recordingID: record.id)
+            let audioFrames = chunks.reduce(Int64(0)) { $0 + $1.frames }
+            guard audioFrames > 0 else { throw Failure("Synthetic voice fixture has no durable PCM frames.") }
+            let metadata: [String: Any] = ["synthetic": true, "microphoneUsed": false, "recognizerUsed": false,
+                "ingress": "AudioDiagnostics.exerciseCaptureFixture / VAD / PCMJournal / SQLite",
+                "signal": "Saytile LocalModelRoutingTests 120/660 Hz test signal; 3200 input frames at 16000 Hz",
+                "transcript": "Explicit sample text published through begin/apply/finishRecognition",
+                "recordingID": record.id.uuidString, "audioFrames": audioFrames,
+                "recoveryVerified": true, "recognitionState": "completed", "audioState": "available"]
+            let output = session.directory.appendingPathComponent("desktop-visual")
+            try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+            try JSONSerialization.data(withJSONObject: metadata, options: [.sortedKeys, .prettyPrinted])
+                .write(to: output.appendingPathComponent("voice-fixture.json"), options: .atomic)
+            try await voice.close()
+        } catch { try? await voice.close(); throw error }
     }
 
     static func run(session: NativeAcceptanceSession, host: HostSession,
@@ -64,6 +112,7 @@ import SaytileKit
         }
         let output = session.directory.appendingPathComponent("desktop-visual")
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let voiceFixture = try JSONSerialization.jsonObject(with: Data(contentsOf: output.appendingPathComponent("voice-fixture.json")))
         let cohortDirectory = session.directory.appendingPathComponent("visual-documents")
         let native = try SidebarDesktopVerification(host: host, modules: modules, screen: screen,
             cohort: cohortDirectory.appendingPathComponent("windows.json"), support: session.support.appendingPathComponent("Nearpane"))
@@ -107,6 +156,7 @@ import SaytileKit
                 "materials": "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
                 "content": "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
                 "voice": "Real VoiceModule/store/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
+                "voiceFixture": voiceFixture,
                 "qualification": "Visual composition only; playback snapshots are fixtures; no foreign-window Spaces dispatch qualification",
                 "systemSettingsChanged": false]
             if let error { receipt["error"] = error }

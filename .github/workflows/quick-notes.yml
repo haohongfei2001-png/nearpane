@@ -79,7 +79,7 @@ jobs:
         run: python3 -B scripts/acceptance/unified-workbench/run.py build/debug/Nearpane.app
       - name: Capture complete native desktop and actual window thumbnails
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
-        run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
       - name: Exercise Quick Notes native input, screenshots and process recovery
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app

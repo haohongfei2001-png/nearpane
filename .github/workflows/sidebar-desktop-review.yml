@@ -1,10 +1,5 @@
 name: Sidebar desktop visual review
 on:
-  push:
-    branches: [fix/sidebar-v2-desktop-polish]
-    paths:
-      - '.github/workflows/sidebar-desktop-review.yml'
-      - 'scripts/acceptance/sidebar-desktop/**'
   workflow_dispatch:
     inputs:
       artifact_id:
@@ -28,9 +23,9 @@ jobs:
     timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
-      CANDIDATE_ARTIFACT: ${{ inputs.artifact_id || '15286612336' }}
-      CANDIDATE_SOURCE: ${{ inputs.source_commit || '1854c15c91027ba697ad2a4180ad3523d5d7b64f' }}
-      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 || '1527db2e35cf799ab5067d111262d9b844866bf4283c6b88e51a98a0a822dda1' }}
+      CANDIDATE_ARTIFACT: ${{ inputs.artifact_id }}
+      CANDIDATE_SOURCE: ${{ inputs.source_commit }}
+      CANDIDATE_SHA256: ${{ inputs.candidate_sha256 }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

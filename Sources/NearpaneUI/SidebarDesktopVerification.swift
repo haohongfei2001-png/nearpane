@@ -135,7 +135,9 @@ import NearpaneCore
         controller.place(on: screen, primary: screen.id, content: spaceCount > 0 ? .full : .toolsOnly)
         controller.window?.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         controller.presentIfNeeded()
-        let requiredPictures = min(spaceCount, 3)
+        // Every owned document in this small visual cohort must have actual
+        // pixels before recording an overflow scene, including off-screen cards.
+        let requiredPictures = spaceCount
         for _ in 0..<60 {
             if spaceCount == 0 || (previews.currentDesktop?.snapshot?.windows.count == spaceCount && renderedImageCount >= requiredPictures) { break }
             try await Task.sleep(for: .milliseconds(150))
