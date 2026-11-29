@@ -1,0 +1,257 @@
+{
+  "format": 1,
+  "status": "PASS_SCOPED_DOWNLOAD_ENABLE_CONNECTED_UI",
+  "releaseDecision": "HOLD",
+  "sourceRevision": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+  "candidate": {
+    "executableSHA256": "85f3528a6124d18e9ff2fecb47d6d2c1fe3f48eecff1fc44cf9645121fbc035b",
+    "pid": 65308,
+    "processBirthMicros": 1795948884593230
+  },
+  "scope": "Ordinary signed engineering candidate, fresh task profile. Native module-manager download/install and enable UI plus connected-library UI were observed. No screenshots, database/media contents, installed receipt file, browser, preferences plist or TCC reset were read by this collector.",
+  "priorCandidateBinding": {
+    "file": "native-ui-88d623b-phase4-early.json",
+    "sha256": "673e86d59ffa1aad7727a6bc809d9a7a3aba8b37a033622937f1d54367d334f3"
+  },
+  "officialArchiveIdentity": {
+    "source": "module-reuse-88d623b.json and package-verification-88d623b-pre-notary.json",
+    "URL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/Nearpane-0.0.0-100-riftlet.zip",
+    "bytes": 284535,
+    "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+    "scope": "Frozen official resource archive identity from the independently verified 88d catalog/package. This UI receipt does not add an independent installed-archive byte read."
+  },
+  "observations": {
+    "initialState": {
+      "source": "initial-main-tree.json",
+      "state": "DOWNLOAD_AVAILABLE_NOT_INSTALLED"
+    },
+    "download": {
+      "source": "riftlet-download.json",
+      "axError": 0,
+      "bounds": [
+        -891,
+        240,
+        800,
+        692
+      ],
+      "command": "press",
+      "controlTitle": "",
+      "description": "下载",
+      "identifier": "module-download-com.holdsnow.nearpane.riftlet",
+      "issued": true,
+      "ok": true,
+      "pid": 65308,
+      "processBirth": 1795948884593230,
+      "schema": 1,
+      "uptime": 914316.2452162501,
+      "windowID": 125322
+    },
+    "installedButDisabled": {
+      "source": "riftlet-downloaded-tree.json",
+      "checkboxIdentifier": "module-enabled-com.holdsnow.nearpane.riftlet",
+      "checkboxValue": 0,
+      "deleteModuleControlPresent": true,
+      "state": "INSTALLED_OFF"
+    },
+    "enable": {
+      "source": "riftlet-enable.json",
+      "axError": 0,
+      "bounds": [
+        -891,
+        240,
+        800,
+        692
+      ],
+      "command": "press",
+      "controlTitle": "",
+      "description": "启用模块",
+      "identifier": "module-enabled-com.holdsnow.nearpane.riftlet",
+      "issued": true,
+      "ok": true,
+      "pid": 65308,
+      "processBirth": 1795948884593230,
+      "schema": 1,
+      "uptime": 914340.960806375,
+      "windowID": 125322
+    },
+    "enabledReadback": {
+      "source": "riftlet-settings-tree.json",
+      "checkboxIdentifier": "module-enabled-com.holdsnow.nearpane.riftlet",
+      "checkboxValue": 1,
+      "state": "ENABLED"
+    },
+    "libraryConnection": {
+      "source": "riftlet-settings-observed.json",
+      "disconnectLibraryButtonObserved": true,
+      "chooseCurrentScreenshotDirectoryButtonObserved": true,
+      "result": "CONNECTED_UI_IN_FRESH_INDEPENDENT_PROFILE",
+      "databaseContentsExamined": false,
+      "collectionAlreadyEnabled": false
+    },
+    "sourcePicker": {
+      "firstWindowsSource": "riftlet-source-dialog-windows.json",
+      "firstOpenWindow": 125334,
+      "secondOpenAction": {
+        "source": "source2-open.json",
+        "axError": 0,
+        "bounds": [
+          -891,
+          240,
+          800,
+          692
+        ],
+        "command": "press-described",
+        "controlTitle": "",
+        "description": "选择当前系统截图目录并收录…",
+        "issued": true,
+        "ok": true,
+        "pid": 65308,
+        "processBirth": 1795948884593230,
+        "schema": 1,
+        "uptime": 914715.95847575,
+        "windowID": 125322
+      },
+      "secondWindowsSource": "source2-windows.json",
+      "secondResolvedSource": "source2-resolved-open-panel.json",
+      "secondOpenWindow": 125339,
+      "result": "OPEN_PANEL_OBSERVED_ONLY_NOT_DIRECTORY_AUTHORIZATION"
+    },
+    "blockedSelection": [
+      {
+        "source": "riftlet-source-go-folder.json",
+        "bounds": [
+          520,
+          181,
+          880,
+          448
+        ],
+        "command": "go-folder",
+        "issued": false,
+        "ok": false,
+        "pid": 65308,
+        "processBirth": 1795948884593230,
+        "reason": "selectedWindowUnavailable",
+        "schema": 1,
+        "windowID": 125334
+      },
+      {
+        "source": "source2-set-folder.json",
+        "bounds": [
+          520,
+          181,
+          880,
+          448
+        ],
+        "command": "set-folder",
+        "issued": false,
+        "ok": false,
+        "pid": 65308,
+        "processBirth": 1795948884593230,
+        "reason": "foregroundPermissionOrInputChanged",
+        "schema": 1,
+        "windowID": 125339
+      },
+      {
+        "source": "source2-settled-set-folder.json",
+        "bounds": [
+          520,
+          181,
+          880,
+          448
+        ],
+        "command": "set-folder",
+        "issued": false,
+        "ok": false,
+        "pid": 65308,
+        "processBirth": 1795948884593230,
+        "reason": "foregroundPermissionOrInputChanged",
+        "schema": 1,
+        "windowID": 125339
+      }
+    ]
+  },
+  "uncompleted": {
+    "screenshotDirectorySelection": "NOT_COMPLETED",
+    "screenshotDirectoryPermissionGrant": "NOT_COMPLETED",
+    "actualScreenshotCollection": "NOT_RUN",
+    "continuousCaptureAndCancellation": "NOT_RUN",
+    "browserDraftAttachmentAndDrag": "NOT_RUN",
+    "disableDeleteRedownloadAndRestartOn88d": "NOT_RUN_IN_THIS_SCOPE",
+    "rootCauseOfCandidateDisappearance": "UNATTRIBUTED_SEE_CLOSED_OBSERVATION"
+  },
+  "interpretation": "The public package download UI completed to an installed-but-disabled state; explicit enable then exposed the connected independent library. The folder-setting helpers issued no input after selection/foreground guards rejected them. The later disappearance is not attributed to Riftlet, and neither a directory grant nor screenshot collection is recorded as PASS.",
+  "rawReceiptIndex": [
+    {
+      "file": "riftlet-download.json",
+      "bytes": 629,
+      "sha256": "758902188658b936fb0fd7b378baeb7af87f86196bfed9667e700515ab013367"
+    },
+    {
+      "file": "riftlet-downloaded-tree.json",
+      "bytes": 11395,
+      "sha256": "deb6e90e1858d0f74260e88232244ade7dca36cc7295c0c42eb1c50b0b385226"
+    },
+    {
+      "file": "riftlet-enable.json",
+      "bytes": 635,
+      "sha256": "df6e7637110eb4baebf6e9767a09bdae6fb9872c3a963b0ace197be5a43f61a9"
+    },
+    {
+      "file": "riftlet-settings-observed.json",
+      "bytes": 11390,
+      "sha256": "b1298764ac706ea8914a542a7d63d9a8d3629e4560ab7108b94d2efac6308f51"
+    },
+    {
+      "file": "riftlet-settings-tree.json",
+      "bytes": 11142,
+      "sha256": "c859cb96eebedfcd10778080f8007470edc310a969e779f7b81d90c58e4cba53"
+    },
+    {
+      "file": "riftlet-source-dialog-windows.json",
+      "bytes": 1041,
+      "sha256": "5b28f47f542555a15288215502b5021afc4cecfb167112ec653d0621ceba6c4c"
+    },
+    {
+      "file": "riftlet-source-go-folder.json",
+      "bytes": 508,
+      "sha256": "288ede61e6f99e8bc995b342ac7f451ba9e96a1c645099b420c5eb1880e1c03a"
+    },
+    {
+      "file": "source2-open.json",
+      "bytes": 652,
+      "sha256": "2edf26403e344ce5695990d6bb0a82dc09864be4bedf6e66845ae1cb56ba20b8"
+    },
+    {
+      "file": "source2-resolved-open-panel.json",
+      "bytes": 30122,
+      "sha256": "70a1d2eab8e330a5b3a2f016c37d8641ced3c37e19155df87e1a500422f8694a"
+    },
+    {
+      "file": "source2-set-folder.json",
+      "bytes": 518,
+      "sha256": "236c5f2122b54c0117e8e6e1e3e785fd22bfd1f464e1a912417254dfd3e827af"
+    },
+    {
+      "file": "source2-settled-set-folder.json",
+      "bytes": 518,
+      "sha256": "348952a6215df891f95e41c01530ea87b93bea944628f0a7ddec874d6edd6201"
+    },
+    {
+      "file": "source2-windows.json",
+      "bytes": 1041,
+      "sha256": "8a91a9b9769e5935453abaaeeb064a0a7b8a4bcd7d9ff51d9624ace6a244050b"
+    }
+  ],
+  "privacy": {
+    "rawAXOrLyricsPublished": false,
+    "imagesOrMediaRead": false,
+    "preferencesPlistValuesRead": false,
+    "GUIActionsByCollector": false,
+    "targetProcessControlByCollector": false
+  },
+  "continuation": {
+    "status": "IN_PROGRESS",
+    "releaseDecision": "HOLD",
+    "next": "Revalidate on the next exact candidate; complete directory choice and then real screenshots/attachments/lifecycle while the authorized session is idle."
+  }
+}

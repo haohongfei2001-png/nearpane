@@ -23,7 +23,9 @@ from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
 TEAM = signing.gate.PRODUCT_SIGNING_TEAM
-VERSION, BUILD = "0.0.0", 100
+RELEASE_IDENTITY = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())
+VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
+BUILD = int(RELEASE_IDENTITY["CFBundleVersion"])
 TAG = "nearpane-v" + VERSION
 MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
@@ -54,6 +56,10 @@ PUBLISHED_RIFTLET = {
     "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
     "byteCount": 284535,
 }
+# Append a new tag only after its original signed candidate and exact archive
+# bytes have been verified, and before publishing that resource. Never replace
+# a historical pin or infer a new one from the current build number.
+PUBLISHED_RIFTLET_BY_TAG = {PUBLISHED_RIFTLET["moduleTag"]: PUBLISHED_RIFTLET}
 
 
 def require(condition, reason):
@@ -175,19 +181,28 @@ def signed_binary_inventory(bundle, *, distribution):
     return result
 
 
+def published_riftlet_pin():
+    pin = PUBLISHED_RIFTLET_BY_TAG.get(MODULE_TAG)
+    if pin is not None:
+        require(pin["hostBuild"] == BUILD and pin["moduleTag"] == MODULE_TAG,
+                "Published Riftlet pin belongs to a different host build/tag")
+    return pin
+
+
 def requires_published_riftlet():
-    return BUILD == PUBLISHED_RIFTLET["hostBuild"] and MODULE_TAG == PUBLISHED_RIFTLET["moduleTag"]
+    return published_riftlet_pin() is not None
 
 
 def published_riftlet_item(catalog, host_metadata, host_verification):
     validate_catalog(catalog)
-    require(requires_published_riftlet(), "Published Riftlet reuse belongs to a different host build/tag")
-    require(host_metadata.get("NearpaneSourceRevision") == PUBLISHED_RIFTLET["sourceRevision"] and
-            host_verification.get("executableSHA256") == PUBLISHED_RIFTLET["hostExecutableSHA256"],
+    pin = published_riftlet_pin()
+    require(pin is not None, "Published Riftlet reuse belongs to a different host build/tag")
+    require(host_metadata.get("NearpaneSourceRevision") == pin["sourceRevision"] and
+            host_verification.get("executableSHA256") == pin["hostExecutableSHA256"],
             "Reuse requires the original published resource candidate's signed Host")
     item = next(item for item in catalog["modules"] if item["id"] == "com.holdsnow.nearpane.riftlet")
-    require(item["sha256"] == PUBLISHED_RIFTLET["sha256"] and
-            item["byteCount"] == PUBLISHED_RIFTLET["byteCount"],
+    require(item["sha256"] == pin["sha256"] and
+            item["byteCount"] == pin["byteCount"],
             "The sealed catalog does not pin the published Riftlet archive")
     return item
 
@@ -228,6 +243,8 @@ def verify_resource_archive_paths(archive, bundle_name):
 
 
 def reuse_published_riftlet(candidate, staged_bundle, output, lock):
+    pin = published_riftlet_pin()
+    require(pin is not None, "Published Riftlet reuse belongs to a different host build/tag")
     original_app = candidate / "Nearpane.app"
     require(original_app.is_dir() and not original_app.is_symlink(), "Reuse needs the original signed Nearpane.app")
     original_verification = verify_app(original_app, distribution=True)
@@ -255,7 +272,7 @@ def reuse_published_riftlet(candidate, staged_bundle, output, lock):
             "Copied published archive differs")
     bundle_signature(staged_bundle, item["bundleIdentifier"], distribution=True)
     write_json(output / "module-reuse.json", {"format": 1, "moduleID": item["id"],
-        "publishedSourceRevision": PUBLISHED_RIFTLET["sourceRevision"], "publishedURL": item["url"],
+        "publishedSourceRevision": pin["sourceRevision"], "publishedURL": item["url"],
         "archiveName": item["archiveName"], "sha256": item["sha256"], "byteCount": item["byteCount"],
         "sourceHostSeal": "PASS", "moduleDeveloperIDSeal": "PASS", "currentUpstreamLock": "PASS",
         "currentStagePayload": "PASS_EXACT_BYTES_EXCLUDING_ONLY_CODE_SIGNATURES",
@@ -319,8 +336,10 @@ def prepare(source, output, identity, reuse_riftlet_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
+    require(reuse_riftlet_from is None or requires_published_riftlet(),
+            "No frozen Riftlet resource is registered for this build/tag; another tag's seal cannot be reused")
     require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None,
-            "This resource tag is published; Developer ID builds require --reuse-riftlet-from with the frozen 5df candidate")
+            "This resource tag is frozen; Developer ID builds require --reuse-riftlet-from with its original signed candidate")
     revision, state = source_state()
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
@@ -618,7 +637,7 @@ def main():
     build.add_argument("app", type=Path); build.add_argument("output", type=Path)
     build.add_argument("--identity", default="-", help="Developer ID SHA-1, installed-product, or - for engineering only")
     build.add_argument("--reuse-riftlet-from", type=Path,
-                       help="Original signed 5df candidate directory containing the immutable published Riftlet ZIP")
+                       help="Original signed candidate directory containing the frozen Riftlet ZIP for the current module tag")
     dmg = sub.add_parser("dmg"); dmg.add_argument("output", type=Path); dmg.add_argument("--identity", default="-")
     verify = sub.add_parser("verify"); verify.add_argument("app", type=Path); verify.add_argument("--distribution", action="store_true")
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)

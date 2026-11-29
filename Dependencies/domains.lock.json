@@ -166,7 +166,7 @@
     },
     "riftlet": {
       "repository": "haohongfei2001-png/Riftlet",
-      "commit": "2598c0004d1f897880951e6c8a38c7503eb61948",
+      "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
       "treeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
       "sources": [
         "Sources/RiftletCore",
@@ -305,19 +305,19 @@
         "ThirdPartyNotices/Tendedero/LICENSE": "03543f9ce9dddb3f7e06afcda9f62386d364c357f897ee0ee7ad5d0fdb6b483d"
       },
       "upstreamBuild": {
-        "version": "1.0.11",
-        "build": 67,
+        "version": "1.0.12",
+        "build": 69,
         "channel": "release"
       },
       "latestStableRelease": {
-        "releaseID": 457858079,
+        "releaseID": 462210575,
         "prerelease": false,
-        "tag": "v1.0.11",
-        "version": "1.0.11",
-        "build": 67,
-        "commit": "2598c0004d1f897880951e6c8a38c7503eb61948"
+        "tag": "v1.0.12",
+        "version": "1.0.12",
+        "build": 69,
+        "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f"
       },
-      "releaseTag": "v1.0.11",
+      "releaseTag": "v1.0.12",
       "resourceRouting": {
         "addedSource": "riftlet-module-resources.swift",
         "addedSHA256": "3b90387c94fe2b5f43f31ed607264332b5b6eb7de9d54684b4b8c5023abbdfac",

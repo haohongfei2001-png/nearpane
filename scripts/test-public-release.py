@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import warnings
 import zipfile
 
@@ -27,25 +28,88 @@ def catalog():
         for slug, module_id, name, preinstalled in release.MODULES]}
 
 
+def hypothetical_101_pin():
+    # Test-only registration: never an assertion that these bytes were signed or
+    # published. Production gains a 101 entry only from the actual new candidate.
+    return {"hostBuild": 101, "moduleTag": "nearpane-modules-0.0.0-101",
+            "sourceRevision": "1" * 40, "hostExecutableSHA256": "2" * 64,
+            "sha256": "3" * 64, "byteCount": 300001}
+
+
 class PublicReleaseGates(unittest.TestCase):
+    def test_current_identity_uses_info_and_preserves_historical_pin(self):
+        self.assertEqual(release.VERSION, release.RELEASE_IDENTITY["CFBundleShortVersionString"])
+        self.assertEqual(str(release.BUILD), release.RELEASE_IDENTITY["CFBundleVersion"])
+        self.assertEqual(release.MODULE_TAG, f"nearpane-modules-{release.VERSION}-{release.BUILD}")
+        self.assertEqual(release.PUBLISHED_RIFTLET_BY_TAG[release.PUBLISHED_RIFTLET["moduleTag"]],
+                         release.PUBLISHED_RIFTLET)
+
     def test_published_riftlet_reuse_rejects_other_host_or_archive_identity(self):
+        pins = [release.PUBLISHED_RIFTLET, hypothetical_101_pin()]
+        for pin in pins:
+            tag = pin["moduleTag"]
+            with self.subTest(tag=tag), patch.dict(release.PUBLISHED_RIFTLET_BY_TAG,
+                    {p["moduleTag"]: p for p in pins}, clear=True), patch.multiple(
+                    release, BUILD=pin["hostBuild"], MODULE_TAG=tag,
+                    DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + tag):
+                self.assertEqual(release.published_riftlet_pin(), pin)
+                self.assertTrue(release.requires_published_riftlet())
+                self.check_published_riftlet_reuse_identity(pin)
+
+    def check_published_riftlet_reuse_identity(self, pin):
         value = catalog()
-        value["modules"][1].update(sha256=release.PUBLISHED_RIFTLET["sha256"],
-                                   byteCount=release.PUBLISHED_RIFTLET["byteCount"])
-        metadata = {"NearpaneSourceRevision": release.PUBLISHED_RIFTLET["sourceRevision"]}
-        host = {"executableSHA256": release.PUBLISHED_RIFTLET["hostExecutableSHA256"]}
+        value["modules"][1].update(sha256=pin["sha256"], byteCount=pin["byteCount"])
+        metadata = {"NearpaneSourceRevision": pin["sourceRevision"]}
+        host = {"executableSHA256": pin["hostExecutableSHA256"]}
         self.assertEqual(release.published_riftlet_item(value, metadata, host), value["modules"][1])
         for mutate in (
             lambda c, m, h: c["modules"][1].update(sha256="e" * 64),
             lambda c, m, h: c["modules"][1].update(byteCount=c["modules"][1]["byteCount"] + 1),
             lambda c, m, h: c["modules"][1].update(teamID="WRONGTEAM0"),
-            lambda c, m, h: c["modules"][1].update(url=c["modules"][1]["url"].replace("-100/", "-101/")),
+            lambda c, m, h: c["modules"][1].update(url=c["modules"][1]["url"].replace(pin["moduleTag"], "another-tag")),
             lambda c, m, h: m.update(NearpaneSourceRevision="b" * 40),
             lambda c, m, h: h.update(executableSHA256="c" * 64),
         ):
             changed, info, verification = copy.deepcopy((value, metadata, host))
             mutate(changed, info, verification)
             with self.assertRaises(ValueError): release.published_riftlet_item(changed, info, verification)
+
+    def test_registered_101_cannot_resign_without_original_candidate(self):
+        pin = hypothetical_101_pin()
+        with tempfile.TemporaryDirectory() as tmp:
+            source, output = Path(tmp) / "Nearpane.app", Path(tmp) / "candidate"
+            source.mkdir()
+            with patch.dict(release.PUBLISHED_RIFTLET_BY_TAG, {pin["moduleTag"]: pin}), \
+                    patch.multiple(release, BUILD=101, MODULE_TAG=pin["moduleTag"]), \
+                    patch.object(release.sys, "platform", "darwin"), \
+                    patch.object(release, "signer") as signer:
+                with self.assertRaisesRegex(ValueError, "require --reuse-riftlet-from"):
+                    release.prepare(source, output, "installed-product")
+                signer.assert_not_called()
+                self.assertFalse(output.exists())
+
+    def test_unregistered_build_cannot_reuse_another_tag_and_invalid_pin_fails_closed(self):
+        tag = "nearpane-modules-0.0.0-102"
+        with patch.dict(release.PUBLISHED_RIFTLET_BY_TAG,
+                        {release.PUBLISHED_RIFTLET["moduleTag"]: release.PUBLISHED_RIFTLET}, clear=True), \
+                patch.multiple(release, BUILD=102, MODULE_TAG=tag,
+                               DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + tag):
+            self.assertIsNone(release.published_riftlet_pin())
+            self.assertFalse(release.requires_published_riftlet())
+            with self.assertRaisesRegex(ValueError, "different host build/tag"):
+                release.published_riftlet_item(catalog(), {}, {})
+            with tempfile.TemporaryDirectory() as tmp:
+                source, output = Path(tmp) / "Nearpane.app", Path(tmp) / "candidate"
+                source.mkdir()
+                with patch.object(release.sys, "platform", "darwin"), \
+                        patch.object(release, "signer") as signer:
+                    with self.assertRaisesRegex(ValueError, "No frozen Riftlet resource"):
+                        release.prepare(source, output, "installed-product", Path(tmp) / "old-candidate")
+                    signer.assert_not_called()
+                    self.assertFalse(output.exists())
+            with patch.dict(release.PUBLISHED_RIFTLET_BY_TAG, {tag: release.PUBLISHED_RIFTLET}):
+                with self.assertRaisesRegex(ValueError, "different host build/tag"):
+                    release.requires_published_riftlet()
 
     def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
         with tempfile.TemporaryDirectory() as tmp:

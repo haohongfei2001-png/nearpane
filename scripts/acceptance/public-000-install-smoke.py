@@ -1,0 +1,427 @@
+#!/usr/bin/env python3
+"""Install one fixed, notarized engineering DMG on a fresh macOS Actions runner.
+
+This never signs, publishes, changes TCC, deletes quarantine, force-quits, or uses
+an application fixture/home override. A blocked system prompt stays BLOCKED.
+"""
+import argparse
+from contextlib import closing
+import datetime
+import errno
+import fcntl
+import hashlib
+import json
+import os
+import platform
+from pathlib import Path
+import plistlib
+import re
+import select
+import shutil
+import stat
+import subprocess
+import sys
+import time
+import uuid
+
+REPOSITORY = "haohongfei2001-png/nearpane"
+HOST = "com.holdsnow.nearpane.alpha"
+TEAM = "ZB9D4T66QB"
+LYRICS = "com.holdsnow.nearpane.lyrictile"
+RIFTLET = "com.holdsnow.nearpane.riftlet"
+SCRIPTS = Path(__file__).resolve().parent
+
+
+class Blocked(Exception):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def digest(path):
+    value = hashlib.sha256()
+    with path.open("rb") as stream:
+        for part in iter(lambda: stream.read(1024 * 1024), b""):
+            value.update(part)
+    return value.hexdigest()
+
+
+def now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+class Smoke:
+    def __init__(self, args):
+        self.args = args
+        self.output = args.output.absolute()
+        require(not self.output.exists(), "Evidence output already exists")
+        self.output.mkdir(parents=True, mode=0o700)
+        self.work = Path(os.environ["RUNNER_TEMP"]).resolve() / ("nearpane-install-" + uuid.uuid4().hex)
+        self.work.mkdir(mode=0o700)
+        self.app = self.work / "Applications/Nearpane.app"
+        self.observer = self.work / "install-observe"
+        self.session = self.work / "session"
+        self.catalog = None
+        self.support = None
+        self.active_identity = None
+        self.cdhash = None
+        self.console_ready = False
+        self.receipt = {"format": 1, "sourceRevision": args.expected_source, "decision": "HOLD",
+            "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
+            "repository": REPOSITORY, "startedAt": now(), "checks": {}, "status": "RUNNING",
+            "browserDownloadTested": False, "businessAcceptanceTested": False,
+            "notTested": ["real_music", "screenshots", "browser_attachment", "permission_denial_and_reauthorization", "website_download"],
+            "homeOverrideUsed": False, "fixtureFlagsUsed": False, "tccModified": False,
+            "quarantineRemoved": False, "forceTerminationUsed": False,
+            "workflowRun": os.environ.get("GITHUB_RUN_ID"), "runnerImage": os.environ.get("ImageVersion"),
+            "driverRevision": os.environ.get("GITHUB_SHA"), "driverSHA256": digest(Path(__file__))}
+        self.save()
+
+    def save(self):
+        self.write("installation-smoke.json", self.receipt)
+
+    def write(self, name, data):
+        (self.output / name).write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
+
+    def run(self, label, arguments, *, timeout=30, required=True, log=True, stdout=None):
+        args = [str(value) for value in arguments]
+        environment = dict(os.environ)
+        if args[0] != "gh":
+            environment.pop("GH_TOKEN", None)
+            environment.pop("GITHUB_TOKEN", None)
+        result = subprocess.run(args, stdout=stdout if stdout is not None else subprocess.PIPE,
+                                stderr=subprocess.PIPE, timeout=timeout, env=environment)
+        if log:
+            with (self.output / "commands.log").open("a") as stream:
+                stream.write(json.dumps({"at": now(), "step": label, "arguments": args,
+                                        "exitCode": result.returncode}) + "\n")
+                if result.stdout is not None:
+                    stream.write(result.stdout.decode(errors="replace")[-24000:] + "\n")
+                stream.write(result.stderr.decode(errors="replace")[-12000:] + "\n")
+        if required and result.returncode:
+            if args[0] == "gh":
+                self.write("github-access-blocked.json", {"step": label, "exitCode": result.returncode,
+                                                         "repository": REPOSITORY, "checkedAt": now()})
+                raise Blocked("The fixed engineering draft/asset could not be read with the job's repository token")
+            raise ValueError(label + " failed; see the bounded command log")
+        return result
+
+    def api(self, endpoint):
+        result = self.run("github_metadata", ["gh", "api", "repos/" + REPOSITORY + endpoint], log=False)
+        return json.loads(result.stdout)
+
+    def observe(self, label, *, preflight=False):
+        arguments = [self.observer, "preflight"] if preflight else [self.observer, "state", self.app]
+        result = json.loads(self.run(label, arguments, log=False).stdout)
+        self.write(label + ".json", result)
+        return result
+
+    def build_observers(self):
+        for source, target in [("public-000-install-observe.swift", self.observer),
+                               ("public-000-session.swift", self.session)]:
+            self.run("compile_" + target.name, ["xcrun", "swiftc", "-parse-as-library", SCRIPTS / source,
+                                             "-o", target], timeout=120)
+
+    def preflight(self):
+        self.build_observers()
+        observed = self.observe("fresh-runner", preflight=True)
+        require(observed["osMajor"] == 26 and platform.machine() == "arm64", "Expected an actual macOS 26 Apple silicon runner")
+        require(Path(os.environ["HOME"]).resolve() == Path(observed["home"]).resolve(), "Runner home mismatch")
+        require(observed["cleanProductState"] is True, "Runner already has product data, applications or GUI processes")
+        # NSWorkspace omits non-GUI helpers. Read executable names only, not user
+        # command lines, and retain only product matches in the evidence.
+        listing = self.run("process_names", ["/bin/ps", "-axo", "pid=,comm="], log=False).stdout.decode()
+        matches = [line.strip() for line in listing.splitlines()
+                   if re.search(r"(?:^|/)(?:Nearpane\w*|LyricTile|Riftlet)(?:$|\.app/)", line, re.I)]
+        self.write("fresh-product-processes.json", {"matches": matches})
+        require(not matches, "Runner already has a product/helper process")
+        self.support = Path(observed["applicationSupport"])
+        require(self.support == Path(observed["home"]) / "Library/Application Support", "Unexpected normal user data root")
+        self.receipt["checks"]["noPriorProductState"] = "PASS"
+        self.receipt["home"] = observed["home"]
+        self.receipt["applicationSupport"] = str(self.support)
+        self.receipt["systemVersion"] = observed["systemVersion"]
+        self.console_ready = observed["console"]["unlockedConsole"] is True and bool(observed["visibleFrames"])
+        self.receipt["checks"]["usableWindowServerSession"] = "PASS" if self.console_ready else "BLOCKED"
+        self.save()
+
+    def acquire(self):
+        release = self.api("/releases/" + str(self.args.release_id))
+        require(release["draft"] is True and release["prerelease"] is True and release["published_at"] is None,
+                "Only an unpublished engineering draft may be used")
+        require(release["tag_name"].startswith("nearpane-engineering-0.0.0-") and
+                release["target_commitish"] == self.args.expected_source, "Draft source/tag mismatch")
+        matches = [item for item in release["assets"] if item["id"] == self.args.asset_id]
+        require(len(matches) == 1, "Fixed asset ID is not in this draft")
+        asset = matches[0]
+        match = re.fullmatch(r"Nearpane-0\.0\.0-(\d+)-arm64\.dmg", asset["name"])
+        require(match is not None and asset["state"] == "uploaded" and 0 < asset["size"] <= 512 * 1024 * 1024,
+                "Expected one final arm64 DMG, never an unnotarized artifact")
+        require(not asset.get("digest") or asset["digest"] == "sha256:" + self.args.sha256,
+                "Server asset digest differs from the explicit input")
+        self.build = match[1]
+        dmg = self.work / asset["name"]
+        # gh follows the authenticated API redirect without exposing the token in
+        # command arguments or passing it to an arbitrary caller-supplied URL.
+        with dmg.open("xb") as target:
+            self.run("download_fixed_draft_asset", ["gh", "api", "repos/" + REPOSITORY + "/releases/assets/" +
+                     str(self.args.asset_id), "-H", "Accept: application/octet-stream"],
+                     timeout=180, stdout=target, log=False)
+        require(dmg.stat().st_size == asset["size"] and digest(dmg) == self.args.sha256, "Downloaded DMG bytes differ")
+        quarantine = "0083;" + format(int(time.time()), "x") + ";NearpaneCI;" + str(uuid.uuid4()).upper()
+        self.run("add_test_download_quarantine", ["/usr/bin/xattr", "-w", "com.apple.quarantine", quarantine, dmg])
+        self.receipt["quarantine"] = {"source": "explicit_test_attribute_on_task_download_not_a_browser_download",
+                                       "downloadValue": quarantine}
+        self.receipt["download"] = {"releaseID": release["id"], "assetID": asset["id"],
+            "name": asset["name"], "byteCount": asset["size"], "sha256": self.args.sha256,
+            "serverDigest": asset.get("digest"), "draft": True, "tag": release["tag_name"]}
+        self.receipt["checks"]["authenticatedFixedAssetBytes"] = "PASS"
+        self.save()
+        return dmg
+
+    def signature(self, path, identifier):
+        requirement = ('anchor apple generic and identifier "' + identifier + '" and '
+                       'certificate leaf[subject.OU] = "' + TEAM + '" and '
+                       'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+        self.run("strict_Developer_ID", ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=" + requirement, path])
+
+    def install(self, dmg):
+        assessment = self.run("Gatekeeper_status", ["/usr/sbin/spctl", "--status"], required=False)
+        if assessment.returncode != 0 or "assessments enabled" not in (assessment.stdout + assessment.stderr).decode(errors="replace"):
+            self.receipt["checks"]["GatekeeperEnabledOnRunner"] = "BLOCKED"
+            self.save()
+            raise Blocked("Gatekeeper assessments are disabled or cannot be verified on this runner; no security setting was changed")
+        self.receipt["checks"]["GatekeeperEnabledOnRunner"] = "PASS"
+        self.run("disk_image_integrity", ["/usr/bin/hdiutil", "verify", dmg], timeout=60)
+        self.signature(dmg, HOST + ".installer")
+        self.run("disk_image_staple", ["xcrun", "stapler", "validate", dmg])
+        self.run("disk_image_Gatekeeper", ["/usr/sbin/spctl", "--assess", "--type", "open",
+                                           "--context", "context:primary-signature", "-vvv", dmg])
+        mount = self.work / "mount"
+        mount.mkdir()
+        self.run("mount_read_only", ["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen",
+                                      "-mountpoint", mount, dmg], timeout=60)
+        try:
+            enclosed = mount / "Nearpane.app"
+            require(enclosed.is_dir() and not enclosed.is_symlink(), "DMG has no regular Nearpane.app")
+            self.signature(enclosed, HOST)
+            self.run("enclosed_app_staple", ["xcrun", "stapler", "validate", enclosed])
+            info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
+            require((info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"])
+                    == (HOST, "0.0.0", self.build), "App identity differs from the fixed asset")
+            require(info.get("NearpaneSourceRevision") == self.args.expected_source and
+                    info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == "0.0.0",
+                    "App source/preset differs from the expected candidate")
+            self.app.parent.mkdir(mode=0o700)
+            self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
+            require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
+                    "Installed executable changed")
+        finally:
+            self.run("detach_read_only_image", ["/usr/bin/hdiutil", "detach", mount], timeout=30)
+        self.signature(self.app, HOST)
+        architectures = self.run("installed_architectures", ["/usr/bin/lipo", "-archs", self.app / "Contents/MacOS/NearpaneHost"])
+        require("arm64" in architectures.stdout.decode().split(), "Installed executable lacks an Apple silicon slice")
+        display = self.run("installed_signature_identity", ["/usr/bin/codesign", "-dv", "--verbose=4", self.app])
+        signature = (display.stdout + display.stderr).decode(errors="replace")
+        hashes = re.findall(r"^CDHash=([a-f0-9]{40,64})$", signature, re.M)
+        require(len(hashes) == 1, "Installed executable has no unique signing hash")
+        self.cdhash = hashes[0]
+        self.run("installed_app_staple", ["xcrun", "stapler", "validate", self.app])
+        self.run("installed_app_Gatekeeper", ["/usr/sbin/spctl", "--assess", "--type", "execute", "-vvv", self.app])
+        value = self.run("read_installed_quarantine", ["/usr/bin/xattr", "-p", "com.apple.quarantine", self.app], required=False)
+        self.receipt["quarantine"]["installedAppValue"] = value.stdout.decode(errors="replace").strip() if value.returncode == 0 else None
+        self.catalog = json.loads((self.app / "Contents/Resources/OfficialModules.json").read_bytes())
+        require(self.catalog["hostBuild"] == int(self.build) and
+                {item["id"] for item in self.catalog["modules"]} == {LYRICS, RIFTLET}, "Unexpected signed module catalog")
+        self.receipt["installedApp"] = str(self.app)
+        self.receipt["executableSHA256"] = digest(self.app / "Contents/MacOS/NearpaneHost")
+        self.receipt["installedCDHash"] = self.cdhash
+        self.receipt["checks"]["DeveloperIDStapleGatekeeperAndInstalledSource"] = "PASS"
+        self.save()
+
+    def read_json(self, path):
+        require(path.resolve() == path, "Profile metadata follows an unexpected alias/link")
+        info = path.lstat()
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 1024 * 1024,
+                "Unexpected profile metadata file")
+        return json.loads(path.read_bytes())
+
+    def profile(self):
+        root = self.support / "Nearpane Alpha Profiles"
+        require(root.resolve() == root, "Profile path unexpectedly contains an alias/link")
+        index = self.read_json(root / "profile-index.json")
+        active = index["active"]
+        require(index["format"] == 1 and str(uuid.UUID(active)) == active, "Invalid active profile generation")
+        generation = root / "generations" / active
+        require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
+        config = self.read_json(generation / "Nearpane/host-configuration.json")
+        modules = sorted(config["modules"], key=lambda value: value["id"])
+        require({entry["id"] for entry in modules} == {LYRICS, RIFTLET}, "Unexpected first-run module choices")
+        require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS}, "Incorrect initial enabled modules")
+        installed = generation / "Nearpane/Modules/Installed"
+        require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
+        receipt = self.read_json(installed / LYRICS / "install-receipt.json")
+        lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
+        require(receipt["id"] == LYRICS and receipt["archiveSHA256"] == lyric["sha256"] and
+                receipt["version"] == lyric["version"], "Installed music receipt differs from the signed catalog")
+        return {"root": str(root), "active": active, "moduleChoices": modules,
+                "musicInstallReceiptSHA256": digest(installed / LYRICS / "install-receipt.json"),
+                "musicArchiveSHA256": receipt["archiveSHA256"], "generationCount": len(list((root / "generations").iterdir()))}
+
+    def writer_held(self):
+        path = self.support / "Nearpane Alpha Profiles/writer.lock"
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as error:
+                if error.errno in (errno.EACCES, errno.EAGAIN):
+                    return True
+                raise
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        finally:
+            os.close(fd)
+
+    def launch(self, label, *, require_window):
+        before = self.observe(label + "-before")
+        require(not before["productProcesses"], "A product process is already running before launch")
+        self.run(label + "-normal_open", ["/usr/bin/open", str(self.app)])
+        deadline = time.monotonic() + 60
+        last_issue = "App process not yet observed"
+        while time.monotonic() < deadline:
+            observed = self.observe(label + "-observation")
+            pids = observed["matchingPIDs"]
+            if len(pids) == 1:
+                try:
+                    identity = json.loads(self.run(label + "-identity", [self.session, "inspect", pids[0]], required=False, log=False).stdout)
+                    self.write(label + "-identity.json", identity)
+                    require(identity.get("ok") is True, "Live process identity is not yet available")
+                    target = identity["target"]
+                    require(target["bundleID"] == HOST and Path(target["bundlePath"]) == self.app.resolve() and
+                            target["liveCDHash"] == self.cdhash, "Live application differs from installed candidate")
+                    require(self.active_identity is None or self.active_identity == target,
+                            "The application process changed before launch completed")
+                    self.active_identity = target
+                    profile = self.profile()
+                    require(self.writer_held(), "Live app has no exclusive profile writer")
+                    native_windows = [window for window in observed["windows"] if window["layer"] == 0 and
+                                    window["bounds"]["width"] >= 500 and window["bounds"]["height"] >= 320]
+                    if require_window:
+                        require(observed["windowServerReadable"] and native_windows, "First launch has no usable owned native window; a system prompt may require a person")
+                    require(any(item["pid"] == target["pid"] and item["finishedLaunching"] for item in observed["productProcesses"]), "Launch is not complete")
+                    self.write(label + "-profile.json", profile)
+                    return profile
+                except (ValueError, KeyError, OSError) as error:
+                    last_issue = str(error)
+            elif len(pids) > 1:
+                raise ValueError("More than one matching application instance")
+            time.sleep(2)
+        raise Blocked(label + " did not reach an observable normal app window/profile: " + last_issue)
+
+    def terminate(self, label):
+        target = self.active_identity
+        require(target is not None, "No verified owned process to terminate")
+        # Reuse the native exit-status contract in window-engine/host/observe-scope.py.
+        # Darwin sys/event.h permits NOTE_EXITSTATUS for a child or a same-user
+        # process we could signal. This observes the kernel; it sends no signal.
+        exit_flags = 0x80000000 | 0x04000000  # NOTE_EXIT | NOTE_EXITSTATUS
+        with closing(select.kqueue()) as queue:
+            try:
+                queue.control([select.kevent(target["pid"], filter=select.KQ_FILTER_PROC,
+                    flags=select.KQ_EV_ADD | select.KQ_EV_ONESHOT, fflags=exit_flags)], 0, 0)
+            except OSError as error:
+                raise Blocked("Could not arm exact-process kernel exit observation: " + str(error.errno))
+            # The existing helper rechecks PID, birth, path and live CDHash after
+            # the watcher is armed, immediately before its one normal quit request.
+            result = self.run(label, [self.session, "terminate", target["pid"], target["birthSeconds"],
+                target["birthMicros"], target["bundleID"], target["bundlePath"], target["liveCDHash"]], required=False, log=False)
+            response = json.loads(result.stdout)
+            self.write(label + ".json", response)
+            if not response.get("issued") or not response.get("accepted"):
+                raise Blocked("The sole normal termination request was refused; no retry or force quit")
+            events = queue.control([], 1, 45)
+            if len(events) != 1:
+                raise Blocked("No exact-process kernel exit status arrived; no force quit was issued")
+            event = events[0]
+            self.write(label + "-kernel.json", {"pid": event.ident, "filter": event.filter,
+                "flags": event.flags, "fflags": event.fflags, "waitStatus": event.data, "observedAt": now()})
+            if (event.ident != target["pid"] or event.filter != select.KQ_FILTER_PROC or
+                    event.flags & select.KQ_EV_ERROR or event.fflags & exit_flags != exit_flags or
+                    not 0 <= event.data <= 0xffff):
+                raise Blocked("Kernel event did not supply the expected process exit status")
+            require(event.data == 0, "Application exited abnormally after the normal termination request")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            observed = self.observe(label + "-after")
+            if not observed["productProcesses"] and not self.writer_held():
+                self.active_identity = None
+                return
+            time.sleep(0.5)
+        raise ValueError("Product/helper or profile writer remains after the successful kernel exit")
+
+    def execute(self):
+        self.preflight()
+        self.install(self.acquire())
+        if not self.console_ready:
+            raise Blocked("Package installation verified, but the fresh runner has no unlocked usable WindowServer session")
+        first = self.launch("first-launch", require_window=True)
+        lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
+        self.signature(Path(first["root"]) / "generations" / first["active"] /
+                       "Nearpane/Modules/Installed" / LYRICS / lyric["bundleName"], lyric["bundleIdentifier"])
+        self.receipt["checks"]["normalFirstLaunchAndBundledMusicInstallation"] = "PASS"
+        self.save()
+        self.terminate("first-normal-exit")
+        self.receipt["checks"]["firstNormalExitAndWriterRelease"] = "PASS"
+        self.save()
+        # With no song and no optional module, a successful restart can be
+        # menu-bar-only. Never manufacture an empty card or demand a main window.
+        second = self.launch("restart", require_window=False)
+        require(second == first, "Restart changed profile generation or installed/enabled module state")
+        self.receipt["checks"]["restartProfileAndModulePersistence"] = "PASS"
+        self.terminate("restart-normal-exit")
+        self.receipt["checks"]["restartNormalExitAndWriterRelease"] = "PASS"
+        self.receipt["status"] = "PASS_CLEAN_INSTALL_START_RESTART"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release-id", type=int, required=True)
+    parser.add_argument("--asset-id", type=int, required=True)
+    parser.add_argument("--sha256", required=True)
+    parser.add_argument("--expected-source", required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    require(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true" and
+            os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
+            "This entry is restricted to this repository's fresh macOS Actions runner")
+    require(args.release_id > 0 and args.asset_id > 0 and re.fullmatch(r"[0-9a-f]{64}", args.sha256) and
+            re.fullmatch(r"[0-9a-f]{40}", args.expected_source), "Invalid fixed artifact/source inputs")
+    require(not os.environ.get("CFFIXED_USER_HOME") and
+            not any(key.startswith("NEARPANE_") for key in os.environ), "Application home/fixture environment override present")
+    require(shutil.which("gh") is not None, "Existing GitHub CLI is required")
+    smoke = Smoke(args)
+    status = 1
+    try:
+        smoke.execute()
+        status = 0
+    except Blocked as error:
+        smoke.receipt.update(status="BLOCKED", reason=str(error))
+        status = 2
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        smoke.receipt.update(status="FAIL", reason=str(error))
+    finally:
+        smoke.receipt["finishedAt"] = now()
+        smoke.receipt["activeOwnedProcessAtFinish"] = smoke.active_identity
+        smoke.receipt["automaticCleanupOfApplicationOrData"] = False
+        smoke.save()
+        print(json.dumps({"status": smoke.receipt["status"], "decision": "HOLD",
+                          "receipt": str(smoke.output / "installation-smoke.json")}, ensure_ascii=False))
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -7,11 +7,11 @@ Release.
 
 ## Identity and compatibility
 
-- User-visible application: **Nearpane 0.0.0**, build **100**, `Nearpane.app`.
+- User-visible application: **Nearpane 0.0.0**, build **101**, `Nearpane.app`.
 - Stable existing installation/TCC identity: `com.holdsnow.nearpane.alpha`,
   Developer ID team `ZB9D4T66QB`. The historical `alpha` suffix is retained to avoid
   silently replacing the system's permission identity. It is not the visible name.
-- Build 100 is greater than historical 5.22 builds 90/91. Marketing versions 0.2.0
+- Build 101 follows engineering build 100 and historical 5.22 builds 90/91. Marketing versions 0.2.0
   and 5.22 described engineering history; they are not the first public release
   series. Existing preferences, module choices and personal data must be preserved.
 - First package architecture: arm64. Deployment target is macOS 26.0; the public
@@ -19,7 +19,7 @@ Release.
   Mac passing is not evidence for macOS 26 or Intel support.
 - Tag: `nearpane-v0.0.0`. Independent `lyrictile-*` releases and their previous
   update feeds remain intact. The Host never uses repository-wide `latest`.
-- Official module assets use the separate tag `nearpane-modules-0.0.0-100`.
+- Official module assets use the separate tag `nearpane-modules-0.0.0-101`.
   This resource-only prerelease is never marked latest and never contains the App
   or DMG. Its stable URLs permit real module-download acceptance before the Host
   is released to ordinary users.
@@ -60,21 +60,40 @@ From a committed, unchanged source checkout on an Apple silicon Mac:
 
 ```bash
 NEARPANE_PUBLIC_SIGNING_IDENTITY=installed-product \
-  bash scripts/build-public-release.sh build/public-0.0.0-100 \
-    --reuse-riftlet-from build/public-0.0.0-100-5df2029
+  bash scripts/build-public-release.sh build/public-0.0.0-101
 ```
+
+`Resources/Info.plist` supplies the engineering version/build identity to the
+packager, shell default output and CI artifact naming. Build 101 pins Riftlet
+1.0.12 and therefore has new source-provenance bytes. Both module bundles are
+newly signed at the new resource tag; a build-100 archive is rejected as an input.
+The already public build-100 Riftlet bytes and tag remain unchanged.
+
+Before publishing the first build-101 Riftlet archive, record and commit its
+actual frozen archive size/hash, original signed Host source/executable hash,
+build and resource tag in the existing packager's published-resource table.
+The table currently records only the verified build-100 publication. A new
+entry is evidence about a real signed archive, never a predicted hash or an
+instruction to overwrite a URL. Later builds at a registered tag must use that
+exact original candidate directory and seal.
+
+The packager supports resource-only Riftlet reuse; it does not yet support reuse
+of an already published native music bundle. Once the music ZIP is public, do
+not run `prepare` again at that build. Resume notarization/DMG verification in
+the original frozen output, or increment the build and resource tag. Re-signing
+the music framework creates different bytes even if its source has not changed.
 
 `installed-product` resolves the already-authorized valid Developer ID certificate
 for the existing team. An exact SHA-1 fingerprint can be supplied instead. It does
 not import a certificate or copy a private key. New nested binaries and unpublished
 module bundles are signed before sealing resource pins and the Host, with secure
-timestamps and hardened runtime for distribution. The already published Riftlet
-archive keeps its original signature. The public Host entitlements include only
+timestamps and hardened runtime for distribution. Historical published archives
+keep their original signatures. The public Host entitlements include only
 Apple Events; microphone/audio-input entitlement is removed.
 
-### Reuse the published Riftlet resource
+### Historical build 100: reuse the published Riftlet resource
 
-The resource prerelease `nearpane-modules-0.0.0-100` now contains the frozen
+The resource prerelease `nearpane-modules-0.0.0-100` contains the frozen
 Riftlet ZIP from source `5df2029d0c7882cf87e8d8734d2b174609906e34`, SHA-256
 `0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792`.
 Developer ID builds at this build/tag require `--reuse-riftlet-from`; the directory
@@ -95,7 +114,8 @@ normally, with its new hash sealed into the new Host catalog.
 
 The ad-hoc CI path remains an engineering check and cannot distribute a new
 payload at this already published URL. Direct `public-release.py prepare` calls
-on an authorized signing Mac take the same `--reuse-riftlet-from` option.
+on an authorized signing Mac at build 100 take the same `--reuse-riftlet-from`
+option. The current build 101 must not use that option with the old archive.
 
 Without the variable, the build produces an ad-hoc **engineering-only** candidate
 and DMG. The macOS Actions workflow uses that mode and preserves full logs,
@@ -108,6 +128,33 @@ authorized signing Mac may unpack that input and run `public-release.py prepare`
 from the same unchanged source revision. It must verify the downloaded hash and
 source receipt first; the input is not an installable public release.
 
+### Fresh macOS 26 installation smoke
+
+The same `public-release-000.yml` workflow has an optional
+`validation_mode=installation-smoke` dispatch path. Supply the engineering draft
+Release ID, the exact final DMG asset ID and SHA-256, and the 40-character source
+revision sealed into that App. The job downloads only that repository's draft
+asset with a `contents: read` token, restores no cache, and uses no signing keys.
+
+It first records actual absence of old Nearpane/LyricTile/Riftlet applications,
+data and processes, and an unlocked macOS 26 arm64 session. It verifies the DMG,
+Developer ID, stapled tickets, Gatekeeper and source identity, mounts read-only,
+copies into its task-owned Applications directory and uses normal `open` without
+a home override or application fixture flags. A PID/birth/path/live-signature
+guard binds each observation and the sole normal quit request. The kernel must
+report the exact process's exit status as zero; a disappeared PID alone cannot
+pass normal termination. WindowServer proves a usable owned native window, not
+the correctness of its contents. Profile generation,
+installed music archive and module choices must survive normal exit and restart.
+
+The downloaded DMG receives an explicitly recorded test quarantine attribute;
+this is not browser-download evidence. No quarantine is removed, TCC is never
+modified and no process is force-quit. A missing usable session, unhandled system
+prompt or blocked normal exit is reported as BLOCKED. Always-uploaded receipts
+retain the precise outcome. Even a PASS covers only clean installation, launch,
+normal exit and persistence, not music playback, screenshots, browser attachment,
+permission recovery or the public website. The application release remains HOLD.
+
 The build wrapper reuses `build-app.sh`, `build-helper-runtime.py`, the existing
 signing certificate selection/verification helpers, pinned resource inventories,
 Sparkle packaging, app icon verification and the actual LyricTile media-helper
@@ -119,7 +166,7 @@ Use the existing approved notary keychain profile; never put credentials in this
 repository:
 
 ```bash
-python3 scripts/public-release.py notarize build/public-0.0.0-100 \
+python3 scripts/public-release.py notarize build/public-0.0.0-101 \
   --keychain-profile EXISTING_PROFILE --identity installed-product
 ```
 
@@ -153,7 +200,7 @@ or screenshot transfer. Independent GUI, fixture, real-business and final-packag
 receipts keep their own scope labels.
 
 ```bash
-python3 scripts/public-release.py gate build/public-0.0.0-100 \
+python3 scripts/public-release.py gate build/public-0.0.0-101 \
   --acceptance PATH_TO_REAL_ACCEPTANCE.json
 ```
 
@@ -178,7 +225,7 @@ The executable publication order is:
    independently when an actual extraction also proves zero Mach-O files, no
    declared bundle executable, and no executable component directories. Preserve
    the signatures, scanned-file count and resource-only verification receipt.
-2. Create the resource-only GitHub prerelease `nearpane-modules-0.0.0-100`, with
+2. Create the resource-only GitHub prerelease `nearpane-modules-0.0.0-101`, with
    `prerelease=true` and `make_latest=false`. It may initially contain only the
    verified Riftlet resource ZIP, its checksum and its resource-only receipt.
    Explicitly identify the application and native music archive as unreleased.

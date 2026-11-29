@@ -4,10 +4,10 @@
 
 | 工具 | 本次接入 | 在 Nearpane 中的行为 |
 | --- | --- | --- |
-| Riftlet | [1.0.11（67）正式源码](https://github.com/haohongfei2001-png/Riftlet/tree/2598c0004d1f897880951e6c8a38c7503eb61948) · [正式发行](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.11) | 复用已发行的 Chrome / Edge × ChatGPT 附加核心；点击移入最近 20 张截图、历史再次点击、完整仓库恢复和原文件拖拽。Nearpane 集成与最终发行包仍须分别完成真实验收。 |
+| Riftlet | [1.0.12（69）正式源码](https://github.com/haohongfei2001-png/Riftlet/tree/51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f) · [正式发行](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12) | 复用已发行的 Chrome / Edge × ChatGPT 附加核心；点击移入最近 20 张截图、历史再次点击、完整仓库恢复和原文件拖拽。Nearpane 集成与最终发行包仍须分别完成真实验收。 |
 | Saytile | [0.20（533）内测源码](https://github.com/haohongfei2001-png/saytile/tree/7c0df4728b113c17297a0cded20472de4ffc3337) · [上游 PR #49](https://github.com/haohongfei2001-png/saytile/pull/49) | 收音、识别、文字修订和手动插入使用同一提交。重开资料时先核对本地音频日志，恢复已落盘的录音帧。Nearpane 默认使用 Apple 本机识别，麦克风由用户启动，资料和凭据各归当前 Nearpane 配置。 |
 
-2026-11-29 重新核对 Riftlet 正式 Release 与 tag，锁定 1.0.11（67），不采用未正式发布的 1.1.0（68）QA 候选。Saytile 上述记录属于保留的开发集成，不在 Nearpane 0.0.0 可下载或运行目录。包内 `source.json` 分别记录编译来源 `upstreamBuild` 和最近正式发布 `latestStableRelease`，后者为 `null` 表示核对时没有正式发布。[Riftlet 正式版](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.11) · [Saytile Releases](https://github.com/haohongfei2001-png/saytile/releases)
+2026-11-29 重新核对 Riftlet 正式 Release 与 tag，锁定当日 09:07:38 UTC 发布的 1.0.12（69），不采用未正式发布的 1.1.0（68）QA 候选。103 份选定上游文件与 1.0.11 逐字节相同，8 份浏览器资源和现有适配摘要全部保留。1.0.12 的三处独立应用 UI 变更，对应 Nearpane 已有的固定槽位、实际选中模式取消盖片、连续会话及历史入口保护；不引入独立产品窗口。源码、正式资产与上游验收范围见 [1.0.12 核对收据](../docs/verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)。Saytile 上述记录属于保留的开发集成，不在 Nearpane 0.0.0 可下载或运行目录。包内 `source.json` 分别记录编译来源 `upstreamBuild` 和最近正式发布 `latestStableRelease`，后者为 `null` 表示核对时没有正式发布。[Riftlet 正式版](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12) · [Saytile Releases](https://github.com/haohongfei2001-png/saytile/releases)
 
 独立 Saytile 的 iCloud、iPhone 与记住待命涉及独立账户、权限或启动策略。Nearpane 的上游版本号说明编译进包的组件；端到端验收范围见[工具验证收据](../engineering/verification/embedded-tools/5.22-90/verification.json)。
 
@@ -22,11 +22,11 @@ Nearpane 保留经过摘要校验的宿主适配。[语音收音补丁](saytile-
 
 ## Riftlet 内建截图的宿主适配
 
-`filteredCapture` 在保持上游 `2598c0004d1f897880951e6c8a38c7503eb61948` 与 103 份原始文件不变的前提下，给当前捕获模块增加可停止的 ScreenCaptureKit 单帧后端。两个逐文件补丁调整原 Controller 和受保护的输出写入；`riftlet-filtered-capture.swift` 是新增后端。解析器逐一核对新增源码、补丁和生成结果的 SHA-256，构建独立的 `capture-<上游键>-<适配摘要>` 编译目录；未改变的文件继续指向已核验原件。SwiftPM 不会改写领域缓存，也不再编译旧的未适配 Controller。
+`filteredCapture` 在保持上游 `51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f` 与 103 份原始文件不变的前提下，给当前捕获模块增加可停止的 ScreenCaptureKit 单帧后端。两个逐文件补丁调整原 Controller 和受保护的输出写入；`riftlet-filtered-capture.swift` 是新增后端。解析器逐一核对新增源码、补丁和生成结果的 SHA-256，构建独立的 `capture-<上游键>-<适配摘要>` 编译目录；未改变的文件继续指向已核验原件。SwiftPM 不会改写领域缓存，也不再编译旧的未适配 Controller。
 
 区域／全屏按所选完整矩形捕获并排除当前 Nearpane 进程，使原有取消盖片在等待中保持可点击。窗口截图沿用上游 `screencapture -l`。停止、超时、流排空、文件承认与取消清理的细则，以及真实验收边界，见 [Riftlet 捕获模块](../docs/modules/riftlet-capture.md)。测试覆盖源码与生命周期，不代替实际截图；混合 1x／2x 显示器尚未实测。
 
-这部分 Swift 代码静态编入 Host，不在已公开的 Riftlet 纯资源 ZIP 内。Host 成品另存 `Contents/Resources/Upstream/riftlet-capture/source.json` 并严格核对；已公开模块的 `Upstream/riftlet/source.json`、浏览器资源、签名及校验和保持不变。需要新的 Host 构建才能获得此捕获修复，不通过更换同 URL 资源包交付。
+这部分 Swift 代码静态编入 Host，不在 Riftlet 纯资源 ZIP 内。Host 成品另存 `Contents/Resources/Upstream/riftlet-capture/source.json` 并严格核对。此次更新正式上游提交与版本会改变模块内 `Upstream/riftlet/source.json` 的来源元数据，即使浏览器资源字节没有变化，也必须发布新的 `nearpane-modules-0.0.0-101` 资源与 Nearpane 0.0.0 build 101；既有 build 100 资源、签名和校验和保持历史原件，不覆盖同 URL。捕获修复需要新的 Host 构建，不能仅靠下载资源包获得。
 
 ## 更新流程
 

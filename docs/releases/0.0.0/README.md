@@ -1,93 +1,61 @@
 # Nearpane 0.0.0 首次公开发行
 
-**发行裁决：HOLD。最近受测候选 `35be86c` 的源码、CI 与 Developer ID 签名通过，但尚未公证，真实首次资料初始化及错误后正常退出均失败。修复源码 `88d623b` 已冻结，构建与真实复测待完成。官网展示与帮助已上线，公众目前只能取得 Riftlet 纯资源预发布，正式 App/DMG 下载未开放。**
+**发行裁决：HOLD。最近完成实测的是历史 build 100 / 88d623b：Developer ID 签名和源码测试通过，真实首次资料创建、部分音乐控制及 Riftlet 下载启用已有结果；“下一首”、后续控制前读失败、未归因的进程消失及其余发行门禁尚未闭环。下一候选确定为 0.0.0 build 101，尚未构建或公开；正式 App/DMG 下载未开放。**
 
-本记录更新于 2026-11-29。应用专项仍为短期分支 `release/0.0.0-public-20261129`、草稿 [PR #27](https://github.com/haohongfei2001-png/nearpane/pull/27)。main 已推进至 `6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2`；新源 `88d623b` 保留 V2.2、专项连续截图/取消盖片及外部 `edd0d0cb` 的并行修复。`main` 是唯一永久开发主线，Spaces 等未发行模块仍不启用。
+更新于 2026-11-29。官网展示、发行状态与帮助已经上线；公众目前只能取得 Riftlet 纯资源预发布。应用工作继续在短期分支 release/0.0.0-public-20261129、草稿 [PR #27](https://github.com/haohongfei2001-png/nearpane/pull/27)；main 是唯一永久开发主线。88d 已保留 main 6a3a7ec 的 V2.2 和并行修复。C bridge 缓存、原生菜单验收入口、ScreenCaptureKit 与主窗口边界修正已提交（fd0bce0e / c2715c82）；Riftlet v1.0.12 的源锁与适配核对已完成；新资源目的地为 nearpane-modules-0.0.0-101，**源码 SHA、实际成品和新验收均待登记，不能预填成功**。
 
-最近签名候选绑定源码 `35be86cb9c1ebded96dbe3a7fba26dbbe730e064`，App 可执行文件 SHA-256 为 `cdee1034a2d8af8c9ffc5ccdb8db00a96af11a605b424fb04ae4159bb5351697`。**9e 的 Apple Accepted、附票、Gatekeeper 和真实业务结果均为历史候选证据，不适用于 35be 或后续整合源码。** 文档或证据提交也不自动成为构建来源。
+执行入口：[具体剩余操作](CODEX_REMAINDER.md) · [正式发行工程与不变门禁](../../release/0.0.0/ENGINEERING.md)。
 
-首次目录创建与错误退出修复已整合并发布为 **`88d623b0176aa87e29d0d401d295e7b12362fe95`**，原生构建刚开始；其成品哈希、测试与正常启动/退出结果仍待登记。不得将源码修正或 GitHub 提交完成写成实际恢复通过。
+## 已受测 build 100 身份与下一目标
 
-继续执行入口：[具体剩余验收与发行操作](CODEX_REMAINDER.md) · [签名、包装、公证与最终门禁](../../release/0.0.0/ENGINEERING.md)。
+| 项目 | 实际登记 |
+| --- | --- |
+| 受测产品源码 | 88d623b0176aa87e29d0d401d295e7b12362fe95 |
+| App 身份 | Nearpane 0.0.0 / build 100 / com.holdsnow.nearpane.alpha |
+| 实际可执行文件 SHA-256 | 85f3528a6124d18e9ff2fecb47d6d2c1fe3f48eecff1fc44cf9645121fbc035b |
+| 受测输出目录 | /private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-88d623b |
+| 本地未公证 DMG | Nearpane-0.0.0-100-arm64-unnotarized.dmg；28,561,797 字节；SHA-256 ca5ca8697bd1e2ba9a7a6df355b1bd522a032b78820b0d9a56f5e94cf8ab1b1a |
+| 签名 / 公证 / Gatekeeper | Developer ID 与嵌套代码验证通过；未公证、无附票；实际 App/DMG Gatekeeper 均以 Unnotarized Developer ID 拒绝 |
+| 身份依据 | [包装登记](../../verification/public-release-0.0.0/native/2026-11-29/package-verification-88d623b-pre-notary.json)、[独立回读](../../verification/public-release-0.0.0/native/2026-11-29/native-package-readback-88d623b-pre-notary.json) |
+| 下一冻结目标 | Nearpane 0.0.0 build 101 / nearpane-modules-0.0.0-101；尚未构建、公开或完成下载验收 |
 
-## 0.0.0 发行契约
+这些是未公开工程产物。9e 的旧公证、其他源码的测试和后续证据提交均不改变本表的受测身份。
 
-以下是正式版本的预设，不表示应用下载已开放：
+## 88d 已观察的结果与失败
 
-| 模块 | 具备发行资格后可下载 | 随 App 预装 | 新用户默认启用 |
+| 范围 | 结论及证据边界 |
+| --- | --- |
+| 本机源码与离屏夹具 | [源码收据](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-88d623b.json)：Mac 27 / arm64 / SDK 26.5；全量 **1,132 项 / 179 套件，40.951 秒**，针对性 **72 项 / 8 套件，1.316 秒**，均 PASS。不是业务或安装包验收。 |
+| GitHub CI | [CI 收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-88d623b.json)：原 88d 两 run 被文档提交替换而 CANCELLED。接替的 5c 仅改两份文档，其余 5,782 个 tracked records 与 88d 相同。Public SUCCESS，1,132/179、48.271 秒；QuickNotes 源码 1,132/179、53.803 秒通过，但整个 run **FAIL**：原生验收仍查旧 system 按钮，当前菜单第四槽是 defaultMode。该单行入口修正待新源码 CI，原失败不改写；CI 包为 ad-hoc 工程包。 |
+| 正常首次启动 | [Phase 4 early](../../verification/public-release-0.0.0/native/2026-11-29/native-ui-88d623b-phase4-early.json)：只含 Downloads、未预建 Library/Application Support 的新 home 经普通 open 正常创建资料目录并进入主窗口。音乐板预装启用，Riftlet 初始只有下载入口。**通过限定的新资料初始化路径；不是干净 OS/TCC 或正常退出验收。** |
+| 悬停、播放、暂停、恢复 | 同一 early 收据记录真实鼠标 move 后显控；板上播放后 Music 实际为 playing 60.894/81.972 秒；暂停后两次为 paused 144.039 秒，音乐板保留；恢复后 playing 146.974/178.366 秒。**这些具体操作 PASS，整体控制未通过。** |
+| 下一首与后续暂停 | 第一次 Host next 已 bridge_delivered，但未确认，实际仍 Good To Go；完整自有双曲播放队列准备后，第二次 next 在 pre-read 的 entry_missing_application(-600) 被拒绝，**未发送**。后续 pause 亦在发送前被拒绝。单独 AppleScript next 成功到 Go 只作外部诊断，不计 Host PASS。 |
+| 上一首与进度 | previous 实际令 Go 回到 2.617 秒，同曲未变，不计“上一首换曲”通过。物理 slider 点击有真实按下/抬起事件与 confirmed trace，随后 Go 为 playing 115.816/143.712 秒，**仅播放状态 seek 通过**；原文件名含 paused 是命名错误，暂停 seek 未测。 |
+| Riftlet 下载、启用、连接 | [Phase 4 Riftlet](../../verification/public-release-0.0.0/native/2026-11-29/native-riftlet-88d623b-phase4.json)：普通模块管理下载后为 installed/off，显式启用后为 on，并显示独立资料库“断开资料库”入口。目录面板虽已打开，设置目录的 helper 被选择/前台保护拒绝且未发输入；**目录授权、截图收录及草稿附加均未通过该轮验收。** |
+| 会话结束与恢复 | [关闭补充](../../verification/public-release-0.0.0/native/2026-11-29/native-ui-88d623b-phase4-closed-observation.json)：11:12–11:13 绑定检查失败，随后未见 NearpaneHost；操作者未发退出或 kill。原因未明，未观察到匹配该 PID/出生时间的用户 crash report，**两者均不证明正常退出或无 crash**。测试新增的 5 个偏好键已恢复缺省，0 冲突/失败，原 2 键保留。 |
+| 主窗口位置 | 初始主窗口左边 91 pt 超出已观察的两屏矩形，原先同名 frame 偏好不存在。源码首次居中及重现路径缺少最终尺寸/可见区 clamp；独立宿主避让明确排除自身 PID。精确越界形成过程与 Open/GoTo 面板移动仍未归因，不冒称已修复。 |
+
+当前仍须处理音乐控制失败、未归因结束、窗口可见性和 ScreenCaptureKit 适配，再冻结新候选并复验受影响路径。早期成功样本不能覆盖后期失败，签名或测试通过也不降低 17 项实际门禁。
+
+## 发行范围与已上线内容
+
+| 模块 | 正式版可下载 | 随 App 预装 | 新装默认启用 |
 | --- | --- | --- | --- |
 | LyricTile 音乐板 | 是 | 是 | 是 |
 | Riftlet 截图与文件板 | 是 | 否 | 否 |
-| Saytile / Spaces / 随手记 / 其他 | 否 | 否 | 否 |
+| Saytile / Spaces / 随手记 / 其他未发行模块 | 否 | 否 | 否 |
 
-升级保留模块选择、排序、设置与个人资料。未交付模块的休眠记录和源码保留，不运行相关业务、不占据侧栏、不申请其权限。停用停止模块业务；删除只移除能力包，默认保留个人资料。音乐板无歌曲时不显示空卡片，暂停后保留有效歌曲会话。
+这是发行契约，不表示 App 已公开。升级保留选择和资料；删除能力包默认保留个人资料；未发行模块源码及休眠设置保留，不启动业务或触发权限。音乐板无有效歌曲时不留空卡片，暂停保留有效歌曲。88d 已同步正式 Riftlet v1.0.11、提交 2598c0004d1f897880951e6c8a38c7503eb61948；任务期间于 09:07:38Z 发布的[正式 v1.0.12](https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12)（69 / Release 462210575）已核对并锁定为 51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f。103 份领域原件及 8 份资源保持原字节，独立 UI 改动与现有宿主逐项对照；见[上游收据](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-1.0.12-upstream-review.json)。独立 1.1.0 QA 仍非正式；上游独立结果不能替代集成验收。
 
-Riftlet 同步基线为上游正式 `v1.0.11`，提交 `2598c0004d1f897880951e6c8a38c7503eb61948`；上游 1.1.0 build 68 的私人 QA 和独立产品历史验收均不能替代本次集成验收。
+[nearpane.com](https://nearpane.com) 保留原首页设计，在首屏之后新增音乐板展示；展示、发行状态、帮助等由 [PR #28](https://github.com/haohongfei2001-png/nearpane/pull/28) 上线。[线上收据](../../verification/public-release-0.0.0/website/2026-11-29/online-verification.json)记录 12 项资源字节一致、两视口 5 页通过。开发画面标识保留；release.json 仍为 **HOLD / download=null / releaseURL=null**。
 
-## 已取得的工程与分发证据
+[Riftlet 纯资源 prerelease](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-100)仅有资源 ZIP、校验和和零 Mach-O/验签收据，不含 App、DMG 或原生音乐包。已公开 ZIP 为 **284,535 字节 / SHA-256 0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792**；[匿名回读](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-publication-readback-5df2029.json)和 [88d 原字节复用](../../verification/public-release-0.0.0/native/2026-11-29/module-reuse-88d623b.json)已登记。v1.0.12 的真实来源 metadata 已确认改变下载包，因此下一候选统一 build 101 / nearpane-modules-0.0.0-101；**101 尚未构建或公开，100 原公开字节保持不变**。新 Host 目录必须指向匹配的新不可变资产。Nearpane 不依赖仓库 latest 选择独立 LyricTile 包。
 
-| 范围 | 实际状态 | 直接证据与边界 |
-| --- | --- | --- |
-| 官网内容发布 | **PASS，仅网站** | [PR #28](https://github.com/haohongfei2001-png/nearpane/pull/28) 已合并；[Pages 工作流](https://github.com/haohongfei2001-png/nearpane/actions/runs/46232466099)成功；[线上回读](../../verification/public-release-0.0.0/website/2026-11-29/online-verification.json)确认 12 项资源与源码字节一致、两视口 5 页检查通过、无 JavaScript 错误、HOLD 无下载。 |
-| 35be 本机源码与离屏原生夹具 | **PASS，仅该范围** | [源码收据](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-35be86c.json)：Mac 27.0 / arm64 / SDK 26.5，全量 **1,120 项 / 177 套件，56.806 秒**；播放器恢复与模块安装针对性 40 项 / 3 套件，0.421 秒。不是正常首次启动或真实业务通过。 |
-| 35be GitHub Actions | **PASS，仅 CI 范围** | [Public CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/46249816133)与 [QuickNotes CI](https://github.com/haohongfei2001-png/nearpane/actions/runs/46249816101)各通过 **1,120 项 / 177 套件（52.956 / 46.866 秒）**，各 16 步成功。[收据](../../verification/public-release-0.0.0/native/2026-11-29/ci-35be86c.json)区分直接 head、同树合成 merge 和 ad-hoc 工程产物；两条运行均未包含后来合入的 main `6a3a7ec`。 |
-| 35be Developer ID 与包装 | **签名/包完整性 PASS；未公证** | [包装登记](../../verification/public-release-0.0.0/native/2026-11-29/package-verification-35be86c-pre-notary.json)与[独立回读](../../verification/public-release-0.0.0/native/2026-11-29/native-package-readback-35be86c-pre-notary.json)确认 App/嵌套代码及 DMG；已公开 Riftlet ZIP 原字节复用。Apple 公证尚未运行，App 无附票，App/DMG 的实际 Gatekeeper 均以 `Unnotarized Developer ID` 拒绝。 |
-| 35be 正常首次启动与失败退出 | **FAIL，阻塞后续业务** | [真实失败收据](../../verification/public-release-0.0.0/native/2026-11-29/first-startup-failure-35be86c.json)：测试 home 仅有 Downloads，未预建 Library/Application Support；正常打开因缺少父目录无法创建首次资料。随后正常退出请求已接受，但主线程等待导致进程未退出；定点清理不计退出通过。不是干净 OS/TCC 验收，也未运行 35be 音乐或 Riftlet 业务。 |
-| 历史 9e 公证与最终包 | **PASS，仅历史 9e** | [公证收据](../../verification/public-release-0.0.0/native/2026-11-29/native-notarization-9e53cd4.json)确认音乐原生 ZIP、Host ZIP、DMG 三项 Accepted，App/DMG 附票及 Gatekeeper 通过；[最终包回读](../../verification/public-release-0.0.0/native/2026-11-29/final-artifact-readback-9e53cd4.json)保留精确字节。不能据此放行 35be 或后续候选。 |
-| 历史 9e 工程 Draft Release | **PASS，仅受限工程归档** | [草稿 462207649](https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-9c31053b998b5c2d9292)保存 9e 的 14 个附件，认证下载及 SHA-256/长度回读通过，见[草稿收据](../../verification/public-release-0.0.0/native/2026-11-29/engineering-draft-readback-9e53cd4.json)。`draft=true`、`published_at=null`，没有开放普通用户 App 下载，也未改变仓库 latest。 |
-| Riftlet 纯资源分发 | **PASS，仅资源预发布与匿名回读** | [资源 prerelease](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-100)仅公开已验签、零 Mach-O 的 Riftlet ZIP、校验和与专项收据；[匿名回读](../../verification/public-release-0.0.0/native/2026-11-29/riftlet-publication-readback-5df2029.json)通过。 |
-| 音乐模块公开分发 | **未公开** | [9e 追加发布材料](../../verification/public-release-0.0.0/native/2026-11-29/lyrics-publication-prepared-9e53cd4.json)仅对应旧已公证 ZIP。35be 产生了不同音乐 ZIP，尚未公证；最终目录和精确模块包须重新核对。显式原装恢复与网络下载分别验收。 |
-| 干净安装、最终官网下载与全部业务 | **未完成** | 当前用户会话中的隔离资料测试、包检查与公证，均不等于无旧软件/旧 TCC 的干净系统安装，也不等于 17 项发行门禁全部通过。 |
+## 保留的历史证据
 
-## 历史 9e 真实业务：限定结果与剩余事项
+- **35be**：[源码/CI](../../verification/public-release-0.0.0/native/2026-11-29/ci-35be86c.json)与签名通过，但[真实首次目录初始化及错误退出失败](../../verification/public-release-0.0.0/native/2026-11-29/first-startup-failure-35be86c.json)。88d 已补到正常首次创建；错误后正常退出仍需实际复验。
+- **9e**：[三项 Apple Accepted](../../verification/public-release-0.0.0/native/2026-11-29/native-notarization-9e53cd4.json)、附票/Gatekeeper 与[14 资产工程 Draft](../../verification/public-release-0.0.0/native/2026-11-29/engineering-draft-readback-9e53cd4.json)仅属于旧包。[Riftlet 生命周期](../../verification/public-release-0.0.0/native/2026-11-29/real-riftlet-lifecycle-9e53cd4.json)的 5 张连图、停用、保资料删除/重下属于该源，不移植为 88d 截图 PASS。
+- **歌词与控制历史**：[真实音乐读取](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)保留 9e resume FAIL、Go 在线两个采样点，以及 Good To Go 本地 LRC 已及时生效和跨 cue 响应。此前“导入后仍旧词”的判断已被哈希证伪，**不是待修 bug**。Good To Go 的 [LRCLIB 10481852 串曲 FAIL](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)仍保留；手工导入或另一首通过不覆盖它，整曲听觉同步尚未完成。
+- 更早的 [043 源码失败](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-043708b.json)、[9be 源码记录](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-9be5b94.json)和 [a503 Notes 隔离失败](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-a503fe9.json)均保留。9be 的 Mac wrapper 资源自检失败与其 [CI Release 并发编译失败](https://github.com/haohongfei2001-png/nearpane/actions/runs/46234171073)是两条独立记录。
 
-[9e 早期原生收据](../../verification/public-release-0.0.0/native/2026-11-29/native-ui-9e53cd4-phase2-early.json)绑定正常候选进程，记录预装音乐启用、Riftlet 初始可下载、播放器权限反馈已允许、专用曲目实际播放，以及 Riftlet 下载后停用、启用后连接独立资料库。它是阶段性快照，不能替代后续动作的收据；工具 AX/屏幕权限也不等于候选首次 TCC 验收。
-
-| 业务路径 | 当前结论 | 证据与实际影响 |
-| --- | --- | --- |
-| Riftlet 系统截图收录、停用、删除与重下恢复 | **PASS，仅已观察的收录与生命周期路径** | [真实生命周期收据](../../verification/public-release-0.0.0/native/2026-11-29/real-riftlet-lifecycle-9e53cd4.json)确认首张加连续四张实际 `screencapture` 截图进入 watcher；停用观察期未收录第六张且无 Riftlet 打开文件；删除保留原五个文件、数据库与来源设置。正常 UI 重下后安装收据匹配公开 ZIP，重新启用补录第六张，并收录新产生的第七张，全部来源/私有副本哈希一致。这未验证全局截图快捷键或用户默认目录。 |
-| Riftlet 浏览器草稿附加、拖拽与失败恢复 | **仍待完成** | 前述截图及生命周期成功不证明草稿附加成功，也未证明只附加不发送、无目标草稿/授权不足反馈或支持浏览器范围。 |
-| Music 暂停及暂停后保留音乐板 | **PASS，一次真实宿主暂停与面板保留** | [真实音乐读取与控制收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)记录板上暂停 AX 动作实际发出，Music 随后为 paused、进度 67.263 秒，音乐板仍存在且显示相同进度。这是一次已观察的操作，完整控制验收仍未通过。 |
-| 音乐板恢复播放与播放器存活反馈 | **9e FAIL；后续真实复测未完成** | 同一[真实收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)确认板上播放 AX 动作发出后，Music 两次仍暂停于 68.645 秒；宿主误报退出而原 PID/内核出生时间仍存活。[只读探针](../../verification/public-release-0.0.0/native/2026-11-29/music-bridge-readonly-probe-9e53cd4.json)不单独证明根因。35be 已包含连接重建与低敏诊断源码，但首次启动失败，尚未完成新候选的真实恢复播放验证。 |
-| Good To Go 默认在线歌词 | **FAIL，同曲正确性未通过** | [实际来源诊断](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)以真实歌曲元数据复现 LRCLIB `10481852` 的错误正文。记录元数据匹配不代表内容正确；不能用手工导入或第二曲结果覆盖此 FAIL。 |
-| Good To Go 手工 LRC 恢复 | **PASS，真实导入、显示、绑定恢复与采样歌词响应** | [导入完整性](../../verification/public-release-0.0.0/native/2026-11-29/local-import-recovery-9e53cd4.json)与[实际读取](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)确认首次保存的导入后侧栏样本（09:18:32）已显示本地 cue 0；146.316 秒正确显示 cue 1。切歌返回后来源仍为 local/lrc，159.209→162.876 秒跨 cue 4→5 的文本变化正确，167.370 秒与该时钟选中的重复文本一致。LRC 仅覆盖 138.20–177.74 秒；尚未验证整曲或听觉同步，也未验证宿主切歌/定位控制。 |
-| 第二曲 Go 默认在线歌词 | **PASS，真实播放、元信息/来源与两个采样点** | [实际读取收据](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)确认真实 Go 播放时宿主使用 LRCLIB `28963053`，缓存内容哈希与在线响应一致，来源页跟随该歌曲。实际进度 8.486 / 155.792 秒分别对应正确 cue 0 / 26。[素材与来源核对](../../verification/public-release-0.0.0/native/2026-11-29/licensed-second-music-preparation-9e53cd4.json)仍保留 169.77 秒未展开副歌的限制；两个采样点不等于整曲听觉同步或板上 next/previous 通过。 |
-| 首次拒绝与重新授权、四边/浅深色、宿主避让、长期资源与重启恢复 | **尚待剩余真实验收** | 新资料根与若干正常路径不等于新系统权限状态；按[剩余操作](CODEX_REMAINDER.md)补对应真实结果，不用源码、夹具或静态图代替。 |
-
-本地导入后“仍显示旧在线歌词”的早期判断已被精确文本哈希反证并撤回：09:18:32、09:27:29 的保存样本均匹配本地 cue 0，09:31:36 已匹配本地 cue 1。首个时间点前显示首句是既有歌词预览逻辑；本轮未建立“本地导入未生效”的产品缺陷，也没有测量即时替换延迟。此更正不改变 Good To Go 自动来源正文错误与宿主恢复播放失败。
-
-以上结果均绑定 9e，不移植到 35be 或后续候选。外部播放器选曲或定位不计宿主 next/seek 控制通过，歌词采样文本一致不计整曲或听觉同步通过。未知歌曲内容、私人截图或未经授权的媒体不进入公开证据。
-
-## 已上线的官网范围
-
-[nearpane.com](https://nearpane.com/) 保留原首屏与品牌设计，首屏后新增完整音乐板展示区，并上线[安装与权限帮助](https://nearpane.com/help.html)、[发行说明](https://nearpane.com/release-notes.html)、隐私及素材许可说明。Spaces、Saytile、随手记等展示已注明不属于此次发行。
-
-音乐展示素材标为原生开发画面，不宣称是最终 0.0.0 安装包的真实播放验收。线上 9 张验证截图与已审阅本地图的哈希一致，仓库保留 4 张必要关键图，详见[浏览器与素材证据](../../verification/public-release-0.0.0/website/2026-11-29/verification.json)。
-
-`website/release.json` 保持 `status=HOLD`、`download=null`、`releaseURL=null`。内部候选的签名/公证通过没有自动打开官网，也没有把历史 LyricTile 或内部包链接伪装为正式下载。
-
-## 受测身份与产物登记
-
-| 项目 | 已核对值或当前状态 |
-| --- | --- |
-| 名称 / 版本 / 构建 | Nearpane / `0.0.0` / `100`；正式构建号单调递增 |
-| 权限与安装身份 | `com.holdsnow.nearpane.alpha`，保留历史 TCC 与资料连续性；内部后缀不向用户显示 |
-| 目标平台 | Apple Silicon；目标 macOS 26+。Mac 27.0 真实会话及 macOS 26 CI 不能替代 macOS 26 最低系统的实际安装/业务验收。 |
-| 最近受测源码 / 后续修复源 | `35be86cb9c1ebded96dbe3a7fba26dbbe730e064` 首次启动/退出 FAIL；新源 `88d623b0176aa87e29d0d401d295e7b12362fe95` 原生构建与真实复测待完成，不以整合提交代替成品证据。 |
-| 35be 已签名 App 可执行文件 SHA-256 | `cdee1034a2d8af8c9ffc5ccdb8db00a96af11a605b424fb04ae4159bb5351697`；未公证、未附票 |
-| 35be 未公证 DMG | `Nearpane-0.0.0-100-arm64-unnotarized.dmg` / `9f65c40f6ca8fd7e2bbaccd47df8496ecd90564502f06adad3e64f25d48f944a` / `28554330` 字节；未公开，不是正式安装包 |
-| 历史 9e 已公证 App | 源 `9e53cd496fe1151f2936622b28b5d6e7d3d6e37d`；可执行文件 `337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8` |
-| 历史 9e 附票后 App ZIP / DMG | ZIP `28f5d996fa072cd20f931c261a764b54f2d991f58e8fb111f1229b91aca6b380` / `24600922` 字节；DMG `92a5b961f6f200dcd77f3845f18a5a60821ea6ee4569eb289ed923d1bea1b478` / `28408890` 字节；仅旧工程 Draft 归档 |
-| Riftlet 已公开 ZIP | `Nearpane-0.0.0-100-riftlet.zip` / `0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792` / `284535` 字节；源资源冻结于 `5df2029`，9e 精确复用 |
-| 音乐模块身份 | 历史 9e 已公证 ZIP 为 `223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a`；35be ZIP 为 `8243c10429374302dc3680878d13dad549218a4c632d6f6408c0c12e7595d580`，未公证。两者均未公开。 |
-| 资源标签 / 工程草稿 | `nearpane-modules-0.0.0-100` 已公开 Riftlet；工程 Draft ID `462207649` 保存 9e 的 14 个附件 |
-| 正式应用标签 / Release | `nearpane-v0.0.0`；尚未创建正式应用 Release |
-| 最终发行裁决收据 | 仍待 17 项同候选真实门禁；签名、公证和草稿归档不替代 GO |
-
-官方模块 ZIP 承载真正必需的资源或原生框架，宿主按实际安装路径验证并运行。首发采用官网手动升级，保留资料；Nearpane 不读取混有独立 LyricTile 的仓库 `latest`，既有独立产品更新通道保留。
-
-## 历史失败与证据边界
-
-[`043708b` 源码失败](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-043708b.json)、[`9be5b94` 本机源码通过](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-9be5b94.json)及后续修复均保留。9be 的 Mac 包装失败来自旧 fullstage CLI 错套 legacy wrapper；同提交的 [CI 46234171073](https://github.com/haohongfei2001-png/nearpane/actions/runs/46234171073)是另一项 Swift Release 并发隔离编译失败。合入新 main 后的 [a503 Notes 布局隔离失败](../../verification/public-release-0.0.0/native/2026-11-29/source-tests-a503fe9.json)已有后续修复。
-
-[5df 首轮实际使用](../../verification/public-release-0.0.0/native/2026-11-29/native-ui-5df2029-phase1.json)发现的 Riftlet 延后启用连接遗漏由 9e 修复；首轮异常不记为通过。旧锁屏与旧公证 profile 不可用已解决；35be 尚未公证及首次启动/退出失败是独立、实际未过的门禁。
+**下一候选仅登记 build 101 目标，源码与成品待冻结；正式发行继续 HOLD。** 真实播放器/浏览器、首次权限、组合布局、恢复、持续资源、最低系统与最终普通用户安装下载，继续按[剩余操作](CODEX_REMAINDER.md)和原有门禁完成，不以历史包或模拟结果替代。
