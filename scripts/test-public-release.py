@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import warnings
+import zipfile
 
 spec = importlib.util.spec_from_file_location("public_release", Path(__file__).with_name("public-release.py"))
 release = importlib.util.module_from_spec(spec)
@@ -26,6 +28,81 @@ def catalog():
 
 
 class PublicReleaseGates(unittest.TestCase):
+    def test_published_riftlet_reuse_rejects_other_host_or_archive_identity(self):
+        value = catalog()
+        value["modules"][1].update(sha256=release.PUBLISHED_RIFTLET["sha256"],
+                                   byteCount=release.PUBLISHED_RIFTLET["byteCount"])
+        metadata = {"NearpaneSourceRevision": release.PUBLISHED_RIFTLET["sourceRevision"]}
+        host = {"executableSHA256": release.PUBLISHED_RIFTLET["hostExecutableSHA256"]}
+        self.assertEqual(release.published_riftlet_item(value, metadata, host), value["modules"][1])
+        for mutate in (
+            lambda c, m, h: c["modules"][1].update(sha256="e" * 64),
+            lambda c, m, h: c["modules"][1].update(byteCount=c["modules"][1]["byteCount"] + 1),
+            lambda c, m, h: c["modules"][1].update(teamID="WRONGTEAM0"),
+            lambda c, m, h: c["modules"][1].update(url=c["modules"][1]["url"].replace("-100/", "-101/")),
+            lambda c, m, h: m.update(NearpaneSourceRevision="b" * 40),
+            lambda c, m, h: h.update(executableSHA256="c" * 64),
+        ):
+            changed, info, verification = copy.deepcopy((value, metadata, host))
+            mutate(changed, info, verification)
+            with self.assertRaises(ValueError): release.published_riftlet_item(changed, info, verification)
+
+    def test_resource_reuse_requires_identical_info_upstream_and_runtime_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundles = [Path(tmp) / name for name in ("staged", "published")]
+            for bundle in bundles:
+                (bundle / "Contents/Resources/Upstream").mkdir(parents=True)
+                release.write_plist(bundle / "Contents/Info.plist", {"CFBundleIdentifier": "example.resource", "CFBundleVersion": "100"})
+                (bundle / "Contents/Resources/current.js").write_text("resource program")
+                (bundle / "Contents/Resources/Upstream/source.json").write_text('{"commit":"pinned"}')
+                (bundle / "Contents/_CodeSignature").mkdir()
+                (bundle / "Contents/_CodeSignature/CodeResources").write_text(bundle.name)
+            staged, published = bundles
+            release.compare_resource_payloads(staged, published)
+            for relative in ("Contents/Info.plist", "Contents/Resources/current.js", "Contents/Resources/Upstream/source.json"):
+                path = staged / relative
+                original = path.read_bytes()
+                if path.name == "Info.plist":
+                    release.write_plist(path, {"CFBundleIdentifier": "example.resource", "CFBundleVersion": "101"})
+                else:
+                    path.write_bytes(original + b"changed")
+                with self.assertRaises(ValueError): release.compare_resource_payloads(staged, published)
+                path.write_bytes(original)
+            extra = staged / "Contents/Resources/extra"
+            extra.write_bytes(b"untracked resource")
+            with self.assertRaises(ValueError): release.compare_resource_payloads(staged, published)
+            extra.unlink()
+            original = (staged / "Contents/Resources/current.js").read_bytes()
+            (staged / "Contents/Resources/current.js").unlink()
+            with self.assertRaises(ValueError): release.compare_resource_payloads(staged, published)
+            (staged / "Contents/Resources/current.js").write_bytes(original)
+            extra.symlink_to("current.js")
+            with self.assertRaises(ValueError): release.resource_payload_inventory(staged)
+            extra.unlink()
+            extra.write_bytes(next(iter(release.signing.gate.MAGICS)) + b"native payload")
+            with self.assertRaises(ValueError): release.resource_payload_inventory(staged)
+            extra.unlink()
+            release.write_plist(staged / "Contents/Info.plist", {"CFBundleExecutable": "helper"})
+            with self.assertRaises(ValueError): release.resource_payload_inventory(staged)
+
+    def test_resource_archive_rejects_traversal_extra_roots_duplicates_and_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            archive = Path(tmp) / "module.zip"
+            safe = "Riftlet.nearmodule/Contents/Info.plist"
+            with zipfile.ZipFile(archive, "w") as zipped: zipped.writestr(safe, b"resource")
+            release.verify_resource_archive_paths(archive, "Riftlet.nearmodule")
+            link = zipfile.ZipInfo("Riftlet.nearmodule/link")
+            link.create_system = 3
+            link.external_attr = 0o120777 << 16
+            for bad in ("Riftlet.nearmodule/../../outside", "/absolute", "other-root/file",
+                        "__MACOSX/extra", "Riftlet.nearmodule\\outside", safe, link):
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", UserWarning)
+                    with zipfile.ZipFile(archive, "w") as zipped:
+                        zipped.writestr(safe, b"resource")
+                        zipped.writestr(bad, b"outside")
+                with self.assertRaises(ValueError): release.verify_resource_archive_paths(archive, "Riftlet.nearmodule")
+
     def test_catalog_has_only_two_official_modules_and_music_preinstalled(self):
         release.validate_catalog(catalog())
         for mutate in (

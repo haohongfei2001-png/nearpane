@@ -9,13 +9,14 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import plistlib
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 import candidate_signing as signing
 from domain_resources import source_receipt, verify_resources
@@ -44,6 +45,15 @@ REQUIRED_CHECKS = (
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
                      "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
 PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True}
+# Public resource release 462167680. These bytes have already been downloaded
+# anonymously and verified; a rebuild at the same URL must reuse this exact seal.
+PUBLISHED_RIFTLET = {
+    "hostBuild": 100, "moduleTag": "nearpane-modules-0.0.0-100",
+    "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+    "hostExecutableSHA256": "c5df1181887b3b1eeb8a392e3b5ca0ce63601a2eea1fa310e8f539823b5a3f15",
+    "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+    "byteCount": 284535,
+}
 
 
 def require(condition, reason):
@@ -165,7 +175,95 @@ def signed_binary_inventory(bundle, *, distribution):
     return result
 
 
-def make_modules(app, output, seal, distribution):
+def requires_published_riftlet():
+    return BUILD == PUBLISHED_RIFTLET["hostBuild"] and MODULE_TAG == PUBLISHED_RIFTLET["moduleTag"]
+
+
+def published_riftlet_item(catalog, host_metadata, host_verification):
+    validate_catalog(catalog)
+    require(requires_published_riftlet(), "Published Riftlet reuse belongs to a different host build/tag")
+    require(host_metadata.get("NearpaneSourceRevision") == PUBLISHED_RIFTLET["sourceRevision"] and
+            host_verification.get("executableSHA256") == PUBLISHED_RIFTLET["hostExecutableSHA256"],
+            "Reuse requires the original published resource candidate's signed Host")
+    item = next(item for item in catalog["modules"] if item["id"] == "com.holdsnow.nearpane.riftlet")
+    require(item["sha256"] == PUBLISHED_RIFTLET["sha256"] and
+            item["byteCount"] == PUBLISHED_RIFTLET["byteCount"],
+            "The sealed catalog does not pin the published Riftlet archive")
+    return item
+
+
+def resource_payload_inventory(bundle):
+    """Compare codeless payload bytes, excluding only code-signature envelopes."""
+    inventory = file_inventory(bundle)
+    require(not any("symlink" in entry for entry in inventory.values()),
+            "Published Riftlet resource reuse does not accept symlinks")
+    for path in bundle.rglob("*"):
+        if not path.is_file():
+            continue
+        with path.open("rb") as stream:
+            require(stream.read(4) not in signing.gate.MAGICS, "Riftlet resource payload contains native code")
+        if path.name == "Info.plist":
+            require(not plistlib.loads(path.read_bytes()).get("CFBundleExecutable"),
+                    "Riftlet resource payload declares an executable")
+    return {path: entry for path, entry in inventory.items() if "_CodeSignature" not in PurePosixPath(path).parts}
+
+
+def compare_resource_payloads(expected, published):
+    current, frozen = resource_payload_inventory(expected), resource_payload_inventory(published)
+    differences = sorted(path for path in current.keys() | frozen.keys() if current.get(path) != frozen.get(path))
+    require(not differences, "Published Riftlet differs from the current staged payload: " + ", ".join(differences[:8]))
+    return hashlib.sha256(json.dumps(current, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def verify_resource_archive_paths(archive, bundle_name):
+    with zipfile.ZipFile(archive) as zipped:
+        names = zipped.namelist()
+        require(names and len(names) == len(set(names)), "Empty or duplicate module archive entries")
+        for entry in zipped.infolist():
+            parts = PurePosixPath(entry.filename).parts
+            require(parts and parts[0] == bundle_name and ".." not in parts and "__MACOSX" not in parts
+                    and "\\" not in entry.filename and ((entry.external_attr >> 16) & 0o170000) != 0o120000,
+                    "Unsafe published module archive entry: " + entry.filename)
+        require(zipped.testzip() is None, "Published module archive CRC failure")
+
+
+def reuse_published_riftlet(candidate, staged_bundle, output, lock):
+    original_app = candidate / "Nearpane.app"
+    require(original_app.is_dir() and not original_app.is_symlink(), "Reuse needs the original signed Nearpane.app")
+    original_verification = verify_app(original_app, distribution=True)
+    original_catalog = json.loads((original_app / "Contents/Resources/OfficialModules.json").read_bytes())
+    item = published_riftlet_item(original_catalog, info(original_app), original_verification)
+    archive = candidate / item["archiveName"]
+    require(archive.is_file() and not archive.is_symlink() and sha(archive) == item["sha256"]
+            and archive.stat().st_size == item["byteCount"], "Published Riftlet archive bytes changed")
+    verify_resource_archive_paths(archive, item["bundleName"])
+    with tempfile.TemporaryDirectory(prefix="reuse-published-riftlet-", dir=output.parent) as directory:
+        temporary = Path(directory)
+        cmd("/usr/bin/ditto", "-x", "-k", archive, temporary)
+        frozen = temporary / item["bundleName"]
+        bundle_signature(frozen, item["bundleIdentifier"], distribution=True)
+        verify_resources(frozen / "Contents/Resources", "riftlet", lock["domains"]["riftlet"])
+        payload_digest = compare_resource_payloads(staged_bundle, frozen)
+        # Replace only this newly constructed staging directory. The source App,
+        # published archive, signature envelopes and catalog item are never edited.
+        shutil.rmtree(staged_bundle)
+        shutil.copytree(frozen, staged_bundle)
+    destination = output / item["archiveName"]
+    require(not destination.exists(), "Refusing to replace a module archive")
+    shutil.copyfile(archive, destination)
+    require(sha(destination) == item["sha256"] and destination.stat().st_size == item["byteCount"],
+            "Copied published archive differs")
+    bundle_signature(staged_bundle, item["bundleIdentifier"], distribution=True)
+    write_json(output / "module-reuse.json", {"format": 1, "moduleID": item["id"],
+        "publishedSourceRevision": PUBLISHED_RIFTLET["sourceRevision"], "publishedURL": item["url"],
+        "archiveName": item["archiveName"], "sha256": item["sha256"], "byteCount": item["byteCount"],
+        "sourceHostSeal": "PASS", "moduleDeveloperIDSeal": "PASS", "currentUpstreamLock": "PASS",
+        "currentStagePayload": "PASS_EXACT_BYTES_EXCLUDING_ONLY_CODE_SIGNATURES",
+        "payloadTreeSHA256": payload_digest, "archiveCopy": "PASS_EXACT_BYTES", "resigned": False})
+    return item
+
+
+def make_modules(app, output, seal, distribution, reuse_riftlet_from=None):
     resources = app / "Contents/Resources"
     lock = json.loads((ROOT / "Dependencies/domains.lock.json").read_bytes())
     verify_resources(resources, "riftlet", lock["domains"]["riftlet"])
@@ -195,6 +293,9 @@ def make_modules(app, output, seal, distribution):
         else:
             shutil.move(resources / "Riftlet_RiftletAdapters.bundle", target / "Riftlet_RiftletAdapters.bundle")
             shutil.copytree(resources / "Upstream/riftlet", target / "Upstream/riftlet")
+            if reuse_riftlet_from is not None:
+                catalog["modules"].append(reuse_published_riftlet(reuse_riftlet_from, bundle, output, lock))
+                continue
         seal(bundle, identifier)
         bundle_signature(bundle, identifier, distribution=distribution)
         archive_name = f"Nearpane-{VERSION}-{BUILD}-{slug}.zip"
@@ -214,10 +315,12 @@ def make_modules(app, output, seal, distribution):
     return catalog
 
 
-def prepare(source, output, identity):
+def prepare(source, output, identity, reuse_riftlet_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
+    require(identity == "-" or not requires_published_riftlet() or reuse_riftlet_from is not None,
+            "This resource tag is published; Developer ID builds require --reuse-riftlet-from with the frozen 5df candidate")
     revision, state = source_state()
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
@@ -235,7 +338,7 @@ def prepare(source, output, identity):
     (resources / "WorkRect").mkdir()
     shutil.copyfile(ROOT / "scripts/window-management.py", resources / "WorkRect/window-management.py")
     cmd(sys.executable, ROOT / "scripts/build-helper-runtime.py", app)
-    catalog = make_modules(app, output, seal, distribution)
+    catalog = make_modules(app, output, seal, distribution, reuse_riftlet_from)
     for relative in ("Nearpane_SaytileKit.bundle", "LocalASR", "ConnectionSample.pcm", "NativeSpaceActions"):
         path = resources / relative
         if path.is_symlink() or path.is_file(): path.unlink()
@@ -281,6 +384,8 @@ def prepare(source, output, identity):
         "signing": "DEVELOPER_ID" if distribution else "ADHOC_ENGINEERING_ONLY",
         "notarization": "NOT_RUN", "gatekeeper": "NOT_RUN", "realProductAcceptance": "NOT_RUN",
         "modules": catalog["modules"], "artifacts": {archive.name: {"sha256": sha(archive), "byteCount": archive.stat().st_size}}}
+    if reuse_riftlet_from is not None:
+        report["moduleReuse"] = json.loads((output / "module-reuse.json").read_bytes())
     write_json(output / "package-verification.json", report)
     write_json(output / "acceptance-template.json", {"format": 1, "sourceRevision": revision,
         "executableSHA256": verification["executableSHA256"],
@@ -512,6 +617,8 @@ def main():
     build = sub.add_parser("prepare")
     build.add_argument("app", type=Path); build.add_argument("output", type=Path)
     build.add_argument("--identity", default="-", help="Developer ID SHA-1, installed-product, or - for engineering only")
+    build.add_argument("--reuse-riftlet-from", type=Path,
+                       help="Original signed 5df candidate directory containing the immutable published Riftlet ZIP")
     dmg = sub.add_parser("dmg"); dmg.add_argument("output", type=Path); dmg.add_argument("--identity", default="-")
     verify = sub.add_parser("verify"); verify.add_argument("app", type=Path); verify.add_argument("--distribution", action="store_true")
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)
@@ -519,7 +626,8 @@ def main():
     gate = sub.add_parser("gate"); gate.add_argument("output", type=Path); gate.add_argument("--acceptance", type=Path, required=True)
     gate.add_argument("--prepublish", action="store_true", help="Permit only the final website download readback to remain NOT_RUN; never returns GO")
     args = parser.parse_args()
-    if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity)
+    if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
+        args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None)
     elif args.operation == "dmg": result = make_dmg(args.output.resolve(), args.identity)
     elif args.operation == "verify": result = verify_app(args.app.resolve(), distribution=args.distribution)
     elif args.operation == "notarize": result = notarize(args.output.resolve(), args.keychain_profile, args.identity)

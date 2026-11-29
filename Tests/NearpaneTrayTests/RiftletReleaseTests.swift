@@ -26,6 +26,61 @@ import RiftletCore
         reopened.lock.close()
     }
 
+    @Test func productEnableCreatesFreshLibraryAndReenableReopensWithoutReconnect() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        // The public profile seeds a lock, but leaves the optional module DB absent.
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data().write(to: root.appendingPathComponent("instance.lock"), options: .withoutOverwriting)
+        let database = root.appendingPathComponent("queue.sqlite")
+        let tray = TrayModule(existingRoot: root, productAttachments: true)
+        defer { tray.stop() }
+        await tray.openArchive()
+        #expect(tray.archiveSession == nil && !tray.active && !tray.connected)
+        #expect(!FileManager.default.fileExists(atPath: database.path))
+
+        try tray.start()
+        let firstDeadline = ContinuousClock.now + .seconds(5)
+        while !tray.connected && ContinuousClock.now < firstDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(tray.connected, "Enabling the official product must connect without a separate reconnect action")
+        #expect(tray.issue == nil && !tray.collectionEnabled && !tray.mayAttach)
+        let firstSession = try #require(tray.archiveSession)
+        #expect(try await tray.archivePage(offset: 0, session: firstSession).entries.isEmpty)
+        #expect(FileManager.default.fileExists(atPath: database.path))
+        tray.stop(); await tray.finishStopping()
+        #expect(!tray.active && !tray.connected && !tray.collectionEnabled && !tray.mayAttach)
+
+        let saved = try ExistingLibrary.open(root)
+        try await saved.store.saveCheckpoint(Data("retained-through-disable".utf8), for: "release-lifecycle")
+        saved.lock.close()
+        try tray.start()
+        let secondDeadline = ContinuousClock.now + .seconds(5)
+        while !tray.connected && ContinuousClock.now < secondDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(tray.connected, "Re-enabling must reopen the original library without a separate reconnect action")
+        #expect(tray.archiveSession != firstSession && tray.issue == nil)
+        #expect(!tray.collectionEnabled && !tray.mayAttach)
+        tray.stop(); await tray.finishStopping()
+        let restored = try ExistingLibrary.open(root)
+        #expect(try await restored.store.checkpoint(for: "release-lifecycle") == Data("retained-through-disable".utf8))
+        restored.lock.close()
+    }
+
+    @Test func stoppingBeforeScheduledProductStartDoesNotCreateLibrary() async throws {
+        let root = directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = TrayModule(existingRoot: root, productAttachments: true)
+        try tray.start()
+        tray.stop()
+        await tray.finishStopping()
+        await Task.yield()
+        #expect(!tray.active && !tray.connected && !tray.collectionEnabled && !tray.mayAttach)
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("queue.sqlite").path))
+    }
+
     @Test func failedClickStaysInRecentHistoryAndCanReturnAfterHistoryEviction() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
