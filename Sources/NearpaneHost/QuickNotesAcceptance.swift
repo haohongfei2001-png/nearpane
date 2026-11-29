@@ -48,7 +48,7 @@ import NearpaneUI
             textEditors(in: target).first { $0.accessibilityIdentifier() == "quick-notes-editor" }
         }
         func taskEditors(in target: NSWindow) -> [NSTextView] {
-            textEditors(in: target).filter { $0.accessibilityIdentifier()?.hasPrefix("quick-notes-task-editor-") == true }
+            textEditors(in: target).filter { $0.accessibilityIdentifier().hasPrefix("quick-notes-task-editor-") }
         }
         func check(_ name: String, _ passed: Bool, _ detail: String,
                    kind: String = "production-state-readback") throws {
