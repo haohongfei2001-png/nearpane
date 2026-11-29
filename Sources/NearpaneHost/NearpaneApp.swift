@@ -1283,7 +1283,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             host?.invalidateDesktop()
             updatePanels()
         }
-        if settings != nil { settingsScreens.update(SystemScreens.geometry()) }
+        if settings != nil {
+            settingsScreens.update(SystemScreens.geometry())
+            constrainSettingsWindow()
+        }
     }
 
     @objc private func toggleSurface() {
@@ -1298,7 +1301,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showSettings() {
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
-        if profileSwitch != nil { settings?.showWindow(nil); return }
+        if profileSwitch != nil { constrainSettingsWindow(); settings?.showWindow(nil); return }
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
@@ -1332,6 +1335,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindowOpen = true
         if NSApp.isHidden { NSApp.unhide(nil) }
         if settings?.window?.isMiniaturized == true { settings?.window?.deminiaturize(nil) }
+        constrainSettingsWindow()
         settings?.showWindow(nil)
         refreshSettingsExposure()
         // Only the product window requested by an open action needs keyboard focus.
@@ -1356,7 +1360,44 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
         settingsPreview.withdraw()
     }
-    @objc private func settingsVisibilityChanged(_ note: Notification) { refreshSettingsExposure() }
+    @objc private func settingsVisibilityChanged(_ note: Notification) {
+        if note.name == NSWindow.didDeminiaturizeNotification || note.name == NSApplication.didUnhideNotification {
+            constrainSettingsWindow()
+        }
+        refreshSettingsExposure()
+    }
+
+    private func constrainSettingsWindow(afterLayout: Bool = true) {
+        guard let window = settings?.window, !window.styleMask.contains(.fullScreen),
+              !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+        let screens = NSScreen.screens
+        @MainActor func liveScreen(_ candidate: NSScreen?) -> NSScreen? {
+            guard let number = candidate?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
+            for screen in screens {
+                if (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) == number { return screen }
+            }
+            return nil
+        }
+        var target = liveScreen(window.screen)
+        if target == nil { target = liveScreen(surface?.window?.screen) }
+        if target == nil { target = NSScreen.main }
+        if target == nil { target = screens.first }
+        guard let screen = target,
+              let fitted = MainWindowGeometry.fitting(window.frame, in: screen.visibleFrame) else { return }
+        let availableContent = window.contentRect(forFrameRect: screen.visibleFrame).size
+        window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
+                                       height: min(520, max(0, availableContent.height)))
+        if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+        guard afterLayout else { return }
+        // One check after the first SwiftUI layout. There is no move/resize
+        // observer that would fight the user's ordinary window placement.
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, let window, self.settings?.window === window,
+                  !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+            window.contentView?.layoutSubtreeIfNeeded()
+            self.constrainSettingsWindow(afterLayout: false)
+        }
+    }
     private func refreshSettingsExposure() {
         guard settingsWindowOpen, let window = settings?.window, host?.isRunning == true else {
             settingsPreview.withdraw()
@@ -1374,12 +1415,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #else
         let importer: AnyView? = nil
         #endif
-        guard let host else { return }
-        settings?.window?.contentView = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+        guard let host, let window = settings?.window else { return }
+        let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
             placementChanged: { [weak self] in self?.updatePanels() }))
+        // The native window owns its bounded outer geometry. Match the existing
+        // profile-content path instead of allowing a new host view to grow it.
+        view.sizingOptions = []
+        view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
     }
 
     #if canImport(SaytileKit)

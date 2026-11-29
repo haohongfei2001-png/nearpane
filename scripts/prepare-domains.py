@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 import zlib
 
-from domain_resources import source_receipt, verify_resources
+from domain_resources import source_receipt, host_capture_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = ROOT / "Dependencies/domains.lock.json"
@@ -312,6 +312,55 @@ def routed_adapter_bindings(cache, pin):
                 == spec["compiledSHA256"], f"Modified Riftlet resource routing: {name}")
 
 
+
+def capture_bindings(cache, pin):
+    """Compile the reviewed stoppable capture adaptation without rewriting upstream."""
+    adaptation = pin.get("filteredCapture")
+    if adaptation is None:
+        return
+    receipt = {k: v for k, v in adaptation.items() if k != "compiledSHA256"}
+    digest = hashlib.sha256(json.dumps(receipt, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+    require(digest == adaptation["compiledSHA256"], "Invalid Riftlet filtered capture receipt")
+    upstream = cache / key(pin) / "Sources/RiftletCapture"
+    dest = cache / ("capture-" + key(pin) + "-" + digest)
+    replacements = adaptation["files"]
+    require(set(replacements) == {"InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift"},
+            "Unexpected Riftlet filtered capture adaptation")
+    addition = ROOT / "Dependencies" / adaptation["addedSource"]
+    require(adaptation["addedSource"] == "riftlet-filtered-capture.swift" and not addition.is_symlink()
+            and addition.is_file() and hashlib.sha256(addition.read_bytes()).hexdigest() == adaptation["addedSHA256"],
+            "Invalid Riftlet filtered capture source")
+    links = {p.name: p for p in upstream.iterdir() if p.name not in replacements}
+    require("InteractiveScreenshotFilteredCapture.swift" not in links, "Filtered capture unexpectedly exists upstream")
+    links["InteractiveScreenshotFilteredCapture.swift"] = addition
+    for name, spec in replacements.items():
+        patch = ROOT / "Dependencies" / spec["patch"]
+        require(valid_path(spec["patch"]) and "/" not in spec["patch"] and not patch.is_symlink()
+                and patch.is_file() and hashlib.sha256(patch.read_bytes()).hexdigest() == spec["patchSHA256"],
+                f"Invalid Riftlet filtered capture patch: {name}")
+    if not dest.exists():
+        with tempfile.TemporaryDirectory(prefix=".bindings-", dir=cache) as work:
+            stage = Path(work) / "module"
+            stage.mkdir()
+            for name, target in links.items():
+                (stage / name).symlink_to(os.path.relpath(target, dest))
+            for name, spec in replacements.items():
+                result = subprocess.run(["/usr/bin/patch", "-s", "-F", "0", "-o", str(stage / name),
+                                         str(upstream / name), str(ROOT / "Dependencies" / spec["patch"])], cwd=stage)
+                require(result.returncode == 0 and hashlib.sha256((stage / name).read_bytes()).hexdigest()
+                        == spec["compiledSHA256"], f"Cannot reproduce Riftlet filtered capture: {name}")
+            stage.rename(dest)
+    require(not dest.is_symlink() and {p.name for p in dest.iterdir()} == set(links) | set(replacements),
+            "Unexpected Riftlet filtered capture binding")
+    for name, target in links.items():
+        require((dest / name).is_symlink() and (dest / name).resolve(strict=True) == target,
+                f"Invalid Riftlet filtered capture link: {name}")
+    for name, spec in replacements.items():
+        require(not (dest / name).is_symlink() and (dest / name).is_file()
+                and hashlib.sha256((dest / name).read_bytes()).hexdigest() == spec["compiledSHA256"],
+                f"Modified Riftlet filtered capture: {name}")
+
+
 def module_bindings(cache, dest, links, original, patch_name, adjustment):
     expected = set(links)
     patch = ROOT / "Dependencies" / patch_name
@@ -362,6 +411,13 @@ def package_resources(resources, pins, directories, updates, update_directory):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(update_directory / path, target)
         (dest / "source.json").write_text(json.dumps(provenance, indent=2) + "\n")
+    capture = host_capture_receipt(pins["riftlet"])
+    if capture is not None:
+        # Static Host capture code is outside the already published resource-only
+        # module. Its provenance must not change that immutable module payload.
+        destination = resources / "Upstream/riftlet-capture"
+        destination.mkdir(parents=True)
+        (destination / "source.json").write_text(json.dumps(capture, indent=2) + "\n")
     shutil.copyfile(directories["saytile"] / "Sources/CAudio/WEBRTC-LICENSE.txt", resources / "WEBRTC-LICENSE.txt")
 
 
@@ -435,6 +491,7 @@ def main():
             require(len({(p / "Sources/CSQLite" / filename).read_bytes() for p in directories.values()}) == 1,
                     "Pinned SQLite module definitions no longer match")
         adapter_bindings(cache, pins["riftlet"])
+        capture_bindings(cache, pins["riftlet"])
         tray_bindings(cache, pins["riftlet"])
         voice_bindings(cache, pins["saytile"], updates)
         if args.package_resources:

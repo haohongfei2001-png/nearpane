@@ -1,0 +1,113 @@
+--- InteractiveScreenshotSystemCapture.swift
++++ InteractiveScreenshotSystemCapture.swift
+@@ -22,12 +22,20 @@
+     let pixelWidth: Int
+     let pixelHeight: Int
+     let hasSystemScreenshotMetadata: Bool
++    // Only the filtered backend uses provisional publication. The original
++    // window capture keeps its existing completion/recovery semantics.
++    var pendingOutput: FilteredScreenshotPendingOutput? = nil
+ }
+ 
+ @MainActor
+ protocol InteractiveScreenshotCapturing: AnyObject {
++    var excludesHostWindows: Bool { get }
+     func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile
+     func cancel()
++}
++
++extension InteractiveScreenshotCapturing {
++    var excludesHostWindows: Bool { false }
+ }
+ 
+ /// No shell, interactive system capture, image conversion or manufactured xattr.
+@@ -277,7 +285,7 @@
+ /// A single capture owns these descriptors until its awaited reader finishes.
+ /// Creation and cleanup are serial with publishing; the unchecked conformance
+ /// only transfers that exclusive ownership into the detached storage task.
+-private final class InteractiveScreenshotOwnedOutput: @unchecked Sendable {
++final class InteractiveScreenshotOwnedOutput: @unchecked Sendable {
+     let stagedURL: URL
+     private let directoryURL: URL
+     private let directoryDescriptor: Int32
+@@ -372,6 +380,80 @@
+         }
+     }
+ 
++    /// The filtered frame encoder owns this already-reserved descriptor. No
++    /// path-based replace/truncate is permitted, and no screenshot xattr is made.
++    @discardableResult
++    func writeOwnedPNG(_ data: Data, cancellation: FilteredScreenshotCancellation) throws -> FileSignature {
++        try cancellation.check()
++        try requireCurrentDirectories()
++        guard !data.isEmpty, Int64(data.count) <= ValidatedImage.maximumBytes else {
++            throw InteractiveScreenshotError.imageTooLarge
++        }
++        let descriptor = openat(stageDescriptor, filename, O_WRONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
++        guard descriptor >= 0 else { throw InteractiveScreenshotError.unsafeOutputDirectory }
++        var writingOwnedReservation = false, completed = false
++        defer {
++            if writingOwnedReservation, !completed,
++               let signature = try? FileSignature.read(descriptor: descriptor) {
++                removeUnacknowledgedEntries(matching: signature)
++            }
++            Darwin.close(descriptor)
++        }
++        guard (try? FileSignature.read(descriptor: descriptor)) == reservation,
++              (try? screenshotSignature(directoryDescriptor: stageDescriptor, name: filename)) == reservation else {
++            throw InteractiveScreenshotError.unsafeOutputDirectory
++        }
++        writingOwnedReservation = true
++        try data.withUnsafeBytes { bytes in
++            guard let base = bytes.baseAddress else { throw InteractiveScreenshotError.invalidOutput }
++            var offset = 0
++            while offset < bytes.count {
++                try cancellation.check()
++                let count = Darwin.write(descriptor, base.advanced(by: offset), min(65_536, bytes.count - offset))
++                if count < 0 && errno == EINTR { continue }
++                guard count > 0 else { throw InteractiveScreenshotError.invalidOutput }
++                offset += count
++            }
++        }
++        try cancellation.check()
++        let signature = try FileSignature.read(descriptor: descriptor)
++        guard signature.size == Int64(data.count),
++              (try? screenshotSignature(directoryDescriptor: stageDescriptor, name: filename)) == signature else {
++            throw InteractiveScreenshotError.invalidOutput
++        }
++        try requireCurrentDirectories()
++        completed = true
++        return signature
++    }
++
++    /// Restricted to this reservation's inode/device/birth, then its entire
++    /// observed signature. A replaced name, link, directory or changed file is
++    /// left alone. Descriptor-relative unlink never follows a replacement path.
++    func removeUnacknowledgedEntries(matching signature: FileSignature) {
++        guard signature.device == reservation.device, signature.inode == reservation.inode,
++              signature.birthSeconds == reservation.birthSeconds,
++              signature.birthNanoseconds == reservation.birthNanoseconds else { return }
++        var root = stat(), stage = stat()
++        guard lstat(directoryURL.path, &root) == 0,
++              (try? ScreenshotDirectoryIdentity(root)) == directoryIdentity else { return }
++        func remove(_ directory: Int32, _ name: String) {
++            let descriptor = openat(directory, name, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
++            guard descriptor >= 0 else { return }
++            defer { Darwin.close(descriptor) }
++            guard (try? FileSignature.read(descriptor: descriptor)) == signature,
++                  (try? screenshotSignature(directoryDescriptor: directory, name: name)) == signature else { return }
++            _ = unlinkat(directory, name, 0)
++        }
++        // Publication may already have retired the empty stage directory.
++        // Its absence must not prevent cleanup of our still-owned final link.
++        if fstatat(directoryDescriptor, stageName, &stage, AT_SYMLINK_NOFOLLOW) == 0,
++           (try? ScreenshotDirectoryIdentity(stage)) == stageIdentity {
++            remove(stageDescriptor, filename)
++        }
++        remove(directoryDescriptor, finalName)
++        removeOwnedEmptyEntries()
++    }
++
+     func publishWithoutReplacing() throws -> (url: URL, signature: FileSignature) {
+         try Task.checkCancellation()
+         try requireCurrentDirectories()

@@ -12,6 +12,7 @@ struct DomainPin: Decodable {
     let captureReadiness: Adaptation?
     let draftWitness: Adaptation?
     let resourceRouting: Adaptation?
+    let filteredCapture: Adaptation?
     var key: String { commit + "-" + treeSHA256 }
 }
 struct DomainLock: Decodable {
@@ -73,6 +74,7 @@ if full {
     let saytile = cache + speech.key + "/Sources/"
     let riftlet = cache + tray.key + "/Sources/"
     guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
+    guard let capture = tray.filteredCapture else { fatalError("Missing Riftlet filtered capture adaptation") }
     let voiceSuffix = speech.captureReadiness.map { "-" + $0.compiledSHA256 } ?? ""
     let lyricSources = "Products/LyricTile/Sources/"
     targets += [
@@ -98,7 +100,7 @@ if full {
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "RiftletFeedback", dependencies: ["CSQLite"], path: riftlet + "RiftletFeedback",
                 swiftSettings: [.swiftLanguageMode(.v5)]),
-        .target(name: "RiftletCapture", dependencies: ["RiftletCore"], path: riftlet + "RiftletCapture",
+        .target(name: "RiftletCapture", dependencies: ["RiftletCore"], path: cache + "capture-" + tray.key + "-" + capture.compiledSHA256,
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "RiftletAdapters", dependencies: ["RiftletCore"], path: cache + "adapters-" + tray.key + "-" + witness.compiledSHA256,
                 resources: [.process("Resources")], swiftSettings: [.swiftLanguageMode(.v5)]),

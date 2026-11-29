@@ -339,6 +339,23 @@
           }
         },
         "compiledSHA256": "73263335941522f47609e36fd6c75d2d2305fdb5e4388b01974aa7feda4c63d8"
+      },
+      "filteredCapture": {
+        "addedSource": "riftlet-filtered-capture.swift",
+        "addedSHA256": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516",
+        "files": {
+          "InteractiveScreenshotController.swift": {
+            "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
+            "patchSHA256": "bcfe052aacce47d25566fac84a38f284b7e0196f5dbadfdecfe7228c245a3992",
+            "compiledSHA256": "cdc94943f0fc948e4b449c525365566d63181b60d16048768217cf180d06dca0"
+          },
+          "InteractiveScreenshotSystemCapture.swift": {
+            "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
+            "patchSHA256": "18ec01667194795eb4f2091192e219c2afdfb8f3883889a37e8d06db3ee7879c",
+            "compiledSHA256": "a0a293202b06a34a95111c71dcc9f8aa6cc3047e91e025104655be78a7109e57"
+          }
+        },
+        "compiledSHA256": "2fa1694efc41e3022c61248a91beb63daf5364638151bae6b016560dbfa9bbc2"
       }
     }
   }

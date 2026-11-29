@@ -18,12 +18,13 @@ import RiftletCore
     var pending: CheckedContinuation<InteractiveScreenshotFile, any Error>?
     var requests: [InteractiveScreenshotRequest] = []
     var cancellations = 0
+    var latestFile: URL?
     func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
         requests.append(request)
         return try await withCheckedThrowingContinuation { pending = $0 }
     }
     func cancel() { cancellations += 1 }
-    func finish(in directory: URL) throws {
+    func finish(in directory: URL, provisional: Bool = false) throws {
         let continuation = try #require(pending)
         pending = nil
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -35,8 +36,22 @@ import RiftletCore
         let writer = try #require(CGImageDestinationCreateWithURL(file as CFURL, UTType.png.identifier as CFString, 1, nil))
         CGImageDestinationAddImage(writer, image, nil)
         try #require(CGImageDestinationFinalize(writer))
-        continuation.resume(returning: .init(sourceURL: file, data: try Data(contentsOf: file),
-            pixelWidth: 40, pixelHeight: 20, hasSystemScreenshotMetadata: false))
+        let data = try Data(contentsOf: file)
+        var result = InteractiveScreenshotFile(sourceURL: file, data: data,
+            pixelWidth: 40, pixelHeight: 20, hasSystemScreenshotMetadata: false)
+        if provisional {
+            let output = try InteractiveScreenshotOwnedOutput.reserve(in: directory, requestID: UUID())
+            let token = FilteredScreenshotCancellation()
+            let signature = try output.writeOwnedPNG(data, cancellation: token)
+            let pending = FilteredScreenshotPendingOutput(output: output, signature: signature, cancellation: token)
+            let published = try output.publishWithoutReplacing()
+            output.removeOwnedEmptyEntries()
+            try FileManager.default.removeItem(at: file)
+            result = .init(sourceURL: published.url, data: data, pixelWidth: 40, pixelHeight: 20,
+                           hasSystemScreenshotMetadata: false, pendingOutput: pending)
+        }
+        latestFile = result.sourceURL
+        continuation.resume(returning: result)
     }
 }
 
@@ -125,7 +140,7 @@ struct TrayCaptureSessionTests {
         #expect(f.controller.presentationSnapshot?.confirmedMode == .region)
         #expect(f.controller.presentationSnapshot?.nextMode == .fullScreen)
         #expect(f.module.menuOrder == slots && f.module.expanded)
-        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await until { !f.module.visibleIDs.isEmpty }
         #expect(f.module.visibleIDs.count == 1 && f.controller.isActive && f.module.expanded)
         f.module.capture(.fullScreen) // The selected physical button is now Exit.
@@ -143,9 +158,11 @@ struct TrayCaptureSessionTests {
         #expect(!f.controller.isActive && f.output.cancellations == 1)
         f.module.toggleMenu(); f.module.capture(.defaultMode)
         #expect(f.controller.currentMode == .region && f.controller.activeSessionID != oldID)
-        try f.output.finish(in: f.root.appendingPathComponent("captures"))
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await Task.sleep(for: .milliseconds(80))
         #expect(try await f.store.assets().isEmpty)
+        let lateFile = try #require(f.output.latestFile)
+        #expect(!FileManager.default.fileExists(atPath: lateFile.path))
         #expect(f.module.captureSelection == .defaultMode && f.controller.isActive && f.module.expanded)
         // The same callback used by the selection panel's Escape receiver updates the host.
         f.controller.cancel()

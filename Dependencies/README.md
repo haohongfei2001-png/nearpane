@@ -19,6 +19,15 @@
 
 Nearpane 保留经过摘要校验的宿主适配。[语音收音补丁](saytile-capture-readiness.patch) 供开发模块使用。Riftlet 的 `resourceRouting` 补丁只把当前脚本、历史观察脚本和历史指纹的资源查找移入已验证的官方模块目录；当前附加、目标冻结、逐张队列、回执算法直接复用上游。提供了模块目录但资源缺失时不回退到宿主或开发缓存。旧 `riftlet-draft-witness.patch` 及隔离草稿包装只保留历史测试用途，不参与 0.0.0 的普通用户附加。SwiftPM 编译派生副本，缓存中的 103 个上游原件可单独复核。
 
+
+## Riftlet 内建截图的宿主适配
+
+`filteredCapture` 在保持上游 `2598c0004d1f897880951e6c8a38c7503eb61948` 与 103 份原始文件不变的前提下，给当前捕获模块增加可停止的 ScreenCaptureKit 单帧后端。两个逐文件补丁调整原 Controller 和受保护的输出写入；`riftlet-filtered-capture.swift` 是新增后端。解析器逐一核对新增源码、补丁和生成结果的 SHA-256，构建独立的 `capture-<上游键>-<适配摘要>` 编译目录；未改变的文件继续指向已核验原件。SwiftPM 不会改写领域缓存，也不再编译旧的未适配 Controller。
+
+区域／全屏按所选完整矩形捕获并排除当前 Nearpane 进程，使原有取消盖片在等待中保持可点击。窗口截图沿用上游 `screencapture -l`。停止、超时、流排空、文件承认与取消清理的细则，以及真实验收边界，见 [Riftlet 捕获模块](../docs/modules/riftlet-capture.md)。测试覆盖源码与生命周期，不代替实际截图；混合 1x／2x 显示器尚未实测。
+
+这部分 Swift 代码静态编入 Host，不在已公开的 Riftlet 纯资源 ZIP 内。Host 成品另存 `Contents/Resources/Upstream/riftlet-capture/source.json` 并严格核对；已公开模块的 `Upstream/riftlet/source.json`、浏览器资源、签名及校验和保持不变。需要新的 Host 构建才能获得此捕获修复，不通过更换同 URL 资源包交付。
+
 ## 更新流程
 
 1. 核对上游发布、最新产品 PR 和实际产品源码。分别记录产品版本、构建号、渠道以及经过验证的完整提交。如果 PR 尾部只更新证据，比较所选产品提交与 PR HEAD 的源码和资源。
