@@ -27,6 +27,8 @@
 
 `6df2a1a1` 的目标机混合选择 Release 先后两次止于准备期。第二次静默 6.188 秒后，系统 add 之前收到一次真实滚轮输入，issued=false。没有创建 Space 或发出产品输入；原桌面、全部 Space、设置与原前台焦点均读回相同。[两次原始准备与归还摘要](../verification/independent-stage/target-mixed-6df2a1a1/receipt.json)。PR #35 在 `6a445b73` 的实际 Info.plist 已将 0.0.1 改为 103；R4 的旧 103 预设不能作为正式候选冻结。
 
+同应用原双窗的焦点交接已接入 Host 和 worker（`da4fc85c` / `8525f7a0`）。原票携带原生自然接焦成员的登记身份、frame 和原输入计数。只有已移入 hidden 的原窗在 clear 后确实夺回本应用焦点、另一原窗仍可见且所有权、输入和原期限均有效时，才对那个原接焦成员发一次 AXRaise。随后仍需两次完整物理确认。Swift 30 项／3 suites、Rust 黄色 9 项和 runtime 15 项及两个 Release worker 的协议自测通过。真实 Host 的这条修复路径待本版复测。
+
 首次真宿主同应用双窗黄色测试，源码 `a826df52`。原生按黄后 66 个配对读数中有 62 个同时证实 A0 最小化、原 Dock 项存在、A1 自然得到 AX focus 与 AppKit key/main。Host 在收到屏幕参数通知时发现唯一显示器的 usable height 679→680 pt，其余几何、缩放、方向、Space 模式和标识相同。此时 pending 为 0，原观察器随接管被卸载。op14 未执行；三个原窗、worker、fixture 与桌面完成归还。该次证明同应用可自然接焦，R4 退休仍失败。[原始 12 份收据与轨迹](../verification/independent-stage/natural-sibling-46434855923/manifest.json)。
 
 在 `95f6db46` 的真宿主中，A0（52）按黄后有 5 次实读证明 A1（54）自然得到焦点。屏幕通知上的原窗检查成功。Core 完成双读并且只派发了一次 op14。AX clear 后，A0 位于 hidden 19、已非最小化、Dock 项为零，却重新获得原应用的 AX focus 和 AppKit key/main。worker 因 `minimized-focus-after-clear`、status 2/detail 231 拒绝。最终独立读数中，三扇原窗的原身份、原 frame、可见性及双向 home 全部正确，最后一次全 Space 清单相等检查为 false，该项返回 UNKNOWN。两 worker 均有 closed＋pendingDrained＋owned 0，两个夹具正常退出，外层临时桌面 12 已清理；运行未记录导致全清单不符的具体差集。[原 Host、worker、外部归还和桌面收据](../verification/independent-stage/natural-sibling-46440946756/manifest.json)。
