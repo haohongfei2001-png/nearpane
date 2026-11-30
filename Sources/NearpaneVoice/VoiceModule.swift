@@ -185,9 +185,8 @@ public final class VoiceModule: HostModule {
     /// Current-session demand survives a natural silence, pause, pointer exit
     /// and focus loss. Loading old recordings does not set this flag.
     public var sidebarInUse: Bool {
-        if isEditingOnBoard { return true }
         guard active else { return false }
-        return currentBoardResultInUse || updateRequiresVoiceToFinish
+        return isEditingOnBoard || currentBoardResultInUse || updateRequiresVoiceToFinish
     }
     public func markBoardResultInUse() {
         guard active else { return }
@@ -320,6 +319,7 @@ public final class VoiceModule: HostModule {
     public func stop() {
         guard active else { return }
         currentBoardResultInUse = false
+        editingBoardSurfaces.removeAll()
         let endingPlayback = archivePlaybackTask
         let endingPause = boundaryPause
         boundaryPause = nil

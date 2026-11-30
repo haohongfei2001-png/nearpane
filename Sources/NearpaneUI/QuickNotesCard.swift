@@ -410,6 +410,7 @@ struct QuickNotesCard: View {
     private func newNote() {
         NotebookTextEditor.finishMarkedText()
         if notebook.beginNote() != nil {
+            notebook.markBoardInUse()
             noteFocus += 1; focusedTask = nil; calculationResult = nil; conversionFeedback = false
         }
     }

@@ -219,6 +219,7 @@ extension SidebarNotebook {
     }
 
     @discardableResult func endNote() -> Bool {
+        defer { finishBoardUseIfIdle() }
         guard let active = activeRecord else { return readable }
         return edit { contents in
             if active.isEmpty { contents.records.removeAll { $0.id == active.id } }
@@ -246,6 +247,7 @@ extension SidebarNotebook {
     }
 
     @discardableResult func convertRecord(_ id: UUID, to kind: RecordKind, activate: Bool = true) -> Bool {
+        defer { finishBoardUseIfIdle() }
         guard let original = record(id) else { return false }
         guard original.kind != kind else { return readable && (!hasUnsavedChanges || retrySave()) }
         return edit { contents in
@@ -275,7 +277,8 @@ extension SidebarNotebook {
     }
 
     @discardableResult func deleteRecord(_ id: UUID) -> Bool {
-        edit { contents in
+        defer { finishBoardUseIfIdle() }
+        return edit { contents in
             contents.records.removeAll { $0.id == id }
             if contents.activeRecordID == id { contents.activeRecordID = nil }
         }

@@ -103,7 +103,9 @@ struct VoiceTests {
         #expect(!module.sidebarInUse)
         await module.toggle()
         #expect(devices.count == 1 && device.permissionRequests == [false, true])
+        module.setBoardEditing(true, surface: UUID())
         module.stop()
+        #expect(!module.sidebarInUse) // the view may disappear after domain stop
         await module.waitForTransition()
     }
 

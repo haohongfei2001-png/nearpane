@@ -51,12 +51,21 @@ import SwiftUI
     private(set) var isTaskListExpanded = false
     /// Explicit board work in this runtime only; restored notes are not activity.
     private(set) var isUsingBoard = false
-    func markBoardInUse() { isUsingBoard = true }
+    func markBoardInUse() {
+        // The outer tap callback may run after an explicit End/Close action.
+        // An empty, closed board must not reactivate that completed session.
+        guard activeRecord != nil || isTaskListExpanded || hasUnsavedChanges else { return }
+        isUsingBoard = true
+    }
     func finishBoardUse() { isUsingBoard = false }
+    func finishBoardUseIfIdle() {
+        if activeRecord == nil, !isTaskListExpanded { finishBoardUse() }
+    }
 
     func setTaskListExpanded(_ expanded: Bool) {
-        markBoardInUse()
         isTaskListExpanded = expanded
+        if expanded { markBoardInUse() }
+        else { finishBoardUseIfIdle() }
     }
 
     func toggleTaskList() {

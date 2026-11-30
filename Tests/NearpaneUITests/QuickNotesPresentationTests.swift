@@ -6,6 +6,42 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct QuickNotesPresentationTests {
+    @Test func explicitNoteCompletionEndsUsageWithoutLosingDisclosedTasksOrReactivatingOnLateTap() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-usage-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let notebook = SidebarNotebook(directory: root)
+        notebook.markBoardInUse()
+        #expect(!notebook.isUsingBoard)
+        let first = try #require(notebook.beginNote())
+        notebook.markBoardInUse()
+        #expect(notebook.updateRecord(first, body: "这次记录已经完成"))
+        #expect(notebook.isUsingBoard)
+        #expect(notebook.endNote())
+        notebook.markBoardInUse() // outer tap delivered after the End action
+        #expect(!notebook.isUsingBoard && notebook.record(first) != nil)
+
+        let next = try #require(notebook.beginNote())
+        notebook.markBoardInUse()
+        #expect(notebook.isUsingBoard && next != first)
+        #expect(notebook.convertRecord(next, to: .task))
+        #expect(!notebook.isUsingBoard && !notebook.isTaskListExpanded)
+        notebook.setTaskListExpanded(true)
+        #expect(notebook.isUsingBoard)
+        _ = try #require(notebook.beginNote())
+        #expect(notebook.endNote())
+        #expect(notebook.isUsingBoard && notebook.isTaskListExpanded)
+        notebook.setTaskListExpanded(false)
+        notebook.markBoardInUse()
+        #expect(!notebook.isUsingBoard)
+
+        let removed = try #require(notebook.beginNote())
+        notebook.markBoardInUse()
+        #expect(notebook.deleteRecord(removed))
+        #expect(!notebook.isUsingBoard)
+        let restored = SidebarNotebook(directory: root)
+        #expect(!restored.isUsingBoard && restored.record(first) != nil)
+    }
+
     @Test func theExistingNativePanelRefitsOnlyTheDisclosedTasksWithoutAnotherPlacement() async throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-live-panel-" + UUID().uuidString)
