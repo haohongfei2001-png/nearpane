@@ -43,9 +43,13 @@ private struct CISnapshot: Codable {
 private struct CIEvent: Codable {
     let operation: String, uptime: Double, axError: Int32?
 }
+private struct CIBackdropOwner: Codable, Equatable {
+    let pid: pid_t, birth: UInt64, appleIdentifier: String
+}
 private struct CIState: Codable {
     let schema: Int, repository: String, runID: String, attempt: String, boot: String
     let original: CISnapshot
+    var originalBackdropOwners: [CIBackdropOwner]?
     var phase: String, pendingAdd: Bool, created: CIRecord?, latest: CISnapshot?, events: [CIEvent]
 }
 private func bootID() throws -> String {
@@ -156,6 +160,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
     let file: URL
     var state: CIState?
     private var refusedCleanupMember: [String: Any]?
+    private var witnessedBackdrop: [String: Any]?
     init(file: URL) { self.file = file }
     func save(_ phase: String? = nil) throws {
         if let phase { state?.phase = phase }
@@ -398,20 +403,59 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         }
         try await closeOverview()
     }
+    private func description(of number: UInt32) -> [[String: Any]]? {
+        guard let values = CFArrayCreateMutable(nil, 1, nil), let pointer = UnsafeRawPointer(bitPattern: UInt(number)) else { return nil }
+        CFArrayAppendValue(values, pointer)
+        return CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]]
+    }
+
+    // A deep layer alone does not exclude a user window. Bind the desktop-sized
+    // backdrop to an Apple-signed system image and its original live process.
+    private func backdropOwner(_ row: [String: Any]?, number: UInt32, on desktop: UInt64) -> CIBackdropOwner? {
+        guard let row, row[kCGWindowNumber as String] as? UInt32 == number,
+              let pid = row[kCGWindowOwnerPID as String] as? pid_t, let birth = OverviewProcess.kernelBirth(pid),
+              row[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.desktopWindow)) - 2,
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+              CGRect(dictionaryRepresentation: bounds) == CGDisplayBounds(CGMainDisplayID()),
+              let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], memberships.contains(desktop),
+              let apple = signedAppleIdentifier(pid), apple == "com.apple.wallpaper.agent" || apple.hasPrefix("com.apple.wallpaper.extension."),
+              OverviewProcess.kernelBirth(pid) == birth else { return nil }
+        var bytes = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
+        let path = URL(fileURLWithPath: String(cString: bytes)).standardizedFileURL
+        let bundle = path.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let agent = apple == "com.apple.wallpaper.agent" && path.path == "/System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent"
+        let ext = apple.hasPrefix("com.apple.wallpaper.extension.") && bundle.pathExtension == "appex" &&
+            bundle.deletingLastPathComponent().path == "/System/Library/ExtensionKit/Extensions" &&
+            bundle.lastPathComponent.hasPrefix("Wallpaper") && Bundle(url: bundle)?.executableURL?.standardizedFileURL == path
+        guard agent || ext, OverviewProcess.kernelBirth(pid) == birth else { return nil }
+        return .init(pid: pid, birth: birth, appleIdentifier: apple)
+    }
+
+    private func originalBackdrops(on desktop: UInt64) -> [CIBackdropOwner] {
+        guard let ids = NPReadCatalogSpaceWindowNumbers(desktop) as? [UInt32], ids.count <= 512 else { return [] }
+        return ids.compactMap { number in backdropOwner(description(of: number)?.only, number: number, on: desktop) }
+    }
+
     func empty(_ desktop: UInt64, beforeOverview: Set<UInt32>? = nil) throws -> Set<UInt32> {
         guard let ids = NPReadCatalogSpaceWindowNumbers(desktop) as? [UInt32], ids.count <= 512, !ids.contains(0) else {
             throw Refusal("createdDesktopMembershipUnreadable")
         }
         for number in ids {
-            guard let values = CFArrayCreateMutable(nil, 1, nil), let pointer = UnsafeRawPointer(bitPattern: UInt(number)) else { throw Refusal("memberIDUnavailable") }
-            CFArrayAppendValue(values, pointer)
-            let rows = CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]]
-            let row = rows?.only
+            let row = description(of: number)?.only
             let exact = row?[kCGWindowNumber as String] as? UInt32 == number
             let pid = row?[kCGWindowOwnerPID as String] as? pid_t
             let layer = row?[kCGWindowLayer as String] as? Int
             let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
             let service = pid.flatMap(signedSystemService)
+            if service == nil, let state, let owner = backdropOwner(row, number: number, on: desktop),
+               state.originalBackdropOwners?.contains(owner) == true,
+               originalBackdrops(on: state.original.current).contains(owner) {
+                witnessedBackdrop = ["window": number, "pid": owner.pid, "birth": owner.birth,
+                    "appleIdentifier": owner.appleIdentifier, "originalDesktop": state.original.current,
+                    "createdDesktop": desktop, "exactDisplayFrame": true, "relativeDesktopLayer": -2]
+                continue
+            }
             guard exact, pid != nil, let layer, memberships?.contains(desktop) == true, let service,
                   layer != 0 || (service == "com.apple.WindowManager" && beforeOverview?.contains(number) == false && (try? overview()) != nil)
             else {
@@ -421,6 +465,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
                     ? info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec : nil }
                 refusedCleanupMember = ["number": number, "pid": pid.map { $0 as Any } ?? NSNull(),
                     "processBirth": birth.map { $0 as Any } ?? NSNull(), "exactCGRow": exact,
+                    "appleCodeIdentifier": pid.flatMap(signedAppleIdentifier).map { $0 as Any } ?? NSNull(),
                     "layer": layer.map { $0 as Any } ?? NSNull(), "signedSystemService": service.map { $0 as Any } ?? NSNull(),
                     "containsCreatedDesktop": memberships.map { $0.contains(desktop) as Any } ?? NSNull(),
                     "beforeOverview": beforeOverview?.contains(number) as Any? ?? NSNull()]
@@ -446,6 +491,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         }
         state?.latest = current; try save("systemInitialized")
         if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
+        state?.originalBackdropOwners = originalBackdrops(on: original.current)
         state?.pendingAdd = true; try save("adding")
         try await action("add", snapshot: current)
         current = try await poll(6) {
@@ -500,6 +546,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         var result: [String: Any] = ["schema": 1, "status": status, "cleanup": cleanup,
                                     "qualificationGranted": false, "directWindowOperations": 0, "physicalGestureClaimed": false]
         if let reason { result["reason"] = reason }
+        if let witnessedBackdrop { result["witnessedSystemBackdrop"] = witnessedBackdrop }
         if status != "READY", let refusedCleanupMember { result["lastRefusedCleanupMember"] = refusedCleanupMember }
         if let state {
             result["phase"] = state.phase; result["originalCurrent"] = state.original.current
@@ -552,6 +599,16 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         } catch { result["signedDockReason"] = (error as? Refusal)?.reason ?? String(describing: error) }
         return result
     }
+}
+
+private func signedAppleIdentifier(_ pid: pid_t) -> String? {
+    var code: SecCode?, staticCode: SecStaticCode?, requirement: SecRequirement?, information: CFDictionary?
+    guard SecRequirementCreateWithString("anchor apple" as CFString, [], &requirement) == errSecSuccess,
+          SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary, [], &code) == errSecSuccess,
+          let code, SecCodeCheckValidity(code, [], requirement) == errSecSuccess,
+          SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode,
+          SecCodeCopySigningInformation(staticCode, [.init(rawValue: kSecCSSigningInformation)], &information) == errSecSuccess else { return nil }
+    return (information as? [String: Any])?[kSecCodeInfoIdentifier as String] as? String
 }
 
 private func signedSystemService(_ pid: pid_t) -> String? {

@@ -19,10 +19,18 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
               ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent,
               NSScreen.screens.count == 1, let panel = native.controller.window else { throw Rejected("Isolated panel required") }
+        guard NSApp.isRunning, panel.windowNumber > 0 else { throw Rejected("The candidate AppKit event loop is unavailable") }
+        let originalMousePolicy = panel.ignoresMouseEvents
+        panel.ignoresMouseEvents = false
+        defer { panel.ignoresMouseEvents = originalMousePolicy }
         let edges: [SurfaceEdge]
         let cohort = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE_DIRECTION"]
         let crowded = cohort == "crowded"
         switch cohort {
+        case "right": edges = [.right]
+        case "left": edges = [.left]
+        case "top": edges = [.top]
+        case "bottom": edges = [.bottom]
         case "vertical": edges = [.right, .left]
         case "crowded": edges = [.right]
         case "horizontal": edges = [.top, .bottom]
@@ -35,7 +43,7 @@ import SaytileKit
         func save(_ status: String, _ detail: String? = nil) throws {
             var report: [String: Any] = ["schema": 1, "status": status, "step": step, "scenes": scenes,
                 "checks": checks, "reader": native.pressureReaderEvidence, "fullDesktopCaptured": false, "systemHID": false,
-                "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and local wheel events",
+                "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and scroll events addressed only to this candidate PID and panel",
                 "remainingPhysicalChecks": ["held groups and member focus", "native three-finger gesture", "final signed configuration"]]
             if let detail { report["error"] = detail }
             try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted]).write(to: destination, options: .atomic)
@@ -159,67 +167,76 @@ import SaytileKit
                         "fullCardsVisibleBeforeScroll": visibleCards.count, "heldCount": 0]
                     scenes.append(sample)
                     try save("RUNNING")
-                    if count == 8, var groupClip = reading.spaces {
-                        var groupFrames = frames
-                        var outerScroll: NSScrollView?, outerOrigin: NSPoint?
-                        if crowded {
-                            let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids) { turns in
-                                scenes[scenes.count - 1]["outerWheel"] = turns
+                    do {
+                        if count == 8, var groupClip = reading.spaces {
+                            var groupFrames = frames
+                            var outerScroll: NSScrollView?, outerOrigin: NSPoint?
+                            if crowded {
+                                let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids) { turns in
+                                    sample["outerWheel"] = turns
+                                    scenes[scenes.count - 1] = sample
+                                    try save("RUNNING")
+                                }
+                                guard let revealedClip = revealed.reading.spaces else { throw Rejected("The original Spaces clip disappeared") }
+                                groupClip = revealedClip
+                                groupFrames = revealed.reading.frames
+                                outerScroll = revealed.outer
+                                outerOrigin = revealed.outer.contentView.bounds.origin
+                                sample["outerWheel"] = revealed.turns
+                                sample["groupViewportAfterOuterWheel"] = NSStringFromRect(groupClip.frame)
+                                checks["crowded-outerWheelRevealedWholeCard"] = !revealed.turns.isEmpty
+                                scenes[scenes.count - 1] = sample
                                 try save("RUNNING")
                             }
-                            guard let revealedClip = revealed.reading.spaces else { throw Rejected("The original Spaces clip disappeared") }
-                            groupClip = revealedClip
-                            groupFrames = revealed.reading.frames
-                            outerScroll = revealed.outer
-                            outerOrigin = revealed.outer.contentView.bounds.origin
-                            sample["outerWheel"] = revealed.turns
-                            sample["groupViewportAfterOuterWheel"] = NSStringFromRect(groupClip.frame)
-                            checks["crowded-outerWheelRevealedWholeCard"] = !revealed.turns.isEmpty
-                            scenes[scenes.count - 1] = sample
-                            try save("RUNNING")
-                        }
-                        let region = groupClip.frame
-                        func reachable(in frames: [String: NSRect]) -> [String: NSRect] {
-                            frames.filter { id, frame in
-                                ids.contains(id) && region.contains(NSPoint(x: frame.midX, y: frame.midY))
+                            let region = groupClip.frame
+                            func reachable(in frames: [String: NSRect]) -> [String: NSRect] {
+                                frames.filter { id, frame in
+                                    ids.contains(id) && region.contains(NSPoint(x: frame.midX, y: frame.midY))
+                                }
                             }
+                            var cards = reachable(in: groupFrames), seen = Set(cards.keys), turns: [[String: Any]] = []
+                            for _ in 0..<16 where seen != ids {
+                                // A gap can briefly cross the viewport center. Hit
+                                // the same clip in the exposed part of a real card.
+                                let partial = groupFrames.filter { ids.contains($0.key) }.values
+                                    .map { $0.intersection(region) }.first { !$0.isEmpty }
+                                let item = try required(cards.values.first ?? partial)
+                                let moved = try await scroll(panel: panel, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
+                                let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
+                                guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
+                                    throw Rejected("Wheel readback lost the original group clip")
+                                }
+                                guard outerScroll?.contentView.bounds.origin == outerOrigin else {
+                                    throw Rejected("The card wheel also moved the outer sidebar")
+                                }
+                                groupFrames = after.frames
+                                cards = reachable(in: after.frames)
+                                seen.formUnion(cards.keys)
+                                turns.append(["wheel": moved, "cardFrames": cards.mapValues(NSStringFromRect)])
+                                sample["groupWheel"] = turns
+                                scenes[scenes.count - 1] = sample
+                                try save("RUNNING")
+                            }
+                            sample["groupWheel"] = turns
+                            sample["groupsReached"] = seen.sorted()
+                            checks["\(edge.rawValue)-groupOverflow"] = seen == ids && !turns.isEmpty
                         }
-                        var cards = reachable(in: groupFrames), seen = Set(cards.keys), turns: [[String: Any]] = []
-                        for _ in 0..<16 where seen != ids {
-                            // A gap can briefly cross the viewport center. Hit
-                            // the same clip in the exposed part of a real card.
-                            let partial = groupFrames.filter { ids.contains($0.key) }.values
-                                .map { $0.intersection(region) }.first { !$0.isEmpty }
-                            let item = try required(cards.values.first ?? partial)
-                            let moved = try await scroll(panel: panel, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
+                        if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
+                            let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
+                            let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
                             let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
-                            guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
-                                throw Rejected("Wheel readback lost the original group clip")
+                            guard after.tray?.scroll === trayClip.scroll, after.tray?.frame == tray else {
+                                throw Rejected("Wheel readback lost the original file clip")
                             }
-                            guard outerScroll?.contentView.bounds.origin == outerOrigin else {
-                                throw Rejected("The card wheel also moved the outer sidebar")
-                            }
-                            groupFrames = after.frames
-                            cards = reachable(in: after.frames)
-                            seen.formUnion(cards.keys)
-                            turns.append(["wheel": moved, "cardFrames": cards.mapValues(NSStringFromRect)])
-                            scenes[scenes.count - 1]["groupWheel"] = turns
-                            try save("RUNNING")
+                            let shown = Set(after.frames.filter { fileIDs.contains($0.key) && tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
+                            sample["fileWheel"] = moved
+                            checks["fileOverflowReached"] = checks["fileOverflowReached"] == true || !shown.subtracting(visible).isEmpty
                         }
-                        sample["groupWheel"] = turns
-                        sample["groupsReached"] = seen.sorted()
-                        checks["\(edge.rawValue)-groupOverflow"] = seen == ids && !turns.isEmpty
-                    }
-                    if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
-                        let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
-                        let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
-                        let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
-                        guard after.tray?.scroll === trayClip.scroll, after.tray?.frame == tray else {
-                            throw Rejected("Wheel readback lost the original file clip")
-                        }
-                        let shown = Set(after.frames.filter { fileIDs.contains($0.key) && tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
-                        sample["fileWheel"] = moved
-                        checks["fileOverflowReached"] = checks["fileOverflowReached"] == true || !shown.subtracting(visible).isEmpty
+                    } catch let failure as Rejected {
+                        // The test owns the document cohort. Preserve the failed
+                        // input and still observe its ordinary zero-window return.
+                        checks["\(edge.rawValue)-\(count)-scroll"] = false
+                        sample["scrollFailure"] = failure.localizedDescription
                     }
                     if count == 3 { lastFullCards = visibleCards.count }
                     observedRows.append(rows)
@@ -377,22 +394,49 @@ import SaytileKit
         let origin = clip.bounds.origin
         let distance = Int32(max(30, min(horizontal ? viewport.width : viewport.height,
                                           horizontal ? item.width : item.height) * 0.85))
-        for direction: Int32 in [-1, 1] {
-            guard let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
-                                      wheel1: horizontal ? 0 : direction * distance,
-                                      wheel2: horizontal ? direction * distance : 0, wheel3: 0) else {
-                throw Rejected("Wheel event unavailable")
-            }
-            event.location = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
-            guard let wheel = NSEvent(cgEvent: event) else { throw Rejected("Wheel conversion failed") }
-            view.scrollWheel(with: wheel)
-            try await Task.sleep(for: .milliseconds(150))
-            let changed = clip.bounds.origin
-            if abs(horizontal ? changed.x - origin.x : changed.y - origin.y) > 1 { break }
+        let marker = Int64.random(in: 1...Int64.max)
+        let windowID = Int64(panel.windowNumber)
+        guard let source = CGEventSource(stateID: .privateState),
+              let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
+                                  wheel1: horizontal ? 0 : -distance,
+                                  wheel2: horizontal ? -distance : 0, wheel3: 0),
+              let screen = NSScreen.screens.first, NSScreen.screens.count == 1,
+              panel.isVisible, !panel.ignoresMouseEvents, panel.windowNumber > 0 else {
+            throw Rejected("Could not address the isolated candidate panel")
         }
-        let after = clip.bounds.origin
-        guard abs(horizontal ? after.x - origin.x : after.y - origin.y) > 1 else { throw Rejected("Intended viewport did not move") }
-        return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(after), "viewport": NSStringFromRect(viewport)]
+        event.location = CGPoint(x: point.x, y: screen.frame.maxY - point.y)
+        event.setIntegerValueField(.eventSourceUserData, value: marker)
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: windowID)
+        event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: windowID)
+        var delivered = 0, addressed = false
+        var receiverWindow = -1
+        guard let monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { wheel in
+            guard wheel.cgEvent?.getIntegerValueField(.eventSourceUserData) == marker else { return wheel }
+            delivered += 1
+            receiverWindow = wheel.windowNumber
+            let at = panel.convertPoint(toScreen: wheel.locationInWindow)
+            let target = content.hitTest(content.convert(wheel.locationInWindow, from: nil))
+            addressed = wheel.window === panel && abs(at.x - point.x) <= 2 && abs(at.y - point.y) <= 2 &&
+                (target as? NSScrollView ?? target?.enclosingScrollView) === scroll
+            return addressed ? wheel : nil
+        }) else { throw Rejected("Could not observe the candidate event receiver") }
+        defer { NSEvent.removeMonitor(monitor) }
+        event.postToPid(getpid())
+        let until = ContinuousClock.now.advanced(by: .milliseconds(750))
+        repeat {
+            try await Task.sleep(for: .milliseconds(20))
+            let changed = clip.bounds.origin
+            if delivered == 1, addressed, scroll.window === panel, scroll.contentView === clip,
+               scroll.documentView === document,
+               abs(horizontal ? changed.x - origin.x : changed.y - origin.y) > 1 {
+                return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(changed),
+                    "viewport": NSStringFromRect(viewport), "receiverWindow": receiverWindow,
+                    "originalWindow": panel.windowNumber, "localEventCount": delivered,
+                    "normalWindowDispatch": true, "receiverView": String(reflecting: type(of: view))]
+            }
+            if delivered > 0 && !addressed { break }
+        } while ContinuousClock.now < until
+        throw Rejected("Candidate wheel: deliveries=\(delivered), receiverWindow=\(receiverWindow)/\(panel.windowNumber), originalHit=\(addressed), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
     }
 }
 #endif

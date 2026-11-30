@@ -143,7 +143,10 @@ def pressure_modes(repo: Path, candidate: Path) -> int:
         receipt.write_text(json.dumps(result, indent=2) + "\n")
     save()
     try:
-        for direction, desired in (("vertical", (1280, 720)), ("crowded", (1280, 720)), ("horizontal", (1920, 1080))):
+        # Each edge has its own candidate, document process and zero-window
+        # return. A failing edge cannot consume the opposite edge's evidence.
+        for direction in ("right", "left", "crowded", "top", "bottom"):
+            desired = (1920, 1080) if direction in {"bottom", "top"} else (1280, 720)
             directory = direction + "-" + str(uuid.uuid4())
             entry = {"directory": directory, "requested": desired, "status": "RUNNING"}
             result["directions"][direction] = entry

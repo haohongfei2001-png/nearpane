@@ -42,22 +42,24 @@ class DisplayLoanTests(unittest.TestCase):
         code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)])
         self.assertEqual(code, 0)
         self.assertTrue(report["restored"])
-        self.assertEqual(visited, [("vertical", 1280, 720), ("crowded", 1280, 720), ("horizontal", 1920, 1080)])
+        self.assertEqual(visited, [("right", 1280, 720), ("left", 1280, 720),
+                                   ("crowded", 1280, 720), ("top", 1920, 1080), ("bottom", 1920, 1080)])
 
     def test_missing_vertical_mode_keeps_horizontal_result(self):
         code, report, visited = self.trial([(1024, 768), (1920, 1080)])
         self.assertEqual(code, 1)
         self.assertTrue(report["restored"])
-        self.assertEqual(visited, [("horizontal", 1920, 1080)])
-        self.assertEqual(report["directions"]["vertical"]["status"], "FAIL")
+        self.assertEqual(visited, [("top", 1920, 1080), ("bottom", 1920, 1080)])
+        self.assertEqual(report["directions"]["right"]["status"], "FAIL")
 
     def test_child_failure_keeps_the_other_observation_and_restores(self):
-        code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)], "vertical")
+        code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)], "right")
         self.assertEqual(code, 1)
         self.assertTrue(report["restored"])
-        self.assertEqual(len(visited), 3)
+        self.assertEqual(len(visited), 5)
+        self.assertEqual(report["directions"]["left"]["status"], "PASS")
         self.assertEqual(report["directions"]["crowded"]["status"], "PASS")
-        self.assertEqual(report["directions"]["horizontal"]["status"], "PASS")
+        self.assertEqual(report["directions"]["bottom"]["status"], "PASS")
 
     def test_unverified_restoration_fails_even_if_both_samples_pass(self):
         code, report, _ = self.trial([(1024, 768), (1280, 720), (1920, 1080)], refuse_restore=True)
