@@ -89,6 +89,19 @@ static BOOL returnReceiverOnOriginalDesktop(NPOriginalOwnerReturn *token,NSArray
     if(req)CFRelease(req);if(code)CFRelease(code);
     return rc==errSecSuccess&&originalOwnerProcess(pid,started)==1;
 }
+static BOOL ownerHiddenValue(AXError read,CFTypeRef raw,BOOL expected) {
+    return read==kAXErrorSuccess&&raw&&CFGetTypeID(raw)==CFBooleanGetTypeID()&&
+        CFBooleanGetValue((CFBooleanRef)raw)==expected;
+}
+static BOOL ownerAXHiddenMatches(AXUIElementRef app,pid_t pid,BOOL expected) {
+    pid_t owner=0;
+    if(!app||AXUIElementGetPid(app,&owner)!=kAXErrorSuccess||owner!=pid)return NO;
+    CFTypeRef raw=NULL;
+    AXError read=AXUIElementCopyAttributeValue(app,kAXHiddenAttribute,&raw);
+    BOOL matches=ownerHiddenValue(read,raw,expected);
+    if(raw)CFRelease(raw);
+    return matches;
+}
 static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparing) {
     const NPRequest *r=&token->request;
     int before=originalOwnerProcess(r->pid,r->birth);
@@ -97,11 +110,8 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
     BOOL hidden=token->application.hidden;
     if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted))return 0;
     AXUIElementRef app=(__bridge AXUIElementRef)token->applicationAX,original=(__bridge AXUIElementRef)token->originalAX;
-    pid_t owner=0;CFTypeRef raw=NULL;
-    if(!original||AXUIElementGetPid(app,&owner)!=kAXErrorSuccess||owner!=r->pid||
-       AXUIElementCopyAttributeValue(app,kAXHiddenAttribute,&raw)!=kAXErrorSuccess||!raw){if(raw)CFRelease(raw);return 0;}
-    BOOL agrees=CFGetTypeID(raw)==CFBooleanGetTypeID()&&CFBooleanGetValue((CFBooleanRef)raw)==hidden;CFRelease(raw);raw=NULL;
-    if(!agrees)return 0;
+    CFTypeRef raw=NULL;
+    if(!original||!ownerAXHiddenMatches(app,r->pid,hidden))return 0;
     if(!ownerScopeMatches(token->scope,app,original,hidden,NO)||
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
        np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;

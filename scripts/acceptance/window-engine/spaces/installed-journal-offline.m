@@ -14,6 +14,12 @@ int main(int argc, char **argv) {
     if (argc != 4)
       return 2;
     if (!strncmp(argv[2], "owner-visibility-", 17)) {
+      if(!ownerHiddenValue(kAXErrorSuccess,kCFBooleanFalse,NO)||
+         !ownerHiddenValue(kAXErrorSuccess,kCFBooleanTrue,YES)||
+         ownerHiddenValue(kAXErrorSuccess,kCFBooleanTrue,NO)||
+         ownerHiddenValue(kAXErrorNoValue,kCFBooleanFalse,NO)||
+         ownerHiddenValue(kAXErrorSuccess,NULL,NO)||
+         ownerHiddenValue(kAXErrorSuccess,(__bridge CFTypeRef)@0,NO))return 16;
       uint64_t self=birth(getpid());
       if(!self||originalOwnerProcess(getpid(),self)!=1||originalOwnerProcess(getpid(),self+1)!=0||
          originalOwnerProcess(getpid(),0)!=-1)return 14;
