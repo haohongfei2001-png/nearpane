@@ -358,7 +358,7 @@ struct PreparedStageActivation {
 
     /// A lexical wrapper is insufficient after an await: cancellation or the
     /// owning feed can already have withdrawn its exact reservation.
-    func hasMetadataReadScope(_ metadata: StageMetadataReadScope) -> Bool {
+    package func hasMetadataReadScope(_ metadata: StageMetadataReadScope) -> Bool {
         !closed && !frozen && witness.hasMetadataReadScope(metadata, owner: owner)
     }
 
