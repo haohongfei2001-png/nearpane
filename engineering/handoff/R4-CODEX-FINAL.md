@@ -5,6 +5,10 @@
 
 ## 12 月 1 日接续
 
+46511337590 的真实文档 A1 在另一普通桌面和同桌面 orderOut 两个负例中都保留可独立验证的双向 Space 成员。后者与 TUINSWindow 有相同 frame、layer 和 onscreen 状态，五个底层表面均无双向成员。A1 原 AX 对象在 orderFront 后失效，随后的 B 黄钮焦点臂未执行。原三窗及两张临时桌面均已归还。`121bf0ff` 增加原 worker 的只读交叉读数，逐一对应 CG、AppKit 全桌面可见列表及所有 Space 的正向和反向结果。作用域仍需验证未曾显示的真实文档与面板。另在 `40c7e4a4` 修复了已在屏幕 ID 清单中、下一次 CG 描述返回时却丢失的窗口被误读为离屏的问题，缺项返回未知。[原始双负例与失效对象](../verification/independent-stage/yellow-focus-46511337590/manifest.json)。
+
+`b3b69d0d` 接通原 worker 的应用可见性补偿。已持久化且可能已写入的原事务遇到 Host 退出时，只在原 owner、自然接手的前台对象、窗口身份、原输入和原归还权限仍齐全时尝试一次取消隐藏，并双读真实终态。94 项 Rust Spaces 和 8 项文件/进程恢复测试通过。生产普通黄钮入口尚未发出应用级 hide。
+
 无 Host 的单窗全屏对照 46510302289 完成一次真正的进入和退出。27 次稳定读数都看到同一个 type 4 全屏 Space 在全局清单中出现两次，原窗正向成员和反向命中均为一。过渡期的额外成员自然消失，最后原三窗、两个夹具和临时桌面归还。此前 46509479323 在原生请求前停下。带 Host 的早期接管在归还时持续观察到另一 type 3 Space，其来源待独立判明。[完整对照](../verification/independent-stage/native-fullscreen-46510302289/manifest.json) · [未发请求的原始记录](../verification/independent-stage/native-fullscreen-46509479323/manifest.json)。
 
 PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1dbcc235`，正式 appcast 实读为 0.0.0（101）。原 PR 的工程发行预设已在 `8fa46ffe` 顺延到 0.1.0（105）。正式工具已实读待发最高 104 与公开 101。干净源码 `b21224e1` 的完整 Release 中，实际 worker 哈希与包清单一致，签名自检通过，接受 0.1.0（105），拒绝原 101 至 104 与 0.0.1（105）。开发打包中间件的宿主资源封装校验失败，实际退出码与错误原文已保留。随后由原资格工具封装的独立交互候选通过 deep/strict 签名校验和同一 worker 协议自检。模块回归 27 项、发行预设回归 10 项通过。正式签发、安装和 GO 仍待后续门禁。[发行清单](../verification/independent-stage/r4-105-release-tracks/readback.json) · [实际 worker 和签名读回](../verification/independent-stage/r4-105-release-tracks/worker-protocol.json) · [模块回归](../verification/independent-stage/r4-105-release-tracks/module-tests.xml)。
