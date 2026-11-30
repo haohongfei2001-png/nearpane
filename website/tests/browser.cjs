@@ -48,6 +48,13 @@ async function assertRelease(page, expected) {
       assert.equal(heroSpaces, 8, 'Hero must show four spaces with two distinct window previews each');
       assert.equal(await page.$eval('.space-row', nodes => nodes.length), 4);
       assert(await page.$eval('.space-row[data-space="0"] .mini-document strong', node => node.textContent.includes('观察')));
+      const localAnchors = await page.$eval('a[href^="#"]', links => links.map(link => link.getAttribute('href')).filter(href => href.length > 1));
+      assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
+      const heroImageRequests = [];
+      page.on('requestfailed', request => heroImageRequests.push(request.url()));
+      assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
+      assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
+      assert.equal(await page.$eval('.hero-media-bottom span', node => node.textContent.includes('演示画面')), true);
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
