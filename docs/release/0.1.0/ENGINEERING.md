@@ -43,3 +43,17 @@ python3 scripts/acceptance/window-engine/host/interactive-pair.py "$session_outp
 监督器核对标准安装和原包的签名、整树与已装模块，在原 Host 启动后写出 `$session_output/r4-fixture-request.json`。独立验收签发方在 165 秒内核对真实的 Host PID、进程出生时间、CDHash、源码及 worker 指纹、profile 设备与 inode、夹具身份和 nonce，对文件原始字节（含末尾换行）生成 ECDSA P-256 / SHA-256 DER 签名。以 0600 权限在同目录内原子交回 `r4-fixture-signature.der`。过期或失败的会话保留原始收据，重测使用新的受控 profile 及新的授权。
 
 原 Host 和独立监督器均核对精确原窗、双向归属、隐藏与归还，以及同一 worker 的终态。两侧保留本次权威的请求、签名和收据在私有验收目录。该会话只覆盖一个已注册夹具普通窗，后续全部 StageEngineCheck、真实更新与发行门禁仍按上节完成。正式资格证据沿用原签发流程。
+
+
+### 已签单窗原件与普通运行环境的复核
+
+单窗授权只许可当前 Host、夹具原窗、原 profile 和有限的往返序列。完成上节后，可从精确干净的成品源码审阅私有会话目录。下列命令只读取封包与原件，并独占创建新的审阅文件。
+
+```sh
+export NEARPANE_PUBLIC_PRESET=spaces-r4
+python3 scripts/acceptance/window-engine/host/review-r4-fixture.py "$candidate" "$session_output" "$new_review"
+```
+
+工具使用成品内的独立公钥验原请求字节和授权签名，关联同一 Host/worker、两个已签夹具、原三窗登记、单窗移入及返回、原 worker 终态和桌面清理。已签 Host 在原会话开始和归还后调用普通产品使用的同一环境读取器，记录实际的 `ordinary-standard` 拓扑及权限。单窗 worker 自己的 `enrolled-fixture-only` 记录继续原样保留。成功的审阅仅证明这次原窗往返。
+
+已取得独立完整的普通资格 envelope 时，可在上述命令末尾加 `--qualification "$signed_sidecar"`。目标产品的资格验证器复核原签名、环境、全部适用检查及性能比较，审阅工具再将其与实测签名宿主的完整普通环境逐项对应。产品的真实三组、生命周期、侧栏和更新仍取各自实际运行结果；单窗审阅文件不可作为普通资格 sidecar。

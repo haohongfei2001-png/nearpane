@@ -31,7 +31,9 @@ def subject(release, installed, candidate, profile, image):
     worker = profile / WORKER
     require(release.sha(worker) == pin["workerSHA256"] and release.arm64_cdhash(worker) == staged["workerCDHash"],
             "stagedWorkerIdentityMismatch")
-    return dict(pin, sourceRevision=sealed["sourceRevision"])
+    return dict(pin, sourceRevision=sealed["sourceRevision"], bundleTreeSHA256=release.inventory_digest(installed),
+                executableSHA256=release.sha(installed / "Contents/MacOS/NearpaneHost"), measuredWorkerSHA256=release.sha(worker),
+                workerCDHash=staged["workerCDHash"])
 
 
 def approve(scope, directory, output, nonce, launch, subject, profile, reviewed):
@@ -120,6 +122,12 @@ def archive(scope, output, profile, nonce, launch, subject, native):
     target = json.loads(target_data)
     require(str(uuid.UUID(target["challenge"])) == nonce and target["hostPID"] == host["pid"] and
             target["hostBirth"] == host["birth"], "targetJournalFromDifferentOwner")
+    marker = profile / ("spaces-owner-visibility-" + worker_nonce + ".jsonl")
+    try:
+        marker.lstat()
+        no_obligation = False
+    except FileNotFoundError:
+        no_obligation = True
     observed = observed_cycle(native, target)
-    return {"status": "PASS" if clean and observed and native.get("status") == "PASS" else "UNKNOWN",
-            "terminalAndChildExit": clean, "allTargetObservations": observed, "productionQualified": False}
+    return {"status": "PASS" if clean and observed and no_obligation and native.get("status") == "PASS" else "UNKNOWN",
+            "ownerVisibilityReturned": no_obligation, "terminalAndChildExit": clean, "allTargetObservations": observed, "productionQualified": False}

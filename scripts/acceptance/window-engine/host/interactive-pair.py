@@ -111,6 +111,7 @@ def run(args):
             require(cycle and args.r4_profile, "r4RequiresEnrolledSpacesCycle")
             release = module("pair_r4_release", ROOT / "scripts/public-release.py")
             r4_subject = r4_bootstrap.subject(release, scope.DAILY, r4, args.r4_profile, image)
+            result["r4InstalledSubject"] = r4_subject
             require(args.revision == image["source"] and (not args.cdhash or args.cdhash == image["CDHash"]),
                     "r4InstalledCandidateMismatch")
         else:
@@ -179,11 +180,15 @@ def run(args):
                         and launch.get("kernelExecutable") == str(scope.DAILY / "Contents/MacOS/NearpaneHost"),
                         "exclusiveInstalledHostNotConfirmed")
                 exit_subject = {"pid":launch["pid"],"birth":launch["birth"]}
+                if r4:
+                    scope.publish(args.output, "signed-host-launch.json", json.dumps(launch, sort_keys=True).encode())
                 scope.publish(directory, "launched")
                 if r4:
                     r4_bootstrap.approve(scope, directory, args.output, nonce, launch, r4_subject, args.r4_profile, result["reviewedOwners"])
                 pre, _ = scope.response(directory, "preflight.json", 12)
                 scope.validate(pre, nonce, image, launch, scope.DAILY, build, version, sip)
+                if r4:
+                    scope.publish(args.output, "signed-host-preflight.json", scope.read_private(directory / "preflight.json", 196608))
                 raw, digest = scope.response(directory, "response.json", 84)
                 scope.validate(raw, nonce, image, launch, scope.DAILY, build, version, sip)
                 require(raw["subject"] == pre["subject"], "hostGenerationChangedDuringTrial")

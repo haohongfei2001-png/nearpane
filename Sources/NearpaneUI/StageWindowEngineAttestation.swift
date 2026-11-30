@@ -7,7 +7,7 @@ import NearpaneWindowEngine
 
 /// The shipped code can pin a physical receipt ID and independent signing key before the final Host is
 /// signed. The detached physical result can then refer to its actual runtime cdhash without self-reference.
-enum StageWindowEngineAttestation {
+package enum StageWindowEngineAttestation {
     struct Pin {
         let evidence: UUID, publicKeyDER: Data
         var release: StageR4ReleaseAuthority?
@@ -70,6 +70,17 @@ enum StageWindowEngineAttestation {
         if measured("permission-post-event", { CGPreflightPostEventAccess() }) { permissions.insert(.postEvent) }
         if measured("permission-screen-capture", { CGPreflightScreenCaptureAccess() }) { permissions.insert(.screenCapture) }
         return permissions
+    }
+
+    /// Sample the same environment used for normal admission, without opening a profile or a worker.
+    @MainActor package static func measuredReleaseEnvironment() async throws -> StageEngineEnvironment {
+        guard PublicReleasePreset.isR4, !IndependentStagePolicy.candidateRequested, releasePins.count == 1,
+              Bundle.main.bundleURL.resolvingSymlinksInPath().path == "/Applications/Nearpane.app" else {
+            throw StageSwitchError.unavailable
+        }
+        let snapshot = try await NativeDesktopProvider.packaged(fixtureWindows: { [] }).snapshot()
+        guard let environment = installedEnvironment(snapshot) else { throw StageSwitchError.incomplete }
+        return environment
     }
 
     @MainActor static func installedEnvironment(_ snapshot: DesktopSnapshot) -> StageEngineEnvironment? {

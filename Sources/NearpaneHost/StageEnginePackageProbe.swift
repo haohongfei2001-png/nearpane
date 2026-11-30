@@ -5,6 +5,7 @@ import Foundation
 import Security
 import CNearpaneWindowEngine
 import NearpaneCore
+import NearpaneUI
 import NearpaneWindowEngine
 
 /// Runs before profile selection. The explicit installed trial operates only on the signed, nonce-bound fixture.
@@ -135,8 +136,25 @@ enum StageEnginePackageProbe {
                     admission = try await StageSignedWorkerTrial.admit(challenge, channel: channel,
                         pin: pin, hostBirth: before.launch, hostCDHash: signer.digest.map { String(format: "%02x", $0) }.joined())
                 } else { admission = nil }
-                let final = try await StageInteractivePair.run(challenge, channel: channel, spacesCycle: interactiveSpaces,
+                // The enrolled worker uses its own fixture-only environment. Keep a separate
+                // read-only observation of the exact ordinary product fingerprint for the signer.
+                let measured: StageEngineEnvironment?
+                if admission != nil { measured = try await StageWindowEngineAttestation.measuredReleaseEnvironment() }
+                else { measured = nil }
+                var final = try await StageInteractivePair.run(challenge, channel: channel, spacesCycle: interactiveSpaces,
                                                               admission: admission, observe: observation)
+                if let measured {
+                    func json(_ value: StageEngineEnvironment) throws -> Any {
+                        try JSONSerialization.jsonObject(with: JSONEncoder().encode(value))
+                    }
+                    final["ordinaryEnvironmentBefore"] = try json(measured)
+                    if let observed = try? await StageWindowEngineAttestation.measuredReleaseEnvironment() {
+                        final["ordinaryEnvironmentAfter"] = try json(observed)
+                        final["ordinaryEnvironmentUnchanged"] = measured == observed
+                    } else {
+                        final["ordinaryEnvironmentUnchanged"] = false
+                    }
+                }
                 try channel.finish(JSONSerialization.data(withJSONObject: final, options: [.sortedKeys]) + Data([10]))
                 return 0
             }
