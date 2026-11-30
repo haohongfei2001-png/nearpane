@@ -14,7 +14,7 @@ final class TrayOwner {
     let authority: SelectionAuthority
     let thumbnails: ThumbnailCache
     let captureEntry: Bool
-    let defaultMode: ScreenshotMode
+    private(set) var defaultMode: ScreenshotMode
     let root: URL
     let importer: PrivateAssetImporter
     var mayObserveTestClaim: () -> Bool = { false }
@@ -171,6 +171,14 @@ final class TrayOwner {
             })
     }
 
+    func setDefaultMode(_ mode: ScreenshotMode) throws {
+        let url = root.appendingPathComponent("capture-entry-settings.json")
+        var preferences = try ScreenshotEntryPreferences.load(from: url)
+        preferences.defaultMode = mode
+        try preferences.save(to: url)
+        defaultMode = mode
+    }
+
     func cancelPresses() {
         cancelDraftSelections()
         let ids = authority.cancel()
@@ -312,15 +320,15 @@ final class TrayOwner {
 }
 
 public enum TrayCapture: CaseIterable, Hashable {
-    case region, window, fullScreen, defaultMode, system
-    static var menuCases: [Self] { [.region, .window, .fullScreen, .defaultMode] }
+    case window, region, fullScreen, system
+    static var menuCases: [Self] { [.window, .region, .fullScreen] }
     var mode: ScreenshotMode? {
-        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .defaultMode, .system: nil }
+        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .system: nil }
     }
-    var label: String {
-        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .defaultMode: "默认截图"; case .system: "系统截图" }
+    public var label: String {
+        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .system: "系统截图" }
     }
     var symbol: String {
-        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .defaultMode, .system: "camera" }
+        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .system: "camera" }
     }
 }

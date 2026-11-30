@@ -50,7 +50,7 @@ public struct TraySurface: View {
                                     TrayCameraGlyph(width: 20)
                                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                                }.buttonStyle(TrayEntryStyle()).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
+                                }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
                             }
                         case .folder:
                             Image(systemName: "folder").font(.system(size: 18, weight: .regular))
@@ -168,51 +168,46 @@ struct TrayCaptureControls: View {
 
     var body: some View {
         let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
-        Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
-            ForEach(0..<layout.rows, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<layout.columns, id: \.self) { column in
-                        let index = row * layout.columns + column
-                        if index < module.menuOrder.count {
-                            let action = module.menuOrder[index]
-                            Button { module.capture(action) } label: {
-                                Group {
-                                    if action == .defaultMode { TrayCameraGlyph(width: 15) }
-                                    else { Image(systemName: action.symbol) }
-                                }
-                                .opacity(module.captureSelection == action ? 0 : 1)
-                                .frame(width: layout.itemSize.width, height: layout.itemSize.height)
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(module.captureLabel(for: action))
-                            .help(module.captureLabel(for: action))
-                            .accessibilityIdentifier(module.captureSelection == action
-                                ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
-                        }
-                    }
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(module.menuOrder.enumerated()), id: \.element) { index, action in
+                let frame = layout.frame(at: index)
+                Button { module.capture(action) } label: {
+                    Image(systemName: action.symbol)
+                        .opacity(module.captureSelection == action ? 0 : 1)
+                        .frame(width: frame.width, height: frame.height)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(TrayEntryStyle(radius: 7))
+                .help(action.label)
+                .accessibilityLabel(action.label)
+                .accessibilityIdentifier("tray-capture-mode-" + String(describing: action))
+                .accessibilityHidden(module.captureSelection == action)
+                .offset(x: frame.minX, y: frame.minY)
             }
-        }
-        .buttonStyle(TrayEntryStyle(radius: 7))
-        .font(.system(size: 13, weight: .regular))
-        .overlay(alignment: .topLeading) {
             if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
                 let frame = layout.frame(at: index)
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: max(0, frame.width - 2), height: max(0, frame.height - 2))
-                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
-                    }
-                    .offset(x: frame.minX + 1, y: frame.minY + 1)
-                    .transition(reduceMotion ? .identity : .move(edge: .leading).combined(with: .opacity))
-                    .allowsHitTesting(false).accessibilityHidden(true)
+                Button { module.collapseMenu() } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .frame(width: frame.width, height: frame.height)
+                        .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(TrayEntryStyle(radius: 6))
+                .accessibilityLabel("退出截图").help("退出截图")
+                .accessibilityIdentifier("tray-capture-cancel")
+                .offset(x: frame.minX, y: frame.minY)
+                .transition(reduceMotion ? .identity : .opacity)
+                .zIndex(1)
             }
         }
-        .frame(width: cell.width, height: cell.height)
+        .font(.system(size: 13, weight: .regular))
+        .frame(width: cell.width, height: cell.height, alignment: .topLeading)
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
         .accessibilityAction(named: "退出截图") { module.collapseMenu() }

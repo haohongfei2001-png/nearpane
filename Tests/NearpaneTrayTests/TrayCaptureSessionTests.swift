@@ -129,8 +129,8 @@ struct TrayCaptureSessionTests {
     @Test func activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() async throws {
         let f = try CaptureFixture(); try await f.open()
         let slots = f.module.menuOrder
-        #expect(slots == [.region, .window, .fullScreen, .defaultMode])
-        f.module.capture(.region)
+        #expect(slots == [.window, .region, .fullScreen])
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         let request = try #require(f.controller.presentationSnapshot)
@@ -151,19 +151,19 @@ struct TrayCaptureSessionTests {
 
     @Test func cancelDiscardsLateOutputWithoutEndingTheNextSession() async throws {
         let f = try CaptureFixture(); try await f.open()
-        f.module.capture(.region); f.controller.submitSelection(f.target)
+        f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         let oldID = f.controller.activeSessionID
         f.module.collapseMenu()
         #expect(!f.controller.isActive && f.output.cancellations == 1)
-        f.module.toggleMenu(); f.module.capture(.defaultMode)
+        f.module.toggleMenu()
         #expect(f.controller.currentMode == .region && f.controller.activeSessionID != oldID)
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await Task.sleep(for: .milliseconds(80))
         #expect(try await f.store.assets().isEmpty)
         let lateFile = try #require(f.output.latestFile)
         #expect(!FileManager.default.fileExists(atPath: lateFile.path))
-        #expect(f.module.captureSelection == .defaultMode && f.controller.isActive && f.module.expanded)
+        #expect(f.module.captureSelection == .region && f.controller.isActive && f.module.expanded)
         // The same callback used by the selection panel's Escape receiver updates the host.
         f.controller.cancel()
         #expect(f.module.captureSelection == nil && !f.module.expanded)
@@ -172,11 +172,10 @@ struct TrayCaptureSessionTests {
 
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
-        f.module.capture(.defaultMode)
         f.controller.updateOptions(.init(delay: 20))
         f.controller.submitSelection(f.target)
         try await until { if case .countdown = f.controller.state { true } else { false } }
-        f.module.capture(.defaultMode)
+        f.module.capture(.region)
         #expect(f.output.requests.isEmpty && !f.controller.isActive && !f.module.expanded)
         f.module.toggleMenu(); f.module.capture(.window)
         #expect(f.module.defaultCapture == .region && f.controller.currentMode == .window)
@@ -187,8 +186,7 @@ struct TrayCaptureSessionTests {
     @Test func passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
-        #expect(!f.module.expanded && !f.controller.isActive)
-        f.module.toggleMenu(); f.module.capture(.region)
+        #expect(f.module.expanded && f.controller.isActive)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         try f.output.finish(in: f.root.appendingPathComponent("captures"))
@@ -232,14 +230,13 @@ struct TrayCaptureSessionTests {
                 + "expanded=\(f.module.expanded), identifiers=\(ids)"
         }
         view.layoutSubtreeIfNeeded()
-        try await render(view, name: "capture-controls-idle")
-        f.module.capture(.region)
+        try await render(view, name: "capture-controls-default-started")
         try await until("raising capture controls above selection", diagnostics: diagnostic) {
             view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
         }
         try await render(view, name: "capture-controls-region-cancel")
-        f.module.capture(.defaultMode)
-        try await render(view, name: "capture-controls-default-cancel")
+        f.module.capture(.window)
+        try await render(view, name: "capture-controls-window-cancel")
         var cancel: NSObject?
         try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)

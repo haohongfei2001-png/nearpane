@@ -127,7 +127,7 @@ public final class TrayModule: HostModule {
     public private(set) var mayAttach = false
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
-    private(set) var defaultCapture: TrayCapture = .window
+    public private(set) var defaultCapture: TrayCapture = .window
     public private(set) var issue: String?
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
@@ -375,8 +375,8 @@ public final class TrayModule: HostModule {
                 currentFeedbackAsset = last.flatMap { UUID(uuidString: String(decoding: $0, as: UTF8.self)) }
             }
             owner = value; connected = true; captureEntry = value.captureEntry
-            // Three fixed mode slots and the saved default entry. Selecting a
-            // mode moves only the cancel cover, never the slots or preference.
+            // The preference chooses the initial one of exactly three modes.
+            // Temporary switches never rewrite the saved default.
             defaultCapture = TrayCapture.allCases.first { $0.mode == value.defaultMode } ?? .window
             menuOrder = TrayCapture.menuCases
             // No target discovery, external observation, capture or upload on opening a library.
@@ -550,13 +550,25 @@ public final class TrayModule: HostModule {
     func toggleMenu() {
         if connected && captureEntry {
             cancelArrival()
-            if expanded { collapseMenu() } else { expanded = true }
+            if expanded { collapseMenu() }
+            else {
+                expanded = true
+                owner?.capture(defaultCapture)
+            }
             acceptanceEvent?("trayButton")
         }
     }
+    public func setDefaultCapture(_ action: TrayCapture) {
+        guard let mode = action.mode, let owner else { return }
+        do {
+            try owner.setDefaultMode(mode)
+            defaultCapture = action
+        } catch { issue = "未能保存默认截图方式，原设置保持不变。" }
+    }
+
     func captureLabel(for action: TrayCapture) -> String {
         if captureSelection == action { return "退出截图" }
-        return action == .defaultMode ? "默认截图，" + defaultCapture.label : action.label
+        return action.label
     }
     func capture(_ action: TrayCapture) {
         guard active, !hidden, expanded, captureEntry else { return }

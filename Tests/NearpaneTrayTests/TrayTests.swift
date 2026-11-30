@@ -18,10 +18,10 @@ struct TrayLayoutTests {
             #expect(menu.itemSize.height >= 26)
             #expect(CGFloat(menu.columns) * menu.itemSize.width + CGFloat(menu.columns - 1) * menu.spacing <= cell.width)
             #expect(CGFloat(menu.rows) * menu.itemSize.height + CGFloat(menu.rows - 1) * menu.spacing <= cell.height)
-            #expect(menu.columns * menu.rows == TrayCapture.menuCases.count)
+            #expect(menu.columns * menu.rows >= TrayCapture.menuCases.count)
         }
-        #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 4).columns == 2)
-        #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 4).rows == 1)
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 3).columns == 2)
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 3).rows == 1)
     }
 
     @Test func motionPreferenceProtectsUnreadableBytesAndHonorsReducedMotion() throws {

@@ -392,6 +392,13 @@ public struct SettingsView: View {
                 Form {
                     Text(domains?.candidate == true ? "收录的截图保存在 Nearpane 的截图档案。" : "使用已有的 Riftlet 资料库。连接期间由 Nearpane 独占；断开后原库仍由 Riftlet 使用。")
                     if tray.connected {
+                        Picker("默认截图方式", selection: Binding(get: { tray.defaultCapture }, set: { tray.setDefaultCapture($0) })) {
+                            Text("窗口截图").tag(TrayCapture.window)
+                            Text("区域截图").tag(TrayCapture.region)
+                            Text("全屏截图").tag(TrayCapture.fullScreen)
+                        }
+                        Text("点击托盘的截图入口立即开始；会话内切换方式不会改变默认设置。")
+                            .font(.callout).foregroundStyle(.secondary)
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
                         } else if domains?.candidate != true || tray.productAttachments {
