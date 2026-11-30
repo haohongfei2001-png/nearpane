@@ -407,3 +407,17 @@ the controller independently verifies all three original windows and the Space
 inventory. No keys are posted. This measures the owner’s Standard Suite
 setter on its own ordinary desktop. An application must separately implement
 window scripting and grant automation access to expose this setter remotely.
+
+
+The independent `yellow-home-hide` arm instead clears AXMinimized on the
+original retained AX window while it belongs to the original home. It waits for
+the same window to become CG-onscreen and the actual key window before a single
+ordinary `NP_HIDE` into the original group slot. A previously parked sibling
+keeps that exact slot occupied. The AX clear, ordinary HIDE and native
+readback share one deadline. The arm records the intermediate onscreen
+appearance as a product failure, the physical read bounds, and raw foreground,
+focus and membership through the last in-budget observation. If the hidden
+document retains AX focus, the independent marked F18 probe runs only after
+the deadline and a fresh check of the enrolled receiver. All three original
+windows must return and all created Spaces must be removed. Such a run grants
+no retirement or product qualification.

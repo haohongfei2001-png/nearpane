@@ -589,13 +589,15 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 }
 
 #include "yellow-owner-visibility.inc"
+#include "yellow-home-hide.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     NSMutableDictionary *target=targets[0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
-    if(positive||ownerVisibility) {
+    BOOL homeThenHide=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
+    if(positive||ownerVisibility||homeThenHide) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
@@ -635,6 +637,30 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
+    } else if(prepared&&homeThenHide){
+        NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader) mutableCopy];
+        if([target[@"hidden"] boolValue]){
+            BOOL returned=show(target,@"yellow-home-hide/return-original");
+            test[@"originalReturnConfirmed"]=@(returned);
+            if(!returned){test[@"observed"]=@NO;test[@"outcome"]=@"originalWindowReturnUnconfirmed";}
+            else if([test[@"outcome"] isEqual:@"unassignedRoutingAwaitingVisibleControl"]){
+                // Only the original app/window after its verified return can
+                // provide this independent positive control. Never select a bystander.
+                if(frontmostApplication().processIdentifier==[target[@"pid"] intValue]&&ownerMatches(target)&&
+                   prepareFixtureFocus(target,@"yellow-home-hide/returned-window-control")){
+                    NSDictionary *positive=sendYellowKey(target,NO,NO,receiver,reader);test[@"visiblePositiveControl"]=positive;
+                    NSArray *prior=test[@"independentRouting"][@"after"],*now=positive[@"before"];
+                    BOOL continuous=prior.count==targets.count&&now.count==targets.count;
+                    for(NSUInteger i=0;i<MIN(prior.count,now.count);i++)
+                        for(NSString *k in @[@"pid",@"birth",@"number",@"appCount",@"unassignedCount",@"windowCount"])
+                            continuous=continuous&&[prior[i][k] isEqual:now[i][k]];
+                    if(continuous&&[positive[@"verified"] boolValue]&&[positive[@"receiverWindows"] isEqual:@[target[@"number"]]]){
+                        test[@"observed"]=@YES;test[@"outcome"]=@"originalOwnerReceivedKeyWithoutDocumentAfterOrdinaryHide";
+                    }
+                }
+            }
+        }
+        result[@"homeThenHide"]=test;result[@"observed"]=test[@"observed"];result[@"outcome"]=test[@"outcome"];
     } else if(prepared&&ownerVisibility){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=ticket;

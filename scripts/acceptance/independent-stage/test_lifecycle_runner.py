@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
@@ -19,12 +19,29 @@ class LifecycleRunnerTests(unittest.TestCase):
                           (dict(hosted, NEARPANE_HOSTED_PLATFORM_ONLY="1"), None),
                           (dict(hosted, GITHUB_REPOSITORY="other/project"), None), (hosted, "product")):
             with self.subTest(env=env, host=host), tempfile.TemporaryDirectory() as root, patch("run.build") as build:
-                for visible, owner in ((False, False), (True, False), (False, True)):
-                    result = runtime_checks(Path(root) / f"{visible}-{owner}", env, None, host, 1, "revision",
-                                            yellow_focus=True, visible_receiver=visible, owner_visibility=owner)
+                for visible, owner, reordered in ((False, False, False), (True, False, False), (False, True, False), (False, False, True)):
+                    result = runtime_checks(Path(root) / f"{visible}-{owner}-{reordered}", env, None, host, 1, "revision",
+                                            yellow_focus=True, visible_receiver=visible, owner_visibility=owner, home_then_hide=reordered)
                     self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                     self.assertFalse(result["qualificationGranted"])
                 build.assert_not_called()
+
+    def test_home_hide_requires_real_visible_reappearance_and_post_deadline_keyboard(self):
+        trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5,
+                     ordinaryHideAttempts=1, clearAttempts=1, visibleKeyObserved=True, onscreenReappearance=True,
+                     originalReturnConfirmed=True, finalDistinctSamples=2, productionQualification=False,
+                     inputUsedForRetirement=False, productOutcome="visibleOriginalReappearedDuringYellowRetirement",
+                     start=10, clearEnded=10.04, hideBegan=10.12, hideEnded=10.2, readbackEnded=10.3,
+                     lastInBudgetEnd=12.98, deadline=13, keyboardExperiment="NOT_RUN", outcome="sameFrontOwnerNoKeyAfterOrdinaryHide")
+        self.assertTrue(home_hide_observed(trial))
+        key = dict(sent=True, verified=True, timestamp=13.1, receiverWindows=[13])
+        received = dict(trial, keyboardExperiment="ATTEMPTED", outcome="hiddenOriginalReceivedKeyAfterOrdinaryHide", independentRouting=key)
+        self.assertTrue(home_hide_observed(received))
+        self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, receiverWindows=[14]))))
+        self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, timestamp=12.999))))
+        for change in ({"hideParking": 7}, {"onscreenReappearance": False}, {"originalReturnConfirmed": False},
+                       {"finalDistinctSamples": 1}, {"inputUsedForRetirement": True}, {"lastInBudgetEnd": 13.01}):
+            self.assertFalse(home_hide_observed(dict(trial, **change)))
 
     def test_startup_sample_survives_failure_before_any_r4_input(self):
         result, startup, press, selection, calls, late = self.run_sampled_host(request_press=False)

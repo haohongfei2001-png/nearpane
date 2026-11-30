@@ -24,7 +24,7 @@ from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from package import package
-from selection_timing import read_navigation_trace, summarize as summarize_selection_timing
+from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
 
 HERE = Path(__file__).resolve().parent
 TRACE_VARIABLES = ("NP_SPACES_TOPOLOGY_TRACE", "NP_SPACES_LAUNCH_TRACE")
@@ -504,8 +504,37 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
+def home_hide_observed(trial):
+    parked = trial.get("expectedParking")
+    if not (type(parked) is int and parked > 0 and trial.get("hideParking") == parked
+            and trial.get("originalHome") != parked and trial.get("observed") is True
+            and trial.get("ordinaryHideAttempts") == trial.get("clearAttempts") == 1
+            and trial.get("visibleKeyObserved") is True and trial.get("onscreenReappearance") is True
+            and trial.get("originalReturnConfirmed") is True and trial.get("finalDistinctSamples", 0) >= 2
+            and trial.get("productionQualification") is False and trial.get("inputUsedForRetirement") is False
+            and trial.get("productOutcome") == "visibleOriginalReappearedDuringYellowRetirement"):
+        return False
+    clocks = [trial.get(k) for k in ("start", "clearEnded", "hideBegan", "hideEnded", "readbackEnded", "lastInBudgetEnd", "deadline")]
+    if not all(number(t) for t in clocks) or clocks != sorted(clocks) or not math.isclose(clocks[-1] - clocks[0], 3, abs_tol=.000001):
+        return False
+    outcome = trial.get("outcome")
+    key = trial.get("independentRouting") or {}
+    if outcome == "sameFrontOwnerNoKeyAfterOrdinaryHide":
+        return trial.get("keyboardExperiment") == "NOT_RUN" and not key
+    if not (key.get("sent") is True and key.get("verified") is True and number(key.get("timestamp")) and key["timestamp"] >= clocks[-1]):
+        return False
+    target = trial.get("target")
+    if type(target) is not int or target <= 0:
+        return False
+    if outcome == "hiddenOriginalReceivedKeyAfterOrdinaryHide":
+        return key.get("receiverWindows") == [target]
+    positive = trial.get("visiblePositiveControl") or {}
+    return (outcome == "originalOwnerReceivedKeyWithoutDocumentAfterOrdinaryHide" and key.get("receiverWindows") == []
+            and key.get("appUnassignedDeliveries") == 1 and positive.get("verified") is True and positive.get("receiverWindows") == [target])
+
+
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -520,6 +549,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if home_then_hide and (not yellow_focus or visible_receiver or owner_visibility):
+        raise ValueError("home then hide requires its own hosted diagnostic")
     if owner_visibility and (not yellow_focus or visible_receiver):
         raise ValueError("owner visibility requires an isolated yellow arm")
     if visible_receiver and not yellow_focus:
@@ -560,6 +591,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["hostedKeyboardProbe"] = True
         config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+        if home_then_hide:
+            config["yellowHandoffExperiment"] = "homeThenHide"
         if owner_visibility:
             config["yellowHandoffExperiment"] = "ownerVisibility"
             env["NEARPANE_YELLOW_OWNER_VISIBILITY"] = "1"
@@ -772,8 +805,11 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and control.get("outcome") in ("clearWithOriginalAppNoFocusedWindow", "clearWithOriginalDocumentFocused",
                                                         "clearAcknowledgedOriginalStillMinimized", "ownerSetterRemovedOriginalHomeMembership",
                                                         "originalMinimizedSetterReturnedError"))
+        if home_then_hide:
+            observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic="yellow-owner-visibility" if owner_visibility else ("yellow-visible" if visible_receiver else "yellow-focus"),
+                      diagnostic={"homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                                  "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
         result.update(status="UNKNOWN", overall="INCOMPLETE", reason="platformDiagnosticCleanupUnconfirmed")
@@ -792,6 +828,7 @@ def main():
     p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "mixedSelection"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
+    p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
     p.add_argument("--owner-visibility", action="store_true", help="measure only the original disposable NSWindow visibility setter after guarded refusal")
     p.add_argument("--visible-receiver", action="store_true", help="select the other scoped visible fixture before one guarded yellow retirement")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
@@ -800,6 +837,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.home_then_hide and (not a.yellow_focus or a.visible_receiver or a.owner_visibility):
+        p.error("--home-then-hide requires its own --yellow-focus run")
     if a.owner_visibility and (not a.yellow_focus or a.visible_receiver):
         p.error("--owner-visibility requires its own --yellow-focus run")
     if a.visible_receiver and not a.yellow_focus:
@@ -842,7 +881,7 @@ def main():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
-                                                  visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility)
+                                                  visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
