@@ -1808,6 +1808,7 @@ import NearpaneOrdinaryWindowRuntime
         // the same independently identified endpoint for every retained receiver.
         let observedEndpoint = observations.values.first?.nativeFocusEndpoint
         let endpoint = observations.values.allSatisfy { $0.nativeFocusEndpoint == observedEndpoint } ? observedEndpoint : nil
+        if transition != nil, endpoint == nil { throw StageSwitchError.incomplete }
         if transition?.metadata?.purpose == .hide, case let .finderDesktop(pid, birth) = endpoint {
             guard StageHostAccess.confirmsFinderHandoff(pid: pid, birth: birth) else { throw StageSwitchError.incomplete }
         }
