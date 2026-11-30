@@ -234,6 +234,7 @@ private struct Member {
         let focused = front == pid ? element(attr(AXUIElementCreateApplication(pid), kAXFocusedWindowAttribute)) : nil
         return ["pid": pid, "birth": birth, "number": number, "space": space, "atHome": space == home,
                 "visible": visible.count == 1, "minimized": mini,
+                "cgFrame": [cg.minX, cg.minY, cg.width, cg.height],
                 "frameMatches": matches(frame, frameNow) && matches(frame, cg),
                 "focused": focused.map { CFEqual($0, ax) && NPReadAXWindowNumber($0) == number } ?? false]
     }
@@ -294,6 +295,172 @@ private func operatorInventory(_ ids: [UInt64], host: pid_t = 0) -> Row {
             "stageManagerPreference": stage as Any? ?? NSNull(), "uptime": ProcessInfo.processInfo.systemUptime]
 }
 
+// Read the original production sidebar without activating a panel or requesting pixels.
+// Only identifiers for the enrolled group controls and fixture window geometry leave this observer.
+private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: String, nonce: UUID,
+                                members: [Member], controlsOnly: Bool = false) -> Row? {
+    func stageMode() -> Bool? {
+        let domain = "com.apple.WindowManager" as CFString, key = "GloballyEnabled" as CFString
+        guard CFPreferencesAppSynchronize(domain) else { return nil }
+        if let value = CFPreferencesCopyAppValue(key, domain) {
+            return CFGetTypeID(value) == CFBooleanGetTypeID() ? value as? Bool : nil
+        }
+        let keys = [key] as CFArray
+        guard !CFPreferencesAppValueIsForced(key, domain), [kCFPreferencesCurrentHost, kCFPreferencesAnyHost].allSatisfy({
+            CFDictionaryGetCount(CFPreferencesCopyMultiple(keys, domain, kCFPreferencesCurrentUser, $0)) == 0
+        }), CFPreferencesCopyAppValue(key, domain) == nil else { return nil }
+        return false
+    }
+    func frame(_ r: CGRect) -> [Double] { [r.minX, r.minY, r.width, r.height] }
+    // Read the typography of one character from a named transcript field.
+    // Only a boolean and the numerical size leave this process.
+    func transcriptRead(_ node: AXUIElement, clippedTo clip: CGRect) -> Row {
+        guard attr(node, kAXRoleAttribute) as? String == kAXTextAreaRole,
+              let count = attr(node, kAXNumberOfCharactersAttribute) as? Int, count > 0,
+              let visible = attr(node, kAXVisibleCharacterRangeAttribute), CFGetTypeID(visible) == AXValueGetTypeID() else { return [:] }
+        var shown = CFRange()
+        guard AXValueGetValue(visible as! AXValue, .cfRange, &shown), shown.location >= 0, shown.location < count,
+              shown.length > 0, shown.length <= count - shown.location else { return [:] }
+        var range = CFRange(location: shown.location, length: 1), output: CFTypeRef?, glyph = CGRect.zero
+        guard let parameter = AXValueCreate(.cfRange, &range),
+              AXUIElementCopyParameterizedAttributeValue(node, kAXBoundsForRangeParameterizedAttribute as CFString,
+                                                          parameter, &output) == .success,
+              let box = output, CFGetTypeID(box) == AXValueGetTypeID(), AXValueGetValue(box as! AXValue, .cgRect, &glyph),
+              !glyph.intersection(clip).isEmpty else { return [:] }
+        output = nil
+        guard AXUIElementCopyParameterizedAttributeValue(node, kAXAttributedStringForRangeParameterizedAttribute as CFString,
+                                                          parameter, &output) == .success,
+              let text = output as? NSAttributedString, text.length > 0 else { return [:] }
+        let attributes = text.attributes(at: 0, effectiveRange: nil)
+        let axFont = attributes[.init(kAXFontTextAttribute.takeUnretainedValue() as String)] as? NSDictionary
+        let points = (axFont?[kAXFontSizeKey.takeUnretainedValue() as String] as? NSNumber)?.doubleValue
+            ?? (attributes[.font] as? NSFont).map { Double($0.pointSize) }
+        guard let points, points.isFinite, points > 0 else { return ["positiveVisibleTextRange": true] }
+        return ["positiveVisibleTextRange": true, "readableFontPoints": points]
+    }
+    func viewport(_ node: AXUIElement) -> [Double]? {
+        var current = node
+        for _ in 0..<20 {
+            guard owner(current) == host else { return nil }
+            if attr(current, kAXRoleAttribute) as? String == kAXScrollAreaRole, let box = bounds(current) { return frame(box) }
+            guard let parent = element(attr(current, kAXParentAttribute)) else { return nil }
+            current = parent
+        }
+        return nil
+    }
+    let began = ProcessInfo.processInfo.systemUptime
+    let app = AXUIElementCreateApplication(host)
+    guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code,
+          let mode = stageMode(), let first = desktop(), let home = first["current"] as? UInt64,
+          let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement],
+          let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+    let hostWindows = Set(cg.compactMap { row in
+        row[kCGWindowOwnerPID as String] as? pid_t == host ? row[kCGWindowNumber as String] as? UInt32 : nil
+    })
+    var cards = [Row](), controls = [Row](), panels = [Row](), tiles = [(String, CGRect, UInt32)]()
+    for window in windows where owner(window) == host && hostWindows.contains(NPReadAXWindowNumber(window)) {
+        guard let panel = bounds(window) else { return nil }
+        let panelNumber = NPReadAXWindowNumber(window)
+        panels.append(["window": panelNumber, "frame": frame(panel)])
+        var queue = [window], i = 0
+        while i < queue.count {
+            guard queue.count <= 2048 else { return nil }
+            let node = queue[i]
+            i += 1
+            guard owner(node) == host else { return nil }
+            if let id = attr(node, kAXIdentifierAttribute) as? String,
+               ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:"].contains(where: id.hasPrefix),
+               let box = bounds(node), !box.isEmpty, box.intersects(panel) {
+                cards.append(["identifier": id, "frame": frame(box), "panel": panelNumber,
+                              "viewport": viewport(node) as Any? ?? NSNull()])
+                if id.hasPrefix("held-window:") { tiles.append((id, box, NPReadAXWindowNumber(window))) }
+            }
+            if controlsOnly, let id = attr(node, kAXIdentifierAttribute) as? String,
+               ["voice-", "tray-", "quick-notes-"].contains(where: id.hasPrefix),
+               let box = bounds(node), !box.isEmpty, box.intersects(panel) {
+                var row: Row = ["identifier": id, "frame": frame(box), "panel": panelNumber,
+                                "role": (attr(node, kAXRoleAttribute) as? String) ?? "",
+                                "enabled": (attr(node, kAXEnabledAttribute) as? Bool) as Any? ?? NSNull(),
+                                "viewport": viewport(node) as Any? ?? NSNull()]
+                if id == "voice-capture-toggle", let value = attr(node, kAXValueAttribute) as? String {
+                    row["captureState"] = ["暂停": "paused", "待命": "standby", "正在识别": "recognizing"][value]
+                }
+                if id.hasPrefix("voice-transcript-"), UUID(uuidString: String(id.dropFirst("voice-transcript-".count))) != nil {
+                    let clip = viewport(node).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? panel
+                    row.merge(transcriptRead(node, clippedTo: clip.intersection(panel).intersection(box))) { _, new in new }
+                }
+                controls.append(row)
+            }
+            var children: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(node, kAXChildrenAttribute as CFString, &children)
+            if status == .success, let list = children as? [AXUIElement] { queue += list }
+            else if status != .attributeUnsupported && status != .noValue { return nil }
+        }
+    }
+    var intersections = [Row]()
+    for (index, a) in tiles.enumerated() {
+        for b in tiles.dropFirst(index + 1) where a.2 == b.2 {
+            let overlap = a.1.intersection(b.1)
+            guard !overlap.isEmpty, overlap.width > 2, overlap.height > 2 else { continue }
+            var hit: AXUIElement?, receiver: String?
+            let rc = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(overlap.midX), Float(overlap.midY), &hit)
+            if rc == .success, var node = hit {
+                for _ in 0..<14 {
+                    guard owner(node) == host else { break }
+                    if let id = attr(node, kAXIdentifierAttribute) as? String, id == a.0 || id == b.0 {
+                        receiver = id; break
+                    }
+                    guard let parent = element(attr(node, kAXParentAttribute)) else { break }
+                    node = parent
+                }
+            }
+            intersections.append(["members": [a.0, b.0], "point": [overlap.midX, overlap.midY],
+                                  "axStatus": rc.rawValue, "receiver": receiver as Any? ?? NSNull()])
+        }
+    }
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    var originals = [Row]()
+    for member in members where !controlsOnly {
+        guard let state = member.read(home, front: front), let box = bounds(member.ax) else { return nil }
+        originals.append(state.merging(["frame": frame(box), "birth": member.birth]) { _, new in new })
+    }
+    // The pressure fixture may close its last document or create more while the
+    // originally enrolled fixture process and executable remain the same.
+    var documents = [Row]()
+    if controlsOnly {
+        var visited = Set<pid_t>()
+        for member in members where visited.insert(member.pid).inserted {
+            guard Member.sameProcess(member) else { return nil }
+            let source = AXUIElementCreateApplication(member.pid)
+            guard let windows = attr(source, kAXWindowsAttribute) as? [AXUIElement] else { return nil }
+            for window in windows {
+                guard owner(window) == member.pid else { return nil }
+                guard attr(window, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole else { continue }
+                let number = NPReadAXWindowNumber(window)
+                guard number != 0, let box = bounds(window),
+                      let mini = attr(window, kAXMinimizedAttribute) as? Bool,
+                      let membership = NPReadWindowSpacesIncludingHidden(number) as? [UInt64] else { return nil }
+                documents.append(["pid": member.pid, "birth": member.birth, "number": number, "frame": frame(box),
+                                  "minimized": mini, "spaces": membership,
+                                  "onscreen": cg.contains { $0[kCGWindowOwnerPID as String] as? pid_t == member.pid &&
+                                      $0[kCGWindowNumber as String] as? UInt32 == number }])
+            }
+            guard Member.sameProcess(member) else { return nil }
+        }
+    }
+    let enrolled = Set(members.map(\.number))
+    let order = cg.compactMap { $0[kCGWindowNumber as String] as? UInt32 }.filter(enrolled.contains)
+    guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code, stageMode() == mode,
+          let last = desktop(), NSDictionary(dictionary: first).isEqual(to: last),
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == front else { return nil }
+    return ["schema": 1, "event": controlsOnly ? "sidebarControlRead" : "sidebarGroupRead", "nonce": nonce.uuidString, "hostPID": host,
+            "hostBirth": stamp, "hostCDHash": code, "hostExecutable": path, "stageManagerEnabled": mode,
+            "home": home, "start": began, "end": ProcessInfo.processInfo.systemUptime,
+            "display": frame(CGDisplayBounds(CGMainDisplayID())), "cards": cards,
+            "frontToBack": order, "members": originals, "intersections": intersections,
+            "panels": panels, "controls": controls, "documents": documents]
+}
+
 private func observe() {
     let args = CommandLine.arguments
     if args.dropFirst().first == "--operator-inventory" {
@@ -341,7 +508,10 @@ private func observe() {
         guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else {
             emit(["status": "BLOCKED", "reason": "hostIdentityChanged"]); return
         }
-        if command == "preferences" { emit(preferences(args[5])) }
+        if command == "sidebar-groups" || command == "sidebar-controls" {
+            emit(sidebarGroupSample(host: pid, stamp: stamp, code: code, path: args[2],
+                                    nonce: config.nonce, members: members, controlsOnly: command == "sidebar-controls") ?? ["status": "UNAVAILABLE"])
+        } else if command == "preferences" { emit(preferences(args[5])) }
         else if command == "observe" { emit(sample()) }
         else if command.hasPrefix("bind-neighbor "), let id = UInt64(command.dropFirst(14)) {
             let order = start["navigationOrder"] as? [UInt64], candidates = start["ordinary"] as? [Row]
