@@ -4,6 +4,11 @@
 #define NP_OFFLINE_JOURNAL_TEST 1
 #include "../../../../Engine/nearpane-window-engine/src/spaces/platform.m"
 const char *np_offline_journal_root;
+static NSArray *extraSurfaceFixture;
+static NSArray *lookupExtraSurfaces(NSSet *numbers) {
+    return [numbers isEqualToSet:[NSSet setWithObjects:@24, @30, nil]] ? extraSurfaceFixture : nil;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc != 4)
@@ -60,6 +65,20 @@ int main(int argc, char **argv) {
           ownerCensusRows(ids,@[original],ids,12,100,&result)!=-4 ||
           ownerCensusRows(ids,@[original,original],ids,12,100,&result)!=-5 ||
           ownerCensusRows(ids,@[original,@{(id)kCGWindowNumber:@24}],ids,12,100,&result)!=-5) return 6;
+      // Window 24 is present only in AppKit and 30 only in a Space's reverse
+      // membership. The original all-window CG list contains only window 12.
+      NSSet *base = [NSSet setWithObject:@12], *across = [NSSet setWithObjects:@12, @24, nil];
+      NSDictionary *reverse = @{@4: [NSSet setWithObjects:@12, @30, nil]};
+      NSDictionary *background = @{(id)kCGWindowNumber:@30, (id)kCGWindowOwnerPID:@100};
+      extraSurfaceFixture = @[other, background];
+      NSArray *complete = ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces);
+      if (complete.count != 3 || ![complete containsObject:background]) return 7;
+      extraSurfaceFixture = @[other];
+      if (ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces)) return 8;
+      extraSurfaceFixture = @[other, other];
+      if (ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces)) return 9;
+      extraSurfaceFixture = @[@{(id)kCGWindowNumber:@24}, background];
+      if (ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces)) return 10;
       const void *duplicates[] = {(void *)12,(void *)12};
       CFArrayRef raw=CFArrayCreate(NULL,duplicates,2,NULL);
       BOOL rejected=ownerCensusIDs(raw)==nil;
