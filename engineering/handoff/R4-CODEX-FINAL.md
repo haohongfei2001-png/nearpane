@@ -45,6 +45,8 @@
 
 复核补齐了已确认 AX notice 没有可见 baseline 的正常退休：仅在完整显示器拓扑与 separateSpaces 完全不变时允许，整次退休保持该限制，不能申请 usable-area 反转权限。仍要求新完整 minimized 样本、两次 post-HIDE 确认、native HEALTH、WAL 和布局提交。
 
+新原生首因收敛后，`98f2bce1` 为原 retirement HIDE 增加了最多一次完整只读重采样：只有 HIDE/READBACK 已成功、原事件/owner/metadata/baseline sequence/window/lifetime/member/frame 全一致，而第一次分类仅因目标仍 onscreen 或全局焦点仍是自身尚未收敛时才进入。失败样本不计入两次成功确认；通用 incomplete、身份、权限、所有权、布局及其他窗口异常不重试。期限沿用原 HIDE_MINIMIZED ticket 的 3000ms，Swift 在原 submit 之前保守捕获起点，读前读后均检查原 current 与期限，不能续期。没有 sleep、新写入或删除最终 global visible-focus 守卫。`850db1e2` 仅把该次已读事实加入原 rejection，方便一次重读后仍失败时直接定位；此修复的 Mac/原生结果在最终回执填写。
+
 ### 产品集成
 
 工作组卡片保留真实成员几何和原图比例，命中区/拖拽/AX 使用可见裁剪范围。立即的中性虚线反馈只表示请求已提交；原确认实线仍代表经过物理验证的活动组。反馈以请求 UUID 绑定，旧任务完成不能清除新请求。
