@@ -1,0 +1,226 @@
+{
+  "format": "nearpane-public-safe-evidence-index-v1",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T09:48:25.138047+00:00",
+  "scope": "Independent read-only audit of actual in-flight cancel attempt 03, its unchanged-asset readbacks, and exact helper revisions; previous attempts preserved.",
+  "rawContentsIncluded": false,
+  "unknownImagePayloadOpenedByThisAudit": false,
+  "evidence": [
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/result.json",
+      "bytes": 410,
+      "sha256": "18c648b2ce4bb1949065ef87fafe6ec3424e7cfa1534e1552fee8c8da5ccb492"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/watch-ready.json",
+      "bytes": 129,
+      "sha256": "e47ddf16a2bcc378333ebab48bc47b7e8c4a09cadbe43cd5f72d51cb49dd6073"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/inflight-cancel-receipt.json",
+      "bytes": 2411,
+      "sha256": "cda6e155004b22069eeebd2ad8f21e8b78e9c093a9c80c040e4f19daf200d414"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/drag-preflight.json",
+      "bytes": 463,
+      "sha256": "bfb4590a1f10b475bd2355646397e0606008e777fbac351ddcd8e010d52b2c11"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/drag-perform.json",
+      "bytes": 975,
+      "sha256": "d566606883c824d7b27782f1152efc4a116c8356d4143b9e0d12fb2f1e8b65b1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/fixture-session.json",
+      "bytes": 1204,
+      "sha256": "d355ce3b5765e848270899e9f681cc114ab7e917b9d919a283c967a860374dc1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/fixture-windows.json",
+      "bytes": 418,
+      "sha256": "d582c60e5da15b3d3ccddca2066e64cec82b5ff64291c59b32c016e5814bdbdf"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/camera-press.json",
+      "bytes": 423,
+      "sha256": "49529e044ab5ed5b6f70012ceda1700708690e2fac119090ba45b8b674fcdd06"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/region-mode-press.json",
+      "bytes": 423,
+      "sha256": "dac8344f3cd31780d74573edefe607436fa0a41ccdb0dc77a786060d7b5fa25c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/selection-windows.json",
+      "bytes": 647,
+      "sha256": "da5c207b7a8e3b8d33d03a4c703c7c7db1a3652eb3444e50ec218ca15f83c4d4"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/selection-sidebar.json",
+      "bytes": 3435,
+      "sha256": "c5702d51305509fb9f7e4ee96a537ef7395ed5b48dbddc7749d0bea840f34594"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/pre-drag-windows.json",
+      "bytes": 647,
+      "sha256": "3fad0c0739e265eb9fdaa0f849fb6693667849ca6f8647531372b9e8573c740d"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/after-watch-sidebar.json",
+      "bytes": 2574,
+      "sha256": "9dbf9b276120c46a112d63e6f85ffda9790186cfb739cb4ec1d1355f2ddb9668"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/after-watch-windows.json",
+      "bytes": 484,
+      "sha256": "72a628913954b4a5c6bc4e5a6d3d335bb1a29e59386a26ce8b6c618618fbb868"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/cleanup-fixture-terminate.json",
+      "bytes": 1548,
+      "sha256": "44f23af3cadb8f520172c0b3bef00409ff3d752f15d3a86dba3d4f6b65784d44"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/cleanup-windows.json",
+      "bytes": 484,
+      "sha256": "ced73f811a14db9440dcde33d995f2ed1e1cb738feb52d714cdd5b5557a2fccf"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/tools/preparation.json",
+      "bytes": 559,
+      "sha256": "d773035bfa30da605fd656c42caf1cf9ddcc3825146080f24823f321b1703aaa"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/tools/public-000-inflight-cancel-51e.swift",
+      "bytes": 20142,
+      "sha256": "3bdb3e298b857f19b88e535a138ceeebbf0980df2f003d499814ce5a62a384d8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/tools/public-000-inflight-cancel-51e",
+      "bytes": 221344,
+      "sha256": "59bded670a7001ecea721db80b5602d38d9a5d982a825dd5ba62aaf02fa531a9"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-03/tools/fresh-pins.diff",
+      "bytes": 1393,
+      "sha256": "7e7ffee6b2decbc7b8e1414da29344e27ab33c900c7df0ad8b3b91787038ca4b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-before-cancel-attempt-03.json",
+      "bytes": 8259,
+      "sha256": "7fcba567f8a979ba91b6556a393a74e0096f4507714a86e81af5486446f46fae"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-after-cancel-attempt-03.json",
+      "bytes": 8259,
+      "sha256": "fc50bddac8a4fc7e8a07a85ddadd5e65acd4a042dd30edb9f69746bde8b234f8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-after-cancel-attempt-03-late.json",
+      "bytes": 8259,
+      "sha256": "7c5a508567825fb9cab1fde3f1eebcb44b02a29d2e0ef00a020097f6cb613247"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/result.json",
+      "bytes": 583,
+      "sha256": "c8b6d750c0ecb5bb0ab3e45e2331608146d3c1a3e19c298a8900cd11bb4b58ec"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/drag-preflight.json",
+      "bytes": 127,
+      "sha256": "458abc328981fec409a05a46c740257cec58091a2bbd957d6216a41309cc0a32"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/tools/preparation.json",
+      "bytes": 573,
+      "sha256": "1e87897742e1c3692660573778044775a57a43463458be0dc1360e696992e818"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/tools/public-000-inflight-cancel-51e.swift",
+      "bytes": 20142,
+      "sha256": "08229e1162a04c439aa429bfe84ba0fd08dbf91942201056bd05773a3290a704"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/tools/public-000-inflight-cancel-51e",
+      "bytes": 221344,
+      "sha256": "0014b4f71c6b923ce93fc526562868fb5c644ecd0e077af5f56686ccdc21e01a"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "cancel-attempt-02/tools/source.diff",
+      "bytes": 2996,
+      "sha256": "5a650e50a4c9ccdda3df68b21ac92ec94ed82b39864b1c49f7430f52c563f199"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "tools-inflight-cancel-51e-session2/public-000-inflight-cancel-51e.swift",
+      "bytes": 20197,
+      "sha256": "4d523160c1e431ed06ba6d55bf949d883bcdfdc765d3f7c62412092d8618231f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "tools-inflight-cancel-51e-session2/public-000-inflight-cancel-51e",
+      "bytes": 221344,
+      "sha256": "42ecaac1d37063da9b79362857b784f857b59d9184f453e91b9f20eb9ac4be47"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "tools-inflight-cancel-51e-session2/preparation.json",
+      "bytes": 853,
+      "sha256": "51f6896f4d38d4707e439a52764100d3041fe2b7e66dc3e287c28ad76fc7a213"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-cancel-boundary-51e81b8-verified.json",
+      "bytes": 6734,
+      "sha256": "dbfccede3523a5179b1548e788a0aa97267396d5378c2f2f38d0688b9c68b3c5"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-cancel-boundary-51e81b8-evidence-index.json",
+      "bytes": 3907,
+      "sha256": "0dc8ecd3138ee3394ec1a41e56c652018a621a8c6cfb7640d65ccaed5bf81110"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-continuous-capture-51e81b8-verified.json",
+      "bytes": 8064,
+      "sha256": "a7406e65374f042558e4000def1c2b2c94e3eddf6ca3e25e0398c7eec0af37e7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-continuous-capture-51e81b8-evidence-index.json",
+      "bytes": 6540,
+      "sha256": "e04ee521419f0efd8fe7c9f94467f41abea617cb678a9634ebb27b77b92faf8b"
+    }
+  ]
+}

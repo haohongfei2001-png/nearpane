@@ -1,6 +1,6 @@
 # Nearpane 0.0.0（101）：自动更新候选收敛
 
-更新：2026-11-30。**唯一当前候选为下述 51e 自动更新宿主，正式发行仍为 HOLD。** 自动更新实现、构建、签名公证及真实自动升级闭环已通过；`application_automatic_update` 取得实际下载、正常退出安装、普通重开和资料保持证据。封面与本地导入正确歌词短段、既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已有51e限定通过证据；剩余本机验收为受控产品内截图、同机真实浏览器附件/拖拽；没有新增发行门禁，仍为原 17 项加自动更新，共 18 项。
+更新：2026-11-30。**唯一当前候选为下述 51e 自动更新宿主，正式发行仍为 HOLD。** 自动更新实现、构建、签名公证及真实自动升级闭环已通过；`application_automatic_update` 取得实际下载、正常退出安装、普通重开和资料保持证据。封面与本地导入正确歌词短段、既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已有51e限定通过证据；受控产品连续成片、收录、排自身与真实执行中取消已限定通过；剩余本机验收仅为同机真实浏览器附件/拖拽；没有新增发行门禁，仍为原 17 项加自动更新，共 18 项。
 
 ## 当前自动更新候选：51e
 
@@ -24,9 +24,11 @@ App 公证 `8dfb768e-3eca-4273-bdda-cf2e95f6651d`、DMG 公证 `54949200-f2f3-46
 
 2026-11-30 的[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)确认一首真实曲目的原始封面，以及经操作者核对的本地导入歌词短段：6 次时钟样本覆盖两条不同歌词、普通句间等待与暂停保留；不宣称整曲、听音延迟或自动在线来源正确。[权限撤销与恢复限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json)记录既有 Nearpane→Music 自动化开关撤销、产品拒绝引导、正常重新授权与播放/暂停恢复；不是首次授权对话框测试，也未独立捕获数值错误码。[Riftlet 实际安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)绑定51e实际下载/安装公开101原包，安装后19个文件与同哈希冻结ZIP一致、签名通过；临时下载ZIP未被独立回读，不能将安装成功当成截图业务通过。
 
-当前有限剩余范围：受控产品内截图成功并收录、排除宿主及未覆盖的连续/执行中取消子项；同机授权真实浏览器双附件、不发送及基本拖拽。LRCLIB `10481852` 历史自动来源 FAIL 原样保留，本地正确来源成功不覆盖该失败。具体范围及当前18项证据映射见 [有限剩余操作](CODEX_REMAINDER.md)。官网最终 Host 下载回读仍为条件发布后的步骤。固定更新地址的签名空 feed 已上线且回读验签通过，**0 个更新条目**；`release.json` 仍 HOLD / download=null，未公开 Host。当前工程 Draft 另存私有升级夹具，不能将它直接改为公开 Release；取得现行门禁资格后另建正式 `nearpane-v0.0.0`，复用本节冻结成品。
+当前有限剩余范围：同机允许操作的真实 AI 浏览器草稿用两张不同内容的无隐私自有图片点按追加、确认双附件、不发送及基本拖拽。LRCLIB `10481852` 历史自动来源 FAIL 原样保留，本地正确来源成功不覆盖该失败。具体范围及当前18项证据映射见 [有限剩余操作](CODEX_REMAINDER.md)。官网最终 Host 下载回读仍为条件发布后的步骤。固定更新地址的签名空 feed 已上线且回读验签通过，**0 个更新条目**；`release.json` 仍 HOLD / download=null，未公开 Host。当前工程 Draft 另存私有升级夹具，不能将它直接改为公开 Release；取得现行门禁资格后另建正式 `nearpane-v0.0.0`，复用本节冻结成品。
 
-2026-11-30 北京时间 03:00 接续回读：`/Applications/Nearpane.app` 仍为上述 51e，实时签名身份与 Host 哈希匹配；缓存 DMG/ZIP 和线上 `release.json`/空 appcast 均保持原字节。Mac 当前锁屏，原生交互须用户正常解锁后继续；浏览器仅核对了连接与标签元数据，没有目标页面操作，原访问策略阻塞仍保留。只读结果见 [接续收据](../../verification/public-release-0.0.0/automatic-update/2026-11-30/resume-51e81b8-blockers.json)，没有新增业务 PASS 或重建候选。
+本轮[两张连续成片与排自身](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-continuous-capture-51e81b8-verified.json)、[真实执行中取消](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-inflight-cancel-attempt-03-51e81b8-verified.json)及[最终安装状态](../../verification/public-release-0.0.0/automatic-update/2026-11-30/final-installed-state-51e81b8-after-capture.json)已有51e限定通过证据。执行中取消发生于选择层 alpha=0，动作后盖片消失，三份有限快照保持同一组8条资产ID和实际哈希；旧未执行/被拒绝记录保留，不解码或归属此前未知图片。最终快照确认唯一安装及Host、音乐/Riftlet均启用，测试fixture与observer均已退出。[已准备的发布材料](../../verification/public-release-0.0.0/automatic-update/2026-11-30/release-preparation-51e81b8-summary.json)已建立真实18项聚合（15项限定PASS、2项浏览器PENDING、官网NOT_RUN）、两份正式Host资产白名单、发行说明草案和受既有门禁约束的命令；未创建正式tag/Release或应用官网READY/GO。
+
+**以下03:00记录为本轮解锁前的历史边界，不代表当前仍锁屏。** 2026-11-30 北京时间 03:00 接续回读：`/Applications/Nearpane.app` 仍为上述 51e，实时签名身份与 Host 哈希匹配；缓存 DMG/ZIP 和线上 `release.json`/空 appcast 均保持原字节。Mac 当前锁屏，原生交互须用户正常解锁后继续；浏览器仅核对了连接与标签元数据，没有目标页面操作，原访问策略阻塞仍保留。只读结果见 [接续收据](../../verification/public-release-0.0.0/automatic-update/2026-11-30/resume-51e81b8-blockers.json)，没有新增业务 PASS 或重建候选。
 
 **以下 7f 章节均是退役候选的历史记录，保留原 SHA、原结果和适用范围。** 其中“当前/最终”、手动更新及 17 项门禁指当时状态，不是新的执行指令；当前发布只使用本节 51e 和现行 18 项 gate。工程 Draft 462329518 已标记 RETIRED，25 项资产保留原字节；不得重新发行 7f、覆盖公开模块或因历史文字自动另立构建号。
 

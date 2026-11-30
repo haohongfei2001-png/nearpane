@@ -1,6 +1,6 @@
 # Nearpane 0.0.0（101）：冻结候选的有限剩余操作
 
-**当前 Host 仍 HOLD；唯一候选已冻结为 51e 自动更新包，7f 手动宿主已退役。** 签名公证、真实自动升级、最终同包干净安装 CI 和本机安装/重启均已完成。`application_automatic_update` 已有通过证据，不再交接该项。封面与本地正确歌词短段、一次既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已新增限定证据。剩余业务证据收敛为下列两项有限本机操作；不把其他条目的局部或继承证据自动写成整项 PASS。现行共 18 项门禁，当前完整身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md#当前自动更新候选51e)。
+**当前 Host 仍 HOLD；唯一候选已冻结为 51e 自动更新包，7f 手动宿主已退役。** 签名公证、真实自动升级、最终同包干净安装 CI 和本机安装/重启均已完成。`application_automatic_update` 已有通过证据，不再交接该项。封面与本地正确歌词短段、一次既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已新增限定证据。产品内连续截图、收录、排自身及真实执行中取消也已限定通过。剩余业务证据收敛为下列一个有限本机浏览器草稿流程；不把其他条目的局部或继承证据自动写成整项 PASS。现行共 18 项门禁，当前完整身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md#当前自动更新候选51e)。
 
 ## 0. 本次唯一执行输入
 
@@ -26,14 +26,13 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 
 2026-11-30 的[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)确认一首真实曲目的原始封面，以及经操作者核对的本地导入歌词短段：6 次时钟样本覆盖两条不同歌词、普通句间等待与暂停保留；不宣称整曲、听音延迟或自动在线来源正确。[权限撤销与恢复限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json)记录既有 Nearpane→Music 自动化开关撤销、产品拒绝引导、正常重新授权与播放/暂停恢复；不是首次授权对话框测试，也未独立捕获数值错误码。[Riftlet 实际安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)绑定51e实际下载/安装公开101原包，安装后19个文件与同哈希冻结ZIP一致、签名通过；临时下载ZIP未被独立回读，不能将安装成功当成截图业务通过。
 
-### 只接续两项本机动作
+### 只接续一个本机浏览器草稿流程
 
-1. **产品内截图。** 使用自有不透明测试窗口和实际鼠标完成明确选区，按当前屏幕缩放比核对成图像素尺寸、内容、真实收录和排除 Nearpane 自身窗口；补同一短流程中仍未覆盖的连续截图、执行中取消。旧 3616×1566 输出与计划选区不符，仍为 NOT_QUALIFIED，不能改为 PASS。既有两张系统目录收录及等待选择时 X 取消只复用原范围。
-2. **同机真实浏览器草稿。** 在本机允许操作的真实 AI 浏览器新建空白草稿，用两张自有截图检查点按附加、两张附件可见、不自动发送，再做基本拖拽。当前 Pro 的浏览器访问策略曾拒绝这项操作；没有对应可用授权时记录 BLOCKED，不能换云浏览器、模拟页面或绕过 host policy。无需重查架构、重新选择浏览器技术路线或开展兼容性全矩阵。
+1. **同机真实浏览器草稿。** 在本机允许操作的真实 AI 浏览器新建空白草稿，先准备两张内容不同、无隐私的自有图片，在同一个已允许浏览器/AI站点检查点按追加、两张附件可见、不自动发送，再做基本拖拽。本轮已通过的两张600×800截图实际字节相同，不用它们强制要求浏览器保留两个重复附件；只测试这个已选浏览器/站点。当前 Pro 的浏览器访问策略曾拒绝这项操作；没有对应可用授权时记录 BLOCKED，不能换云浏览器、模拟页面或绕过 host policy。无需重查架构、重新选择浏览器技术路线或开展兼容性全矩阵。
 
-**截图的旧结果与有限复验边界。** 历史 7f 的 E 目录中，`owned-region-2-perform.json` 在 12:57:14 只记录发出 10 个事件；12:57:25 的 `after-owned-region.json` 仍只有两张旧资产。13:03:59 的 `owned-region-paced-preflight.json` 为 `issued=false`、`consolePermissionOrHeldInput`；这个合并拒绝原因不能单独证明鼠标被按住。3616×1566 图片到 13:05:15 才出现在 `region-final-observation.json`，没有对应的受控 perform。故不能把它归为计划 300×400 点拖动的结果，也不能据此判定产品坐标缺陷；原瞬时手势未完成的机制仍未知。当时屏幕缩放为 2，300×400 点应为 600×800 像素，大图不能用 Retina 倍率解释。
+**旧截图结果的历史边界（不要求重做）。** 历史 7f 的 E 目录中，`owned-region-2-perform.json` 在 12:57:14 只记录发出 10 个事件；12:57:25 的 `after-owned-region.json` 仍只有两张旧资产。13:03:59 的 `owned-region-paced-preflight.json` 为 `issued=false`、`consolePermissionOrHeldInput`；这个合并拒绝原因不能单独证明鼠标被按住。3616×1566 图片到 13:05:15 才出现在 `region-final-observation.json`，没有对应的受控 perform。故不能把它归为计划 300×400 点拖动的结果，也不能据此判定产品坐标缺陷；原瞬时手势未完成的机制仍未知。当时屏幕缩放为 2，300×400 点应为 600×800 像素，大图不能用 Retina 倍率解释。
 
-解锁后正常取消残留选择、记录基线资产集合，用一个任务自有、不透明的普通窗口覆盖安全选区。明确点击“区域截图”，新鲜确认选择层、音乐/截图板和输入空闲后，只执行一次真实持续拖动：移动到安全起点并停约 300ms，按下后用约 0.7–1s 拖完再松开。按当前屏幕选择同屏 300×400 逻辑点矩形，拖动路径避开 Nearpane 控件；不套用历史屏幕或 PID。随即核对唯一新增 `applicationScreenshot`、原 PNG 与库副本哈希相同、按当前缩放计算的尺寸、目标窗口内容及 ROI 中 Nearpane 窗口被排除。发出输入不等于成图通过；拒绝或无新增图时正常取消，不连发。既有 `T/public-000-region-input-final101-paced`（SHA-256 `c596f76f6e63ad686a68d8bb530be7923f87420bc51d06dadf373a8763c872bd`，T 为下方历史临时根目录）仍绑定旧路径/身份，不能将旧 7f 请求用于 51e；优先正常人工或当前已授权原生输入，不为锁屏新编工具或放宽身份检查。
+本轮51e已用实际鼠标、普通自有窗口完成两张连续受控成片及排自身，并在真实截图阶段成功取消；不再执行上一轮计划中的重复成片/排自身流程。本轮[两张连续成片与排自身](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-continuous-capture-51e81b8-verified.json)、[真实执行中取消](../../verification/public-release-0.0.0/automatic-update/2026-11-30/region-inflight-cancel-attempt-03-51e81b8-verified.json)及[最终安装状态](../../verification/public-release-0.0.0/automatic-update/2026-11-30/final-installed-state-51e81b8-after-capture.json)已有51e限定通过证据。执行中取消发生于选择层 alpha=0，动作后盖片消失，三份有限快照保持同一组8条资产ID和实际哈希；旧未执行/被拒绝记录保留，不解码或归属此前未知图片。最终快照确认唯一安装及Host、音乐/Riftlet均启用，测试fixture与observer均已退出。[已准备的发布材料](../../verification/public-release-0.0.0/automatic-update/2026-11-30/release-preparation-51e81b8-summary.json)已建立真实18项聚合（15项限定PASS、2项浏览器PENDING、官网NOT_RUN）、两份正式Host资产白名单、发行说明草案和受既有门禁约束的命令；未创建正式tag/Release或应用官网READY/GO。
 
 **历史歌词来源 FAIL 的范围保持不变。** [9e 原始诊断](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)记录 Good To Go 的 LRCLIB `10481852` 上游正文错误，结果仍为 `FAIL_SAME_TRACK_AUTOMATIC_LYRICS_CORRECTNESS`；它没有证明跨曲目缓存串用。Provider/Repository/Matcher 到 51e 未变。另一首歌或合法本地导入成功只证明对应路径，不能宣称该自动来源已修复；也不由此推定全部歌词失败。9e 的[实际歌词采样](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)仍只保留当时导入、绑定与采样范围；当前封面、本地正确歌词短段及句间/暂停保留以本轮51e新收据为准。
 
@@ -49,12 +48,12 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 | `real_music_pause_resume_seek_switch_exit` | **继承 7f**：暂停、保留、恢复、切歌、一次播放态 seek、播放器正常退出；不扩展控制排列。 |
 | `real_artwork_and_lyrics` | **51e 限定通过**：[封面与本地歌词限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json)；一首真实曲目的封面与经核对本地导入歌词短段、6次时钟样本、句间及暂停保留。LRCLIB 10481852 历史自动来源 FAIL 保留，不宣称整曲或所有在线来源通过。 |
 | `riftlet_download_install` | **51e 已测**：[Riftlet 实际安装核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-verified.json)；真实下载/安装公开101原包，收据与19个实际文件匹配冻结ZIP，严格签名通过。安装后启用值0；启用和截图业务另验。 |
-| `system_screenshot_collection` | **部分继承 + 缺证据，第 1 项**：已有指定目录两张系统截图收录；产品内受控成图、排自身及尚未覆盖的连续/执行中取消须补。 |
-| `real_browser_attachment` | **BLOCKED / 未完成，第 2 项**：同机真实 AI 草稿点按附加，不以连接存在或云端页面替代。 |
-| `multiple_attachments_and_drag` | **缺证据，第 2 项**：双附件、不发送、基本拖拽；历史单文件 AppKit receiver 只支持其原范围。 |
+| `system_screenshot_collection` | **51e 限定通过**：两张真实连续产品区域截图、实际收录、排Nearpane；选择层alpha=0期间真实取消，盖片退出，三份有限快照同8条ID/文件哈希。指定目录两张系统截图沿用7f原范围；旧未执行/拒绝/未归属图片均保留，不扩展到所有快捷键/显示器/时序。 |
+| `real_browser_attachment` | **BLOCKED / 未完成，唯一剩余流程**：同机真实 AI 草稿点按附加，不以连接存在或云端页面替代。 |
+| `multiple_attachments_and_drag` | **缺证据，唯一剩余流程**：双附件、不发送、基本拖拽；历史单文件 AppKit receiver 只支持其原范围。 |
 | `permission_deny_reauthorize_recover` | **51e 限定通过**：[权限撤销与恢复限定核验](../../verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json)；既有 Nearpane→Music 系统自动化开关撤销、明确产品引导、正常重新授权、真实播放/暂停恢复并还原原状态。首次授权对话框未测，数值拒绝错误码未独立捕获。 |
 | `module_disable_delete_reinstall` | **继承 7f**：音乐删除/原包重装/再启用、资料保持及旧包升级的原范围；不增加模块×版本矩阵。 |
-| `combined_modules` | **继承 7f**：组合 UI、Music 业务与 Riftlet 收录；不替代产品内截图缺项。 |
+| `combined_modules` | **51e 组合与限定继承**：当前音乐/Riftlet均启用，真实连续成片与入库；历史7f组合UI和Music业务按未变实现继承，不替代浏览器缺项。 |
 | `four_edges_light_dark` | **限定继承**：source `5b0c60a26ac50d2bcd94790616770d92f8447339` 的 V2.2 DEBUG 原生四边及 36 视觉场景；不外推所有显示器。 |
 | `restart_and_data_preservation` | **51e 已测**：fresh CI、真实升级 169 文件比较、本机正常重启与资料代次/模块选择；各收据的比较边界分开保留。 |
 | `host_avoidance_disable_and_exit_restore` | **继承 7f**：一个自有普通窗口避让、关闭恢复、再开启后随正常退出恢复；不是所有窗口矩阵。 |
@@ -62,7 +61,7 @@ App/DMG 均 Accepted、附票及 Gatekeeper PASS，11 项产品与元数据资�
 | `website_download_readback` | **条件发布后回读 / NOT_RUN**：从实际官网下载同一冻结 DMG/ZIP，核对字节及签名公证；当前 HOLD 不是该项通过。 |
 | `application_automatic_update` | **51e 已测**：真实工程前驱自动下载、正常退出安装精确 101、普通重开；不证明旧公开 100 或手动 7f 能自行升级。 |
 
-Riftlet同一公开101原包已经真实安装；执行剩余业务时按用户选择正常启用，不必重新下载。不得改写公开 100/101 模块字节。剩余两项取得真实证据后，按上表核对现行 18 项门禁，建立绑定 51e 源码与固定 Host 哈希的总收据；`gate --prepublish` 只允许官网最终下载回读暂为 NOT_RUN。满足发行条件再合并受测产品代码，另建正式 `nearpane-v0.0.0`、开放官网下载并匿名回读冻结哈希，最后发布有效签名 appcast。当前工程 Draft 内有私有升级夹具，**不得直接将该 Draft 公开**。不要因本页、收据或官网文字更新重建另一个 101。
+Riftlet同一公开101原包已经真实安装；执行剩余业务时按用户选择正常启用，不必重新下载。不得改写公开 100/101 模块字节。唯一剩余浏览器流程取得真实证据后，按上表核对现行 18 项门禁，建立绑定 51e 源码与固定 Host 哈希的总收据；`gate --prepublish` 只允许官网最终下载回读暂为 NOT_RUN。满足发行条件再合并受测产品代码，另建正式 `nearpane-v0.0.0`、开放官网下载并匿名回读冻结哈希，最后发布有效签名 appcast。当前工程 Draft 内有私有升级夹具，**不得直接将该 Draft 公开**。不要因本页、收据或官网文字更新重建另一个 101。 [已准备的发布材料](../../verification/public-release-0.0.0/automatic-update/2026-11-30/release-preparation-51e81b8-summary.json)保留实际18项收据与精确发布命令；只有官网回读可以prepublish后置，工程Draft继续私有。
 
 **第 1 节起保留前一轮 7f 的原始范围说明，仅供证据继承；其中的执行身份、手动更新、17 项顶层绑定和“已安装”均不适用于 51e。** 当前命令、成品和门禁以本节及现行 `scripts/public-release.py` 为准，不执行历史 7f 发行指令。历史说明另保存在 [归档](CODEX_REMAINDER.historical-before-7f-20261129.md)。
 

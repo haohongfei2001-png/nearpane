@@ -1,0 +1,159 @@
+{
+  "format": 1,
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T09:34:23.842115+00:00",
+  "status": "PARTIAL_CAPTURE_ACCEPTANCE_WITH_VERIFIED_NORMAL_SESSION_EXIT",
+  "gate": "system_screenshot_collection",
+  "gateStatus": "PENDING",
+  "scope": "Independent read-only review of one capture-phase cancellation watch, a later ordinary capture-session exit and metadata-only asset increments. The watch issued no cancel action; only ordinary session exit is passed.",
+  "candidate": {
+    "version": "0.0.0",
+    "build": "101",
+    "executableSHA256FromExistingFrozenIdentityEvidence": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "observedHostPID": 48517,
+    "observedHostBirthMicros": 1795965747008950,
+    "watchAndDragLiveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "verifierPerformedNoUIInputOrPlayerOperation": true
+  },
+  "existingSuccessPreserved": {
+    "receipt": "region-continuous-capture-51e81b8-verified.json",
+    "sha256": "a7406e65374f042558e4000def1c2b2c94e3eddf6ca3e25e0398c7eec0af37e7",
+    "scope": "Two controlled continuous product regions, actual collection and observed Host-window exclusion.",
+    "receiptAndItsIndexBytesUnchanged": true,
+    "noRetestOfThoseSuccessfulCasesRequested": true
+  },
+  "capturePhaseWatch": {
+    "status": "INCOMPLETE_CAPTURE_PHASE_ENDED_BEFORE_ACTION",
+    "businessResult": "NOT_DETERMINED",
+    "cancelActionIssued": false,
+    "helperExitStatus": 3,
+    "helperExitIsNotProductExitOrProductFailure": true,
+    "maximumWatchSeconds": 15,
+    "pollCount": 25,
+    "selectionWindowIDs": [
+      126400,
+      126401
+    ],
+    "observedSelectionAlphasAtTrigger": [
+      0,
+      0
+    ],
+    "observedSidebarAlphaAtTrigger": 1,
+    "observedSidebarLayerAtTrigger": 26,
+    "selectionAlphasAfterFullSafetyRevalidation": [
+      1,
+      1
+    ],
+    "transparentPhaseObservedUptime": 995141.5771844167,
+    "verificationFinishedUptime": 995141.8115576667,
+    "verificationFinishedAfterTriggerSeconds": 0.2343732500448823,
+    "observedVisibilityDoesNotProveCancellationDeliveryDuringCapture": true,
+    "captureInterruptionOrSuppressionOfOutputProved": false,
+    "productCancellationDefectEstablished": false
+  },
+  "thirdControlledCapture": {
+    "dragInputIssued": true,
+    "selectedLogicalRect": [
+      1600,
+      40,
+      300,
+      400
+    ],
+    "newAssetCount": 1,
+    "recordedAssetID": "8369D73E-9202-4B96-8FD4-9ED4E45662D9",
+    "metadataPixelDimensions": [
+      600,
+      800
+    ],
+    "recordedBytes": 13108,
+    "recordedSHA256": "beb8db58f31ad991219979cb6fe40c4939af1b8d3822ff73a5b681abb3638dff",
+    "metadataSortAtUTC": "2026-11-30T09:23:26.617306+00:00",
+    "payloadReopenedOrDecodedByThisAudit": false,
+    "relationship": "A normal owned capture was collected after the watch declined to issue cancellation; it is not cancelled-capture success."
+  },
+  "ordinarySessionExit": {
+    "status": "PASS_SCOPED_NORMAL_CAPTURE_SESSION_EXIT",
+    "nativeAXPressSucceeded": true,
+    "controlIdentifier": "tray-capture-cancel",
+    "actionUptime": 995262.4065669584,
+    "selectionWindowsAbsentInSubsequentReadback": true,
+    "sidebarLayerAfterExit": 3,
+    "normalCameraEntryRestored": true,
+    "captureCancelControlAbsentAfterExit": true,
+    "inFlightCaptureInterruptionClaimed": false,
+    "zeroNewAssetsDuringCancellationClaimed": false
+  },
+  "metadataBoundary": {
+    "snapshotAssetCounts": [
+      4,
+      5,
+      6
+    ],
+    "fourEarlierRecordedPayloadHashesAndDimensionsUnchanged": true,
+    "unattributedSixthAsset": {
+      "classification": "UNATTRIBUTED_METADATA_ONLY",
+      "originRecordedInMetadata": "applicationScreenshot",
+      "metadataSortAtUTC": "2026-11-30T09:25:27.143486+00:00",
+      "recordedPixelDimensions": [
+        632,
+        206
+      ],
+      "recordedBytes": 131474,
+      "recordedSHA256": "336ef64d0f8d3c0a4b6a30cbc3db4176413d977fc431306b8c0a2f0f1ec57ca3",
+      "hashSource": "Existing raw metadata receipt; not recomputed from this image by the reviewer.",
+      "payloadPathPublished": false,
+      "payloadOpenedReadOrDecodedByThisAudit": false,
+      "attributedToThirdControlledGesture": false,
+      "attributedToOrdinaryCancelAction": false,
+      "zeroIncreaseNegativeTestEligible": false
+    },
+    "timingAssessment": "The sixth asset timestamp is close to the ordinary cancellation action. Available wall-clock and uptime observations do not establish causal ownership; no zero-new-asset claim is made."
+  },
+  "concurrentActivityBoundary": {
+    "recordedAtUTC": "2026-11-30T09:25:29Z",
+    "recordedConsoleIdleSeconds": 0.007352625,
+    "foregroundApplicationWasNotNearpane": true,
+    "browserPageOrContentReadByReviewer": false,
+    "causalAttributionFromRecentInputClaimed": false,
+    "operatorStoppedFurtherUIOperations": true
+  },
+  "ownedFixtureCleanup": {
+    "normalTerminateAccepted": true,
+    "fixturePID": 78045,
+    "fixtureBirthMicros": 1796030601667809,
+    "sameFixtureIdentityInPreflightAndTermination": true,
+    "separateCleanupReceiptReportsProcessAbsent": true,
+    "cleanupReceiptTime": "2026-11-30T09:25:29.242082+00:00",
+    "kernelExitStatus": "NOT_OBSERVED"
+  },
+  "qualificationDecision": {
+    "captureCollectionContinuousAndSelfExclusionSubsetSupported": true,
+    "normalSessionExitSubsetSupported": true,
+    "inFlightCancelRequirement": "NOT_VERIFIED_ACTION_NOT_ISSUED",
+    "fullScreenshotGateMayBeMarkedPASSFromThisEvidence": false,
+    "reason": "Keep the current screenshot acceptance scope intact: successful capture/collection and ordinary exit do not fill the explicitly outstanding in-flight cancellation subcase. The unknown sixth asset cannot supply a negative zero-output result.",
+    "noExistingPassReceiptOverwritten": true,
+    "noAdditionalNativeInputPerformedOrRequestedByThisAudit": true
+  },
+  "notClaimed": [
+    "In-flight cancellation delivery or interruption",
+    "No new screenshots during ordinary cancellation",
+    "Causation or contents of the unattributed sixth image",
+    "Browser attachment, no-auto-send or drag acceptance",
+    "A new product-source defect from an unissued cancellation action",
+    "All screenshot or release gates passed"
+  ],
+  "releaseDecision": "HOLD_SCREENSHOT_INFLIGHT_AND_BROWSER_REQUIREMENTS_REMAIN",
+  "publicSafety": {
+    "privateAbsolutePathsIncluded": false,
+    "rawAXTreesIncluded": false,
+    "unknownPNGOpenedOrEmbedded": false,
+    "profileGenerationIDsIncluded": false,
+    "browserPageContentIncluded": false
+  },
+  "evidenceIndex": {
+    "path": "region-cancel-boundary-51e81b8-evidence-index.json",
+    "sha256": "0dc8ecd3138ee3394ec1a41e56c652018a621a8c6cfb7640d65ccaed5bf81110",
+    "count": 16
+  }
+}
