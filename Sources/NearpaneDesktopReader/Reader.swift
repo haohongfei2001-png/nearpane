@@ -82,18 +82,18 @@ struct Reader {
             // The WindowServer enumeration and AppKit's ordered window numbers are
             // independent during a stage transition. Resolve a missing number against
             // its own CG record; never infer its owner or Space from another window.
-            let known = Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
+            var known = Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
             result.observedAcrossSpaces = Self.windowNumberSet(NSWindow.windowNumbers(options: [.allApplications, .allSpaces]))
             result.orderedAcrossSpaces = result.observedAcrossSpaces ?? []
             for id in result.orderedAcrossSpaces.subtracting(known) {
                 if let exact = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
                    exact.count == 1, exact[0][kCGWindowNumber as String] as? UInt32 == id {
                     list.append(exact[0])
+                    known.insert(id)
                 }
             }
             if let backgroundInventory {
-                let publicRows=Set(list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value })
-                let background=Self.backgroundRows(in:backgroundInventory,known:publicRows)
+                let background=Self.backgroundRows(in:backgroundInventory,known:known)
                 auditRows("addedBySpaceLookup", in: background.rows)
                 list.append(contentsOf:background.rows)
                 result.backgroundCollectionComplete=background.complete
