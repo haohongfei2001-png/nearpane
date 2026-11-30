@@ -2656,6 +2656,42 @@ import Testing
         #expect(!controller.holdsWindowDispatch)
     }
 
+    @Test(arguments: ["finder", "visible", "ordinary-empty", "missing-endpoint", "first-owner", "different-Finder-birth",
+                      "foreign-window", "held-receiver", "receiver-replaced", "source-reacquired", "deadline"])
+    func originalWorkerHandoffRequiresAnIndependentNaturalEndpoint(_ boundary: String) {
+        let fixture = EngineFixture()
+        let source = NativeSpaceWindow(pid: 22, birth: 220, number: 4)
+        let other = NativeSpaceWindow(pid: 33, birth: 330, number: 8)
+        let originalOwner = StageFocuslessApplication(pid: source.pid, birth: source.birth)
+        let frame = SurfaceRect(width: 400, height: 300)
+        let mini = StageWindowState(window: source, lifetime: UUID(), frame: frame, visibility: .minimized)
+        let visible = StageWindowState(window: other, lifetime: UUID(), frame: frame,
+                                      visibility: boundary == "held-receiver" ? .stageSpace : .visible)
+        let desktop = StageNativeFocusEndpoint.finderDesktop(pid: 77, birth: 770)
+        let usesWindow = ["visible", "foreign-window", "held-receiver", "receiver-replaced"].contains(boundary)
+        let expected: StageNativeFocusEndpoint = usesWindow ? .window(other) : desktop
+        let before = StageWindowSample(scope: fixture.scope, generation: fixture.epoch, sequence: 1, workArea: frame,
+            windows: [source: mini, other: visible], focus: nil, nativeID: 22, focuslessApplication: originalOwner,
+            nativeFocusEndpoint: boundary == "first-owner" ? desktop : .noFocusedWindow(originalOwner))
+        var observed: StageNativeFocusEndpoint? = expected
+        switch boundary {
+        case "ordinary-empty": observed = .noFocusedWindow(.init(pid: 77, birth: 770))
+        case "missing-endpoint": observed = nil
+        case "different-Finder-birth": observed = .finderDesktop(pid: 77, birth: 771)
+        case "source-reacquired": observed = .window(source)
+        default: break
+        }
+        let receiver = boundary == "receiver-replaced"
+            ? StageWindowState(window: other, lifetime: UUID(), frame: frame, visibility: .visible) : visible
+        let hidden = StageWindowState(window: source, lifetime: mini.lifetime, frame: frame, visibility: .stageSpace, hiddenSpaceID: 41)
+        let after = StageWindowSample(scope: fixture.scope, generation: fixture.epoch, sequence: 2, workArea: frame,
+            windows: [source: hidden, other: receiver], focus: usesWindow ? other : nil, nativeID: 22,
+            foreignFocusScope: boundary == "foreign-window" ? fixture.scope : nil, nativeFocusEndpoint: observed)
+        let proof = StageMinimizationHandoff(endpoint: expected, deadline: 4)
+        #expect(proof.confirms(source: source, before: before, after: after, now: boundary == "deadline" ? 4 : 3)
+                == (boundary == "visible" || boundary == "finder"))
+    }
+
     @Test(arguments: [false, true])
     func lastNativeMinimizationWithFocuslessOriginalOwnerRefusesBeforeJournal(_ withBaseline: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)

@@ -187,10 +187,13 @@ public struct StageWindowPhysicalObservation: Codable, Equatable, Sendable {
     public let onscreen, minimized: Bool
     public let focus: NativeSpaceWindow?
     public let focuslessApplication: StageFocuslessApplication?
+    public let nativeFocusEndpoint: StageNativeFocusEndpoint?
     public init(id: ManagedWindowID, frame: SurfaceRect, membership: UInt64, onscreen: Bool, minimized: Bool,
-                focus: NativeSpaceWindow?, focuslessApplication: StageFocuslessApplication? = nil) {
+                focus: NativeSpaceWindow?, focuslessApplication: StageFocuslessApplication? = nil,
+                nativeFocusEndpoint: StageNativeFocusEndpoint? = nil) {
         self.id = id; self.frame = frame; self.membership = membership; self.onscreen = onscreen; self.minimized = minimized; self.focus = focus
         self.focuslessApplication = focuslessApplication
+        self.nativeFocusEndpoint = nativeFocusEndpoint
     }
 }
 
@@ -201,14 +204,48 @@ package struct StageEngineReply {
     /// Conservative start + the original HIDE_MINIMIZED ticket timeout. This
     /// permits no write and must never be renewed after a failed observation.
     package let minimizationObservationDeadline: TimeInterval?
+    /// Only an original, successful HIDE_MINIMIZED terminal may report a natural receiver.
+    package let minimizationHandoffEndpoint: StageNativeFocusEndpoint?
     package init(status: UInt32, flags: UInt32, intent: UUID, nativeID: UInt64, frame: SurfaceRect? = nil,
-                 workAreaObstructed: Bool = false, minimizationObservationDeadline: TimeInterval? = nil) {
+                 workAreaObstructed: Bool = false, minimizationObservationDeadline: TimeInterval? = nil,
+                 minimizationHandoffEndpoint: StageNativeFocusEndpoint? = nil) {
         self.status = status; self.flags = flags; self.intent = intent; self.nativeID = nativeID; self.frame = frame
         self.workAreaObstructed = workAreaObstructed
         self.minimizationObservationDeadline = minimizationObservationDeadline
+        self.minimizationHandoffEndpoint = minimizationHandoffEndpoint
     }
     func verifies(_ intent: UUID, _ mask: UInt32) -> Bool {
         self.intent == intent && status == 0 && flags & mask == mask
+    }
+}
+
+/// Accompanies the first independent physical observation from the submitted command.
+struct StageDispatchObservation {
+    let sample: StageWindowSample
+    let handoff: StageMinimizationHandoff?
+}
+
+struct StageMinimizationHandoff {
+    let endpoint: StageNativeFocusEndpoint, deadline: TimeInterval
+
+    func confirms(source: NativeSpaceWindow, before: StageWindowSample, after: StageWindowSample, now: TimeInterval) -> Bool {
+        guard now.isFinite, deadline.isFinite, now < deadline, source.pid > 0, source.birth > 0,
+              before.nativeFocusEndpoint == .noFocusedWindow(.init(pid: source.pid, birth: source.birth)),
+              before.focuslessApplication == .init(pid: source.pid, birth: source.birth),
+              before.focus == nil, before.foreignFocusScope == nil, before.windows[source]?.visibility == .minimized,
+              !before.windows.values.contains(where: { $0.window.pid == source.pid && $0.visibility == .visible }),
+              after.nativeFocusEndpoint == endpoint, after.focuslessApplication == nil, after.foreignFocusScope == nil
+        else { return false }
+        switch endpoint {
+        case let .finderDesktop(pid, birth):
+            return pid > 0 && pid != source.pid && birth > 0 && after.focus == nil
+        case let .window(receiver):
+            guard receiver.pid > 0, receiver.pid != source.pid, receiver.birth > 0, receiver.number > 0,
+                  let original = before.windows[receiver], original.visibility == .visible, original.hiddenSpaceID == nil
+            else { return false }
+            return after.focus == receiver && after.windows[receiver] == original
+        case .noFocusedWindow: return false
+        }
     }
 }
 
@@ -624,7 +661,7 @@ struct PreparedStageActivation {
         guard pending == prepared.token, prepared.session == dispatchSession,
               prepared.owner == owner, prepared.command == c,
               owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
-        return try await dispatch(c, coordinatedPreflight: prepared.sample, healthAlreadyObserved: true, within: prepared.metadata)
+        return try await dispatch(c, coordinatedPreflight: prepared.sample, healthAlreadyObserved: true, within: prepared.metadata)?.sample
     }
 
     /// The coordinator has just read the complete baseline before recording this
@@ -635,17 +672,17 @@ struct PreparedStageActivation {
         preparedDispatch = nil
         if owner.backend == .spaces, c.action == .hide || c.action == .show {
             return try await withMetadataReadScope(purpose: c.restoring ? .restoreShow : (c.action == .hide ? .hide : .show)) { metadata in
-                try await self.dispatch(c, coordinatedPreflight: coordinatedPreflight, healthAlreadyObserved: false, within: metadata)
+                try await self.dispatch(c, coordinatedPreflight: coordinatedPreflight, healthAlreadyObserved: false, within: metadata)?.sample
             }
         }
-        return try await dispatch(c, coordinatedPreflight: coordinatedPreflight, healthAlreadyObserved: false, within: nil)
+        return try await dispatch(c, coordinatedPreflight: coordinatedPreflight, healthAlreadyObserved: false, within: nil)?.sample
     }
 
     /// The exact original minimize retirement may restore the pre-animation
     /// usable area. Its first complete post-HIDE observation belongs to the same
     /// two-sample proof that the coordinator must persist before promotion.
     func dispatchMinimizationRetirement(_ c: StageWindowCommand, baseline: StageWindowSample,
-        intent: StageWindowMinimization, within metadata: StageMetadataReadScope) async throws -> StageWindowSample {
+        intent: StageWindowMinimization, within metadata: StageMetadataReadScope) async throws -> StageDispatchObservation {
         guard owner.backend == .spaces, c.action == .hide, !c.restoring,
               c.before.visibility == .minimized, c.before.window == intent.window,
               c.before.lifetime == intent.lifetime, baseline.windows[intent.window] == c.before,
@@ -658,7 +695,7 @@ struct PreparedStageActivation {
 
     private func dispatch(_ c: StageWindowCommand, coordinatedPreflight: StageWindowSample?,
                           healthAlreadyObserved: Bool, within metadata: StageMetadataReadScope?,
-                          retirement: (intent: StageWindowMinimization, baseline: StageWindowSample)? = nil) async throws -> StageWindowSample? {
+                          retirement: (intent: StageWindowMinimization, baseline: StageWindowSample)? = nil) async throws -> StageDispatchObservation? {
         if coordinatedPreflight != nil {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
         }
@@ -844,7 +881,17 @@ struct PreparedStageActivation {
             // READBACK, not a cached receipt. The coordinator still validates its
             // entire baseline and obtains a second, later physical observation.
             if (coordinatedPreflight != nil || retirement != nil), owner.backend == .spaces, !c.restoring {
-                return independentlyRead
+                var handoff: StageMinimizationHandoff?
+                if let endpoint = sent.minimizationHandoffEndpoint {
+                    guard let retirement, let deadline = sent.minimizationObservationDeadline,
+                          c.action == .hide, c.before.visibility == .minimized else { throw StageSwitchError.incomplete }
+                    let proof = StageMinimizationHandoff(endpoint: endpoint, deadline: deadline)
+                    guard proof.confirms(source: c.before.window, before: retirement.baseline,
+                                         after: independentlyRead, now: minimizationObservationUptime())
+                    else { throw StageSwitchError.incomplete }
+                    handoff = proof
+                }
+                return .init(sample: independentlyRead, handoff: handoff)
             }
         }
         return nil

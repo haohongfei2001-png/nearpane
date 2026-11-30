@@ -525,8 +525,13 @@ enum StageWindowPhysicalReader {
                 data.append(0x0a); try? FileHandle.standardError.write(contentsOf: data)
             }
         }
+        let endpoint: StageNativeFocusEndpoint?
+        if let focused { endpoint = .window(focused) }
+        else if desktopFocus { endpoint = focus.finderDesktopEndpoint }
+        else { endpoint = focus.focuslessApplication.map(StageNativeFocusEndpoint.noFocusedWindow) }
         completed = true
         return .init(id:id,frame:.init(x:cg.minX,y:cg.minY,width:cg.width,height:cg.height),membership:member,
-                     onscreen:showing,minimized:minimized,focus:focused,focuslessApplication:focus.focuslessApplication)
+                     onscreen:showing,minimized:minimized,focus:focused,focuslessApplication:focus.focuslessApplication,
+                     nativeFocusEndpoint:endpoint)
     }
 }

@@ -30,12 +30,20 @@ public struct StageFocuslessApplication: Codable, Equatable, Sendable {
     func owns(_ window: NativeSpaceWindow) -> Bool { pid == window.pid && birth == window.birth }
 }
 
+/// The native endpoint independently read from NSWorkspace and the front application's AX object.
+public enum StageNativeFocusEndpoint: Codable, Equatable, Sendable {
+    case window(NativeSpaceWindow)
+    case noFocusedWindow(StageFocuslessApplication)
+    case finderDesktop(pid: Int32, birth: UInt64)
+}
+
 public struct StageWindowSample: Sendable {
     public let scope: StageGroupScope, generation: UUID, sequence: UInt64
     public let workArea: SurfaceRect, windows: [NativeSpaceWindow: StageWindowState]
     /// Independently matched global AXFocusedWindow and CG ID. Nil if the match is unavailable.
     public let focus: NativeSpaceWindow?
     public let focuslessApplication: StageFocuslessApplication?
+    public let nativeFocusEndpoint: StageNativeFocusEndpoint?
     /// Set only when the exact focused window is independently visible on another physical display.
     public let foreignFocusScope: StageGroupScope?
     public let nativeID: UInt64?
@@ -44,12 +52,13 @@ public struct StageWindowSample: Sendable {
     public init(scope: StageGroupScope, generation: UUID, sequence: UInt64, workArea: SurfaceRect,
                 windows: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, nativeID: UInt64? = nil,
                 foreignFocusScope: StageGroupScope? = nil, frontToBack: [NativeSpaceWindow] = [],
-                focuslessApplication: StageFocuslessApplication? = nil) {
+                focuslessApplication: StageFocuslessApplication? = nil, nativeFocusEndpoint: StageNativeFocusEndpoint? = nil) {
         self.scope = scope; self.generation = generation; self.sequence = sequence
         self.workArea = workArea; self.windows = windows; self.focus = focus; self.nativeID = nativeID
         self.foreignFocusScope = foreignFocusScope
         self.frontToBack = frontToBack
         self.focuslessApplication = focuslessApplication
+        self.nativeFocusEndpoint = nativeFocusEndpoint
     }
 
     @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow) throws {
@@ -577,12 +586,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
         let first = prepared.first, command = prepared.command, before = command.before, original = prepared.original
         guard let native = first.nativeID, current(), token == epoch, !Task.isCancelled, session.engineOwner == owner,
               session.qualifiedHiddenState == .stageSpace else { throw StageSwitchError.interrupted }
-        func finish(_ firstPost: StageWindowSample? = nil,
+        func finish(_ firstPost: StageDispatchObservation? = nil,
                     transition: (StageEngineSession, StageWindowMinimization, StageMetadataReadScope)? = nil) async throws {
             var last = first, hidden: StageWindowState?
             for index in 0..<2 {
                 let sample: StageWindowSample
-                if index == 0, let firstPost { sample = firstPost }
+                if index == 0, let firstPost { sample = firstPost.sample }
                 else if let (engine, intent, metadata) = transition {
                     sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: first, within: metadata)
                 } else { sample = try await session.read(scope) }
@@ -596,10 +605,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
                       hidden == nil || hidden == after,
                       first.windows.keys.filter({ $0 != window }).allSatisfy({ first.windows[$0] == sample.windows[$0] })
                 else { throw StageSwitchError.incomplete }
-                if transition != nil {
-                    guard sample.focus == first.focus, sample.foreignFocusScope == first.foreignFocusScope,
-                          sample.frontToBack == first.frontToBack,
-                          index == 0 || sample.workArea == last.workArea else { throw StageSwitchError.incomplete }
+                if let (engine, _, _) = transition {
+                    guard sample.frontToBack == first.frontToBack, index == 0 || sample.workArea == last.workArea
+                    else { throw StageSwitchError.incomplete }
+                    if let proof = firstPost?.handoff {
+                        guard proof.confirms(source: window, before: first, after: sample, now: engine.minimizationObservationUptime())
+                        else { throw StageSwitchError.incomplete }
+                    } else {
+                        guard sample.focus == first.focus, sample.foreignFocusScope == first.foreignFocusScope,
+                              sample.nativeFocusEndpoint == first.nativeFocusEndpoint else { throw StageSwitchError.incomplete }
+                    }
                 }
                 hidden = after; last = sample
             }

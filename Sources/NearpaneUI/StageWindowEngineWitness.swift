@@ -1802,6 +1802,11 @@ import NearpaneOrdinaryWindowRuntime
               first.revision < last.revision, last.displays == first.displays, closing.0.current == opening.current,
               last.topologyFingerprint == first.topologyFingerprint, Set(focuses).count == 1 else { throw StageSwitchError.interrupted }
         let focus = focuses[0]
+        // A nil numbered focus can describe either a real Finder desktop or an
+        // application's supported but empty AXFocusedWindow. A handoff needs
+        // the same independently identified endpoint for every retained receiver.
+        let observedEndpoint = observations.values.first?.nativeFocusEndpoint
+        let endpoint = observations.values.allSatisfy { $0.nativeFocusEndpoint == observedEndpoint } ? observedEndpoint : nil
         let focuslessApplication: StageFocuslessApplication?
         if focus == nil, states.values.contains(where: { $0.visibility == .minimized }) {
             focuslessApplication = observations.values.first?.focuslessApplication
@@ -1824,7 +1829,7 @@ import NearpaneOrdinaryWindowRuntime
         let sample = StageWindowSample(scope:scope,generation:generation,sequence:sequence,
             workArea:.init(x:opening.display.frame.x+usable.x,y:opening.display.frame.y+usable.y,width:usable.width,height:usable.height),
             windows:states,focus:focus,nativeID:native,foreignFocusScope:foreign,frontToBack:stacking,
-            focuslessApplication:focuslessApplication)
+            focuslessApplication:focuslessApplication,nativeFocusEndpoint:endpoint)
         if let transition {
             guard minimizationProofIsCurrent(transition), transition.results.count < 2 else { throw StageSwitchError.interrupted }
             transition.results.append((sample, last))

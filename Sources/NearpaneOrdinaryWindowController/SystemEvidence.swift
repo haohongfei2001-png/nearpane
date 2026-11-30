@@ -193,6 +193,8 @@ package struct FrontFocus {
     package var focuslessApplication: StageFocuslessApplication? {
         element == nil ? .init(pid: pid, birth: image.launch) : nil
     }
+    /// Only the caller that verified the Finder desktop structure retains this endpoint.
+    package var finderDesktopEndpoint: StageNativeFocusEndpoint { .finderDesktop(pid: pid, birth: image.launch) }
     private static let nativeReadTracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
     private final class PIDReadTrace {
         var reads = [[String: Any]]()
