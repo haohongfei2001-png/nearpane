@@ -1,5 +1,7 @@
 """Read-only lifecycle for the two adjacent temporary desktops created by the operator."""
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import json
 import os
@@ -24,6 +26,19 @@ def receipt(folder, name, value=None):
     if not stat.S_ISREG(mode.st_mode) or mode.st_nlink != 1 or mode.st_uid != os.getuid() or stat.S_IMODE(mode.st_mode) != 0o600:
         raise ValueError("expectedOriginalOperatorReceipt")
     return json.loads(path.read_bytes())
+
+
+@contextmanager
+def exclusive_activity(folder):
+    # Lock the original protected directory itself. A second process cannot
+    # replace a sidecar lock or race the first pair read with a fixture launch.
+    receipt(folder, "original")
+    fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        yield
+    finally:
+        os.close(fd)
 
 
 def subject(tool):

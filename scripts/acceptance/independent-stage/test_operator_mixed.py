@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from operator_desktops import exclusive_activity, receipt
 from operator_mixed import OperatorMeasurement, quiet_enrollment, signed_worker_return, prior_mixed_returns
 
 
@@ -45,6 +46,21 @@ class OperatorMixedTests(unittest.TestCase):
         for engine in [dict(nonce="same",ordinaryHome=6),dict(nonce="other",ordinaryHome=4)]:
             with self.assertRaisesRegex(ValueError, "originalPhysicalBaseline"):
                 item.before_host(engine, None)
+
+    def test_same_protected_pair_cannot_launch_gesture_and_performance_together(self):
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name).resolve()
+            old = os.umask(0o077)
+            try:
+                receipt(root, "original", {"subject": "test"})
+                with exclusive_activity(root):
+                    with self.assertRaises(BlockingIOError):
+                        with exclusive_activity(root):
+                            self.fail("Concurrent access to the same pair")
+                with exclusive_activity(root):
+                    pass
+            finally:
+                os.umask(old)
 
     def test_unreturned_attempt_prevents_gesture_and_operator_release(self):
         with tempfile.TemporaryDirectory() as name:

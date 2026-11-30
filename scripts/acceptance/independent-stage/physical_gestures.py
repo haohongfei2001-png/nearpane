@@ -736,4 +736,9 @@ if __name__ == "__main__":
     parser.add_argument("--generation", type=Path, help="Active generation of the independent workspace or signed Host on the dedicated test account")
     parser.add_argument("--trackpad", choices=DOMAINS, required=True)
     parser.add_argument("--acceptance-identity", action="store_true", help="Allow the explicitly pinned ad-hoc acceptance copy")
-    sys.exit(run(parser.parse_args()))
+    arguments = parser.parse_args()
+    if arguments.operator_desktops:
+        from operator_desktops import exclusive_activity
+        with exclusive_activity(arguments.operator_desktops):
+            sys.exit(run(arguments))
+    sys.exit(run(arguments))

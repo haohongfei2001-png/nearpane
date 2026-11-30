@@ -10,7 +10,7 @@ import subprocess
 import time
 import uuid
 
-from operator_desktops import empty_pair, enroll, receipt, snapshot, twice, verified
+from operator_desktops import empty_pair, enroll, exclusive_activity, receipt, snapshot, twice, verified
 
 
 def digest(path):
@@ -168,17 +168,21 @@ def main():
     if args.phase == "check":
         print(json.dumps(describe, ensure_ascii=False))
         return
-    if not (args.operator_desktops / "pair.json").exists():
-        from operator_desktops import main as workspace_phase
-        workspace_phase(argparse.Namespace(phase="pair", directory=args.operator_desktops, observer=args.observer))
-    trial = OperatorMeasurement(args.operator_desktops, args.observer, args.output, donor, args.revision, expected)
-    args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=False)
-    result = runtime_checks(args.output, dict(os.environ, NEARPANE_R4_FEEDBACK_FRAMES="1"), archive, args.donor, 3,
-                            args.revision, host_sampling=False, product_scenario="mixedSelection", operator_workspace=trial)
-    trial.finish(result)
-    print(result["R4ProductPath"])
-    if result["R4ProductPath"] != "MIXED_SELECTION_COMPLETE":
-        raise SystemExit(1)
+    with exclusive_activity(args.operator_desktops):
+        prior_mixed_returns(args.operator_desktops)
+        if any(args.operator_desktops.glob("measurement-*.json")) or (args.operator_desktops / "returned-pair.json").exists():
+            raise ValueError("mixedMeasurementMustPrecedeOriginalGestureAttachment")
+        if not (args.operator_desktops / "pair.json").exists():
+            from operator_desktops import main as workspace_phase
+            workspace_phase(argparse.Namespace(phase="pair", directory=args.operator_desktops, observer=args.observer))
+        trial = OperatorMeasurement(args.operator_desktops, args.observer, args.output, donor, args.revision, expected)
+        args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=False)
+        result = runtime_checks(args.output, dict(os.environ, NEARPANE_R4_FEEDBACK_FRAMES="1"), archive, args.donor, 3,
+                                args.revision, host_sampling=False, product_scenario="mixedSelection", operator_workspace=trial)
+        trial.finish(result)
+        print(result["R4ProductPath"])
+        if result["R4ProductPath"] != "MIXED_SELECTION_COMPLETE":
+            raise SystemExit(1)
 
 
 def require_mixed_return(folder, attempt, plan):
