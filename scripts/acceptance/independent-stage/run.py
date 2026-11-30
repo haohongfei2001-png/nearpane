@@ -506,6 +506,15 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
+def yellow_run_returned(engine, nonce, controller_exit, children, workspace):
+    recorded_exit = {"YELLOW_FOCUS_OBSERVED": 0, "FAIL": 1, "UNKNOWN": 1}
+    return bool(controller_exit is not None and recorded_exit.get(engine.get("status")) == controller_exit
+                and engine.get("nonce") == nonce and engine.get("qualificationGranted") is False
+                and engine.get("cleanup") is True and engine.get("checks", {}).get("cleanup", {}).get("status") == "PASS"
+                and len(children) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in children)
+                and workspace and workspace.get("status") == "READY" and workspace.get("cleanup") is True)
+
+
 def original_action_endpoint_confirmed(trial):
     pair = trial.get("after", [])
     clocks = [trial.get(k) for k in ("originalDeadline", "start", "actionBoundaryEnded", "ended", "deadline")]
@@ -602,18 +611,39 @@ def original_dock_observed(trial):
             and trial.get("outcome") == "originalEndpointAfterOneExactDockPressAttempt")
 
 
-def home_hide_observed(trial):
+def home_hide_observed(trial, *, fresh_visible=False):
     parked = trial.get("expectedParking")
     if not (type(parked) is int and parked > 0 and trial.get("hideParking") == parked
             and trial.get("originalHome") != parked and trial.get("observed") is True
-            and trial.get("ordinaryHideAttempts") == trial.get("clearAttempts") == 1
-            and trial.get("visibleKeyObserved") is True and trial.get("onscreenReappearance") is True
+            and trial.get("ordinaryHideAttempts") == 1 and trial.get("visibleKeyObserved") is True
             and trial.get("originalReturnConfirmed") is True and trial.get("finalDistinctSamples", 0) >= 2
-            and trial.get("productionQualification") is False and trial.get("inputUsedForRetirement") is False
-            and trial.get("productOutcome") == "visibleOriginalReappearedDuringYellowRetirement"):
+            and trial.get("productionQualification") is False and trial.get("inputUsedForRetirement") is False):
         return False
-    clocks = [trial.get(k) for k in ("start", "clearEnded", "hideBegan", "hideEnded", "readbackEnded", "lastInBudgetEnd", "deadline")]
+    if fresh_visible:
+        source = trial.get("beforeFreshOrdinaryHide", [])
+        if not (len(source) == 2 and trial.get("source") == "freshVisibleKeyNoYellow" and trial.get("nativeYellowAttempts") == 0
+                and trial.get("clearAttempts") == 0 and trial.get("onscreenReappearance") is False and "clearCode" not in trial):
+            return False
+        for row in source:
+            fixture = row.get("fixture", {})
+            if not (row.get("known") is True and row.get("originalFocus") is True and row.get("cgOnScreen") in (True, 1)
+                    and row.get("originalAX", {}).get("minimized") is False and row.get("exactDockTileCount") == 0
+                    and fixture.get("key") is True and fixture.get("main") is True and fixture.get("windowCount") == 0
+                    and fixture.get("appCount") == 0 and fixture.get("unassignedCount") == 0):
+                return False
+        beats = [row["fixture"].get("uptime") for row in source]
+        if not all(number(v) for v in beats) or not beats[0] < beats[1]:
+            return False
+        checkpoint = "freshVisibleKeyConfirmed"
+    else:
+        if not (trial.get("clearAttempts") == 1 and trial.get("onscreenReappearance") is True
+                and trial.get("productOutcome") == "visibleOriginalReappearedDuringYellowRetirement"):
+            return False
+        checkpoint = "clearEnded"
+    clocks = [trial.get(k) for k in ("start", checkpoint, "hideBegan", "hideEnded", "readbackEnded", "lastInBudgetEnd", "deadline")]
     if not all(number(t) for t in clocks) or clocks != sorted(clocks) or not math.isclose(clocks[-1] - clocks[0], 3, abs_tol=.000001):
+        return False
+    if fresh_visible and not clocks[0] <= beats[0] < beats[1] <= clocks[1]:
         return False
     outcome = trial.get("outcome")
     key = trial.get("independentRouting") or {}
@@ -636,10 +666,14 @@ def home_hide_observed(trial):
             and key.get("appUnassignedDeliveries") == 1 and positive.get("verified") is True and positive.get("receiverWindows") == [target])
 
 
-def parked_owner_observed(focus, sealed, nonce):
+def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
     owner, baseline = focus.get("parkedOwner", {}), focus.get("homeThenHide", {})
     original = sealed.get("originalExperiment", {})
-    if not (home_hide_observed(baseline) and original.get("outcome") == "hiddenOriginalReceivedKeyAfterOrdinaryHide"
+    if not home_hide_observed(baseline, fresh_visible=fresh_visible):
+        return False
+    if fresh_visible and baseline.get("outcome") == "sameFrontOwnerNoKeyAfterOrdinaryHide":
+        return (not sealed and owner.get("ownerWrites") == 0 and owner.get("reason") == "freshOrdinaryHideAlreadyReleasedOriginalKey")
+    if not (original.get("outcome") == "hiddenOriginalReceivedKeyAfterOrdinaryHide"
             and sealed.get("nonce") == nonce and original == {k: v for k, v in baseline.items() if k != "originalReturnConfirmed"}
             and owner.get("scope") == "originalDisposableOwnerNSWindowOnly" and owner.get("observed") is True
             and owner.get("usedForRetirement") is False and owner.get("inputEventsAfterSeal") == 0
@@ -682,7 +716,7 @@ def parked_owner_observed(focus, sealed, nonce):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection", "naturalSibling"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -697,6 +731,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if fresh_parked_owner and (not yellow_focus or original_dock or original_raise or parked_owner or home_then_hide or owner_visibility or visible_receiver):
+        raise ValueError("fresh parked owner requires its own hosted diagnostic")
     if original_dock and (not yellow_focus or original_raise or parked_owner or home_then_hide or owner_visibility or visible_receiver):
         raise ValueError("original Dock action requires its own hosted diagnostic")
     if parked_owner and (not yellow_focus or home_then_hide or original_raise or owner_visibility or visible_receiver):
@@ -750,8 +786,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
         if original_dock:
             config["yellowHandoffExperiment"] = "originalDockRestore"
-        if parked_owner:
-            config["yellowHandoffExperiment"] = "parkedOwner"
+        if parked_owner or fresh_parked_owner:
+            config["yellowHandoffExperiment"] = "freshParkedOwner" if fresh_parked_owner else "parkedOwner"
             env["NEARPANE_YELLOW_PARKED_OWNER"] = "1"
         if original_raise:
             config["yellowHandoffExperiment"] = "originalRaise"
@@ -763,6 +799,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if original_desktop_diagnostic:
         workspace = {"status": "NOT_RUN", "reason": "hostedPlatformMechanismUsesOriginalDesktop",
                      "desktopPreparationExecuted": False, "nativeDesktopInputs": 0, "workspaceUnchanged": True}
+    controller_exit = None
     controller_exited_normally = False
     phase = "fixturePreparation"
     with ExitStack() as files:
@@ -797,7 +834,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             atomic(out / "config.json", config)
             phase = "engineController"
             result = execute([apps["Controller"]["executable"], out / "config.json"], out, "engine", env, 210 + iterations * 12)
-            controller_exited_normally = result.get("exit") == 0
+            controller_exit = result.get("exit")
+            controller_exited_normally = controller_exit == 0
             path = out / "engine-result.json"
             engine = json.loads(path.read_text()) if path.exists() else {"status": "UNKNOWN", "reason": "controllerTerminalReceiptMissing",
                                                                        "process": result, "cleanup": False}
@@ -971,12 +1009,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                "allFixtureAndDesktopCleanupConfirmed": bool(all_returned), "observation": (product or {}).get("mixedTiming"),
                "originalHomeAfterHost": (product or {}).get("independentHomeAfterHost")})
     if yellow_focus:
-        observed = (engine.get("status") == "YELLOW_FOCUS_OBSERVED" and engine.get("nonce") == nonce
-                    and engine.get("qualificationGranted") is False and engine.get("cleanup") is True
-                    and controller_exited_normally and len(cleanup) == 2
-                    and all(child.get("exit") == 0 and child.get("command") == "ownedWindowQuit" for child in cleanup)
-                    and workspace_cleanup and workspace_cleanup.get("status") == "READY"
-                    and workspace_cleanup.get("cleanup") is True)
+        returned = yellow_run_returned(engine, nonce, controller_exit, cleanup, workspace_cleanup)
+        result["diagnosticCleanupConfirmed"] = returned
+        observed = returned and engine.get("status") == "YELLOW_FOCUS_OBSERVED" and controller_exited_normally
         if visible_receiver:
             control = engine.get("yellowFocus", {}).get("visibleReceiverControl", {})
             observed = (observed and control.get("observed") is True and control.get("dualPhysicalProof") is True
@@ -991,13 +1026,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and control.get("outcome") in ("clearWithOriginalAppNoFocusedWindow", "clearWithOriginalDocumentFocused",
                                                         "clearAcknowledgedOriginalStillMinimized", "ownerSetterRemovedOriginalHomeMembership",
                                                         "originalMinimizedSetterReturnedError"))
-        if parked_owner:
+        if parked_owner or fresh_parked_owner:
             focus = engine.get("yellowFocus", {})
             try:
                 sealed = json.loads((out / "parked-owner-sealed-input.json").read_text())
             except (OSError, ValueError):
                 sealed = {}
-            observed = observed and parked_owner_observed(focus, sealed, nonce)
+            observed = observed and parked_owner_observed(focus, sealed, nonce, fresh_visible=fresh_parked_owner)
         if original_dock:
             observed = observed and original_dock_observed(engine.get("yellowFocus", {}).get("originalDockRestore", {}))
         if original_raise:
@@ -1005,7 +1040,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -1026,6 +1061,7 @@ def main():
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
+    p.add_argument("--fresh-parked-owner", action="store_true", help="start a fresh ordinary-HIDE/owner diagnostic without a native minimize or clear")
     p.add_argument("--original-dock", action="store_true", help="measure the public original-window relationship of its Dock miniature before any action")
     p.add_argument("--original-raise", action="store_true", help="measure one original minimized window action only if AXRaise is advertised")
     p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
@@ -1037,6 +1073,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.fresh_parked_owner and (not a.yellow_focus or a.original_dock or a.original_raise or a.parked_owner or a.home_then_hide or a.owner_visibility or a.visible_receiver):
+        p.error("--fresh-parked-owner requires its own --yellow-focus run")
     if a.original_dock and (not a.yellow_focus or a.original_raise or a.parked_owner or a.home_then_hide or a.owner_visibility or a.visible_receiver):
         p.error("--original-dock requires its own --yellow-focus run")
     if a.parked_owner and (not a.yellow_focus or a.home_then_hide or a.original_raise or a.owner_visibility or a.visible_receiver):
@@ -1088,7 +1126,8 @@ def main():
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
                                                   visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide,
-                                                  original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock)
+                                                  original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock,
+                                                  fresh_parked_owner=a.fresh_parked_owner)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

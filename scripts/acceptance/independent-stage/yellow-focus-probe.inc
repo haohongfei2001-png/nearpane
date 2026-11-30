@@ -600,7 +600,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *target=targets[0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
-    BOOL parkedOwner=[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
+    BOOL freshVisible=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
+    BOOL parkedOwner=freshVisible||[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
     BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
     BOOL dock=[config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"];
@@ -626,8 +627,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
        ![front[@"known"] boolValue]||![front[@"sameOriginalAXObject"] boolValue]) {
         CFRelease(receiver);result[@"outcome"]=@"originalVisibleFocusUnconfirmed";return result;
     }
-    BOOL minimized=ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
-    BOOL prepared=NO;
+    BOOL minimized=!freshVisible&&ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
+    BOOL prepared=freshVisible;
     if(minimized){
         double detected=yellowNow();
         NSDictionary *first=yellowAtHomeMinimized(target,receiver,reader);
@@ -650,9 +651,11 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         result[dock?@"originalDockRestore":@"originalRaise"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&homeThenHide){
-        NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader) mutableCopy];
+        NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader,freshVisible) mutableCopy];
         NSMutableDictionary *ownerTrial=nil;
-        if(parkedOwner){
+        if(freshVisible&&[test[@"observed"] boolValue]&&[test[@"outcome"] isEqual:@"sameFrontOwnerNoKeyAfterOrdinaryHide"]){
+            result[@"parkedOwner"]=@{@"ownerWrites":@0,@"reason":@"freshOrdinaryHideAlreadyReleasedOriginalKey"};
+        } else if(parkedOwner){
             ownerTrial=[yellowParkedOwner(target,receiver,reader,test) mutableCopy];
             result[@"parkedOwner"]=ownerTrial;
             if([ownerTrial[@"ownerWrites"] isEqual:@1]){

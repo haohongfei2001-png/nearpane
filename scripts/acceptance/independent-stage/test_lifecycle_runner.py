@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
@@ -104,6 +104,33 @@ class LifecycleRunnerTests(unittest.TestCase):
                        dict(originalReturnConfirmed=False), dict(reorderAcknowledged=False), dict(after=rows[:1]),
                        dict(outcome="parkedOwnerLostKeyWithHiddenMembershipAndFrame")):
             self.assertFalse(check(dict(owner, **change)))
+
+    def test_fresh_ordinary_hide_without_a_retained_key_never_runs_owner_write(self):
+        base = dict(known=True, originalFocus=True, cgOnScreen=1, originalAX={"minimized": False}, exactDockTileCount=0)
+        rows = [dict(base, fixture=dict(key=True, main=True, windowCount=0, appCount=0, unassignedCount=0, uptime=t))
+                for t in (10.1, 10.2)]
+        trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5, source="freshVisibleKeyNoYellow",
+                     nativeYellowAttempts=0, ordinaryHideAttempts=1, clearAttempts=0, visibleKeyObserved=True, onscreenReappearance=False,
+                     originalReturnConfirmed=True, finalDistinctSamples=2, productionQualification=False, inputUsedForRetirement=False,
+                     start=10, freshVisibleKeyConfirmed=10.21, hideBegan=10.22, hideEnded=10.30, readbackEnded=10.38, lastInBudgetEnd=12.98,
+                     deadline=13, keyboardExperiment="NOT_RUN", outcome="sameFrontOwnerNoKeyAfterOrdinaryHide", beforeFreshOrdinaryHide=rows)
+        focus = dict(homeThenHide=trial, parkedOwner=dict(ownerWrites=0, reason="freshOrdinaryHideAlreadyReleasedOriginalKey"))
+        self.assertTrue(parked_owner_observed(focus, {}, "nonce", fresh_visible=True))
+        self.assertFalse(parked_owner_observed(focus, {}, "nonce"))
+        for delta in (dict(clearAttempts=1), dict(nativeYellowAttempts=1), dict(beforeFreshOrdinaryHide=rows[:1]),
+                      dict(beforeFreshOrdinaryHide=[rows[0], rows[0]]), dict(freshVisibleKeyConfirmed=10.19), dict(originalReturnConfirmed=False)):
+            self.assertFalse(parked_owner_observed(dict(focus, homeThenHide=dict(trial, **delta)), {}, "nonce", fresh_visible=True))
+        self.assertFalse(parked_owner_observed(focus, {"sealed": 7}, "nonce", fresh_visible=True))
+
+    def test_second_disposable_run_requires_original_cleanup_independent_of_dock_outcome(self):
+        engine = dict(status="UNKNOWN", nonce="abc", cleanup=True, qualificationGranted=False, checks={"cleanup": {"status": "PASS"}})
+        children = [{"command": "ownedWindowQuit", "exit": 0}]*2
+        workspace = {"status": "READY", "cleanup": True}
+        self.assertTrue(yellow_run_returned(engine, "abc", 1, children, workspace))
+        for e, exit_code, c, w in ((dict(engine, nonce="x"), 1, children, workspace), (engine, -9, children, workspace),
+                                   (dict(engine, cleanup=False), 1, children, workspace), (engine, 1, children[:1], workspace),
+                                   (engine, 1, children, dict(workspace, cleanup=False))):
+            self.assertFalse(yellow_run_returned(e, "abc", exit_code, c, w))
 
     def test_home_hide_requires_real_visible_reappearance_and_post_deadline_keyboard(self):
         trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5,

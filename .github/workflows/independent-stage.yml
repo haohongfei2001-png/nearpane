@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, natural-sibling, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, natural-sibling, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -38,7 +38,7 @@ permissions:
 jobs:
   yellow-focus:
     name: Guarded native yellow fixture
-    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]'))) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]'))) }}
     runs-on: xcode-27
     timeout-minutes: 12
     steps:
@@ -49,6 +49,7 @@ jobs:
         env:
           VISIBLE_RECEIVER: ${{ inputs.native_lane == 'yellow-visible' || contains(github.event.head_commit.message, '[yellow-visible]') }}
           OWNER_VISIBILITY: ${{ inputs.native_lane == 'yellow-owner-visibility' || contains(github.event.head_commit.message, '[yellow-owner-visibility]') }}
+          DOCK_AND_OWNER: ${{ inputs.native_lane == 'yellow-dock-and-owner' || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') }}
           ORIGINAL_DOCK: ${{ inputs.native_lane == 'yellow-dock-identity' || contains(github.event.head_commit.message, '[yellow-dock-identity]') }}
           PAIRED_ACTIONS: ${{ inputs.native_lane == 'yellow-native-actions' || contains(github.event.head_commit.message, '[yellow-native-actions]') }}
           PARKED_OWNER: ${{ inputs.native_lane == 'yellow-parked-owner' || contains(github.event.head_commit.message, '[yellow-parked-owner]') }}
@@ -56,16 +57,31 @@ jobs:
           HOME_THEN_HIDE: ${{ inputs.native_lane == 'yellow-home-hide' || contains(github.event.head_commit.message, '[yellow-home-hide]') }}
         run: |
           args=(--scope runtime --yellow-focus)
-          if [[ "$PAIRED_ACTIONS" == true ]]; then
+          if [[ "$PAIRED_ACTIONS" == true || "$DOCK_AND_OWNER" == true ]]; then
             # Share the exact Rust archive. The first OBSERVED exit includes
             # all-window, fixture-process and desktop cleanup before a new nonce.
             root="$RUNNER_TEMP/yellow-focus"
             mkdir -p "$root"
-            python3 -B scripts/acceptance/independent-stage/run.py "$root/raise" "${args[@]}" --original-raise
-            archive=$(tail -n 1 "$root/raise/build-engine.log")
+            first=raise
+            first_flag=--original-raise
+            second_flag=--parked-owner
+            if [[ "$DOCK_AND_OWNER" == true ]]; then
+              first=dock
+              first_flag=--original-dock
+              second_flag=--fresh-parked-owner
+            fi
+            first_exit=0
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/$first" "${args[@]}" "$first_flag" || first_exit=$?
+            if [[ "$first_exit" != 0 ]]; then
+              if [[ "$DOCK_AND_OWNER" != true ]]; then exit "$first_exit"; fi
+              # The Dock outcome stays incomplete. Only independently confirmed
+              # original-window, child-process and CI-desktop cleanup allows reuse.
+              python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["runtime"].get("diagnosticCleanupConfirmed") is not True)' "$root/$first/summary.json"
+            fi
+            archive=$(tail -n 1 "$root/$first/build-engine.log")
             test -f "$archive"
-            python3 -B scripts/acceptance/independent-stage/run.py "$root/parked" "${args[@]}" --parked-owner --archive "$archive"
-            exit 0
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/parked" "${args[@]}" "$second_flag" --archive "$archive"
+            exit "$first_exit"
           fi
           if [[ "$VISIBLE_RECEIVER" == true ]]; then args+=(--visible-receiver); fi
           if [[ "$OWNER_VISIBILITY" == true ]]; then args+=(--owner-visibility); fi
@@ -345,7 +361,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'source-compatibility'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'source-compatibility'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:

@@ -28,30 +28,20 @@ static int homeHideHiddenFocus(NSDictionary *sample,NSDictionary *target) {
     if(yellowKeyFront(front,target,YES)&&[fixture[@"main"] isEqual:@NO]&&[fixture[@"key"] isEqual:@NO])return 1;
     return 0;
 }
-static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
-    NSDictionary *sibling=targets[1];uint64_t parked=[sibling[@"parking"] unsignedLongLongValue];
-    NSArray *inventory=allSpaces();uint32_t required=NP_AX_VALID|NP_CG_VALID|NP_MEMBERSHIP_VALID|NP_HIDDEN|NP_OWNED;
-    NSMutableDictionary *r=[@{@"outcome":@"originalMinimizedNoFocusUnconfirmed",@"observed":@NO,
-        @"productionQualification":@NO,@"inputUsedForRetirement":@NO,@"ordinaryHideAttempts":@0,@"clearAttempts":@0,
-        @"keyboardExperiment":@"NOT_RUN",@"onscreenReappearance":@NO,@"originalHome":@(home.id),@"expectedParking":@(parked),
-        @"target":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
-        @"group":target[@"group"],@"siblingGroup":sibling[@"group"],@"member":target[@"member"],@"lifetime":target[@"lifetime"],
-        @"generation":generation.UUIDString,@"epoch":@(epoch),@"originalInventory":inventory?:@[]} mutableCopy];
-    if(!inventory||!parked||parked==home.id||![inventory containsObject:@(parked)]||
-       ![target[@"group"] isEqual:sibling[@"group"]]||[target[@"member"] isEqual:sibling[@"member"]]||
-       [target[@"lifetime"] isEqual:sibling[@"lifetime"]]||!fixtureConsoleAvailable())return r;
+static double yellowRestoreOriginalAtHome(NSMutableDictionary *r,NSDictionary *target,AXUIElementRef receiver,
+                                          YellowNumberReader reader,NSArray *inventory) {
     Boolean settable=false;AXError canSet=AXUIElementIsAttributeSettable(receiver,kAXMinimizedAttribute,&settable);
     r[@"settableRead"]=@(canSet);r[@"settable"]=@(settable);
     NSArray *pre=yellowVisibilityPair(target,receiver,reader,yellowNow()+1.5);r[@"minimizedOnHome"]=pre;
     if(pre.count!=2||canSet!=kAXErrorSuccess||!settable||!yellowVisibilityKnown(pre,0,INFINITY,@"known")||
-       !yellowVisibilityBoth(pre,YES,YES)||!ownerMatches(target)||![inventory isEqual:allSpaces()])return r;
-    for(NSDictionary *s in pre)if(!([s[@"cgOnScreen"] isEqual:@NO]||[s[@"cgRead"] isEqual:@0]))return r;
+       !yellowVisibilityBoth(pre,YES,YES)||!ownerMatches(target)||![inventory isEqual:allSpaces()])return 0;
+    for(NSDictionary *s in pre)if(!([s[@"cgOnScreen"] isEqual:@NO]||[s[@"cgRead"] isEqual:@0]))return 0;
     double start=yellowNow(),deadline=start+3;
     r[@"start"]=@(start);r[@"deadline"]=@(deadline);r[@"clearAttempts"]=@1;
     AXError code=AXUIElementSetAttributeValue(receiver,kAXMinimizedAttribute,kCFBooleanFalse);
     r[@"clearCode"]=@(code);double cleared=yellowNow();r[@"clearEnded"]=@(cleared);
     r[@"outcome"]=@"ordinaryHomeClearUnconfirmed";
-    if(code!=kAXErrorSuccess||cleared>=deadline)return r;
+    if(code!=kAXErrorSuccess||cleared>=deadline)return 0;
 
     // Read during native deminiaturization. Only the exact original can
     // authorize the ordinary HIDE. A foreground/Space change stops the arm.
@@ -83,7 +73,7 @@ static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementR
                 r[@"passiveAfterStop"]=yellowVisibilitySample(target,receiver,reader);
                 r[@"passiveInventoryAfterStop"]=allSpaces()?:NSNull.null;
             }
-            return r;
+            return 0;
         }
         if([s[@"end"] doubleValue]>deadline)break;
         key=[s[@"known"] boolValue]&&[s[@"originalAX"][@"minimized"] isEqual:@NO]&&
@@ -92,8 +82,44 @@ static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementR
         pump(MIN(.035,MAX(0,deadline-yellowNow())));
     }
     r[@"visibleKeyObserved"]=@(key);r[@"outcome"]=@"originalVisibleKeyUnconfirmed";
-    if(!key||!ownerMatches(target)||!fixtureConsoleAvailable()||yellowNow()>=deadline-.001)return r;
+    if(!key||!ownerMatches(target)||!fixtureConsoleAvailable()||yellowNow()>=deadline-.001)return 0;
     r[@"productOutcome"]=@"visibleOriginalReappearedDuringYellowRetirement";
+    return deadline;
+}
+static double yellowFreshKeyAtHome(NSMutableDictionary *r,NSDictionary *target,AXUIElementRef receiver,
+                                  YellowNumberReader reader,NSArray *inventory) {
+    double start=yellowNow(),deadline=start+3;
+    r[@"start"]=@(start);r[@"deadline"]=@(deadline);r[@"nativeYellowAttempts"]=@0;
+    r[@"outcome"]=@"freshVisibleKeyAtHomeUnconfirmed";
+    pump(.08);
+    NSArray *pre=yellowVisibilityPair(target,receiver,reader,deadline);r[@"beforeFreshOrdinaryHide"]=pre;
+    if(!yellowVisibilityKnown(pre,start,deadline,@"known")||!yellowVisibilityBoth(pre,NO,NO)||
+       ![inventory isEqual:allSpaces()]||!ownerMatches(target)||!fixtureConsoleAvailable())return 0;
+    for(NSDictionary *row in pre){
+        NSDictionary *fixture=row[@"fixture"];
+        if(![row[@"cgOnScreen"] isEqual:@YES]||![fixture[@"main"] isEqual:@YES]||
+           ![fixture[@"windowCount"] isEqual:@0]||![fixture[@"appCount"] isEqual:@0]||
+           ![fixture[@"unassignedCount"] isEqual:@0]||![row[@"exactDockTileCount"] isEqual:@0])return 0;
+    }
+    r[@"visibleKeyObserved"]=@YES;r[@"freshVisibleKeyConfirmed"]=@(yellowNow());
+    return deadline;
+}
+static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementRef receiver,YellowNumberReader reader,BOOL freshVisible) {
+    NSDictionary *sibling=targets[1];uint64_t parked=[sibling[@"parking"] unsignedLongLongValue];
+    NSArray *inventory=allSpaces();uint32_t required=NP_AX_VALID|NP_CG_VALID|NP_MEMBERSHIP_VALID|NP_HIDDEN|NP_OWNED;
+    NSMutableDictionary *r=[@{@"outcome":@"originalMinimizedNoFocusUnconfirmed",@"observed":@NO,
+        @"productionQualification":@NO,@"inputUsedForRetirement":@NO,@"ordinaryHideAttempts":@0,@"clearAttempts":@0,
+        @"keyboardExperiment":@"NOT_RUN",@"onscreenReappearance":@NO,@"originalHome":@(home.id),@"expectedParking":@(parked),
+        @"target":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
+        @"group":target[@"group"],@"siblingGroup":sibling[@"group"],@"member":target[@"member"],@"lifetime":target[@"lifetime"],
+        @"generation":generation.UUIDString,@"epoch":@(epoch),@"originalInventory":inventory?:@[]} mutableCopy];
+    if(!inventory||!parked||parked==home.id||![inventory containsObject:@(parked)]||
+       ![target[@"group"] isEqual:sibling[@"group"]]||[target[@"member"] isEqual:sibling[@"member"]]||
+       [target[@"lifetime"] isEqual:sibling[@"lifetime"]]||!fixtureConsoleAvailable())return r;
+    r[@"source"]=freshVisible?@"freshVisibleKeyNoYellow":@"originalMinimizedHome";
+    double deadline=freshVisible?yellowFreshKeyAtHome(r,target,receiver,reader,inventory):
+        yellowRestoreOriginalAtHome(r,target,receiver,reader,inventory);
+    if(deadline<=yellowNow())return r;
     NPRequest req=windowRequest(target);NPReceipt receipt={0};
     double remaining=deadline-yellowNow();if(remaining<=.001)return r;
     req.timeout_ms=(uint32_t)(remaining*1000);target[@"attempted"]=@YES;writeCount++;
@@ -132,6 +158,7 @@ static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementR
         if([s[@"end"] doubleValue]>deadline)break;
         lastEnd=[s[@"end"] doubleValue];int state=homeHideHiddenFocus(s,target);
         NSDictionary *fixture=[s[@"fixture"] isKindOfClass:NSDictionary.class]?s[@"fixture"]:nil;
+        if(freshVisible&&state==2&&(![fixture[@"key"] isEqual:@YES]||![fixture[@"main"] isEqual:@YES]))state=0;
         double beat=[fixture[@"uptime"] doubleValue];
         if(!state||state!=lastState){consecutive=0;lastBeat=0;}
         if(state&&beat>lastBeat&&beat>=[r[@"readbackEnded"] doubleValue]){consecutive++;lastBeat=beat;}
@@ -151,7 +178,8 @@ static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementR
     if(yellowNow()<deadline)pump(deadline-yellowNow());
     NSDictionary *fresh=yellowSample(target,receiver,reader);r[@"beforeIndependentKey"]=fresh;
     if([fresh[@"start"] doubleValue]<deadline||homeHideHiddenFocus(fresh,target)!=2||
-       !homeHideContext(target,fresh[@"front"],inventory))return r;
+       !homeHideContext(target,fresh[@"front"],inventory)||
+       (freshVisible&&(![fresh[@"fixture"][@"key"] isEqual:@YES]||![fresh[@"fixture"][@"main"] isEqual:@YES])))return r;
     NSDictionary *routing=sendYellowKey(target,YES,NO,receiver,reader);r[@"independentRouting"]=routing;
     r[@"outcome"]=@"retainedLogicalFocusKeyboardUnknown";r[@"keyboardExperiment"]=@"ATTEMPTED";
     if(![routing[@"verified"] boolValue]||![routing[@"sent"] boolValue]||[routing[@"timestamp"] doubleValue]<deadline)return r;
