@@ -59,13 +59,31 @@ static NSDictionary *yellowHomeThenHide(NSMutableDictionary *target,AXUIElementR
     BOOL key=NO;
     while(yellowNow()<deadline){
         NSDictionary *s=yellowVisibilitySample(target,receiver,reader);[visible addObject:s];
-        if(!homeHideContext(target,s[@"openingFront"],inventory)||!homeHideContext(target,s[@"closingFront"],inventory)||
-           ![s[@"originalDesktopCurrent"] boolValue]){
-            r[@"outcome"]=@"foregroundOrSpaceChangedDuringHomeRestore";return r;
-        }
         if([s[@"cgOnScreen"] isEqual:@YES]){
             r[@"onscreenReappearance"]=@YES;
             if(!r[@"firstReappearanceRead"])r[@"firstReappearanceRead"]=s[@"end"];
+        }
+        NSDictionary *opening=s[@"openingFront"], *closing=s[@"closingFront"];
+        NSArray *nowSpaces=allSpaces();
+        BOOL ownerCurrent=[opening[@"workspacePID"] isEqual:target[@"pid"]]&&
+            [closing[@"workspacePID"] isEqual:target[@"pid"]]&&
+            [opening[@"workspaceBirth"] isEqual:target[@"birth"]]&&
+            [closing[@"workspaceBirth"] isEqual:target[@"birth"]]&&ownerMatches(target);
+        if(!ownerCurrent||![s[@"originalDesktopCurrent"] boolValue]||![inventory isEqual:nowSpaces]){
+            r[@"contextAtStop"]=@{@"ownerStillOriginal":@(ownerCurrent),@"expectedIDs":inventory,
+                @"observedIDs":nowSpaces?:NSNull.null,@"currentHome":s[@"originalDesktopCurrent"],
+                @"openingFront":opening,@"closingFront":closing};
+            r[@"outcome"]=!ownerCurrent?@"foregroundOwnerChangedDuringHomeRestore":
+                ![s[@"originalDesktopCurrent"] boolValue]?@"currentDesktopChangedDuringHomeRestore":
+                nowSpaces?@"spaceInventoryChangedDuringHomeRestore":@"spaceInventoryUnreadableDuringHomeRestore";
+            // The first divergence permanently ends this write sequence. Observe
+            // the same original and inventory once more to classify the transition.
+            if(ownerCurrent&&yellowNow()+.16<deadline){
+                pump(.16);
+                r[@"passiveAfterStop"]=yellowVisibilitySample(target,receiver,reader);
+                r[@"passiveInventoryAfterStop"]=allSpaces()?:NSNull.null;
+            }
+            return r;
         }
         if([s[@"end"] doubleValue]>deadline)break;
         key=[s[@"known"] boolValue]&&[s[@"originalAX"][@"minimized"] isEqual:@NO]&&
