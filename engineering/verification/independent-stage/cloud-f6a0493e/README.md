@@ -63,8 +63,13 @@ Warm activation 每次减少一个重复完整 witness，即18次 witness、54�
 
 ```sh
 python3 engineering/verification/independent-stage/cloud-f6a0493e/analyze_trace.py \
-  /path/to/extracted/independent-comparison --output /tmp/p0-trace-summary.json
+  engineering/verification/independent-stage/cloud-f6a0493e/raw-abba/independent-comparison \
+  --output /tmp/p0-trace-summary.json
 ```
+
+`raw-abba` 与 `raw-full` 保存原始收据、日志和终态；大的文件以 `.gz` 无损保存，脚本透明读取压缩形式。
+它也可直接读取从 Actions 解压的原始 `independent-comparison` 目录。
+跨收据的原始字节与压缩字节哈希见相邻 `pro-final-20261130/packet-manifest.json`。
 
 所有 phase 时间均为墙钟。标有 `NESTED` 的时间包含在上级 phase 中，不能相加。
 真正尾部按同一输入的时间点对齐，不用两个总体中位数相减。

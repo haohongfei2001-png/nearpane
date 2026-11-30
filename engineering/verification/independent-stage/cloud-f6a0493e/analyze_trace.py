@@ -6,6 +6,7 @@ removed work; elapsed differences still include scheduling and background load.
 """
 import argparse
 import collections
+import gzip
 import hashlib
 import json
 from pathlib import Path
@@ -16,14 +17,20 @@ def distribution(values):
         return {"samples": 0, "median": None, "min": None, "max": None}
     return {"samples": len(values), "median": statistics.median(values), "min": min(values), "max": max(values)}
 
+def raw_bytes(path):
+    """The committed packet losslessly compresses original large receipts."""
+    if path.is_file():
+        return path.read_bytes()
+    return gzip.decompress(path.with_name(path.name + ".gz").read_bytes())
+
 def analyze(base):
     comparison_path = base / "comparison.json"
-    comparison = json.loads(comparison_path.read_text())
+    comparison = json.loads(raw_bytes(comparison_path))
     assert comparison["comparison"]["status"] == "COMPARABLE"
     assert comparison["order"] == "ABBA"
     source_files = {}
     def source(path):
-        data = path.read_bytes()
+        data = raw_bytes(path)
         source_files[str(path.relative_to(base))] = {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
         return data
     source(comparison_path)
