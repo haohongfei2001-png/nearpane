@@ -1,0 +1,100 @@
+import copy
+import json
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+
+from signed_cohort import phase_evidence_names, validate_scenario
+from signed_selection import check_authorization, copy_original
+
+
+class SelectionTests(unittest.TestCase):
+    def setUp(self):
+        self.plan={"opening":{"display":str(uuid.uuid4())},"cohort":{"home":11,"neighbor":12,
+                   "pair":[{"id":11,"uuid":str(uuid.uuid4())},{"id":12,"uuid":str(uuid.uuid4())}]}}
+        self.config=dict(schema=1,nonce=str(uuid.uuid4()),purpose="product",productScenario="mixedSelection",
+                         iterations=10,profile="profile",output="phase",fixtures=[],r4Controller="c",systemHelper="s")
+
+    def test_named_product_arms_are_separate_from_crash(self):
+        for name in ("mixedSelection","rapidTakeover","physicalGestures"):
+            bad=dict(self.config,productScenario=name,purpose="hostCrash")
+            with self.assertRaises(ValueError):
+                validate_scenario(bad,self.plan,None,(1,2,3,4,5))
+        for name in ("full","physicalGestures","mixedSelection"):
+            validate_scenario(dict(self.config,productScenario=name),self.plan,None,(1,2,3,4,5))
+        with self.assertRaises(ValueError):
+            validate_scenario(dict(self.config,operatorRapid={}),self.plan,None,(1,2,3,4,5))
+        with self.assertRaises(ValueError):
+            validate_scenario(dict(self.config,productScenario="anything"),self.plan,None,(1,2,3,4,5))
+
+    def test_rapid_scope_requires_exact_live_counters_and_ordinary_pair(self):
+        hid=(1,2,4,8,16)
+        binding=dict(nonce=self.config["nonce"],home=11,pair=self.plan["cohort"]["pair"],display=self.plan["opening"]["display"],input=list(hid))
+        config=dict(self.config,productScenario="rapidTakeover",operatorRapid=binding)
+        with patch("signed_cohort.hardware",return_value=hid),patch("signed_cohort.twice") as physical:
+            validate_scenario(config,self.plan,None,hid)
+            physical.assert_called_once()
+            for key,value in (("nonce",str(uuid.uuid4())),("home",12),("pair",[]),("input",[0]*5)):
+                with self.assertRaises(ValueError):
+                    validate_scenario(dict(config,operatorRapid=dict(binding,**{key:value})),self.plan,None,hid)
+            with self.assertRaises(ValueError):
+                validate_scenario(config,self.plan,None,hid[:-1]+(17,))
+        with patch("signed_cohort.hardware",return_value=hid),patch("signed_cohort.twice",side_effect=ValueError("occupied")):
+            with self.assertRaises(ValueError):
+                validate_scenario(config,self.plan,None,hid)
+
+    def test_phase_evidence_contains_original_consumption_and_static_signed_transcript(self):
+        challenge=str(uuid.uuid4())
+        paths=phase_evidence_names([{"phase":"product","directory":"/test/host."+challenge}])
+        self.assertEqual(set(paths),{"r4-cohort-product.json",*("host."+challenge+"/"+p for p in
+                                   ("config.json","r4-cohort-request.json","r4-cohort-consumed.json","r4-cohort-signature.der"))})
+        with self.assertRaises(ValueError):
+            phase_evidence_names([{"phase":"other","directory":"/test/host."+challenge}])
+
+    def test_copy_never_follows_external_symlinks_or_replaces_an_attachment(self):
+        import hashlib
+        from types import SimpleNamespace
+        release=SimpleNamespace(sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest())
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp).resolve()
+            source=root/"original"; source.mkdir()
+            outside=root/"extra";outside.write_bytes(b"outside")
+            (source/"link").symlink_to(outside)
+            with self.assertRaises(ValueError):
+                copy_original(source/"link",root/"first",source,release)
+            (source/"row").write_bytes(b"row")
+            copy_original(source/"row",root/"first",source,release)
+            with self.assertRaises(FileExistsError):
+                copy_original(source/"row",root/"first",source,release)
+            with self.assertRaises(ValueError):
+                copy_original(source/"row",root/"second",source,release,"0"*64)
+
+    def test_pair_cannot_be_replayed_with_different_package_or_another_window(self):
+        from signed_cohort import sha
+        from types import SimpleNamespace
+        n=str(uuid.uuid4()); boot=str(uuid.uuid4()); evidence=str(uuid.uuid4())
+        config=json.dumps({"profile":"/fixture/profile"}).encode()
+        worker={"hostPID":41,"hostBirth":51,"hostCDHash":"a"*40,"installedWorkerSHA256":"e"*64,"bootID":boot}
+        originals=[{"pid":88+i//2,"birth":19+i//2,"number":81+i,"index":i%2,"executable":"/fake/"+str(i//2),"frame":[0,2,3,4]}
+                   for i in range(3)]
+        grants=[{**{k:rows[0][k] for k in ("pid","birth","executable")},"windows":[{"number":r["number"],"index":r["index"],
+                 "frame":dict(zip(("x","y","width","height"),r["frame"]))} for r in rows]} for rows in (originals[:2],originals[2:])]
+        req={"purpose":"nearpane.r4.signed-product-cohort.v1","phase":"product","evidenceID":evidence,"sourceRevision":"0"*40,
+             "hostCDHash":worker["hostCDHash"],"workerSHA256":worker["installedWorkerSHA256"],"hostPID":41,"hostBirth":51,
+             "bootID":boot,"configurationSHA256":sha(config),"nonce":n,"home":42,"profile":"/fixture/profile/Nearpane",
+             "profileInode":282,"profileDevice":2,"fixtures":grants}
+        package={"sourceRevision":"0"*40,"app":{"hostCDHash":worker["hostCDHash"],"spacesWorkerSHA256":worker["installedWorkerSHA256"]}}
+        run=SimpleNamespace(worker=worker,nonce=n,engine={"ordinaryHome":42,"enrolledWindows":originals})
+        def verify(row):
+            return check_authorization(json.dumps(row).encode(),b"",config,run,{"evidenceID":evidence,"publicKeyDER":""},package)
+        with patch("signed_selection.verify_der"):
+            self.assertEqual(verify(req),req)
+            for name,value in (("sourceRevision","f"*40),("hostPID",39),("home",77),("configurationSHA256","7"*64)):
+                with self.assertRaises(ValueError):
+                    verify(dict(req,**{name:value}))
+            altered=copy.deepcopy(req)
+            altered["fixtures"][0]["windows"][1]["number"]=999
+            with self.assertRaises(ValueError):
+                verify(altered)

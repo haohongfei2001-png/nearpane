@@ -37,7 +37,7 @@ def build_workspace(out, execute, reader=None):
             "sha256": hashlib.sha256(workspace.read_bytes()).hexdigest()}
 
 
-def build(archive: Path, out: Path, *, controller_only=False, stdout=None, stderr=None):
+def build(archive: Path, out: Path, *, controller_only=False, signed_measurement=False, stdout=None, stderr=None):
     out.mkdir(parents=True, exist_ok=False)
     apps = {}
     def execute(command):
@@ -84,6 +84,16 @@ def build(archive: Path, out: Path, *, controller_only=False, stdout=None, stder
         apps["SplitViewHelper"] = {"bundle": identifier, "executable": str(helper),
                                    "sha256": hashlib.sha256(helper.read_bytes()).hexdigest()}
         apps["CIWorkspace"] = build_workspace(out, execute, reader)
+    if signed_measurement:
+        observer = out / "FeedbackFrames"
+        execute(["xcrun", "swiftc", "-O", "-parse-as-library", "-D", "R4_SIGNED_OBSERVER", "-import-objc-header",
+                 str(HERE / "r4-signed-host.h"), str(HERE / "feedback-frames.swift"), "-o", str(observer)])
+        identifier = "com.holdsnow.nearpane.independent-stage-feedback"
+        execute(["codesign", "--force", "--sign", os.environ.get("NP_ENGINE_FIXTURE_SIGN_IDENTITY", "-"),
+                 "--timestamp=none", "--identifier", identifier, str(observer)])
+        execute(["codesign", "--verify", "--strict", str(observer)])
+        apps["FeedbackFrames"] = {"bundle": identifier, "executable": str(observer),
+                                  "sha256": hashlib.sha256(observer.read_bytes()).hexdigest()}
     revision = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip()
     dirty = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all"], text=True).strip()
     (out / "build.json").write_text(json.dumps({"schema": 1, "apps": apps, "sourceRevision": revision, "sourceState": "modified" if dirty else "clean",
@@ -93,13 +103,14 @@ def build(archive: Path, out: Path, *, controller_only=False, stdout=None, stder
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--signed-measurement", action="store_true", help="include the signed external feedback frame observer")
     p.add_argument("--workspace-only", action="store_true")
     p.add_argument("path", type=Path)
     p.add_argument("output", type=Path, nargs="?")
     a = p.parse_args()
-    if a.workspace_only and a.output is None:
+    if a.workspace_only and a.output is None and not a.signed_measurement:
         print(json.dumps(build_workspace(a.path.resolve(), lambda command: subprocess.run(command, check=True)), indent=2))
     elif not a.workspace_only and a.output is not None:
-        print(json.dumps(build(a.path.resolve(strict=True), a.output.resolve()), indent=2))
+        print(json.dumps(build(a.path.resolve(strict=True), a.output.resolve(), signed_measurement=a.signed_measurement), indent=2))
     else:
         p.error("use <archive> <output> or --workspace-only <output>")

@@ -89,7 +89,7 @@ def sign_identity(path, identifier, release):
     return release.arm64_cdhash(path)
 
 
-def kit_subject(kit, pin, revision, release):
+def kit_subject(kit, pin, revision, release, *, feedback=False):
     require(kit == kit.resolve(strict=True) and (kit/"build.json").resolve(strict=True).parent == kit,
             "noncanonical fixture kit")
     raw = raw_file(kit/"build.json", limit=65536)
@@ -98,8 +98,9 @@ def kit_subject(kit, pin, revision, release):
     require(manifest.get("sourceRevision") == revision and manifest.get("sourceState") == "clean",
             "fixture kit was not built from the sealed revision")
     result = {}
-    for name, ident in IDS.items():
-        bundle = kit/(name + ".app") if name != "SplitViewHelper" else kit/name
+    ids = dict(IDS, FeedbackFrames="com.holdsnow.nearpane.independent-stage-feedback") if feedback else IDS
+    for name, ident in ids.items():
+        bundle = kit/name if name in ("FeedbackFrames","SplitViewHelper") else kit/(name+".app")
         executable = bundle/"Contents/MacOS"/name if bundle != kit/name else bundle
         row = manifest["apps"][name]
         require(executable == executable.resolve(strict=True) and bundle == bundle.resolve(strict=True)
@@ -209,10 +210,11 @@ def await_file(path, child, deadline):
 
 
 class PhaseLauncher:
-    def __init__(self, session, env, pin, metadata, plan, tools, children, original, hid, release):
+    def __init__(self, session, env, pin, metadata, plan, tools, children, original, hid, release, observer, on_launch=None):
         self.session, self.env, self.pin, self.metadata = session, env, pin, metadata
         self.plan, self.tools, self.children, self.original = plan, tools, children, original
         self.hid, self.release, self.history = hid, release, []
+        self.observer, self.on_launch = observer, on_launch
 
     def __call__(self, config, stdout, stderr):
         phase = config["purpose"]
@@ -229,10 +231,12 @@ class PhaseLauncher:
         request, pending, delivery = [folder/name for name in ("r4-cohort-request.json","r4-cohort-signature.pending","r4-cohort-signature.der")]
         importlib.import_module("publish-candidate").require_stopped(APP)
         require(hardware() == self.hid, "physical input changed before Host startup")
-        child = subprocess.Popen([HOST, "--independent-stage-signed-cohort", path], env=self.env,
+        child = subprocess.Popen([HOST, "--independent-stage-signed-cohort", path], env=dict(self.env,NP_SPACES_LAUNCH_TRACE="1"),
                                  stdout=stdout, stderr=stderr, start_new_session=True)
         self.history.append({"phase":phase, "directory":str(folder), "pid":child.pid})
         try:
+            if self.on_launch is not None:
+                self.on_launch(child,folder)
             deadline = time.monotonic() + 165
             raw = await_file(request, child, deadline)
             original_fixtures = grants_for(config["fixtures"], self.original)
@@ -259,6 +263,7 @@ class PhaseLauncher:
                 read = baseline(folder/label, config, self.tools["Controller"]["binary"], self.env, expected["home"])
                 require(read["originalSpaceInventory"] == self.original["originalSpaceInventory"]
                         and grants_for(config["fixtures"], read) == original_fixtures, "original three windows did not return")
+                validate_scenario(config,self.plan,self.observer,self.hid)
                 validate_request(raw, expected)
             check_live("before-signing")
             write(folder/"supervisor-request-review.json", {"phase":phase,"challenge":challenge,"requestSHA256":sha(raw),
@@ -276,6 +281,25 @@ class PhaseLauncher:
                 child.terminate()
                 child.wait(timeout=15)
             raise
+
+
+def validate_scenario(config,plan,observer,initial_hid):
+    scenario = config["productScenario"]
+    rapid = scenario == "rapidTakeover"
+    fields = {"schema","nonce","purpose","productScenario","iterations","profile","output","fixtures","r4Controller","systemHelper"}
+    if rapid:
+        fields.add("operatorRapid")
+    require(set(config) == fields and type(config["schema"]) is int and config["schema"] == 1
+            and type(config["iterations"]) is int and config["iterations"] == 10 and config["purpose"] in PHASES
+            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","physicalGestures")),
+            "unexpected product scenario or configuration fields")
+    if rapid:
+        expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
+                    "display":plan["opening"]["display"],"input":list(initial_hid)}
+        require(config["operatorRapid"] == expected and all(type(c) is int for c in config["operatorRapid"]["input"])
+                and tuple(initial_hid) == hardware(), "rapid configuration changed the operator binding")
+        neighbor = plan["cohort"]["neighbor"]
+        twice(lambda:snapshot(observer,[neighbor]),lambda r:r["stageManagerPreference"] == 0 and empty_pair(r,plan["opening"],[neighbor]))
 
 
 def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, operator, observer):
@@ -312,9 +336,8 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
     home = plan["cohort"]["home"]
     config_raw = raw_file(folder/"config.json",limit=65536,private=True)
     config = json.loads(config_raw)
-    require(set(config) == {"schema","nonce","purpose","productScenario","iterations","profile","output","fixtures",
-                            "r4Controller","systemHelper"} and config["schema"] == 1 and config["iterations"] == 10
-            and config["purpose"] in PHASES and config["productScenario"] == "full" and config["nonce"] == nonce
+    validate_scenario(config,plan,observer,hardware())
+    require(config["nonce"] == nonce
             and config["profile"] == str(profile) and config["output"] == str(folder)
             and config["r4Controller"] == str(vetted["Controller"]["binary"])
             and config["systemHelper"] == str(vetted["SplitViewHelper"]["binary"]), "unrecognized Host configuration")
@@ -354,6 +377,17 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
     return data,pin
 
 
+def phase_evidence_names(history):
+    files = []
+    for record in history:
+        phase = record["phase"]
+        folder = Path(record["directory"]).name
+        require(phase in PHASES and folder == "host."+uuid_text(folder.removeprefix("host.")), "invalid consumed phase")
+        files.append("r4-cohort-"+phase+".json")
+        files.extend(folder+"/"+leaf for leaf in ("config.json","r4-cohort-request.json","r4-cohort-signature.der","r4-cohort-consumed.json"))
+    return files
+
+
 def lifecycle_packet(session, product, package, release, history):
     """Index only this session's grants and original lifecycle evidence, excluding the private module/profile data."""
     name = "r4_same_profile_crash_recovery_and_lifecycle"
@@ -379,6 +413,7 @@ def lifecycle_packet(session, product, package, release, history):
                 file = session/"profile"/relative
             require(file == file.resolve(strict=True) and file.is_relative_to(session/"profile"/"Nearpane"), "unexpected worker evidence path")
             paths.add(str(file.relative_to(session)))
+    paths.update(phase_evidence_names(history))
     for phase in history:
         folder = Path(phase["directory"]).relative_to(session)
         for leaf in ("config.json","r4-cohort-request.json","r4-cohort-signature.der","supervisor-request-review.json",
@@ -421,6 +456,8 @@ def run(args):
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "use the R4 preset as the console owner")
     release = importlib.import_module("public-release")
+    if args.scenario == "physicalGestures":
+        import signed_gesture_session
     output = args.candidate.resolve(strict=True)
     subject = release.qualification_subject(output)
     package = json.loads((output/"package-verification.json").read_bytes())
@@ -428,7 +465,7 @@ def run(args):
             and sign_identity(APP,release.HOST_ID,release) == subject["hostCDHash"] == package["app"]["hostCDHash"]
             and release.sha(HOST) == package["app"]["executableSHA256"], "installed Host differs from the sealed candidate")
     pin = release.validate_pin(release.info(APP)[release.R4_PIN_KEY])
-    tools = kit_subject(args.kit,args.kit_manifest_sha256,package["sourceRevision"],release)
+    tools = kit_subject(args.kit,args.kit_manifest_sha256,package["sourceRevision"],release,feedback=args.scenario=="mixedSelection")
     publisher = importlib.import_module("publish-candidate")
     publisher.require_stopped(APP)
     require(subprocess.check_output(["/usr/sbin/sysctl","-n","hw.model"],text=True).strip() == "Mac17,3"
@@ -455,9 +492,20 @@ def run(args):
         fixture_closure_safe = True
         home = plan["cohort"]["home"]
         ids = [x["id"] for x in plan["cohort"]["pair"]]
-        config = {"schema":1,"nonce":nonce,"purpose":"product","productScenario":"full","iterations":10,
+        config = {"schema":1,"nonce":nonce,"purpose":"product","productScenario":args.scenario,"iterations":10,
                   "profile":str(profile),"fixtures":[],"r4Controller":str(tools["Controller"]["binary"]),
                   "systemHelper":str(tools["SplitViewHelper"]["binary"])}
+        if args.scenario == "rapidTakeover":
+            config["operatorRapid"] = {"nonce":nonce,"home":home,"pair":plan["cohort"]["pair"],
+                                       "display":plan["opening"]["display"],"input":list(hid)}
+        selection = args.scenario in ("mixedSelection","rapidTakeover")
+        gesture = args.scenario == "physicalGestures"
+        gesture_observation = None
+        frame_stack = files.enter_context(ExitStack())
+        folder = None
+        def capture(child,folder):
+            import feedback_capture
+            feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
         try:
             write(session/"operator-opening.json",plan)
             staged = release.stage_qualification_fixture(output,profile/"Nearpane")
@@ -489,33 +537,52 @@ def run(args):
                 config["fixtures"].append({"directory":str(directory),"executable":str(exe),"pid":fixture.pid,"birth":state["birth"],
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
-            launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,children,engine,hid,release)
+            launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
+                                     children,engine,hid,release,args.observer,capture if args.scenario == "mixedSelection" else None)
             fixture_closure_safe = False
             with (session/"host.log").open("x") as out,(session/"host.stderr.log").open("x") as err:
                 child, folder = launcher(config,out,err)
+                if gesture:
+                    gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
+                                                                         dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
                 result = child.wait(timeout=240)
+            frame_stack.close()
             product = json.loads(raw_file(folder/"product-result.json",limit=16*1024*1024))
-            require(product.get("hostPID") == child.pid and product.get("hostBirth") == launcher.history[0]["hostBirth"]
-                    and full_product_handoff(product,{"exit":result},config),"normal product handoff not confirmed")
-            crash_dir = session/"product-crash"
-            crash = run_host_crash(HOST,tools["Controller"]["binary"],config,engine,crash_dir,env,product,
-                                   [f for _,f in children],signed_launcher=launcher)
-            restart = crash.get("restartReceipt") or {}
-            product.update(hostCrashReceipt=crash,sameProfileRestart=crash.get("sameProfileRestart","NOT_RUN"),
-                           hostCrashRecovery="PASS" if crash.get("crashRecovery",{}).get("status") == "PASS"
-                           and crash.get("crashedWorkerTerminal",{}).get("confirmed") is True else "UNKNOWN")
-            if restart.get("started") and (crash_dir/"restart-product-result.json").is_file():
-                life = json.loads(raw_file(crash_dir/"restart-product-result.json",limit=16*1024*1024))
-                product = attach_lifecycle(product,life,{"exit":restart.get("hostExit")})
-            write(session/"product-with-lifecycle.json",product)
-            if restart:
-                write(crash_dir/"same-profile-restart.json",restart)
-            if restart.get("cleanup") is True and restart.get("afterReadback") == "INDEPENDENT_READBACK_PASS":
-                fixture_closure_safe = True
-            require(crash["status"] == "PASS" and crash["cleanup"] is True and restart.get("cleanup") is True
-                    and product["hostCrashRecovery"] == product["sameProfileRestart"] == "PASS"
-                    and product.get("lifecycleReceipt",{}).get("status") == "PRODUCT_LIFECYCLE_PASS",
-                    "same-profile product lifecycle was not confirmed")
+            require(product.get("hostPID") == child.pid and product.get("hostBirth") == launcher.history[0]["hostBirth"],
+                    "returned Host differs from authorized child")
+            if gesture:
+                require(result == 0 and product.get("nonce") == nonce and product.get("productScenario") == "physicalGestures"
+                        and product.get("purpose") == "product" and product.get("profile") == config["profile"]
+                        and product.get("cleanup") is True,"signed gesture Host did not finish normally")
+                proof = completed_profile(config,product,HOST)
+                require(proof.get("matchingHostWorkers") and proof["matchingHostWorkers"] == proof["workers"]
+                        and confirm_home_and_workers(tools["Controller"]["binary"],readback_configuration(engine,{},HOST,"home"),
+                                                    proof,folder,"gesture-home-and-worker",env),"gesture Host worker or windows did not return")
+                product["originalProfileReturn"] = proof
+            elif selection:
+                from signed_selection import complete_arm
+                complete_arm(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result)
+            else:
+                require(full_product_handoff(product,{"exit":result},config),"normal product handoff not confirmed")
+                crash_dir = session/"product-crash"
+                crash = run_host_crash(HOST,tools["Controller"]["binary"],config,engine,crash_dir,env,product,
+                                       [f for _,f in children],signed_launcher=launcher)
+                restart = crash.get("restartReceipt") or {}
+                product.update(hostCrashReceipt=crash,sameProfileRestart=crash.get("sameProfileRestart","NOT_RUN"),
+                               hostCrashRecovery="PASS" if crash.get("crashRecovery",{}).get("status") == "PASS"
+                               and crash.get("crashedWorkerTerminal",{}).get("confirmed") is True else "UNKNOWN")
+                if restart.get("started") and (crash_dir/"restart-product-result.json").is_file():
+                    life = json.loads(raw_file(crash_dir/"restart-product-result.json",limit=16*1024*1024))
+                    product = attach_lifecycle(product,life,{"exit":restart.get("hostExit")})
+                write(session/"product-with-lifecycle.json",product)
+                if restart:
+                    write(crash_dir/"same-profile-restart.json",restart)
+                if restart.get("cleanup") is True and restart.get("afterReadback") == "INDEPENDENT_READBACK_PASS":
+                    fixture_closure_safe = True
+                require(crash["status"] == "PASS" and crash["cleanup"] is True and restart.get("cleanup") is True
+                        and product["hostCrashRecovery"] == product["sameProfileRestart"] == "PASS"
+                        and product.get("lifecycleReceipt",{}).get("status") == "PRODUCT_LIFECYCLE_PASS",
+                        "same-profile product lifecycle was not confirmed")
             fixture_closure_safe = True
             report["status"] = "PASS"
         except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError) as e:
@@ -548,23 +615,36 @@ def run(args):
                                                       and row.get("stageManagerPreference") == 0)
                 except (OSError,ValueError,subprocess.SubprocessError) as e:
                     report.update(status="UNKNOWN",returnError=str(e))
-            if (hardware() != hid or not report["physicalReturn"] or len(report["fixtureExit"]) != 2
+            end_hid = hardware()
+            report["hidBefore"],report["hidAfter"] = list(hid),list(end_hid)
+            report["hardwareUnchanged"] = end_hid == hid
+            if ((not gesture and not report["hardwareUnchanged"]) or not report["physicalReturn"] or len(report["fixtureExit"]) != 2
                     or any(row["exit"] != 0 or row["command"] not in ("ownedWindowQuit","alreadyExited") for row in report["fixtureExit"])):
                 report["status"] = "UNKNOWN"
-            if report["status"] == "PASS":
+            gesture_returned = (gesture and gesture_observation is not None and report["physicalReturn"] and
+                                len(report["fixtureExit"]) == 2 and len(report.get("returnedDesktops",[])) == 2)
+            if report["status"] == "PASS" or gesture_returned:
                 try:
-                    lifecycle_packet(session,product,package,release,launcher.history)
+                    if gesture:
+                        signed_gesture_session.finalize(session,folder,gesture_observation,product,report,package,release)
+                    elif selection:
+                        from signed_selection import archive_arm
+                        archive_arm(session,folder,report,config,product,engine,plan,package,release)
+                    else:
+                        lifecycle_packet(session,product,package,release,launcher.history)
                 except (OSError,ValueError,KeyError,TypeError,RuntimeError) as e:
                     report.update(status="UNKNOWN",reason="release evidence readback failed: " + str(e))
             write(session/"supervisor-result.json",report)
         print(json.dumps({"status":report["status"],"session":str(session),"reason":report.get("reason")}),flush=True)
         require(report["status"] == "PASS","see signed cohort receipts")
+        return session
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
+    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","physicalGestures"),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
     run(parser.parse_args())
