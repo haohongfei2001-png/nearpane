@@ -61,15 +61,22 @@ struct SidebarNaturalExtentTests {
         func waitForFrame(_ expected: SurfaceRect) async throws -> Bool {
             let started = ContinuousClock.now, deadline = started.advanced(by: .seconds(3))
             var lastSample = window.frame, samples = 0
+            func matches(_ frame: NSRect) -> Bool {
+                abs(frame.width - expected.width) <= 1 && abs(frame.minX - expected.x) <= 1
+            }
             repeat {
                 content.layoutSubtreeIfNeeded()
                 content.displayIfNeeded()
                 lastSample = window.frame; samples += 1
-                if abs(window.frame.width - expected.width) <= 1,
-                   abs(window.frame.minX - expected.x) <= 1 { return true }
+                if matches(lastSample) { return true }
                 try await Task.sleep(for: .milliseconds(20))
             } while ContinuousClock.now < deadline
-            frameFailure = "expected=\(expected); lastSample=\(lastSample); atDeadline=\(window.frame); content=\(content.bounds); samples=\(samples); elapsed=\(started.duration(to: .now))"
+            // The last suspension can resume after the deadline even though
+            // the native frame settled meanwhile. Inspect once without another
+            // wait or layout pass; failure must describe the current rectangle.
+            let atDeadline = window.frame
+            if matches(atDeadline) { return true }
+            frameFailure = "expected=\(expected); lastSample=\(lastSample); atDeadline=\(atDeadline); content=\(content.bounds); samples=\(samples); elapsed=\(started.duration(to: .now))"
             return false
         }
         let tools = try expected(0), three = try expected(3)
