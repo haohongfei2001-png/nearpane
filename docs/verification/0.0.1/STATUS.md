@@ -2,12 +2,23 @@
 
 Baseline: `87df21ba329053f6e819c4812c54608dc76f2984` (main).
 Branch: `feature/0.0.1-experience-v23`, PR #35. Public baseline remains 0.0.0 (101).
-Candidate identity: 0.0.1 (103); build 102 is already used by the separate R4 engineering work.
+Current candidate identity: 0.0.1 (104). The signed 103 candidate and its published module release remain immutable; build 102 is already used by the separate R4 engineering work.
 Latest main `1dbcc235e4539782aa053e9506eb8104e6dd9ed8` is merged without PR #16.
 
 ## Scope
 Only the already released music and screenshot/file modules. PR #16 is not merged.
-The existing installed 101 application and user profile have not been replaced.
+The installed 101 application remains intact. Real-product checks have used the ordinary profile under explicit ownership; its user data and unknown changes are retained.
+
+## Successor candidate 104
+- Real use of signed 103 exposed stale attachment feedback covering the compact capture action cell. Its correction requires a new product build; no 103 binary, signed package, public module asset or receipt is relabeled or overwritten.
+- Host Info.plist and the runtime preset now agree on 104. Packaging, module tags, CI artifacts and appcast preparation read that identity. Both modules download only from the new 104 catalog; already installed Riftlet resources from the two exact reviewed 101 / 103 archives retain their original receipt and must still pass manifest and Developer ID verification. Deleted modules stay deleted.
+- 104 compilation, signed packaging and affected native/upgrade checks are pending. The 103 results below retain their original scope; unchanged sub-results may be cited explicitly as incremental evidence, never rewritten as a new whole-candidate PASS.
+
+## Signed 103 ordinary-profile observations (retained scope)
+
+- Engineering draft `463793565` now preserves asset `814212954`, `Nearpane-0.0.1-103-public-session-observations.zip` (1,316,787 bytes; SHA-256 `6525eb1937110f569b7c3ac23d50f70f663ebd10c1ba7b55f0114bad49134e3e`). Its manifest SHA-256 is `3285a4502901332086e98747607c9c58beadc449c1603fef8af52ba6268c9049`. The archive contains 119 explicitly allowlisted original files, excluding user databases/media, complete desktop images and lyric PNGs.
+- Actual 103 checks covered physical play/pause/next input, a 12-second pause and real cover updates; Riftlet deletion followed by network reinstallation of 103; and Lyrics deletion surviving a normal restart before explicit reinstallation. The original 11 assets, 20 image files and logical hashes of every queue table were unchanged; module-enabled settings were restored. The profile-after receipt SHA-256 is `47ad5c9a93011e637b66f75782090fd2a0c3ab04861e9d157e7f8044af449118`.
+- The release owner reviewed 22 / 30 / 15 original ScreenCaptureKit frames of window → region → full-screen mode changes and cancel input, and verified that the real selection windows disappeared. Those same observations exposed the stale feedback obstruction requiring 104. These are preserved 103 results, not release GO or a substitute for the affected 104 native checks.
 
 ## In progress
 - Three window/region/full-screen slots; entry starts the saved default immediately.

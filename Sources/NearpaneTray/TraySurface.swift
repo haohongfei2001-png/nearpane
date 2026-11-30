@@ -56,7 +56,7 @@ public struct TraySurface: View {
             .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
             .overlay(alignment: .bottomLeading) {
-                if let message = module.issue ?? module.attachmentFeedback {
+                if let message = module.boardFeedback {
                     Text(message).font(.caption2).lineLimit(2).help(message)
                         .padding(3).background(.background, in: RoundedRectangle(cornerRadius: 4)).allowsHitTesting(false)
                 }
@@ -199,9 +199,18 @@ struct TrayCaptureControls: View {
                 let frame = layout.frame(at: index)
                 Button { module.collapseMenu() } label: {
                     TrayCancelCover(size: frame.size)
+                        .overlay(alignment: .topTrailing) {
+                            if module.activeCaptureFeedback != nil {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.primary)
+                                    .padding(2).allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
                 }
                 .buttonStyle(TrayEntryStyle(radius: 6))
-                .accessibilityLabel("退出截图").help("退出截图")
+                .accessibilityLabel("退出截图")
+                .accessibilityHint(module.activeCaptureFeedback ?? "")
+                .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
                 .accessibilityIdentifier("tray-capture-cancel")
                 .offset(x: frame.minX, y: frame.minY)
                 .transition(reduceMotion ? .identity : .opacity)

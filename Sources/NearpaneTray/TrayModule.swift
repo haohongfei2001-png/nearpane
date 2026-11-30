@@ -11,6 +11,7 @@ struct TrayPress {
     let id: UUID
     let revision: Int64
     let epoch: UUID
+    let feedbackEpoch: UUID
     let target: Task<TargetLease, Error>
     var fromHistory = false
     var targetFailureNotice: String? = nil
@@ -150,6 +151,17 @@ public final class TrayModule: HostModule {
     public private(set) var attachmentFeedback: String?
     @ObservationIgnored private var currentFeedbackAsset: UUID?
     @ObservationIgnored private var feedbackFromCurrentConnection = false
+    @ObservationIgnored private var feedbackPresentationEpoch = UUID()
+    @ObservationIgnored private var presentedFeedbackAsset: UUID?
+    private var presentedAttachmentFeedback: String?
+    /// The durable last-result explanation remains in settings/history. Only
+    /// the current user action may present it over the board's resting state.
+    var boardFeedback: String? {
+        captureSelection == nil ? captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback : nil
+    }
+    /// During capture the same cancel control presents this warning without a
+    /// text banner covering its modes or changing the board's normal height.
+    var activeCaptureFeedback: String? { captureSelection == nil ? nil : captureIssue }
     @ObservationIgnored private var permissionRequest = UUID()
     @ObservationIgnored private var consentSave: Task<Bool, Never>?
     private static let consentKey = "nearpane-draft-attachments-enabled-v1"
@@ -166,15 +178,20 @@ public final class TrayModule: HostModule {
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
+    private var storedGeneralIssue: String?
+    private var backgroundAttachmentIssue: String?
+    private var presentsGeneralIssue = true
     private var generalIssue: String? {
-        didSet {
+        get { storedGeneralIssue }
+        set {
+            storedGeneralIssue = newValue
             // A later file/attachment action owns the visible feedback, even
             // when it reports the same message as its previous attempt.
-            if generalIssue != nil { captureIssue = nil }
+            if newValue != nil { captureIssue = nil; presentsGeneralIssue = true }
         }
     }
     private var captureIssue: String?
-    public var issue: String? { captureIssue ?? generalIssue }
+    public var issue: String? { captureIssue ?? generalIssue ?? backgroundAttachmentIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -406,6 +423,7 @@ public final class TrayModule: HostModule {
                 guard let self, self.epoch == entry else { return }
                 let wasSelecting = captureSelection != nil
                 captureSelection = selection
+                if selection != nil, !wasSelecting { dismissBoardAttachmentFeedback() }
                 if selection != nil { expanded = true }
                 else if wasSelecting { expanded = false }
             }
@@ -470,6 +488,7 @@ public final class TrayModule: HostModule {
         }
         owner = nil
         attachmentFeedback = nil; currentFeedbackAsset = nil; feedbackFromCurrentConnection = false
+        dismissBoardAttachmentFeedback()
         savedAttachmentConsent = false; attachmentAccessNotice = nil
         permissionRequest = UUID()
         exposureChanged?(false)
@@ -482,6 +501,7 @@ public final class TrayModule: HostModule {
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
+        backgroundAttachmentIssue = nil
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.
@@ -528,7 +548,7 @@ public final class TrayModule: HostModule {
         }
         mayAttach = allowed
         prepareAttachments(invalidate: true)
-        if allowed && owner.mayObserveTestClaim() { scheduleObservation(owner) }
+        if allowed && owner.mayObserveTestClaim() { scheduleObservation(owner, feedbackEpoch: feedbackPresentationEpoch) }
         generalIssue = nil
     }
     public func disableAttachments() async {
@@ -627,6 +647,21 @@ public final class TrayModule: HostModule {
         guard let web = owner?.webAdapter else { return }
         Task { if case .success(let frozen) = await target.result { web.abandonFrozenTarget(frozen) } }
     }
+    private func dismissBoardAttachmentFeedback() {
+        feedbackPresentationEpoch = UUID()
+        presentedFeedbackAsset = nil
+        presentedAttachmentFeedback = nil
+        presentsGeneralIssue = false
+    }
+    private func receiveAttachmentIssue(_ message: String, feedbackEpoch: UUID) {
+        if feedbackEpoch == feedbackPresentationEpoch, captureSelection == nil {
+            generalIssue = message
+        } else {
+            // A late result still explains its operation in settings. It must
+            // neither regain the board nor replace any newer action's error.
+            backgroundAttachmentIssue = message
+        }
+    }
     public func collapseMenu() {
         owner?.cancelCapture()
         captureSelection = nil
@@ -643,6 +678,7 @@ public final class TrayModule: HostModule {
             cancelArrival()
             if expanded { collapseMenu() }
             else {
+                dismissBoardAttachmentFeedback()
                 expanded = true
                 owner?.capture(defaultCapture)
                 if captureSelection == nil { expanded = false }
@@ -665,12 +701,13 @@ public final class TrayModule: HostModule {
     func capture(_ action: TrayCapture) {
         guard active, !hidden, expanded, captureEntry else { return }
         if captureSelection == action { collapseMenu() }
-        else { owner?.capture(action) }
+        else { dismissBoardAttachmentFeedback(); owner?.capture(action) }
     }
     /// An explicitly opened compact tool uses the same source, process barrier and import queue.
     /// The ordinary tray can remain suppressed throughout the full-screen interaction.
     public func captureFromFullscreen() {
         guard active, connected, captureEntry, CGPreflightScreenCaptureAccess() else { return }
+        dismissBoardAttachmentFeedback()
         owner?.capture(.system)
     }
     func thumbnail(_ row: AssetRecord, pixels: Int, completion: @escaping (CGImage?) -> Void) {
@@ -777,12 +814,16 @@ public final class TrayModule: HostModule {
         guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         guard mayAttach else { generalIssue = attachmentAccessNotice ?? "请先在设置中允许附加到草稿。"; return nil }
+        dismissBoardAttachmentFeedback()
+        backgroundAttachmentIssue = nil
+        let feedbackEpoch = feedbackPresentationEpoch
         do {
             try owner.checkAsset(row.image)
             let target = try owner.pinAtEvent?(eventUptime) ?? owner.pinTarget()
             generalIssue = nil
             pressTask = target
-            return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction, target: target, fromHistory: history)
+            return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
+                         feedbackEpoch: feedbackEpoch, target: target, fromHistory: history)
         } catch ImportedAttachmentError.previousAttempt {
             generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
             return nil
@@ -813,6 +854,7 @@ public final class TrayModule: HostModule {
             generalIssue = notice
             guard productAttachments else { return nil }
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
+                         feedbackEpoch: feedbackEpoch,
                          target: Task { throw error }, fromHistory: history, targetFailureNotice: notice)
         }
     }
@@ -848,6 +890,9 @@ public final class TrayModule: HostModule {
                     }
                     currentFeedbackAsset = press.id
                     feedbackFromCurrentConnection = true
+                    if feedbackPresentationEpoch == press.feedbackEpoch, captureSelection == nil {
+                        presentedFeedbackAsset = press.id
+                    }
                 }
                 if let recovery {
                     guard recovery.revision == press.revision else { throw CancellationError() }
@@ -858,21 +903,22 @@ public final class TrayModule: HostModule {
             }
             guard self.owner === owner else { return }
             await refresh()
-            scheduleObservation(owner)
+            scheduleObservation(owner, feedbackEpoch: press.feedbackEpoch)
         } catch let entry as ReadOnlyDraftEntry {
             guard interaction == press.epoch else { return }
-            generalIssue = entry.notice
+            receiveAttachmentIssue(entry.notice, feedbackEpoch: press.feedbackEpoch)
         } catch {
             owner.authority.cancel(id: click)
             abandonPressTarget(press.target)
             guard interaction == press.epoch else { return }
-            generalIssue = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
+            receiveAttachmentIssue(press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。",
+                                   feedbackEpoch: press.feedbackEpoch)
             await refresh()
         }
         if let ticket { await owner.store.endTraySelection(ticket) }
         prepareAttachments()
     }
-    private func scheduleObservation(_ value: TrayOwner) {
+    private func scheduleObservation(_ value: TrayOwner, feedbackEpoch: UUID) {
         guard observe == nil else { return }
         observe = Task { [weak self] in
             defer { if self?.owner === value { self?.observe = nil } }
@@ -885,7 +931,10 @@ public final class TrayModule: HostModule {
                         try await value.transfer.observePending { target in await value.checkPermission(false, target.sessionID) == .granted }
                     }
                     await refresh()
-                } catch { if owner === value { generalIssue = "无法确认原操作的状态。" }; return }
+                } catch {
+                    if owner === value { receiveAttachmentIssue("无法确认原操作的状态。", feedbackEpoch: feedbackEpoch) }
+                    return
+                }
             }
         }
     }
@@ -895,6 +944,7 @@ public final class TrayModule: HostModule {
         archiveRevision &+= 1
         revision += 1
         let request = revision
+        let feedbackEpoch = feedbackPresentationEpoch
         do {
             // One metadata snapshot in the original durable store. Sequence is
             // acquisition order; importedAt independently determines visibility.
@@ -915,6 +965,9 @@ public final class TrayModule: HostModule {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
                 guard self.owner === owner, request == revision, currentFeedbackAsset == id else { return }
                 attachmentFeedback = feedback
+                if feedbackEpoch == feedbackPresentationEpoch, presentedFeedbackAsset == id, captureSelection == nil {
+                    presentedAttachmentFeedback = feedback
+                }
             }
             acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
                 .map { ($0.id, $0.visibilityRevision) })

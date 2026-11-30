@@ -251,8 +251,9 @@ public final class OfficialModuleStore {
         let accepted: OfficialModuleArtifact
         if receipt.archiveSHA256 == item.sha256, receipt.version == item.version {
             accepted = item
-        } else if let previous = compatibleInstalledArtifact(item),
-                  receipt.archiveSHA256 == previous.sha256, receipt.version == previous.version {
+        } else if let previous = compatibleInstalledArtifacts(item).first(where: {
+            receipt.archiveSHA256 == $0.sha256 && receipt.version == $0.version
+        }) {
             accepted = previous
         } else { throw OfficialModuleError.integrity }
         try Self.checkManifest(installed, accepted)
@@ -261,18 +262,26 @@ public final class OfficialModuleStore {
     }
 
     /// 0.0.1 changes the Host's tray/capture code; the resource-only Riftlet
-    /// adapter interface remains compatible with the immutable public 101 ZIP.
+    /// adapter interface remains compatible with the immutable public 101/103 ZIPs.
     /// This narrow, Host-sealed pin preserves an already installed module offline.
     /// It neither downloads an old package nor grants arbitrary old versions trust.
     /// New installation/reinstallation still uses this Host's current catalog.
-    private func compatibleInstalledArtifact(_ item: OfficialModuleArtifact) -> OfficialModuleArtifact? {
-        guard catalog?.hostBuild == 103, item.version == "0.0.1",
-              item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return nil }
-        return .init(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
+    private func compatibleInstalledArtifacts(_ item: OfficialModuleArtifact) -> [OfficialModuleArtifact] {
+        guard catalog?.hostBuild == 104, item.version == "0.0.1",
+              item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return [] }
+        let published101 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
             bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
             sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
             url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip")!,
-            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 103, preinstalled: false)
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 104, preinstalled: false)
+        // Immutable resource release 463814598, from the notarized clean 6a071f0
+        // candidate; catalog SHA256 72f50f6c52019ffeaf948cb19757a43de05be4e6af94d6b254b8e905a1d8ac78.
+        let published103 = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.1",
+            bundleName: item.bundleName, archiveName: "Nearpane-0.0.1-103-riftlet.zip",
+            sha256: "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464", byteCount: 284_542,
+            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-103/Nearpane-0.0.1-103-riftlet.zip")!,
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 103, maximumHostBuild: 104, preinstalled: false)
+        return [published101, published103]
     }
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the

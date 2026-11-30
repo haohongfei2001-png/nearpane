@@ -149,6 +149,7 @@ struct TrayCaptureSessionTests {
         #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
         #expect(permission.requests == 1 && !f.controller.isActive && !f.module.expanded)
         #expect(f.module.captureSelection == nil && f.output.requests.isEmpty)
+        #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == nil)
         try await Task.sleep(for: .milliseconds(50))
         #expect(permission.requests == 1 && f.output.requests.isEmpty)
 
@@ -171,6 +172,7 @@ struct TrayCaptureSessionTests {
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }
+        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == denied)
         #expect(permission.requests == 1 && f.output.requests.count == 1)
         #expect(f.module.beginPress(original) == nil)
         #expect(f.module.issue == attachmentIssue)
@@ -191,6 +193,7 @@ struct TrayCaptureSessionTests {
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await until { f.module.rows.count == 2 }
         #expect(f.module.issue == attachmentIssue && !f.module.mayAttach)
+        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == nil)
         #expect(permission.requests == 1 && f.controller.isActive)
         let saved = try await f.store.assets(includeUsed: true)
         #expect(saved.count == 2)

@@ -186,6 +186,8 @@ def main():
     for name in ('app', 'ui', 'capture-helper', 'profile-root', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--revision', required=True, help='Expected 40-character public NearpaneSourceRevision')
+    parser.add_argument('--build', type=int, choices=(103, 104), default=103,
+                        help='Expected public 0.0.1 build; specify 104 for the successor candidate')
     parser.add_argument('--generation', required=True, help='Active UUID from the launch profile-index.json')
     parser.add_argument('--pid', type=int, required=True, help='Already running public Host PID')
     parser.add_argument('--window', type=int, required=True, help='Observed WindowServer window ID containing lyric-panel')
@@ -199,7 +201,7 @@ def main():
     info_bytes = info_path.read_bytes()
     info = plistlib.loads(info_bytes)
     need(info['CFBundleIdentifier'] == 'com.holdsnow.nearpane.alpha' and info['CFBundleShortVersionString'] == '0.0.1'
-         and str(info['CFBundleVersion']) == '103', 'Expected public Nearpane 0.0.1 (103)')
+         and str(info['CFBundleVersion']) == str(args.build), f'Expected public Nearpane 0.0.1 ({args.build})')
     need(info.get('NearpaneSourceRevision') == args.revision and info.get('NearpaneSourceState') == 'clean',
          'Public packaged source identity mismatch')
     need(info['CFBundleExecutable'] == 'NearpaneHost', 'Unexpected public executable')
@@ -220,7 +222,7 @@ def main():
     preflight = json.loads(run(ui + ['preflight']))
     need(preflight.get('ok') and preflight.get('accessibility') and preflight.get('screenCapture'), 'Required existing observation access unavailable')
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
-    result = dict(schema=1, status='OBSERVING', sourceRevision=args.revision, version='0.0.1', build=103,
+    result = dict(schema=1, status='OBSERVING', sourceRevision=args.revision, version='0.0.1', build=args.build,
                   pid=args.pid, processBirth=preflight['processBirth'], executableSHA256=executable_sha,
                   infoSHA256=sha(info_bytes), codesignVerification='PASSED_READ_ONLY',
                   profileGeneration=args.generation, profileRootSHA256=sha(str(profile).encode()),

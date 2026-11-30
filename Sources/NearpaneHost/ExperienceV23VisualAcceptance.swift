@@ -10,6 +10,9 @@ import NearpaneUI
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
+    private struct MissingModuleFrame: LocalizedError {
+        let errorDescription: String?
+    }
     @MainActor private final class MenuProbe: NSObject {
         let menu: NSMenu
         var beganAt: TimeInterval?, picture: [String: Any]?, error: Error?
@@ -109,25 +112,33 @@ import NearpaneUI
                             let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let materials = materialFrames(panel, horizontal: side.isHorizontal)
                             let reduced = materials.isEmpty && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                            let firstPicture = pictures.count
+                            var frameSource = "Actual NSVisualEffectView material frames"
+                            var frameObservation: [String: Any] = [:]
                             let cards: [CGRect]
                             if reduced {
+                                // Geometry must come from the native surface even when
+                                // SwiftUI omits the semantic container from its AX tree.
+                                // Retain these guarded originals before any observation fails.
+                                for window in [panel as NSWindow?, nil] {
+                                    pictures.append(try capture(name + (window == nil ? "-desktop" : "-panel"),
+                                        window: window, screen: native, backdrop: backdrops[displayIndex],
+                                        externalPID: externalPID, output: output, observing: panel))
+                                }
+                                guard panel.frame == frame else { throw Failure("Native panel moved during its pixel observation") }
+                                frameSource = "Bounded real module AX frames plus native warehouse clip and original WindowServer alpha/content verification"
                                 do {
                                     cards = try reducedTransparencyFrames(panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
-                                } catch {
-                                    let frameError = error
-                                    var captureErrors: [String] = []
-                                    // Keep qualified original pixels even when AX discovery fails;
-                                    // this is diagnostic evidence, never a replacement pass.
-                                    for window in [panel as NSWindow?, nil] {
-                                        do {
-                                            pictures.append(try capture(name + (window == nil ? "-unresolved-desktop" : "-unresolved-panel"),
-                                                window: window, screen: native, backdrop: backdrops[displayIndex],
-                                                externalPID: externalPID, output: output, observing: panel))
-                                        } catch { captureErrors.append(error.localizedDescription) }
+                                } catch let error as MissingModuleFrame {
+                                    for index in firstPicture..<pictures.count {
+                                        pictures[index]["missingSemanticFrames"] = error.localizedDescription
                                     }
-                                    checks.append(["name": name + "-native-module-frame-observation", "passed": false,
-                                        "detail": ["error": frameError.localizedDescription, "diagnosticCaptureErrors": captureErrors]])
-                                    throw frameError
+                                    let measured = try opaqueModuleFrames(output.appendingPathComponent(name + "-panel.png"),
+                                        panel: panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
+                                    cards = measured.frames
+                                    frameObservation = measured.detail
+                                    frameObservation["missingSemanticFrames"] = error.localizedDescription
+                                    frameSource = "Independent opaque components measured in the original WindowServer PNG; tray identified by actual clip and native entry controls"
                                 }
                             } else { cards = materials }
                             let clearance: CGFloat
@@ -156,17 +167,21 @@ import NearpaneUI
                                 "topInset": safe.maxY - frame.maxY, "moduleFrames": cards.map(NSStringFromRect), "moduleGap": gap as Any? ?? NSNull(),
                                 "commonOuterEdge": side.rawValue, "trayCardIndices": trayCards,
                                 "expectedHorizontalTrayHeight": expectedTrayHeight,
-                                "frameSource": reduced ? "Bounded real module AX frames plus native warehouse clip and original WindowServer alpha/content verification" : "Actual NSVisualEffectView material frames",
+                                "frameSource": frameSource, "frameObservation": frameObservation,
                                 "backingScale": panel.backingScaleFactor, "panelLevel": panel.level.rawValue]
                             try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && cards.count == enabled.count && aligned && dimensions &&
                                 (warehouse == nil || trayCards.count == 1) &&
                                 abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 0.75 &&
                                 (side.isHorizontal || abs(safe.maxY - frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 0.75) &&
                                 (gap == nil || abs(gap! - WorkbenchVisualPolicy.moduleGap) <= 0.75), detail)
-                            for window in [panel as NSWindow?, nil] {
-                                var shot = try capture(name + (window == nil ? "-desktop" : "-panel"), window: window, screen: native,
-                                    backdrop: backdrops[displayIndex], externalPID: externalPID, output: output, observing: panel)
-                                shot["geometry"] = detail; pictures.append(shot)
+                            if !reduced {
+                                for window in [panel as NSWindow?, nil] {
+                                    pictures.append(try capture(name + (window == nil ? "-desktop" : "-panel"), window: window, screen: native,
+                                        backdrop: backdrops[displayIndex], externalPID: externalPID, output: output, observing: panel))
+                                }
+                            }
+                            for index in firstPicture..<pictures.count {
+                                pictures[index]["geometry"] = detail
                             }
                             if reduced {
                                 let proof = try reducedTransparencyPixels(output.appendingPathComponent(name + "-panel.png"),
@@ -238,7 +253,7 @@ import NearpaneUI
                 let sample = observations.prefix(16).map { node in
                     "\(node.identifier) [\(node.role)] \(node.frame.map { NSStringFromRect($0) } ?? "frame unavailable")"
                 }
-                throw Failure("Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted()); bounded native AX sample \(sample)")
+                throw MissingModuleFrame(errorDescription: "Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted()); bounded native AX sample \(sample)")
             }
             if id == BuiltinCatalog.screenshots {
                 guard let warehouse, abs(rect.minX - warehouse.screenFrame.minX) < 0.75,
@@ -249,6 +264,81 @@ import NearpaneUI
             frames.append(rect)
         }
         return frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY }
+    }
+    private static func opaqueModuleFrames(_ url: URL, panel: NSWindow, enabled: Set<String>,
+        warehouse: WarehouseViewport?, horizontal: Bool) throws -> (frames: [CGRect], detail: [String: Any]) {
+        let data = try Data(contentsOf: url), frame = panel.frame, scale = panel.backingScaleFactor
+        guard NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency,
+              let bitmap = NSBitmapImageRep(data: data), bitmap.hasAlpha,
+              bitmap.bitsPerSample > 0, bitmap.bitsPerSample <= 16,
+              !bitmap.bitmapFormat.contains(.floatingPointSamples), bitmap.samplesPerPixel > 1,
+              bitmap.pixelsWide == Int((frame.width * scale).rounded()),
+              bitmap.pixelsHigh == Int((frame.height * scale).rounded()) else {
+            throw Failure("Original reduced-transparency PNG cannot establish module geometry")
+        }
+        let width = bitmap.pixelsWide, height = bitmap.pixelsHigh
+        guard width > 0, height > 0, width <= 16_777_216 / height else { throw Failure("Native module bitmap exceeds bounded inspection size") }
+        let alphaIndex = bitmap.bitmapFormat.contains(.alphaFirst) ? 0 : bitmap.samplesPerPixel - 1
+        let alphaThreshold = Int(ceil(0.85 * Double((1 << bitmap.bitsPerSample) - 1)))
+        var pixel = [Int](repeating: 0, count: bitmap.samplesPerPixel)
+        var opaque = [UInt8](repeating: 0, count: width * height)
+        for y in 0..<height { for x in 0..<width {
+            bitmap.getPixel(&pixel, atX: x, y: y)
+            opaque[y * width + x] = pixel[alphaIndex] >= alphaThreshold ? 1 : 0
+        } }
+        var frames: [CGRect] = [], components: [[String: Any]] = []
+        for start in opaque.indices where opaque[start] != 0 {
+            var queue = [start], cursor = 0
+            var minX = start % width, maxX = minX, minY = start / width, maxY = minY
+            opaque[start] = 0
+            func visit(_ index: Int) {
+                if opaque[index] != 0 { opaque[index] = 0; queue.append(index) }
+            }
+            while cursor < queue.count {
+                let index = queue[cursor], x = index % width, y = index / width
+                cursor += 1
+                minX = min(minX, x); maxX = max(maxX, x); minY = min(minY, y); maxY = max(maxY, y)
+                if x > 0 { visit(index - 1) }; if x + 1 < width { visit(index + 1) }
+                if y > 0 { visit(index - width) }; if y + 1 < height { visit(index + width) }
+            }
+            // getPixel uses a top-left origin; map its measured pixel bounds to
+            // this actual window's AppKit frame without supplying expected slots.
+            let rect = CGRect(x: frame.minX + CGFloat(minX) / scale,
+                y: frame.maxY - CGFloat(maxY + 1) / scale,
+                width: CGFloat(maxX - minX + 1) / scale, height: CGFloat(maxY - minY + 1) / scale)
+            frames.append(rect)
+            components.append(["pixelBounds": [minX, minY, maxX - minX + 1, maxY - minY + 1],
+                               "opaquePixelCount": queue.count, "screenFrame": NSStringFromRect(rect)])
+        }
+        guard frames.count == enabled.count, !frames.isEmpty else {
+            throw Failure("Opaque native component count differs from enabled modules: \(components)")
+        }
+        var trayIndex: Int?, controls: [CGRect] = []
+        if enabled.contains(BuiltinCatalog.screenshots) {
+            guard let warehouse,
+                  let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel),
+                  let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel) else {
+                throw Failure("Opaque tray cannot be associated with its actual clip and entry controls")
+            }
+            controls = [camera, file]
+            let matches = frames.indices.filter { index in
+                let card = frames[index], clip = warehouse.screenFrame
+                return abs(card.minX - clip.minX) < 0.75 && abs(card.minY - clip.minY) < 0.75 &&
+                    abs(card.width - clip.width) < 0.75 && abs(card.height - clip.height) < 0.75 &&
+                    controls.allSatisfy { card.insetBy(dx: -0.75, dy: -0.75).contains($0) }
+            }
+            guard matches.count == 1 else { throw Failure("Opaque tray component has no unique native clip/control match") }
+            trayIndex = matches[0]
+        }
+        let remaining = frames.indices.filter { $0 != trayIndex }
+        guard remaining.count == (enabled.contains(BuiltinCatalog.lyrics) ? 1 : 0) else {
+            throw Failure("Opaque music component is ambiguous")
+        }
+        return (frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY },
+            ["file": url.lastPathComponent, "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(),
+             "minimumAlpha": 0.85, "connectivity": 4, "components": components,
+             "trayComponentIndex": trayIndex.map { $0 as Any } ?? NSNull(), "entryControlFrames": controls.map(NSStringFromRect),
+             "geometrySource": "Measured original PNG alpha only; no expected layout dimensions used to construct frames"])
     }
     private static func reducedTransparencyPixels(_ url: URL, panel: CGRect, cards: [CGRect], horizontal: Bool,
         scale: CGFloat) throws -> (passed: Bool, detail: [String: Any]) {
@@ -303,7 +393,7 @@ import NearpaneUI
         return (opaque && content && outside.allSatisfy { $0 <= 0.35 },
             ["file": url.lastPathComponent, "cards": cardProofs, "gapAndUnusedSpaceAlpha": outside,
              "minimumInteriorAlpha": 0.85, "maximumGapAlphaIncludingShadows": 0.35,
-             "minimumContentLuminanceRange": 0.10, "scope": "Original WindowServer PNG; native AX bounds corroborated by opaque card interiors/edges, visible content and transparent inter-card gaps"])
+             "minimumContentLuminanceRange": 0.10, "scope": "Original WindowServer PNG; observed module bounds corroborated by opaque card interiors/edges, visible content and transparent inter-card gaps"])
     }
     private struct WarehouseViewport: Equatable {
         struct Item: Equatable { let identity: String; let frame: CGRect; let visible: CGRect }

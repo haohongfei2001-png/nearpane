@@ -330,6 +330,7 @@ public struct LyricPanelView: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: compact ? 14 : 16, weight: .medium))
                 .frame(width: compact ? 26 : 30, height: compact ? 26 : 30)
+                .contentShape(Rectangle())
                 .background(primaryButton ? (dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6)) : .clear, in: Circle())
         }
         .buttonStyle(.plain).foregroundStyle(primary)

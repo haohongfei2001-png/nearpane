@@ -96,6 +96,20 @@ private actor GatedFileInput: IndependentFileInputAdapter {
     }
 }
 
+@MainActor private final class FeedbackCaptureEnvironment: InteractiveScreenshotPermissionChecking, InteractiveScreenshotCapturing {
+    func hasAccess() -> Bool { true }
+    func requestAccess() -> Bool { Issue.record("Feedback regression requested TCC"); return false }
+    func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
+        Issue.record("Feedback regression unexpectedly requested screen pixels")
+        throw CancellationError()
+    }
+    func cancel() {}
+}
+
+private enum DelayedAttachmentFeedback: CaseIterable, Sendable {
+    case target, receipt, targetFailure
+}
+
 @MainActor @Suite(.serialized)
 struct TrayDomainTests {
     @Test func archiveGroupsByLocalCaptureDayAndKeepsQueueOrderWithinEachSection() async throws {
@@ -1025,6 +1039,7 @@ extension TrayDomainTests {
             default: expected = "附加失败"
             }
             #expect(tray.attachmentFeedback?.contains(expected) == true)
+            #expect(tray.boardFeedback == tray.attachmentFeedback)
             #expect(await transport.appends == 1)
             #expect(captures == 1)
             tray.stop()
@@ -1035,6 +1050,7 @@ extension TrayDomainTests {
             try next.start()
             await next.connect()
             #expect(next.mayAttach && next.attachmentFeedback?.contains(expected) == true)
+            #expect(next.boardFeedback == nil)
             #expect(try await reopened.asset(id: image.id)?.activeOperationID == operation)
             #expect(checks == beforeChecks && captures == 1)
             #expect(await transport.observations == beforeObservations)
@@ -1043,8 +1059,87 @@ extension TrayDomainTests {
             next.stop(); await next.finishStopping()
             try next.start(); await next.connect()
             #expect(!next.mayAttach && next.attachmentFeedback?.contains(expected) == true)
+            #expect(next.boardFeedback == nil)
             next.stop(); await next.finishStopping()
         }
+    }
+
+    @Test(arguments: DelayedAttachmentFeedback.allCases)
+    private func captureSupersedesPendingAttachmentPresentationWithoutLosingItsResult(_ delayed: DelayedAttachmentFeedback) async throws {
+        let dir = root(); defer { try? FileManager.default.removeItem(at: dir) }
+        let store = try QueueStore(databaseURL: dir.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let media = dir.appendingPathComponent("media")
+        try FileManager.default.createDirectory(at: media, withIntermediateDirectories: true)
+        try Data("fixture".utf8).write(to: media.appendingPathComponent("frame.png"))
+        let row = try await store.importAsset(.init(sourceKey: "frame", fileName: "frame.png", sha256: String(repeating: "a", count: 64),
+            byteCount: 7, pixelWidth: 20, pixelHeight: 10, mediaType: "image/png", origin: .synthetic))
+        let adapter = GatedFileInput(), environment = FeedbackCaptureEnvironment()
+        let display = InteractiveScreenshotDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 1)
+        let controller = InteractiveScreenshotController(outputDirectory: dir.appendingPathComponent("captures"),
+            permission: environment, capturer: environment, displays: { [display] }, windows: { [] }, presentsPanels: false)
+        var releasePin: CheckedContinuation<Void, Never>?
+        let tray = TrayModule(productAttachments: true) { change, report in
+            TrayOwner(store: store, root: dir, adapter: adapter, policy: .init(), captureEntry: true, defaultMode: .region,
+                makeInteractiveCapture: { _ in controller }, pin: { Task { @MainActor in
+                    if delayed != .receipt { await withCheckedContinuation { releasePin = $0 } }
+                    if delayed == .targetFailure { throw LibraryError.incompatible }
+                    return try await adapter.captureTarget()
+                } }, permission: { _, _ in .granted }, notify: change, report: report)
+        }
+        try tray.start(); await tray.connect(); await tray.authorizeAttachments()
+        let press = try #require(tray.beginPress(row))
+        let finishing = Task { @MainActor in await tray.finishPress(press) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        if delayed == .receipt {
+            while await !adapter.waiting, ContinuousClock.now < deadline { await Task.yield() }
+            try #require(await adapter.waiting)
+            await tray.refresh()
+            #expect(tray.boardFeedback != nil)
+        } else {
+            while releasePin == nil, ContinuousClock.now < deadline { await Task.yield() }
+            try #require(releasePin != nil)
+        }
+        tray.toggleMenu()
+        #expect(controller.isActive && tray.captureSelection == .region && tray.boardFeedback == nil)
+        tray.capture(.fullScreen)
+        #expect(tray.captureSelection == .fullScreen && tray.boardFeedback == nil)
+        // Finish the newer capture BEFORE the older target/receipt returns.
+        // Merely hiding text while captureSelection != nil would fail this case.
+        tray.collapseMenu()
+        #expect(!controller.isActive && tray.captureSelection == nil)
+        var newerIssue: String?
+        if delayed == .targetFailure {
+            // A genuinely newer settings failure must remain visible when the
+            // older attachment target subsequently fails to resolve.
+            try FileManager.default.createDirectory(at: dir.appendingPathComponent("capture-entry-settings.json"),
+                                                    withIntermediateDirectories: false)
+            tray.setDefaultCapture(.window)
+            newerIssue = try #require(tray.issue)
+            #expect(newerIssue?.contains("默认截图方式") == true && tray.boardFeedback == newerIssue)
+        }
+        releasePin?.resume(); releasePin = nil
+        await finishing.value
+        if delayed == .targetFailure {
+            #expect(tray.issue == newerIssue)
+            #expect(try await store.asset(id: row.id)?.activeOperationID == nil)
+            #expect(await adapter.attempts == 0)
+        } else {
+            let pendingDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while await !adapter.waiting, ContinuousClock.now < pendingDeadline { await Task.yield() }
+            try #require(await adapter.waiting)
+            await adapter.release()
+            let drainDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while await tray.updateRequiresTrayToFinish(), ContinuousClock.now < drainDeadline { await Task.yield() }
+            #expect(await !tray.updateRequiresTrayToFinish())
+            await tray.refresh()
+            #expect(tray.attachmentFeedback?.contains("结果未知") == true)
+            let operation = try #require(try await store.asset(id: row.id)?.activeOperationID)
+            #expect(try await store.operation(id: operation)?.phase == .unknown)
+            #expect(await adapter.attempts == 1)
+        }
+        #expect(tray.boardFeedback == newerIssue)
+        tray.stop(); await tray.finishStopping()
     }
 
     @Test func attachmentSettingsRequestsSystemConsentOnlyAfterAnUndecidedPassiveCheck() async {
