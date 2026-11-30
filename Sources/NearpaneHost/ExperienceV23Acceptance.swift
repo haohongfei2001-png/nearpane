@@ -85,7 +85,7 @@ import RiftletCapture
                 try await Task.sleep(for: .milliseconds(40))
             }
             var detail: [String: Any] = ["phase": phase, "sourceLine": line,
-                "captureMode": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle", "expanded": modules.tray.expanded,
+                "captureMode": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
                 "visibleScreenshotCount": modules.tray.visibleIDs.count, "rowCount": modules.tray.rowCount,
                 "productIssue": modules.tray.issue ?? "none"]
             if let panel = edge.window {
