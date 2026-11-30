@@ -5,6 +5,14 @@
 
 ## Codex 接续记录（2026-11-30）
 
+**11 月 30 日晚的实际断点。** 原 PR 已增量合入 main `1dbcc235`。PR #27 已合并并独立发布 0.0.0（101）。PR #35 的 `98dc6776` 已在实际 Info.plist 为 0.0.1 分配 build 102，范围为音乐板与截图／文件板。下文历史的 0.1.0（102）工程收据仅归属于所测字节。后续 R4 正式预设顺延，并在发行冻结前再次核对最高 build。
+
+实体 `76ee50b6` 混合选择发出 5 次 AXPress。跨应用双窗组首次变化 255.203 ms、整组可用 842.944 ms、双确认 908.278 ms。切到另一成员双确认 2157.386 ms；上笔事务尚在结束时切回第一成员，新输入排队 1093.780 ms，出队后原有效性检查拒绝。系统侧栏遮挡通知在拒绝之后。呈帧观察的裁剪区域未通过遮挡或尺寸检查。Host 退出返回 released=true，外部原三窗的身份、原 frame、双向 home membership 正确，但均不在屏上，原窗归还不合格。两夹具正常退出，系统原始桌面、完整目录、原前台窗口与原台前调度设置最终恢复。[实机时序与失败收据](../verification/independent-stage/target-mixed-76ee50b6/receipt.json)。`15150190` 将每笔独立混合样本等到原 job 和原保留活动都结束，保留快速输入独立路径；36 项定向 Swift 回归及 9 项时序回归通过。[Swift 原始回归](../verification/independent-stage/target-mixed-76ee50b6/settlement-tests.xml)。
+
+原黄色目标 53 的 AX 动作表明确列出 Raise。一次 AXRaise 返回 -25204，但两次独立终态均为原窗在 home、可见、minimized=false、原 AX focus、AppKit key/main，精确 Dock 窗口项 1→0。两旁窗状态及清理正确。这次实验的动作成功条件未满足，且读出的终态会重新聚焦原窗。[原始动作与物理读回](../verification/independent-stage/yellow-focus-46430795189/manifest.json)。独立 owner 后续臂遇到恢复动画期间 Space 目录多出 17；随后目录与原值相等。原进程 2262 的 birth 保持一致，closing AX focus 返回 -25204；本次普通 HIDE、键盘和 owner 可见性写入均为 0。原窗、fixture 和 CI 桌面已归还。[被拒绝的原始开场](../verification/independent-stage/yellow-focus-46432415261/manifest.json)。
+
+侧栏 `641873db` 的两轴运行完成 Quick Notes 23 项并验证可操作的暂停语音／复制控件。布局观察寻找不存在的 tray-content AX 节点，在 0 组时停止。实际文件控件的可访问性父链可分辨模块内滚动区与宿主滚动区。[原始 JSON 与日志](../verification/independent-stage/sidebar-differences-641873db/raw-receipts.zip) · [控件父链](../verification/independent-stage/sidebar-differences-641873db/control-ancestry.json)。实体手势的只读观察器已接入原 fixture，真手指输入仍待执行。
+
 接续时 GitHub PR #16 仍为 `98aaa6c9`，main 为 `b17c1fd2`，首发草稿 PR #27 为 `9dc2636c`。已在原隔离树快进本地同名分支。首次诊断只取最后一扇可见原窗口的黄色最小化，使用独立 engine 和两个一次性应用。只读观察及后续键盘实验的结论以各次实测收据为准。原正式 Host 对隐藏焦点的拒绝继续有效。
 
 目标 Mac 确认 Mac17,3 / 26A428 / SIP enabled，两个非镜像当前普通桌面分别在 DELL S2725QS 与 MB16NCG。通过已深验签的 f722 workspace 候选 Host 本身测得辅助功能和屏幕录制可用。所测 Host CDHash 为 `67ec0cd2679109f79ca0405c9717d440eeaae475`。运行时的 PID 范围验收副本单独签名，权限仍须由实际进程读取。单屏条件及真三指输入仍待实体取证。
