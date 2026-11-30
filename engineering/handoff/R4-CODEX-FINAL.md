@@ -9,6 +9,8 @@
 
 原 worker 的安装入口曾硬编码父宿主 build 102。`59937476` 已改为从同一发行预设编译，并在组装模块、准备实体资格和最终验包时运行该 worker 自检。干净来源 `45150b0d` 的 Release worker 实际接受 0.1.0（104），分别拒绝 build 101、102、103 以及 0.0.1（104）。这是已编译二进制的协议和版本检查，正式安装、签发和实体资格仍待执行。[实际 worker 哈希、返回码与输出](../verification/independent-stage/r4-worker-45150b0d/worker-protocol.json)。
 
+快速选择原始 Host 轨迹按“下一输入已接受且前笔已出队，其保留活动仍在运行”再计算，云端 46406981053 两段重叠 99.611 / 627.363 ms，实体 `279eefe1` 两段 68.711 / 34.122 ms。`fe119bc3` 增加限于独立 hosted 夹具的接管验收：最终 C 双确认后，只让 C 的原窗进入原生全屏，再检查原 owner、worker、WAL 与三窗归还。后段实测待原始收据。
+
 目标 Mac17,3 / 26A428 / SIP enabled，干净 Release `45150b0d`。同应用 A0（129507）按黄色后 A1（129509）自然接焦；worker 观察到已隐藏的 A0 在 clear 后夺焦，向原可见 A1 单次 AXRaise，返回 0，随后连续两次读到原 A1。Host 的 HIDE、READBACK、两次独立物理确认均在原 3 秒票内，原 owner、成员、frame 和双向 membership 正确。独立 F18 仅 A1 收 1 次，A0 和另一应用为 0，点击原 held 组后 A0 可用。用户 Dock 原设为最小化到应用图标，因此此机实测范围为应用图标模式。三个原窗和完整 Space 清单两读归还、两 worker 终结、两夹具正常退出，自建桌面已删除、原台前调度开关和当前桌面恢复。外层桌面回切后的前台焦点与开场不相等。最后单窗不在该次场景。[实体原票和归还](../verification/independent-stage/target-sibling-45150b0d/receipt.json) · [原 worker 焦点读数](../verification/independent-stage/target-sibling-45150b0d/worker-focus.json)。
 
 实体 `76ee50b6` 混合选择发出 5 次 AXPress。跨应用双窗组首次变化 255.203 ms、整组可用 842.944 ms、双确认 908.278 ms。切到另一成员双确认 2157.386 ms；上笔事务尚在结束时切回第一成员，新输入排队 1093.780 ms，出队后原有效性检查拒绝。系统侧栏遮挡通知在拒绝之后。呈帧观察的裁剪区域未通过遮挡或尺寸检查。Host 退出返回 released=true，外部原三窗的身份、原 frame、双向 home membership 正确，但均不在屏上，原窗归还不合格。两夹具正常退出，系统原始桌面、完整目录、原前台窗口与原台前调度设置最终恢复。[实机时序与失败收据](../verification/independent-stage/target-mixed-76ee50b6/receipt.json)。`15150190` 将每笔独立混合样本等到原 job 和原保留活动都结束，保留快速输入独立路径；36 项定向 Swift 回归及 9 项时序回归通过。[Swift 原始回归](../verification/independent-stage/target-mixed-76ee50b6/settlement-tests.xml)。
