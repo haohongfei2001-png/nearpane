@@ -30,8 +30,13 @@ import Darwin
                     values[key] = value
                 }
             }
-            for key in ["SUFeedURL", "SUPublicEDKey"] {
-                guard CFPreferencesCopyValue(key as CFString, domain as CFString, kCFPreferencesCurrentUser, host) == nil else { exit(5) }
+            // Older user domains may retain a feed override. The release Host
+            // selects its signed channel in code; preserve legacy values privately.
+            for key in ["SUFeedURL", "SUPublicEDKey", "SUSkippedVersion", "SUScheduledCheckInterval"] {
+                if let value = CFPreferencesCopyValue(key as CFString, domain as CFString, kCFPreferencesCurrentUser, host) {
+                    let data = try PropertyListSerialization.data(fromPropertyList: [key: value], format: .binary, options: 0)
+                    values[key] = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                }
             }
             preferences[scope] = values
         }
