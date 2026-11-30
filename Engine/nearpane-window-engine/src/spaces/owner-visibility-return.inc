@@ -8,7 +8,7 @@
 @public
     NPRequest request;
     uint64_t ticket;
-    BOOL durable,sealAttempted,mayHaveDispatched,hideAttempted,unhideAttempted;
+    BOOL durable,sealAttempted,mayHaveDispatched,hideAttempted,unhideAttempted,externalReturnObserved;
     NSArray *returnFocus;
     int originalReturnObservation;
     double observedAt;
@@ -102,13 +102,13 @@ static BOOL ownerAXHiddenMatches(AXUIElementRef app,pid_t pid,BOOL expected) {
     if(raw)CFRelease(raw);
     return matches;
 }
-static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparing) {
+static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparing,BOOL releasing) {
     const NPRequest *r=&token->request;
     int before=originalOwnerProcess(r->pid,r->birth);
     if(before!=1)return before==0&&!preparing?2:0; // 2 is the original process positively gone.
     if(token->application.processIdentifier!=r->pid||token->application.terminated)return 0;
     BOOL hidden=token->application.hidden;
-    if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted))return 0;
+    if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted||token->externalReturnObserved))return 0;
     AXUIElementRef app=(__bridge AXUIElementRef)token->applicationAX,original=(__bridge AXUIElementRef)token->originalAX;
     CFTypeRef raw=NULL;
     if(!original||!ownerAXHiddenMatches(app,r->pid,hidden))return 0;
@@ -116,8 +116,12 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
        np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;
     BOOL waitingForHide=!preparing&&!hidden&&token->hideAttempted&&!token->unhideAttempted;
-    if(waitingForHide&&token->returnFocus)return 0;
-    if(preparing||waitingForHide){
+    // The retained receiver exists only after an actual, fully observed hide.
+    // If someone else returned the source before our unhide, release may
+    // acknowledge its visibility without stealing the current user's focus.
+    BOOL externallyReturned=waitingForHide&&token->returnFocus.count==4;
+    if(externallyReturned&&!releasing)return 0;
+    if(preparing||(waitingForHide&&!externallyReturned)){
         uint32_t input[5];np_stage_input_counts(input);
         if(memcmp(input,token->hid,sizeof(input))||!token->application.active||
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
@@ -155,6 +159,7 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
     if(hidden&&!token->returnFocus)token->returnFocus=receiver;
     // A dispatched hide may still arrive. The original visible state cannot
     // discharge its marker until the hidden transition and return are proved.
+    if(externallyReturned){token->externalReturnObserved=YES;return 6;}
     if(waitingForHide)return 4;
     return hidden?3:1;
 }
@@ -193,7 +198,7 @@ void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t 
         scope->baseline=ownerScopeCapture(scope,NO);if(!scope->baseline)return NULL;
         record[@"originalOtherSurfaces"]=scope->baseline;record[@"originalSpaces"]=scope->spaces;token->scope=scope;
         if(!token->applicationAX||!token->application||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)token->applicationAX,.10)!=kAXErrorSuccess||
-           ownerVisibilityObservation(token,YES)!=1)return NULL;
+           ownerVisibilityObservation(token,YES,NO)!=1)return NULL;
         @synchronized(token->journal){
             if(visibilityMarkerState(token->journal)!=0)return NULL;
             *durable=writeVisibilityRecord(token->journal,record);
@@ -209,7 +214,7 @@ int32_t np_stage_seal_owner_return(void *handle) {
     @autoreleasepool {
         if(!handle)return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
-        if(!token->durable||token->sealAttempted||ownerVisibilityObservation(token,YES)!=1)return 0;
+        if(!token->durable||token->sealAttempted||ownerVisibilityObservation(token,YES,NO)!=1)return 0;
         @synchronized(token->journal){
             token->sealAttempted=YES;
             NSString *intent=[[[NSUUID alloc] initWithUUIDBytes:token->request.intent] UUIDString].lowercaseString;
@@ -218,7 +223,7 @@ int32_t np_stage_seal_owner_return(void *handle) {
             if(!complete){ token->durable=NO;return 0; }
             // Nothing was dispatched while the file was being flushed. Refuse
             // any input, identity or foreground change across that interval.
-            if(ownerVisibilityObservation(token,YES)!=1)return 0;
+            if(ownerVisibilityObservation(token,YES,NO)!=1)return 0;
             token->mayHaveDispatched=YES;
             return 1;
         }
@@ -233,7 +238,7 @@ int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t 
         @synchronized(token->journal){
             if(!token->durable||!token->mayHaveDispatched||token->hideAttempted||token->unhideAttempted||
                token->returnFocus||!originalVisibilityRecord(token->journal,token->bytes,NO)||
-               ownerVisibilityObservation(token,YES)!=1)return 0;
+               ownerVisibilityObservation(token,YES,NO)!=1)return 0;
             uint32_t counts[5];np_stage_input_counts(counts);
             if(memcmp(counts,token->hid,sizeof(counts))||!allowed(authority))return 0;
             token->hideAttempted=YES;
@@ -261,7 +266,7 @@ void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *start
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
         NSArray *receiver=token->returnFocus;
         if(!token->hideAttempted||!token->unhideAttempted||receiver.count!=4||
-           token->originalReturnObservation!=1||ownerVisibilityObservation(token,NO)!=1)return NULL;
+           token->originalReturnObservation!=1||ownerVisibilityObservation(token,NO,NO)!=1)return NULL;
         *pid=[receiver[0] intValue];*started=[receiver[1] unsignedLongLongValue];*number=[receiver[2] unsignedIntValue];
         NPRetainedOwnerFocus *proof=[NPRetainedOwnerFocus new];proof->receiver=receiver;proof->source=token;
         return (void *)CFBridgingRetain(proof);
@@ -277,7 +282,7 @@ int32_t np_stage_abort_unsent_owner_return(void *handle) {
         }
     }
 }
-int32_t np_stage_observe_owner_return(void *handle) {
+int32_t np_stage_observe_owner_return(void *handle,int32_t releasing) {
     @autoreleasepool {
         if(!handle)return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
@@ -286,7 +291,7 @@ int32_t np_stage_observe_owner_return(void *handle) {
         @synchronized(token->journal){
             if(token->mayHaveDispatched&&!token->hideAttempted)return 5;
         }
-        token->originalReturnObservation=ownerVisibilityObservation(token,NO);
+        token->originalReturnObservation=ownerVisibilityObservation(token,NO,releasing==1);
         token->observedAt=NSProcessInfo.processInfo.systemUptime;
         return token->originalReturnObservation;
     }
@@ -300,7 +305,7 @@ int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_
         if(!token->durable||!token->mayHaveDispatched||!token->hideAttempted||token->unhideAttempted||!token->returnFocus||
            token->originalReturnObservation!=3||NSProcessInfo.processInfo.systemUptime<=token->observedAt)return 0;
         @synchronized(token->journal){
-            if(ownerVisibilityObservation(token,NO)!=3||!originalVisibilityRecord(token->journal,token->bytes,NO))return 0;
+            if(ownerVisibilityObservation(token,NO,NO)!=3||!originalVisibilityRecord(token->journal,token->bytes,NO))return 0;
             uint32_t counts[5];np_stage_input_counts(counts);
             if(memcmp(counts,token->hid,sizeof(counts))||!allowed(authority))return 0;
             token->unhideAttempted=YES;token->originalReturnObservation=0;
@@ -314,11 +319,11 @@ int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_
 }
 int32_t np_stage_complete_owner_return(void *handle,int32_t prior) {
     @autoreleasepool {
-        if(!handle||(prior!=1&&prior!=2))return 0;
+        if(!handle||(prior!=1&&prior!=2&&prior!=6))return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
         if(!token->mayHaveDispatched||!token->hideAttempted||token->originalReturnObservation!=prior||NSProcessInfo.processInfo.systemUptime<=token->observedAt)return 0;
         token->originalReturnObservation=0;
-        if(ownerVisibilityObservation(token,NO)!=prior)return 0;
+        if(ownerVisibilityObservation(token,NO,prior==6)!=prior)return 0;
         @synchronized(token->journal){
             return removeVisibilityRecord(token->journal,token->bytes,!token->durable);
         }

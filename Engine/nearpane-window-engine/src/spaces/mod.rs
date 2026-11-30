@@ -195,12 +195,14 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
-enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5 }
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6 }
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum OwnerReturnRead { Transaction, Release }
 impl OwnerReturnObservation {
     fn from_read(value: i32) -> Check<Self> {
         match value {
             1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
-            5 => Ok(Self::HideNotSent),
+            5 => Ok(Self::HideNotSent), 6 => Ok(Self::ExternallyReturned),
             _ => Err(unknown(Why::RestoreFirst)),
         }
     }
@@ -224,7 +226,7 @@ trait Platform {
         Err(unknown(Why::MinimizedFocus))
     }
     fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
-    fn observe_owner_return(&self, _token: &Self::OwnerReturn) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
+    fn observe_owner_return(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
     fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: OwnerReturnObservation) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn flags(&self) -> u32;
@@ -1542,7 +1544,7 @@ impl<P: Platform> State<P> {
         loop {
             self.sys.wait(Duration::from_millis(25));
             a.active()?;
-            match self.sys.observe_owner_return(&debt.token)? {
+            match self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)? {
                 OwnerReturnObservation::Hidden => break,
                 OwnerReturnObservation::OriginalStillFront if self.sys.now() < deadline => continue,
                 _ => return Err(unknown(Why::MinimizedFocus)),
@@ -1554,7 +1556,7 @@ impl<P: Platform> State<P> {
         loop {
             self.sys.wait(Duration::from_millis(25));
             a.active()?;
-            match self.sys.observe_owner_return(&debt.token)? {
+            match self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)? {
                 OwnerReturnObservation::Visible => break,
                 OwnerReturnObservation::Hidden if self.sys.now() < deadline => continue,
                 _ => return Err(unknown(Why::RestoreFirst)),
@@ -1577,7 +1579,7 @@ impl<P: Platform> State<P> {
         };
         a.observation()?;
         let mut first = if debt.may_have_dispatched {
-            self.sys.observe_owner_return(&debt.token)?
+            self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Release)?
         } else {
             OwnerReturnObservation::HideNotSent
         };
@@ -1592,9 +1594,9 @@ impl<P: Platform> State<P> {
                 debt.unhide_sent = true;
                 self.sys.wait(Duration::from_millis(20));
                 a.observation()?;
-                first = self.sys.observe_owner_return(&debt.token)?;
+                first = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Release)?;
             }
-            if !matches!(first, OwnerReturnObservation::Visible | OwnerReturnObservation::Exited) { return Err(unknown(Why::RestoreFirst)); }
+            if !matches!(first, OwnerReturnObservation::Visible | OwnerReturnObservation::Exited | OwnerReturnObservation::ExternallyReturned) { return Err(unknown(Why::RestoreFirst)); }
             self.sys.wait(Duration::from_millis(20));
             a.observation()?;
             self.sys.complete_owner_return(&debt.token, first)?;

@@ -75,6 +75,8 @@ struct Fake {
     owner_peer: Cell<Option<(Lease,u64)>>,
     owner_unhides: Cell<u32>,
     owner_hide_sent: Cell<bool>,
+    owner_hidden_observed: Cell<bool>,
+    owner_external_returned: Cell<bool>,
     owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
@@ -192,6 +194,8 @@ impl Platform for Fake {
         if self.owner_marker.replace(true) { return Err(unknown(Why::Conflict)); }
         self.owner_persisted.set(Some((ticket,r.intent,Lease::from(r)?.window)));
         self.owner_hide_sent.set(false);
+        self.owner_hidden_observed.set(false);
+        self.owner_external_returned.set(false);
         Ok((*original,self.owner_prepare_durable))
     }
     fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
@@ -203,7 +207,7 @@ impl Platform for Fake {
         Ok(())
     }
     fn returned_owner_focus(&self, token: &u64) -> Check<(u32,MinimizedHandoffEndpoint)> {
-        if self.observe_owner_return(token)? != OwnerReturnObservation::Visible { return Err(unknown(Why::MinimizedFocus)); }
+        if self.observe_owner_return(token, OwnerReturnRead::Transaction)? != OwnerReturnObservation::Visible { return Err(unknown(Why::MinimizedFocus)); }
         Ok((3,MinimizedHandoffEndpoint::window(800,1200,3)))
     }
     fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> {
@@ -211,18 +215,28 @@ impl Platform for Fake {
         self.owner_marker.set(false);
         Ok(())
     }
-    fn observe_owner_return(&self, _: &u64) -> Check<OwnerReturnObservation> {
+    fn observe_owner_return(&self, _: &u64, purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> {
         if !self.owner_hide_sent.get() { return Ok(OwnerReturnObservation::HideNotSent); }
-        OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))
+        let value = OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))?;
+        if value == OwnerReturnObservation::Hidden {
+            if self.owner_external_returned.get() { return Err(unknown(Why::RestoreFirst)); }
+            self.owner_hidden_observed.set(true);
+        }
+        if value == OwnerReturnObservation::ExternallyReturned
+            && (purpose != OwnerReturnRead::Release || !self.owner_hidden_observed.get() || self.owner_unhides.get() != 0)
+        { return Err(unknown(Why::RestoreFirst)); }
+        if value == OwnerReturnObservation::ExternallyReturned { self.owner_external_returned.set(true); }
+        Ok(value)
     }
     fn unhide_original_owner<A: Authority>(&self, token: &u64, guard: &A) -> Check<()> {
-        if !self.owner_marker.get() || self.observe_owner_return(token)? != OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
+        if !self.owner_marker.get() || self.observe_owner_return(token, OwnerReturnRead::Transaction)? != OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
         guard.active()?;
         self.owner_unhides.set(self.owner_unhides.get()+1);
         Ok(())
     }
     fn complete_owner_return(&self, token: &u64, first: OwnerReturnObservation) -> Check<()> {
-        if self.observe_owner_return(token)? != first { return Err(unknown(Why::RestoreFirst)); }
+        let purpose = if first == OwnerReturnObservation::ExternallyReturned { OwnerReturnRead::Release } else { OwnerReturnRead::Transaction };
+        if self.observe_owner_return(token, purpose)? != first { return Err(unknown(Why::RestoreFirst)); }
         self.owner_marker.set(false);Ok(())
     }
     fn now(&self) -> Instant {
@@ -2619,6 +2633,41 @@ fn host_loss_after_seal_before_dispatch_leaves_an_external_owner_hide_alone() {
     assert_eq!((state.sys.owner_hides.get(), state.sys.owner_unhides.get()), (0, 0));
     assert_eq!(state.sys.owner_return_reads.borrow().len(), 4);
     assert!(!state.owes_owner_visibility());
+}
+
+#[test]
+fn release_can_observe_an_external_visibility_return_only_after_recording_the_original_hide() {
+    let (mut state, mut guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    guard.original_ticket = Some((22, 1));
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    state.sys.owner_prepare_durable = true;
+    let mut r = request(1, HIDE_MINIMIZED, 2);
+    r.epoch = 1;
+    r.timeout_ms = 3000;
+    state.prepare_original_owner_return(&r, 22, &[7; 5], &guard).unwrap();
+    state.seal_original_owner_return(&r, 22, &guard).unwrap();
+    let token = state.owner_return.as_ref().unwrap().token;
+    state.sys.hide_original_owner(&token, &guard).unwrap();
+    guard.original_ticket = None;
+    let release = launch_request(RELEASE_SPACES);
+    *state.sys.owner_return_reads.borrow_mut() = [6].into();
+    assert_eq!(state.run(&release, &guard).status, UNKNOWN);
+    *state.sys.owner_return_reads.borrow_mut() = [3, 6].into();
+    assert!(matches!(state.sys.observe_owner_return(&token, OwnerReturnRead::Transaction),
+                     Ok(OwnerReturnObservation::Hidden)));
+    assert!(state.sys.observe_owner_return(&token, OwnerReturnRead::Transaction).is_err());
+    for reads in [[6, 0], [6, 1], [6, 2], [6, 3], [3, 3]] {
+        *state.sys.owner_return_reads.borrow_mut() = reads.into();
+        assert_eq!(state.run(&release, &guard).status, UNKNOWN);
+        assert!(state.owes_owner_visibility());
+    }
+    *state.sys.owner_return_reads.borrow_mut() = [6, 6].into();
+    let done = state.run(&release, &guard);
+    assert_eq!((done.status, done.owned), (PASS, 0));
+    assert!(done.minimization_handoff.is_none() && !state.owes_owner_visibility());
+    assert_eq!((state.sys.owner_hides.get(), state.sys.owner_unhides.get()), (1, 0));
+    assert!(state.sys.minimize_writes.is_empty());
 }
 
 #[test]

@@ -63,7 +63,7 @@ int main(int argc, char **argv) {
           token->hideAttempted=YES;
           return np_stage_abort_unsent_owner_return(handle)==0&&visibilityMarkerState(j)==1?0:16;
         }
-        return np_stage_observe_owner_return(handle)==5&&np_stage_abort_unsent_owner_return(handle)==1&&
+        return np_stage_observe_owner_return(handle,1)==5&&np_stage_abort_unsent_owner_return(handle)==1&&
           visibilityMarkerState(j)==0?0:17;
       }
       if(removeVisibilityRecord(j,original,NO)||!removeVisibilityRecord(j,j->record,NO)||visibilityMarkerState(j)!=0)return 13;
