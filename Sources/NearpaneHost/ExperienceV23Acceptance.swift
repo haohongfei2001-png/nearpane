@@ -25,7 +25,7 @@ import RiftletCapture
         var pictures: [[String: Any]] = [], checks: [[String: Any]] = [], targets: [NSWindow] = []
         let edge = EdgeWindowController(host: host, modules: modules), pointer = NSEvent.mouseLocation
         defer {
-            modules.tray.collapseMenu(); edge.hide(); edge.close(); targets.forEach { $0.close() }
+            edge.hide(); edge.close(); targets.forEach { $0.close() }
             CGWarpMouseCursorPosition(CGPoint(x: pointer.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - pointer.y))
         }
         func receipt(_ status: String, error: String? = nil) {

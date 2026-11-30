@@ -27,7 +27,7 @@ def main():
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
         raise SystemExit("A native macOS candidate is required")
-    token = str(uuid.uuid4()).upper()
+    token = str(uuid.uuid4())
     stage = ROOT / "build" / ("experience-v23-stage-" + token)
     app = stage / "Nearpane.app"
     stage.mkdir(parents=True)
