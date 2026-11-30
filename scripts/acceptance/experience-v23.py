@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Run the exact packaged native board in an executable-bound disposable profile.
+
+No ordinary profile, installed application, TCC database or public update feed is modified.
+Only owned fixture screenshots and explicit diagnostic receipts are copied to evidence.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import shutil
+import subprocess
+import sys
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("app", type=Path)
+    parser.add_argument("--output", type=Path, default=ROOT / "build/experience-v23/native")
+    parser.add_argument("--identity", default="-")
+    args = parser.parse_args()
+    source = args.app.resolve()
+    if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
+        raise SystemExit("A native macOS candidate is required")
+    token = str(uuid.uuid4()).upper()
+    stage = ROOT / "build" / ("experience-v23-stage-" + token)
+    app = stage / "Nearpane.app"
+    stage.mkdir(parents=True)
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=False)
+    subprocess.run(["ditto", "--norsrc", "--noextattr", str(source), str(app)], check=True)
+    info_path = app / "Contents/Info.plist"
+    info = plistlib.loads(info_path.read_bytes())
+    info["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
+    info["NearpaneUnifiedWorkbenchCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
+    subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
+    executable = app / "Contents/MacOS/Nearpane"
+    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token)
+    session = ROOT / "build/native-acceptance" / token
+    result = 3
+    error = None
+    try:
+        with (output / "native.log").open("wb") as log:
+            subprocess.run([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
+                           cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
+                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=180).returncode
+    except (subprocess.SubprocessError, OSError) as exc:
+        error = str(exc)
+    finally:
+        evidence = session / "experience-v23"
+        if evidence.is_dir():
+            for item in evidence.iterdir():
+                if item.is_file() and item.suffix in (".png", ".json"):
+                    shutil.copyfile(item, output / item.name)
+        (output / "runner.json").write_text(json.dumps({
+            "schema": 1, "exitCode": result, "error": error,
+            "sourceCommit": info["NearpaneUnifiedWorkbenchCommit"], "fixtureSession": token,
+            "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+            "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
+            "sourceAppModified": False, "publicReleaseModified": False,
+            "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
+        }, indent=2) + "\n")
+    if not (output / "receipt.json").is_file():
+        print("Native fixture did not produce a product receipt", file=sys.stderr)
+        return result or 3
+    receipt = json.loads((output / "receipt.json").read_text())
+    print(json.dumps({"status": receipt.get("status"), "checks": len(receipt.get("checks", [])), "error": receipt.get("error")}))
+    return result or (0 if receipt.get("status") == "PASS" else 3)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

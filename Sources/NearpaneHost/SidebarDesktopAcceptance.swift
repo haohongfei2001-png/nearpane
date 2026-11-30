@@ -378,9 +378,15 @@ import SaytileKit
 
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        let identifiers = ["window", "region", "fullScreen"].map { "tray-capture-mode-" + $0 }
         guard try await UnifiedWorkbenchAcceptance.press("tray-camera-entry", in: panel, diagnostics: output),
-              try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
+              let selection = modules.tray.captureSelection else {
+            throw Failure("The V2.3 entry did not start the default screenshot session.")
+        }
+        let active = String(describing: selection)
+        let identifiers = ["window", "region", "fullScreen"].map {
+            $0 == active ? "tray-capture-cancel" : "tray-capture-mode-" + $0
+        }
+        guard try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
                   diagnostics: output, name: name + "-controls") else {
             throw Failure("The in-board capture choices are not all visible and operable.")
         }
@@ -396,9 +402,9 @@ import SaytileKit
         try capture(arguments: ["-x", "-o", "-l", String(panel.windowNumber), url.path], target: url)
         let result: [String: Any] = ["passed": true, "controls": zip(identifiers, frames).map {
             ["identifier": $0.0, "frame": NSStringFromRect($0.1)]
-        }, "screenshot": try imageReceipt(url), "captureInvoked": false,
+        }, "screenshot": try imageReceipt(url), "captureInvoked": modules.tray.captureSelection != nil,
             "scope": "Actual native AX button action and observed nonoverlapping control frames in the same board"]
-        // Dismiss through the same board's public owner operation; no capture is started.
+        // The V2.3 entry already started the default session. Cancel the real session.
         modules.tray.collapseMenu()
         try await Task.sleep(for: .milliseconds(120))
         return result

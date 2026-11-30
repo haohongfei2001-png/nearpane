@@ -1460,7 +1460,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if desktopVisual {
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
+                try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {
                 try await QuickNotesAcceptance.run(mode: mode, session: session, host: host, modules: embedded,

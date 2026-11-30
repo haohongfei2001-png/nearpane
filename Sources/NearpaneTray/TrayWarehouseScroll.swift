@@ -29,6 +29,10 @@ struct TrayWarehouseScrollGeometry {
 /// Native continuous scrolling and cell reuse. Only the currently visible cells
 /// host SwiftUI/image views; an old warehouse is not rendered into one giant bitmap.
 struct TrayWarehouseScroll: NSViewRepresentable {
+    @Environment(\.accessibilityEnabled) private var accessibilityEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityContrast) private var contrast
     let module: TrayModule
     let slots: [TrayContentSlot]
     let viewport: CGSize
@@ -110,7 +114,15 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 anchor = neighbours.first(where: value.slots.contains).map { .init(slot: $0, offsetWithinRow: saved.offsetWithinRow) }
             }
             let changed = slots != value.slots
-            slots = value.slots; builder = value.content; module = value.module
+            slots = value.slots
+            // New reusable NSHostingViews form their own environment roots.
+            // Explicitly propagate the board's accessibility and appearance.
+            builder = { slot in AnyView(value.content(slot)
+                .environment(\.accessibilityEnabled, value.accessibilityEnabled)
+                .environment(\.accessibilityReduceMotion, value.reduceMotion)
+                .environment(\.colorScheme, value.colorScheme)
+                .environment(\.accessibilityContrast, value.contrast)) }
+            module = value.module
             scroll.captureActive = value.captureActive
             layout.itemSize = value.cell
             layout.minimumInteritemSpacing = value.columnGap

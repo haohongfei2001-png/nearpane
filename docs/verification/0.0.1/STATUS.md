@@ -32,3 +32,8 @@ Public regression evidence must use only controlled fixture content.
 - Files have their own configurable ten-minute presentation default; expiry does not remove stored copies. Folder entry supports the system file picker; the retained file folder remains directly accessible.
 - Menu-bar mark is the existing website n + companion rail, rendered as an 18pt monochrome system template. Website/main-window redesign is not involved.
 - Lyric documents retain independent provider recording metadata. Fetch rejects identity changes; automatic cache revalidates current metadata and retires unproven legacy entries. Explicit bindings/local files are retained. Real-player/content qualification remains pending.
+
+## Native regression harness
+`python3 -B scripts/acceptance/experience-v23.py build/debug/Nearpane.app` runs the real packaged host on a disposable profile. It preserves the source app and installed 101. It covers native mouse clicks, per-window image comparison against system capture, natural layout, actual cancellation, WindowServer animation keyframes, light/dark board, paused lyric fixture, continuous native scrolling and expiry without data deletion. The receipt distinguishes authored playback fixtures from real-player qualification and has no screenshot fallback. Screen-capture permission failure remains FAIL, never a synthetic PASS.
+
+4a81711d packaged successfully; its test build failed on an async expression inside a synchronous `&&` test macro. The awaited store result is now read before the assertion. A positive upload swallow also blocks re-click during its short presentation-only exit.

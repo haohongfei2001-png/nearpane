@@ -741,7 +741,7 @@ public final class TrayModule: HostModule {
     func beginPress(_ row: AssetRecord, eventUptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> TrayPress? {
         let history = (row.visibility == .swallowed || row.visibility == .archived)
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
-        guard active, !hidden, let owner, history || acceptedRows[row.id] == row.visibilityRevision,
+        guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
         guard mayAttach else { issue = attachmentAccessNotice ?? "请先在设置中允许附加到草稿。"; return nil }
         do {

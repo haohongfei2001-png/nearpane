@@ -304,7 +304,8 @@ struct TrayCaptureSessionTests {
         windows = [.init(id: 41, ownerPID: 9090, rect: windows[0].rect)]
         try f.output.finish(in: f.root)
         try await until { f.module.issue != nil }
-        #expect(f.module.rows.isEmpty && (try await f.store.assets(includeUsed: true)).isEmpty)
+        let persisted = try await f.store.assets(includeUsed: true)
+        #expect(f.module.rows.isEmpty && persisted.isEmpty)
         await f.close()
     }
 

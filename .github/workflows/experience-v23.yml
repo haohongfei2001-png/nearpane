@@ -48,6 +48,9 @@ jobs:
           bash scripts/build-app.sh debug 2>&1 | tee build/experience-v23/build.log
           python3 -B scripts/verify-packages.py build/debug/Nearpane.app | tee build/experience-v23/package.log
           ditto -c -k --keepParent build/debug/Nearpane.app build/experience-v23/Nearpane-candidate.zip
+      - name: Exercise the real native board in an isolated profile
+        if: ${{ !cancelled() }}
+        run: python3 -B scripts/acceptance/experience-v23.py build/debug/Nearpane.app
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
         with:
