@@ -9,6 +9,8 @@
 
 目标 Mac 确认 Mac17,3 / 26A428 / SIP enabled，两个非镜像当前普通桌面分别在 DELL S2725QS 与 MB16NCG。通过已深验签的 f722 workspace 候选 Host 本身测得辅助功能和屏幕录制可用。所测 Host CDHash 为 `67ec0cd2679109f79ca0405c9717d440eeaae475`。运行时的 PID 范围验收副本单独签名，权限仍须由实际进程读取。单屏条件及真三指输入仍待实体取证。
 
+第一轮[黄色专项 run 46405376149](https://github.com/haohongfei2001-png/nearpane/actions/runs/46405376149)（`be6ba971`）在最后可见原窗 53 发出 op14。原生完成阶段五次 AXMinimized 读取返回 -25204，1 秒子预算结束时没有完整样本，返回 UNKNOWN/detail 230，未进入 post-HIDE 分类或键盘实验。原三窗、Space 清单、两个 fixture 和 CI 桌面完成归还。该次不能判断 f722 已成功 HIDE 后的焦点去向。[原始收据和逐文件摘要](../verification/independent-stage/yellow-focus-46405376149/manifest.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
