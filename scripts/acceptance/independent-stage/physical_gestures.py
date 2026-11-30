@@ -1,0 +1,478 @@
+#!/usr/bin/env python3
+"""Observe native trackpad gestures on the target Mac, with a human operating an existing isolated R4 session."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import plistlib
+import selectors
+import subprocess
+import sys
+import time
+import uuid
+
+from profile_return import digest, worker_returns
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+ACTIONS = ("desktopSwitch", "missionControl", "appExpose")
+DOMAINS = {"builtin": "com.apple.AppleMultitouchTrackpad", "bluetooth": "com.apple.driver.AppleBluetoothMultitouch.trackpad"}
+NAMES = {"desktopSwitch": "切换到相邻普通桌面", "missionControl": "调度中心（桌面栏及所有应用）", "appExpose": "应用程序窗口（仅当前应用）"}
+
+
+def preference(action, choice, values):
+    """The operator reads System Settings on the actual pad. Missing defaults never mean disabled."""
+    axis = "Horiz" if action == "desktopSwitch" else "Vert"
+    three = values.get("TrackpadThreeFinger" + axis + "SwipeGesture")
+    dock_key = {"missionControl": "showMissionControlGestureEnabled", "appExpose": "showAppExposeGestureEnabled"}.get(action)
+    dock = values.get(dock_key)
+    if choice == "unknown":
+        return "UNVERIFIED"
+    if choice == "off":
+        horizontal_enabled = three not in (None, 0) or values.get("TrackpadFourFingerHorizSwipeGesture") not in (None, 0)
+        return "CONFLICT" if (dock_key and dock == 1) or (not dock_key and horizontal_enabled) else "DISABLED_BY_OPERATOR"
+    configured = three if choice == "three" else values.get("TrackpadFourFinger" + axis + "SwipeGesture")
+    if choice not in ("three", "four") or configured == 0 or (dock_key and dock == 0):
+        return "CONFLICT"
+    return choice.upper()
+
+
+def members(row):
+    items = row.get("members")
+    if (not isinstance(items, list) or len(items) != 3 or not all(isinstance(m, dict) and
+            m.get("minimized") is False and m.get("frameMatches") is True for m in items)):
+        return None
+    return items
+
+
+def home_released(row, home, onscreen):
+    items = members(row)
+    return items is not None and all(m.get("atHome") is True and m.get("space") == home and
+                                      (onscreen is None or m.get("visible") is onscreen) for m in items)
+
+
+def active(row, home):
+    items = members(row)
+    if not items or row.get("onlyEnrolledOrdinaryVisible") is not True or row.get("focusStable") is not True or not row.get("desktop") or row["desktop"]["current"] != home:
+        return None
+    state = row.get("metrics") or {}
+    if state.get("eligible") is not True or state.get("overview") != 0 or state.get("stageManager") is not False:
+        return None
+    if any(m.get("atHome") != m.get("visible") or m.get("atHome") != (m.get("space") == home) for m in items):
+        return None
+    held = sorted(m["number"] for m in items if not m["atHome"])
+    focused = [m["number"] for m in items if m.get("focused") is True and m["atHome"]]
+    return (held, focused[0]) if 0 < len(held) < 3 and len(focused) == 1 else None
+
+
+def same_inventory(row, initial):
+    observed = row.get("desktop")
+    return bool(observed and observed["display"] == initial["display"] and observed["ordinary"] == initial["ordinary"])
+
+
+def yielded(row, before, action, cutoff):
+    home = before["current"]
+    if not same_inventory(row, before) or not row.get("metrics") or row.get("walReturned") is not True:
+        return False
+    state, current = row["metrics"], row["desktop"]["current"]
+    if state["start"] < cutoff or state["stageManager"] is not False:
+        return False
+    if action == "desktopSwitch":
+        ids = [d["id"] for d in before["ordinary"]]
+        return current in ids and abs(ids.index(current) - ids.index(home)) == 1 and home_released(row, home, False)
+    return current == home and state["overview"] == 1 and state["eligible"] is False and home_released(row, home, True if action == "missionControl" else None)
+
+
+def wal_returned(profile):
+    try:
+        records = list(profile.rglob("stage-visibility-v1.json"))
+        if len(records) != 1 or records[0].is_symlink():
+            return None
+        wal = json.loads(records[0].read_bytes())
+        if wal.get("version") != 1 or not isinstance(wal.get("owned"), list):
+            return None
+        return not wal["owned"] and wal.get("pending") is None and not wal.get("releases")
+    except (OSError, ValueError):
+        return None
+
+
+def active_generation(profile, ready, row, executable):
+    """Bind visible/held witnesses to the same running Host, live worker and persisted WAL."""
+    try:
+        ledgers = list(profile.rglob("stage-visibility-v1.json"))
+        if len(ledgers) != 1 or ledgers[0].is_symlink():
+            return None
+        ledger = json.loads(ledgers[0].read_bytes())
+        owner = ledger["owner"]
+        generation = str(uuid.UUID(owner["generation"]))
+        if (owner["backend"] != "spaces" or ledger.get("version") != 1 or ledger.get("pending") or ledger.get("releases")):
+            return None
+        held = {(m["pid"], m["birth"], m["number"]) for m in row["members"] if not m["atHome"]}
+        owned = {(w["hidden"]["window"]["pid"], w["hidden"]["window"]["birth"], w["hidden"]["window"]["number"])
+                 for w in ledger["owned"] if w["owner"] == owner}
+        paths = list(profile.rglob("spaces-lifecycle-" + generation + ".json"))
+        if not held or held != owned or len(ledger["owned"]) != len(owned) or len(paths) != 1 or paths[0].is_symlink():
+            return None
+        record = json.loads(paths[0].read_bytes())
+        host = record["host"]
+        if (record["owner"] != owner or host["pid"] != ready["pid"] or host["birth"] != ready["birth"]
+                or Path(host["executable"]).resolve() != executable):
+            return None
+        return generation
+    except (KeyError, OSError, ValueError, TypeError):
+        return None
+
+
+def returned_session(profile, initial_lifecycles, witnessed, ready, executable):
+    # A reused generation may also contain terminal records from unrelated old runs.
+    # Verify the workers seen owning these windows and all new lifecycle files.
+    files = set(profile.rglob("spaces-lifecycle-*.json"))
+    current = sorted(path for path in files if path not in initial_lifecycles or
+                     path.stem.removeprefix("spaces-lifecycle-") in witnessed)
+    recorded = {path.stem.removeprefix("spaces-lifecycle-") for path in current}
+    if not witnessed or not witnessed.issubset(recorded) or wal_returned(profile) is not True:
+        return None
+    ledger_path, = profile.rglob("stage-visibility-v1.json")
+    wal = json.loads(ledger_path.read_bytes())
+    if wal.get("owner") is not None or wal.get("activeScopes"):
+        return None
+    failures, workers = worker_returns(profile, current)
+    if failures or not all(w["hostPID"] == ready["pid"] and w["hostBirth"] == ready["birth"]
+                           and w["hostExecutable"] and Path(w["hostExecutable"]).resolve() == executable for w in workers):
+        return None
+    return {"workers": workers, "ledger": str(ledger_path.relative_to(profile)), "ledgerSHA256": digest(ledger_path)}
+
+
+class Cycle:
+    def __init__(self, action, origin, initial):
+        self.action, self.origin, self.initial = action, origin, initial
+        self.state, self.anchor, self.selection = "initial", None, None
+        self.last_end, self.count = None, 0
+        self.witness = {}
+        self.destination = None
+
+    def consecutive(self, valid, row):
+        end = (row.get("metrics") or {}).get("end")
+        if not valid or end is None:
+            self.count, self.last_end = 0, None
+        elif self.last_end is None or end > self.last_end:
+            self.count += 1
+            self.last_end = end
+        return self.count >= 2
+
+    def update(self, row):
+        if self.state == "done":
+            return
+        home = self.initial["current"]
+        original = same_inventory(row, self.initial)
+        selected = active(row, home) if original else None
+        if self.state == "initial":
+            good = selected and row.get("origin") == self.origin
+            if selected != self.selection:
+                self.count = 0
+            if self.consecutive(good, row):
+                self.anchor = row["end"]
+                self.witness["origin"] = self.anchor
+                self.state, self.count, self.last_end = "outbound", 0, None
+            self.selection = selected
+        elif self.state == "outbound":
+            if selected and row.get("origin") == self.origin and selected == self.selection:
+                self.anchor = row["end"]
+                self.witness["origin"] = self.anchor
+            elif selected and row.get("origin") in ("sidebar", "desktop") and row["origin"] != self.origin:
+                self.state, self.count, self.last_end = "initial", 0, None
+                return
+            # Capture the actual desktop/overview edge close to the last proven origin;
+            # a later window return can settle after this transition.
+            desktop, state = row.get("desktop"), row.get("metrics") or {}
+            if original and row["end"] - self.anchor <= 2 and (
+                (self.action == "desktopSwitch" and desktop["current"] != home) or
+                (self.action != "desktopSwitch" and state.get("overview") == 1 and state["start"] >= self.anchor)):
+                self.state, self.count, self.last_end = "yield", 0, None
+                self.destination = desktop["current"]
+                self.witness["systemTransition"] = row["end"]
+        if self.state == "yield":
+            distinct = original and row["desktop"]["current"] == self.destination
+            if self.consecutive(distinct and yielded(row, self.initial, self.action, self.anchor), row):
+                self.witness["windowsReturned"] = row["end"]
+                self.state, self.count, self.last_end = "resume", 0, None
+        elif self.state == "resume":
+            if self.consecutive(selected == self.selection and selected is not None and
+                                row["metrics"]["start"] >= self.witness["windowsReturned"], row):
+                self.witness["selectionAndFocusRestored"] = row["end"]
+                self.state = "done"
+
+
+def ask(prompt, choices):
+    while True:
+        answer = input(prompt + " [" + "/".join(choices) + "] ").strip().lower()
+        if answer in choices:
+            return answer
+
+
+def shell(*command):
+    return subprocess.check_output(command, text=True, stderr=subprocess.STDOUT, timeout=90).strip()
+
+
+def write(path, value):
+    temporary = path.with_suffix(".next")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")
+    temporary.replace(path)
+
+
+def build_observer(target):
+    target = target.resolve()
+    if target.exists():
+        raise ValueError("existingObserverPreserved")
+    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    reader = ROOT / "Sources/CReadOnlySpaces"
+    import tempfile
+    with tempfile.TemporaryDirectory(dir=target.parent) as directory:
+        obj = Path(directory) / "reader.o"
+        shell("xcrun", "clang", "-I", str(reader / "include"), "-c", str(reader / "ReadOnlySpaces.c"), "-o", str(obj))
+        shell("xcrun", "swiftc", "-swift-version", "5", "-import-objc-header", str(reader / "include/ReadOnlySpaces.h"),
+              str(HERE / "physical-gesture.swift"), str(obj), "-framework", "ColorSync", "-o", str(target))
+    shell("codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", "com.holdsnow.nearpane.physical-gesture-observer", str(target))
+    shell("codesign", "--verify", "--strict", str(target))
+    return target
+
+
+def run(args):
+    os.umask(0o077)
+    args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    report = {"status": "INCOMPLETE", "physicalContactSource": "operatorAfterEachRoundTrip",
+              "overviewSubtypeSource": "operatorVisualConfirmationWithHostSignedDockOverviewWitness",
+              "syntheticInputs": 0, "systemPreferenceWrites": 0, "qualificationGranted": False, "cases": {}}
+    observer = None
+    raw = None
+    witnessed_generations = set()
+    children = []
+    nonce = str(uuid.uuid4())
+    try:
+        platform = {"model": shell("sysctl", "-n", "hw.model"), "os": shell("sw_vers", "-productVersion"),
+                    "build": shell("sw_vers", "-buildVersion"), "SIP": shell("/usr/bin/csrutil", "status")}
+        report["platform"] = platform
+        if (platform != {"model": "Mac17,3", "os": "27.0", "build": "26A428", "SIP": "System Integrity Protection status: enabled."}
+                or os.getenv("GITHUB_ACTIONS") == "true" or not sys.stdin.isatty()):
+            raise ValueError("targetHardwareAndOperatorTerminalRequired")
+        app = args.bundle.resolve(strict=True)
+        executable = app / "Contents/MacOS/NearpaneHost"
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        workspace = (info.get("CFBundleIdentifier") == "com.holdsnow.nearpane.independent-stage-candidate" and
+                     info.get("NearpaneIndependentStageWorkspace") == 1 and not info.get("NearpaneIndependentStageAcceptance"))
+        if not workspace and info.get("CFBundleIdentifier") not in ("com.holdsnow.nearpane.alpha", "com.holdsnow.nearpane.host"):
+            raise ValueError("hostBundleIdentity")
+        with executable.open("rb") as source:
+            sha = hashlib.sha256(source.read()).hexdigest()
+        if sha != args.expected_host_sha256:
+            raise ValueError("candidateDigestMismatch")
+        shell("/usr/bin/codesign", "--verify", "--strict", "--deep", str(app))
+        signature = dict(line.split("=", 1) for line in shell("/usr/bin/codesign", "-dv", "--verbose=4", str(app)).splitlines() if "=" in line)
+        report["host"] = {"bundle": info["CFBundleIdentifier"], "version": info.get("CFBundleShortVersionString"),
+                          "build": info.get("CFBundleVersion"), "sha256": sha, "cdhash": signature["CDHash"],
+                          "team": signature.get("TeamIdentifier"), "source": info.get("NearpaneStageEngineSourceRevision")}
+        if signature.get("TeamIdentifier") != "ZB9D4T66QB" and not (args.acceptance_identity and signature.get("Signature") == "adhoc"):
+            raise ValueError("candidateSigningIdentityUnconfirmed")
+        config_file = args.fixture_config.resolve(strict=True) if args.fixture_config else args.output.resolve() / "fixture-config.json"
+        if args.generation:
+            generation = args.generation.resolve(strict=True)
+            support = Path.home() / "Library/Application Support"
+            container = (support / "Nearpane Independent Stage/Nearpane Independent Stage Profiles" if workspace
+                         else support / "Nearpane Alpha Profiles")
+            if generation.parent != container / "generations" or (container / "transaction.json").exists():
+                raise ValueError("expectedOriginalActiveHostProfileGeneration")
+            uuid.UUID(generation.name)
+            pointer = json.loads((container / "profile-index.json").read_bytes())
+            if pointer.get("format") != 1 or pointer.get("active") != generation.name:
+                raise ValueError("activeProfilePointerMismatch")
+            profile = (generation / "Nearpane").resolve(strict=True)
+        elif args.fixture_config:
+            profile = Path(json.loads(config_file.read_bytes())["profile"]).resolve(strict=True)
+            if not profile.is_relative_to(config_file.parent) or profile.name != "profile":
+                raise ValueError("expectedOriginalIsolatedProfile")
+        elif args.test_profile:
+            profile = args.test_profile.resolve(strict=True)
+            if profile.name != "Nearpane" or profile.parent != Path.home() / "Library/Application Support" or workspace:
+                raise ValueError("expectedSignedHostOfDedicatedTestAccount")
+        else:
+            raise ValueError("isolatedWorkspaceGenerationOrDedicatedTestAccountRequired")
+        prefs = {a: ask("从该触控板的系统设置读取「" + NAMES[a] + "」的现行设置", ("off", "three", "four", "unknown")) for a in ACTIONS}
+        report["operatorSettings"] = prefs
+        if not any(c in ("three", "four") for c in prefs.values()):
+            raise ValueError("operatorReportedNoEnabledGestureForMeasurement")
+        initial_lifecycles = set(profile.rglob("spaces-lifecycle-*.json"))
+        tool = args.observer.resolve(strict=True) if args.observer else build_observer(args.output / "observer")
+        shell("codesign", "--verify", "--strict", "-R", '=identifier "com.holdsnow.nearpane.physical-gesture-observer"', str(tool))
+        report["observerSHA256"] = hashlib.sha256(tool.read_bytes()).hexdigest()
+        if args.fixture_kit:
+            from run import wait_fixture
+            kit = args.fixture_kit.resolve(strict=True)
+            manifest = json.loads((kit / "build.json").read_bytes())["apps"]
+            fixtures = []
+            for name, count, offset in (("FixtureA", 2, 0), ("FixtureB", 1, 560)):
+                child_app = kit / (name + ".app")
+                binary = child_app / "Contents/MacOS" / name
+                if hashlib.sha256(binary.read_bytes()).hexdigest() != manifest[name]["sha256"]:
+                    raise ValueError("fixtureKitDigestMismatch")
+                shell("codesign", "--verify", "--strict", "--deep", str(child_app))
+                rendezvous = args.output.resolve() / name
+                rendezvous.mkdir(mode=0o700)
+                child = subprocess.Popen([binary, rendezvous, nonce, str(count), str(offset), "physical-gesture"],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                         start_new_session=True)
+                children.append((rendezvous, child))
+                state = wait_fixture(rendezvous, child, nonce, count)
+                if any(set(w) != {"number", "index"} for w in state["windows"]):
+                    raise ValueError("expectedGestureOnlyFixtureReceipts")
+                fixtures.append({"pid": child.pid, "birth": state["birth"], "executable": str(binary),
+                                 "windows": state["windows"]})
+            write(config_file, {"schema": 1, "nonce": nonce, "fixtures": fixtures, "profile": str(profile)})
+        observer = subprocess.Popen([tool, str(args.pid), executable, signature["CDHash"], config_file, DOMAINS[args.trackpad]],
+                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1)
+        raw = (args.output / "samples.jsonl").open("x")
+
+        def sample(command):
+            if command:
+                observer.stdin.write(command + "\n")
+                observer.stdin.flush()
+            with selectors.DefaultSelector() as events:
+                events.register(observer.stdout, selectors.EVENT_READ)
+                if not events.select(timeout=6):
+                    raise ValueError("observerReplyTimedOut")
+                line = observer.stdout.readline()
+            if not line:
+                raise ValueError("observerEnded")
+            row = json.loads(line)
+            if row.get("status") == "SAMPLE":
+                row["walReturned"] = wal_returned(profile)
+            raw.write(json.dumps(row, separators=(",", ":")) + "\n")
+            raw.flush()
+            if row.get("status") == "BLOCKED":
+                raise ValueError(row.get("reason", "observerBlocked"))
+            return row
+
+        ready = sample(None)
+        if ready.get("status") != "READY":
+            raise ValueError("observerEnrollmentMissing")
+        original, home = ready["initial"]["desktop"], ready["home"]
+        report.update(hostPID=args.pid, hostBirth=ready["birth"], fixtureNonce=ready["nonce"],
+                      trackpad=args.trackpad, initial=original, preferences=ready["preferences"])
+        plan = {a: preference(a, value, ready["preferences"]) for a, value in prefs.items()}
+        report.update(operatorSettings=prefs, plan=plan, cases={o + "/" + a: {"status": "NOT_RUN"}
+                     for o in ("desktop", "sidebar") for a in ACTIONS})
+        write(args.output / "result.json", report)
+        print("请在真实侧栏手动选择一个工作组。每项先把指针停在指定处，再做一次手势，保持目标界面直到收到返回提示。", flush=True)
+        for origin in ("desktop", "sidebar"):
+            for action in ACTIONS:
+                record = report["cases"][origin + "/" + action] = {"status": plan[action]}
+                if plan[action] not in ("THREE", "FOUR"):
+                    continue
+                if action == "desktopSwitch" and len(original["ordinary"]) < 2:
+                    record.update(status="NOT_RUN", reason="twoOriginalOrdinaryDesktopsRequired")
+                    continue
+                if sample("preferences") != ready["preferences"]:
+                    raise ValueError("gesturePreferencesChanged")
+                cycle = Cycle(action, origin, original)
+                record["status"] = "NOT_RUN"
+                print("\n" + origin + " / " + NAMES[action] + "：请先移动指针并等待起点确认。", flush=True)
+                limit = time.monotonic() + 70
+                while cycle.state != "done" and time.monotonic() < limit:
+                    prior = cycle.state
+                    row = sample("observe")
+                    cycle.update(row)
+                    if prior != "outbound" and cycle.state == "outbound":
+                        worker_generation = active_generation(profile, ready, row, executable)
+                        if not worker_generation:
+                            raise ValueError("heldWindowsNotBoundToHostLedgerAndWorker")
+                        witnessed_generations.add(worker_generation)
+                        record["ownerGeneration"] = worker_generation
+                        fingers = "三" if plan[action] == "THREE" else "四"
+                        print("起点和原组已确认。现在用" + fingers + "指执行「" + NAMES[action] + "」，暂留在新界面。", flush=True)
+                    if prior != "resume" and cycle.state == "resume":
+                        print("已读回全部原窗归还。请用触控板回到原桌面或退出概览，勿再选择工作组。", flush=True)
+                    time.sleep(0.12)
+                record["witness"] = cycle.witness
+                if cycle.state != "done":
+                    record.update(status="UNCONFIRMED", lastStage=cycle.state)
+                    raise ValueError("returnOrPhysicalObservationUnconfirmed")
+                confirmed = ask("请确认刚才确由本人从指定起点用该触控板按上述手指数操作，看到上述指定系统界面后返回，全程没有按键、合成或其他切换", ("yes", "no"))
+                record.update(operatorConfirmed=confirmed == "yes", status="PASS" if confirmed == "yes" else "UNCONFIRMED")
+                write(args.output / "result.json", report)
+                if confirmed != "yes":
+                    raise ValueError("operatorDidNotConfirmPhysicalAction")
+        if sample("preferences") != ready["preferences"]:
+            raise ValueError("gesturePreferencesChanged")
+        report["status"] = "OBSERVED"
+    except (EOFError, KeyboardInterrupt, OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
+        report["reason"] = str(exc) or type(exc).__name__
+    finally:
+        if observer and raw and "ready" in locals() and ready.get("status") == "READY":
+            print("请手动回到原桌面并使用原宿主的正常功能归还三个验收窗。观察结束前保持原 Host 和 fixtures 存活。", flush=True)
+            limit = time.monotonic() + 75
+            consecutive = 0
+            try:
+                while time.monotonic() < limit:
+                    row = sample("observe")
+                    valid = (same_inventory(row, original) and row["desktop"]["current"] == home and home_released(row, home, True))
+                    consecutive = consecutive + 1 if valid else 0
+                    if consecutive >= 2:
+                        proof = returned_session(profile, initial_lifecycles, witnessed_generations, ready, executable)
+                        if proof:
+                            report["return"] = {"physicalTwice": True, "ledgerAndWorkers": proof}
+                            break
+                    time.sleep(0.2)
+                report["preferencesUnchanged"] = sample("preferences") == ready["preferences"]
+                if args.generation:
+                    report["generationUnchanged"] = (not (container / "transaction.json").exists() and
+                        json.loads((container / "profile-index.json").read_bytes()).get("active") == generation.name)
+            except (EOFError, KeyboardInterrupt, OSError, ValueError, KeyError, TypeError) as exc:
+                report["returnError"] = str(exc) or type(exc).__name__
+        if observer:
+            observer.stdin.close()
+            try:
+                observer.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                observer.terminate()
+                observer.wait()
+        if raw:
+            raw.close()
+        if children:
+            if report.get("return"):
+                from run import close_fixture
+                report["fixtureExit"] = [close_fixture(folder, child, nonce) for folder, child in children]
+            else:
+                report["fixtureExit"] = [{"pid": child.pid, "exit": child.poll(), "directory": folder.name}
+                                         for folder, child in children]
+                print("原窗与原 worker 的归还证据不足；本次仍存活的验收窗已保留用于恢复。", flush=True)
+        cases = list(report["cases"].values())
+        if (report["status"] == "OBSERVED" and report.get("return") and report.get("preferencesUnchanged")
+                and (not args.generation or report.get("generationUnchanged") is True)
+                and (not children or all(c.get("command") == "ownedWindowQuit" and c.get("exit") == 0 for c in report.get("fixtureExit", [])))
+                and len(cases) == 6 and any(c["status"] == "PASS" for c in cases)
+                and all(c["status"] in ("PASS", "DISABLED_BY_OPERATOR") for c in cases)):
+            report["status"] = "PASS"
+        else:
+            report["status"] = "INCOMPLETE"
+        write(args.output / "result.json", report)
+    return 0 if report["status"] == "PASS" else 1
+
+
+if __name__ == "__main__":
+    if sys.argv[1:2] == ["build-observer"] and len(sys.argv) == 3:
+        print(build_observer(Path(sys.argv[2])))
+        sys.exit(0)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--bundle", type=Path, required=True)
+    parser.add_argument("--pid", type=int, required=True)
+    parser.add_argument("--expected-host-sha256", required=True)
+    enrollment = parser.add_mutually_exclusive_group(required=True)
+    enrollment.add_argument("--fixture-config", type=Path, help="Already live independent-stage fixture enrollment")
+    enrollment.add_argument("--fixture-kit", type=Path, help="Signed independent-stage build kit supporting physical-gesture")
+    parser.add_argument("--test-profile", type=Path, help="Actual Nearpane profile of the dedicated signed-release test account")
+    parser.add_argument("--observer", type=Path, help="Previously built physical-gesture observer under its verified AX identity")
+    parser.add_argument("--generation", type=Path, help="Active generation of the independent workspace or signed Host on the dedicated test account")
+    parser.add_argument("--trackpad", choices=DOMAINS, required=True)
+    parser.add_argument("--acceptance-identity", action="store_true", help="Allow the explicitly pinned ad-hoc acceptance copy")
+    sys.exit(run(parser.parse_args()))

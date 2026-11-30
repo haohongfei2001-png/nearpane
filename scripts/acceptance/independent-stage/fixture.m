@@ -8,6 +8,7 @@
 #import <unistd.h>
 
 static NSString *directory, *nonce;
+static BOOL physicalGestureReceipt;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
@@ -99,7 +100,12 @@ static void traceAuxiliaryWindows(uint64_t launch) {
 static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
     for (NSUInteger i=0;i<documents.count;i++) {
-        NSWindow *w=documents[i]; NSRect f=w.frame;
+        NSWindow *w=documents[i];
+        if (physicalGestureReceipt) {
+            [rows addObject:@{@"number":@(w.windowNumber),@"index":@(i)}];
+            continue;
+        }
+        NSRect f=w.frame;
         NSMutableDictionary *row=[@{@"index":@(i),@"number":@(w.windowNumber),@"visible":@(w.isVisible),
             @"miniaturized":@(w.isMiniaturized),@"key":@(w.isKeyWindow),@"fullScreen":@((w.styleMask&NSWindowStyleMaskFullScreen)!=0),
             @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]} mutableCopy];
@@ -127,7 +133,7 @@ static void writeState(void) {
     }
     NSData *data=[NSJSONSerialization dataWithJSONObject:state options:NSJSONWritingSortedKeys error:NULL];
     [data writeToFile:[directory stringByAppendingPathComponent:@"state.json"] options:NSDataWritingAtomic error:NULL];
-    traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
+    if (!physicalGestureReceipt) traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
 }
 static NSWindow *appendDocument(NSRect rect, NSColor *color) {
     NSUInteger index=documents.count;
@@ -155,6 +161,7 @@ static void command(void) {
         [request[@"sequence"] integerValue]<=commandSequence) return;
     NSInteger index=[request[@"index"] integerValue]; NSString *action=request[@"action"];
     if (index<0 || (NSUInteger)index>=documents.count || ![action isKindOfClass:NSString.class]) return;
+    if (physicalGestureReceipt && ![action isEqual:@"quit"]) return;
     NSWindow *w=documents[(NSUInteger)index];
     pendingFocus=-1;
     if ([action isEqual:@"focus"]) {
@@ -223,10 +230,11 @@ static void command(void) {
 }
 int main(int argc,const char **argv) {
     @autoreleasepool {
-        if(argc!=5) return 2;
+        physicalGestureReceipt=argc==6 && strcmp(argv[5],"physical-gesture")==0;
+        if(argc!=5 && !physicalGestureReceipt) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
-        yellowFocusProbe=[NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
+        yellowFocusProbe=!physicalGestureReceipt && [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
         if (yellowFocusProbe) {
             probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
         }

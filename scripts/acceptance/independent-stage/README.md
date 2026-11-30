@@ -451,3 +451,25 @@ observed 102 Host/module session and the required physical checks must precede
 signing the measurement with the authority pinned in the candidate.
 
 The hosted `yellow-original-raise` arm starts after a verified guarded refusal and the original ticket deadline. On the same minimized fixture window with no focused document it copies the advertised AX actions, performs `AXRaise` once only if present, and records the return code. Two later independent reads preserve both directions of home membership, the original AX object and frame, CG onscreen status, foreground PID/birth, AppKit key/main, exact Dock tile count and bystander readbacks. It sends no input. The run records an engineering observation only after the fixture and original desktop have been restored.
+
+### Physical trackpad handoff on Mac17,3
+
+`physical_gestures.py` observes the normal interactive Host. Use a dedicated console, one display, an existing adjacent ordinary desktop for desktop swipes, and an already-open R4 Host with scheduling available. The original desktop must have room for the three signed test documents and no other ordinary windows. Use a second-device terminal in the same login account for the instructions. The observer stays off the desktop. Bring System Settings up before enrollment to read the actual trackpad’s settings, then close it. Leave the three-/four-finger options and Dock preferences at their existing values.
+
+Prepare the read-only observer in advance so its actual process can retain its Accessibility permission. The measure step also checks the normal Host's own signed-Dock dispatch replies. Use a kit built from the current `fixture.m`; the optional sixth argument selects a number-only fixture receipt. An older kit rejects that argument before opening windows. The existing live `--fixture-config` option is for an independently held, idle fixture session.
+
+```sh
+python3 -B scripts/acceptance/independent-stage/physical_gestures.py build-observer /absolute/test-tools/GestureObserver
+python3 -B scripts/acceptance/independent-stage/physical_gestures.py /absolute/new-private-evidence \
+  --bundle /absolute/tested/Nearpane.app --pid HOST_PID --expected-host-sha256 TESTED_EXECUTABLE_SHA256 \
+  --observer /absolute/test-tools/GestureObserver --fixture-kit /absolute/verified/kit \
+  --trackpad bluetooth --generation /absolute/active/test/profile/generations/GENERATION_UUID
+```
+
+Use `--trackpad builtin` for the built-in device. The official alpha and independent workspace profiles must match their actual `profile-index.json`. A separately signed ad-hoc workspace additionally requires `--acceptance-identity` and the exact tested binary digest. Use the normally running Workspace-mode candidate or the signed release on a dedicated account. The automated full/mixed runner owns its fixture lifetime and cannot act as this operator session.
+
+The operator chooses an actual group once. On each round, move the pointer to a known sidebar control or the uncovered desktop and wait for the start prompt. Perform the configured gesture, keep the new desktop or overview open until the return prompt, then use the trackpad to return. Confirm the physical action, finger count and visually observed interface only after the original selection and focus return. App Exposé requires the current app's window view. Mission Control requires the all-app overview. Their common machine witness is the Host's fresh signed-Dock overview reading. A desktop-switch trial requires an adjacent OS desktop and the unchanged original inventory.
+
+Each case correlates the starting AX/WindowServer hit, the three original PID/birth/window identities, physical membership in both directions, preserved AX/CG frames, focus, and the original worker/WAL. During overview the Host must suspend dispatch. On another ordinary desktop its original windows must all have returned home. Use the Host's normal disable/return control when prompted at the end and keep the Host alive. The final check requires the original windows at home twice, a released WAL and the matching workers' terminal records from that same profile. The fixture kit's children quit only after return is proved. If return cannot be proved, the receipt identifies any still-live test children for recovery.
+
+The observer emits no coordinates, document content, raw key/touch events or images. The numerical action/contact count comes from the operator's explicit confirmation. Four-finger observations are labeled with that setting. Missing AX/CG/Host readings, unconfirmed inputs, or preference drift keep the run incomplete. The result applies only to the pinned artifact, hardware and observed cases.
