@@ -183,11 +183,7 @@ import Security
         let request = try expected()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         let bytes = try encoder.encode(request) + Data([10])
-        let descriptor = open(phaseDir.appendingPathComponent("r4-cohort-request.json").path, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0o600)
-        guard descriptor >= 0 else { throw StageSwitchError.ownership }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        try handle.write(contentsOf: bytes); try handle.synchronize(); try handle.close()
-        try ProfileLease.syncDirectory(phaseDir)
+        try writeOnce(bytes, to: phaseDir.appendingPathComponent("r4-cohort-request.json"))
         let path = phaseDir.appendingPathComponent("r4-cohort-signature.der")
         let deadline = ContinuousClock.now.advanced(by: .seconds(180))
         while ContinuousClock.now < deadline {
@@ -201,6 +197,16 @@ import Security
             try await Task.sleep(for: .milliseconds(100))
         }
         throw StageSwitchError.unavailable
+    }
+
+    static func writeOnce(_ bytes: Data, to url: URL) throws {
+        let descriptor = open(url.path, O_CREAT | O_EXCL | O_NOFOLLOW | O_WRONLY | O_CLOEXEC, 0o600)
+        guard descriptor >= 0 else { throw StageSwitchError.ownership }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        try handle.write(contentsOf: bytes)
+        try handle.synchronize()
+        try handle.close()
+        try ProfileLease.syncDirectory(url.deletingLastPathComponent())
     }
 
     func registerArrival(_ id: NativeSpaceWindow, frame: SurfaceRect, sequence: Int) async throws {

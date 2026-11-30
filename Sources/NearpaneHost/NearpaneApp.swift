@@ -515,6 +515,25 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         readDesktopAvailability(.sample)
     }
 
+    /// The separately signed three-window session exposes only these original read-only observers.
+    func observeSignedGestureMetrics(host: HostSession, modules: EmbeddedModules, panels: DisplayPanels) -> @MainActor () -> Void {
+        self.host = host; self.modules = modules; self.panels = panels
+        let center = DistributedNotificationCenter.default()
+        center.addObserver(self, selector: #selector(readSignedGestureMetrics(_:)),
+                           name: .init("com.holdsnow.nearpane.preview-metrics.request"), object: String(getpid()))
+        return { [self] in
+            center.removeObserver(self, name: .init("com.holdsnow.nearpane.preview-metrics.request"), object: String(getpid()))
+            self.host = nil; self.modules = nil; self.panels = nil
+        }
+    }
+
+    @objc private func readSignedGestureMetrics(_ notification: Notification) {
+        let check = notification.userInfo?["check"] as? String
+        guard check == nil || check == "permissions" || check == "mission-control-read-v1" else { return }
+        readDesktopAvailability(.sample)
+        readPreviewMetrics(notification)
+    }
+
     private var lastPermissionDiagnostic: TimeInterval = -.infinity
     private var draftQualificationPending = false
     private var overviewObservationPending = false

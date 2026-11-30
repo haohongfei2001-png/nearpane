@@ -71,7 +71,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow }
+    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -120,18 +120,20 @@ import Security
         return await run(configuration: url, config: config, cohort: nil)
     }
 
-    public static func runSigned(configuration url: URL) async -> Int32 {
+    public typealias PassiveMetrics = @MainActor (HostSession, EmbeddedModules, DisplayPanels) -> @MainActor () -> Void
+
+    public static func runSigned(configuration url: URL, metrics: @escaping PassiveMetrics) async -> Int32 {
         do {
             let (config, cohort) = try await SignedStageProductCohort.admit(url)
             defer { cohort.grant.invalidate() }
-            return await run(configuration: url, config: config, cohort: cohort)
+            return await run(configuration: url, config: config, cohort: cohort, metrics: metrics)
         } catch {
             FileHandle.standardError.write(Data(("signedProductCohortRefused: " + String(describing: error) + "\n").utf8))
             return 2
         }
     }
 
-    private static func run(configuration url: URL, config: Configuration, cohort: SignedStageProductCohort?) async -> Int32 {
+    private static func run(configuration url: URL, config: Configuration, cohort: SignedStageProductCohort?, metrics: PassiveMetrics? = nil) async -> Int32 {
         let output = URL(fileURLWithPath: config.output).standardizedFileURL
         var report: [String: Any] = ["schema": 1, "status": "BLOCKED", "reason": "preflight",
             "selectionTimingSchema": 1,
@@ -163,6 +165,11 @@ import Security
         }
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
+        }
+        if productScenario == .physicalGestures {
+            guard cohort?.grant.request.phase == .product, metrics != nil else {
+                report["reason"] = "signedInteractiveCohortRequired"; save(); return 2
+            }
         }
         if productScenario == .rapidTakeover {
             let env = ProcessInfo.processInfo.environment
@@ -232,7 +239,7 @@ import Security
         configuration.candidateTrayConnected = false
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop) }
         let store: any ConfigurationStore
-        if productScenario == .full && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
+        if [.full, .physicalGestures].contains(productScenario) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
             let persisted = FileConfigurationStore(url: file)
             do {
@@ -270,6 +277,9 @@ import Security
         var mixedReturned = false
         var switchingMeasured = false
         var rapidSelectionMeasured = false
+        var gestureSessionReleased = false
+        var stopMetrics: (@MainActor () -> Void)?
+        defer { stopMetrics?() }
         var startedWrites = false
         var lifecycleCreated: Target?
         var lifecycleCreationUnresolved = false
@@ -277,7 +287,9 @@ import Security
             guard let feed = modules.windowPreviews.currentDesktop else { throw Failure(reason: "packagedOverviewReaderUnavailable") }
             // Let the existing focus request settle before proving the live R4
             // panel ready. Its acknowledgement is not a verified foreground claim.
-            guard await ownerCommand(targets[0], action: "focus", nonce: config.nonce) else { throw Failure(reason: "fixtureStartingFocusUnavailable") }
+            if productScenario != .physicalGestures {
+                guard await ownerCommand(targets[0], action: "focus", nonce: config.nonce) else { throw Failure(reason: "fixtureStartingFocusUnavailable") }
+            }
             let readyDeadline = ContinuousClock.now.advanced(by: .seconds(10))
             var groupIDs = [UInt32: UUID]()
             var candidateReady = false
@@ -383,6 +395,32 @@ import Security
             }
             guard groupIDs.count == 3, Set(groupIDs.values).count == 3 else { throw Failure(reason: "fixtureGroupsNotReady") }
             guard candidateReady, let r4Display = r4RequestedDisplay else { throw Failure(reason: "candidateDispatchUnavailable") }
+            if productScenario == .physicalGestures {
+                guard let cohort, let metrics, !feed.stageEngine.holdsDispatch,
+                      let before = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil,
+                                                      seconds: 4, allAtHome: true) else {
+                    throw Failure(reason: "gestureOpeningRequiresOriginalThreeAtHomeAndIdle")
+                }
+                stopMetrics = metrics(host, modules, panels)
+                let session = try SignedStageGestureSession(cohort)
+                try session.publish("physical-gesture-session.json", status: "READY", fields: [
+                    "windows": targets.map { $0.window.number }, "groups": targets.compactMap { groupIDs[$0.window.number]?.uuidString },
+                    "home": cohort.grant.request.home, "openingObservations": before, "programmaticR4Inputs": 0])
+                record("physicalGestureHostReady", ["windows": targets.map { $0.window.number }]); save()
+                try await session.wait(for: .release)
+                let released = await modules.prepareStageWindowShutdown()
+                let after = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil,
+                                               seconds: 6, allAtHome: true)
+                let clean = released && !feed.stageEngine.holdsDispatch && after != nil
+                try session.publish("physical-gesture-released.json", status: clean ? "RETURNED" : "UNKNOWN", fields: [
+                    "stageReleased": released, "holdsDispatch": feed.stageEngine.holdsDispatch, "observations": after ?? []])
+                guard clean else { throw Failure(reason: "physicalGestureOriginalReturnUnconfirmed") }
+                // The original Host and panel remain observable while the supervisor
+                // independently reads the three windows, WAL and original worker terminal.
+                try await session.wait(for: .stop)
+                gestureSessionReleased = true
+                break scenario
+            }
             let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false) async throws {
@@ -1378,6 +1416,10 @@ import Security
             report["status"] = productScenario == .rapidTakeover ? "RAPID_TAKEOVER_HOST_RETURNED" : "RAPID_SELECTION_COMPLETE"
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
+        if gestureSessionReleased && clean {
+            report["status"] = "PHYSICAL_GESTURE_HOST_RETURNED"
+            report["reason"] = "originalHostReturnedAwaitingIndependentGestureAndWorkerEvidence"
+        }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
         if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
@@ -1385,7 +1427,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

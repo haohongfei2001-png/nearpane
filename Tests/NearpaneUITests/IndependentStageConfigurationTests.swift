@@ -3,6 +3,20 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func physicalGestureSignalsBelongToTheOriginalLiveSignedPhase() throws {
+        let key = SignedStageGestureSession.Identity(nonce: UUID(), challenge: UUID(), hostPID: 222, hostBirth: 999)
+        let value = try JSONEncoder().encode(key)
+        #expect(SignedStageGestureSession.Identity.matches(value, key))
+        let row = try #require(JSONSerialization.jsonObject(with: value) as? [String: Any])
+        for edit in [["challenge": UUID().uuidString], ["nonce": UUID().uuidString], ["hostPID": 223],
+                     ["hostBirth": 998], ["unrecognized": 1], ["hostPID": true]] as [[String: Any]] {
+            let changed = try JSONSerialization.data(withJSONObject: row.merging(edit) { _, new in new })
+            #expect(!SignedStageGestureSession.Identity.matches(changed, key))
+        }
+        #expect(IndependentStageAcceptance.productScenario("physicalGestures", purpose: "product") == .physicalGestures)
+        #expect(IndependentStageAcceptance.productScenario("physicalGestures", purpose: "restartLifecycle") == nil)
+    }
+
     @Test func signedHostRequiresCanonicalInstalledProductAndIndependentReceiverGeometry() {
         #expect(!SignedStageProductCohort.canonicalCandidate())
         let original = CGRect(x: 10, y: 20, width: 640, height: 480)

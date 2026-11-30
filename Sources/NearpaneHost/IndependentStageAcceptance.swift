@@ -12,7 +12,10 @@ import NearpaneUI
             application.setActivationPolicy(.accessory)
             application.finishLaunching()
             Task { @MainActor in
-                exit(await NearpaneUI.IndependentStageAcceptance.runSigned(configuration: URL(fileURLWithPath: arguments[1])))
+                let result = await NearpaneUI.IndependentStageAcceptance.runSigned(configuration: URL(fileURLWithPath: arguments[1])) {
+                    HostAppDelegate().observeSignedGestureMetrics(host: $0, modules: $1, panels: $2)
+                }
+                exit(result)
             }
             application.run()
             return true
