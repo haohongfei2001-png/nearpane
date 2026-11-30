@@ -66,6 +66,32 @@ import Testing
         #expect(!allows(sample(visible, focus: visible.window, work: .init(width: 0, height: 679))))
     }
 
+    @Test func confirmedNoticeWithoutVisibleBaselineCanRetireOnlyAtItsUnchangedTopology() {
+        let window = NativeSpaceWindow(pid: 42, birth: 17, number: 100), lifetime = UUID()
+        let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: lifetime)
+        let accepted = [display()]
+        func allows(_ current: [DisplayObservation]?, confirmed: Bool = true,
+                    baseline: StageWindowSample? = nil, event: StageWindowMinimization? = nil,
+                    separate: Bool? = true) -> Bool {
+            StageWindowEngineHost.permitsUnpromotedMinimizationRetirement(event ?? intent, confirmed: confirmed,
+                baseline: baseline, from: accepted, separateSpaces: true,
+                to: current, currentSeparateSpaces: separate)
+        }
+        #expect(allows(accepted))
+        #expect(!allows(accepted, confirmed: false))
+        #expect(!allows(nil))
+        #expect(!allows(accepted, separate: nil))
+        #expect(!allows(accepted, separate: false))
+        #expect(!allows(accepted, event: .init(event: intent.event, window: window, lifetime: lifetime, source: .physicalTransition)))
+        let baseline = StageWindowSample(scope: .init(display: UUID(), nativeSpace: UUID()), generation: UUID(),
+            sequence: 25, workArea: .init(width: 1024, height: 679), windows: [:], focus: window)
+        #expect(!allows(accepted, baseline: baseline)) // Existing baselines require their original revalidation.
+        #expect(!allows([display(usable: .init(x: 0, y: 31, width: 1024, height: 680))]))
+        #expect(!allows([display(usable: .init(x: 0, y: 31, width: 1024, height: 678))]))
+        #expect(!allows([display(scale: 2)]))
+        #expect(!allows([display(id: "B")]))
+    }
+
     @Test func usableExpansionRetainsEveryPreviouslyUsablePoint() {
         let old = display()
         let expanded = display(usable: .init(x: 0, y: 31, width: 1024, height: 680))

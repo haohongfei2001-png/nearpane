@@ -2458,6 +2458,42 @@ import Testing
         fixture.beforeRead = nil; fixture.beforeHealth = nil
     }
 
+    @Test func confirmedMinimizeWithoutVisibleBaselineCompletesTheInstalledRetirementHook() async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        fixture.metadataEnabled = true
+        let target = groups[0].members[0].windowHint, original = try #require(fixture.windows[target])
+        let event = StageWindowMinimization(event: UUID(), window: target, lifetime: original.lifetime)
+        fixture.windows[target]?.visibility = .minimized
+        fixture.focus = fixture.windows.keys.first { $0 != target && fixture.windows[$0]?.visibility == .visible }
+        let bystanders = fixture.windows.filter { $0.key != target }, area = fixture.displayArea
+        session.minimizationPending = { true }
+        session.minimizationIsCurrent = { $0 == event }
+        var starts = 0, ends = 0
+        session.beginMinimizationRetirement = { command, metadata in
+            starts += 1
+            #expect(command.before.visibility == .minimized && command.before.window == target)
+            #expect(metadata.purpose == .hide && fixture.metadataActive == [metadata])
+            #expect(fixture.minimizationReads.isEmpty && fixture.minimizationCommits == 0)
+            return event
+        }
+        session.endMinimizationRetirement = { _ in ends += 1 }
+        try await controller.retireMinimized(target, in: fixture.scope, revalidation: nil, current: { true })
+        #expect(starts == 1 && ends == 1 && fixture.metadataActive.isEmpty)
+        #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+        #expect(fixture.minimizationReads.allSatisfy { $0.workArea == area })
+        #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.windows.filter { $0.key != target } == bystanders)
+        #expect(try readJournal(profile).pending == nil)
+        session.minimizationPending = { false }; session.minimizationIsCurrent = { _ in false }
+        try await activate(groups[0], controller, fixture)
+        #expect(fixture.windows[target] == original && fixture.focus == target)
+        try await controller.release()
+        #expect(!controller.holdsWindowDispatch)
+    }
+
     @Test func yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() async throws {
         let (profile, store, _, fixture, groups) = try setup()
         defer { try? FileManager.default.removeItem(at: profile) }
