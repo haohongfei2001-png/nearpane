@@ -563,6 +563,14 @@ jobs:
           if missing:
               raise SystemExit('Incomplete lifecycle receipts: ' + ', '.join(missing))
           PYTHON
+      - name: Measure mixed selections on the same Release after verified lifecycle cleanup
+        if: ${{ success() && matrix.lane == 'product-lifecycle' }}
+        env:
+          NEARPANE_R4_FEEDBACK_FRAMES: "1"
+          MEASURED_APP: ${{ steps.candidate.outputs.app }}
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/lifecycle-mixed" --scope runtime \
+            --product-host "$MEASURED_APP" --product-scenario mixedSelection --iterations 3 --no-host-sampling
       - name: Compile native rendering-decoupling diagnostic
         if: ${{ !cancelled() && matrix.lane == 'diagnostics' }}
         run: |
@@ -649,6 +657,10 @@ jobs:
           path: |
             ${{ runner.temp }}/independent-source/
             ${{ runner.temp }}/independent-runtime/
+            ${{ runner.temp }}/lifecycle-mixed/**/*.json
+            ${{ runner.temp }}/lifecycle-mixed/**/*.jsonl
+            ${{ runner.temp }}/lifecycle-mixed/**/*.log
+            !${{ runner.temp }}/lifecycle-mixed/**/*.app/**
             ${{ runner.temp }}/native-stage-cloud/
             ${{ runner.temp }}/Nearpane-independent-candidate.zip
             ${{ runner.temp }}/Nearpane-independent-candidate.sha256
