@@ -592,13 +592,15 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 #include "yellow-owner-visibility.inc"
 #include "yellow-home-hide.inc"
 #include "yellow-raise.inc"
+#include "yellow-parked-owner.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     NSMutableDictionary *target=targets[0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
-    BOOL homeThenHide=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
+    BOOL parkedOwner=[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
+    BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
     if(positive||ownerVisibility||homeThenHide||raise) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -646,11 +648,27 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&homeThenHide){
         NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader) mutableCopy];
+        NSMutableDictionary *ownerTrial=nil;
+        if(parkedOwner){
+            ownerTrial=[yellowParkedOwner(target,receiver,reader,test) mutableCopy];
+            result[@"parkedOwner"]=ownerTrial;
+            if([ownerTrial[@"ownerWrites"] isEqual:@1]){
+                // Reorder only the owner's retained original object, including
+                // after a command timeout. Engine RESTORE still owns the return.
+                BOOL reordered=yellowVisibilityCommand(target,@"probeReorderParkedOriginal",yellowNow()+3);
+                ownerTrial[@"reorderAcknowledged"]=@(reordered);
+                if(!reordered){ownerTrial[@"observed"]=@NO;ownerTrial[@"outcome"]=@"parkedOwnerReorderUnconfirmed";}
+            }
+        }
         if([target[@"hidden"] boolValue]){
             BOOL returned=show(target,@"yellow-home-hide/return-original");
+            if(ownerTrial){
+                ownerTrial[@"originalReturnConfirmed"]=@(returned);
+                if(!returned){ownerTrial[@"observed"]=@NO;ownerTrial[@"outcome"]=@"originalWindowReturnUnconfirmed";}
+            }
             test[@"originalReturnConfirmed"]=@(returned);
             if(!returned){test[@"observed"]=@NO;test[@"outcome"]=@"originalWindowReturnUnconfirmed";}
-            else if([test[@"outcome"] isEqual:@"unassignedRoutingAwaitingVisibleControl"]){
+            else if(!parkedOwner&&[test[@"outcome"] isEqual:@"unassignedRoutingAwaitingVisibleControl"]){
                 // Only the original app/window after its verified return can
                 // provide this independent positive control. Never select a bystander.
                 if(frontmostApplication().processIdentifier==[target[@"pid"] intValue]&&ownerMatches(target)&&
@@ -667,7 +685,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
                 }
             }
         }
-        result[@"homeThenHide"]=test;result[@"observed"]=test[@"observed"];result[@"outcome"]=test[@"outcome"];
+        result[@"homeThenHide"]=test;NSDictionary *final=ownerTrial?:test;result[@"observed"]=final[@"observed"];result[@"outcome"]=final[@"outcome"];
     } else if(prepared&&ownerVisibility){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=ticket;

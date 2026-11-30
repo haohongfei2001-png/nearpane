@@ -507,7 +507,8 @@ static int runScenario(NSString *configuration) {
         if(targets.count!=3 || ![targets[0][@"pid"] isEqual:targets[1][@"pid"]] || [targets[1][@"pid"] isEqual:targets[2][@"pid"]]) {
             reason=@"threeWindowsInTwoForeignProcessesRequired";goto finish;
         }
-        if(yellowFocus&&[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]){
+        if(yellowFocus&&([config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]||
+                         [config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"])){
             // Enroll both members before the first native binding. The parked
             // sibling keeps the original group slot alive for the single HIDE.
             targets[1][@"group"]=targets[0][@"group"];
@@ -643,6 +644,7 @@ static int runScenario(NSString *configuration) {
         if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });

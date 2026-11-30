@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 from pathlib import Path
@@ -7,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
@@ -25,6 +26,8 @@ class LifecycleRunnerTests(unittest.TestCase):
                     self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                     self.assertFalse(result["qualificationGranted"])
                 result = runtime_checks(Path(root) / "raise", env, None, host, 1, "revision", yellow_focus=True, original_raise=True)
+                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                result = runtime_checks(Path(root) / "parked", env, None, host, 1, "revision", yellow_focus=True, parked_owner=True)
                 self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                 build.assert_not_called()
 
@@ -48,6 +51,36 @@ class LifecycleRunnerTests(unittest.TestCase):
                        dict(after=[rows[0], rows[0]]), dict(after=[dict(rows[0], cgRead=-1), rows[1]]),
                        dict(endpoint="originalClearedVisibleWithFocus"), dict(originalDeadline=10.5), dict(endingSpaces=[2])):
             self.assertFalse(original_raise_observed(dict(trial, **change)))
+
+    def test_parked_owner_requires_the_exact_sealed_delivery_and_new_endpoint_evidence(self):
+        path = (Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage"
+                / "yellow-focus-46427759568/runtime-engine-result.json.gz")
+        with gzip.open(path) as stream:
+            receipt = json.load(stream)
+        baseline = receipt["yellowFocus"]["homeThenHide"]
+        original = {k: v for k, v in baseline.items() if k != "originalReturnConfirmed"}
+        key = original["independentRouting"]
+        t = key["timestamp"] + 1
+        sealed = dict(nonce=receipt["nonce"], sealed=t, originalExperiment=original)
+        physical = key["postInputPhysical"]
+        rows = [dict(windowSpace=baseline["expectedParking"], parkedMatches=1,
+                     sample=dict(physical, fixture=dict(physical["fixture"], uptime=t+n))) for n in (1, 1.1)]
+        owner = dict(scope="originalDisposableOwnerNSWindowOnly", observed=True, usedForRetirement=False,
+                     inputEventsAfterSeal=0, ownerWrites=1, distinctEndpointSamples=2, countsUnchanged=True,
+                     originalReturnConfirmed=True, reorderAcknowledged=True, sealed=t, originalDeadline=original["deadline"],
+                     originalKeyboardTimestamp=key["timestamp"], start=t+.1, ownerActionBegan=t+.2, ownerAcknowledged=t+.3,
+                     ended=t+1.2, deadline=t+3.1, window=baseline["target"], parked=baseline["expectedParking"],
+                     pid=baseline["pid"], birth=baseline["birth"], after=rows,
+                     outcome="parkedOwnerRetainedKeyWithHiddenMembershipAndFrame")
+        def check(o=owner, receipt=sealed):
+            return parked_owner_observed(dict(parkedOwner=o, homeThenHide=baseline), receipt, sealed["nonce"])
+        self.assertTrue(check())
+        self.assertFalse(check(receipt=dict(sealed, originalExperiment=dict(original, target=0))))
+        self.assertFalse(check(receipt=dict(sealed, nonce="another")))
+        for change in (dict(inputEventsAfterSeal=1), dict(countsUnchanged=False), dict(ownerAcknowledged=t+1.1),
+                       dict(originalReturnConfirmed=False), dict(reorderAcknowledged=False), dict(after=rows[:1]),
+                       dict(outcome="parkedOwnerLostKeyWithHiddenMembershipAndFrame")):
+            self.assertFalse(check(dict(owner, **change)))
 
     def test_home_hide_requires_real_visible_reappearance_and_post_deadline_keyboard(self):
         trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5,

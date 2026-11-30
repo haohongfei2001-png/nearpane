@@ -588,8 +588,53 @@ def home_hide_observed(trial):
             and key.get("appUnassignedDeliveries") == 1 and positive.get("verified") is True and positive.get("receiverWindows") == [target])
 
 
+def parked_owner_observed(focus, sealed, nonce):
+    owner, baseline = focus.get("parkedOwner", {}), focus.get("homeThenHide", {})
+    original = sealed.get("originalExperiment", {})
+    if not (home_hide_observed(baseline) and original.get("outcome") == "hiddenOriginalReceivedKeyAfterOrdinaryHide"
+            and sealed.get("nonce") == nonce and original == {k: v for k, v in baseline.items() if k != "originalReturnConfirmed"}
+            and owner.get("scope") == "originalDisposableOwnerNSWindowOnly" and owner.get("observed") is True
+            and owner.get("usedForRetirement") is False and owner.get("inputEventsAfterSeal") == 0
+            and owner.get("ownerWrites") == 1 and owner.get("distinctEndpointSamples", 0) >= 2
+            and owner.get("countsUnchanged") is True and owner.get("originalReturnConfirmed") is True
+            and owner.get("reorderAcknowledged") is True and owner.get("sealed") == sealed.get("sealed")
+            and owner.get("originalDeadline") == original.get("deadline")
+            and owner.get("originalKeyboardTimestamp") == original.get("independentRouting", {}).get("timestamp")
+            and owner.get("window") == original.get("target") and owner.get("parked") == baseline.get("expectedParking")):
+        return False
+    times = [owner.get(k) for k in ("originalDeadline", "originalKeyboardTimestamp", "sealed", "start",
+                                    "ownerActionBegan", "ownerAcknowledged", "ended", "deadline")]
+    if not all(number(t) for t in times) or times != sorted(times) or not math.isclose(times[-1]-times[3], 3, abs_tol=.000001):
+        return False
+    lost = owner.get("outcome") == "parkedOwnerLostKeyWithHiddenMembershipAndFrame"
+    removed = owner.get("outcome") == "parkedOwnerRemovedOriginalHiddenMembership"
+    if not lost and not removed and owner.get("outcome") != "parkedOwnerRetainedKeyWithHiddenMembershipAndFrame":
+        return False
+    pair = owner.get("after", [])[-2:]
+    if len(pair) != 2:
+        return False
+    beats = []
+    for row in pair:
+        sample = row.get("sample", {})
+        app, front = sample.get("fixture"), sample.get("front")
+        if not (isinstance(app, dict) and isinstance(front, dict) and app.get("number") == owner.get("window")
+                and front.get("workspacePID") == owner.get("pid") and front.get("workspaceBirth") == owner.get("birth")):
+            return False
+        if removed:
+            if not (row.get("windowSpaceCount") == 0 and row.get("parkedMatches") == 0 and row.get("parkedOccupantRead", -1) >= 0
+                    and sample.get("originalReceiver", {}).get("verified") in (True, 1)
+                    and front.get("known") is True and sample.get("homeCurrent") in (True, 1)):
+                return False
+        elif not (sample.get("complete") is True and row.get("windowSpace") == owner["parked"] and row.get("parkedMatches") == 1
+                  and app.get("key") is (not lost) and app.get("main") is (not lost)
+                  and front.get("confirmedAXNoValue" if lost else "sameOriginalAXObject") is True):
+            return False
+        beats.append(app.get("uptime"))
+    return all(number(t) for t in beats) and times[5] < beats[0] < beats[1] <= times[6]
+
+
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -604,6 +649,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if parked_owner and (not yellow_focus or home_then_hide or original_raise or owner_visibility or visible_receiver):
+        raise ValueError("parked owner requires its own hosted diagnostic")
     if original_raise and (not yellow_focus or home_then_hide or owner_visibility or visible_receiver):
         raise ValueError("AXRaise requires its own hosted diagnostic")
     if home_then_hide and (not yellow_focus or visible_receiver or owner_visibility):
@@ -648,6 +695,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["hostedKeyboardProbe"] = True
         config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+        if parked_owner:
+            config["yellowHandoffExperiment"] = "parkedOwner"
+            env["NEARPANE_YELLOW_PARKED_OWNER"] = "1"
         if original_raise:
             config["yellowHandoffExperiment"] = "originalRaise"
         if home_then_hide:
@@ -864,12 +914,19 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and control.get("outcome") in ("clearWithOriginalAppNoFocusedWindow", "clearWithOriginalDocumentFocused",
                                                         "clearAcknowledgedOriginalStillMinimized", "ownerSetterRemovedOriginalHomeMembership",
                                                         "originalMinimizedSetterReturnedError"))
+        if parked_owner:
+            focus = engine.get("yellowFocus", {})
+            try:
+                sealed = json.loads((out / "parked-owner-sealed-input.json").read_text())
+            except (OSError, ValueError):
+                sealed = {}
+            observed = observed and parked_owner_observed(focus, sealed, nonce)
         if original_raise:
             observed = observed and original_raise_observed(engine.get("yellowFocus", {}).get("originalRaise", {}))
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -889,6 +946,7 @@ def main():
     p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "mixedSelection"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
+    p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
     p.add_argument("--original-raise", action="store_true", help="measure one original minimized window action only if AXRaise is advertised")
     p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
     p.add_argument("--owner-visibility", action="store_true", help="measure only the original disposable NSWindow visibility setter after guarded refusal")
@@ -899,6 +957,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.parked_owner and (not a.yellow_focus or a.home_then_hide or a.original_raise or a.owner_visibility or a.visible_receiver):
+        p.error("--parked-owner requires its own --yellow-focus run")
     if a.original_raise and (not a.yellow_focus or a.home_then_hide or a.owner_visibility or a.visible_receiver):
         p.error("--original-raise requires its own --yellow-focus run")
     if a.home_then_hide and (not a.yellow_focus or a.visible_receiver or a.owner_visibility):
@@ -946,7 +1006,7 @@ def main():
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
                                                   visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide,
-                                                  original_raise=a.original_raise)
+                                                  original_raise=a.original_raise, parked_owner=a.parked_owner)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

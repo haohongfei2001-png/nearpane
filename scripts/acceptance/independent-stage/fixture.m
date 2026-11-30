@@ -174,15 +174,18 @@ static void command(void) {
     } else if ([action isEqual:@"minimize"]) {
         // This is the actual AppKit action of the yellow title-bar button, not orderOut.
         [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
-    } else if ([action isEqual:@"probeSetOriginalInvisible"] || [action isEqual:@"probeReturnOriginal"]) {
+    } else if ([action isEqual:@"probeSetOriginalInvisible"] || [action isEqual:@"probeReturnOriginal"] ||
+               [action isEqual:@"probeSetParkedKeyInvisible"] || [action isEqual:@"probeReorderParkedOriginal"]) {
         // Public Cocoa Standard Suite window setter, executed inside its own
         // disposable fixture. Never expose a general remote-window command.
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         double now=NSProcessInfo.processInfo.systemUptime;
         double deadline=[request[@"deadline"] doubleValue];
-        BOOL returning=[action isEqual:@"probeReturnOriginal"];
+        BOOL parked=[action isEqual:@"probeSetParkedKeyInvisible"]||[action isEqual:@"probeReorderParkedOriginal"];
+        BOOL returning=[action isEqual:@"probeReturnOriginal"]||[action isEqual:@"probeReorderParkedOriginal"];
         NSInteger expectedNumber=returning&&visibilityProbeOriginal==w?visibilityProbeNumber:w.windowNumber;
-        BOOL scope=yellowFocusProbe && [env[@"NEARPANE_YELLOW_OWNER_VISIBILITY"] isEqual:@"1"] &&
+        NSString *permission=parked?@"NEARPANE_YELLOW_PARKED_OWNER":@"NEARPANE_YELLOW_OWNER_VISIBILITY";
+        BOOL scope=yellowFocusProbe && [env[permission] isEqual:@"1"] &&
             [env[@"GITHUB_ACTIONS"] isEqual:@"true"] && [env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
             [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
             [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"] &&
@@ -190,11 +193,15 @@ static void command(void) {
             [request[@"birth"] isEqual:@(birth())] && [request[@"number"] isEqual:@(expectedNumber)] &&
             isfinite(deadline) && now < deadline && deadline-now <= 3;
         if(!scope)return;
-        if([action isEqual:@"probeSetOriginalInvisible"]) {
-            if(visibilityProbeOriginal || !NSApp.isActive || !w.isMiniaturized || NSApp.keyWindow || NSApp.mainWindow)return;
+        if(!returning) {
+            if(visibilityProbeOriginal||!NSApp.isActive)return;
+            if(parked){
+                if(w.isMiniaturized||NSApp.keyWindow!=w||NSApp.mainWindow!=w||![w isKindOfClass:YellowProbeWindow.class]||
+                   ((YellowProbeWindow *)w).probeKeyDownCount!=1||probeAppKeyDownCount!=1||probeUnassignedKeyDownCount!=0)return;
+            } else if(!w.isMiniaturized||NSApp.keyWindow||NSApp.mainWindow)return;
             visibilityProbeOriginal=w;visibilityProbeNumber=w.windowNumber;
             [w setIsVisible:NO];
-        } else {
+        } else if(!parked||visibilityProbeOriginal==w){
             if(w.isMiniaturized)[w deminiaturize:nil];
             [w orderFront:nil];
         }
