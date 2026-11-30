@@ -10,6 +10,8 @@
 - 公证后将最终 `package-verification.json` 的 `app.bundleTreeSHA256` 与 `app.spacesWorkerSHA256` 绑定至真实验收记录。首发 18 项继续适用。新增 6 组 R4 项及每个分项名称列在 `scripts/public-release.py` 的 `R4_QUALIFICATION`。验收记录顶层 `r4Environment` 记录实际物理设备、内核、SIP、现场会话、hostCDHash 和预分配的 evidenceID（大写 UUID）。每组的 `observation` 指向同组按 SHA-256 索引的 JSON，包含 schema 1、scenario、精确 sourceRevision、executableSHA256、spacesWorkerSHA256、physicalConsole、cleanup；每条 observations 对应实际观测的 status 及同组 raw 路径。连续选择项还记录七种 measurements 样本。原始证据需要能复核各结论及实测条件。
 - 先完成当前候选适用的实体、模块和按 101 自动更新的安装升级资格。预发布检查允许官网实物下载一项待回读。发布后完成回读及完整 GO，才准备新条目的签名 appcast。正式通道保持 `https://nearpane.com/updates/nearpane/appcast.xml`。
 
+[安装与资料升级验收](INSTALL-ACCEPTANCE.md)列出同一 DMG 的安装、原 101 的资料和模块偏好、独立 Sparkle 传输及重开原件。
+
 ### 同一签名候选的独立物理资格
 
 构建前由独立物理验收签发方预分配一个 UUID 和 P-256 签名公钥。创建只含 `evidenceID` 和 `publicKeyDER`（X9.62 uncompressed SPKI DER 的 Base64）的 JSON，将其路径作为 `--qualification-pin <pin.json>` 传入 `build-public-release.sh <candidate>`。Developer ID 构建要求此输入。工程 ad hoc 包可不提供 pin，此时正式能力保持未授权。只交接公钥，Sparkle 更新签名账户继续专用于既有通道。

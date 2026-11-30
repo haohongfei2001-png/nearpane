@@ -1,0 +1,208 @@
+import copy
+import json
+from contextlib import nullcontext
+from pathlib import Path
+import sqlite3
+import subprocess
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+import uuid
+
+import r4_install_upgrade as upgrade
+
+
+class UpgradeTests(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(self.scratch.cleanup)
+        self.root = Path(self.scratch.name).resolve()
+        self.active = str(uuid.uuid4())
+        self.generation = self.root / "generations" / self.active
+        self.genroot = self.generation / "Nearpane"
+        self.genroot.mkdir(parents=True)
+        (self.generation / "profile.version").write_bytes(b"Nearpane P5.3\n")
+        (self.root / "writer.lock").touch()
+        (self.root / "profile-index.json").write_text(json.dumps(dict(format=1, active=self.active, imports={})))
+        self.rows = [dict(id=upgrade.TRAY, enabled=False, pinned=False), dict(id=upgrade.MUSIC, enabled=False, pinned=True)]
+        self.write_config(self.rows)
+        self.prefs = {"currentHost": {}, "anyHost": {"SUEnableAutomaticChecks":False, "SUAutomaticallyUpdate":False}}
+        self.salt = uuid.uuid4().hex
+
+    def write_config(self, rows):
+        (self.genroot / "host-configuration.json").write_text(json.dumps(dict(edge="right", modules=rows)))
+
+    def snapshot(self):
+        return upgrade.profile(self.root, {}, None, self.prefs, self.salt)
+
+    def test_original_module_order_preference_and_reset(self):
+        old = self.snapshot()
+        self.write_config([self.rows[0], dict(id=upgrade.SPACES, enabled=False, pinned=True), self.rows[1]])
+        after = self.snapshot()
+        upgrade.continuity(old, after)
+        for key, value in (("modules", list(reversed(after["modules"]))), ("generation", [1,1]), ("root", [1,2]),
+                           ("active", str(uuid.uuid4())), ("index", "changed"), ("preferences", {"anyHost":{}, "currentHost":{}})):
+            altered = dict(after)
+            altered[key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                upgrade.continuity(old, altered)
+
+    def test_data_survives_checkpoint_and_detects_edits_without_content_in_output(self):
+        media = self.generation / "Riftlet/media"
+        media.mkdir(parents=True)
+        (media / "private-name.png").write_bytes(b"not exported")
+        db = sqlite3.connect(self.generation / "Riftlet/queue.sqlite")
+        self.addCleanup(db.close)
+        db.execute("pragma journal_mode=wal")
+        db.execute("create table assets (name)")
+        db.execute("insert into assets values ('controlled-test-row')")
+        db.commit()
+        before = self.snapshot()
+        db.execute("pragma wal_checkpoint(truncate)")
+        after = self.snapshot()
+        upgrade.continuity(before, after)
+        self.assertEqual(after["data"]["personalFiles"], 1)
+        self.assertNotIn("controlled-test-row", json.dumps(after))
+        self.assertNotIn("private-name.png", json.dumps(after))
+        db.execute("update assets set name='another test value'")
+        db.commit()
+        with self.assertRaisesRegex(ValueError, "data"):
+            upgrade.continuity(before, self.snapshot())
+
+    def test_redirect_and_tombstoned_old_package_refused(self):
+        marker = self.genroot / "Modules" / (upgrade.MUSIC + ".removed")
+        marker.parent.mkdir()
+        marker.write_bytes(b"removed\n")
+        (marker.parent / "Installed" / upgrade.MUSIC).mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "resurrected"):
+            upgrade.module_state(marker.parent, {upgrade.MUSIC:{}}, None)
+        (self.genroot / "redirected").symlink_to(self.root)
+        with self.assertRaisesRegex(ValueError, "redirected"):
+            upgrade.user_data(self.generation, self.salt)
+
+    def test_wrong_hash_or_installer_not_qualified(self):
+        ident = {"id":upgrade.HOST, "team":upgrade.TEAM,"feed":upgrade.FEED,"source":"a"*40, "version":"0.1.0",
+                 "build":106,"host":"b"*64,"tree":"c"*64,"cdhash":"d"*40}
+        expected = {"identity":ident,"dmgSHA256":"1"*64,"workerSHA256":"2"*64}
+        package = {"version":"0.1.0","build":106,"sourceRevision":ident["source"],
+                   "app":{"executableSHA256":ident["host"],"bundleTreeSHA256":ident["tree"],"hostCDHash":ident["cdhash"],
+                          "spacesWorkerSHA256":expected["workerSHA256"]},
+                   "artifacts":{"Nearpane-0.1.0-106-arm64.dmg":{"sha256":expected["dmgSHA256"]}}}
+        upgrade.compare_target(expected,package)
+        for key in ("host","tree","cdhash","source","team","feed","build"):
+            other = copy.deepcopy(expected)
+            other["identity"][key] = "foreign"
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                upgrade.compare_target(other,package)
+        with self.assertRaises(ValueError):
+            upgrade.compare_target(dict(expected, dmgSHA256="0"*64),package)
+
+    def test_catalog_and_sparkle_evidence_require_sha_admitted_attachments(self):
+        data = {"observations":{"signed101Baseline":{"raw":"unindexed"}}}
+        with self.assertRaisesRegex(ValueError, "Unhashed"):
+            upgrade.verify_module_upgrade("r4_module_install_delete_and_101_upgrade",data,self.root,set(),{},None)
+        with self.assertRaisesRegex(ValueError, "Missing real original"):
+            upgrade.verify_run({"kind":"upgrade"}, {}, sparkle=True)
+
+    def test_same_volume_exchange_keeps_the_original_inode_and_never_replays(self):
+        # Sandbox copy/publish primitives only. No standard installation,
+        # real DMG, signature, daily profile or GUI is involved.
+        apps = self.root / "fixture-applications"
+        apps.mkdir()
+        location = apps / "Nearpane.app"
+        location.mkdir()
+        (location / "fixture").write_bytes(b"old")
+        payload = self.root / "Nearpane.app"
+        payload.mkdir()
+        (payload / "fixture").write_bytes(b"new")
+        output = self.root / "evidence"
+        output.mkdir()
+        (self.root/"Nearpane-0.1.0-106-arm64.dmg").touch()
+        old = {"stamp":"old"}
+        identity = {"version":"0.1.0","build":106,"stamp":"new"}
+        def signed(app, _release):
+            return {"old":old,"new":identity}[(app/"fixture").read_text()]
+        salt = self.salt
+        baseline = {"kind":"upgrade", "run":salt, "candidate":{"identity":identity},
+                    "prior":old,"before":self.snapshot()}
+        session = SimpleNamespace(root=self.root,state=lambda: {"hosts":[]},snapshot=lambda *args: baseline["before"])
+        release = SimpleNamespace(signing=SimpleNamespace(check_continuity=lambda *args:None))
+        original = upgrade.inode(location)
+        with patch.object(upgrade.sys,"path",[str(upgrade.SCRIPTS),*upgrade.sys.path]):
+            publisher = upgrade.importlib.import_module("publish-candidate")
+        with patch.object(publisher,"require_stopped") as stopped, patch.object(upgrade,"APP",location), \
+             patch.object(upgrade,"mounted",lambda path:nullcontext(payload)), \
+             patch.object(upgrade,"signed_app",signed), patch.object(upgrade,"catalog_for",lambda app:{}), \
+             patch.object(upgrade.sys,"path",[str(upgrade.SCRIPTS),*upgrade.sys.path]):
+            upgrade.install_dmg(session,output,self.root,baseline,release)
+            self.assertEqual(stopped.call_args.args[0],location)
+            receipt = upgrade.document(output/"install-dmg.json")
+            self.assertEqual(upgrade.inode(Path(receipt["stage"])/"Nearpane.app"),original)
+            self.assertEqual((location/"fixture").read_bytes(),b"new")
+            with self.assertRaisesRegex(ValueError, "fresh"):
+                upgrade.install_dmg(session,output,self.root,baseline,release)
+
+    def test_successor_requires_the_exact_installed_module_tree(self):
+        seal = {"archive": "c"*64, "bundleTree":"d"*64, "worker":"1"*64}
+        candidate = {"modules":{upgrade.SPACES:seal}}
+        upgrade.compare_installed_modules({"installed":{upgrade.SPACES:dict(seal)}}, candidate)
+        for field in seal:
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError,"module tree"):
+                upgrade.compare_installed_modules({"installed":{upgrade.SPACES:dict(seal, **{field:"2"*64})}}, candidate)
+
+    def test_direct_upgrade_and_sparkle_are_separate_executions(self):
+        prior = {"id":upgrade.HOST,"team":upgrade.TEAM,"feed":upgrade.FEED,"version":"0.0.0","build":101,
+                 "source":"1"*40,"host":"2"*64,"cdhash":"3"*40,"publicKey":"test-key","tree":"4"*64}
+        ident = dict(prior,version="0.1.0",build=106,source="5"*40,host="6"*64,cdhash="7"*40,tree="8"*64)
+        subject = {"identity":ident,"dmgSHA256":"9"*64,"workerSHA256":"a"*64,"modules":{}}
+        package = {"version":"0.1.0","build":106,"sourceRevision":ident["source"],
+                   "app":{"executableSHA256":ident["host"],"bundleTreeSHA256":ident["tree"],"hostCDHash":ident["cdhash"],
+                          "spacesWorkerSHA256":subject["workerSHA256"]},
+                   "artifacts":{"Nearpane-0.1.0-106-arm64.dmg":{"sha256":subject["dmgSHA256"]},
+                                "Nearpane-0.1.0-106-arm64.zip":{"sha256":"d"*64}}}
+        def cycle(pid, signed):
+            common = {"pid":pid,"birthSeconds":100,"birthMicros":pid}
+            return {"live":dict(common, bundlePath=str(upgrade.APP), bundleID=upgrade.HOST,
+                                executablePath=str(upgrade.APP/"Contents/MacOS/NearpaneHost"),
+                                liveCDHash=signed["cdhash"],liveSignatureValid=True),
+                    "exit":dict(common,normalRequestAccepted=True,kernelWaitStatus=0)}
+        snap = self.snapshot()
+        delivery = dict(source="finalStapledDMG",candidate=subject,run=self.salt,oldDirectory=[1,1],newDirectory=[1,2],
+                        installedExactTree=True,originalRetained=True)
+        run = {"run":self.salt,"kind":"upgrade","status":"PASS","canonicalInstallation":str(upgrade.APP),
+               "candidate":subject,"before":snap,"after":snap,"restart":snap,"prior":prior,"installation":delivery,
+               "cycles":[cycle(100,ident),cycle(110,ident)]}
+        upgrade.verify_run(run,package,sparkle=False)
+        with self.assertRaises(ValueError):
+            upgrade.verify_run(run,package,sparkle=True)
+        baseline = cycle(90,prior)
+        proof = dict(feedSignatureVerified=True,archiveSignatureVerified=True,readyStatusAndInstallControl=True,
+                     readyHostCDHash=prior["cdhash"],publicKey=ident["publicKey"],readyVersion=ident["version"],readyBuild=106,
+                     feedSHA256="c"*64,archiveSHA256="d"*64,feedEndpoint="fixedPublic",oldLive=baseline["live"],oldQuit=baseline["exit"])
+        signed = dict(run,kind="sparkle-public",installation=None,sparkle=proof)
+        upgrade.verify_run(signed,package,sparkle=True)
+        for key,value in (("archiveSHA256","e"*64),("readyBuild",105),("readyStatusAndInstallControl",False),
+                          ("readyHostCDHash",ident["cdhash"]),("feedSignatureVerified",False),("feedEndpoint","signedEngineeringHTTPS")):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                upgrade.verify_run(dict(signed,sparkle=dict(proof,**{key:value})),package,sparkle=True)
+
+    def test_public_signed_feed_original_and_mutated(self):
+        source = upgrade.ROOT / "website/updates/nearpane/appcast.xml"
+        key = json.loads((upgrade.ROOT / "Dependencies/nearpane-update-channel.json").read_bytes())["ed25519PublicKey"]
+        raw = source.read_bytes()
+        signature, payload = upgrade.signed_feed_parts(raw)
+        with self.assertRaises(ValueError):
+            upgrade.signed_feed_parts(b" " + raw)
+        body = self.root / "body"
+        body.write_bytes(payload)
+        binary = self.root / "readback"
+        subprocess.run(["xcrun","swiftc","-parse-as-library",upgrade.HERE/"r4-install-readback.swift","-o",binary],check=True)
+        args = [binary, "--verify-ed25519", key, signature, body]
+        self.assertEqual(subprocess.run(args).returncode, 0)
+        body.write_bytes(payload.replace(b"Nearpane",b"NearpanX"))
+        self.assertNotEqual(subprocess.run(args).returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
