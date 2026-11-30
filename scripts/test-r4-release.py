@@ -40,6 +40,43 @@ class SuccessorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.validate_pin(invalid)
 
+    def test_signed_host_must_launch_and_refuse_both_unqualified_operations(self):
+        app = Path("/candidate/Nearpane.app")
+        proof = {"abi": 1, "closed": True, "engines": [
+            {"backend": backend, "unqualifiedWriteRefused": True} for backend in ("corner", "spaces")]}
+        with patch.object(release.subprocess, "run") as launch:
+            launch.return_value.returncode = 0
+            launch.return_value.stderr = ""
+            launch.return_value.stdout = json.dumps(proof)
+            self.assertEqual(release.verify_r4_host_abi(app), proof)
+            self.assertEqual(launch.call_args.args[0], [app / "Contents/MacOS/NearpaneHost", "--verify-stage-window-engine"])
+            proof["engines"][1]["unqualifiedWriteRefused"] = False
+            launch.return_value.stdout = json.dumps(proof)
+            with self.assertRaises(ValueError):
+                release.verify_r4_host_abi(app)
+            launch.return_value.returncode = -6
+            launch.return_value.stderr = "dyld: different Team IDs"
+            with self.assertRaisesRegex(ValueError, "different Team IDs"):
+                release.verify_r4_host_abi(app)
+
+    def test_staging_rejects_an_engineering_image_or_an_existing_profile_before_launch(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            output = root / "release"
+            output.mkdir()
+            (output / "package-verification.json").write_text(json.dumps({"signing": "ADHOC_ENGINEERING_ONLY"}))
+            profile = root / "new-profile"
+            with patch.object(release.subprocess, "run") as launch:
+                with self.assertRaisesRegex(ValueError, "final signed"):
+                    release.stage_qualification_fixture(output, profile)
+                self.assertFalse(profile.exists())
+                profile.mkdir()
+                with self.assertRaisesRegex(ValueError, "fresh external"):
+                    release.stage_qualification_fixture(output, profile)
+                with self.assertRaisesRegex(ValueError, "fresh external"):
+                    release.stage_qualification_fixture(output, output / "profile")
+                launch.assert_not_called()
+
     def test_release_gate_requires_local_sidecar_before_readback(self):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaisesRegex(ValueError, "Missing detached"):

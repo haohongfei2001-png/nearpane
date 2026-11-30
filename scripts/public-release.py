@@ -583,6 +583,13 @@ def validate_pin(pin):
     return {"evidenceID": str(evidence_id).upper(), "publicKeyDER": base64.b64encode(key).decode("ascii")}
 
 
+def arm64_cdhash(path):
+    detail = cmd("/usr/bin/codesign", "-d", "--verbose=4", "--arch", "arm64", path)
+    match = re.search(r"^CDHash=([a-f0-9]{40})$", detail, re.MULTILINE)
+    require(match is not None, "Missing canonical arm64 CDHash")
+    return match[1]
+
+
 def qualification_operation(output, operation, *args):
     require(R4, "R4 evidence requires the successor preset")
     app = output / "Nearpane.app"
@@ -600,13 +607,46 @@ def qualification_operation(output, operation, *args):
             metadata.get("NearpaneSpacesEngineSHA256") == package["app"]["spacesWorkerSHA256"],
             "Evidence candidate differs from the sealed package")
     bundle_signature(app, HOST_ID, distribution=True)
-    detail = cmd("/usr/bin/codesign", "-d", "--verbose=4", "--arch", "arm64", app)
-    digest = re.search(r"^CDHash=([a-f0-9]{40})$", detail, re.MULTILINE)
-    require(digest is not None, "Missing canonical arm64 Host CDHash")
+    digest = arm64_cdhash(app)
     subprocess.run(["/usr/bin/swift", "run", "--disable-sandbox", "--build-system", "native",
-                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", digest[1], *args],
+                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", digest, *args],
                    check=True, cwd=ROOT, env={**os.environ, "NEARPANE_FOUNDATION_ONLY": "1"})
-    return {"evidenceID": pin["evidenceID"], "hostCDHash": digest[1], "workerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+    return {"evidenceID": pin["evidenceID"], "hostCDHash": digest, "workerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+
+
+def verify_r4_host_abi(app):
+    host = subprocess.run([app / "Contents/MacOS/NearpaneHost", "--verify-stage-window-engine"],
+                          capture_output=True, text=True, timeout=15)
+    require(host.returncode == 0, f"Signed R4 Host ABI probe exited {host.returncode}: {host.stderr.strip()[:2048]}")
+    host_probe = json.loads(host.stdout)
+    checks = host_probe.get("engines")
+    require(host_probe.get("abi") == 1 and host_probe.get("closed") is True
+            and isinstance(checks, list) and len(checks) == 2
+            and {entry.get("backend") for entry in checks if isinstance(entry, dict)
+                 and entry.get("unqualifiedWriteRefused") is True} == {"corner", "spaces"},
+            "Signed Host ABI or unqualified refusal was not confirmed")
+    return host_probe
+
+
+def stage_qualification_fixture(output, profile):
+    """Stage the sealed candidate's Spaces archive for an independent physical fixture."""
+    require(profile.is_absolute() and profile == profile.resolve() and not profile.exists()
+            and profile.parent.is_dir() and not profile.is_relative_to(output)
+            and not profile.is_relative_to(ROOT), "Choose a fresh external qualification profile")
+    app = output / "Nearpane.app"
+    archive = output / f"Nearpane-{VERSION}-{BUILD}-spaces.zip"
+    result = qualification_operation(output, "stage", archive, profile)
+    worker = profile / "Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"
+    require(sha(worker) == result["workerSHA256"], "Staged worker differs from the sealed Host")
+    bundle_signature(worker, "com.holdsnow.nearpane.spaces-engine", distribution=True)
+    protocol = subprocess.run([worker, "--protocol-selftest"], check=True, capture_output=True, text=True, timeout=10)
+    require(protocol.stdout.startswith("Spaces worker protocol: PASS"), "Staged worker protocol was not confirmed")
+    host_probe = verify_r4_host_abi(app)
+    result.update(status="FIXTURE_STAGED", qualificationGranted=False, hostWorkerSession="NOT_RUN",
+                  candidateProfile=str(profile), moduleArchiveSHA256=sha(archive), workerCDHash=arm64_cdhash(worker),
+                  signedHostABIProbe=host_probe, installedWorkerProtocol=protocol.stdout.strip())
+    write_json(profile / "qualification-stage.json", result)
+    return result
 
 
 class QualificationRedirect(urllib.request.HTTPRedirectHandler):
@@ -806,6 +846,8 @@ def verify_app(app, *, distribution):
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
     binaries = signed_binary_inventory(app, distribution=distribution)
     signing.gate.app_icon.verify(app)
+    if R4 and distribution:
+        stage["signedHostABIProbe"] = verify_r4_host_abi(app)
     return {"bundleIdentifier": HOST_ID, "version": VERSION, "build": BUILD,
             "executableSHA256": sha(app / "Contents/MacOS/NearpaneHost"), "bundleTreeSHA256": inventory_digest(app),
             "binaries": binaries, **stage, "scope": "package_integrity_not_product_acceptance"}
@@ -1095,6 +1137,9 @@ def main():
                        help="Original 7f signed build-101 directory; reuse both published ZIPs and the catalog byte-for-byte")
     build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
     if R4:
+        stage = sub.add_parser("qualification-stage", help="Stage the signed Spaces module in a fresh private fixture profile")
+        stage.add_argument("output", type=Path)
+        stage.add_argument("--profile", type=Path, required=True, help="Fresh profile outside the candidate and source")
         payload = sub.add_parser("qualification-payload")
         payload.add_argument("output", type=Path)
         payload.add_argument("--measurement", type=Path, required=True)
@@ -1113,6 +1158,8 @@ def main():
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
         args.reuse_modules_from.resolve() if args.reuse_modules_from else None, args.qualification_pin)
+    elif args.operation == "qualification-stage":
+        result = stage_qualification_fixture(args.output.resolve(), args.profile.absolute())
     elif args.operation == "qualification-payload":
         result = qualification_operation(args.output.resolve(), "payload", args.measurement.resolve(), args.out.absolute())
     elif args.operation == "qualification-envelope":

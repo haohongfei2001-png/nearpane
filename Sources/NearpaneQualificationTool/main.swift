@@ -12,7 +12,7 @@ func readFile(_ path: String, limit: Int) throws -> Data {
     return data
 }
 
-func run(_ args: [String]) throws {
+@MainActor func run(_ args: [String]) async throws {
     guard args.count >= 4 else { throw QualificationToolError.arguments }
     let metadata = try PropertyListSerialization.propertyList(from: readFile(args[1], limit: 1_048_576),
                                                                options: [], format: nil)
@@ -23,6 +23,12 @@ func run(_ args: [String]) throws {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys]
     switch (args[0], args.count) {
+    case ("stage", 5):
+        let app = URL(fileURLWithPath: args[1]).deletingLastPathComponent().deletingLastPathComponent()
+        let profile = URL(fileURLWithPath: args[4], isDirectory: true)
+        guard let bundle = Bundle(url: app) else { throw QualificationToolError.input }
+        let store = OfficialModuleStore(root: profile.appendingPathComponent("Modules"), bundle: bundle)
+        _ = try await store.stageSpacesQualificationArchive(URL(fileURLWithPath: args[3]))
     case ("payload", 5):
         let payload = try JSONDecoder().decode(StageR4ReleaseAuthority.Payload.self, from: readFile(args[3], limit: 65_536))
         guard authority.validates(payload), payload.record.environment.hostCDHash == expectedCDHash else {
@@ -43,7 +49,7 @@ func run(_ args: [String]) throws {
     }
 }
 
-do { try run(Array(CommandLine.arguments.dropFirst())) }
+do { try await run(Array(CommandLine.arguments.dropFirst())) }
 catch {
     FileHandle.standardError.write(Data("Rejected R4 qualification: \(error)\n".utf8))
     exit(EXIT_FAILURE)

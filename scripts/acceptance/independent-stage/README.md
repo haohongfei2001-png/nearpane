@@ -421,3 +421,31 @@ document retains AX focus, the independent marked F18 probe runs only after
 the deadline and a fresh check of the enrolled receiver. All three original
 windows must return and all created Spaces must be removed. Such a run grants
 no retirement or product qualification.
+
+### Staging the sealed 102 candidate for its first qualification
+
+Run this from the clean source revision of the signed, stapled 0.1.0 (102)
+candidate. Use a new profile name under an existing owner-only directory outside
+the candidate and checkout.
+
+```sh
+NEARPANE_PUBLIC_PRESET=spaces-r4 python3 scripts/public-release.py qualification-stage \
+  /path/to/sealed-output --profile /path/to/private-work/first-qualification
+```
+
+The tool reads the public P-256 pin and the catalog from the exact signed Host.
+It stages the local Spaces archive through the official receipt, manifest,
+signature and hash checks. It runs the original Host ABI refusal probe and the
+installed worker's protocol self-test. The new profile contains
+`qualification-stage.json`, the Host and worker arm64 CDHashes, the archive and
+worker hashes, and a sibling installation receipt for the sealed module.
+
+The stage receipt records `hostWorkerSession=NOT_RUN` and
+`qualificationGranted=false`. The production worker requires the original
+Developer ID Host at its canonical application path and authenticates its
+direct parent and the profile-bound private pipe session. Use a controlled
+system installation for that phase, preserving the daily installation. The old
+`run-installed-stage.py` interactive entry binds build 90 and its reviewed
+fixture identities. Its measurements exercise the Host-linked engine. An
+observed 102 Host/module session and the required physical checks must precede
+signing the measurement with the authority pinned in the candidate.

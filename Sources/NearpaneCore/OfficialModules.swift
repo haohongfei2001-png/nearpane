@@ -321,6 +321,34 @@ public final class OfficialModuleStore {
         catch OfficialModuleError.archive { throw OfficialModuleError.bundledArchiveFormat }
     }
 
+    /// Used by the standalone qualification tool to stage the exact archive before a
+    /// measurement exists. A separate, exclusively created profile owns all output.
+    package func stageSpacesQualificationArchive(_ archive: URL) async throws -> URL {
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              root.lastPathComponent == "Modules" else { throw OfficialModuleError.catalog }
+        let profile = root.deletingLastPathComponent()
+        try checkPath(profile)
+        var workspace = stat()
+        guard lstat(profile.deletingLastPathComponent().path, &workspace) == 0,
+              workspace.st_mode & S_IFMT == S_IFDIR, workspace.st_uid == getuid(),
+              workspace.st_mode & 0o077 == 0 else { throw OfficialModuleError.unsafePath }
+        guard mkdir(profile.path, 0o700) == 0 else { throw OfficialModuleError.unsafePath }
+        var complete = false
+        defer {
+            states.removeValue(forKey: item.id)
+            if !complete { try? FileManager.default.removeItem(at: profile) }
+        }
+        try await installArchive(archive, item: item)
+        try validateInstalled(item)
+        let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        let bytes = try Data(contentsOf: worker, options: .mappedIfSafe)
+        guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == authority.workerSHA256 else {
+            throw OfficialModuleError.integrity
+        }
+        complete = true
+        return worker
+    }
+
     private func installArchive(_ archive: URL, item: OfficialModuleArtifact) async throws {
         states[item.id] = .verifying
         let installer = extract, signature = verifySignature
@@ -397,10 +425,14 @@ public final class OfficialModuleStore {
         }
         if item.id == BuiltinCatalog.desktop {
             let worker = bundle.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+            // POSIX paths retain the physical /private/var prefix. Foundation can
+            // abbreviate it to /var even for an otherwise link-free worker.
+            guard let actual = realpath(worker.path, nil) else { throw OfficialModuleError.integrity }
+            defer { free(actual) }
             guard info["NearpaneStageEngineABI"] as? Int == 1,
                   info["NearpaneMinimumHostBuild"] as? Int == item.minimumHostBuild,
                   info["NearpaneMaximumHostBuild"] as? Int == item.maximumHostBuild,
-                  worker.path == worker.resolvingSymlinksInPath().path,
+                  worker.path == String(cString: actual),
                   FileManager.default.isExecutableFile(atPath: worker.path),
                   let digest = info["NearpaneSpacesEngineSHA256"] as? String,
                   SHA256.hash(data: try Data(contentsOf: worker)).map({ String(format: "%02x", $0) }).joined() == digest

@@ -507,6 +507,56 @@ struct OfficialModulesTests {
         #expect(store.spacesWorker() == nil)
     }
 
+    @Test func qualificationStagesAnAuthenticatedWorkerInANewProfileWithoutGrantingStart() async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let parent = fixture.base.appendingPathComponent("qualification-runs")
+        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: false,
+                                                attributes: [.posixPermissions: 0o700])
+        let profile = parent.appendingPathComponent("fixture")
+        let archive = try fixture.download(bytes: fixture.archiveBytes)
+        let key = P256.Signing.PrivateKey()
+        let fingerprint = fixture.music.sha256
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: 102, modules: fixture.successorModules())
+        func store(_ profile: URL, expected: String) throws -> OfficialModuleStore {
+            let authority = try #require(StageR4ReleaseAuthority(metadata: [
+                "CFBundleIdentifier": "com.holdsnow.nearpane.alpha", "NearpaneReleasePreset": "0.1.0",
+                "CFBundleVersion": "102", "CFBundleShortVersionString": "0.1.0", "NearpaneStageEngineABI": 1,
+                "NearpaneSourceRevision": String(repeating: "a", count: 40),
+                "NearpaneSpacesEngineSHA256": expected, "NearpaneR4QualificationPin": [
+                    "evidenceID": UUID().uuidString, "publicKeyDER": key.publicKey.derRepresentation.base64EncodedString()
+                ]]))
+            return OfficialModuleStore(root: profile.appendingPathComponent("Modules"), catalog: catalog,
+                hostBuild: 102, r4Authority: authority, verifySignature: { _, _ in },
+                fetch: { _ in throw OfficialModuleError.unavailable }, extract: { input, dir, item in
+                    let contents = dir.appendingPathComponent(item.bundleName + "/Contents")
+                    try FileManager.default.createDirectory(at: contents.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+                    let binary = contents.appendingPathComponent("Helpers/NearpaneSpacesEngine")
+                    try FileManager.default.createDirectory(at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try Data(contentsOf: input).write(to: binary)
+                    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: binary.path)
+                    let info: [String: Any] = ["CFBundleIdentifier": item.bundleIdentifier,
+                        "CFBundleShortVersionString": item.version, "NearpaneStageEngineABI": 1,
+                        "NearpaneMinimumHostBuild": 102, "NearpaneMaximumHostBuild": 102, "NearpaneSpacesEngineSHA256": fingerprint]
+                    try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+                        .write(to: contents.appendingPathComponent("Info.plist"))
+                })
+        }
+        let installer = try store(profile, expected: fingerprint)
+        let worker = try await installer.stageSpacesQualificationArchive(archive)
+        #expect(try Data(contentsOf: worker) == fixture.archiveBytes)
+        #expect(!installer.permitsStart(BuiltinCatalog.desktop))
+        await installer.prepare()
+        #expect(!installer.permitsStart(BuiltinCatalog.desktop))
+        await #expect(throws: OfficialModuleError.unsafePath) { try await installer.stageSpacesQualificationArchive(archive) }
+        #expect(try Data(contentsOf: worker) == fixture.archiveBytes)
+
+        let mismatch = parent.appendingPathComponent("mismatch")
+        let differentHost = try store(mismatch, expected: String(repeating: "b", count: 64))
+        await #expect(throws: OfficialModuleError.integrity) { try await differentHost.stageSpacesQualificationArchive(archive) }
+        #expect(!FileManager.default.fileExists(atPath: mismatch.path))
+    }
+
     @Test func spacesInstallationRejectsSignedButUnqualifiedMeasurementsAndCleansDownload() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
