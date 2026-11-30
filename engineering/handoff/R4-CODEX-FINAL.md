@@ -7,7 +7,7 @@
 
 当前主线已增量吸收 `eea0653a`。后续候选源码 `169e1e01` 接通了真正的原 worker 最小化事务。仅当原 notice、原输入计数、前台原进程的明确 AX noValue 和只有一个具名物理表面的完整清单均成立，才允许在原 WAL 和 ticket 下尝试隐藏原应用。系统自然选择的窗口或 Finder 桌面要以原 AX 对象保留并复核，原应用需先归还，随后原窗才可移动和清 min。原票双重读取与拒绝路径在本地 Rust 的 128 项、Swift 的 19 项最小化转移测试通过。真实 A0 带已持有的同应用 A1、多表面原应用及正式实体发行仍待验证。当前未发行 R4。
 
-[单次快速 A/B/C 与全屏接管原件](../verification/independent-stage/rapid-takeover-46511337501/manifest.json) 确认最终 C 和原三窗归还。两次清理目录中均多出同一个 type 3 Space，两个成员属于有 Apple 签名的 WindowServer；本轮跨用户读取未取得进程 birth。目录差异和创建者仍未解决。[从未显示的真实窗口和面板负例](../verification/independent-stage/yellow-focus-46513558301/manifest.json) 证实两者都可能没有 Space 成员关系，且可由原夹具归还。单靠空成员关系无法区分其用途。原生黄色后恢复至 home 的独立输入实验因额外 Space 及时停止，未写原输入框或发键。[该次完整原件](../verification/independent-stage/yellow-focus-46515702800/manifest.json)。
+[单次快速 A/B/C 与全屏接管原件](../verification/independent-stage/rapid-takeover-46511337501/manifest.json) 确认最终 C 和原三窗归还。两次清理目录中均多出同一个 type 3 Space，两个成员属于有 Apple 签名的 WindowServer；本轮跨用户读取未取得进程 birth。目录差异和创建者仍未解决。[从未显示的真实窗口和面板负例](../verification/independent-stage/yellow-focus-46513558301/manifest.json) 证实两者都可能没有 Space 成员关系，且可由原夹具归还。单靠空成员关系无法区分其用途。原生黄色后恢复至 home 的独立输入实验因额外 Space 及时停止，未写原输入框或发键。[该次完整原件](../verification/independent-stage/retained-responder-46515702800/manifest.json)。
 
 实体验收可以在操作者新建的两张相邻普通桌面进行。独立观察器会核对前后完整 ordinary 清单、两张临时桌面的真实成员和原 worker 退场。该入口的 6 项桌面及 9 项手势回归通过，实际三指动作尚待执行。[操作员桌面入口](../../scripts/acceptance/independent-stage/README.md#operator-owned-adjacent-desktops-on-the-target-mac)。托管补充实验在同一会话先读原始 B 焦点，再测从未显示的真实文档与非激活面板，最后执行会令 A1 原 AX 对象失效的 orderOut。整合后的五件现场工具已实际编译及签名自检。
 
