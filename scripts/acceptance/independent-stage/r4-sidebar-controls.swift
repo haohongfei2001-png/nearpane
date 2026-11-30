@@ -46,6 +46,38 @@ private func frame(_ e: AXUIElement) -> CGRect? {
           AXValueGetValue(pos as! AXValue, .cgPoint, &p), AXValueGetValue(size as! AXValue, .cgSize, &s) else { return nil }
     return CGRect(origin:p, size:s)
 }
+/// SwiftUI may export the file tiles through an AXOpaqueProviderGroup without
+/// naming the tray container. Identify the real inner viewport from the tiles.
+private func originalTrayViewport(_ cells: [AXUIElement], panel: AXUIElement, owner: pid_t) throws -> (AXUIElement, CGRect) {
+    guard !cells.isEmpty, let panelFrame = frame(panel) else { throw Refused("trayFixtureCellsRequired") }
+    var saved: AXUIElement?, clipped: CGRect?
+    for cell in cells {
+        var current = cell, scrolls = [(AXUIElement,CGRect)](), reachedPanel = false
+        for _ in 0..<48 {
+            var pid: pid_t = 0
+            try need(AXUIElementGetPid(current,&pid) == .success && pid == owner,"foreignTrayAncestor")
+            if CFEqual(current,panel) { reachedPanel = true; break }
+            if value(current,kAXRoleAttribute) as? String == kAXScrollAreaRole {
+                guard let rect = frame(current), !rect.isEmpty else { throw Refused("trayScrollFrameUnavailable") }
+                scrolls.append((current,rect))
+            }
+            guard let parent = value(current,kAXParentAttribute), CFGetTypeID(parent) == AXUIElementGetTypeID() else {
+                throw Refused("trayPanelAncestryIncomplete")
+            }
+            current = parent as! AXUIElement
+        }
+        guard reachedPanel, scrolls.count >= 2, let (inner,rect) = scrolls.first,
+              !CFEqual(inner,scrolls.last!.0) else { throw Refused("innerTrayScrollViewUnconfirmed") }
+        let visible = scrolls.dropFirst().reduce(rect.intersection(panelFrame)) { $0.intersection($1.1) }
+        guard !visible.isEmpty, saved.map({ CFEqual($0,inner) }) != false, clipped.map({ $0 == visible }) != false else {
+            throw Refused("trayViewportChangedOrAmbiguous")
+        }
+        saved = inner; clipped = visible
+    }
+    guard let saved, let clipped else { throw Refused("trayViewportMissing") }
+    return (saved,clipped)
+}
+
 private func nodes(_ root: AXUIElement, _ pid: pid_t) throws -> [AXUIElement] {
     var queue = [root], seen = Set<AXUIElement>(), result: [AXUIElement] = []
     while let e = queue.popLast() {
@@ -153,8 +185,17 @@ private func run() throws -> Row {
         out["managedModuleIDs"] = Array(Set(ids)).sorted()
         out["managementControl"] = "module-management"
     case "release-files":
-        let tray = try unique(entries,"tray-content")
-        let box = try bounds(tray,in:p), clip = try nodes(tray,pid)
+        let cells = entries.filter { (value($0,kAXIdentifierAttribute) as? String)?.hasPrefix("tray-saved-file-") == true }
+        let named = entries.filter { value($0,kAXIdentifierAttribute) as? String == "tray-content" }
+        let tray: AXUIElement, box: CGRect
+        if named.count == 1 {
+            tray = named[0]; box = try bounds(tray,in:p)
+        } else {
+            try need(named.isEmpty,"duplicateTrayContainer")
+            (tray,box) = try originalTrayViewport(cells,panel:p,owner:pid)
+        }
+        let clip = try nodes(tray,pid)
+        try need(!cells.isEmpty && cells.allSatisfy { cell in clip.contains { CFEqual(cell,$0) } }, "fileOutsideOriginalTray")
         var files = [Row](), screenshots = 0, voice = 0, notes = 0
         for e in entries {
             let id = value(e,kAXIdentifierAttribute) as? String ?? ""
