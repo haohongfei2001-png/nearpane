@@ -1,4 +1,4 @@
-"""Six separate latency observations; never a qualification or an extra system read.
+"""Separate latency observations for selection, presentation, physical state and navigation; never a qualification or an extra system read.
 
 Physical timestamps bound observations, not first presented frames. A navigation
 job ending is separate from physical usability and from the next input's queue.
@@ -12,7 +12,8 @@ from pathlib import Path
 
 SCHEMA = 1
 METRICS = ("feedbackPresented", "firstWindowChangeObserved", "targetGroupUsableObserved",
-           "completePhysicalConfirmation", "transactionWorkFinished", "inputQueueWait")
+           "completePhysicalConfirmation", "transactionTaskFinished", "retainedActivityFinished",
+           "transactionWorkFinished", "inputQueueWait")
 NAVIGATION_PHASES = {"navigation-selection-accepted", "navigation-dequeue", "navigation-job-finished",
                      "navigation-user-activity-end"}
 
@@ -81,7 +82,7 @@ def summarize(product, navigation_rows, frame_evidence=None):
                   "Physical polls reuse existing reads after AX action acknowledgement; observation end is an upper bound, not the mutation instant.",
                   "First window change compares membership/visibility with a preceding verified read; focus-only changes have no such sample.",
                   "Usable means the existing complete identity/membership/visibility/frame/focus check passed once; confirmation still requires two reads.",
-                  "Transaction time ends when this navigation job and its retained completion holds end; it does not prove global WAL/Guardian recovery.",
+                  "The navigation task and its retained activity each report their own end. The combined completion is the later of those events.",
                   "Queue wait is this input's admission-to-dequeue interval, including scheduling; successive inputs expose blocking by preceding work.",
                   "Missing evidence remains null. This schema requires a new common-instrumentation baseline; old pressToDoubleReadMS retains its original meaning."]}
     if product.get("selectionTimingSchema") != SCHEMA:
@@ -138,6 +139,8 @@ def summarize(product, navigation_rows, frame_evidence=None):
                     and times[1] <= times[2] and times[1] <= times[3]
                     and admitted.get("epoch") == finished.get("epoch")
                     and type(finished.get("successful")) is bool):
+                metrics["transactionTaskFinished"] = measured(start, times[2], successful=finished["successful"])
+                metrics["retainedActivityFinished"] = measured(start, times[3])
                 metrics["transactionWorkFinished"] = measured(start, max(times[2:]),
                     successful=finished["successful"], jobFinishedUptime=times[2], retainedWorkFinishedUptime=times[3])
         polls = [row["observation"] for row in correlated if row.get("phase") == "R4PhysicalPoll"
