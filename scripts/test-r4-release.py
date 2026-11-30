@@ -202,6 +202,22 @@ class SuccessorTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing detached"):
                 release.qualification_gate(Path(directory), prepublish=True)
 
+    def test_all_r4_families_read_original_evidence(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "summary.json").write_text('{"status":"PASS"}')
+            package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64,
+                           "spacesWorkerSHA256": "c" * 64, "hostCDHash": "d" * 40, "bundleTreeSHA256": "e" * 64}}
+            for name, keys in release.R4_QUALIFICATION.items():
+                packet = dict(schema=1, scenario=name, sourceRevision=package["sourceRevision"],
+                              executableSHA256=package["app"]["executableSHA256"], spacesWorkerSHA256=package["app"]["spacesWorkerSHA256"],
+                              physicalConsole=True, cleanup=True,
+                              observations=dict.fromkeys(keys, {"status":"PASS", "raw":"summary.json"}))
+                (root / "proof.json").write_text(json.dumps(packet))
+                manifest = {"observation":"proof.json", "evidence":[{"path":"proof.json"}, {"path":"summary.json"}]}
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    release.verify_r4_proof(name, manifest, root, package)
+
     def test_r4_observation_requires_bound_raw_and_clean_physical_endpoint(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -215,7 +231,9 @@ class SuccessorTests(unittest.TestCase):
             def verify():
                 (root / "proof").write_text(json.dumps(proof))
                 release.verify_r4_proof(name, check, root, package)
-            verify()
+            (root / "trace").write_text(json.dumps({"status": "PASS"}))
+            with self.assertRaises(ValueError):
+                verify()
             for field, value in (("cleanup", False), ("physicalConsole", False), ("sourceRevision", "d" * 40),
                                  ("spacesWorkerSHA256", "e" * 64)):
                 with patch.dict(proof, {field: value}), self.assertRaises(ValueError):

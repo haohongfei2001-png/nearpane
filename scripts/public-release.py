@@ -1181,17 +1181,25 @@ def verify_r4_proof(name, check, root, package):
         trace = observation.get("raw")
         require(observation.get("status") == "PASS" and isinstance(trace, str) and trace != proof and trace in paths,
                 "Missing bound raw R4 evidence: " + fact)
-    if name == "r4_same_profile_crash_recovery_and_lifecycle":
-        verify_lifecycle(facts, root, paths, package, verify_installed_worker)
-    if name == "r4_sidebar_pressure_and_native_gestures":
-        gesture_path = root / facts["nativeThreeFingerGesture"]["raw"]
-        verify_physical_gestures(json.loads(gesture_path.read_bytes()), package)
-    if name == "r4_selection_timing_and_rapid_inputs":
-        for field in ("feedbackPresentedMS", "firstWindowChangeMS", "wholeGroupUsableMS", "physicalConfirmationMS",
-                      "transactionEndedMS", "retainedActivityEndedMS", "actualInputQueueMS"):
-            values = data.get("measurements", {}).get(field)
-            require(isinstance(values, list) and values and all(type(v) in (int, float) and math.isfinite(v) and v >= 0
-                    for v in values), "Missing measured R4 timing: " + field)
+    try:
+        if name == "r4_same_profile_crash_recovery_and_lifecycle":
+            verify_lifecycle(facts, root, paths, package, verify_installed_worker)
+        elif name in ("r4_last_window_yellow_and_safe_input", "r4_selection_timing_and_rapid_inputs"):
+            from r4_native_runtime_evidence import verify_runtime_evidence
+            verify_runtime_evidence(name, data, root, paths, package, verify_installed_worker)
+        elif name in ("r4_sidebar_pressure_and_native_gestures", "r4_exact_focus_and_native_groups"):
+            from r4_sidebar_evidence import verify_sidebar_groups
+            verify_sidebar_groups(name, data, root, paths, package, verify_installed_worker)
+            if name == "r4_sidebar_pressure_and_native_gestures":
+                gesture = root / facts["nativeThreeFingerGesture"]["raw"]
+                verify_physical_gestures(json.loads(gesture.read_bytes()), package)
+        elif name == "r4_module_install_delete_and_101_upgrade":
+            from acceptance.r4_install_upgrade import verify_module_upgrade
+            verify_module_upgrade(name, data, root, paths, package, verify_installed_worker)
+        else:
+            raise ValueError("Missing raw R4 evidence verifier: " + name)
+    except (KeyError, IndexError, TypeError, AttributeError, OSError) as error:
+        raise ValueError("Incomplete original R4 evidence for " + name + ": " + str(error)) from error
 
 
 def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
