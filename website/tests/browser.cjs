@@ -46,7 +46,7 @@ async function assertRelease(page, expected) {
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);
       assert.equal(heroSpaces, 4, 'Hero must restore the four original R2 workspace previews');
-      const previewImages = await page.$eval('.space-row img', nodes => nodes.map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
+      const previewImages = await page.evaluate(() => [...document.querySelectorAll('.space-row img')].map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
       assert.equal(previewImages.length, 4);
       assert(previewImages.every(image => image.loaded && image.src.startsWith('assets/spaces/space-')), 'All original R2 workspace preview images must load');
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
