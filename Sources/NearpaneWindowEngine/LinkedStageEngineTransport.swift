@@ -149,9 +149,18 @@ private extension NativeStageEngineReceipt {
 
 public extension StageEngineSession {
     convenience init?(owner: StageEngineOwner, witness: any StageEngineWindowWitness, profile: URL,
-                      releaseExited: @escaping @MainActor (UUID) -> Void = { _ in }) {
+                      installation: OfficialModuleStore? = nil, releaseExited: @escaping @MainActor (UUID) -> Void = { _ in }) {
         if owner.backend == .spaces {
-            guard let transport = LinkedSpacesEngineTransport(owner: owner, profile: profile) else { return nil }
+            let executable: URL
+            if PublicReleasePreset.isR4 {
+                guard let worker = installation?.spacesWorker() else { return nil }
+                executable = worker
+            } else {
+                guard IndependentStagePolicy.candidateHasScope, installation == nil else { return nil }
+                executable = Bundle.main.bundleURL.resolvingSymlinksInPath()
+                    .appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+            }
+            guard let transport = LinkedSpacesEngineTransport(owner: owner, profile: profile, executable: executable) else { return nil }
             self.init(owner: owner, witness: witness, transport: transport)
             return
         }

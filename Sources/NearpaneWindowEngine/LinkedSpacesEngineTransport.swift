@@ -11,9 +11,9 @@ import NearpaneCore
     private let acquisitionEpoch: UInt64
     private var started = false
 
-    init?(owner: StageEngineOwner, profile: URL) {
+    init?(owner: StageEngineOwner, profile: URL, executable: URL) {
         guard owner.backend == .spaces,
-              let engine = SpacesEngineWorker(owner: owner, profile: profile) else { return nil }
+              let engine = SpacesEngineWorker(owner: owner, profile: profile, executable: executable) else { return nil }
         self.engine = engine
         self.owner = owner
         acquisitionEpoch = engine.acquisitionEpoch

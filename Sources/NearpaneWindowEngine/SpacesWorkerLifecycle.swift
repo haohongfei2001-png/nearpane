@@ -30,6 +30,7 @@ package enum SpacesWorkerLifecycle {
         let nonce, bootID: UUID
         let host, worker: ProcessStamp
         let diagnostic: String
+        var installedWorkerSHA256: String?
     }
 
     package struct Completion: Equatable, Sendable {
@@ -57,14 +58,20 @@ package enum SpacesWorkerLifecycle {
         profile.appendingPathComponent("spaces-lifecycle-" + owner.generation.uuidString.lowercased() + ".json")
     }
 
+    static func installedWorker(in profile: URL) -> URL {
+        profile.appendingPathComponent("Modules/Installed/" + BuiltinCatalog.desktop +
+            "/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine")
+    }
+
     /// Publish before any NP_LAUNCH request can leave the Host. The child has only
     /// opened its empty engine at this point; a failed publication closes its pipe.
     static func publish(owner: StageEngineOwner, profile: URL, nonce: UUID,
-                        host: ProcessStamp, worker: ProcessStamp) throws {
+                        host: ProcessStamp, worker: ProcessStamp, installedWorkerSHA256: String?) throws {
         guard let bootID = bootID() else { throw StageSwitchError.recoveryRequired }
-        let record = Record(schema: 1, owner: owner, nonce: nonce, bootID: bootID, host: host, worker: worker,
-                            diagnostic: "spaces-worker-" + nonce.uuidString.lowercased() + ".jsonl")
-        guard valid(record, owner: owner), host == (try ProcessStamp.read(getpid())),
+        let record = Record(schema: installedWorkerSHA256 == nil ? 1 : 2, owner: owner, nonce: nonce, bootID: bootID, host: host, worker: worker,
+                            diagnostic: "spaces-worker-" + nonce.uuidString.lowercased() + ".jsonl",
+                            installedWorkerSHA256: installedWorkerSHA256)
+        guard valid(record, owner: owner, profile: profile), host == (try ProcessStamp.read(getpid())),
               worker == (try ProcessStamp.read(worker.pid)) else { throw StageSwitchError.ownership }
         try ProfileLease.checkPath(profile)
         let destination = location(owner: owner, profile: profile)
@@ -84,14 +91,24 @@ package enum SpacesWorkerLifecycle {
         guard try read(destination, maximum: 64 * 1024) == bytes else { throw StageSwitchError.recoveryRequired }
     }
 
-    private static func valid(_ record: Record, owner: StageEngineOwner) -> Bool {
-        guard record.schema == 1, record.owner == owner, owner.backend == .spaces,
+    static func valid(_ record: Record, owner: StageEngineOwner, profile: URL) -> Bool {
+        guard record.owner == owner, owner.backend == .spaces,
               record.bootID.uuidString != "00000000-0000-0000-0000-000000000000",
               record.nonce.uuidString != "00000000-0000-0000-0000-000000000000",
               record.host.pid > 1, record.worker.pid > 1, record.host.pid != record.worker.pid,
               record.host.birth > 0, record.worker.birth > 0,
               record.host.executable.hasPrefix("/"), record.worker.executable.hasPrefix("/"),
               record.diagnostic == "spaces-worker-" + record.nonce.uuidString.lowercased() + ".jsonl" else { return false }
+        if record.schema == 2 {
+            // The original install may have been updated or removed after return.
+            // This receipt observes an exited owner. It cannot launch a replacement.
+            guard record.host.executable == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+                  let seal = record.installedWorkerSHA256, seal.utf8.count == 64,
+                  seal.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
+            else { return false }
+            return record.worker.executable == installedWorker(in: profile).path
+        }
+        guard record.schema == 1, record.installedWorkerSHA256 == nil else { return false }
         let host = URL(fileURLWithPath: record.host.executable)
         let helper = host.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Helpers/NearpaneSpacesEngine")
@@ -121,7 +138,7 @@ package enum SpacesWorkerLifecycle {
             try ProfileLease.checkPath(profile)
             let bytes = try read(location(owner: owner, profile: profile), maximum: 64 * 1024)
             let record = try JSONDecoder().decode(Record.self, from: bytes)
-            guard valid(record, owner: owner), let currentBoot = bootID() else { return nil }
+            guard valid(record, owner: owner, profile: profile), let currentBoot = bootID() else { return nil }
             if record.bootID != currentBoot { return .init(record: record, previousBoot: true) }
             guard exited(record.host), exited(record.worker) else { return nil }
             let log = try read(profile.appendingPathComponent(record.diagnostic), maximum: 64 * 1024, tail: true)

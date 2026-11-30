@@ -12,8 +12,8 @@ actor SpacesEngineWorker {
     nonisolated let acquisitionEpoch: UInt64 = 1
     private nonisolated let channel: SpacesWorkerChannel
 
-    init?(owner: StageEngineOwner, profile: URL) {
-        do { channel = try SpacesWorkerChannel(owner: owner, profile: profile) }
+    init?(owner: StageEngineOwner, profile: URL, executable: URL) {
+        do { channel = try SpacesWorkerChannel(owner: owner, profile: profile, executable: executable) }
         catch {
             SpacesWorkerLifecycle.trace("worker-initializer-rejected", ["error": String(describing: error)])
             return nil
@@ -150,17 +150,21 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
     private var epoch: UInt64 = 1, serial: UInt64 = 0
     private var ready = false, failed = false, closed = false
 
-    init(owner: StageEngineOwner, profile: URL) throws {
+    init(owner: StageEngineOwner, profile: URL, executable: URL) throws {
         SpacesWorkerLifecycle.trace("worker-initializer-enter")
         let bundle = Bundle.main, root = bundle.bundleURL.resolvingSymlinksInPath()
-        let executable = root.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        let installed = PublicReleasePreset.isR4
+        let expected = installed ? SpacesWorkerLifecycle.installedWorker(in: profile) :
+            root.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
         let host = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
-        guard bundle.executableURL?.resolvingSymlinksInPath() == host,
+        guard (installed || IndependentStagePolicy.candidateHasScope),
+              bundle.executableURL?.resolvingSymlinksInPath() == host,
+              executable.path == expected.path,
               executable.resolvingSymlinksInPath() == executable,
               let seal = bundle.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
               seal.count == 64, let bytes = try? Data(contentsOf: executable, options: .mappedIfSafe),
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == seal,
-              Self.signed(executable, identifier: "com.holdsnow.nearpane.spaces-engine")
+              let workerCDHash = Self.signingDigest(executable, installed: installed)
         else { SpacesWorkerLifecycle.trace("worker-image-or-seal-rejected"); throw Failure.unavailable }
         var directory = stat()
         // The profile URL can be constructed before createDirectory(), without a
@@ -171,6 +175,12 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
             SpacesWorkerLifecycle.trace("worker-profile-rejected"); throw Failure.unavailable
         }
         let nonce = UUID(), hostStamp = try SpacesWorkerLifecycle.ProcessStamp.read(getpid())
+        if installed {
+            let digest = try OrdinaryProcessImage.signingDigest(hostStamp.pid)
+            guard digest.map({ String(format: "%02x", $0) }).joined() == owner.environment.hostCDHash else {
+                throw Failure.unavailable
+            }
+        }
         let path = profile.appendingPathComponent("spaces-worker-" + nonce.uuidString.lowercased() + ".jsonl")
         let fd = open(path.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { throw Failure.unavailable }
@@ -192,9 +202,9 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         try? input.fileHandleForReading.close(); try? output.fileHandleForWriting.close()
         do {
             let child = try SpacesWorkerLifecycle.ProcessStamp.read(process.processIdentifier)
-            guard child.executable == executable.path else { throw Failure.unavailable }
+            guard child.executable == executable.path, try OrdinaryProcessImage.signingDigest(child.pid) == workerCDHash else { throw Failure.unavailable }
             try SpacesWorkerLifecycle.publish(owner: owner, profile: profile, nonce: nonce,
-                                              host: hostStamp, worker: child)
+                                              host: hostStamp, worker: child, installedWorkerSHA256: installed ? seal : nil)
             SpacesWorkerLifecycle.trace("worker-lifecycle-durable", ["pid": child.pid, "generation": owner.generation.uuidString])
         } catch {
             // No request has been submitted. The original child still consumes EOF
@@ -207,12 +217,18 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         // Do not terminate the child: it owns the only surviving native leases.
         try? writer.close(); try? reader.close(); try? diagnostic.close()
     }
-    private static func signed(_ file: URL, identifier: String) -> Bool {
-        var code: SecStaticCode?, requirement: SecRequirement?
-        let rule = "identifier \"\(identifier)\""
-        return SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess &&
-            SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess &&
-            code.map { SecStaticCodeCheckValidity($0, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess } == true
+    private static func signingDigest(_ file: URL, installed: Bool) -> Data? {
+        var code: SecStaticCode?, requirement: SecRequirement?, info: CFDictionary?
+        var rule = #"identifier "com.holdsnow.nearpane.spaces-engine""#
+        if installed {
+            rule += #" and anchor apple generic and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+        }
+        guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+              let requirement, SecStaticCodeCreateWithPath(file as CFURL, [], &code) == errSecSuccess, let code,
+              SecStaticCodeCheckValidity(code, SecCSFlags(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess,
+              SecCodeCopySigningInformation(code, .init(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
+        else { return nil }
+        return (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data
     }
     func currentEpoch() throws -> UInt64 {
         stateLock.lock(); defer { stateLock.unlock() }

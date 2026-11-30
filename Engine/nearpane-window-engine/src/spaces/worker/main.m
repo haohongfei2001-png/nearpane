@@ -4,6 +4,7 @@
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #import <libproc.h>
+#import <Security/Security.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -43,6 +44,50 @@ static void record(const char *phase,uint32_t transport,const NPReceipt *receipt
         fprintf(stderr,"{\"event\":\"spacesWorker\",\"phase\":\"terminal-log-sync-failed\"}\n");fflush(stderr);
     }
 }
+static BOOL parentMatches(NSString *rule) {
+    SecCodeRef parent=NULL;
+    SecRequirementRef requirement=NULL;
+    NSDictionary *attributes=@{(__bridge id)kSecGuestAttributePid:@(parentPID)};
+    BOOL trusted=SecRequirementCreateWithString((__bridge CFStringRef)rule,0,&requirement)==errSecSuccess &&
+        SecCodeCopyGuestWithAttributes(NULL,(__bridge CFDictionaryRef)attributes,0,&parent)==errSecSuccess &&
+        SecCodeCheckValidity(parent,kSecCSStrictValidate,requirement)==errSecSuccess;
+    if(parent)CFRelease(parent);
+    if(requirement)CFRelease(requirement);
+    return trusted;
+}
+
+static BOOL profileOwnsWorker(NSString *own,NSString *log,NSString *nonce) {
+    NSString *name=[NSString stringWithFormat:@"spaces-worker-%@.jsonl",nonce];
+    NSString *relative=@"Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine";
+    return [log.lastPathComponent isEqual:name] &&
+        [own isEqual:[log.stringByDeletingLastPathComponent stringByAppendingPathComponent:relative]];
+}
+
+static BOOL workerLocationMatches(NSString *own,NSString *host) {
+    if(![own.lastPathComponent isEqual:@"NearpaneSpacesEngine"] ||
+       ![own.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"Helpers"])return NO;
+    NSString *contents=own.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+    if([host isEqual:[contents stringByAppendingPathComponent:@"MacOS/NearpaneHost"]]) {
+        return parentMatches(@"identifier \"com.holdsnow.nearpane.independent-stage-candidate\"");
+    }
+    if(![host isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"] ||
+       !parentMatches(@"anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and "
+                      @"certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"))return NO;
+    // The signed parent opened a private log in the same profile as its WAL.
+    // No environment variable, command argument or suffix can select another install.
+    char diagnostic[PATH_MAX]={0};
+    struct stat info={0};
+    if(fstat(STDERR_FILENO,&info) || !S_ISREG(info.st_mode) || info.st_uid!=getuid() ||
+       info.st_nlink!=1 || (info.st_mode&077) || fcntl(STDERR_FILENO,F_GETPATH,diagnostic)<0)return NO;
+    if(!profileOwnsWorker(own,[NSString stringWithUTF8String:diagnostic],lifecycleNonce))return NO;
+    NSBundle *app=[NSBundle bundleWithPath:@"/Applications/Nearpane.app"];
+    return [app.bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"] &&
+        [[app objectForInfoDictionaryKey:@"NearpaneReleasePreset"] isEqual:@"0.1.0"] &&
+        [[app objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"0.1.0"] &&
+        [[app objectForInfoDictionaryKey:@"CFBundleVersion"] isEqual:@"102"] &&
+        [[app objectForInfoDictionaryKey:@"NearpaneStageEngineABI"] isEqual:@(NP_ENGINE_ABI)];
+}
+
 static BOOL privatePipesAndParent(void) {
     struct stat input={0},output={0};
     if(fstat(STDIN_FILENO,&input)||fstat(STDOUT_FILENO,&output)||!S_ISFIFO(input.st_mode)||!S_ISFIFO(output.st_mode))return NO;
@@ -51,11 +96,7 @@ static BOOL privatePipesAndParent(void) {
     char ownReal[PATH_MAX]={0},hostReal[PATH_MAX]={0};
     if(!parentBirth || !workerBirth || proc_pidpath(getpid(),ownPath,sizeof(ownPath))<=0 ||
        proc_pidpath(parentPID,hostPath,sizeof(hostPath))<=0 || !realpath(ownPath,ownReal) || !realpath(hostPath,hostReal))return NO;
-    NSString *own=@(ownReal), *host=@(hostReal);
-    NSString *contents=own.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
-    if(![own.lastPathComponent isEqual:@"NearpaneSpacesEngine"] ||
-       ![own.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"Helpers"] ||
-       ![host isEqual:[contents stringByAppendingPathComponent:@"MacOS/NearpaneHost"]])return NO;
+    if(!workerLocationMatches(@(ownReal),@(hostReal)))return NO;
     parentWatch=kqueue();if(parentWatch<0)return NO;
     struct kevent event;EV_SET(&event,(uintptr_t)parentPID,EVFILT_PROC,EV_ADD|EV_ENABLE,NOTE_EXIT|NOTE_EXEC,0,NULL);
     if(kevent(parentWatch,&event,1,NULL,0,NULL)!=0 || getppid()!=parentPID || processBirth(parentPID)!=parentBirth)return NO;
@@ -182,7 +223,12 @@ static int protocolSelfTest(void) {
     p.serial=0;if(!np_spaces_worker_packet_valid(&p))return 5;
     p.operation=NP_SW_CANCEL;if(np_spaces_worker_packet_valid(&p))return 6;
     p.ticket=1;if(!np_spaces_worker_packet_valid(&p))return 7;
-    puts("Spaces worker protocol: PASS (sizes, correlation and Spaces-only boundary)");return 0;
+    NSString *path=@"/profile/Nearpane/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine";
+    NSString *log=@"/profile/Nearpane/spaces-worker-test.jsonl";
+    if(!profileOwnsWorker(path,log,@"test") || profileOwnsWorker(path,log,@"other") ||
+       profileOwnsWorker(path,@"/other/Nearpane/spaces-worker-test.jsonl",@"test") ||
+       profileOwnsWorker([path stringByAppendingString:@".copy"],log,@"test"))return 8;
+    puts("Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)");return 0;
 }
 int main(int argc,const char **argv) {
     if(argc==2 && !strcmp(argv[1],"--protocol-selftest"))return protocolSelfTest();

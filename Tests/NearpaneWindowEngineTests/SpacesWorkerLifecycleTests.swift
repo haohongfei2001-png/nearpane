@@ -46,6 +46,26 @@ struct SpacesWorkerLifecycleTests {
         #expect(!Lifecycle.terminal(good + (try terminal(record, replacing: ["phase": "release-pending"])), for: record))
     }
 
+    @Test func installedWorkerReceiptBelongsToItsOriginalProfileAndHost() {
+        let owner = owner(), profile = URL(fileURLWithPath: "/fixture/original/Nearpane")
+        let prior = record(owner: owner), path = Lifecycle.installedWorker(in: profile).path
+        let seal = String(repeating: "a", count: 64)
+        func installed(_ host: String = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+                       worker: String = "", digest: String? = nil, schema: Int = 2) -> Lifecycle.Record {
+            .init(schema: schema, owner: owner, nonce: prior.nonce, bootID: prior.bootID,
+                  host: .init(pid: prior.host.pid, birth: prior.host.birth, executable: host),
+                  worker: .init(pid: prior.worker.pid, birth: prior.worker.birth, executable: worker.isEmpty ? path : worker),
+                  diagnostic: prior.diagnostic, installedWorkerSHA256: digest)
+        }
+        #expect(Lifecycle.valid(installed(digest: seal), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(digest: seal), owner: owner, profile: profile.deletingLastPathComponent()))
+        #expect(!Lifecycle.valid(installed(prior.host.executable, digest: seal), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(worker: prior.worker.executable, digest: seal), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(digest: seal.uppercased()), owner: owner, profile: profile))
+        #expect(!Lifecycle.valid(installed(digest: seal, schema: 1), owner: owner, profile: profile))
+    }
+
     @Test func currentWorkerCannotBeMistakenForAnExitedGeneration() throws {
         let live = try Lifecycle.ProcessStamp.read(getpid())
         #expect(!Lifecycle.exited(live))

@@ -98,7 +98,7 @@ public final class EmbeddedModules {
     }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
-        guard IndependentStagePolicy.candidateHasScope else { return }
+        guard IndependentStagePolicy.candidateHasScope || PublicReleasePreset.isR4 else { return }
         workRect?.independentStageSnapshot = { [weak self] in self?.windowPreviews.currentDesktop?.managementSnapshot }
     }
     public func stopWindowContentPreview(spaceChanged: Bool = false, reason: String = "lifecycle") {
@@ -160,10 +160,21 @@ public final class EmbeddedModules {
                             helperDirectory: installation?.resources(for: BuiltinCatalog.lyrics)?.appendingPathComponent("MediaRemote")) : nil
         #endif
         #endif
-        windowPreviews = WindowContentPreview(readOverview: testSession == nil && installation == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
-            stageGroupProfile: installation == nil ? support : nil, permitsGalleryWindow: { _ in testSession == nil && installation == nil })
+        let hasStageRuntime = installation == nil || PublicReleasePreset.isR4
+        var overview: NativeDesktopProvider.Read?
+        if testSession == nil && hasStageRuntime {
+            overview = NativeDesktopProvider.packagedReader(overview: true)
+            // The existing ledger still owns recovery if a damaged package
+            // cannot read the desktop. Keep the controller and fail each read.
+            if PublicReleasePreset.isR4 && overview == nil { overview = { _ in throw StageSwitchError.unavailable } }
+        }
+        windowPreviews = WindowContentPreview(readOverview: overview,
+            stageGroupProfile: hasStageRuntime ? support : nil,
+            permitsGalleryWindow: { [weak installation] _ in
+                testSession == nil && (installation?.isInstalled(BuiltinCatalog.desktop) ?? !PublicReleasePreset.isActive)
+            })
         self.candidate = candidate
-        workRect = candidate && installation == nil ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
+        workRect = candidate && hasStageRuntime ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
@@ -194,6 +205,9 @@ public final class EmbeddedModules {
         var result: [String: @MainActor () -> any HostModule] = [
             BuiltinCatalog.memo: { [weak self] in NotebookModule { [weak self] in self?.openedNotebook?.finishBoardUse() } }
         ]
+        if PublicReleasePreset.isR4, let stage = windowPreviews.currentDesktop?.stageEngine {
+            result[BuiltinCatalog.desktop] = { stage }
+        }
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
         result[BuiltinCatalog.voice] = { [voice] in voice }
@@ -215,6 +229,11 @@ public final class EmbeddedModules {
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {
             workRect?.desktopTiling.connect(feed)
+            feed.stageEngine.installation = installation
+            feed.stageEngine.boundary = boundary
+            if PublicReleasePreset.isR4 {
+                boundary?.stageOwnsWindows = { [weak stage = feed.stageEngine] in stage?.holdsDispatch ?? true }
+            }
             feed.stageEngine.management = workRect
             workRect?.stageEngine = feed.stageEngine
         }
@@ -255,9 +274,8 @@ public final class EmbeddedModules {
     }
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
-        if let boundary, !(await boundary.finish()) { return false }
-        guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
-        return await engine.prepareForShutdown()
+        if let engine = windowPreviews.currentDesktop?.stageEngine, !(await engine.prepareForShutdown()) { return false }
+        return await boundary?.finish() ?? true
     }
 
     public func finishStopping() async {

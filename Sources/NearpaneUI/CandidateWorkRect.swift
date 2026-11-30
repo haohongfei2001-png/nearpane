@@ -19,8 +19,11 @@ import SwiftUI
             if !value { onRejection?(reason, managementFacts) }
             return value
         }
-        if IndependentStagePolicy.candidateRequested {
-            guard checked(IndependentStagePolicy.candidateHasScope, "candidate-scope"),
+        if IndependentStagePolicy.candidateRequested || PublicReleasePreset.isR4 {
+            let hasScope = PublicReleasePreset.isR4
+                ? stageEngine?.holdsDispatch == true || stageEngine?.officialModuleActive == true
+                : IndependentStagePolicy.candidateHasScope
+            guard checked(hasScope, PublicReleasePreset.isR4 ? "module-scope" : "candidate-scope"),
                   checked(AXIsProcessTrusted(), "accessibility"), checked(!suspended, "suspended"),
                   checked(mode == "off", "mode"), checked(count == 0, "managed-count"),
                   checked(!ordinary.blocksUpdateRelaunch, "ordinary-relaunch"),
@@ -189,7 +192,7 @@ import SwiftUI
     private(set) var blocked = false
     private(set) var trusted = false
     var updateRequiresManagementToFinish: Bool {
-        let independentWithoutSupervisor = IndependentStagePolicy.candidateHasScope &&
+        let independentWithoutSupervisor = (IndependentStagePolicy.candidateHasScope || PublicReleasePreset.isR4) &&
             independentStageSnapshot != nil && process == nil
         return (!supervisorReady && !independentWithoutSupervisor) || mode != "off" || count != 0 || blocked ||
             ordinary.blocksUpdateRelaunch || desktopTiling.scope != nil || desktopTiling.starting
@@ -213,7 +216,7 @@ import SwiftUI
         } catch { ordinary.report(error) }
     }
     public func start() {
-        guard process == nil else { return }
+        guard process == nil, !PublicReleasePreset.isR4 else { return }
         supervisorReady = false
         let child = Process(), commands = Pipe(), replies = Pipe()
         do { child.executableURL = try BundledAutomation.executable() }

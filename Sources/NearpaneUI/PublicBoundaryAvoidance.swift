@@ -5,8 +5,7 @@ import Foundation
 import NearpaneCore
 import Observation
 
-/// The public Host's boundary service. No Spaces engine or tiling coordinator is
-/// constructed. Permission requests are explicit actions in the sole main window.
+/// The public Host's boundary service. The R4 owner must drain it before changing windows. Permission requests are explicit actions in the sole main window.
 @Observable @MainActor
 public final class PublicBoundaryAvoidance {
     public private(set) var enabled = true
@@ -20,6 +19,27 @@ public final class PublicBoundaryAvoidance {
     @ObservationIgnored private let worker: PublicBoundaryWorker
     @ObservationIgnored private var preferenceIssue: String?
     @ObservationIgnored private var finishing = false
+    @ObservationIgnored var stageOwnsWindows: @MainActor () -> Bool = { false }
+    @ObservationIgnored private var yieldingToStage = false
+    @ObservationIgnored private var stageReserved = false
+    @ObservationIgnored private var activeTick: Task<PublicBoundaryReport, Never>?
+
+    /// Wait for the specific outstanding tick before restoring its journal.
+    /// Keep new ticks out until the group has released native ownership.
+    func reserveForStage() async -> Bool {
+        guard !finishing, !yieldingToStage else { return false }
+        if stageReserved { return true }
+        guard !stageOwnsWindows() else { return false }
+        yieldingToStage = true
+        defer { yieldingToStage = false }
+        _ = await activeTick?.value
+        let report = await worker.finish(processes: processes(), visibleAreas: visibleAreas(SystemScreens.geometry()), trusted: AXIsProcessTrusted())
+        apply(report)
+        stageReserved = !finishing && report.pending == 0
+        return stageReserved
+    }
+
+    func resumeAfterStage() { stageReserved = false }
 
     private struct Preferences: Codable { var format = 1; var enabled: Bool; var migratedFrom: String? = nil }
 
@@ -103,15 +123,21 @@ public final class PublicBoundaryAvoidance {
     }
 
     private func refresh() async {
-        guard !finishing, let host else { return }
+        guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows(), activeTick == nil, let host else { return }
         if let preferenceIssue { status = preferenceIssue; return }
         do {
             let screens = SystemScreens.geometry()
             let reservation = try PublicBoundaryPolicy.reservation(configuration: host.configuration, screens: screens)
             let trusted = AXIsProcessTrusted()
             needsPermission = enabled && !trusted
-            let report = await worker.tick(processes: processes(), reservation: reservation, visibleAreas: visibleAreas(screens), enabled: enabled, trusted: trusted)
-            guard !finishing else { return }
+            let apps = processes(), areas = visibleAreas(screens), active = enabled
+            let tick = Task { [worker] in
+                await worker.tick(processes: apps, reservation: reservation, visibleAreas: areas, enabled: active, trusted: trusted)
+            }
+            activeTick = tick
+            let report = await tick.value
+            activeTick = nil
+            guard !finishing, !yieldingToStage, !stageReserved, !stageOwnsWindows() else { return }
             apply(report)
         } catch { status = error.localizedDescription }
     }
@@ -134,6 +160,7 @@ public final class PublicBoundaryAvoidance {
         guard !finishing else { return pendingRecoveryCount == 0 }
         finishing = true
         timer?.cancel(); timer = nil
+        _ = await activeTick?.value
         let report = await worker.finish(processes: processes(), visibleAreas: visibleAreas(SystemScreens.geometry()), trusted: AXIsProcessTrusted())
         apply(report)
         if report.pending > 0 {

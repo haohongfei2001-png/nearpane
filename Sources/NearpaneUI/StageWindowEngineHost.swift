@@ -77,6 +77,9 @@ import NearpaneOrdinaryWindowRuntime
     @ObservationIgnored private var returnedWitnesses = [StageGroupScope: StageWindowEngineWitness]()
     private var releaseInput: [UInt32]?
     private let unreadableLedger: Bool
+    weak var boundary: PublicBoundaryAvoidance?
+    private(set) var officialModuleActive = false
+    weak var installation: OfficialModuleStore?
     weak var management: CandidateWorkRect?
     @ObservationIgnored private var shutdownTask: Task<Bool,Never>?
     private var terminationOwnsLane = false
@@ -558,6 +561,11 @@ import NearpaneOrdinaryWindowRuntime
         guard current(), !wallpaperPaused, !unreadableLedger, !terminationOwnsLane, !releasing else { throw StageSwitchError.interrupted }
         granted = nil
         consentRequest = nil
+        if coldReturnPending {
+            reconcileColdSpacesOwner()
+            await coldReturnTask?.value
+            guard !coldReturnPending, current() else { throw StageSwitchError.recoveryRequired }
+        }
         if holdsDispatch { await release() }
         guard !holdsDispatch else { throw StageSwitchError.recoveryRequired }
         guard current() else { throw StageSwitchError.interrupted }
@@ -792,6 +800,9 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func updateReleasedObservation() {
+        if engine?.holdsWindowDispatch == false && !coldReturnPending && !unreadableLedger {
+            boundary?.resumeAfterStage()
+        }
         let waitingForResume = !resumeScopes.isEmpty
         if !waitingForResume && Self.shipped.isEmpty { stopWatching() }
         feed?.observeStageOwnership(waitingForResume)
@@ -960,6 +971,7 @@ import NearpaneOrdinaryWindowRuntime
             SpacesWorkerLifecycle.trace("group-choice-exit", facts)
         }
         heldSuccessor = nil
+        guard !PublicReleasePreset.isR4 || officialModuleActive else { throw StageSwitchError.unavailable }
         guard !wallpaperPaused else { throw StageSwitchError.busy }
         guard routesGroupChoice else { return false }
         let snapshot = snapshotForGroups(raw)
@@ -999,6 +1011,15 @@ import NearpaneOrdinaryWindowRuntime
         }
         let selected = engine.preferredRecord(admissions, in: env)
         guard candidateMode || selected != nil else { return false }
+        // Cold ownership is reconciled from its own worker before any new
+        // boundary or Spaces writer can touch this profile's windows.
+        if let boundary {
+            guard current(), !coldReturnPending, !engine.coordinator.requiresRecovery,
+                  await boundary.reserveForStage() else { throw StageSwitchError.busy }
+        }
+        defer {
+            if !holdsDispatch && !coldReturnPending { boundary?.resumeAfterStage() }
+        }
         let evidence = candidateMode ? candidateEvidence : selected!.evidence
         if let witness, !witness.matches(scope) { await release(); throw StageSwitchError.interrupted }
         let token = revision
@@ -1106,7 +1127,7 @@ import NearpaneOrdinaryWindowRuntime
             guard let profile else { SpacesWorkerLifecycle.trace("group-choice-profile-missing"); return nil }
             let owner = qualification.map { StageEngineOwner(qualification: $0, generation: witness.generation) }
                 ?? StageEngineOwner(spacesCandidate: environment, generation: witness.generation, evidence: evidence)
-            let created = StageEngineSession(owner: owner, witness: witness, profile: profile) { [weak self] terminal in
+            let created = StageEngineSession(owner: owner, witness: witness, profile: profile, installation: installation) { [weak self] terminal in
                 self?.guardianExited(releasing: terminal, owner: owner)
             }
             created?.minimizationPending = { [weak self] in
@@ -1928,4 +1949,31 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
+}
+
+/// The public module and its sidebar share one engine and one profile. Registry
+/// activation does not grant access to a window or launch a worker.
+extension StageWindowEngineHost: HostModule {
+    var moduleStatus: String {
+        if unreadableLedger || coldReturnPending || recoveryRequested { return "等待确认原窗口已归还。" }
+        if releasing { return "正在归还窗口。" }
+        if engine?.session != nil { return "正在管理当前桌面的窗口组。" }
+        if observedCapability == .spaces && !needsReassessment { return "可在侧栏选择窗口组。" }
+        return "当前设备或显示器配置尚未确认可切换窗口组。"
+    }
+
+    func start() throws {
+        guard installation?.isInstalled(BuiltinCatalog.desktop) == true else { throw OfficialModuleError.notInstalled }
+        officialModuleActive = true
+    }
+
+    func stop() {
+        officialModuleActive = false
+        if engine?.session != nil && !terminationOwnsLane { systemTakesOver() }
+    }
+
+    func suspend() { stop() }
+    func resume() throws { try start() }
+    func perform(_ action: ModuleAction) throws { throw RegistryError.unsupportedAction }
+    func snapshot() throws -> ModuleProjection { .init(message: moduleStatus) }
 }

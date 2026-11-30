@@ -740,18 +740,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                       candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
         connectManagementNavigation(modules)
-        if independent { modules.connectIndependentStageObservation() }
+        if independent || PublicReleasePreset.isR4 { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
             modules.bindSelectionService(selectionService, generation: id)
         }
         modules.workRect?.setOrdinaryHold("session", active: sessionUnavailable)
         #if canImport(SaytileKit)
-        if !independent && !profileTrial && !enrolledFullscreenTrial { modules.workRect?.start() }
+        if !independent && !PublicReleasePreset.isR4 && !profileTrial && !enrolledFullscreenTrial { modules.workRect?.start() }
         #else
-        if !independent { modules.workRect?.start() }
+        if !independent && !PublicReleasePreset.isR4 { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if PublicReleasePreset.isActive { provider = UnavailableDesktopProvider() }
+        if PublicReleasePreset.isActive && !PublicReleasePreset.isR4 { provider = UnavailableDesktopProvider() }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -781,7 +781,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
         guard !Task.isCancelled else { return }
-        if candidate, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
+        if candidate, !PublicReleasePreset.isR4, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
         let updater = ApplicationUpdater(allowNetwork: testSession == nil && candidate && !independent, activityBlock: { [weak modules] in
             guard let modules else { return "暂时无法核对运行状态，请稍后安装。" }
             return await modules.updateRelaunchBlock()
