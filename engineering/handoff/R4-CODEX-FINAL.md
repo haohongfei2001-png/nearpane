@@ -51,6 +51,18 @@ Swift 在 WAL 前与派发前识别原前台有证 noValue；worker 在取 slot 
 
 同版 `279eefe1` Release 在实体 Mac 完成另一轮快速选择。三次点击相隔 155.240 / 155.128 ms，三次实际排队 1.665 / 68.794 / 34.204 ms；A/B 完结时仍保留新请求，最终 C 的原成员和焦点双确认。C 的首次变化 732.892 ms、整组可用 924.625 ms、双确认 995.236 ms、保留任务结束 1038.881 ms、事务结束 1038.918 ms；本次无可归属的呈帧读数。三窗双归还、两 fixture 退出 0、原完整 Space 目录及台前调度开关恢复，外部控制台原前台 PID 和 AX 窗口与结尾读数不匹配。前一次未派发的 HID 阻断记录仍保留。[实体快速选择证据](../verification/independent-stage/target-rapid-279eefe1/completed/manifest.json)。
 
+**原应用窗口可见性与转换次序已分别实测。** 云端原 owner 对已最小化的唯一窗口执行公开 Cocoa 单窗 `setIsVisible:NO`，两次读回原窗仍在 home、minimized=true、单独 Dock 项为 1。随后唯一一次在同一 AX 对象上清 min，首次完整 AX 读取遇到 -25204；下一次已读到原窗 52 在 home、可见、key/main、原 AX 聚焦，Dock 项为 0。原 PID 1964/birth 和返回码已保留，原窗口与 Space 均归还。此次终态缺少第二次完整成功证明。[run 46425887750 原始读回](../verification/independent-stage/yellow-focus-46425887750/manifest.json)。
+
+通用外部写序的首次实验在 home 清 min 后因前台/目录组合守卫停止，普通 HIDE 与按键均未执行，原三窗/目录归还。[run 46426974870](../verification/independent-stage/yellow-focus-46426974870/manifest.json)。增加只读分项记录后的同一实验成功观测到原窗短暂重现，随后普通 HIDE/READBACK 到原组已持有的隐藏 Space，23 个原期限内完整样本保留原窗焦点。原期限后原隐藏窗 52 实收唯一 F18；三窗、两个 fixture 及自建 Space 已归还。CI 外层因 Objective-C 将键盘验证布尔返回成 JSON 整数 1 而终态 INCOMPLETE，已更正产生类型，并用相同原始数据回放、核实唯一接收窗和应用收件数。无产品资格。[run 46427759568](../verification/independent-stage/yellow-focus-46427759568/manifest.json)。
+
+Release 云端混合测量 `5ebe6fea` 三轮、12 个测量输入全部双确认。双窗组的首次变化、整组可用、完整物理确认中位数分别为 355.24 / 1328.12 / 1420.71 ms；单窗组分别为 405.85 / 1524.72 / 1603.74 ms。6 次精确成员选择的可用与确认中位数为 608.30 / 699.63 ms，没有成员关系变化，其首次窗口变化无值。12 次均无可归属的呈帧。独立控制器三窗、全 Space 目录、fixture 和临时桌面归还已核对。[逐样本和指标分布](../verification/independent-stage/mixed-selection-46424396685/manifest.json)。
+
+目标 Mac 用干净 `de444d63` Release 完成实际单窗选择、跨应用合组与首个测量单窗，再向双窗组发送实际输入。此前后台目录的一次两端普查从 86 个合格窗口降为 0，40 个 owner 中 29 个无法读取，触发正式系统接管；紧邻下一次读取一端 40/40 owner 不可读，另一端又读回 86 个窗口。三窗/原 frame 双确认归还、临时桌面与原台前调度设置恢复，两 fixture 退出；外部前台焦点未恢复匹配。本次双窗性能未通过。[失败时序、原始摘要与现场收尾](../verification/independent-stage/target-mixed-de444d63/receipt.json)。
+
+macOS 26 发布工具链的两次既有 1434 项构建均有 40 个断言问题。布局用例按现行离散尺寸和任务面板状态校正，身份拒绝用例改为明确类型的数据，排除 Swift Testing 对嵌套上下文构造的宏展开差异。4 个受影响 suite 在两套工具链各 45/45，未重复大矩阵。[macOS 26 xUnit](../verification/independent-stage/source-compatibility-62f5b961/macos-26.xml) · [目标 Mac xUnit](../verification/independent-stage/source-compatibility-62f5b961/target.xml)。
+
+工程包 `282d4300` 后续无窗启动还实际遇到 ad hoc Host 和 Sparkle 的 Team ID 库验证拒绝，dyld 退出 134。对应 staging 在创建 profile 前拒绝。R4 Developer ID 预设的验包与首次资格准备现要求同一成品 Host 实际无窗启动并完成 ABI 自检。签后准备可验证真实安装的 Spaces 模块和原 worker 字节，现场写入仍需真实资格链。[工程成品启动读证](../verification/independent-stage/r4-102-engineering-282d4300/first-qualification-summary.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
