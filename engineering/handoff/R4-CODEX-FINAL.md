@@ -11,6 +11,10 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 原生前台证据在 `34638ec3` 起分别保留真实窗口、原进程明确无聚焦窗口、已核实 Finder 桌面及其 PID/birth。退休前后发生端点变化时需要同一成功 worker 命令的交接证明，普通选择仍要求可见窗口焦点。双应用九个阶段的只读 CG/AX/AppKit 身份实验在 `9f70e01b` 就绪，生产应用级写权限仍关闭。
 
+九阶段同场实验 46506551044 中，B 黄钮后的五个额外表面，在夹具进程内部逐号对应四个 NSMenuBarReplicantWindow 和一个 TUINSWindow。B 归还可见状态、原票到期后，唯一 F18 只送达真实可见的 A0；B 不收键，三窗和临时桌面归还。两端外部 CG 读数均为 layer 0、离屏、无 AXWindows 命中，普通第三方应用能否与真实离屏文档或面板区分仍待实证。生产 worker 没有使用夹具私有类型名授权。[九阶段原始分类及键盘隔离](../verification/independent-stage/yellow-focus-46506551044/manifest.json)。
+
+正式发行门禁 `c4aecd29` 会读取带真实原宿主证据的触控板结果。孤立的 PASS 标签、合成输入、其他签名、退场尚欠应用可见性或缺少窗口/原焦点归还，均无法签发。11 项发行、9 项手势和 5 项同 profile 恢复回归通过。整合后的三个 Swift 套件有两例在沙箱读不到 boot UUID；在可读真实 boot UUID 的宿主环境复验原冷恢复套件，6 项通过。
+
 原 worker 的归还义务在 `77b8300b` 落盘。原票、epoch、HID、原 worker/owner 身份和原始 inode 共同约束撤销和清账；可能已送达时，原可见性和原窗归还或原进程退出均须取得独立双读。未完成的义务阻止 live/cold terminal。进程级 hide/unhide 尚未接通。12 月 1 日，干净交互候选 `b21224e1` 从原进程实际返回 AX 与录屏均可用，后台验证正常退出。实体桌面准备随后读到观察器 AX 可用、已安装 101 运行实例为零，在创建桌面前停止，未改系统设置。[原权限及准备读回](../verification/independent-stage/r4-105-release-tracks/physical-preflight.json)。
 
 快速接管 46504433983 的 A、B 与下一笔重叠 87.248 / 295.838 ms，原 worker 仅创建 13、14、15，并分别成功销毁。C 原生全屏期间首次观察到额外 Space 20，终检类型 3，两名 occupant 均不是原三窗。原三窗均已归还，原 worker 已退出。未确认全屏接管中间读，Space 20 的创建者尚未证明，整体仍 FAIL。[原始轨迹](../verification/independent-stage/rapid-takeover-46504433983/manifest.json)。
