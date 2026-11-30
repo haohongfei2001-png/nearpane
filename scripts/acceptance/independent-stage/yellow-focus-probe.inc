@@ -609,11 +609,14 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *target=targets[applicationHide&&!heldPeer?2:0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
-    BOOL freshVisible=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
-    BOOL parkedOwner=freshVisible||[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
-    BOOL testResponder=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
-        [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_RETAINED_RESPONDER"] isEqual:@"1"];
-    BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
+    BOOL freshResponder=[config[@"yellowHandoffExperiment"] isEqual:@"freshVisibleResponder"];
+    BOOL freshParkedOwner=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
+    BOOL freshVisible=freshParkedOwner||freshResponder;
+    BOOL parkedOwner=freshParkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
+    BOOL originalHome=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
+    BOOL testResponder=(originalHome||freshResponder)&&[NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_RETAINED_RESPONDER"] isEqual:@"1"];
+    if(freshResponder&&!testResponder){result[@"outcome"]=@"freshResponderEnrollmentRequired";return result;}
+    BOOL homeThenHide=parkedOwner||originalHome||freshResponder;
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
     BOOL dock=[config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"];
     if(positive||ownerVisibility||homeThenHide||raise||dock||applicationHide) {
@@ -752,6 +755,15 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             BOOL returned=show(target,@"yellow-home-hide/return-original");
             if(ownerTrial){
                 ownerTrial[@"originalReturnConfirmed"]=@(returned);
+                if(returned&&testResponder&&[ownerTrial[@"outcome"] isEqual:@"originalAppReceivedWithoutWindowAfterResponderWrite"]){
+                    NSDictionary *positive=nil;
+                    if(frontmostApplication().processIdentifier==[target[@"pid"] intValue]&&ownerMatches(target)&&
+                       prepareFixtureFocus(target,@"responder/returned-original-positive"))
+                        positive=sendYellowKey(target,NO,NO,receiver,reader);
+                    ownerTrial[@"returnedWindowPositive"]=positive?:NSNull.null;
+                    if(![positive[@"verified"] isEqual:@YES]||![positive[@"receiverWindows"] isEqual:@[target[@"number"]]]){
+                        ownerTrial[@"observed"]=@NO;ownerTrial[@"outcome"]=@"returnedResponderPositiveUnavailable";}
+                }
                 if(!returned){ownerTrial[@"observed"]=@NO;ownerTrial[@"outcome"]=@"originalWindowReturnUnconfirmed";}
             }
             test[@"originalReturnConfirmed"]=@(returned);

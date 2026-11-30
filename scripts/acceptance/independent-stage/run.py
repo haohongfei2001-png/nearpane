@@ -752,6 +752,48 @@ def home_hide_observed(trial, *, fresh_visible=False):
             and key.get("appUnassignedDeliveries") == 1 and positive.get("verified") is True and positive.get("receiverWindows") == [target])
 
 
+def retained_responder_observed(arm, baseline, seal, nonce, source):
+    if (source not in ("originalMinimizedHome", "freshVisibleKeyNoYellow") or arm.get("source") != source
+            or baseline.get("source") != source or seal.get("nonce") != nonce
+            or not home_hide_observed(baseline, fresh_visible=source == "freshVisibleKeyNoYellow")):
+        return False
+    prior = seal.get("originalExperiment") or {}
+    if (prior != {k: v for k, v in baseline.items() if k != "originalReturnConfirmed"}
+            or prior.get("outcome") != "hiddenOriginalReceivedKeyAfterOrdinaryHide"):
+        return False
+    target = prior["target"]
+    before = arm.get("before") or {}
+    field = before.get("originalResponder") or {}
+    if not (before.get("currentIsRetainedResponder") is True and before.get("containerIsOriginal") == 1
+            and before.get("containingNumber") == target and field.get("role") == "AXTextField"
+            and field.get("supportsFocused") is True and field.get("settable") is True and field.get("boolean") is True):
+        return False
+    routing = arm.get("afterWriteRouting") or {}
+    rows = arm.get("after") or []
+    if len(rows) != 2:
+        return False
+    samples = [r.get("sample") or {} for r in rows]
+    times = [prior["independentRouting"]["timestamp"], seal.get("sealed"), arm.get("writeStart"),
+             samples[0].get("end"), samples[1].get("end"), routing.get("timestamp")]
+    if (not all(number(t) for t in times) or times != sorted(times) or samples[0]["end"] >= samples[1]["end"]
+            or not number(arm.get("deadline")) or times[-1] >= arm["deadline"]
+            or not all(s.get("complete") == 1 for s in samples)):
+        return False
+    if not (arm.get("observed") is True and arm.get("setAttempts") == 1 and type(arm.get("writeResult")) is int
+            and arm.get("originalReturnConfirmed") is True and arm.get("usedForRetirement") is False
+            and seal["sealed"] == arm.get("priorSealed") and routing.get("sent") is True
+            and routing.get("verified") == 1 and routing.get("appDeliveries") == 1):
+        return False
+    if arm.get("outcome") == "hiddenOriginalStillReceivesAfterResponderWrite":
+        return routing.get("receiverWindows") == [prior["target"]] and routing.get("appUnassignedDeliveries") == 0
+    control = arm.get("returnedWindowPositive") or {}
+    return (arm.get("outcome") == "originalAppReceivedWithoutWindowAfterResponderWrite"
+            and routing.get("receiverWindows") == [] and routing.get("appUnassignedDeliveries") == 1
+            and control.get("sent") is True and control.get("verified") == 1
+            and control.get("receiverWindows") == [prior["target"]] and control.get("appDeliveries") == 1
+            and control.get("appUnassignedDeliveries") == 0)
+
+
 def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
     owner, baseline = focus.get("parkedOwner", {}), focus.get("homeThenHide", {})
     original = sealed.get("originalExperiment", {})
@@ -914,6 +956,12 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             config["yellowHandoffExperiment"] = "originalRaise"
         if home_then_hide:
             config["yellowHandoffExperiment"] = "homeThenHide"
+            if env.get("NEARPANE_YELLOW_RETAINED_RESPONDER") == "1":
+                source = env.get("NEARPANE_YELLOW_RESPONDER_SOURCE", "originalMinimizedHome")
+                if source not in ("originalMinimizedHome", "freshVisibleKeyNoYellow"):
+                    raise ValueError("unknown retained responder source")
+                if source == "freshVisibleKeyNoYellow":
+                    config["yellowHandoffExperiment"] = "freshVisibleResponder"
         if owner_visibility:
             config["yellowHandoffExperiment"] = "ownerVisibility"
             env["NEARPANE_YELLOW_OWNER_VISIBILITY"] = "1"
@@ -1363,14 +1411,16 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             observed = observed and original_raise_observed(engine.get("yellowFocus", {}).get("originalRaise", {}))
         if home_then_hide and env.get("NEARPANE_YELLOW_RETAINED_RESPONDER") == "1":
             arm = engine.get("yellowFocus", {}).get("retainedResponder", {})
-            observed = (observed and arm.get("observed") is True and arm.get("setAttempts") == 1
-                        and arm.get("originalReturnConfirmed") is True and arm.get("usedForRetirement") is False
-                        and arm.get("afterWriteRouting", {}).get("verified") is True)
+            source = env.get("NEARPANE_YELLOW_RESPONDER_SOURCE", "originalMinimizedHome")
+            baseline = engine.get("yellowFocus", {}).get("homeThenHide", {})
+            seal = feedback_capture.document(out / "responder-sealed-input.json")
+            observed = observed and retained_responder_observed(arm, baseline, seal, nonce, source)
+            result["retainedResponderSource"] = source
             result["retainedResponderOutcome"] = arm.get("outcome")
         elif home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"ownerSurfaceCensus": "yellow-owner-census", "applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"ownerSurfaceCensus": "yellow-owner-census", "applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "freshVisibleResponder": "yellow-fresh-responder", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
