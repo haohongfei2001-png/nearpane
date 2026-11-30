@@ -28,6 +28,13 @@ def main():
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
         raise SystemExit("A native macOS candidate is required")
+    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    source_info = plistlib.loads((source / "Contents/Info.plist").read_bytes())
+    if (source_info.get("NearpaneStageEngineSourceRevision") != revision
+            or source_info.get("NearpaneStageEngineSourceState") != "clean"):
+        raise SystemExit("The packaged candidate must come from this exact clean source revision")
+    source_binary_sha = hashlib.sha256(
+        (source / "Contents/MacOS" / source_info["CFBundleExecutable"]).read_bytes()).hexdigest()
     token = str(uuid.uuid4())
     stage = ROOT / "build" / ("experience-v23-stage-" + token)
     app = stage / "Nearpane.app"
@@ -38,7 +45,7 @@ def main():
     info_path = app / "Contents/Info.plist"
     info = plistlib.loads(info_path.read_bytes())
     info["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
-    info["NearpaneUnifiedWorkbenchCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    info["NearpaneUnifiedWorkbenchCommit"] = revision
     info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
     subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
     executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
@@ -83,6 +90,7 @@ def main():
         (output / "runner.json").write_text(json.dumps({
             "schema": 1, "exitCode": result, "error": error,
             "sourceCommit": info["NearpaneUnifiedWorkbenchCommit"], "fixtureSession": token,
+            "sourceBinarySHA256": source_binary_sha,
             "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
             "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
             "sourceAppModified": False, "publicReleaseModified": False,

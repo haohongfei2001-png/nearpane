@@ -36,7 +36,9 @@ concurrency:
   cancel-in-progress: ${{ inputs.validation_mode != 'installation-smoke' }}
 jobs:
   candidate:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke' }}
+    # V2.3 iterations run the focused native gate first. Dispatch this complete
+    # release build explicitly on the frozen passing revision before signing.
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:

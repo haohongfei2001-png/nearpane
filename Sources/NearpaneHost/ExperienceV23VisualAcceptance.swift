@@ -10,11 +10,13 @@ import NearpaneUI
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
     }
-    private final class MenuProbe: NSObject {
+    @MainActor private final class MenuProbe: NSObject {
         let menu: NSMenu
         var beganAt: TimeInterval?, picture: [String: Any]?, error: Error?
         var finished = false
+        var onTick: (@MainActor () -> Void)?
         init(_ menu: NSMenu) { self.menu = menu }
+        @objc func tick(_ timer: Timer) { onTick?() }
         @objc func began(_ note: Notification) {
             if note.object as? NSMenu === menu { beganAt = ProcessInfo.processInfo.systemUptime }
         }
@@ -188,8 +190,8 @@ import NearpaneUI
         let probe = MenuProbe(menu), deadline = ProcessInfo.processInfo.systemUptime + 4
         let before = Set((CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] ?? []).compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue })
         NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.began(_:)), name: NSMenu.didBeginTrackingNotification, object: menu)
-        let timer = Timer(timeInterval: 0.08, repeats: true) { _ in MainActor.assumeIsolated {
-            guard !probe.finished else { return }
+        probe.onTick = { [weak probe] in
+            guard let probe, !probe.finished else { return }
             if let began = probe.beganAt, ProcessInfo.processInfo.systemUptime - began >= 0.3 {
                 probe.finished = true
                 do {
@@ -208,9 +210,10 @@ import NearpaneUI
             } else if ProcessInfo.processInfo.systemUptime >= deadline {
                 probe.error = Failure("Installed menu did not begin native tracking"); probe.finished = true; menu.cancelTrackingWithoutAnimation()
             }
-        } }
+        }
+        let timer = Timer(timeInterval: 0.08, target: probe, selector: #selector(MenuProbe.tick(_:)), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .default); RunLoop.main.add(timer, forMode: .eventTracking)
-        defer { timer.invalidate(); NotificationCenter.default.removeObserver(probe); menu.cancelTrackingWithoutAnimation() }
+        defer { timer.invalidate(); probe.onTick = nil; NotificationCenter.default.removeObserver(probe); menu.cancelTrackingWithoutAnimation() }
         button.performClick(nil)
         while !probe.finished { try await Task.sleep(for: .milliseconds(80)) }
         if let error = probe.error { throw error }

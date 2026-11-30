@@ -32,6 +32,13 @@
 
 ### 1. 冻结源码，构建签名包
 
+本分支每次迭代先运行 `experience-v23.yml` 的增量原生验收。它通过后，对冻结提交显式运行完整候选流程；只有该流程通过并生成精确原生成品，才进入以下签名步骤：
+
+```bash
+gh workflow run public-release-000.yml --repo haohongfei2001-png/nearpane \
+  --ref feature/0.0.1-experience-v23 -f validation_mode=candidate
+```
+
 ```bash
 source_sha="$(git rev-parse HEAD)"
 candidate="$PWD/build/public-0.0.1-103"

@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: experience-v23-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   native:
     runs-on: macos-26
@@ -26,10 +26,12 @@ jobs:
             .build/domain-cache-v1
             .build/update-runtime
             .build/window-engine
+            .build/helper-runtime
           key: experience-v23-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Package.swift', 'Dependencies/**', '**/Cargo.lock') }}-${{ github.sha }}
           restore-keys: |
             experience-v23-${{ runner.os }}-${{ runner.arch }}-
             workbench-v1-${{ runner.os }}-${{ runner.arch }}-
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-
       - name: Prepare the pinned engine dependencies
         run: |
           cargo --version
@@ -62,6 +64,7 @@ jobs:
             .build/domain-cache-v1
             .build/update-runtime
             .build/window-engine
+            .build/helper-runtime
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
