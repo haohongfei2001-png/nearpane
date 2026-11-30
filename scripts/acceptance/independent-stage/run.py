@@ -24,7 +24,7 @@ from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
-from rapid_takeover import takeover_proof
+from rapid_takeover import native_fullscreen_control, takeover_proof
 from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
@@ -796,7 +796,7 @@ def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
                    trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False):
-    if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling"):
+    if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "nativeFullscreenControl"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
         raise ValueError("unknownTracePolicy")
@@ -810,6 +810,12 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    native_control = product_scenario == "nativeFullscreenControl"
+    if native_control and (host or yellow_focus or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
+        result = {"status": "BLOCKED", "reason": "isolatedHostedNativeFullscreenRequired",
+                  "fixtureProcessesStarted": 0, "qualificationGranted": False}
+        atomic(out / "summary.json", result)
+        return result
     if product_scenario == "rapidTakeover" and (not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or not host
                                                 or original_desktop_diagnostic or yellow_focus):
         result = {"schema": 1, "status": "BLOCKED", "reason": "hostedReleaseTakeoverFixtureRequired",
@@ -871,8 +877,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace = {"status": "NOT_RUN", "reason": "notGitHubHostedAcceptance"}
     workspace_cleanup = None
     workspace_before_fixtures = None
-    short_baseline = product_scenario in ("mixedSelection", "naturalSibling", "rapidTakeover")
-    if product_scenario == "naturalSibling":
+    short_baseline = product_scenario in ("mixedSelection", "naturalSibling", "rapidTakeover", "nativeFullscreenControl")
+    if native_control:
+        config["nativeFullscreenControl"] = True
+    if product_scenario == "naturalSibling" or native_control:
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if short_baseline:
         config["engineScenario"] = "mixedSelectionBaseline"
@@ -1111,6 +1119,19 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   tracePolicy=trace_policy, traceEnvironment=trace_environment,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
+    if native_control:
+        observation = engine.get("nativeFullscreenControl") or {}
+        returned = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
+                    and workspace_cleanup and workspace_cleanup.get("status") == "READY" and workspace_cleanup.get("cleanup") is True)
+        proof = native_fullscreen_control(observation, engine.get("originalSpaceInventory"), engine.get("enrolledWindows"))
+        collected = bool(returned and proof["confirmed"] and controller_exited_normally and engine.get("nonce") == nonce and engine.get("cleanup") is True
+                         and engine.get("status") == "NATIVE_FULLSCREEN_CONTROL_OBSERVED" and engine.get("engineCreated") is False
+                         and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0 and product is None
+                         and observation.get("nonce") == nonce and observation.get("observed") is True
+                         and observation.get("entryRequests") == 1 and observation.get("exitRequests") == 1)
+        result.update(nativeFullscreenControl="OBSERVED" if collected else "INCOMPLETE", nativeControlEvidence=proof,
+                      engine="NOT_RUN", R4ProductPath="NOT_RUN",
+                      overall="INCOMPLETE", qualificationGranted=False)
     if product_scenario == "rapidTakeover":
         observed = product or {}
         clean = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
@@ -1276,7 +1297,7 @@ def main():
     p.add_argument("--scope", choices=("source", "runtime", "all"), default="all")
     p.add_argument("--archive", type=Path, help="existing production Rust static archive; built if omitted")
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
-    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling"), default="full",
+    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "nativeFullscreenControl"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
@@ -1390,6 +1411,8 @@ def main():
                                or any(child.get("exit") != 0 for child in children))
         elif runtime.get("R4ProductPath") != "PASS":
             runtime_failed = True
+    if a.product_scenario == "nativeFullscreenControl" and runtime.get("nativeFullscreenControl") != "OBSERVED":
+        runtime_failed = True
     if a.yellow_focus and runtime.get("status") != "OBSERVED":
         runtime_failed = True
     return 1 if source_failed or candidate_failed or runtime_failed else 0

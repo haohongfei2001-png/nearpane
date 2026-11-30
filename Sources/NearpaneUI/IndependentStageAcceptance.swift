@@ -1667,13 +1667,32 @@ import Security
                   rows.count == 1, let row = rows.first, row["number"] as? UInt32 == final.window.number else { return nil }
             return row["fullScreen"] as? Bool
         }
-        func currentFullscreen() -> UInt64? {
-            guard fullScreenFlag() == true, let current = currentDesktop(), current.kind == 4, current.id != final.home,
-                  let surface = cg(final.window.number), surface.visible, surface.pid == final.fixture.pid,
-                  NPReadWindowSpacesIncludingHidden(final.window.number) as? [UInt64] == [current.id],
-                  (NPReadCatalogSpaceWindowNumbers(current.id) as? [UInt32])?.contains(final.window.number) == true
-            else { return nil }
-            return current.id
+        // Capture the same operands that decide entry. The global catalog and the
+        // one-window forward read are different WindowServer calls.
+        func entryRead() -> (physicalSpace: UInt64?, panelHidden: Bool, evidence: [String: Any]) {
+            let start = ProcessInfo.processInfo.systemUptime
+            let flag = fullScreenFlag()
+            let current = currentDesktop()
+            let surface = cg(final.window.number)
+            let forward = NPReadWindowSpacesIncludingHidden(final.window.number) as? [UInt64]
+            let reverse = current.flatMap { NPReadCatalogSpaceWindowNumbers($0.id) as? [UInt32] }
+            let panelHidden = !panel.isVisible
+            var rejected = [String]()
+            if flag != true { rejected.append("ownerFullscreen") }
+            if current?.kind != 4 || current?.id == final.home { rejected.append("currentFullscreen") }
+            if surface?.pid != final.fixture.pid || surface?.visible != true { rejected.append("visibleOwnerCG") }
+            if current == nil || forward != current.map({ [$0.id] }) { rejected.append("forwardMembership") }
+            if reverse?.contains(final.window.number) != true { rejected.append("reverseMembership") }
+            let physical = rejected.isEmpty ? current?.id : nil
+            if !panelHidden { rejected.append("panelVisible") }
+            let global = NPReadAllSpaceNumbers() as? [UInt64]
+            let evidence: [String: Any] = ["start": start, "end": ProcessInfo.processInfo.systemUptime,
+                "ownerFullscreen": flag as Any? ?? NSNull(), "current": current?.id as Any? ?? NSNull(),
+                "currentType": current?.kind as Any? ?? NSNull(), "cgPID": surface?.pid as Any? ?? NSNull(),
+                "cgVisible": surface?.visible as Any? ?? NSNull(), "windowForward": forward as Any? ?? NSNull(),
+                "currentReverse": reverse as Any? ?? NSNull(), "global": global as Any? ?? NSNull(),
+                "panelNumber": panel.windowNumber, "panelVisible": !panelHidden, "rejections": rejected]
+            return (physical, panelHidden, evidence)
         }
         var proof: [String: Any] = ["ownerGeneration": owner.uuidString, "window": final.window.number,
             "pid": final.fixture.pid, "birth": final.fixture.birth, "home": final.home, "yielded": false,
@@ -1687,17 +1706,23 @@ import Security
         guard issued else { return proof }
         let until = ContinuousClock.now.advanced(by: .seconds(6))
         var fullscreen: UInt64?
+        var entrySamples = [[String: Any]]()
         while ContinuousClock.now < until {
             panels.update(screens: SystemScreens.geometry())
-            if let id = currentFullscreen(), !panel.isVisible { fullscreen = id; break }
+            let read = entryRead()
+            entrySamples.append(read.evidence)
+            if let id = read.physicalSpace, read.panelHidden { fullscreen = id; break }
             try? await Task.sleep(for: .milliseconds(80))
         }
+        proof["entrySamples"] = entrySamples
         if let fullscreen, acknowledged {
             proof["fullscreen"] = fullscreen
             proof["afterFullscreenEntry"] = inventorySample()
             proof["entryObserved"] = ProcessInfo.processInfo.systemUptime
-            if let reads = await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true),
-               currentFullscreen() == fullscreen, !panel.isVisible {
+            let reads = await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true)
+            let finalEntry = entryRead()
+            proof["entryAfterCompanionReturn"] = finalEntry.evidence
+            if let reads, finalEntry.physicalSpace == fullscreen, finalEntry.panelHidden {
                 proof["yielded"] = true; proof["homeDuringFullscreen"] = reads
             }
         }

@@ -106,3 +106,56 @@ def takeover_proof(product, engine, log, workers):
     except (OSError, ValueError, KeyError, IndexError, TypeError):
         pass
     return result
+
+
+def native_fullscreen_control(observation, original, enrolled):
+    """A fixture's system fullscreen transition. Preserve each API's cardinality."""
+    result = {"confirmed": False, "fullscreenReads": [], "rawCatalogReturned": False}
+    try:
+        target = enrolled[2]
+        pid, birth, window = (target[k] for k in ("pid", "birth", "number"))
+        home = observation["home"]
+        if not (len(enrolled) == 3 and home in original and observation["originalInventory"] == original
+                and (pid, birth, window) == tuple(observation[k] for k in ("pid", "birth", "window"))
+                and observation["entryRequests"] == observation["exitRequests"] == 1
+                and observation["entryAcknowledged"] is True and observation["exitAcknowledged"] is True
+                and observation["windowsReturned"] is True):
+            return result
+        before, after = observation["before"], observation["afterExit"]
+
+        def at_home(sample):
+            return (sample["current"] == home and sample["currentType"] == 0 and sample["ownerFullscreen"] is False
+                    and sample["currentCount"] == 1 and sample["cgPID"] == pid and sample["cgBirth"] == birth
+                    and sample["cgVisible"] == 1 and sample["windowForward"] == [home]
+                    and sample["currentReverse"].count(window) == 1)
+
+        if not (at_home(before) and at_home(after) and sorted(before["global"]) == sorted(before["closingGlobal"]) == original):
+            return result
+        result["rawCatalogReturned"] = sorted(after["global"]) == sorted(after["closingGlobal"]) == original
+        previous = None
+        two = False
+        last_end = before["end"]
+        for s in observation["entrySamples"]:
+            current, forward, reverse, catalog = (s[k] for k in ("current", "windowForward", "currentReverse", "global"))
+            if not (number(s["start"]) and last_end <= s["start"] <= s["end"] <= after["start"]):
+                return result
+            last_end = s["end"]
+            if not (current and current != home and s["currentType"] == 4 and s["currentCount"] == 1
+                    and s["ownerFullscreen"] is True and s["cgPID"] == pid and s["cgBirth"] == birth and s["cgVisible"] == 1
+                    and isinstance(catalog, list) and current in catalog and isinstance(forward, list) and current in forward
+                    and isinstance(reverse, list) and reverse.count(window) == 1):
+                previous = None
+                continue
+            result["fullscreenReads"].append({"current": current, "globalOccurrences": catalog.count(current),
+                "windowForward": forward, "strictSingleForward": forward == [current], "start": s["start"], "end": s["end"]})
+            # Unknown forward memberships remain evidence only. No cardinality
+            # exception is carried into any product readback or write.
+            if forward not in ([current], [current, current]):
+                previous = None
+                continue
+            two |= previous == current
+            previous = current
+        result["confirmed"] = two and result["rawCatalogReturned"] and observation["observed"] is True
+    except (IndexError, KeyError, TypeError, ValueError, AttributeError):
+        pass
+    return result

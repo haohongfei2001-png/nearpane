@@ -455,6 +455,7 @@ static int inspectContext(NSString *path) {
     }
 }
 #include "yellow-focus-probe.inc"
+#include "rapid-native-fullscreen.inc"
 
 static int runScenario(NSString *configuration) {
     @autoreleasepool {
@@ -474,7 +475,8 @@ static int runScenario(NSString *configuration) {
         NSArray *originalSpaces=nil;NPReceipt receipt={0};
         BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
         BOOL baselineOnly=[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
-        NSDictionary *focusDiagnostic=nil;
+        BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
+        NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
@@ -513,6 +515,10 @@ static int runScenario(NSString *configuration) {
             // Enroll both members before the first native binding. The parked
             // sibling keeps the original group slot alive for the single HIDE.
             targets[1][@"group"]=targets[0][@"group"];
+        }
+        if(nativeControl) {
+            nativeFullscreen=rapidNativeFullscreen(targets[2],originalSpaces);all=[nativeFullscreen[@"observed"] boolValue];
+            reason=all?@"nativeFullscreenAndOriginalWindowsObserved":@"nativeFullscreenOrOriginalReturnUnavailable";goto finish;
         }
         if(baselineOnly) {
             all=YES;reason=@"originalInventoryAndForeignWindowsObserved";goto finish;
@@ -665,10 +671,14 @@ static int runScenario(NSString *configuration) {
             @"R4ProductPath":@"NOT_RUN",@"missionControl":@"NOT_RUN",@"desktopGestures":@"NOT_RUN",@"fullScreenSplitView":@"NOT_RUN",
             @"qualificationGranted":@NO} mutableCopy];
         if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
+        if(nativeControl){
+            report[@"nativeFullscreenControl"]=nativeFullscreen?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
+            if(clean&&all)report[@"status"]=status=@"NATIVE_FULLSCREEN_CONTROL_OBSERVED";
+        }
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return ([status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 

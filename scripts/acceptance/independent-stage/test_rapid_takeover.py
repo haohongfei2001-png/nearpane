@@ -75,5 +75,32 @@ class RapidTakeoverTests(unittest.TestCase):
                     self.assertEqual(observed["confirmed"],defect is None)
 
 
+class NativeFullscreenControlTests(unittest.TestCase):
+    def test_global_duplicate_is_distinct_from_window_forward_and_raw_return(self):
+        from rapid_takeover import native_fullscreen_control
+        target = dict(pid=11, birth=12, number=13)
+        home = dict(start=0, end=0.1, ownerFullscreen=False, current=2, currentType=0, currentCount=1,
+                    cgPID=11, cgBirth=12, cgVisible=1, windowForward=[2], currentReverse=[13], **{"global": [2, 1]}, closingGlobal=[2, 1])
+        full = dict(home, ownerFullscreen=True, current=3, currentType=4, windowForward=[3], **{"global": [3, 3, 2, 1]})
+        proof = dict(pid=11, birth=12, window=13, home=2, originalInventory=[1, 2], before=home, afterExit=dict(home, start=4, end=5),
+                     entryRequests=1, exitRequests=1, entryAcknowledged=True, exitAcknowledged=True, observed=True, windowsReturned=True,
+                     entrySamples=[dict(full, start=1, end=1.2), dict(full, start=2, end=2.2)])
+        for mutation in ("none", "rawRemainder", "mixedForward", "wrongOwner", "duplicateRead"):
+            p = copy.deepcopy(proof)
+            if mutation == "rawRemainder":
+                p["afterExit"]["closingGlobal"].append(20)
+            elif mutation == "mixedForward":
+                p["entrySamples"][1]["windowForward"] = [3, 20]
+            elif mutation == "wrongOwner":
+                p["entrySamples"][1]["cgBirth"] += 1
+            elif mutation == "duplicateRead":
+                p["entrySamples"][1] = p["entrySamples"][0]
+            r = native_fullscreen_control(p, [1, 2], [{}, {}, target])
+            with self.subTest(mutation):
+                self.assertEqual(r["confirmed"], mutation == "none")
+                if mutation == "none":
+                    self.assertEqual([(s["globalOccurrences"], s["windowForward"]) for s in r["fullscreenReads"]], [(2, [3]), (2, [3])])
+
+
 if __name__ == "__main__":
     unittest.main()
