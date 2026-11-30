@@ -7,6 +7,12 @@
 
 ## 12 月 1 日接续
 
+106 发行预设已在实体 arm64 Mac 从干净源码 `14e2c6fe` 完整构建。已读回 Host ZIP、音乐、Riftlet、Spaces 三个模块归档以及 Spaces worker 的 ABI 1 和 SHA-256。此次使用临时签名。正式 Developer ID、公证、实体资格、升级和发布待各自原件。[工程发行包逐件摘要](../verification/independent-stage/r4-106-engineering-package/readback.json)
+
+正常 Host 的生命周期专项已改用同一原三窗的零写入开场。独立 ABI 夹具仍在原 full 入口，生命周期只有在正常选组、黄钮、系统接管和清理均通过后才终止原 Host 子进程。云端运行 [46536283271](https://github.com/haohongfei2001-png/nearpane/actions/runs/46536283271) 使用 `dafe38a4`。反馈观察器现在对覆盖侧栏的单一 Dock 表面同时采集同一显示器的两路图像，要求相同显示时刻并逐帧排除底图原有虚线，实际可用样本数待实测。
+
+从 46526952720 的原始时钟重算，9 次 warm 单窗的首次 SHOW 请求距输入中位 405.497 ms，此前已经完成三次完整窗口观测。21 笔单窗及混合观测在同一 FOCUS 后两次确认之间都只有元数据读取预约交接。现允许原 FOCUS 后仅共享这两次观测之间刚完成的同一目录，保留全部新窗口、焦点、原 owner 与 lease 读数。15 个 Swift 定向测试函数通过。旧样本第二次打开目录耗时中位 29.212 ms，变更后的实际延迟待测。[原始样本与可重算分账](../verification/independent-stage/warm-focus-directory/README.md)
+
 
 托管完整工程候选 `50d5f28f` 复验 46531804549 首次实际侧栏选择进入原任务。一次 Dock 进程登记或可执行身份核验返回未知，Host 随即停止，在 331 ms 后重新读到普通 Dock。此次没有进入窗口写事务。三窗原 frame 与 home 两次读回正确、两个 fixture 正常退出、临时桌面恢复。正常流程与同资料崩溃重启保留未通过。单独 ABI 夹具的 visible sibling 黄钮成功；末窗已有同应用 held peer 时，无 worker journal 的内联 engine 对 ticket 32 返回 RestoreFirst/detail 218，原始写前拒绝和清理均已留存。[46 份原始记录、包摘要和收尾](../verification/independent-stage/product-lifecycle-46531804549/manifest.json)
 

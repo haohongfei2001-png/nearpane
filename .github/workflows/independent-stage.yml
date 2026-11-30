@@ -216,7 +216,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the complete Release with its worker and embedded modules
-        if: ${{ !inputs.mixed_donor }}
         if: ${{ inputs.native_lane != 'rapid-native-fullscreen' }}
         run: bash scripts/build-app.sh release
       - name: Observe one native fullscreen window without a product Host
@@ -291,6 +290,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the complete Release with its worker and embedded modules
+        if: ${{ !inputs.mixed_donor }}
         run: bash scripts/build-app.sh release
       - name: Measure three cycles with the verified complete donor Release
         if: ${{ inputs.mixed_donor != '' }}
