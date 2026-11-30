@@ -1,4 +1,23 @@
 #include "yellow-surface-catalog.inc"
+static NSDictionary *workerAttachments(NSDictionary *target) {
+    NPStageOwnerAttachments scope = {0};
+    int status = np_stage_owner_attachments(connection, [target[@"number"] unsignedIntValue],
+        [target[@"pid"] intValue], [target[@"birth"] unsignedLongLongValue], &scope);
+    if (status != 1) return @{@"status": @(status)};
+    NSMutableArray *spaces = [NSMutableArray array], *rows = [NSMutableArray array];
+    for (uint32_t i = 0; i < scope.space_count; ++i) [spaces addObject:@(scope.spaces[i])];
+    for (uint32_t i = 0; i < scope.surface_count; ++i) {
+        const NPStageOwnerSurface *row = &scope.surfaces[i];
+        NSMutableArray *membership = [NSMutableArray array];
+        for (uint32_t j = 0; j < row->membership_count; ++j) [membership addObject:@(row->membership[j])];
+        [rows addObject:@{@"number": @(row->number), @"onscreen": [NSNumber numberWithBool:row->onscreen],
+            @"visibleAcrossSpaces": [NSNumber numberWithBool:row->visible_across_spaces], @"layer": @(row->layer),
+            @"frame": @[@(row->rect[0]), @(row->rect[1]), @(row->rect[2]), @(row->rect[3])],
+            @"alpha": @(row->alpha), @"membership": membership}];
+    }
+    return @{@"status": @(status), @"spaces": spaces, @"surfaces": rows};
+}
+
 static NSArray *pairedFixtureSurfaces(YellowNumberReader reader) {
     NSMutableArray *result=[NSMutableArray array];
     for(NSDictionary *t in @[targets[0],targets[2]]){
@@ -39,7 +58,7 @@ static NSArray *pairedFixtureSurfaces(YellowNumberReader reader) {
         for(NSDictionary *window in windows)complete=complete&&[window[@"valid"] isEqual:@YES];
         [result addObject:@{@"complete":@(complete),@"pid":t[@"pid"],@"birth":t[@"birth"],@"bundle":state[@"bundle"]?:NSNull.null,
             @"fixtureAge":@(age),@"fixtureBound":@(bound),@"external":cg,@"fixture":bound?local:NSNull.null,
-            @"axWindowsRead":@(rc),@"axWindows":windows,@"documents":bound?[state[@"windows"] valueForKey:@"number"]?:@[]:@[],
+            @"workerAttachments":workerAttachments(t),@"axWindowsRead":@(rc),@"axWindows":windows,@"documents":bound?[state[@"windows"] valueForKey:@"number"]?:@[]:@[],
             @"ownerHidden":bound?state[@"applicationHidden"]?:NSNull.null:NSNull.null}];
         if(raw)CFRelease(raw);if(app)CFRelease(app);
     }

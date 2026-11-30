@@ -36,6 +36,25 @@ int32_t np_stage_window(uint32_t number, NPStageWindow *out);
  * AppKit windows nor grants any process-wide mutation authority. */
 typedef struct { uint32_t opening_count,description_count,closing_count,owner_surfaces,original_present; } NPStageOwnerCensus;
 int32_t np_stage_owner_surface_census(uint32_t original,int32_t pid,uint64_t birth,NPStageOwnerCensus *out);
+/* A read-only observation of materialized surfaces owned by one process.
+ * Zero memberships describe the observable state; they do not identify a
+ * private window class, exclude unmaterialized windows or authorize a write. */
+enum { NP_STAGE_SURFACE_LIMIT = 64, NP_STAGE_SURFACE_SPACES = 16, NP_STAGE_CATALOG_LIMIT = 128 };
+typedef struct {
+    uint32_t number, onscreen, visible_across_spaces;
+    int32_t layer;
+    double rect[4], alpha;
+    uint32_t membership_count;
+    uint64_t membership[NP_STAGE_SURFACE_SPACES];
+} NPStageOwnerSurface;
+typedef struct {
+    uint32_t surface_count, space_count;
+    uint64_t spaces[NP_STAGE_CATALOG_LIMIT];
+    NPStageOwnerSurface surfaces[NP_STAGE_SURFACE_LIMIT];
+} NPStageOwnerAttachments;
+/* 1 complete, negative unknown. On failure no partial census is returned. */
+int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_t pid,
+                                   uint64_t birth, NPStageOwnerAttachments *out);
 /* Only an already adopted Minimized witness may request this read, and only
  * after np_stage_window returned a successful empty description (0, never -1).
  * It proves the original AX frame, not a synthesized CG identity/layer row. */
