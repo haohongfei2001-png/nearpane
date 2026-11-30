@@ -1,0 +1,72 @@
+{
+  "run": 46503518295,
+  "head": "f8107b04f9e13bac47c28df50095643b9c7c0768",
+  "outcome": "externalOwnerScopeMeasured",
+  "productionAdmission": false,
+  "environment": {
+    "exactTarget": false,
+    "kernelBuild": "26A434",
+    "sipEnabled": false
+  },
+  "stableScope": {
+    "axOnlyOriginal": true,
+    "axWindowCount": 1,
+    "cgListsOriginal": true,
+    "ownerSurfaces": 6,
+    "surfaceStatus": 0
+  },
+  "sourceWindow": 62,
+  "writes": {
+    "applicationHideAttempts": 0,
+    "applicationUnhideAttempts": 0,
+    "retirementAttempts": 0,
+    "keyEvents": 0
+  },
+  "samples": [
+    {
+      "front": 2307,
+      "birth": 1796069753338065,
+      "nativeMinimized": true,
+      "originalAXCount": 1,
+      "ownerAXHiddenRead": 0,
+      "ownerAXHidden": false,
+      "fullCGInventory": {
+        "closingCount": 40,
+        "descriptionCount": 40,
+        "openingCount": 40,
+        "originalPresent": true,
+        "ownerSurfaceCount": 6,
+        "status": 0
+      }
+    },
+    {
+      "front": 2307,
+      "birth": 1796069753338065,
+      "nativeMinimized": true,
+      "originalAXCount": 1,
+      "ownerAXHiddenRead": 0,
+      "ownerAXHidden": false,
+      "fullCGInventory": {
+        "closingCount": 40,
+        "descriptionCount": 40,
+        "openingCount": 40,
+        "originalPresent": true,
+        "ownerSurfaceCount": 6,
+        "status": 0
+      }
+    }
+  ],
+  "originalReturn": true,
+  "allWindowsAndSpaceInventoryReturned": true,
+  "childCleanup": [
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    },
+    {
+      "command": "ownedWindowQuit",
+      "exit": 0
+    }
+  ],
+  "createdDesktopRemoved": true
+}
