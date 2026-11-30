@@ -482,10 +482,125 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
         (!retained&&clear>=2?@"retainedFocusNotReproduced":@"deadlineWithoutContinuousProof");
     return record;
 }
+// Positive control only: the operator has explicitly selected the second
+// fixture app before the guarded operation. Never choose a system destination.
+static NSDictionary *yellowVisibleReceiverSample(NSDictionary *target,AXUIElementRef original,
+    NSDictionary *other,AXUIElementRef visible,YellowNumberReader reader,BOOL after) {
+    double start=yellowNow();
+    uint64_t currentEpoch=0;
+    NPStageDesktop desks[512];int n=np_stage_desktops(connection,desks,512),currentCount=0;BOOL current=NO;
+    for(int i=0;i<n;i++)if(!desks[i].kind&&desks[i].current) {
+        currentCount++;current=desks[i].id==home.id&&!memcmp(desks[i].uuid,home.uuid,16)&&!memcmp(desks[i].display,home.display,16);
+    }
+    uint64_t members[8192];int count=np_stage_occupants(connection,home.id,members,8192);
+    BOOL listsOriginal=NO,listsBystander=NO;
+    NSDictionary *bystander=targets[1];
+    for(int i=0;i<count;i++){
+        if(members[i]==[target[@"number"] unsignedIntValue])listsOriginal=YES;
+        if(members[i]==[bystander[@"number"] unsignedIntValue])listsBystander=YES;
+    }
+    NSDictionary *otherFront=yellowFront(other,visible,reader),*otherAX=yellowReceiver(other,visible,reader);
+    NSDictionary *otherPhysical=observe(other,home.id,YES),*otherFixture=yellowFixture(other);
+    NSDictionary *originalAX=yellowReceiver(target,original,reader),*originalFixture=yellowFixture(target);
+    NSDictionary *originalPhysical=after?observe(target,[target[@"parking"] unsignedLongLongValue],NO):
+        yellowAtHomeMinimized(target,original,reader);
+    NSDictionary *bystanderPhysical=observe(bystander,[bystander[@"parking"] unsignedLongLongValue],NO);
+    NSDictionary *closing=yellowFront(other,visible,reader);
+    BOOL proven=np_engine_epoch(engine,&currentEpoch)==NP_OK&&currentEpoch==epoch&&currentCount==1&&current&&count>=0&&
+        yellowKeyFront(otherFront,other,NO)&&yellowKeyFront(closing,other,NO)&&
+        [otherAX[@"verified"] boolValue]&&[otherPhysical[@"verified"] boolValue]&&
+        [otherFixture[@"active"] isEqual:@YES]&&[otherFixture[@"key"] isEqual:@YES]&&[otherFixture[@"main"] isEqual:@YES]&&
+        [originalPhysical[@"verified"] boolValue]&&[originalAX[@"originalIdentity"] boolValue]&&
+        [originalAX[@"frameMatches"] boolValue]&&[originalAX[@"minimized"] isEqual:@(!after)]&&
+        [originalFixture[@"active"] isEqual:@NO]&&[originalFixture[@"key"] isEqual:@NO]&&
+        [originalFixture[@"miniaturized"] isEqual:@(!after)]&&listsOriginal==!after&&
+        [bystanderPhysical[@"verified"] boolValue]&&!listsBystander;
+    return @{@"start":@(start),@"end":@(yellowNow()),@"complete":@(proven),@"epoch":@(currentEpoch),@"homeCurrent":@(current&&currentCount==1),
+             @"front":otherFront,@"closingFront":closing,@"receiverAX":otherAX,@"receiverPhysical":otherPhysical,
+             @"receiverFixture":otherFixture?:NSNull.null,@"originalAX":originalAX,@"originalPhysical":originalPhysical,
+             @"originalFixture":originalFixture?:NSNull.null,@"bystander":bystanderPhysical,@"homeOccupantCount":@(count),
+             @"homeListsOriginal":@(listsOriginal),@"homeListsBystander":@(listsBystander)};
+}
+
+static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AXUIElementRef original,
+    NSDictionary *other,AXUIElementRef visible,YellowNumberReader reader) {
+    NSMutableDictionary *result=[@{@"arm":@"preselectedOtherFixture",@"observed":@NO,@"inputUsedForRetirement":@NO,
+        @"outcome":@"visibleReceiverSelectionUnconfirmed",@"receiverWindow":other[@"number"],@"hideAttempts":@0} mutableCopy];
+    result[@"afterYellowBeforeSelection"]=yellowAtHomeMinimized(target,original,reader);
+    double selecting=yellowNow();
+    if(![result[@"afterYellowBeforeSelection"][@"verified"] boolValue]||
+       !prepareFixtureFocus(other,@"yellow-visible/explicit-other-fixture-selection"))return result;
+    // The two apps publish independent heartbeats on their main threads.
+    pump(.075);
+    NSDictionary *pre=yellowVisibleReceiverSample(target,original,other,visible,reader,NO);
+    result[@"beforeTicket"]=pre;
+    if(![pre[@"complete"] boolValue]||[pre[@"receiverFixture"][@"uptime"] doubleValue]<selecting||
+       [pre[@"originalFixture"][@"uptime"] doubleValue]<selecting)return result;
+    NPRequest hideRequest=windowRequest(target);NPReceipt receipt={0};
+    hideRequest.timeout_ms=3000;
+    double start=yellowNow(),deadline=start+(double)hideRequest.timeout_ms/1000;
+    result[@"ticketStart"]=@(start);result[@"deadline"]=@(deadline);result[@"hideAttempts"]=@1;
+    target[@"attempted"]=@YES;writeCount++;
+    BOOL hidden=requestBefore(&hideRequest,NP_HIDE_MINIMIZED,@"yellow-visible/hide",&receipt,deadline);
+    result[@"intent"]=[[NSUUID alloc] initWithUUIDBytes:hideRequest.intent].UUIDString;
+    result[@"hideStatus"]=@(receipt.status);result[@"hideDetail"]=@(receipt.detail);
+    result[@"lifetime"]=target[@"lifetime"];result[@"epoch"]=@(epoch);result[@"generation"]=generation.UUIDString;
+    result[@"outcome"]=@"visibleReceiverHideUnconfirmed";
+    if(!hidden||!yellowOwnedReceipt(&hideRequest,&receipt,NP_HIDDEN|NP_OWNED,0))return result;
+    uint64_t park=receipt.native_id;
+    target[@"parking"]=@(park);target[@"hidden"]=@YES;
+    NPRequest read=windowRequest(target);double remaining=deadline-yellowNow();
+    if(remaining<=.001)return result;
+    read.timeout_ms=(uint32_t)(remaining*1000);
+    result[@"outcome"]=@"visibleReceiverReadbackUnconfirmed";
+    if(!requestBefore(&read,NP_READBACK,@"yellow-visible/readback",&receipt,deadline)||
+       !yellowOwnedReceipt(&read,&receipt,NP_AX_VALID|NP_CG_VALID|NP_MEMBERSHIP_VALID|NP_HIDDEN|NP_OWNED,park))return result;
+    double confirmed=yellowNow();
+    result[@"readbackEnd"]=@(confirmed);result[@"parking"]=@(park);
+    result[@"outcome"]=@"visibleReceiverDualProofUnconfirmed";
+    NSMutableArray *samples=[NSMutableArray array];result[@"samples"]=samples;
+    double lastOriginal=confirmed,lastReceiver=confirmed;
+    for(int i=0;i<2;i++){
+        if(deadline-yellowNow()<=.10)return result;
+        pump(.100);
+        NSDictionary *row=yellowVisibleReceiverSample(target,original,other,visible,reader,YES);
+        [samples addObject:row];
+        if(![row[@"complete"] boolValue]||[row[@"end"] doubleValue]>deadline)return result;
+        double originalBeat=[row[@"originalFixture"][@"uptime"] doubleValue],receiverBeat=[row[@"receiverFixture"][@"uptime"] doubleValue];
+        if(originalBeat<=lastOriginal||receiverBeat<=lastReceiver)return result;
+        lastOriginal=originalBeat;lastReceiver=receiverBeat;
+    }
+    result[@"dualPhysicalProof"]=@YES;
+    // The transaction observations are sealed. No later keyboard observation
+    // is included in either physical proof. sendYellowKey rechecks the exact
+    // enrolled front receiver and visible home membership immediately beforehand.
+    result[@"outcome"]=@"visibleReceiverRoutingUnconfirmed";
+    if(deadline>yellowNow())pump(deadline-yellowNow());
+    NSDictionary *beforeKey=yellowVisibleReceiverSample(target,original,other,visible,reader,YES);
+    result[@"beforeIndependentKey"]=beforeKey;
+    if(![beforeKey[@"complete"] boolValue]||[beforeKey[@"start"] doubleValue]<deadline)return result;
+    NSDictionary *routing=sendYellowKey(other,NO,NO,visible,reader);result[@"independentRouting"]=routing;
+    NSDictionary *afterKey=yellowVisibleReceiverSample(target,original,other,visible,reader,YES);
+    result[@"afterIndependentKey"]=afterKey;
+    BOOL routed=[routing[@"verified"] boolValue]&&[routing[@"receiverWindows"] isEqual:@[other[@"number"]]]&&
+        [routing[@"appUnassignedDeliveries"] isEqual:@0]&&[afterKey[@"complete"] boolValue];
+    if(routed){result[@"observed"]=@YES;result[@"outcome"]=@"preselectedVisibleReceiverRetainedWithExactKeyboard";}
+    return result;
+}
+
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     NSMutableDictionary *target=targets[0];
-    if(!selectOnly(@[@0],@"yellow-focus/last-visible")||!prepareFixtureFocus(target,@"yellow-focus/pre-yellow"))return result;
+    BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
+    if(positive) {
+        NSDictionary *env=NSProcessInfo.processInfo.environment;
+        if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
+           ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
+           !fixtureConsoleAvailable()) {result[@"outcome"]=@"requiresDisposableHostedFixture";return result;}
+    }
+    NSArray *visibleIndices=positive?@[@0,@2]:@[@0];
+    if(!selectOnly(visibleIndices,positive?@"yellow-visible/prepare-three-windows":@"yellow-focus/last-visible")||
+       !prepareFixtureFocus(target,@"yellow-focus/pre-yellow"))return result;
     AXUIElementRef app=AXUIElementCreateApplication([target[@"pid"] intValue]);
     AXUIElementRef receiver=copyFixtureAXWindow(app,target);if(app)CFRelease(app);
     YellowNumberReader reader=(YellowNumberReader)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
@@ -509,7 +624,15 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         prepared=[second[@"verified"] boolValue]&&[second[@"fixture"][@"uptime"] doubleValue]>[first[@"fixture"][@"uptime"] doubleValue];
         result[@"beforeHide"]=@{@"detected":@(detected),@"first":first,@"second":second?:NSNull.null,@"verified":@(prepared)};
     }
-    if(prepared){
+    if(prepared&&positive){
+        NSDictionary *other=targets[2];AXUIElementRef app=AXUIElementCreateApplication([other[@"pid"] intValue]);
+        AXUIElementRef visible=app?copyFixtureAXWindow(app,other):NULL;if(app)CFRelease(app);
+        if(visible&&AXUIElementSetMessagingTimeout(visible,.10)==kAXErrorSuccess){
+            NSDictionary *control=yellowVisibleReceiverControl(target,receiver,other,visible,reader);
+            result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
+        } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
+        if(visible)CFRelease(visible);
+    } else if(prepared){
         NSDictionary *record=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=record;result[@"outcome"]=record[@"outcome"];
         result[@"observed"]=@([record[@"naturalConvergence"] boolValue] || [record[@"guardedReturn"][@"verified"] boolValue]);

@@ -631,7 +631,8 @@ static int runScenario(NSString *configuration) {
         check(@"cleanup",clean,@"all enrolled foreign windows on their original desktop; no owned Space remains");
         int32_t front=frontmostApplication().processIdentifier;
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
-        if(![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
+        if(![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
         if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS";
         NSMutableDictionary *report=[@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,

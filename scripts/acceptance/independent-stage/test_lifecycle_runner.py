@@ -19,9 +19,11 @@ class LifecycleRunnerTests(unittest.TestCase):
                           (dict(hosted, NEARPANE_HOSTED_PLATFORM_ONLY="1"), None),
                           (dict(hosted, GITHUB_REPOSITORY="other/project"), None), (hosted, "product")):
             with self.subTest(env=env, host=host), tempfile.TemporaryDirectory() as root, patch("run.build") as build:
-                result = runtime_checks(Path(root) / "run", env, None, host, 1, "revision", yellow_focus=True)
-                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
-                self.assertFalse(result["qualificationGranted"])
+                for visible in (False, True):
+                    result = runtime_checks(Path(root) / str(visible), env, None, host, 1, "revision",
+                                            yellow_focus=True, visible_receiver=visible)
+                    self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                    self.assertFalse(result["qualificationGranted"])
                 build.assert_not_called()
 
     def test_startup_sample_survives_failure_before_any_r4_input(self):

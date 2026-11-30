@@ -504,7 +504,7 @@ def ci_workspace(apps, out, env, operation, suffix=""):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False):
     if product_scenario not in ("full", "switching", "rapidSelection"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -519,6 +519,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if visible_receiver and not yellow_focus:
+        raise ValueError("Visible receiver requires the hosted yellow fixture")
     if yellow_focus and (host or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
         result = {"schema": 1, "status": "BLOCKED", "reason": "isolatedHostedFocusDiagnosticRequired",
                   "fixtureProcessesStarted": 0, "qualificationGranted": False}
@@ -551,7 +553,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if yellow_focus:
         config["engineScenario"] = "yellow-focus"
         config["hostedKeyboardProbe"] = True
-        config["yellowHandoffExperiment"] = "appFrontmost"
+        config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if original_desktop_diagnostic:
         workspace = {"status": "NOT_RUN", "reason": "hostedPlatformMechanismUsesOriginalDesktop",
@@ -716,8 +718,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     and all(child.get("exit") == 0 and child.get("command") == "ownedWindowQuit" for child in cleanup)
                     and workspace_cleanup and workspace_cleanup.get("status") == "READY"
                     and workspace_cleanup.get("cleanup") is True)
+        if visible_receiver:
+            control = engine.get("yellowFocus", {}).get("visibleReceiverControl", {})
+            observed = (observed and control.get("observed") is True and control.get("dualPhysicalProof") is True
+                        and control.get("hideAttempts") == 1 and control.get("inputUsedForRetirement") is False
+                        and control.get("outcome") == "preselectedVisibleReceiverRetainedWithExactKeyboard")
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic="yellow-focus", qualificationGranted=False)
+                      diagnostic="yellow-visible" if visible_receiver else "yellow-focus", qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
         result.update(status="UNKNOWN", overall="INCOMPLETE", reason="platformDiagnosticCleanupUnconfirmed")
     if workspace_cleanup and (workspace_cleanup.get("status") != "READY" or workspace_cleanup.get("cleanup") is not True):
@@ -735,12 +742,15 @@ def main():
     p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
+    p.add_argument("--visible-receiver", action="store_true", help="select the other scoped visible fixture before one guarded yellow retirement")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
     p.add_argument("--no-host-sampling", action="store_true",
                    help="run the unchanged product acceptance without diagnostic Host sampling")
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.visible_receiver and not a.yellow_focus:
+        p.error("--visible-receiver requires --yellow-focus")
     if a.yellow_focus and (a.scope != "runtime" or a.product_host):
         p.error("--yellow-focus requires --scope runtime without a product Host")
     os.umask(0o077)
@@ -778,7 +788,8 @@ def main():
         if archive and archive.is_file():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
-                                                  product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus)
+                                                  product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
+                                                  visible_receiver=a.visible_receiver)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
