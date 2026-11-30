@@ -38,7 +38,7 @@
       "status": "PASS"
     },
     "repeatedSwitch": {
-      "scope": "A\u2192B\u2192C\u2192A through candidate ABI with independent readback",
+      "scope": "A→B→C→A through candidate ABI with independent readback",
       "status": "PASS"
     },
     "sameAppIndependent": {
@@ -46,7 +46,7 @@
       "status": "PASS"
     },
     "yellowButton": {
-      "scope": "real title-bar action after repeated switching \u2192 candidate hidden Space \u2192 AX deminiaturized while hidden \u2192 restored; R4 observer tested separately",
+      "scope": "real title-bar action after repeated switching → candidate hidden Space → AX deminiaturized while hidden → restored; R4 observer tested separately",
       "status": "PASS"
     }
   },
@@ -146,53 +146,103 @@
   "warm": {
     "completePhysicalConfirmation": {
       "count": 9,
-      "medianMS": 713.5707916459069
+      "missing": 0,
+      "medianMS": 713.5707916459069,
+      "p95MS": 767.9840832715854,
+      "maxMS": 767.9840832715854
     },
     "feedbackPresented": {
       "count": 5,
-      "medianMS": 31.879041576758027
+      "missing": 4,
+      "medianMS": 31.879041576758027,
+      "p95MS": 37.6505833119154,
+      "maxMS": 37.6505833119154
     },
     "firstWindowChangeObserved": {
       "count": 9,
-      "medianMS": 247.29820829816163
+      "missing": 0,
+      "medianMS": 247.29820829816163,
+      "p95MS": 295.84625002462417,
+      "maxMS": 295.84625002462417
     },
     "inputQueueWait": {
       "count": 9,
-      "medianMS": 15.135416644625366
+      "missing": 0,
+      "medianMS": 15.135416644625366,
+      "p95MS": 21.751999971456826,
+      "maxMS": 21.751999971456826
     },
     "targetGroupUsableObserved": {
       "count": 9,
-      "medianMS": 651.6564165940508
+      "missing": 0,
+      "medianMS": 651.6564165940508,
+      "p95MS": 704.9339166842401,
+      "maxMS": 704.9339166842401
     },
     "transactionWorkFinished": {
       "count": 9,
-      "medianMS": 768.4199166251346
+      "missing": 0,
+      "medianMS": 768.4199166251346,
+      "p95MS": 830.9975416632369,
+      "maxMS": 830.9975416632369
+    },
+    "retainedActivityEnded": {
+      "count": 9,
+      "missing": 0,
+      "medianMS": 768.3805832639337,
+      "p95MS": 830.9562916401774,
+      "maxMS": 830.9562916401774
     }
   },
   "all": {
     "completePhysicalConfirmation": {
       "count": 10,
-      "medianMS": 719.4970208220184
+      "missing": 0,
+      "medianMS": 719.4970208220184,
+      "p95MS": 1137.5237500760704,
+      "maxMS": 1137.5237500760704
     },
     "feedbackPresented": {
       "count": 5,
-      "medianMS": 31.879041576758027
+      "missing": 5,
+      "medianMS": 31.879041576758027,
+      "p95MS": 37.6505833119154,
+      "maxMS": 37.6505833119154
     },
     "firstWindowChangeObserved": {
       "count": 10,
-      "medianMS": 249.89395827287808
+      "missing": 0,
+      "medianMS": 249.89395827287808,
+      "p95MS": 947.1580417593941,
+      "maxMS": 947.1580417593941
     },
     "inputQueueWait": {
       "count": 10,
-      "medianMS": 14.996020821854472
+      "missing": 0,
+      "medianMS": 14.996020821854472,
+      "p95MS": 21.751999971456826,
+      "maxMS": 21.751999971456826
     },
     "targetGroupUsableObserved": {
       "count": 10,
-      "medianMS": 656.0202083201148
+      "missing": 0,
+      "medianMS": 656.0202083201148,
+      "p95MS": 1076.1772083351389,
+      "maxMS": 1076.1772083351389
     },
     "transactionWorkFinished": {
       "count": 10,
-      "medianMS": 773.6876041162759
+      "missing": 0,
+      "medianMS": 773.6876041162759,
+      "p95MS": 1236.7718333844095,
+      "maxMS": 1236.7718333844095
+    },
+    "retainedActivityEnded": {
+      "count": 10,
+      "missing": 0,
+      "medianMS": 773.6479166196659,
+      "p95MS": 1236.7283750791103,
+      "maxMS": 1236.7283750791103
     }
   },
   "sourceSHA256": {
@@ -206,5 +256,57 @@
     "runtime/product.stderr.log": "f9ece2f9e1ac0d0172a9ebce6811cb08f4f8088b38cb1d0c3b008d9f8731d745",
     "runtime/fixture-cleanup.json": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
   },
-  "qualificationGranted": false
+  "qualificationGranted": false,
+  "cold": {
+    "completePhysicalConfirmation": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1137.5237500760704,
+      "p95MS": 1137.5237500760704,
+      "maxMS": 1137.5237500760704
+    },
+    "feedbackPresented": {
+      "count": 0,
+      "missing": 1,
+      "medianMS": null,
+      "p95MS": null,
+      "maxMS": null
+    },
+    "firstWindowChangeObserved": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 947.1580417593941,
+      "p95MS": 947.1580417593941,
+      "maxMS": 947.1580417593941
+    },
+    "inputQueueWait": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1.8940416630357504,
+      "p95MS": 1.8940416630357504,
+      "maxMS": 1.8940416630357504
+    },
+    "targetGroupUsableObserved": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1076.1772083351389,
+      "p95MS": 1076.1772083351389,
+      "maxMS": 1076.1772083351389
+    },
+    "transactionWorkFinished": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1236.7718333844095,
+      "p95MS": 1236.7718333844095,
+      "maxMS": 1236.7718333844095
+    },
+    "retainedActivityEnded": {
+      "count": 1,
+      "missing": 0,
+      "medianMS": 1236.7283750791103,
+      "p95MS": 1236.7283750791103,
+      "maxMS": 1236.7283750791103
+    }
+  },
+  "statistic": "Cold is singletonCycle/0. Other nine are warm singletons. Nearest-rank p95 on available observations. No two-window or multi-window product timing samples in this run."
 }
