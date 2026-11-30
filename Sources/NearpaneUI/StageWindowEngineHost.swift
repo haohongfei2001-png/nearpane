@@ -222,6 +222,7 @@ import NearpaneOrdinaryWindowRuntime
                                 fields: @autoclosure () -> [String: Any] = [:]) {
         guard Self.lifecycleTracing else { return }
         var facts = fields()
+        if let notice = facts.removeValue(forKey: "event") { facts["noticeID"] = notice }
         facts["source"] = ["function": source, "file": String(describing: file), "line": line]
         facts["hostRevision"] = revision
         facts["generation"] = (engine?.session).map { $0.owner.generation.uuidString as Any } ?? NSNull()

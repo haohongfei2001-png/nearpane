@@ -41,7 +41,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling }
+    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -202,6 +202,7 @@ import Security
         var externalR4ClientConfirmed = false
         var switchLatenciesMS = [Double]()
         var productPassed = false
+        var lastVisibleReturned = false
         var naturalSiblingReturned = false
         var siblingCleanupProbe: NaturalYellowSibling?
         var mixedReturned = false
@@ -772,6 +773,119 @@ import Security
                 report["reason"] = "rapidSelectionAwaitingProductionReturn"
                 break scenario
             }
+            // The full and final-window lanes use the same original owner command,
+            // retirement observation and real R4 restoration.
+            @MainActor func exerciseYellow(group: UUID, probe: NaturalYellowSibling? = nil) async throws {
+                let first = targets[0]
+                let clicked = ProcessInfo.processInfo.systemUptime
+                func update(_ fields: [String: Any]) {
+                    var proof = report["lastVisibleYellow"] as? [String: Any] ?? [:]
+                    proof.merge(fields) { _, new in new }; report["lastVisibleYellow"] = proof; save()
+                }
+                if probe != nil { update(["yellowRequested": clicked]) }
+                let observer = probe.map { reader in
+                    Task { await reader.observeTransition(after: clicked, seconds: 5, ownerFocus: true) }
+                }
+                let ack = await ownerCommand(first, action: "minimize", nonce: config.nonce)
+                var retired: StageWindowEngineHost.HeldGroup?
+                if ack {
+                    let until = ContinuousClock.now.advanced(by: .seconds(5))
+                    while ContinuousClock.now < until {
+                        if let held = feed.stageEngine.heldGroups.first(where: { $0.id == group && $0.state.window == first.key }),
+                           held.state.visibility == .stageSpace, let hidden = held.state.hiddenSpaceID, hidden != first.home,
+                           NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64] == [hidden], cg(first.window.number)?.visible == false {
+                            retired = held; break
+                        }
+                        feed.changed(); try await Task.sleep(for: .milliseconds(80))
+                    }
+                }
+                if let observer { update(["yellowAcknowledged": ack, "samples": await observer.value.rows]) }
+                guard let retired else {
+                    report["yellowButtonRouting"] = ack ? "FAIL" : "BLOCKED"
+                    throw Failure(reason: "yellowRetirementOrRestoreUnconfirmed")
+                }
+                if let probe {
+                    let hidden = feed.stageEngine.heldGroups
+                    guard hidden.count == 3, hidden.allSatisfy({ $0.owner == retired.owner && $0.scope == retired.scope && $0.count == 1 }),
+                          let readings = await waitForState(targets, visible: [], focus: nil, seconds: 2),
+                          let ids = readings.last?["windows"] as? [[String: Any]],
+                          targets.allSatisfy({ target in
+                              guard let held = hidden.first(where: { $0.state.window == target.key && $0.id == groupIDs[target.window.number] }),
+                                    held.state.visibility == .stageSpace, let space = held.state.hiddenSpaceID,
+                                    let directory = feed.groups.groups(in: held.scope).first(where: { $0.id == held.id }),
+                                    directory.members.count == 1, let member = directory.members.first,
+                                    member.id == held.member, member.windowHint == target.key, feed.groups.isBound(member, to: held.state.lifetime)
+                              else { return false }
+                              return ids.contains { $0["number"] as? UInt32 == target.window.number && $0["space"] as? UInt64 == space }
+                          }) else { throw Failure(reason: "lastVisibleOriginalHeldLeasesOrDoubleReadMissing") }
+                    let last = probe.sample(ownerFocus: true)
+                    update(["beforeRestore": last, "heldPhysical": readings])
+                    let original = report["lastVisibleYellow"] as? [String: Any]
+                    guard let retiredSpace = retired.state.hiddenSpaceID, original?["ownerGeneration"] as? String == retired.owner.generation.uuidString,
+                          original?["originalMember"] as? String == retired.member.uuidString,
+                          original?["lifetime"] as? String == retired.state.lifetime.uuidString,
+                          last["originalReceivers"] as? Bool == true, last["homeCurrent"] as? Bool == true,
+                          last["a0AXMin"] as? Bool == false, last["a0HomeListed"] as? Bool == false,
+                          last["originalDockTileCount"] as? Int == 0,
+                          (last["fixture"] as? [String: Any])?["a0Mini"] as? Bool == false else {
+                        throw Failure(reason: "lastVisibleOriginalMemberOrNativeMinimizedReturnUnconfirmed")
+                    }
+                    update(["hiddenSpace": retiredSpace,
+                            "heldGroup": retired.id.uuidString, "heldMember": retired.member.uuidString,
+                            "held": hidden.map { ["window": $0.state.window.number, "member": $0.member.uuidString,
+                                "lifetime": $0.state.lifetime.uuidString, "group": $0.id.uuidString, "hiddenSpace": $0.state.hiddenSpaceID as Any? ?? NSNull()] as [String: Any] },
+                            "restoreRequested": ProcessInfo.processInfo.systemUptime])
+                }
+                try await selectR4(0, group: group, visible: [first.window.number], phase: "yellowButtonRestore",
+                                   groupButtonOnly: probe != nil, requireSettlement: probe != nil)
+                report["yellowButtonRouting"] = "PASS"
+                record("yellowButtonRouting", ["retiredIntoHiddenSpace": true, "restored": true])
+            }
+            if productScenario == .lastVisibleYellow {
+                let first = targets[0], sibling = targets[1]
+                guard first.fixture.pid == sibling.fixture.pid, first.fixture.birth == sibling.fixture.birth,
+                      let group = groupIDs[first.window.number], let probe = NaturalYellowSibling(pid: first.fixture.pid, birth: first.fixture.birth,
+                          first: first.window.number, second: sibling.window.number, index: first.window.index, executable: first.fixture.executable,
+                          home: first.home, firstFrame: first.frame, secondFrame: sibling.frame, directory: first.fixture.directory, nonce: config.nonce)
+                else { throw Failure(reason: "lastVisibleOriginalAXReceiversUnavailable") }
+                siblingCleanupProbe = probe
+                try await selectR4(0, group: group, visible: [first.window.number], phase: "lastVisiblePrepare", requireSettlement: true)
+                let held = feed.stageEngine.heldGroups
+                guard held.count == 2, let owner = held.first?.owner, let scope = held.first?.scope,
+                      held.allSatisfy({ $0.owner == owner && $0.scope == scope && $0.count == 1 && $0.state.visibility == .stageSpace }),
+                      let pair = await waitForState(targets, visible: [first.window.number], focus: first, seconds: 2),
+                      let registered = pair.last?["windows"] as? [[String: Any]],
+                      let original = feed.groups.groups(in: scope).first(where: { $0.id == group }),
+                      original.members.count == 1, let member = original.members.first, member.windowHint == first.key,
+                      let lifetime = feed.groups.boundWindows(of: first.fixture.pid)[first.key]
+                else { throw Failure(reason: "lastVisibleOriginalOwnershipUnconfirmed") }
+                var enrolled = [[String: Any]]()
+                for target in targets {
+                    guard let id = groupIDs[target.window.number], let dg = feed.groups.groups(in: scope).first(where: { $0.id == id }),
+                          dg.members.count == 1, let m = dg.members.first, m.windowHint == target.key,
+                          let life = feed.groups.boundWindows(of: target.fixture.pid)[target.key] else { throw Failure(reason: "originalSingletonBindingMissing") }
+                    var item: [String: Any] = ["window": target.window.number, "pid": target.fixture.pid, "birth": target.fixture.birth,
+                        "home": target.home, "group": id.uuidString, "member": m.id.uuidString, "lifetime": life.uuidString]
+                    if target.key != first.key {
+                        guard let peer = held.first(where: { $0.id == id && $0.state.window == target.key && $0.member == m.id &&
+                            $0.state.lifetime == life }), let space = peer.state.hiddenSpaceID else { throw Failure(reason: "originalHeldPeerMissing") }
+                        item["hiddenSpace"] = space
+                    }
+                    enrolled.append(item)
+                }
+                let before = probe.sample(ownerFocus: true)
+                report["lastVisibleYellow"] = ["originalGroup": group.uuidString, "originalMember": member.id.uuidString, "lifetime": lifetime.uuidString,
+                    "ownerGeneration": owner.generation.uuidString, "beforeYellow": before, "originalPhysical": pair,
+                    "enrolled": enrolled, "originalVisibleAlternates": registered.filter { $0["onScreen"] as? Bool == true && $0["number"] as? UInt32 != first.window.number }, "keyboardInputs": 0]
+                save()
+                guard before["frontOpen"] as? UInt32 == first.window.number, before["frontClose"] as? UInt32 == first.window.number,
+                      before["originalDockTileCount"] as? Int == 0, before["a0AXMin"] as? Bool == false,
+                      (before["fixture"] as? [String: Any])?["a0Key"] as? Bool == true else { throw Failure(reason: "lastVisibleInitialFocusOrDockUnavailable") }
+                try await exerciseYellow(group: group, probe: probe)
+                lastVisibleReturned = true
+                report["foreignWindowReadback"] = true
+                break scenario
+            }
             if productScenario == .naturalSibling {
                 let first = targets[0], sibling = targets[1]
                 guard first.fixture.pid == sibling.fixture.pid, first.fixture.birth == sibling.fixture.birth,
@@ -976,31 +1090,8 @@ import Security
                 break scenario
             }
 
-            // Exercise the real yellow button while the production minimize observer is active.
             let first = targets[0]
-            if await ownerCommand(first, action: "minimize", nonce: config.nonce) {
-                let until = ContinuousClock.now.advanced(by: .seconds(5))
-                var retired = false
-                while ContinuousClock.now < until {
-                    if let group = groupIDs[first.window.number],
-                       let held = feed.stageEngine.heldGroups.first(where: { $0.id == group && $0.state.window == first.key }),
-                       held.state.visibility == .stageSpace, let hidden = held.state.hiddenSpaceID, hidden != first.home,
-                       let spaces = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64],
-                       spaces == [hidden], cg(first.window.number)?.visible == false {
-                        retired = true
-                        break
-                    }
-                    feed.changed(); try await Task.sleep(for: .milliseconds(80))
-                }
-                if retired, let group = groupIDs[first.window.number] {
-                    try await selectR4(0, group: group, visible: [first.window.number], phase: "yellowButtonRestore")
-                    report["yellowButtonRouting"] = "PASS"
-                    record("yellowButtonRouting", ["retiredIntoHiddenSpace": true, "restored": true])
-                } else { report["yellowButtonRouting"] = "FAIL" }
-            } else { report["yellowButtonRouting"] = "BLOCKED" }
-            guard report["yellowButtonRouting"] as? String == "PASS" else {
-                throw Failure(reason: "yellowRetirementOrRestoreUnconfirmed")
-            }
+            try await exerciseYellow(group: firstGroup)
             productPassed = true
             report["status"] = "PRODUCT_R4_PASS"
             report["reason"] = "realR4ButtonsDispatchedAndReadBack"
@@ -1164,7 +1255,7 @@ import Security
         record("stageWindowShutdownExit", shutdown)
         IndependentStageTrace.record("shutdown-exit", shutdown)
         save()
-        if productScenario == .naturalSibling, !naturalSiblingReturned, released, let probe = siblingCleanupProbe, let first = targets.first {
+        if [.naturalSibling, .lastVisibleYellow].contains(productScenario), !naturalSiblingReturned, !lastVisibleReturned, released, let probe = siblingCleanupProbe, let first = targets.first {
             let prior = probe.sample()
             if prior["originalReceivers"] as? Bool == true, prior["a0AXMin"] as? Bool == true,
                prior["a0Spaces"] as? [UInt64] == [first.home], prior["a0HomeListed"] as? Bool == true,
@@ -1197,6 +1288,9 @@ import Security
             report["status"] = "MEASUREMENT_COMPLETE"
             report["reason"] = "switchingReadBackAndProductionReturnConfirmed"
         }
+        if lastVisibleReturned && clean {
+            report["status"] = "LAST_VISIBLE_HOST_RETURNED"; report["reason"] = "awaitingOriginalNoticeTicketAndIndependentHome"
+        }
         if naturalSiblingReturned && clean {
             report["status"] = "NATURAL_SIBLING_HOST_RETURNED"; report["reason"] = "awaitingOriginalTicketAndIndependentHome"
         }
@@ -1215,7 +1309,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

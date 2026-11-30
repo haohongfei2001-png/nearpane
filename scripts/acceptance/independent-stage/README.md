@@ -519,3 +519,14 @@ The receipt distinguishes the native yellow observation, the production retireme
 The hosted `yellow-dock-identity` arm inspects only the original minimized document's candidate Dock item. The fixture title locates the item. Two independent reads of the same Dock process and AX object must each prove one exact public AX relationship to the retained document (PID, birth and window number), plus advertised `AXPress`, before a single action is possible. Missing links, app-icon minimization, timeouts and partial effects keep their individual receipts. The arm sends no key or mouse events and leaves the user's Dock preferences intact.
 
 The `yellow-dock-and-owner` lane reuses one hosted machine and one engine archive for two separate runs. The second run starts with new fixtures, a new nonce, a new Controller process and engine lease, and a visible key document on its verified home. It issues one ordinary HIDE, with zero native minimize or clear-min requests. If that alone releases key status twice, the run records it without input. If the hidden document retains key and receives the tagged F18 after the deadline, the independent owner-only experiment starts after sealing the exact delivery. A failed first observation remains failed. Its verified full cleanup is required before the second setup can run.
+
+
+The `last-visible-yellow` lane uses the same Release Host yellow-button and
+restoration path as full. It selects only A0, checks the original singleton
+bindings and held A1/B windows, then asks the original fixture to press its yellow
+button once. The independent sampler records the original owner's raw AX focus
+and the actual foreground PID/birth. No input is sent to the new foreground.
+The result binds the original AX notice, HIDE_MINIMIZED and READBACK, two physical
+samples, the original held card press, the worker's terminal and all three original
+home windows. A missing operation is preserved with the Host's rejection. The
+application-icon Dock setting and an observed standalone tile have separate receipts.

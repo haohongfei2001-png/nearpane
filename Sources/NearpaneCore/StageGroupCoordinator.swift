@@ -630,6 +630,12 @@ public enum StageSwitchError: LocalizedError, Equatable {
         let first = prepared.first, command = prepared.command, before = command.before, original = prepared.original
         guard let native = first.nativeID, current(), token == epoch, !Task.isCancelled, session.engineOwner == owner,
               session.qualifiedHiddenState == .stageSpace else { throw StageSwitchError.interrupted }
+        if let notice = originalNotice {
+            StageEngineLifecycleTrace.record("minimized-original-command", ["noticeID": notice.event.uuidString,
+                "intent": command.intent.uuidString, "generation": owner.generation.uuidString,
+                "pid": window.pid, "birth": window.birth, "window": window.number, "home": native,
+                "lifetime": before.lifetime.uuidString, "group": command.group.uuidString, "member": command.member.uuidString])
+        }
         func finish(_ firstPost: StageDispatchObservation? = nil,
                     transition: (StageEngineSession, StageWindowMinimization, StageMetadataReadScope)? = nil) async throws {
             var last = first, hidden: StageWindowState?
@@ -660,6 +666,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                               sample.nativeFocusEndpoint == first.nativeFocusEndpoint else { throw StageSwitchError.incomplete }
                     }
                 }
+                StageEngineLifecycleTrace.record("minimized-original-post", ["intent": command.intent.uuidString,
+                    "generation": owner.generation.uuidString, "window": window.number, "sequence": sample.sequence,
+                    "lifetime": after.lifetime.uuidString, "hiddenSpace": hiddenID, "index": index])
                 hidden = after; last = sample
             }
             guard let hidden else { throw StageSwitchError.incomplete }

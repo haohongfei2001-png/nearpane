@@ -134,8 +134,30 @@ final class NaturalYellowSibling: @unchecked Sendable {
         return active["id64"] as? UInt64 == home && active["type"] as? Int == 0
     }
 
-    func sample() -> Row {
+    // Only query the original fixture's AX object. An unrelated foreground
+    // application contributes just its process identity, including Finder.
+    private func ownerContext() -> Row {
+        let front = NSWorkspace.shared.frontmostApplication
+        let image = front.flatMap { try? OrdinaryProcessImage.read($0.processIdentifier) }
+        var raw: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &raw)
+        var number: UInt32?, sameReceiver: Bool?
+        if error == .success, let raw, CFGetTypeID(raw) == AXUIElementGetTypeID() {
+            let window = raw as! AXUIElement
+            if Self.owner(window) == pid {
+                number = NPReadAXWindowNumber(window)
+                sameReceiver = CFEqual(window, a0) || CFEqual(window, a1)
+            }
+        }
+        return ["frontPID": front?.processIdentifier as Any? ?? NSNull(), "frontBirth": image?.launch as Any? ?? NSNull(),
+                "frontIsFinder": front.map { $0.bundleIdentifier == "com.apple.finder" } as Any? ?? NSNull(),
+                "ownerPID": pid, "ownerBirth": birth, "ownerFocusAXError": error.rawValue,
+                "ownerFocusWindow": number as Any? ?? NSNull(), "originalReceiver": sameReceiver as Any? ?? NSNull()]
+    }
+
+    func sample(ownerFocus: Bool = false) -> Row {
         let began = ProcessInfo.processInfo.systemUptime
+        let context = ownerFocus ? ownerContext() : nil
         let beforeHome = homeCurrent()
         let opening = focus(), minimized = Self.read(a0, kAXMinimizedAttribute) as? Bool
         let siblingMin = Self.read(a1, kAXMinimizedAttribute) as? Bool
@@ -172,7 +194,7 @@ final class NaturalYellowSibling: @unchecked Sendable {
             receiverSpaces == [home] && homeMembers?.filter { $0 == second }.count == 1 &&
             fixture?["active"] as? Bool == true && fixture?["a0Key"] as? Bool == false && fixture?["a0Main"] as? Bool == false &&
             fixture?["a1Key"] as? Bool == true && fixture?["a1Main"] as? Bool == true && fixture?["a1Mini"] as? Bool == false
-        return ["start": began, "end": us, "originalReceivers": same, "frontOpen": opening as Any? ?? NSNull(),
+        var result: Row = ["start": began, "end": us, "originalReceivers": same, "frontOpen": opening as Any? ?? NSNull(),
                 "frontClose": closing as Any? ?? NSNull(), "a0AXMin": minimized as Any? ?? NSNull(), "a1AXMin": siblingMin as Any? ?? NSNull(),
                 "fixture": fixture ?? [:], "pid": pid, "birth": birth, "a0Spaces": originalSpaces as Any? ?? NSNull(), "a1Spaces": receiverSpaces as Any? ?? NSNull(),
                 "a0HomeListed": homeMembers.map { $0.contains(first) } as Any? ?? NSNull(), "originalDockTileCount": tile as Any? ?? NSNull(),
@@ -183,16 +205,22 @@ final class NaturalYellowSibling: @unchecked Sendable {
                     originalSpaces == [home] && homeMembers?.filter { $0 == first }.count == 1,
                 "removedFromDock": sibling && firstSurface["onscreen"] as? Bool == false && minimized == false && fixture?["a0Mini"] as? Bool == false && tile == 0 &&
                     originalSpaces?.count == 1 && originalSpaces?.first != home && homeMembers?.contains(first) == false]
+        if let context {
+            result["ownerContextOpen"] = context
+            result["ownerContextClose"] = ownerContext()
+            result["end"] = ProcessInfo.processInfo.systemUptime
+        }
+        return result
     }
 
     struct Readings: @unchecked Sendable { let rows: [Row] }
 
     /// The worker's production ticket remains untouched. Keep independent observations even on failure.
-    func observeTransition(after input: Double, seconds: Double) async -> Readings {
+    func observeTransition(after input: Double, seconds: Double, ownerFocus: Bool = false) async -> Readings {
         await Task.detached(priority: .userInitiated) {
             var rows = [Row]()
             while ProcessInfo.processInfo.systemUptime < input + seconds && !Task.isCancelled {
-                let row = self.sample()
+                let row = self.sample(ownerFocus: ownerFocus)
                 rows.append(row)
                 try? await Task.sleep(for: .milliseconds(40))
             }
