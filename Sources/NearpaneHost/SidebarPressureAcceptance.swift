@@ -42,7 +42,7 @@ import SaytileKit
         func save(_ status: String, _ detail: String? = nil) throws {
             var report: [String: Any] = ["schema": 1, "status": status, "step": step, "scenes": scenes,
                 "checks": checks, "reader": native.pressureReaderEvidence, "fullDesktopCaptured": false, "systemHID": false,
-                "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and scroll events addressed only to this candidate PID and panel",
+                "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and marked session wheel delivered over the verified candidate panel on an isolated hosted desktop",
                 "remainingPhysicalChecks": ["held groups and member focus", "native three-finger gesture", "final signed configuration"]]
             if let detail { report["error"] = detail }
             try JSONSerialization.data(withJSONObject: report, options: [.sortedKeys, .prettyPrinted]).write(to: destination, options: .atomic)
@@ -413,35 +413,67 @@ import SaytileKit
         event.setIntegerValueField(.eventSourceUserData, value: marker)
         event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: windowID)
         event.setIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent, value: windowID)
-        var delivered = 0, addressed = false
-        var receiverWindow = -1
-        guard let monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel, handler: { wheel in
-            guard wheel.cgEvent?.getIntegerValueField(.eventSourceUserData) == marker else { return wheel }
-            delivered += 1
-            receiverWindow = wheel.windowNumber
-            let at = panel.convertPoint(toScreen: wheel.locationInWindow)
-            let target = content.hitTest(content.convert(wheel.locationInWindow, from: nil))
-            addressed = wheel.window === panel && abs(at.x - point.x) <= 2 && abs(at.y - point.y) <= 2 &&
+        let topWindow = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
+              ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
+              let edgePanel = panel as? EdgePanel, edgePanel.observeVerificationWheel == nil,
+              topWindow == panel.windowNumber, let initialCursor = CGEvent(source: nil)?.location else {
+            throw Rejected("Hosted panel preflight: WindowServer=\(topWindow), original=\(panel.windowNumber)")
+        }
+        let targetPoint = event.location
+        func near(_ lhs: CGPoint, _ rhs: CGPoint) -> Bool { abs(lhs.x - rhs.x) <= 2 && abs(lhs.y - rhs.y) <= 2 }
+        func returnCursor() -> Bool {
+            CGWarpMouseCursorPosition(initialCursor) == .success &&
+                CGEvent(source: nil).map { near($0.location, initialCursor) } == true
+        }
+        guard CGWarpMouseCursorPosition(targetPoint) == .success else { throw Rejected("Could not place the hosted pointer") }
+        var restored = false
+        defer {
+            edgePanel.observeVerificationWheel = nil
+            if !restored { _ = returnCursor() }
+        }
+        var systemHit: AXUIElement?, hitPID: pid_t = 0
+        let pointerMatched = CGEvent(source: nil).map { near($0.location, targetPoint) } == true
+        let axHit = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(targetPoint.x),
+                                                    Float(targetPoint.y), &systemHit)
+        let axOwner = systemHit.map { AXUIElementGetPid($0, &hitPID) }
+        let topAfter = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+        guard pointerMatched, axHit == .success, axOwner == .success, hitPID == getpid(),
+              topAfter == panel.windowNumber else {
+            restored = returnCursor()
+            throw Rejected("Hosted hit: pointer=\(pointerMatched), AX=\(axHit.rawValue), owner=\(hitPID)/\(getpid()), window=\(topAfter)/\(panel.windowNumber), cursorReturned=\(restored)")
+        }
+        var routed = 0, originalHit = false, payloadWindow = -1
+        edgePanel.observeVerificationWheel = { wheel in
+            guard let packet = wheel.cgEvent, packet.getIntegerValueField(.eventSourceUserData) == marker else { return }
+            routed += 1
+            payloadWindow = wheel.windowNumber
+            let windowPoint = edgePanel.convertPoint(fromScreen: NSPoint(x: packet.location.x, y: screen.frame.maxY - packet.location.y))
+            let target = content.hitTest(content.convert(windowPoint, from: nil))
+            originalHit = near(packet.location, targetPoint) &&
                 (target as? NSScrollView ?? target?.enclosingScrollView) === scroll
-            return addressed ? wheel : nil
-        }) else { throw Rejected("Could not observe the candidate event receiver") }
-        defer { NSEvent.removeMonitor(monitor) }
-        event.postToPid(getpid())
+        }
+        // Posting directly to a PID skips WindowServer window attribution.
+        // The read-only hook above runs on the actual EdgePanel receiver.
+        event.post(tap: .cgSessionEventTap)
         let until = ContinuousClock.now.advanced(by: .milliseconds(750))
         repeat {
             try await Task.sleep(for: .milliseconds(20))
             let changed = clip.bounds.origin
-            if delivered == 1, addressed, scroll.window === panel, scroll.contentView === clip,
+            if routed == 1, originalHit, scroll.window === panel, scroll.contentView === clip,
                scroll.documentView === document,
                abs(horizontal ? changed.x - origin.x : changed.y - origin.y) > 1 {
+                restored = returnCursor()
+                guard restored else { throw Rejected("The hosted pointer did not return after the wheel") }
                 return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(changed),
-                    "viewport": NSStringFromRect(viewport), "receiverWindow": receiverWindow,
-                    "originalWindow": panel.windowNumber, "localEventCount": delivered,
-                    "normalWindowDispatch": true, "receiverView": String(reflecting: type(of: view))]
+                    "viewport": NSStringFromRect(viewport), "receiverWindow": edgePanel.windowNumber,
+                    "eventWindowNumber": payloadWindow, "systemAXOwnerPID": hitPID, "originalWindow": panel.windowNumber,
+                    "routedEvents": routed, "cursorReturned": true, "receiverView": String(reflecting: type(of: view))]
             }
-            if delivered > 0 && !addressed { break }
+            if routed > 0 && !originalHit { break }
         } while ContinuousClock.now < until
-        throw Rejected("Candidate wheel: deliveries=\(delivered), receiverWindow=\(receiverWindow)/\(panel.windowNumber), originalHit=\(addressed), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
+        restored = returnCursor()
+        throw Rejected("Candidate session wheel: routed=\(routed), payloadWindow=\(payloadWindow), originalWindow=\(panel.windowNumber), originalHit=\(originalHit), cursorReturned=\(restored), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
     }
 }
 #endif

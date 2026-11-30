@@ -10,6 +10,11 @@ public final class EdgePanel: NSPanel {
     public override var canBecomeMain: Bool { false }
 
     let cardPointer = SidebarPanelPointer()
+    #if DEBUG
+    /// Installed only by the hosted wheel acceptance. Observe the actual
+    /// receiving window after the application has routed the event to it.
+    public var observeVerificationWheel: ((NSEvent) -> Void)?
+    #endif
     var floatBounds: NSRect? { didSet { if floatBounds != oldValue { floatDrag = nil } } }
     var floatMoved: ((NSPoint) -> Void)?
     fileprivate var draggingFloating: Bool { floatDrag != nil }
@@ -38,6 +43,9 @@ public final class EdgePanel: NSPanel {
             makeKey()
             makeFirstResponder(text)
         }
+        #if DEBUG
+        if event.type == .scrollWheel { observeVerificationWheel?(event) }
+        #endif
         super.sendEvent(event)
     }
 }
