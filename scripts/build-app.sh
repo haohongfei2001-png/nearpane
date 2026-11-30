@@ -47,6 +47,9 @@ fi
 scratch="$build_root/app-native"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/foundation-app-native"; fi
 compile=(swift build --build-system native -c "$configuration")
+if [[ "${NEARPANE_PUBLIC_PRESET:-}" == spaces-r4 && "$configuration" == release ]]; then
+  compile+=(--force-resolved-versions)
+fi
 if [[ -n "${NEARPANE_P0_DIAGNOSTIC_PUBLIC_KEY:-}" ]]; then
   [[ -n "$candidate_dir" && "${NEARPANE_FROZEN_SOURCE:-0}" == 1 && "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]] ||
     { echo "A diagnostic build requires the private frozen full-candidate staging entry" >&2; exit 2; }

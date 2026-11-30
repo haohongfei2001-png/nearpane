@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, rapid-selection]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, rapid-selection, sidebar-differences]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -62,6 +62,32 @@ jobs:
             ${{ runner.temp }}/yellow-focus/**/*.jsonl
             ${{ runner.temp }}/yellow-focus/**/*.log
           if-no-files-found: error
+          retention-days: 30
+  sidebar-differences:
+    name: Packaged sidebar controls and group pressure
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'sidebar-differences' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Debug Host
+        run: bash scripts/build-app.sh debug
+      - name: Verify native note completion and disclosure
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
+      - name: Verify group pressure and persistent content at four edges
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --pressure-only
+      - name: Preserve actual observations and recovery results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-sidebar-differences-${{ github.sha }}
+          path: |
+            build/quick-notes-usage-evidence
+            build/sidebar-pressure-evidence
+          if-no-files-found: warn
           retention-days: 30
   rapid-selection:
     name: Three overlapping Release sidebar selections
@@ -217,7 +243,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'rapid-selection'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'sidebar-differences'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:
