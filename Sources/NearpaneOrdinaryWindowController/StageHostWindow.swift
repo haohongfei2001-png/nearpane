@@ -37,6 +37,22 @@ import NearpaneCore
         return SecCodeCheckValidity(code, [], requirement) == errSecSuccess
     }()
 
+    /// Used only on a retirement read that already verified Finder's desktop AX
+    /// structure. Bracket the live guest signature with the same foreground image.
+    package static func confirmsFinderHandoff(pid: pid_t, birth: UInt64) -> Bool {
+        guard pid > 0, birth > 0, NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
+              let image = try? OrdinaryProcessImage.read(pid), image.launch == birth,
+              image.executable.path == "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+              NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.finder" else { return false }
+        var guest: SecCode?, requirement: SecRequirement?
+        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary,
+                                             [], &guest) == errSecSuccess, let guest,
+              SecRequirementCreateWithString("anchor apple and identifier \"com.apple.finder\"" as CFString,
+                                             [], &requirement) == errSecSuccess, let requirement,
+              SecCodeCheckValidity(guest, [], requirement) == errSecSuccess else { return false }
+        return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid && (try? OrdinaryProcessImage.read(pid)) == image
+    }
+
     /// Expose only a read closure. Possessing the canonical Host's AX permission cannot mint a writer.
     package static func directoryReader() throws -> @Sendable (NativeSpaceWindow, OrdinaryDesktopIdentity) throws -> StageWindowPhysicalObservation? {
         guard signedDirectoryReader || IndependentStagePolicy.candidateRequested else { throw StageSwitchError.unavailable }

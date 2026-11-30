@@ -759,7 +759,8 @@ struct PreparedStageActivation {
             else { throw StageSwitchError.interrupted }
             if adoptingMinimized {
                 try checked.requireMinimizationHandoff(for: c.before.window)
-                guard checked.focuslessApplication == pre.focuslessApplication else { throw StageSwitchError.interrupted }
+                guard checked.focuslessApplication == pre.focuslessApplication,
+                      checked.nativeFocusEndpoint == pre.nativeFocusEndpoint else { throw StageSwitchError.interrupted }
             }
             try requireUnsentIntent()
             lastReadSequence = checked.sequence

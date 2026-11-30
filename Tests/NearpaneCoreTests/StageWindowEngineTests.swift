@@ -30,6 +30,7 @@ import Testing
     var displayArea = SurfaceRect(width:1200,height:950)
     var sequence: UInt64 = 0, windows = [NativeSpaceWindow:StageWindowState](), focus: NativeSpaceWindow?
     var focuslessApplication: StageFocuslessApplication?
+    var nativeFocusEndpoint: StageNativeFocusEndpoint?
     var stacking = [NativeSpaceWindow](), reorderOnShow = false
     var visible = [NativeSpaceWindow:StageWindowState](), writeIntents = Set<UUID>()
     var health = true, recovery = true, zeroLeases = true, canStart = true, unknownHide: UInt32?, badReadback: UInt32?
@@ -114,7 +115,7 @@ import Testing
         let sample = StageWindowSample(scope: read.scope, generation: read.generation, sequence: read.sequence,
             workArea: minimizationArea ?? read.workArea, windows: read.windows, focus: read.focus,
             nativeID: read.nativeID, foreignFocusScope: read.foreignFocusScope, frontToBack: read.frontToBack,
-            focuslessApplication: read.focuslessApplication)
+            focuslessApplication: read.focuslessApplication, nativeFocusEndpoint: read.nativeFocusEndpoint)
         minimizationReads.append(sample)
         return sample
     }
@@ -132,7 +133,7 @@ import Testing
         sequence += 1
         return .init(scope:self.scope,generation:epoch,sequence:sequence,workArea:displayArea,windows:windows,focus:focus,nativeID:22,
                      frontToBack: stacking.filter { windows[$0]?.visibility == .visible },
-                     focuslessApplication: focus == nil ? focuslessApplication : nil)
+                     focuslessApplication: focus == nil ? focuslessApplication : nil, nativeFocusEndpoint: nativeFocusEndpoint)
     }
     func willWrite(_ c: StageWindowCommand) { beforeWrite?(c) }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
@@ -2654,6 +2655,52 @@ import Testing
         #expect(fixture.windows[target] == original && fixture.focus == target)
         try await controller.release()
         #expect(!controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["same", "different-process-birth", "unknown", "empty-application"])
+    func aSecondPostYellowDesktopReadCannotSubstituteAnotherUnnumberedEndpoint(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        fixture.metadataEnabled = true
+        let window = groups[0].members[0].windowHint, original = try #require(fixture.windows[window])
+        let event = StageWindowMinimization(event: UUID(), window: window, lifetime: original.lifetime)
+        fixture.windows[window]?.visibility = .minimized
+        fixture.focus = nil
+        fixture.nativeFocusEndpoint = .finderDesktop(pid: 77, birth: 770)
+        session.minimizationPending = { true }
+        session.minimizationIsCurrent = { $0 == event }
+        session.beginMinimizationRetirement = { _, _ in event }
+        fixture.beforeMinimizationRead = {
+            guard fixture.minimizationReads.count == 1 else { return }
+            switch change {
+            case "different-process-birth": fixture.nativeFocusEndpoint = .finderDesktop(pid: 77, birth: 771)
+            case "unknown": fixture.nativeFocusEndpoint = nil
+            case "empty-application": fixture.nativeFocusEndpoint = .noFocusedWindow(.init(pid: 77, birth: 770))
+            default: break
+            }
+        }
+        if change == "same" {
+            try await controller.retireMinimized(window, in: fixture.scope, current: { true })
+            let journal = try readJournal(profile)
+            #expect(fixture.minimizationCommits == 1 && journal.pending == nil)
+        } else {
+            await #expect(throws: StageSwitchError.incomplete) {
+                try await controller.retireMinimized(window, in: fixture.scope, current: { true })
+            }
+            let journal = try readJournal(profile)
+            #expect(fixture.minimizationCommits == 0 && journal.pending != nil)
+        }
+        #expect(fixture.minimizationReads.count == 2)
+        session.minimizationPending = { false }
+        session.minimizationIsCurrent = { _ in false }
+        if change == "same" { try await controller.release() }
+        else {
+            await #expect(throws: StageSwitchError.recoveryRequired) { try await controller.release() }
+            #expect(try readJournal(profile).pending != nil)
+        }
     }
 
     @Test(arguments: ["finder", "visible", "ordinary-empty", "missing-endpoint", "first-owner", "different-Finder-birth",

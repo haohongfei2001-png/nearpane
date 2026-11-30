@@ -723,7 +723,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   sample.frontToBack == baseline.frontToBack.filter({ $0 != window }),
                   contains(sample.workArea, baseline.workArea),
                   observed.map({ sample.workArea == $0.workArea && sample.focus == $0.focus &&
-                      sample.focuslessApplication == $0.focuslessApplication }) != false,
+                      sample.focuslessApplication == $0.focuslessApplication && sample.nativeFocusEndpoint == $0.nativeFocusEndpoint }) != false,
                   ledger.owned.allSatisfy({ $0.owner == owner && sample.windows[$0.hidden.window] == $0.hidden })
             else { throw StageSwitchError.recoveryRequired }
             observed = sample

@@ -1223,6 +1223,7 @@ import NearpaneOrdinaryWindowRuntime
               observed.windows == last.sample.windows, observed.focus == last.sample.focus,
               observed.foreignFocusScope == last.sample.foreignFocusScope, observed.frontToBack == last.sample.frontToBack,
               first.sample.windows == observed.windows, first.sample.focus == observed.focus,
+              first.sample.nativeFocusEndpoint == observed.nativeFocusEndpoint, last.sample.nativeFocusEndpoint == observed.nativeFocusEndpoint,
               first.sample.workArea == observed.workArea, first.sample.frontToBack == observed.frontToBack,
               first.snapshot.revision < last.snapshot.revision,
               first.snapshot.displays == last.snapshot.displays, first.snapshot.separateSpaces == last.snapshot.separateSpaces,
@@ -1807,6 +1808,9 @@ import NearpaneOrdinaryWindowRuntime
         // the same independently identified endpoint for every retained receiver.
         let observedEndpoint = observations.values.first?.nativeFocusEndpoint
         let endpoint = observations.values.allSatisfy { $0.nativeFocusEndpoint == observedEndpoint } ? observedEndpoint : nil
+        if transition?.metadata?.purpose == .hide, case let .finderDesktop(pid, birth) = endpoint {
+            guard StageHostAccess.confirmsFinderHandoff(pid: pid, birth: birth) else { throw StageSwitchError.incomplete }
+        }
         let focuslessApplication: StageFocuslessApplication?
         if focus == nil, states.values.contains(where: { $0.visibility == .minimized }) {
             focuslessApplication = observations.values.first?.focuslessApplication
