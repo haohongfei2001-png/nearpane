@@ -177,8 +177,11 @@ public struct StageWindowPhysicalObservation: Codable, Equatable, Sendable {
     public let id: ManagedWindowID, frame: SurfaceRect, membership: UInt64
     public let onscreen, minimized: Bool
     public let focus: NativeSpaceWindow?
-    public init(id: ManagedWindowID, frame: SurfaceRect, membership: UInt64, onscreen: Bool, minimized: Bool, focus: NativeSpaceWindow?) {
+    public let focuslessApplication: StageFocuslessApplication?
+    public init(id: ManagedWindowID, frame: SurfaceRect, membership: UInt64, onscreen: Bool, minimized: Bool,
+                focus: NativeSpaceWindow?, focuslessApplication: StageFocuslessApplication? = nil) {
         self.id = id; self.frame = frame; self.membership = membership; self.onscreen = onscreen; self.minimized = minimized; self.focus = focus
+        self.focuslessApplication = focuslessApplication
     }
 }
 
@@ -675,6 +678,8 @@ struct PreparedStageActivation {
         else { pre = try await read(c.scope, within: metadata) }
         guard pre.scope == c.scope, pre.generation == c.generation, pre.nativeID == c.nativeID,
               pre.windows[c.before.window] == c.before else { throw StageSwitchError.interrupted }
+        let adoptingMinimized = owner.backend == .spaces && c.action == .hide && c.before.visibility == .minimized && !c.restoring
+        if adoptingMinimized { try pre.requireMinimizationHandoff(for: c.before.window) }
         try requireUnsentIntent()
         var lastReadSequence = pre.sequence
         // Restoration can survive a revoked event tap/failed probe; the old worker must still explicitly
@@ -691,6 +696,10 @@ struct PreparedStageActivation {
                   checked.nativeID == pre.nativeID, checked.windows == pre.windows, checked.focus == pre.focus,
                   checked.foreignFocusScope == pre.foreignFocusScope, checked.workArea == pre.workArea
             else { throw StageSwitchError.interrupted }
+            if adoptingMinimized {
+                try checked.requireMinimizationHandoff(for: c.before.window)
+                guard checked.focuslessApplication == pre.focuslessApplication else { throw StageSwitchError.interrupted }
+            }
             try requireUnsentIntent()
             lastReadSequence = checked.sequence
         }

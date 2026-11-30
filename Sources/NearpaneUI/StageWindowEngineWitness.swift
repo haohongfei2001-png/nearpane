@@ -1006,6 +1006,7 @@ import NearpaneOrdinaryWindowRuntime
             case .ownership: code = "ownership"
             case .recoveryRequired: code = "recoveryRequired"
             case .superseded: code = "superseded"
+            case .minimizationFocusHandoffRequired: code = "minimizationFocusHandoffRequired"
             }
         } else { code = error is CancellationError ? "cancelled" : "other" }
         func frame(_ rect: SurfaceRect?) -> [String: Any] {
@@ -1800,6 +1801,12 @@ import NearpaneOrdinaryWindowRuntime
               first.revision < last.revision, last.displays == first.displays, closing.0.current == opening.current,
               last.topologyFingerprint == first.topologyFingerprint, Set(focuses).count == 1 else { throw StageSwitchError.interrupted }
         let focus = focuses[0]
+        let focuslessApplication: StageFocuslessApplication?
+        if focus == nil, states.values.contains(where: { $0.visibility == .minimized }) {
+            focuslessApplication = observations.values.first?.focuslessApplication
+            guard observations.values.allSatisfy({ $0.focuslessApplication == focuslessApplication })
+            else { throw StageSwitchError.interrupted }
+        } else { focuslessApplication = nil }
         step = "focused-window-scope"; reading = focus
         var foreign: StageGroupScope?
         if let focus {
@@ -1815,7 +1822,8 @@ import NearpaneOrdinaryWindowRuntime
             .filter { states[$0]?.visibility == .visible }
         let sample = StageWindowSample(scope:scope,generation:generation,sequence:sequence,
             workArea:.init(x:opening.display.frame.x+usable.x,y:opening.display.frame.y+usable.y,width:usable.width,height:usable.height),
-            windows:states,focus:focus,nativeID:native,foreignFocusScope:foreign,frontToBack:stacking)
+            windows:states,focus:focus,nativeID:native,foreignFocusScope:foreign,frontToBack:stacking,
+            focuslessApplication:focuslessApplication)
         if let transition {
             guard minimizationProofIsCurrent(transition), transition.results.count < 2 else { throw StageSwitchError.interrupted }
             transition.results.append((sample, last))

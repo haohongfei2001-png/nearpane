@@ -527,6 +527,6 @@ enum StageWindowPhysicalReader {
         }
         completed = true
         return .init(id:id,frame:.init(x:cg.minX,y:cg.minY,width:cg.width,height:cg.height),membership:member,
-                     onscreen:showing,minimized:minimized,focus:focused)
+                     onscreen:showing,minimized:minimized,focus:focused,focuslessApplication:focus.focuslessApplication)
     }
 }

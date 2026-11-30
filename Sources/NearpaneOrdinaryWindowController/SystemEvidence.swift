@@ -190,6 +190,9 @@ package struct FrontFocus {
     package let pid: pid_t
     package let element: AXUIElement?
     private let image: OrdinaryProcessImage
+    package var focuslessApplication: StageFocuslessApplication? {
+        element == nil ? .init(pid: pid, birth: image.launch) : nil
+    }
     private static let nativeReadTracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
     private final class PIDReadTrace {
         var reads = [[String: Any]]()
@@ -239,7 +242,7 @@ package struct FrontFocus {
             try require(ownerError == .success && owner == front, "前台焦点窗口的应用身份不符。")
             element = window
         }
-        else if error == .noValue {
+        else if error == .noValue, value == nil {
             var names: CFArray?
             step = "focused-window-attribute-names"
             let namesError = AXUIElementCopyAttributeNames(app,&names)

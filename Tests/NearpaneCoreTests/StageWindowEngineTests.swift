@@ -29,6 +29,7 @@ import Testing
     let scope = StageGroupScope(display:UUID(),nativeSpace:UUID()), epoch = UUID()
     var displayArea = SurfaceRect(width:1200,height:950)
     var sequence: UInt64 = 0, windows = [NativeSpaceWindow:StageWindowState](), focus: NativeSpaceWindow?
+    var focuslessApplication: StageFocuslessApplication?
     var stacking = [NativeSpaceWindow](), reorderOnShow = false
     var visible = [NativeSpaceWindow:StageWindowState](), writeIntents = Set<UUID>()
     var health = true, recovery = true, zeroLeases = true, canStart = true, unknownHide: UInt32?, badReadback: UInt32?
@@ -112,7 +113,8 @@ import Testing
         let read = try await read(scope, owner: owner, within: metadata)
         let sample = StageWindowSample(scope: read.scope, generation: read.generation, sequence: read.sequence,
             workArea: minimizationArea ?? read.workArea, windows: read.windows, focus: read.focus,
-            nativeID: read.nativeID, foreignFocusScope: read.foreignFocusScope, frontToBack: read.frontToBack)
+            nativeID: read.nativeID, foreignFocusScope: read.foreignFocusScope, frontToBack: read.frontToBack,
+            focuslessApplication: read.focuslessApplication)
         minimizationReads.append(sample)
         return sample
     }
@@ -129,7 +131,8 @@ import Testing
         if nextReadFails { nextReadFails = false; throw StageSwitchError.incomplete }
         sequence += 1
         return .init(scope:self.scope,generation:epoch,sequence:sequence,workArea:displayArea,windows:windows,focus:focus,nativeID:22,
-                     frontToBack: stacking.filter { windows[$0]?.visibility == .visible })
+                     frontToBack: stacking.filter { windows[$0]?.visibility == .visible },
+                     focuslessApplication: focus == nil ? focuslessApplication : nil)
     }
     func willWrite(_ c: StageWindowCommand) { beforeWrite?(c) }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
@@ -2552,6 +2555,83 @@ import Testing
         #expect(fixture.windows[target] == original && fixture.focus == target)
         try await controller.release()
         #expect(!controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: [false, true])
+    func lastNativeMinimizationWithFocuslessOriginalOwnerRefusesBeforeJournal(_ withBaseline: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[0].members[0].windowHint
+        let transition = withBaseline ? try await idleMinimizationRevalidation(groups[0], store: store,
+            fixture: fixture, session: session) : nil
+        fixture.windows[target]?.visibility = .minimized
+        fixture.focus = nil
+        fixture.focuslessApplication = .init(pid: target.pid, birth: target.birth)
+        let windows = fixture.windows, directory = store.directory, writes = fixture.writeIntents, prepared = fixture.prepared
+        let journal = profile.appendingPathComponent("stage-visibility-v1.json"), originalBytes = try Data(contentsOf: journal)
+        #expect(windows.values.contains { $0.window.pid != target.pid && $0.visibility == .visible })
+        await #expect(throws: StageSwitchError.minimizationFocusHandoffRequired) {
+            try await controller.retireMinimized(target, in: fixture.scope, revalidation: transition, current: { true })
+        }
+        #expect(try Data(contentsOf: journal) == originalBytes)
+        #expect(store.directory == directory && fixture.windows == windows && fixture.focus == nil)
+        #expect(fixture.prepared == prepared && fixture.writeIntents == writes && fixture.minimizationCommits == 0)
+        #expect(!controller.coordinator.requiresRecovery)
+        fixture.systemClose = true
+        try await controller.handoffToSystem()
+        #expect(fixture.windows[target] == windows[target] && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: ["visible-focus", "visible-sibling", "other-front-app"])
+    func nativeMinimizationHandoffControls(_ handoff: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(handoff == "visible-sibling" ? 1 : 2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let target = groups[0].members[0].windowHint, original = try #require(fixture.windows[target])
+        fixture.windows[target]?.visibility = .minimized
+        let other = try #require(fixture.windows.values.first { $0.visibility == .visible })
+        fixture.focus = handoff == "visible-focus" ? other.window : nil
+        fixture.focuslessApplication = fixture.focus == nil ? .init(pid: other.window.pid, birth: other.window.birth) : nil
+        #expect((other.window.pid == target.pid) == (handoff == "visible-sibling"))
+        try await controller.retireMinimized(target, in: fixture.scope, current: { true })
+        #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.windows[other.window] == other)
+        #expect(try readJournal(profile).pending == nil)
+        try await activate(groups[0], controller, fixture)
+        #expect(fixture.windows[target] == original && fixture.focus == target)
+        try await controller.release()
+    }
+
+    @Test func nativeMinimizationChangedFrontOwnerDuringHealthRefusesBeforeWorkerWrite() async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let target = groups[0].members[0].windowHint
+        fixture.windows[target]?.visibility = .minimized
+        fixture.focus = nil
+        let other = try #require(fixture.windows.values.first { $0.visibility == .visible && $0.window.pid != target.pid })
+        fixture.focuslessApplication = .init(pid: other.window.pid, birth: other.window.birth)
+        fixture.onPrimitiveHealth = { command in
+            if command.before.window == target && command.before.visibility == .minimized {
+                fixture.focuslessApplication = .init(pid: target.pid, birth: target.birth)
+            }
+        }
+        let windows = fixture.windows, prepared = fixture.prepared, writes = fixture.writeIntents
+        await #expect(throws: StageSwitchError.minimizationFocusHandoffRequired) {
+            try await controller.retireMinimized(target, in: fixture.scope, current: { true })
+        }
+        let entry = try #require(readJournal(profile).pending?.entries.first)
+        #expect(entry.before == windows[target] && entry.after == nil && controller.coordinator.requiresRecovery)
+        #expect(fixture.prepared == prepared && fixture.writeIntents == writes && fixture.windows == windows)
+        fixture.systemClose = true
+        try await controller.handoffToSystem()
+        let closed = try readJournal(profile)
+        #expect(closed.pending == nil && closed.owned.isEmpty && !controller.holdsWindowDispatch)
+        #expect(fixture.windows[target] == windows[target])
     }
 
     @Test func yellowMinimizeRetiresOnlyTheObservedWindowAndReturnsThroughTheSameGroupEngine() async throws {

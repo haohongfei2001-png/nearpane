@@ -18,11 +18,24 @@ public struct StageWindowState: Codable, Equatable, Sendable {
     }
 }
 
+/// The frontmost process whose supported AXFocusedWindow attribute explicitly returned no value.
+public struct StageFocuslessApplication: Codable, Equatable, Sendable {
+    public let pid: Int32, birth: UInt64
+
+    public init(pid: Int32, birth: UInt64) {
+        self.pid = pid
+        self.birth = birth
+    }
+
+    func owns(_ window: NativeSpaceWindow) -> Bool { pid == window.pid && birth == window.birth }
+}
+
 public struct StageWindowSample: Sendable {
     public let scope: StageGroupScope, generation: UUID, sequence: UInt64
     public let workArea: SurfaceRect, windows: [NativeSpaceWindow: StageWindowState]
     /// Independently matched global AXFocusedWindow and CG ID. Nil if the match is unavailable.
     public let focus: NativeSpaceWindow?
+    public let focuslessApplication: StageFocuslessApplication?
     /// Set only when the exact focused window is independently visible on another physical display.
     public let foreignFocusScope: StageGroupScope?
     public let nativeID: UInt64?
@@ -30,11 +43,27 @@ public struct StageWindowSample: Sendable {
     public let frontToBack: [NativeSpaceWindow]
     public init(scope: StageGroupScope, generation: UUID, sequence: UInt64, workArea: SurfaceRect,
                 windows: [NativeSpaceWindow: StageWindowState], focus: NativeSpaceWindow?, nativeID: UInt64? = nil,
-                foreignFocusScope: StageGroupScope? = nil, frontToBack: [NativeSpaceWindow] = []) {
+                foreignFocusScope: StageGroupScope? = nil, frontToBack: [NativeSpaceWindow] = [],
+                focuslessApplication: StageFocuslessApplication? = nil) {
         self.scope = scope; self.generation = generation; self.sequence = sequence
         self.workArea = workArea; self.windows = windows; self.focus = focus; self.nativeID = nativeID
         self.foreignFocusScope = foreignFocusScope
         self.frontToBack = frontToBack
+        self.focuslessApplication = focuslessApplication
+    }
+
+    @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow) throws {
+        // Clearing AXMinimized off-desktop can make this last window key again,
+        // even though AXFocusedWindow correctly had no value after the yellow click.
+        if windows[window]?.visibility == .minimized, focus == nil, foreignFocusScope == nil,
+           let app = focuslessApplication, app.owns(window),
+           !windows.values.contains(where: { $0.visibility == .visible && app.owns($0.window) }) {
+            StageEngineLifecycleTrace.record("minimization-kept-native", [
+                "window": window.number, "frontPID": app.pid, "frontBirth": app.birth,
+                "sampleSequence": sequence, "generation": generation.uuidString, "home": nativeID ?? 0,
+                "visibleOriginals": windows.values.filter { $0.visibility == .visible }.count])
+            throw StageSwitchError.minimizationFocusHandoffRequired
+        }
     }
 }
 
@@ -83,6 +112,7 @@ public extension StageWindowSession {
 
 public enum StageSwitchError: LocalizedError, Equatable {
     case busy, unavailable, interrupted, workAreaObstructed, incomplete, ownership, recoveryRequired, superseded
+    case minimizationFocusHandoffRequired
 
     public var errorDescription: String? {
         switch self {
@@ -94,6 +124,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         case .ownership: return "窗口归属已变化，请重新选择。"
         case .recoveryRequired: return "上一次窗口操作仍有待确认的恢复记录。"
         case .superseded: return "已收到新的工作集合选择。"
+        case .minimizationFocusHandoffRequired: return "前台应用的最后一个窗口已保留原生最小化状态。"
         }
     }
 }
@@ -466,6 +497,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   let layout = StageGroupWindow.relativeFrame(before.frame, in: first.workArea),
                   existing.members.count == 1 || !ledger.owned.contains(where: { $0.group == existing.id })
             else { throw StageSwitchError.ownership }
+            try first.requireMinimizationHandoff(for: window)
             let directory = store.directory, intent = UUID(), primitive = UUID()
             func recordPending(group: UUID, member: UUID) throws {
                 try update {
@@ -635,7 +667,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   sample.focus.map({ sample.windows[$0]?.visibility == .visible }) != false,
                   sample.frontToBack == baseline.frontToBack.filter({ $0 != window }),
                   contains(sample.workArea, baseline.workArea),
-                  observed.map({ sample.workArea == $0.workArea && sample.focus == $0.focus }) != false,
+                  observed.map({ sample.workArea == $0.workArea && sample.focus == $0.focus &&
+                      sample.focuslessApplication == $0.focuslessApplication }) != false,
                   ledger.owned.allSatisfy({ $0.owner == owner && sample.windows[$0.hidden.window] == $0.hidden })
             else { throw StageSwitchError.recoveryRequired }
             observed = sample
