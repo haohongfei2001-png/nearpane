@@ -63,7 +63,7 @@ actor TrayFileStore: TrayFileStorage {
 }
 
 enum TrayContentSlot: Equatable, Hashable {
-    case shot(UUID), camera, folder, file(UUID)
+    case shot(UUID), camera, folder, file(UUID), spacer
 
     static func visible(shots: [UUID], files: [UUID], camera: Bool, capacity: Int = 4) -> [Self] {
         let limit = min(4, max(2, capacity))

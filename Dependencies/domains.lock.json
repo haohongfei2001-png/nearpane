@@ -356,6 +356,10 @@
           }
         },
         "compiledSHA256": "2fa1694efc41e3022c61248a91beb63daf5364638151bae6b016560dbfa9bbc2"
+      },
+      "warehouseCore": {
+        "patchSHA256": "c37e9536041901e6ba681a4ba5c6ac17345a130b660208f2520358c43bc21dcb",
+        "compiledSHA256": "ccdd42021b9f00edadf1d5135042046186e2050573f17e8c4443785d7dccfb02"
       }
     }
   }

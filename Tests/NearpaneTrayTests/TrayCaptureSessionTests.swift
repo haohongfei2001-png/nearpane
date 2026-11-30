@@ -183,7 +183,7 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget() async throws {
+    @Test func passiveDismissalAndExpiryKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
         #expect(f.module.expanded && f.controller.isActive)
@@ -199,10 +199,10 @@ struct TrayCaptureSessionTests {
         try #require(f.module.hasRecentHistory)
         let session = f.controller.activeSessionID
         f.module.dismissCaptureMenuIfIdle()
-        f.module.showRecentHistory(true)
-        f.module.navigate(up: true)
+        f.module.visibilityNow = { Date().addingTimeInterval(3600) }
+        f.module.recomputeVisibleScreenshots()
         #expect(f.controller.activeSessionID == session && f.controller.isActive)
-        #expect(f.module.expanded && f.module.captureSelection == .region && !f.module.showingRecentHistory)
+        #expect(f.module.expanded && f.module.captureSelection == .region)
         #expect(f.module.slots.contains(.camera))
         f.module.capture(.region)
         #expect(!f.controller.isActive && !f.module.expanded)

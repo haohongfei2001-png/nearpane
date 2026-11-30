@@ -11,7 +11,11 @@ The existing installed 101 application and user profile have not been replaced.
 - Three window/region/full-screen slots; entry starts the saved default immediately.
 - A real mouse-operable neutral cancel cover, animated between the physical slots.
 - Saved default capture setting; temporary mode changes remain temporary.
-- Updating obsolete four-button tests to V2.3; cloud native compilation pending.
+- Replaced tray history modes/paging with native NSScrollView + reusable NSCollectionView cells.
+- Per-import visibility (default two minutes), persisted settings, explicit off, legacy duration read-through and wake refresh. Expiry never changes files or database visibility.
+- Stable item + point-offset scroll anchors; one camera at the latest end, all stored screenshots accessible beyond twenty.
+- Host-only pinned QueueStore adaptation expands warehouse history admission without bypassing reservations, revisions, retired media or receipt rules.
+- Updating obsolete four-button/paging tests; new lifecycle/order/anchor regressions. Native verification pending.
 
 ## Required before release
 Continuous warehouse scrolling and import-time visibility, accurate window selection/output,

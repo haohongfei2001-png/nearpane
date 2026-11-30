@@ -29,13 +29,49 @@ public struct TraySurface: View {
                               height: max(1, outer.size.height - 2 * pad - CGFloat(rows - 1) * rowGap))
             let cell = CGSize(width: max(1, min(room.width / 2, settings.measures[.cellWidth]?.points(in: room.width) ?? room.width)),
                               height: max(1, min(room.height / CGFloat(rows), settings.measures[.cellHeight]?.points(in: room.height) ?? room.height)))
-            LazyVGrid(columns: [GridItem(.fixed(cell.width), spacing: gap), GridItem(.fixed(cell.width))], spacing: rowGap) {
-                ForEach(slots, id: \.self) { slot in
+            TrayWarehouseScroll(module: module, slots: slots, viewport: outer.size, cell: cell,
+                                columnGap: gap, rowGap: rowGap, padding: pad,
+                                captureActive: module.captureSelection != nil) { slot in
+                AnyView(slotView(slot, cell: cell, unit: outer.size.width / 246))
+            }
+            .contentShape(Rectangle())
+            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .onHover { inside in if inside { module.prepareAttachments() } }
+            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+                let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+                guard !files.isEmpty else { return false }
+                Task {
+                    for provider in files {
+                        let url: URL? = await withCheckedContinuation { resume in
+                            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                                resume.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
+                            }
+                        }
+                        if let url, url.isFileURL { await module.importFiles([url]) }
+                    }
+                }
+                return true
+            }
+            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
+            .onExitCommand { module.collapseMenu() }
+            .overlay(alignment: .bottomLeading) {
+                if let message = module.issue ?? module.attachmentFeedback {
+                    Text(message).font(.caption2).lineLimit(2).help(message)
+                        .padding(3).background(.background, in: RoundedRectangle(cornerRadius: 4)).allowsHitTesting(false)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func slotView(_ slot: TrayContentSlot, cell: CGSize, unit: CGFloat) -> some View {
                     Group {
                         switch slot {
+                        case .spacer:
+                            Color.clear.accessibilityHidden(true)
                         case .shot(let id):
                             if let row = module.displayedRows.first(where: { $0.id == id }) {
-                                thumbnail(row, cell: cell, unit: outer.size.width / 246)
+                                thumbnail(row, cell: cell, unit: unit)
                             }
                         case .camera:
                             if module.expanded {
@@ -73,49 +109,9 @@ public struct TraySurface: View {
                         // A screenshot already owns a fitted rim. Its unused
                         // slot stays clear instead of becoming a second card.
                         if case .shot = slot { Color.clear }
+                        else if case .spacer = slot { Color.clear }
                         else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
                     }
-                }
-            }
-            .padding(pad)
-            .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
-            .contentShape(Rectangle())
-            .background { TrayScrollObserver(module: module) }
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
-            .onHover { inside in if inside { module.prepareAttachments() } }
-            .onDrop(of: [.fileURL], isTargeted: nil) { providers in
-                let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
-                guard !files.isEmpty else { return false }
-                Task {
-                    for provider in files {
-                        let url: URL? = await withCheckedContinuation { resume in
-                            provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
-                                resume.resume(returning: data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) })
-                            }
-                        }
-                        if let url, url.isFileURL { await module.importFiles([url]) }
-                    }
-                }
-                return true
-            }
-            .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
-            .onExitCommand { module.collapseMenu() }
-            .contextMenu {
-                if module.hasRecentHistory {
-                    Button(module.showingRecentHistory ? "返回当前托盘" : "最近截图") {
-                        module.showRecentHistory(!module.showingRecentHistory)
-                    }.disabled(module.captureSelection != nil)
-                }
-                Button("向前翻页") { module.navigate(up: true) }
-                Button("向后翻页") { module.navigate(up: false) }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if let message = module.issue ?? module.attachmentFeedback {
-                    Text(message).font(.caption2).lineLimit(2).help(message)
-                        .padding(3).background(.background, in: RoundedRectangle(cornerRadius: 4)).allowsHitTesting(false)
-                }
-            }
-        }
     }
 
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
@@ -424,7 +420,7 @@ private struct ThumbnailHit: NSViewRepresentable {
             return
         }
         view.setAccessibilityRole(.button)
-        let action = module.showingRecentHistory ? "再次附加到草稿" : "附加到草稿"
+        let action = row.visibility != .visible ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
         view.toolTip = action
     }
@@ -485,48 +481,6 @@ private struct ThumbnailHit: NSViewRepresentable {
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row, let press = module.beginPress(row) else { return false }
             Task { await module.finishPress(press) }; return true
-        }
-    }
-}
-
-private struct TrayScrollObserver: NSViewRepresentable {
-    let module: TrayModule
-    func makeNSView(context: Context) -> ScrollView { ScrollView(module: module) }
-    func updateNSView(_ view: ScrollView, context: Context) { view.module = module }
-    static func dismantleNSView(_ view: ScrollView, coordinator: ()) { view.stop() }
-
-    final class ScrollView: NSView {
-        var module: TrayModule
-        private var monitor: Any?
-        private var sum: CGFloat = 0
-        private var used = false
-        private var lastTime: TimeInterval = 0
-        init(module: TrayModule) { self.module = module; super.init(frame: .zero) }
-        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow(); stop()
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                guard let self, event.window === self.window,
-                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                self.scroll(event); return nil
-            }
-        }
-        func stop() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
-        private func scroll(_ event: NSEvent) {
-            guard event.momentumPhase.isEmpty else { return }
-            let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
-            if !event.hasPreciseScrollingDeltas && event.phase.isEmpty {
-                if delta != 0 { module.navigate(up: delta > 0) }; return
-            }
-            if event.phase.contains(.began) || (event.phase.isEmpty && event.timestamp - lastTime > 0.35) {
-                used = false; sum = 0
-            }
-            lastTime = event.timestamp
-            guard !used else { return }
-            sum += delta
-            if abs(sum) >= 8 { used = true; module.navigate(up: sum > 0); sum = 0 }
         }
     }
 }

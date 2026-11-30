@@ -399,6 +399,17 @@ public struct SettingsView: View {
                         }
                         Text("点击托盘的截图入口立即开始；会话内切换方式不会改变默认设置。")
                             .font(.callout).foregroundStyle(.secondary)
+                        Picker("截图在托盘中的显示时间", selection: Binding(get: { tray.screenshotDisplaySeconds }, set: { tray.setScreenshotDisplaySeconds($0) })) {
+                            ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
+                                Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
+                            }
+                            if let saved = tray.screenshotDisplaySeconds, ![30.0, 60, 120, 300, 600, 1800].contains(saved) {
+                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
+                            }
+                            Text("不自动收起").tag(Optional<Double>.none)
+                        }
+                        Text("从每张截图收录时独立计时；修改后立即按原收录时间重算。到期不删除，向下滚动仍可附加或拖拽。")
+                            .font(.callout).foregroundStyle(.secondary)
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
                         } else if domains?.candidate != true || tray.productAttachments {

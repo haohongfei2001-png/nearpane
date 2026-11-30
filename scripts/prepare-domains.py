@@ -257,6 +257,18 @@ def voice_bindings(cache, pin, updates=None):
                     "saytile-capture-readiness.patch", adjustment)
 
 
+def warehouse_core_bindings(cache, pin):
+    """Host-only warehouse admission; immutable upstream and resource module are untouched."""
+    adjustment = pin.get("warehouseCore")
+    if adjustment is None:
+        return
+    upstream = cache / key(pin) / "Sources/RiftletCore"
+    original = upstream / "QueueStore.swift"
+    links = {child.name: child for child in upstream.iterdir() if child != original}
+    dest = cache / ("core-" + key(pin) + "-" + adjustment["compiledSHA256"])
+    module_bindings(cache, dest, links, original, "riftlet-warehouse-QueueStore.patch", adjustment)
+
+
 def adapter_bindings(cache, pin):
     if "resourceRouting" in pin:
         return routed_adapter_bindings(cache, pin)
@@ -492,6 +504,7 @@ def main():
                     "Pinned SQLite module definitions no longer match")
         adapter_bindings(cache, pins["riftlet"])
         capture_bindings(cache, pins["riftlet"])
+        warehouse_core_bindings(cache, pins["riftlet"])
         tray_bindings(cache, pins["riftlet"])
         voice_bindings(cache, pins["saytile"], updates)
         if args.package_resources:
