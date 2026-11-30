@@ -762,10 +762,28 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             if(samples.count==2){matched=YES;break;}
             pump(.06);
         } while(NSProcessInfo.processInfo.systemUptime<deadline);
-        NSDictionary *report=@{@"schema":@1,@"nonce":config[@"nonce"],@"mode":mode,
+        NSMutableDictionary *report=[@{@"schema":@1,@"nonce":config[@"nonce"],@"mode":mode,
             @"status":matched?@"INDEPENDENT_READBACK_PASS":@"UNKNOWN",@"windowWrites":@0,
             @"observations":matched?samples:@[last],@"cleanup":[NSNumber numberWithBool:homeMode&&matched],
-            @"qualificationGranted":@NO};
+            @"qualificationGranted":@NO} mutableCopy];
+        if(!matched&&[config[@"diagnoseInventoryDelta"] isEqual:@YES]) {
+            NSArray *opening=allSpaces();
+            NSMutableArray *details=[NSMutableArray array];
+            if(opening)for(NSNumber *sid in [NSOrderedSet orderedSetWithArray:opening]){
+                if([original containsObject:sid]||details.count>=8)continue;
+                uint64_t members[8192];int32_t type=0;
+                int kind=np_stage_space_type(connection,sid.unsignedLongLongValue,&type);
+                int count=np_stage_occupants(connection,sid.unsignedLongLongValue,members,8192);
+                NSMutableArray *enrolled=[NSMutableArray array];
+                for(int i=0;i<count;i++)if([numbers containsObject:@(members[i])])[enrolled addObject:@(members[i])];
+                [details addObject:@{@"space":sid,@"typeRead":@(kind),@"type":kind==1?@(type):NSNull.null,
+                    @"occupantCountRead":@(count),@"enrolledOccupants":count>=0?enrolled:NSNull.null}];
+            }
+            NSArray *closing=allSpaces();
+            report[@"unmatchedInventoryDiagnostic"]=@{@"opening":opening?:NSNull.null,@"closing":closing?:NSNull.null,
+                @"sameAsFailedObservation":@([opening isEqual:last[@"observedSpaceInventory"]]&&[opening isEqual:closing]),
+                @"extraDetails":details,@"windowWrites":@0};
+        }
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         BOOL saved=data&&[data writeToFile:resultPath options:NSDataWritingAtomic error:NULL];
         return matched&&saved?0:1;

@@ -430,13 +430,20 @@ int32_t np_stage_create(int32_t c,uint64_t *created) {
     @autoreleasepool { @try {
         if (!same(c) || !api.create || !created) return 0;
         *created=api.create(c,1,0);
+        if(getenv("NP_SPACES_TOPOLOGY_TRACE"))
+            fprintf(stderr,"{\"event\":\"spacesNativeMutation\",\"operation\":\"create\",\"space\":%llu,\"uptime\":%.9f}\n",
+                    (unsigned long long)*created,NSProcessInfo.processInfo.systemUptime);
         return *created ? 1 : -1;
     } @catch(NSException *e) { return -1; } }
 }
 int32_t np_stage_destroy(int32_t c,uint64_t sid) {
     @autoreleasepool { @try {
         if (!same(c) || !api.destroy || !sid) return 0;
-        return api.destroy(c,sid)==0 ? 1 : -1;
+        int code=api.destroy(c,sid);
+        if(getenv("NP_SPACES_TOPOLOGY_TRACE"))
+            fprintf(stderr,"{\"event\":\"spacesNativeMutation\",\"operation\":\"destroy\",\"space\":%llu,\"result\":%d,\"uptime\":%.9f}\n",
+                    (unsigned long long)sid,code,NSProcessInfo.processInfo.systemUptime);
+        return code==0 ? 1 : -1;
     } @catch(NSException *e) { return -1; } }
 }
 @protocol NPAddRemove

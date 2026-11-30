@@ -967,6 +967,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     workers = profile_return(product_dir, [product_dir / "profile"])
                     product["originalProfileReturn"] = workers
                     home = readback_configuration(engine, {}, executable, "home")
+                    home["diagnoseInventoryDelta"] = True
                     workers["matchingHostWorkers"] = [w for w in workers["workers"] if
                         (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
                         (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]

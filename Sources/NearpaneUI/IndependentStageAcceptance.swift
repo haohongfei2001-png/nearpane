@@ -1654,6 +1654,14 @@ import Security
 
     private static func exerciseRapidTakeover(final: Target, companions: [Target], nonce: UUID,
                                               panel: NSWindow, panels: DisplayPanels, owner: UUID) async -> [String: Any] {
+        func inventorySample() -> [String: Any] {
+            let began = ProcessInfo.processInfo.systemUptime
+            let ids = NPReadAllSpaceNumbers() as? [UInt64]
+            let current = currentDesktop()
+            return ["start": began, "end": ProcessInfo.processInfo.systemUptime,
+                    "all": ids as Any? ?? NSNull(), "current": current?.id as Any? ?? NSNull(),
+                    "currentType": current?.kind as Any? ?? NSNull()]
+        }
         func fullScreenFlag() -> Bool? {
             guard let state = ownerState(final, nonce: nonce), let rows = state["windows"] as? [[String: Any]],
                   rows.count == 1, let row = rows.first, row["number"] as? UInt32 == final.window.number else { return nil }
@@ -1671,6 +1679,7 @@ import Security
             "pid": final.fixture.pid, "birth": final.fixture.birth, "home": final.home, "yielded": false,
             "returnedFromFullscreen": false]
         guard currentDesktop()?.id == final.home, fullScreenFlag() == false else { return proof }
+        proof["beforeFullscreenRequest"] = inventorySample()
         proof["requested"] = ProcessInfo.processInfo.systemUptime
         var issued = false
         let acknowledged = await ownerCommand(final, action: "fullscreen", nonce: nonce, onIssued: { issued = true })
@@ -1685,6 +1694,7 @@ import Security
         }
         if let fullscreen, acknowledged {
             proof["fullscreen"] = fullscreen
+            proof["afterFullscreenEntry"] = inventorySample()
             proof["entryObserved"] = ProcessInfo.processInfo.systemUptime
             if let reads = await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true),
                currentFullscreen() == fullscreen, !panel.isVisible {
@@ -1694,10 +1704,12 @@ import Security
         // On a partial entry, unwind only the positively identified original
         // owner window. The runner also keeps independent home and exit evidence.
         if fullScreenFlag() == true {
+            proof["beforeFullscreenReturn"] = inventorySample()
             proof["returnRequested"] = ProcessInfo.processInfo.systemUptime
             let acknowledgedExit = await ownerCommand(final, action: "fullscreen", nonce: nonce)
             let home = await waitDesktop(final.home, seconds: 6)
             proof["returnAcknowledged"] = acknowledgedExit
+            proof["afterFullscreenReturn"] = inventorySample()
             proof["returnedFromFullscreen"] = acknowledgedExit && home && fullScreenFlag() == false
         }
         proof["ended"] = ProcessInfo.processInfo.systemUptime
