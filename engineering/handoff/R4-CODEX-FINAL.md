@@ -5,6 +5,8 @@
 
 ## 12 月 1 日接续
 
+实体验收可以在操作者新建的两张相邻普通桌面进行。独立观察器会核对前后完整 ordinary 清单、两张临时桌面的真实成员和原 worker 退场。该入口的 6 项桌面及 9 项手势回归通过，实际三指动作尚待执行。[操作员桌面入口](../../scripts/acceptance/independent-stage/README.md#operator-owned-adjacent-desktops-on-the-target-mac)。托管补充实验在同一会话先读原始 B 焦点，再测从未显示的真实文档与非激活面板，最后执行会令 A1 原 AX 对象失效的 orderOut。整合后的五件现场工具已实际编译及签名自检。
+
 46511337590 的真实文档 A1 在另一普通桌面和同桌面 orderOut 两个负例中都保留可独立验证的双向 Space 成员。后者与 TUINSWindow 有相同 frame、layer 和 onscreen 状态，五个底层表面均无双向成员。A1 原 AX 对象在 orderFront 后失效，随后的 B 黄钮焦点臂未执行。原三窗及两张临时桌面均已归还。`121bf0ff` 增加原 worker 的只读交叉读数，逐一对应 CG、AppKit 全桌面可见列表及所有 Space 的正向和反向结果。作用域仍需验证未曾显示的真实文档与面板。另在 `40c7e4a4` 修复了已在屏幕 ID 清单中、下一次 CG 描述返回时却丢失的窗口被误读为离屏的问题，缺项返回未知。[原始双负例与失效对象](../verification/independent-stage/yellow-focus-46511337590/manifest.json)。
 
 `b3b69d0d` 接通原 worker 的应用可见性补偿。已持久化且可能已写入的原事务遇到 Host 退出时，只在原 owner、自然接手的前台对象、窗口身份、原输入和原归还权限仍齐全时尝试一次取消隐藏，并双读真实终态。94 项 Rust Spaces 和 8 项文件/进程恢复测试通过。生产普通黄钮入口尚未发出应用级 hide。
