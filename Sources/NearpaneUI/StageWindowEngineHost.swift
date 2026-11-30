@@ -151,8 +151,8 @@ import NearpaneOrdinaryWindowRuntime
                     }
                     waiter = continuation
                 }
-            } onCancel: { [weak self] in
-                Task { @MainActor in self?.cancel() }
+            } onCancel: {
+                Task { @MainActor [weak self] in self?.cancel() }
             }
             return !Task.isCancelled && !cancelled && current() && clock() < deadline && result == true
         }
@@ -1781,8 +1781,8 @@ import NearpaneOrdinaryWindowRuntime
             let id = UUID()
             await withTaskCancellationHandler {
                 await withCheckedContinuation { minimizationWaiters[id] = $0 }
-            } onCancel: { [weak self] in
-                Task { @MainActor in self?.minimizationWaiters.removeValue(forKey: id)?.resume() }
+            } onCancel: {
+                Task { @MainActor [weak self] in self?.minimizationWaiters.removeValue(forKey: id)?.resume() }
             }
         }
         return nil

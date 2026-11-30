@@ -218,8 +218,8 @@ struct IndependentStageMinimizeOrder {
             let id = UUID()
             await withTaskCancellationHandler {
                 await withCheckedContinuation { preparationWaiters[id] = $0 }
-            } onCancel: { [weak self] in
-                Task { @MainActor in self?.preparationWaiters.removeValue(forKey: id)?.resume() }
+            } onCancel: {
+                Task { @MainActor [weak self] in self?.preparationWaiters.removeValue(forKey: id)?.resume() }
             }
         }
         return false

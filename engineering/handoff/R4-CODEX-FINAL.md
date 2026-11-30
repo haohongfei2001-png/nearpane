@@ -35,6 +35,8 @@ Swift 在 WAL 前与派发前识别原前台有证 noValue；worker 在取 slot 
 
 后续发行工具预设为 0.1.0（102）。Spaces 通过独立签名模块分发可删除的 worker，宿主核验实际安装模块的 ABI、SHA 和签名。已有模块迁移、私有管道父子关联、原 profile 旧账本兼容及删除前归还进入原 PR。正式 pin 在签名前绑定独立 P-256 公钥和 evidence UUID；完整实体资格只可在对同一最终 Host 和 worker 实测后签发。未创建 102 正式成品、tag、Release 或 appcast。[工程预设及门禁](../../docs/release/0.1.0/ENGINEERING.md)。
 
+**所有者裁决（11 月 30 日）。** 黄色按钮必须一次操作立即将原窗口交给 Nearpane 的组缩略图。即使是前台应用最后可见原窗，也不能把 Dock 项保留到下一次操作作为正式行为。保护性拒绝只防止隐藏目标收键。先在当前 macOS 对照原生台前调度的同应用多窗与最后一窗，再以实测选择转换或交接方法。不激活无关应用，不更改 Dock 全局设置。两次 setter 拒绝仅排除了已实测的调用，不能据此宣称系统无法实现。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
