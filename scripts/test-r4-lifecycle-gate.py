@@ -63,7 +63,7 @@ class LifecycleGateTests(unittest.TestCase):
                              foreignProcess=True, geometryPreserved=True, windowSpaceCount=1, spaceContainsWindow=True,
                              expectedSpace=space, windowSpace=space, expectedOnScreen=space == 11, onScreen=int(space==11))
                 windows.append(w)
-            observed = dict(pid=worker["pid"], birth=worker["birth"], requested=True, verified=True,
+            observed = dict(pid=worker["pid"], birth=worker["birth"], requested=1, verified=True,
                             originalIdentityLive=not home, observedBirth=0 if home else worker["birth"],
                             originalIdentityGone=home, readBytes=0 if home else 100, readErrno=3 if home else 0)
             sample = dict(verified=True, worker=observed, hostUnchanged=True, originalInventoryRestored=home,
@@ -131,7 +131,7 @@ class LifecycleGateTests(unittest.TestCase):
                 (self.restart,"ledgerBeforeRestartSHA256","8"*64),
                 (self.prior,"enrolledProfile","/wrong"),(self.last,"nonce",str(uuid.uuid4())),
                 (self.final["authorityAfterReturn"],"wal","absent"),
-                (row,"observedSpaceInventory",[11,91]), (row["worker"],"readErrno",1),
+                (row,"observedSpaceInventory",[11,91]), (row["worker"],"readErrno",1), (row["worker"], "requested", 1.0),
                 (row["windows"][1],"observedFrame",[0,0,200,300]), (row["windows"][0],"windowSpaceCount",2),
                 (self.events[0],"laterR4InputsIssued",True), (self.events[2]["observations"][1],"axWindowsRead",-25204),
                 (self.events[3]["observations"][1],"originalOwnerGenerationExited",False)):

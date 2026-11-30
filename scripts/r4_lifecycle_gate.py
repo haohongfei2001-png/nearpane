@@ -40,7 +40,7 @@ def check_readback(raw, nonce, worker, mode, *, departed=None):
         witness = sample["worker"]
         inventory = sample.get("observedSpaceInventory")
         require(sample.get("verified") is True and sample.get("hostUnchanged") is True
-                and witness.get("requested") is True and witness.get("verified") is True
+                and type(witness.get("requested")) in (int, bool) and witness["requested"] == 1 and witness.get("verified") is True
                 and stamp(witness) == stamp(worker) and isinstance(inventory, list) and inventory
                 and all(type(v) is int and v > 0 for v in inventory) and len(set(inventory)) == len(inventory),
                 "original worker or complete Space inventory unavailable")

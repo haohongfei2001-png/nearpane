@@ -269,7 +269,7 @@ def main():
     parser.add_argument('--tools-archive', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--candidate', type=Path, help='Omit for a signed empty HOLD feed')
-    parser.add_argument('--acceptance', type=Path, help='Actual new-candidate 18-gate evidence receipt')
+    parser.add_argument('--acceptance', type=Path, help='Actual acceptance receipt for the selected public release preset')
     args = parser.parse_args()
     result = prepare_feed(args.output.absolute(), args.tools_dir.resolve(), args.tools_archive.absolute(),
                           candidate=args.candidate.resolve() if args.candidate else None,

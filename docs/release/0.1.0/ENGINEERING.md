@@ -1,10 +1,10 @@
 # Spaces 后续发行预设
 
-工程预设为 0.1.0（104）。尚待原 PR 的实体资格、最终宿主接入和同一签名成品升级验收。0.0.0（101）已经独立发布。0.0.1（103）由 PR #35 单独推进。当前参数取自 PublicReleasePreset.swift。正式签名前读取 main 的正式网站清单、appcast、Host 源码以及 Dependencies/nearpane-release-tracks.json 所列发行 PR 的实际 Info.plist。每项保留提交、路径和文件 SHA-256。其他已批准的发行候选也在该清单登记 PR、版本、已审提交和最低保留 build。候选 build 必须高于全部读数；冲突时更新受审预设并重新构建。此前 102、103 的工程收据保留各自版本范围。
+工程预设为 0.1.0（106）。尚待原 PR 的实体资格、最终宿主接入和同一签名成品升级验收。0.0.0（101）已经独立发布。0.0.1（105）由 PR #35 单独推进。当前参数取自 PublicReleasePreset.swift。正式签名前读取 main 的正式网站清单、appcast、Host 源码以及 Dependencies/nearpane-release-tracks.json 所列发行 PR 的实际 Info.plist。每项保留提交、路径和文件 SHA-256。其他已批准的发行候选也在该清单登记 PR、版本、已审提交和最低保留 build。候选 build 必须高于全部读数；冲突时更新受审预设并重新构建。此前 build 的工程收据保留各自版本范围。
 
 在同一 shell 设置 `export NEARPANE_PUBLIC_PRESET=spaces-r4` 后使用现行 `scripts/build-public-release.sh`、`scripts/public-release.py` 和 `scripts/prepare-update-appcast.py`。所有步骤都须使用此预设和同一候选目录。准备、Developer ID 封签、公证、staple、Gatekeeper 和最终门禁沿用首发入口。启动生产资格测试前应先核实实际运行的是最终签名宿主及已安装的已签名 Spaces 模块。
 
-- 新安装预装音乐。Riftlet 和 Spaces 在模块页下载。104 的三个模块来自新的 `nearpane-modules-0.1.0-104` 标签，模块安装目录与删除标记沿用原 ID。101 与已发行的后继旧版均须核验同一用户的资料、模块删除与启用状态及顺序。构建覆盖 0.0.1 用户的候选时传入 `--upgrade-from /path/to/Nearpane.app`。打包器从该版本经正式签名、公证装订的原应用复制并封存模块目录。升级只接受该目录与宿主封存摘要、原安装收据和模块签名共同确认的资源。待发布版本占用 build；实际已公开的前序还须提供其装订的原 Host。最终 GO 和生成 appcast 前会再读清单，拒绝冻结后的冲突或缺失的已公开迁移来源。
+- 新安装预装音乐。Riftlet 和 Spaces 在模块页下载。三个模块使用本预设生成的独立模块标签 `nearpane-modules-<version>-<build>`，模块安装目录与删除标记沿用原 ID。101 与已发行的后继旧版均须核验同一用户的资料、模块删除与启用状态及顺序。构建覆盖 0.0.1 用户的候选时传入 `--upgrade-from /path/to/Nearpane.app`。打包器从该版本经正式签名、公证装订的原应用复制并封存模块目录。升级只接受该目录与宿主封存摘要、原安装收据和模块签名共同确认的资源。待发布版本占用 build；实际已公开的前序还须提供其装订的原 Host。最终 GO 和生成 appcast 前会再读清单，拒绝冻结后的冲突或缺失的已公开迁移来源。
 - Spaces 模块归档含已签名的实际 worker。签名后的摘要写入 Host 和模块清单。Host 保留本身的 SpaceAction 和 Guardian 助手。模块未安装或签名、ABI、原始字节不匹配时须拒绝启动。卸载前须先停用并归还窗口。
 - 在隔离目录保留三个模块 ZIP、Host ZIP 和 DMG。正式 Host 标签为 `nearpane-v0.1.0`，仅接收 Host ZIP 和 DMG。模块资源单独发行，不从历史工程 Draft 批量复制资产。
 - 公证后将最终 `package-verification.json` 的 `app.bundleTreeSHA256` 与 `app.spacesWorkerSHA256` 绑定至真实验收记录。首发 18 项继续适用。新增 6 组 R4 项及每个分项名称列在 `scripts/public-release.py` 的 `R4_QUALIFICATION`。验收记录顶层 `r4Environment` 记录实际物理设备、内核、SIP、现场会话、hostCDHash 和预分配的 evidenceID（大写 UUID）。每组的 `observation` 指向同组按 SHA-256 索引的 JSON，包含 schema 1、scenario、精确 sourceRevision、executableSHA256、spacesWorkerSHA256、physicalConsole、cleanup；每条 observations 对应实际观测的 status 及同组 raw 路径。连续选择项还记录七种 measurements 样本。原始证据需要能复核各结论及实测条件。
@@ -22,7 +22,7 @@ python3 scripts/public-release.py qualification-payload "$candidate" --measureme
 python3 scripts/public-release.py qualification-envelope "$candidate" --payload "$payload" --signature "$signature"
 ```
 
-工具验证签名后在候选目录产生 `Nearpane-0.1.0-104-r4-evidence.json`。仅将此 sidecar 与对应三个模块 ZIP 发布到 `nearpane-modules-0.1.0-104`。Host 的 ZIP 与 DMG 保持签发前的成品字节。普通用户显式下载 Spaces 时会自动验证并原子写入当前资料的 `StageEngineEvidence/<UUID>.json`，卸装保留此凭证以支持旧所有者归还和同产品重开。重新启动仍核查签名、所装 Host、已签 worker 与实际环境。用户在其他硬件或拓扑上安装分发模块，不会因此取得调度资格。
+工具验证签名后在候选目录产生 `Nearpane-<version>-<build>-r4-evidence.json`。仅将此 sidecar 与对应三个模块 ZIP 发布到 `nearpane-modules-<version>-<build>`。Host 的 ZIP 与 DMG 保持签发前的成品字节。普通用户显式下载 Spaces 时会自动验证并原子写入当前资料的 `StageEngineEvidence/<UUID>.json`，卸装保留此凭证以支持旧所有者归还和同产品重开。重新启动仍核查签名、所装 Host、已签 worker 与实际环境。用户在其他硬件或拓扑上安装分发模块，不会因此取得调度资格。
 
 预发布门禁验证同一候选的本地 sidecar。完整 GO 和更新准备还要求从固定模块标签匿名回读完全一致的 sidecar。该凭证仅代表其中绑定的物理配置；发行工具同时检查其余独立的 Host、模块与升级验收。
 
