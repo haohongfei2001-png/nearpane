@@ -71,6 +71,7 @@ mod mac {
             on_screen: u32,
             allow_minimized: u32,
         ) -> i32;
+        fn np_stage_original_ax_frame(witness: *mut c_void, rect: *mut f64) -> i32;
         fn np_stage_release(witness: *mut c_void);
         fn np_stage_launch_token() -> *mut c_void;
         fn np_stage_launch_candidate_token() -> *mut c_void;
@@ -233,10 +234,13 @@ mod mac {
         }
         let original_focus = retained(1);
         let original = Witness::Minimized(retained(2));
-        let restored = Witness::Minimized(retained(3));
+        let retained_receiver = retained(3);
+        let restored = Witness::Minimized(retained_receiver.clone());
         let scope = SiblingScope { connection: 0, pid: 0, birth: 0, home: 10, hidden: 12,
             target: 52, receiver: 54, target_rect: [0.;4], receiver_rect: [0.;4], hid: [0;5] };
         let system = System::default();
+        let candidate = system.restored_document_candidate(&restored);
+        assert!(matches!(candidate, Some(Witness::Document(ref r)) if Arc::ptr_eq(r, &retained_receiver)));
         assert!(matches!(system.sibling_focus(&original_focus, &original, &restored, &scope),
             Err(Fault(UNKNOWN, Why::Identity))));
         let unexpected_authority = || panic!("a retained minimized receiver cannot request writer authority");
@@ -394,6 +398,20 @@ mod mac {
             let Witness::Minimized(reference) = witness else { return Delivery::Refused; };
             delivery(unsafe { np_stage_clear_minimized(reference.0.as_ptr(), w.number, w.pid, w.birth, focus.0.as_ptr(),
                 std::ptr::from_ref(a).cast(), mini_write_allowed::<A>) })
+        }
+        fn restored_document_frame(&self, w: &Witness) -> Check<[f64; 4]> {
+            let Witness::Document(original) = w else { return Err(unknown(Why::Identity)); };
+            let mut frame = [0.; 4];
+            match unsafe { np_stage_original_ax_frame(original.0.as_ptr(), frame.as_mut_ptr()) } {
+                1 => Ok(frame),
+                -25204 => Err(unknown(Why::AXCannotComplete)),
+                _ => Err(unknown(Why::Identity)),
+            }
+        }
+        fn restored_document_candidate(&self, w: &Witness) -> Option<Witness> {
+            // Clone only the original CF/AX reference. Document checks re-enumerate
+            // the owner's full AXWindows list and require a CFEqual standard window.
+            if let Witness::Minimized(original) = w { Some(Witness::Document(original.clone())) } else { None }
         }
         fn transparent_canary(&self, w: &Witness) -> bool {
             matches!(w, Witness::Canary(_))

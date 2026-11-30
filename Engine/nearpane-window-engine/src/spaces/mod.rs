@@ -231,6 +231,10 @@ trait Platform {
         Delivery::Refused
     }
     fn clear_minimized<A: Authority>(&mut self, _w: Window, _witness: &Self::Witness, _focus: &Self::MinimizedFocus, _a: &A) -> Delivery { Delivery::Refused }
+    // This is an unverified candidate for the next normal visible READBACK.
+    // The strict document view must succeed before it can replace a lease witness.
+    fn restored_document_frame(&self, _w: &Self::Witness) -> Check<[f64; 4]> { Err(unknown(Why::Identity)) }
+    fn restored_document_candidate(&self, _w: &Self::Witness) -> Option<Self::Witness> { None }
     fn transparent_canary(&self, _w: &Self::Witness) -> bool {
         false
     }
@@ -344,9 +348,15 @@ struct Bound<W> {
     original: [f64; 4],
     pending_target: std::cell::Cell<Option<u64>>,
 }
+struct ShownDocument<W> {
+    candidate: W,
+    original_frame: [f64; 4],
+    original_parking: u64,
+}
 struct Remembered<W> {
     lease: Lease,
     witness: W,
+    shown: Option<ShownDocument<W>>,
 }
 struct Space {
     id: u64,
@@ -1079,7 +1089,7 @@ impl<P: Platform> State<P> {
         }
         if let Some(saved) = self.owned.remove(&lease.window) {
             if !self.sys.transparent_canary(&saved.witness) {
-                self.visible.insert(lease.window, Remembered { lease, witness: saved.witness });
+                self.visible.insert(lease.window, Remembered { lease, witness: saved.witness, shown: None });
             }
         }
         if let Some(s) = self.slots.get_mut(&lease.slot) {
@@ -1114,13 +1124,35 @@ impl<P: Platform> State<P> {
                 return Err(fail(Why::Capacity));
             }
             timing.stage("window-binding");
-            let w = match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? };
+            let shown = self.visible.get(&lease.window).filter(|saved| saved.lease == lease)
+                .and_then(|saved| saved.shown.as_ref());
+            let (w, parking) = if let Some(shown) = shown {
+                // A destroyed parking Space cannot be queried as an empty Space.
+                // Its proven removal must still agree with the complete inventory.
+                let retained = self.slots.get(&lease.slot).is_some_and(|slot| slot.id == shown.original_parking);
+                if self.sys.all(c)?.contains(&shown.original_parking) != retained ||
+                   !top.iter().any(|d| d.id == lease.slot.home.id && d.current == 1) {
+                    return Err(unknown(Why::Scope));
+                }
+                (shown.candidate.clone(), if retained { shown.original_parking } else { 0 })
+            } else {
+                (match self.remembered(lease) { Some(w) => w, None => self.sys.bind(lease.window)? }, 0)
+            };
             timing.stage("paired-window-observation");
-            let seen = self.view(c, lease, &w, 0, false)?;
+            let seen = self.view(c, lease, &w, parking, false)?;
+            if let Some(shown) = shown {
+                if !seen.visible || seen.rect != shown.original_frame || self.sys.restored_document_frame(&w)? != seen.rect {
+                    return Err(unknown(Why::Identity));
+                }
+                if self.sys.all(c)?.contains(&shown.original_parking) != (parking != 0) {
+                    return Err(unknown(Why::Membership));
+                }
+            }
             timing.stage("closing-scope");
             self.scope(c, lease.slot.home, &top, a)?;
+            if shown.is_some() { a.observation()?; }
             if !self.sys.transparent_canary(&w) {
-                self.visible.insert(lease.window, Remembered { lease, witness: w });
+                self.visible.insert(lease.window, Remembered { lease, witness: w, shown: None });
             }
             timing.completed();
             Ok((seen, false))
@@ -1547,7 +1579,16 @@ impl<P: Platform> State<P> {
                     SHOW | RESTORE => {
                         let remains_minimized = self.owned.get(&lease.window)
                             .map(|b| self.sys.minimized(&b.witness)).transpose()?.unwrap_or(false);
+                        let shown = self.owned.get(&lease.window).filter(|_| r.operation == SHOW && !remains_minimized)
+                            .and_then(|bound| Some(ShownDocument {
+                                candidate: self.sys.restored_document_candidate(&bound.witness)?,
+                                original_frame: bound.original,
+                                original_parking: self.slots.get(&lease.slot)?.id,
+                            }));
                         self.show(c, lease, route, a)?;
+                        if let (Some(shown), Some(saved)) = (shown, self.visible.get_mut(&lease.window)) {
+                            saved.shown = Some(shown);
+                        }
                         // An interrupted yellow-button adoption can return to its
                         // original Dock state. That is clean release, not visible-window success.
                         if remains_minimized { return Err(unknown(Why::MinimizedOrAX)); }

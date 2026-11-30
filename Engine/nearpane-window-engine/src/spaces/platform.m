@@ -627,6 +627,22 @@ static int minimizedSurfaceMatches(int32_t connection,uint64_t space,uint32_t nu
     for(int i=0;i<count;i++)if(members[i]==number)matches++;
     return matches;
 }
+int32_t np_stage_original_ax_frame(void *handle,double rect[4]) {
+    if(!handle || !rect)return 0;
+    AXUIElementRef original=(AXUIElementRef)handle;
+    CFTypeRef position=NULL,size=NULL;
+    AXError p=AXUIElementCopyAttributeValue(original,kAXPositionAttribute,&position);
+    AXError s=AXUIElementCopyAttributeValue(original,kAXSizeAttribute,&size);
+    CGPoint origin=CGPointZero;CGSize dimensions=CGSizeZero;
+    BOOL geometry=p==kAXErrorSuccess && s==kAXErrorSuccess && position && size &&
+        CFGetTypeID(position)==AXValueGetTypeID() && CFGetTypeID(size)==AXValueGetTypeID() &&
+        AXValueGetType(position)==kAXValueCGPointType && AXValueGetType(size)==kAXValueCGSizeType &&
+        AXValueGetValue(position,kAXValueCGPointType,&origin) && AXValueGetValue(size,kAXValueCGSizeType,&dimensions);
+    if(position)CFRelease(position);if(size)CFRelease(size);
+    if(!geometry)return p==kAXErrorCannotComplete || s==kAXErrorCannotComplete ? kAXErrorCannotComplete : 0;
+    rect[0]=origin.x;rect[1]=origin.y;rect[2]=dimensions.width;rect[3]=dimensions.height;
+    return 1;
+}
 static bool readMinimizedSurfaceSample(void *opaque,NPStageMinimizedSurfaceSample *sample) {
     NPMinimizedSurfaceContext *context=opaque;
     context->samples++;
@@ -643,17 +659,7 @@ static bool readMinimizedSurfaceSample(void *opaque,NPStageMinimizedSurfaceSampl
        number(context->original,&window)!=kAXErrorSuccess)return false;
     sample->ax_pid=pid;sample->ax_number=window;
     sample->minimized_before=np_stage_is_minimized((void *)context->original);
-    CFTypeRef position=NULL,size=NULL;
-    AXError p=AXUIElementCopyAttributeValue(context->original,kAXPositionAttribute,&position);
-    AXError s=AXUIElementCopyAttributeValue(context->original,kAXSizeAttribute,&size);
-    CGPoint origin=CGPointZero;CGSize dimensions=CGSizeZero;
-    BOOL geometry=p==kAXErrorSuccess && s==kAXErrorSuccess && position && size &&
-        CFGetTypeID(position)==AXValueGetTypeID() && CFGetTypeID(size)==AXValueGetTypeID() &&
-        AXValueGetType(position)==kAXValueCGPointType && AXValueGetType(size)==kAXValueCGSizeType &&
-        AXValueGetValue(position,kAXValueCGPointType,&origin) && AXValueGetValue(size,kAXValueCGSizeType,&dimensions);
-    if(position)CFRelease(position);if(size)CFRelease(size);
-    if(!geometry)return false;
-    sample->rect[0]=origin.x;sample->rect[1]=origin.y;sample->rect[2]=dimensions.width;sample->rect[3]=dimensions.height;
+    if(np_stage_original_ax_frame(context->original,sample->rect)!=1)return false;
     context->phase="empty-description-and-onscreen";
     NPStageWindow row={0};sample->description=np_stage_window(context->number,&row);
     sample->onscreen=screenContains(context->number);

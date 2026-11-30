@@ -56,6 +56,7 @@ void np_stage_input_counts(uint32_t counts[5]);
 int32_t np_stage_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *scope);
 int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *scope,
     const void *authority,int32_t (*allowed)(const void *));
+int32_t np_stage_original_ax_frame(void *handle,double rect[4]);
 void np_stage_release(void *handle);
 // focus_same remains Boolean. Only a read of the retained original Finder desktop
 // can separately report AXRole CannotComplete; that error never grants focus.

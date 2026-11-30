@@ -117,6 +117,10 @@ struct Fake {
     minimize_writes: Vec<(u32, u64, bool)>,
     refuse_unminimize: bool,
     mini_focus_reads: Cell<u32>,
+    mini_focus_receiver: Option<u32>,
+    document_read_error: Option<Why>,
+    restored_ax_frame: Option<[f64; 4]>,
+    extra_reverse_entry: Option<(u64, u32)>,
     sibling_reads: RefCell<VecDeque<Option<SiblingFocus>>>,
     sibling_attempts: Cell<u32>,
     sibling_delivery: Option<Delivery>,
@@ -229,6 +233,9 @@ impl Platform for Fake {
             .iter()
             .filter_map(|(&w, v)| (v.1 == s).then_some(u64::from(w)))
             .collect();
+        if let Some((space, number)) = self.extra_reverse_entry && space == s {
+            set.insert(u64::from(number));
+        }
         if let Some(probe) = self.moved_reads().filter(|probe| probe.see_calls.get() == 0) {
             let target = s == probe.target.get();
             self.wait(if target { probe.ack_target_cost } else { probe.ack_other_cost });
@@ -277,6 +284,12 @@ impl Platform for Fake {
             Err(unknown(Why::Identity))
         }
     }
+    fn restored_document_frame(&self, _w: &u64) -> Check<[f64; 4]> {
+        Ok(self.restored_ax_frame.unwrap_or([0., 0., 100., 100.]))
+    }
+    fn restored_document_candidate(&self, witness: &u64) -> Option<u64> {
+        (*witness >> 32 != 0).then_some(*witness >> 32)
+    }
     fn adopt_minimized(&self, w: Window, original: &u64) -> Check<u64> {
         let t = self.windows[&w.number];
         let same = *original == t.2 || (*original >> 32 == t.2 && *original as u32 == w.number);
@@ -307,7 +320,7 @@ impl Platform for Fake {
         let count = self.mini_focus_reads.get() + 1;
         self.mini_focus_reads.set(count);
         if self.lost_mini_focus_at == Some(count) { return Err(unknown(Why::MinimizedFocus)); }
-        Ok(3)
+        Ok(self.mini_focus_receiver.unwrap_or(3))
     }
     fn confirm_minimized_focus(&self, w: Window, focus: &u32) -> Check<()> {
         if self.minimized_focus(w)? == *focus { Ok(()) } else { Err(unknown(Why::MinimizedFocus)) }
@@ -424,6 +437,7 @@ impl Platform for Fake {
     }
     fn see(&self, w: Window, lease: &u64) -> Check<Seen> {
         let mut surface = self.surface(w)?;
+        if *lease >> 32 == 0 && let Some(reason) = self.document_read_error { return Err(unknown(reason)); }
         let t = self.windows[&w.number];
         self.return_binding_observations.set(self.return_binding_observations.get() + 1);
         if !((t.2 == *lease && !t.3) || (*lease as u32 == w.number && *lease >> 32 == t.2)) {
@@ -1724,7 +1738,7 @@ fn yellow_requires_the_same_input_receiver_in_both_completed_observations() {
 }
 
 #[test]
-fn yellow_shown_receiver_retains_the_adopted_identity_after_visible_readback() {
+fn yellow_shown_receiver_recovers_the_original_document_only_after_visible_readback() {
     let (mut state, guard) = setup();
     assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
     let original = state.sys.windows[&1].0;
@@ -1734,9 +1748,90 @@ fn yellow_shown_receiver_retains_the_adopted_identity_after_visible_readback() {
     let adopted = state.owned[&original].witness;
     assert_ne!(adopted, document);
     assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+    assert_eq!(state.visible[&original].witness, adopted);
+    assert_eq!(state.run(&request(1, READBACK, 4), &guard).status, PASS);
+    assert_eq!(state.visible[&original].witness, document);
+    assert_eq!(state.sys.windows[&1].1, 10);
+}
+
+#[test]
+fn yellow_ordinary_show_and_readback_reprove_a_sibling_for_the_next_original_ticket() {
+    use SiblingFocus::{Receiver, MinimizedOriginal};
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    assert_eq!(state.run(&request(3, READBACK, 2), &guard).status, PASS);
+    state.sys.mini_focus_receiver = Some(1);
+    state.sys.windows.get_mut(&3).unwrap().3 = true;
+    assert_eq!(state.run(&request(3, HIDE_MINIMIZED, 3), &guard).status, PASS);
+    assert_eq!(state.run(&request(3, SHOW, 4), &guard).status, PASS);
+    assert_eq!(state.run(&request(3, READBACK, 5), &guard).status, PASS);
+    state.sys.mini_focus_receiver = Some(3);
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    state.sys.sibling_reads = RefCell::new([Receiver, Receiver, MinimizedOriginal, Receiver, Receiver]
+        .into_iter().map(Some).collect());
+    let mut original = request(1, HIDE_MINIMIZED, 6);
+    let mut receiver = request(3, READBACK, 6);
+    original.epoch = 1; original.timeout_ms = 3_000;
+    receiver.epoch = original.epoch; receiver.timeout_ms = original.timeout_ms;
+    let returned = state.run_with_sibling(&original, &guard, Some(&MinimizedSibling { request: receiver, hid: [7; 5] }));
+    assert_eq!(returned.status, PASS);
+    assert_eq!(state.sys.sibling_attempts.get(), 1);
+    assert_eq!(state.sys.minimize_writes.len(), 2);
+    assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+}
+
+#[test]
+fn yellow_release_only_restore_does_not_reenroll_a_visible_document() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    let original = state.sys.windows[&1].0;
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    assert_eq!(state.run(&request(1, HIDE_MINIMIZED, 2), &guard).status, PASS);
+    let adopted = state.owned[&original].witness;
+    assert_eq!(state.run(&request(1, RESTORE, 3), &guard).status, PASS);
+    assert!(state.visible[&original].shown.is_none());
     assert_eq!(state.run(&request(1, READBACK, 4), &guard).status, PASS);
     assert_eq!(state.visible[&original].witness, adopted);
-    assert_eq!(state.sys.windows[&1].1, 10);
+}
+
+#[test]
+fn yellow_failed_reproof_preserves_the_adopted_reference_and_never_writes() {
+    for fault in ["nativeIdentity", "process", "frame", "minimized", "membership", "reusedParking", "hiddenReverse", "role", "axTimeout", "axFrame"] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        let original = state.sys.windows[&1].0;
+        if fault == "hiddenReverse" {
+            // An enrolled companion keeps the same parking Space live across SHOW.
+            assert_eq!(state.run(&request(2, HIDE, 5), &guard).status, PASS);
+        }
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        assert_eq!(state.run(&request(1, HIDE_MINIMIZED, 2), &guard).status, PASS);
+        assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+        let adopted = state.visible[&original].witness;
+        let writes = state.sys.moved.len();
+        let shown = state.visible.get_mut(&original).unwrap().shown.as_mut().unwrap();
+        match fault {
+            "nativeIdentity" => state.sys.windows.get_mut(&1).unwrap().2 += 1,
+            "process" => state.sys.windows.get_mut(&1).unwrap().0.birth += 1,
+            "frame" => shown.original_frame[0] += 1.,
+            "minimized" => state.sys.windows.get_mut(&1).unwrap().3 = true,
+            "membership" => state.sys.windows.get_mut(&1).unwrap().1 = 99,
+            "reusedParking" => { state.sys.spaces.insert(shown.original_parking); }
+            "hiddenReverse" => state.sys.extra_reverse_entry = Some((shown.original_parking, 1)),
+            "axFrame" => state.sys.restored_ax_frame = Some([1., 0., 100., 100.]),
+            "role" => state.sys.document_read_error = Some(Why::Identity),
+            "axTimeout" => state.sys.document_read_error = Some(Why::AXCannotComplete),
+            _ => unreachable!(),
+        }
+        assert_ne!(state.run(&request(1, READBACK, 4), &guard).status, PASS, "{fault}");
+        if fault == "process" {
+            assert!(!state.visible.contains_key(&original), "positively replaced owners are reaped");
+        } else {
+            assert_eq!(state.visible[&original].witness, adopted, "{fault}");
+        }
+        assert_eq!(state.sys.moved.len(), writes);
+        assert_eq!(state.sys.sibling_attempts.get(), 0);
+    }
 }
 
 #[test]
