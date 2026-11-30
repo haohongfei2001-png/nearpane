@@ -9,6 +9,8 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 托管双窗实验 46503510061 确认原应用外部隐藏后，AX 名册唯一项是 A0；取消隐藏后连续两次恢复完整 A0/A1 名册。系统自然选中已核验的 Finder 桌面。A0 在原票内两证完成，Dock 项归零，A1 全程保留原 lease 和 frame，三个原窗及测试桌面归还。未投键，键盘隔离仍未知。只读实验 46503518295 显示，B 有一扇 AX 文档窗时有六个同 PID 的 CG 表面；A 有两扇文档时有七个。尚待分类的五项仍阻止生产进程级写入。[双窗原始收据](../verification/independent-stage/yellow-focus-46503510061/manifest.json) · [单窗完整目录](../verification/independent-stage/yellow-focus-46503518295/manifest.json)。
 
+原生前台证据在 `34638ec3` 起分别保留真实窗口、原进程明确无聚焦窗口、已核实 Finder 桌面及其 PID/birth。退休前后发生端点变化时需要同一成功 worker 命令的交接证明，普通选择仍要求可见窗口焦点。双应用九个阶段的只读 CG/AX/AppKit 身份实验在 `9f70e01b` 就绪，生产应用级写权限仍关闭。
+
 11 月 30 日的两轮实体手势均未取得资格。第一轮有额外普通窗口，准备阶段即停止；第二轮起始三窗独占可见，随后全部 691 个 SAMPLE 的手势起点均为 unknown，未形成活动组。694 条原始记录还含开场 READY 与两条偏好读数。三项操作由用户确认为外接触控板三指，未产生合格物理手势样本。两轮夹具均已退出，每轮自建的两张桌面全部回收，原桌面顺序、当前桌面和原焦点均已恢复。[原始证据哈希、窗口读数及最终归还](../verification/independent-stage/target-trackpad-45150b0d/attempts.json)。
 
 快速接管 46450457277 中，A 和 B 的保留任务与下一笔输入分别重叠 181.515 和 76.255 ms，C 双确认、原 worker 退出及三个原窗归还已读到。两次最终清单仍多 Space 20，创建者未确定，整体为 INCOMPLETE。[原始清单与逐笔收据](../verification/independent-stage/rapid-takeover-46450457277/manifest.json)。
