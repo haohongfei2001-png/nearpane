@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
+import stat
 import selectors
 import subprocess
 import sys
@@ -95,6 +97,139 @@ def wal_returned(profile):
         return not wal["owned"] and wal.get("pending") is None and not wal.get("releases")
     except (OSError, ValueError):
         return None
+
+
+def authority_root(profile):
+    # Normal active generations point directly at Nearpane. Engineering fixtures
+    # can enroll the parent, which is also the layout used by the product runner.
+    return profile / "Nearpane" if profile.name == "profile" else profile
+
+
+def quiet_authority(profile):
+    """Persistent pre-worker state; past generations are allowed only with their exact terminal."""
+    root = authority_root(profile)
+    try:
+        if root.is_symlink() or root.resolve(strict=True) != root:
+            return None
+        files, lifecycles, diagnostics = {}, [], set()
+        for path in root.iterdir():
+            name = path.name
+            if name.startswith((".spaces-lifecycle-", ".corner-guardians")):
+                if name == ".corner-guardians" and not path.is_symlink() and path.is_dir() and not list(path.iterdir()):
+                    continue
+                return None
+            if not (name.startswith(("spaces-lifecycle-", "spaces-worker-")) or name == "stage-visibility-v1.json"):
+                continue
+            entry = path.lstat()
+            if not stat.S_ISREG(entry.st_mode) or entry.st_uid != os.getuid() or entry.st_nlink != 1:
+                return None
+            if name == "stage-visibility-v1.json":
+                wal = json.loads(path.read_bytes())
+                if (type(wal.get("version")) is not int or wal["version"] != 1 or wal.get("owned") != [] or
+                        any(wal.get(k) is not None for k in ("owner", "pending")) or
+                        any(wal.get(k) not in (None, []) for k in ("activeScopes", "releases"))):
+                    return None
+            elif name.startswith("spaces-lifecycle-"):
+                lifecycles.append(path)
+            else:
+                diagnostics.add(name)
+            files[name] = {"sha256": digest(path), "inode": entry.st_ino, "modifiedNS": entry.st_mtime_ns}
+        errors, receipts = worker_returns(root, lifecycles, required=False)
+        if errors or diagnostics != {w["diagnostic"] for w in receipts}:
+            return None
+        return {"files": files, "wal": "released" if "stage-visibility-v1.json" in files else "absent",
+                "terminalWorkers": len(receipts)}
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
+def worker_children(pid):
+    # Query the enrolled Host's children only; preserve no other process paths.
+    query = subprocess.run(["/usr/bin/pgrep", "-P", str(pid)], text=True, capture_output=True)
+    if query.returncode == 1 and not query.stderr:
+        return []
+    if query.returncode or query.stderr:
+        return None
+    children = []
+    for line in query.stdout.splitlines():
+        child = int(line)
+        proc = subprocess.run(["/bin/ps", "-ww", "-p", str(child), "-o", "ppid=,comm="], text=True, capture_output=True)
+        fields = proc.stdout.strip().split(maxsplit=1)
+        if proc.returncode or len(fields) != 2 or int(fields[0]) != pid:
+            return None
+        if Path(fields[1]).name in ("NearpaneSpacesEngine", "NearpaneCornerGuardian"):
+            children.append(child)
+    return children
+
+
+def never_started(before, after, witnessed, initial, row):
+    if (before is None or after != before or witnessed or before.get("liveWorkerOrGuardian") != [] or
+            not isinstance(initial.get("additionalOrdinarySurfaces"), list) or
+            row.get("additionalOrdinarySurfaces") != initial["additionalOrdinarySurfaces"]):
+        return None
+    return {"mode": "noWorkerStartedDuringEnrollment", "unchangedAuthority": after}
+
+
+def fixture_group_controls(profile, initial):
+    desk = initial["desktop"]
+    current, = [r["uuid"] for r in desk["ordinary"] if r["id"] == desk["current"]]
+    original = {(m["pid"], m["birth"], m["number"]) for m in initial["members"]}
+    path = authority_root(profile) / "stage-groups-v2.json"
+    if path.is_symlink():
+        raise ValueError("unreadableOriginalGroupDirectory")
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_bytes())
+    if data.get("version") != 2:
+        raise ValueError("unreadableOriginalGroupDirectory")
+    result = {}
+    for display in data["displays"]:
+        if uuid.UUID(display["id"]) != uuid.UUID(desk["display"]):
+            continue
+        for group in display["groups"]:
+            if not group.get("nativeSpace") or uuid.UUID(group["nativeSpace"]) != uuid.UUID(current):
+                continue
+            hints = [m["windowHint"] for m in group["members"]]
+            keys = {(h["pid"], h["birth"], h["number"]) for h in hints}
+            if keys and len(keys) == len(hints) and keys <= original and not group.get("needsReorganization"):
+                result[str(uuid.UUID(group["id"])).upper()] = sorted(k[2] for k in keys)
+    return result
+
+
+def opening_choice(cards, groups, initial):
+    # A selected target must have an enrolled counterpart left to hide, with
+    # sufficient native controls to choose between real groups in this scope.
+    permitted = {}
+    for group, nums in groups.items():
+        if len(nums) == len(initial["members"]):
+            continue
+        for prefix in ("stage-group-select:", "native-held-group:"):
+            permitted[prefix + group] = (group, nums)
+        for member in initial["members"]:
+            if member["number"] in nums:
+                permitted[f"current-desktop-window:{member['pid']}:{member['number']}"] = (group, nums)
+    observed = {c: permitted[c] for c in cards if c in permitted and cards.count(c) == 1}
+    if len({v[0] for v in observed.values()}) < 2:
+        return None
+    return observed
+
+
+def current_permissions(pid, nonce):
+    nonce = str(uuid.UUID(nonce)).upper()
+    prefix = f"Permission check {nonce} "
+    predicate = (f'processID == {pid} AND subsystem == "com.holdsnow.nearpane.alpha" AND '
+                 f'category == "PermissionCheck" AND eventMessage BEGINSWITH "{prefix}"')
+    end = time.monotonic() + 4
+    while True:
+        entries = json.loads(shell("/usr/bin/log", "show", "--last", "1m", "--style", "json", "--predicate", predicate))
+        lines = [e.get("eventMessage", "") for e in entries if e.get("processID") == pid]
+        if lines or time.monotonic() >= end:
+            break
+        time.sleep(.25)
+    match = re.fullmatch(re.escape(prefix) + r"screen=(true|false) accessibility=(true|false) postEvent=(true|false)(?: listenEvent=(true|false))?", lines[0]) if len(lines) == 1 else None
+    if not match:
+        return None
+    return {"request": nonce, "screenCapture": match[1] == "true", "accessibility": match[2] == "true"}
 
 
 def active_generation(profile, ready, row, executable):
@@ -232,7 +367,7 @@ def build_observer(target):
         obj = Path(directory) / "reader.o"
         shell("xcrun", "clang", "-I", str(reader / "include"), "-c", str(reader / "ReadOnlySpaces.c"), "-o", str(obj))
         shell("xcrun", "swiftc", "-swift-version", "5", "-import-objc-header", str(reader / "include/ReadOnlySpaces.h"),
-              str(HERE / "physical-gesture.swift"), str(obj), "-framework", "ColorSync", "-o", str(target))
+              str(HERE / "physical-gesture.swift"), str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(obj), "-framework", "ColorSync", "-o", str(target))
     shell("codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", "com.holdsnow.nearpane.physical-gesture-observer", str(target))
     shell("codesign", "--verify", "--strict", str(target))
     return target
@@ -301,6 +436,18 @@ def run(args):
         report["operatorSettings"] = prefs
         if not any(c in ("three", "four") for c in prefs.values()):
             raise ValueError("operatorReportedNoEnabledGestureForMeasurement")
+        def idle_authority():
+            authority = quiet_authority(profile)
+            if authority is not None:
+                authority["liveWorkerOrGuardian"] = worker_children(args.pid)
+                if authority["liveWorkerOrGuardian"] != []:
+                    return None
+            return authority
+
+        initial_authority = idle_authority()
+        if initial_authority is None:
+            raise ValueError("originalIdleAuthorityUnconfirmed")
+        report["openingAuthority"] = initial_authority
         initial_lifecycles = set(profile.rglob("spaces-lifecycle-*.json"))
         tool = args.observer.resolve(strict=True) if args.observer else build_observer(args.output / "observer")
         shell("codesign", "--verify", "--strict", "-R", '=identifier "com.holdsnow.nearpane.physical-gesture-observer"', str(tool))
@@ -353,7 +500,7 @@ def run(args):
             return row
 
         ready = sample(None)
-        if ready.get("status") != "READY":
+        if ready.get("status") != "ENROLLED":
             raise ValueError("observerEnrollmentMissing")
         original, home = ready["initial"]["desktop"], ready["home"]
         report.update(hostPID=args.pid, hostBirth=ready["birth"], fixtureNonce=ready["nonce"],
@@ -362,7 +509,56 @@ def run(args):
         report.update(operatorSettings=prefs, plan=plan, cases={o + "/" + a: {"status": "NOT_RUN"}
                      for o in ("desktop", "sidebar") for a in ACTIONS})
         write(args.output / "result.json", report)
-        print("请在真实侧栏手动选择一个工作组。每项先把指针停在指定处，再做一次手势，保持目标界面直到收到返回提示。", flush=True)
+        opening = ready["initial"]
+        if not home_released(opening, home, True):
+            raise ValueError("originalWindowsNotAllAtHome")
+        permissions = current_permissions(args.pid, sample("permissions")["request"])
+        report["hostCurrentPermissions"] = permissions
+        if not permissions or not permissions["accessibility"] or not permissions["screenCapture"]:
+            raise ValueError("originalHostAccessibilityAndRecordingUnconfirmed")
+        config_path = authority_root(profile) / "host-configuration.json"
+        if config_path.is_symlink():
+            raise ValueError("profileConfigurationUnavailable")
+        config = json.loads(config_path.read_bytes())
+        saved = [m["enabled"] for m in config["modules"] if m["id"] == "com.holdsnow.nearpane.desktop"]
+        report["profileSidebar"] = {"savedSpacesEnabled": saved, "workspaceCoreDefault": workspace and not saved,
+                                    "surfaceHidden": config.get("surfaceHidden"), "edge": config.get("edge"),
+                                    "thumbnails": config.get("showsWindowThumbnails")}
+        if (len(saved) > 1 or any(type(value) is not bool for value in saved)):
+            raise ValueError("ambiguousSavedSpacesModule")
+        if saved == [False] or config.get("surfaceHidden") is True or config.get("showsWindowThumbnails") is False:
+            raise ValueError("normalProfileSpacesSidebarDisabledHiddenOrThumbnailsOff")
+        deadline = time.monotonic() + 12
+        controls = None
+        while True:
+            groups = fixture_group_controls(profile, opening)
+            observed = sample("opening " + ",".join(groups))
+            controls = opening_choice(observed.get("fixtureCards", []), groups, opening)
+            report["opening"] = {"groups": groups, "availableCards": observed.get("fixtureCards"),
+                                 "ordinaryManagement": observed.get("ordinaryManagement"),
+                                 "blankDesktopRegion": observed.get("blankDesktopRegion")}
+            if opening["onlyEnrolledOrdinaryVisible"] is not True:
+                extras = opening.get("additionalOrdinarySurfaces")
+                management = observed.get("ordinaryManagement")
+                if isinstance(extras, list) and len(extras) == 1 and extras[0].get("owner") == "originalHost" and management == [extras[0].get("window")]:
+                    raise ValueError("originalCandidateManagementWindowMustBeClosedBeforeEnrollment")
+                raise ValueError("additionalOrdinarySurfaceBeforeEnrollment")
+            if controls and observed.get("blankDesktopRegion"):
+                break
+            if time.monotonic() >= deadline:
+                raise ValueError("visibleFixtureGroupButtonsMissing" if not controls else "verifiedBlankDesktopRegionMissing")
+            time.sleep(.25)
+        final_opening = sample("observe")
+        if (not same_inventory(final_opening, original) or final_opening["desktop"]["current"] != home or
+                not home_released(final_opening, home, True) or final_opening.get("onlyEnrolledOrdinaryVisible") is not True or
+                idle_authority() != initial_authority):
+            raise ValueError("normalOpeningChangedBeforeSelection")
+        report["opening"]["selectableFixtureGroups"] = controls
+        write(args.output / "result.json", report)
+        labels = {"upper-left": "左上", "upper-right": "右上", "lower-left": "左下", "lower-right": "右下",
+                  "upper-center": "上方中部", "lower-center": "下方中部"}
+        print("真实侧栏中的夹具卡已确认。请手动选择其中一张。普通桌面的可用起点在" +
+              labels[observed["blankDesktopRegion"]] + "空白处。等程序确认起点后再使用触控板。", flush=True)
         for origin in ("desktop", "sidebar"):
             for action in ACTIONS:
                 record = report["cases"][origin + "/" + action] = {"status": plan[action]}
@@ -380,6 +576,12 @@ def run(args):
                 while cycle.state != "done" and time.monotonic() < limit:
                     prior = cycle.state
                     row = sample("observe")
+                    # Ownership can start before the pointer reaches its requested origin.
+                    # Retain it for cleanup even if this physical case never starts.
+                    if not witnessed_generations and active(row, home):
+                        generation_seen = active_generation(profile, ready, row, executable)
+                        if generation_seen:
+                            witnessed_generations.add(generation_seen)
                     cycle.update(row)
                     if prior != "outbound" and cycle.state == "outbound":
                         worker_generation = active_generation(profile, ready, row, executable)
@@ -407,20 +609,25 @@ def run(args):
     except (EOFError, KeyboardInterrupt, OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as exc:
         report["reason"] = str(exc) or type(exc).__name__
     finally:
-        if observer and raw and "ready" in locals() and ready.get("status") == "READY":
+        if observer and raw and "ready" in locals() and ready.get("status") == "ENROLLED":
             print("请手动回到原桌面并使用原宿主的正常功能归还三个验收窗。观察结束前保持原 Host 和 fixtures 存活。", flush=True)
             limit = time.monotonic() + 75
             consecutive = 0
+            previous_proof = None
             try:
                 while time.monotonic() < limit:
                     row = sample("observe")
                     valid = (same_inventory(row, original) and row["desktop"]["current"] == home and home_released(row, home, True))
-                    consecutive = consecutive + 1 if valid else 0
-                    if consecutive >= 2:
+                    proof = None
+                    if valid:
                         proof = returned_session(profile, initial_lifecycles, witnessed_generations, ready, executable)
-                        if proof:
-                            report["return"] = {"physicalTwice": True, "ledgerAndWorkers": proof}
-                            break
+                        if proof is None:
+                            proof = never_started(initial_authority, idle_authority(), witnessed_generations, ready["initial"], row)
+                    consecutive = consecutive + 1 if proof and proof == previous_proof else 1 if proof else 0
+                    previous_proof = proof
+                    if consecutive >= 2:
+                        report["return"] = {"physicalTwice": True, "ledgerAndWorkers": proof}
+                        break
                     time.sleep(0.2)
                 report["preferencesUnchanged"] = sample("preferences") == ready["preferences"]
                 if args.generation:
@@ -438,7 +645,7 @@ def run(args):
         if raw:
             raw.close()
         if children:
-            if report.get("return"):
+            if report.get("return") and report.get("preferencesUnchanged") and (not args.generation or report.get("generationUnchanged")):
                 from run import close_fixture
                 report["fixtureExit"] = [close_fixture(folder, child, nonce) for folder, child in children]
             else:

@@ -6,7 +6,8 @@ import tempfile
 import unittest
 import uuid
 
-from physical_gestures import Cycle, active_generation, preference, returned_session, wal_returned
+from physical_gestures import (Cycle, active_generation, fixture_group_controls, never_started,
+                               opening_choice, preference, quiet_authority, returned_session, wal_returned)
 
 
 class PhysicalGestureTests(unittest.TestCase):
@@ -121,6 +122,51 @@ class PhysicalGestureTests(unittest.TestCase):
             self.assertIsNone(active_generation(root, {**host, "birth": 101}, row, Path(host["executable"])))
             ledger.write_text(json.dumps({"version": 1, "owned": []}))
             self.assertTrue(wal_returned(root))
+
+    def test_return_without_new_worker_needs_same_quiet_authority_and_visible_cohort(self):
+        initial = {"additionalOrdinarySurfaces": [{"window": 7, "owner": "originalHost"}]}
+        with tempfile.TemporaryDirectory() as name:
+            root = Path(name).resolve()
+            original = quiet_authority(root)
+            self.assertEqual(original["wal"], "absent")
+            original["liveWorkerOrGuardian"] = []
+            self.assertEqual(never_started(original, original, set(), initial, initial)["mode"],
+                             "noWorkerStartedDuringEnrollment")
+            self.assertIsNone(never_started(original, original, {"observed"}, initial, initial))
+            self.assertIsNone(never_started(original, original, set(), initial, {"additionalOrdinarySurfaces": []}))
+            self.assertIsNone(never_started(original, {**original, "liveWorkerOrGuardian": [49]}, set(), initial, initial))
+            (root / "spaces-worker-unpaired.jsonl").write_text("")
+            self.assertIsNone(quiet_authority(root))
+            (root / "spaces-worker-unpaired.jsonl").unlink()
+            ledger = root / "stage-visibility-v1.json"
+            ledger.write_text('{"version":1,"owned":[]}')
+            other = quiet_authority(root)
+            self.assertEqual(other["wal"], "released")
+            self.assertIsNone(never_started(original, {**other, "liveWorkerOrGuardian": []}, set(), initial, initial))
+            ledger.write_text('{"version":1,"owned":[],"activeScopes":[{}]}')
+            self.assertIsNone(quiet_authority(root))
+            ledger.unlink()
+            ledger.symlink_to(root / "missing")
+            self.assertIsNone(quiet_authority(root))
+
+    def test_cards_must_bind_lease_identity_scope_and_distinct_real_groups(self):
+        ids = [str(uuid.uuid4()) for _ in range(6)]
+        initial = self.sample("home", 10)
+        initial["desktop"] = {"display": ids[0], "current": 10, "ordinary": [{"id": 10, "uuid": ids[1]}]}
+        def group(identifier, hint, scope):
+            return {"id": identifier, "nativeSpace": scope, "members": [{"windowHint": hint}]}
+        hints = [{k: m[k] for k in ("pid", "birth", "number")} for m in initial["members"]]
+        groups = [group(ids[2], hints[0], ids[1]), group(ids[3], hints[1], ids[1]),
+                  group(ids[4], {**hints[2], "birth": 99}, ids[1]), group(ids[5], hints[2], ids[0])]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "stage-groups-v2.json").write_text(json.dumps({"version": 2, "displays": [{"id": ids[0], "groups": groups}]}))
+            found = fixture_group_controls(root, initial)
+            self.assertEqual(set(found), {ids[2].upper(), ids[3].upper()})
+            cards = ["current-desktop-window:1:1", "native-held-group:" + ids[3].upper()]
+            self.assertEqual(set(opening_choice(cards, found, initial)), set(cards))
+            self.assertIsNone(opening_choice(cards[:1] + ["sidebar-visual-group:" + ids[3]], found, initial))
+            self.assertIsNone(opening_choice(cards + [cards[0]], found, initial))
 
     def test_original_terminal_replayed_and_wrong_generation_or_host_rejected(self):
         evidence = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage/cloud-f722655d"

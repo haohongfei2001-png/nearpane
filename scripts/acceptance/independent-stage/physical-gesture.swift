@@ -95,19 +95,61 @@ private func ordinaryCohort(_ members: Set<UInt32>, host: pid_t) -> [Row]? {
     }
     return extra
 }
-private func origin(_ host: pid_t) -> String {
+// Read only enabled normal card controls from this Host's actual visible AX windows.
+private func fixtureCards(_ pid: pid_t, numbers: Set<String>) -> Row? {
+    let app = AXUIElementCreateApplication(pid)
+    guard let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement],
+          let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+    let onscreen = Set(cg.compactMap { row -> UInt32? in
+        guard row[kCGWindowOwnerPID as String] as? pid_t == pid else { return nil }
+        return row[kCGWindowNumber as String] as? UInt32
+    })
+    var cards = [String](), management = [UInt32]()
+    for window in windows where owner(window) == pid && onscreen.contains(NPReadAXWindowNumber(window)) {
+        if attr(window, kAXIdentifierAttribute) as? String == "nearpane-main-window" {
+            if attr(window, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole {
+                management.append(NPReadAXWindowNumber(window))
+            }
+            continue
+        }
+        var queue = [window], index = 0
+        while index < queue.count {
+            guard queue.count <= 2048 else { return nil }
+            let item = queue[index]
+            index += 1
+            guard owner(item) == pid else { continue }
+            let id = attr(item, kAXIdentifierAttribute) as? String ?? ""
+            if numbers.contains(id), attr(item, kAXRoleAttribute) as? String == kAXButtonRole,
+               attr(item, kAXEnabledAttribute) as? Bool == true, let frame = bounds(item) {
+                var actions: CFArray?, hit: AXUIElement?
+                if AXUIElementCopyActionNames(item, &actions) == .success,
+                   (actions as? [String])?.contains(kAXPressAction) == true,
+                   AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(frame.midX), Float(frame.midY), &hit) == .success,
+                   var current = hit {
+                    for _ in 0..<14 {
+                        guard owner(current) == pid else { break }
+                        if CFEqual(current, item) { cards.append(id); break }
+                        guard let parent = element(attr(current, kAXParentAttribute)) else { break }
+                        current = parent
+                    }
+                }
+            }
+            if let children = attr(item, kAXChildrenAttribute) as? [AXUIElement] { queue.append(contentsOf: children) }
+        }
+    }
+    return ["fixtureCards": cards.sorted(), "ordinaryManagement": management.sorted()]
+}
+private func origin(_ host: pid_t, cards: Set<String>, appKitPoint: CGPoint? = nil) -> String {
     guard let screen = NSScreen.screens.first else { return "unknown" }
-    let pointer = NSEvent.mouseLocation
+    let pointer = appKitPoint ?? NSEvent.mouseLocation
     let point = CGPoint(x: pointer.x, y: screen.frame.maxY - pointer.y)
     var actual: AXUIElement?
-    guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &actual) == .success,
-          var current = actual, let pid = owner(current) else { return "unknown" }
-    if pid == host {
+    if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &actual) == .success,
+       var current = actual, let pid = owner(current), pid == host {
         for _ in 0..<14 {
             guard owner(current) == pid else { break }
             let id = attr(current, kAXIdentifierAttribute) as? String ?? ""
-            if ["sidebar-module-scroll", "sidebar-clock", "nearpane-open-panel"].contains(id)
-                || id.hasPrefix("stage-group-select:") || id.hasPrefix("sidebar-visual-group:") { return "sidebar" }
+            if cards.contains(id) || ["desktop-reserved-region", "sidebar-module-scroll", "sidebar-clock", "nearpane-open-panel"].contains(id) { return "sidebar" }
             guard let parent = element(attr(current, kAXParentAttribute)) else { break }
             current = parent
         }
@@ -122,15 +164,21 @@ private func origin(_ host: pid_t) -> String {
               let dict = row[kCGWindowBounds as String] as? NSDictionary, let rect = CGRect(dictionaryRepresentation: dict) else { return "unknown" }
         if alpha > 0 && rect.contains(point) { hit = row; break }
     }
-    guard let hit, let background = hit[kCGWindowOwnerPID as String] as? pid_t,
-          let layer = hit[kCGWindowLayer as String] as? Int,
-          layer >= CGWindowLevelForKey(.desktopWindow), layer <= CGWindowLevelForKey(.desktopIconWindow),
-          let axPath = NSRunningApplication(processIdentifier: pid)?.bundleURL?.path,
-          let cgPath = NSRunningApplication(processIdentifier: background)?.bundleURL?.path else { return "unknown" }
-    let system = ["/System/Library/CoreServices/Finder.app", "/System/Library/CoreServices/Dock.app",
-                  "/System/Library/CoreServices/WallpaperAgent.app"]
-    guard system.contains(axPath), system.contains(cgPath) else { return "unknown" }
-    return "desktop"
+    guard let number = hit?[kCGWindowNumber as String] as? Int, Thread.isMainThread else { return "unknown" }
+    return MainActor.assumeIsolated {
+        WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: number) ? "desktop" : "unknown"
+    }
+}
+private func blankRegion(_ pid: pid_t) -> String? {
+    guard let screen = NSScreen.screens.first else { return nil }
+    let f = screen.visibleFrame
+    for (name, x, y): (String, CGFloat, CGFloat) in [
+        ("upper-left", 0.12, 0.8), ("upper-right", 0.85, 0.8), ("lower-left", 0.12, 0.15),
+        ("lower-right", 0.85, 0.15), ("upper-center", 0.5, 0.8), ("lower-center", 0.5, 0.15)] {
+        let point = CGPoint(x: f.minX + x * f.width, y: f.minY + y * f.height)
+        if origin(pid, cards: [], appKitPoint: point) == "desktop" { return name }
+    }
+    return nil
 }
 private func metrics(_ pid: pid_t) -> Row? {
     let center = DistributedNotificationCenter.default(), nonce = UUID().uuidString
@@ -212,7 +260,7 @@ private func enroll(_ config: Config) -> [Member]? {
     }
     return Set(result.map(\.number)).count == 3 && Set(result.map(\.pid)).count == 2 ? result : nil
 }
-private func main() {
+private func observe() {
     let args = CommandLine.arguments
     guard args.count == 6, let pid = pid_t(args[1]), let stamp = birth(pid),
           appPath(pid) == args[2], let code = cdhash(pid), code == args[3],
@@ -223,11 +271,14 @@ private func main() {
           let start = desktop(), let home = start["current"] as? UInt64, let members = enroll(config) else {
         emit(["status": "BLOCKED", "reason": "hostFixtureOrDesktopEnrollmentUnavailable"]); return
     }
+    let ids = Set(members.map { "current-desktop-window:\($0.pid):\($0.number)" })
+    let groupPrefixes = ["stage-group-select:", "native-held-group:"]
+    var scopedCards = ids
     func sample() -> Row {
         let began = ProcessInfo.processInfo.systemUptime
         guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else { return ["status": "BLOCKED", "reason": "hostIdentityChanged"] }
         let first = desktop(), front = NSWorkspace.shared.frontmostApplication?.processIdentifier
-        let hit = origin(pid), observed = members.map { $0.read(home, front: front) }
+        let hit = origin(pid, cards: scopedCards), observed = members.map { $0.read(home, front: front) }
         let state = metrics(pid), extras = ordinaryCohort(Set(members.map(\.number)), host: pid), last = desktop()
         let stable = first != nil && last != nil && NSDictionary(dictionary: first!).isEqual(to: last!)
         return ["status": "SAMPLE", "start": began, "end": ProcessInfo.processInfo.systemUptime,
@@ -236,18 +287,32 @@ private func main() {
                 "focusStable": front != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == front]
     }
     let initial = sample()
-    guard initial["onlyEnrolledOrdinaryVisible"] as? Bool == true, let rows = initial["members"] as? [Row], rows.count == 3,
-          rows.allSatisfy({ $0["atHome"] as? Bool == true && $0["visible"] as? Bool == true &&
-              $0["minimized"] as? Bool == false && $0["frameMatches"] as? Bool == true }),
-          let admitted = initial["desktop"] as? Row, NSDictionary(dictionary: start).isEqual(to: admitted) else {
-        emit(["status": "BLOCKED", "reason": "originalWindowsNotAllAtHome", "sample": initial]); return
+    guard let admitted = initial["desktop"] as? Row, NSDictionary(dictionary: start).isEqual(to: admitted) else {
+        emit(["status": "BLOCKED", "reason": "originalDesktopUnavailable", "sample": initial]); return
     }
-    emit(["status": "READY", "nonce": config.nonce.uuidString, "pid": pid, "birth": stamp, "cdhash": code,
+    emit(["status": "ENROLLED", "nonce": config.nonce.uuidString, "pid": pid, "birth": stamp, "cdhash": code,
           "home": home, "initial": initial, "preferences": preferences(args[5])])
     while let command = readLine() {
+        guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else {
+            emit(["status": "BLOCKED", "reason": "hostIdentityChanged"]); return
+        }
         if command == "preferences" { emit(preferences(args[5])) }
         else if command == "observe" { emit(sample()) }
+        else if command == "permissions" {
+            let nonce = UUID().uuidString
+            DistributedNotificationCenter.default().postNotificationName(.init("com.holdsnow.nearpane.preview-metrics.request"),
+                object: String(pid), userInfo: ["nonce": nonce, "check": "permissions"], deliverImmediately: true)
+            emit(["request": nonce])
+        }
+        else if command.hasPrefix("opening ") {
+            let values = command.dropFirst(8).split(separator: ",").compactMap { UUID(uuidString: String($0)) }
+            guard values.count <= members.count else { return }
+            scopedCards = ids.union(values.flatMap { group in groupPrefixes.map { $0 + group.uuidString } })
+            var opening = fixtureCards(pid, numbers: scopedCards) ?? ["status": "UNAVAILABLE"]
+            opening["blankDesktopRegion"] = blankRegion(pid) as Any? ?? NSNull()
+            emit(opening)
+        }
         else { return }
     }
 }
-main()
+@main private enum Observer { static func main() { observe() } }
