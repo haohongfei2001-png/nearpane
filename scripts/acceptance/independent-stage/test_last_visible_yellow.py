@@ -70,8 +70,15 @@ class OriginalYellowTests(unittest.TestCase):
     def test_rejection_before_dispatch_is_not_a_missing_cleanup(self):
         proof = self.proof_for(rows=self.rows[:3])
         self.assertFalse(proof["confirmed"])
-        self.assertEqual(proof["operation14"],"NOT_DISPATCHED")
+        self.assertEqual(proof["operation14"],"NO_MATCHING_REQUEST_IN_TRACE")
         self.assertEqual(proof["notices"],[self.notice])
+
+    def test_original_refusal_before_preparation_requires_live_transport_diagnostics(self):
+        self.rows = self.rows[:3]
+        original = self.rows[2]
+        self.rows.append(dict(original, phase="minimize-drain-rejected", error="incomplete", uptime=11.4))
+        self.rows.insert(0, dict(event="spacesHostLifecycle", phase="worker-request-enter", uptime=10.9))
+        self.assertEqual(self.proof_for()["operation14"], "NOT_DISPATCHED")
 
     def test_unchanged_minimized_state_expired_ticket_and_substituted_peer_reject(self):
         for mutation in ("stale", "peer", "native"):

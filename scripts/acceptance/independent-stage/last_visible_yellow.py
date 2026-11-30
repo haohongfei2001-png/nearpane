@@ -49,14 +49,19 @@ def ticket_proof(product, path):
                 or proof["originalVisibleAlternates"] != [] or proof["keyboardInputs"] != 0):
             return out
         records = []
+        earlier_worker = False
         with path.open() as source:
             for line in source:
                 try:
                     row = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(row, dict) and number(row.get("uptime")) and begin <= row["uptime"] <= end:
+                if not isinstance(row, dict) or not number(row.get("uptime")):
+                    continue
+                if begin <= row["uptime"] <= end:
                     records.append(row)
+                elif row["uptime"] < begin and row.get("event") == "spacesHostLifecycle" and row.get("phase") == "worker-request-enter":
+                    earlier_worker = True
 
         def select(event, phase, **facts):
             return [r for r in records if r.get("event") == event and r.get("phase") == phase
@@ -66,9 +71,16 @@ def ticket_proof(product, path):
         notices = select("independentStageProduct", "minimize-notice-confirmed", key=identity, generation=owner)
         rejects = select("independentStageProduct", "minimize-drain-rejected", key=identity, generation=owner)
         hides = select("spacesHostLifecycle", "worker-request-enter", operation=14)
+        # An empty or production-policy trace cannot establish non-dispatch.
+        # A positive refusal on this original notice before command preparation
+        # can do so if the same run actually emitted the transport entry stream.
+        prepared = select("stageEngineLifecycle", "minimized-original-command", **identity, generation=owner)
+        not_prepared = (earlier_worker and len(native) == len(notices) == len(rejects) == 1 and not prepared
+                        and native[0]["uptime"] <= notices[0]["uptime"] <= rejects[0]["uptime"])
         out.update(nativeNoticeTimes=[r["uptime"] for r in native], notices=[r.get("noticeID") for r in notices],
                    rejections=[{"time": r["uptime"], "error": r.get("error")} for r in rejects],
-                   operation14="NOT_DISPATCHED" if not hides else "REQUESTED", hideCount=len(hides))
+                   operation14=("REQUESTED" if hides else "NOT_DISPATCHED" if not_prepared else "NO_MATCHING_REQUEST_IN_TRACE"),
+                   hideCount=len(hides), earlierWorkerTrace=earlier_worker)
         if len(hides) != 1:
             return out
         enter, = hides
