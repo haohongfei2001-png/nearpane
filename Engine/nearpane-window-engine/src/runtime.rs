@@ -95,6 +95,7 @@ struct Ticket {
     cancelled: Arc<AtomicBool>,
     hide_publication: Option<Arc<OnceLock<()>>>,
     result: Option<Receipt>,
+    handoff: Option<MinimizedHandoffEndpoint>,
     request: Request,
     began: Instant,
     may_have_dispatched: bool,
@@ -244,6 +245,12 @@ impl State {
         }
         if let Some(t) = self.tickets.get_mut(&id) {
             t.result = Some(terminal(r, result, elapsed));
+            if may_enter && control.minimized_origin_input.is_some() && control.ticket == id &&
+                interrupted.is_none() && !lost_guardian && r.operation == HIDE_MINIMIZED && r.backend == SPACES &&
+                result.status == PASS && result.flags & (OWNED | HIDDEN) == OWNED | HIDDEN &&
+                result.flags & VISIBLE == 0 && result.owned > 0 && result.native_id != 0 && result.native_id != r.native_id {
+                t.handoff = result.minimization_handoff.filter(|endpoint| endpoint.accepts(&r));
+            }
             // The worker's provisional HIDDEN read can still be downgraded above.
             // A consumed ticket cannot promote the retained window to ordinary SHOW/RESTORE either.
             let hidden = HIDDEN | AX_VALID | CG_VALID | INPUT_SAFE | MEMBERSHIP_VALID | OWNED;
@@ -260,6 +267,7 @@ impl State {
 }
 struct Job {
     id: u64,
+    origin_input: Option<[u32;5]>,
     sibling: Option<MinimizedSibling>,
     r: Request,
     began: Instant,
@@ -360,11 +368,15 @@ impl Session {
         })
     }
     pub fn submit(&self, r: Request) -> Result<u64, u32> {
-        self.enqueue(r, None, None)
+        self.enqueue(r, None, None, None)
     }
     pub fn submit_with_sibling(&self, r: Request, sibling: MinimizedSibling) -> Result<u64, u32> {
         if !r.names_minimized_sibling(&sibling.request) { return Err(INVALID); }
-        self.enqueue(r, None, Some(sibling))
+        self.enqueue(r, None, Some(sibling), None)
+    }
+    pub fn submit_with_original_input(&self, r: Request, hid: [u32; 5]) -> Result<u64, u32> {
+        if r.operation != HIDE_MINIMIZED || r.backend != SPACES { return Err(INVALID); }
+        self.enqueue(r, None, None, Some(hid))
     }
     pub fn submit_corner_hide(&self, r: Request, child: i32, birth: u64, writer: i32) -> Result<u64, u32> {
         if !r.valid() || r.backend != CORNER || r.operation != HIDE || child <= 1 || birth == 0 {
@@ -374,9 +386,9 @@ impl Session {
             return Err(INCOMPATIBLE);
         }
         let peer = GuardianPeer::open(child, birth, writer).ok_or(INCOMPATIBLE)?;
-        self.enqueue(r, Some(Arc::new(peer)), None)
+        self.enqueue(r, Some(Arc::new(peer)), None, None)
     }
-    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>) -> Result<u64, u32> {
+    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>, origin_input: Option<[u32;5]>) -> Result<u64, u32> {
         if !r.valid() || r.epoch != self.epoch.load(Ordering::Acquire) {
             return Err(INVALID);
         }
@@ -400,6 +412,7 @@ impl Session {
                 cancelled: cancelled.clone(),
                 hide_publication: guardian.as_ref().map(|peer| peer.hide_publication().clone()),
                 result: None,
+                handoff: None,
                 request: r,
                 began,
                 may_have_dispatched: false,
@@ -407,7 +420,7 @@ impl Session {
             },
         );
         if let Err(error) = self.tx.try_send(Job {
-            id, sibling,
+            id, sibling, origin_input,
             r,
             began,
             cancelled,
@@ -443,9 +456,18 @@ impl Session {
         Ok(())
     }
     pub fn poll(&self, id: u64) -> Result<Receipt, u32> {
+        self.poll_with_handoff(id, None).map(|(receipt, _)| receipt)
+    }
+    pub fn poll_with_handoff(&self, id: u64, original: Option<&Request>) -> Result<(Receipt, Option<MinimizedHandoffEndpoint>), u32> {
         let mut s = lock(&self.state);
         let active_corner = s.running == Some(id) && s.corner_hides.is_some();
         let t = s.tickets.get_mut(&id).ok_or(NO_TICKET)?;
+        if original.is_some_and(|r| r.operation != HIDE_MINIMIZED || r.backend != SPACES || *r != t.request) {
+            return Err(INVALID);
+        }
+        let handoff = t.handoff.filter(|_| original.is_some() && !t.cancelled.load(Ordering::Acquire) &&
+            t.request.epoch == self.epoch.load(Ordering::Acquire) &&
+            t.began.elapsed() < Duration::from_millis(t.request.timeout_ms.into()));
         let r = if let Some(r) = t.result {
             r
         } else {
@@ -481,7 +503,7 @@ impl Session {
             terminal(request, outcome, elapsed)
         };
         s.tickets.remove(&id);
-        Ok(r)
+        Ok((r, handoff))
     }
     pub fn cancel(&self, id: u64) -> Result<(), u32> {
         let s = lock(&self.state);
@@ -513,6 +535,7 @@ fn process(
 ) {
     let r = job.r;
     let control = Control {
+        minimized_origin_input: job.origin_input,
         ticket: job.id,
         epoch: epoch.clone(),
         expected: r.epoch,
@@ -677,6 +700,41 @@ mod tests {
             ..Default::default()
         };
         (session, rx, r)
+    }
+    #[test]
+    fn handoff_is_bound_to_the_original_minimized_ticket_and_input() {
+        for mode in 0..9 {
+            let (session, rx, mut r) = idle_corner_lane();
+            r.backend = SPACES;
+            r.operation = HIDE_MINIMIZED;
+            let input = [2,3,7,8,10];
+            let id = if mode == 2 { session.submit(r) } else { session.submit_with_original_input(r, input) }.unwrap();
+            let job = rx.recv().unwrap();
+            assert_eq!(job.origin_input, (mode != 2).then_some(input));
+            let control = Control {
+                ticket: id, minimized_origin_input: job.origin_input, epoch: session.epoch.clone(),
+                expected: r.epoch, cancelled: job.cancelled, deadline: Instant::now() + Duration::from_secs(1),
+                write: true, spaces_route: Some(2), corner_input_check: false, guardian: None,
+            };
+            let endpoint = match mode {
+                1 => MinimizedHandoffEndpoint::finder_desktop(199, 222),
+                3 => MinimizedHandoffEndpoint::window(r.pid, 222, 333),
+                _ => MinimizedHandoffEndpoint::window(199, 222, 333),
+            };
+            let result = Outcome { status: if mode == 4 { UNKNOWN } else { PASS }, flags: HIDDEN | OWNED,
+                owned: 1, native_id: 8, minimization_handoff: Some(endpoint), ..Default::default() };
+            lock(&session.state).finish_job(id,r,&control,true,result,Duration::ZERO);
+            let mut different = r; different.lifetime = [88;16];
+            assert!(matches!(session.poll_with_handoff(id,Some(&different)),Err(INVALID)));
+            if mode == 5 { session.cancel(id).unwrap(); }
+            if mode == 6 { session.epoch.store(2,Ordering::Release); }
+            if mode == 7 { lock(&session.state).tickets.get_mut(&id).unwrap().began -= Duration::from_secs(1); }
+            let (_,published) = session.poll_with_handoff(id,(mode != 8).then_some(&r)).unwrap();
+            assert_eq!(published,(mode <= 1).then_some(endpoint), "case {mode}");
+            assert!(matches!(session.poll(id), Err(NO_TICKET)));
+        }
+        let (session,_,r) = idle_corner_lane();
+        assert!(matches!(session.submit_with_original_input(r,[0;5]), Err(INVALID)));
     }
     #[test]
     fn qualified_hide_without_a_guardian_never_enters_the_backend() {
@@ -999,6 +1057,7 @@ mod tests {
                 }
             }
             let control = Control {
+                minimized_origin_input: None,
                 ticket: 0,
                 epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
                 deadline: Instant::now() + Duration::from_secs(1), write: true,
@@ -1035,6 +1094,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert!(matches!(session.poll(id), Err(PENDING)));
         let control = Control {
+            minimized_origin_input: None,
             ticket: 0,
             epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
             deadline: Instant::now() + Duration::from_secs(1), write: true,
@@ -1122,6 +1182,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert_eq!(session.poll(id).unwrap().status, UNKNOWN);
         let control = Control {
+            minimized_origin_input: None,
             ticket: 0,
             epoch: session.epoch.clone(),
             expected: r.epoch,

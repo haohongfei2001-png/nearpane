@@ -93,7 +93,7 @@ pub struct Config {
     pub processes: [Process; 2],
 }
 #[repr(C)]
-#[derive(Default, Debug, Clone, Copy)]
+#[derive(Default, Debug, Clone, Copy, PartialEq)]
 pub struct Request {
     pub size: u32,
     pub version: u32,
@@ -207,6 +207,7 @@ impl Request {
 #[derive(Clone)]
 pub struct Control {
     pub(crate) ticket: u64,
+    pub(crate) minimized_origin_input: Option<[u32; 5]>,
     pub(crate) epoch: Arc<AtomicU64>,
     pub(crate) expected: u64,
     pub(crate) cancelled: Arc<AtomicBool>,
@@ -238,8 +239,32 @@ impl Control {
         self.corner_input_check && self.guard().is_ok()
     }
 }
+/// A positively measured native endpoint of this particular original op14.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MinimizedHandoffEndpoint {
+    kind: u32,
+    pid: i32,
+    birth: u64,
+    number: u32,
+    reserved: u32,
+}
+impl MinimizedHandoffEndpoint {
+    pub fn window(pid: i32, birth: u64, number: u32) -> Self {
+        Self { kind: 1, pid, birth, number, reserved: 0 }
+    }
+    pub fn finder_desktop(pid: i32, birth: u64) -> Self {
+        Self { kind: 2, pid, birth, number: 0, reserved: 0 }
+    }
+    pub fn accepts(&self, original: &Request) -> bool {
+        self.pid > 1 && self.pid != original.pid && self.birth != 0 && self.reserved == 0 &&
+            ((self.kind == 1 && self.number != 0 && self.number != original.window) ||
+             (self.kind == 2 && self.number == 0))
+    }
+}
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Outcome {
+    pub minimization_handoff: Option<MinimizedHandoffEndpoint>,
     pub status: u32,
     pub flags: u32,
     pub detail: u32,

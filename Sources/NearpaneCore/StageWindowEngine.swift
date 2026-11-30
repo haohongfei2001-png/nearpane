@@ -700,6 +700,11 @@ struct PreparedStageActivation {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
         }
         func eligible(settling: Bool = false) -> Bool {
+            if let origin = c.minimizationOrigin {
+                guard let retirement, origin.notice == retirement.intent, let metadata, hasMetadataReadScope(metadata),
+                      minimizationIsCurrent(origin.notice), minimizationInputCounters(origin.notice) == origin.inputCounters,
+                      !newerSelectionWaiting() else { return false }
+            }
             if let sibling = c.minimizationSibling {
                 guard let retirement, let metadata, hasMetadataReadScope(metadata),
                       minimizationIsCurrent(retirement.intent), mayManage(sibling.state),
@@ -732,6 +737,12 @@ struct PreparedStageActivation {
               pre.windows[c.before.window] == c.before else { throw StageSwitchError.interrupted }
         let adoptingMinimized = owner.backend == .spaces && c.action == .hide && c.before.visibility == .minimized && !c.restoring
         if adoptingMinimized { try pre.requireMinimizationHandoff(for: c.before.window) }
+        if let origin = c.minimizationOrigin {
+            guard adoptingMinimized, let retirement, origin.notice == retirement.intent, origin.notice.window == c.before.window,
+                  origin.notice.lifetime == c.before.lifetime, origin.notice.expectedSibling == nil, c.minimizationSibling == nil,
+                  origin.inputCounters.count == 5, minimizationInputCounters(origin.notice) == origin.inputCounters,
+                  pre.hasMinimizedFocuslessOwner(c.before.window) else { throw StageSwitchError.ownership }
+        }
         if let sibling = c.minimizationSibling {
             let state = sibling.state
             guard adoptingMinimized, let retirement, state.visibility == .visible, state.hiddenSpaceID == nil,
@@ -1158,14 +1169,14 @@ struct PreparedStageActivation {
     }
 
     public func retireMinimized(_ window: NativeSpaceWindow, in scope: StageGroupScope,
-                                revalidation: StageMinimizationRevalidation? = nil,
+                                revalidation: StageMinimizationRevalidation? = nil, originalNotice: StageWindowMinimization? = nil,
                                 current: @escaping @MainActor () -> Bool) async throws {
         guard !busy, !releaseRequested, let session, session.owner.backend == .spaces,
               session.qualifiedHiddenState == .stageSpace, current() else { throw StageSwitchError.unavailable }
         busy = true; session.intentIsCurrent = current
         defer { busy = false; session.intentIsCurrent = { false } }
         try await coordinator.retireMinimized(window, in: scope, session: session,
-            revalidation: revalidation, current: current)
+            revalidation: revalidation, originalNotice: originalNotice, current: current)
     }
 
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope, consent: Bool,

@@ -40,7 +40,7 @@ actor SpacesEngineWorker {
                          timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
-                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil) async throws -> NativeStageEngineReceipt {
+                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil) async throws -> NativeStageEngineReceipt {
         let priority = Task.currentPriority, started = ProcessInfo.processInfo.systemUptime
         try Task.checkCancellation()
         guard input.backend == NP_SPACES else { throw NativeStageEngineError.correlation }
@@ -71,7 +71,9 @@ actor SpacesEngineWorker {
             "timeoutMilliseconds": timeoutMilliseconds])
         var raw = NativeStageWindowEngine.encode(input, timeout: timeoutMilliseconds, epoch: epoch)
         let payload = withUnsafeBytes(of: &raw) { Data($0) }, channel = channel
-        let siblingBytes = minimizationSibling.map {
+        guard originalInput == nil || (input.operation == NP_HIDE_MINIMIZED && minimizationSibling == nil && originalInput?.count == 5)
+        else { throw NativeStageEngineError.correlation }
+        let siblingBytes = originalInput.map { EncodedMinimizationSibling(request: payload, input: $0) } ?? minimizationSibling.map {
             var sibling = NativeStageWindowEngine.encode($0.descriptor, timeout: timeoutMilliseconds, epoch: epoch)
             return EncodedMinimizationSibling(request: withUnsafeBytes(of: &sibling) { Data($0) }, input: $0.inputCounters)
         }
@@ -103,7 +105,7 @@ actor SpacesEngineWorker {
                             "epoch": epoch, "ticket": ticket, "requestStartUptime": started,
                             "taskCreatedUptime": created, "taskStartedUptime": entered, "taskPriority": actualPriority])
                     }
-                    return (try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket), entered, actualPriority)
+                    return (try channel.exchange(UInt32(NP_SW_POLL), ticket: ticket, request: originalInput == nil ? nil : payload), entered, actualPriority)
                 }.value
                 if tracing {
                     completedPollCount += 1
@@ -341,9 +343,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
             throw Failure.channelLost
         }
     }
-    private func receive() throws -> NPSpacesWorkerReply {
-        var data = Data(count: MemoryLayout<NPSpacesWorkerReply>.size)
-        let deadline = ProcessInfo.processInfo.systemUptime + 5
+    private func readBytes(_ count: Int, deadline: TimeInterval) throws -> Data {
+        var data = Data(count: count)
         try data.withUnsafeMutableBytes { bytes in
             var offset = 0
             while offset < bytes.count {
@@ -354,24 +355,44 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
                 try wait(reader.fileDescriptor, event: Int16(POLLIN), deadline: deadline)
             }
         }
+        return data
+    }
+    private func receive(for original: NPRequest? = nil) throws -> (NPSpacesWorkerReply, StageNativeFocusEndpoint?) {
+        let deadline = ProcessInfo.processInfo.systemUptime + 5
+        let data = try readBytes(MemoryLayout<NPSpacesWorkerReply>.size, deadline: deadline)
         let reply = data.withUnsafeBytes { $0.loadUnaligned(as: NPSpacesWorkerReply.self) }
-        guard reply.magic == NP_SW_MAGIC, reply.version == NP_SW_VERSION, reply.size == data.count,
-              reply.reserved == 0 else { throw Failure.protocolMismatch }
-        return reply
+        guard reply.magic == NP_SW_MAGIC, reply.version == NP_SW_VERSION, reply.reserved == 0 else { throw Failure.protocolMismatch }
+        if reply.size == data.count { return (reply,nil) }
+        guard let original, reply.size == data.count + MemoryLayout<NPMinimizedHandoffEndpoint>.size,
+              original.operation == NP_HIDE_MINIMIZED, original.backend == NP_SPACES, reply.operation == NP_SW_POLL,
+              reply.transport == NP_OK, reply.receipt.status == NP_PASS, reply.receipt.epoch == original.epoch,
+              reply.epoch == original.epoch, UUID(uuid: reply.receipt.intent) == UUID(uuid: original.intent),
+              reply.receipt.owned > 0, reply.receipt.flags & UInt32(NP_HIDDEN | NP_OWNED | NP_VISIBLE) == UInt32(NP_HIDDEN | NP_OWNED),
+              reply.receipt.native_id > 0, reply.receipt.native_id != original.native_id else { throw Failure.protocolMismatch }
+        let body = try readBytes(MemoryLayout<NPMinimizedHandoffEndpoint>.size, deadline: deadline)
+        let endpoint = body.withUnsafeBytes { $0.loadUnaligned(as: NPMinimizedHandoffEndpoint.self) }
+        guard endpoint.pid > 1, endpoint.pid != original.pid, endpoint.birth > 0, endpoint.reserved == 0 else { throw Failure.protocolMismatch }
+        switch (endpoint.kind, endpoint.number) {
+        case (1, let n) where n > 0 && n != original.window:
+            return (reply,.window(.init(pid: endpoint.pid,birth: endpoint.birth,number: n)))
+        case (2, 0): return (reply,.finderDesktop(pid: endpoint.pid,birth: endpoint.birth))
+        default: throw Failure.protocolMismatch
+        }
     }
     func exchange(_ operation: UInt32, ticket: UInt64 = 0, request: Data? = nil, minimizationSibling: EncodedMinimizationSibling? = nil) throws -> SpacesWorkerResponse {
         exchangeLock.lock(); defer { exchangeLock.unlock() }
         do {
             _ = try currentEpoch()
             if !ready {
-                let hello = try receive()
+                let (hello, _) = try receive()
                 guard hello.operation == NP_SW_READY, hello.serial == 0, hello.ticket == 0,
                       hello.transport == NP_OK, hello.epoch == 1 else { throw Failure.protocolMismatch }
                 ready = true
             }
             serial += 1
             try send(packet(operation, serial: serial, ticket: ticket, request: request, minimizationSibling: minimizationSibling), seconds: 1)
-            let reply = try receive()
+            let original = operation == NP_SW_POLL ? request?.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) } : nil
+            let (reply, endpoint) = try receive(for: original)
             guard reply.operation == operation, reply.serial == serial,
                   operation == NP_SW_SUBMIT || operation == NP_SW_SUBMIT_MINIMIZED_SIBLING || reply.ticket == ticket,
                   reply.epoch > 0 || operation == NP_SW_CLOSE && reply.transport == NP_OK
@@ -382,7 +403,7 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
                 guard r.size == MemoryLayout<NPReceipt>.size, r.version == NP_ENGINE_ABI else { throw Failure.protocolMismatch }
             }
             return .init(transport: reply.transport, ticket: reply.ticket,
-                         receipt: .init(status: r.status, flags: r.flags, detail: r.detail, owned: r.owned,
+                         receipt: .init(minimizationHandoffEndpoint: endpoint, status: r.status, flags: r.flags, detail: r.detail, owned: r.owned,
                                         nativeID: r.native_id, epoch: r.epoch,
                                         frame: SurfaceRect(x: r.frame.x, y: r.frame.y, width: r.frame.width, height: r.frame.height),
                                         intent: UUID(uuid: r.intent)))

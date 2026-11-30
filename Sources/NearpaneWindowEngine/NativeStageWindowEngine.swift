@@ -25,6 +25,7 @@ public struct NativeStageEngineRequest: Sendable {
     }
 }
 public struct NativeStageEngineReceipt: Sendable {
+    var minimizationHandoffEndpoint: StageNativeFocusEndpoint? = nil
     public let status, flags, detail, owned: UInt32
     public let nativeID, epoch: UInt64
     public let frame: SurfaceRect

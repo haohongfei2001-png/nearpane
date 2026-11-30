@@ -61,6 +61,13 @@ public struct StageWindowSample: Sendable {
         self.nativeFocusEndpoint = nativeFocusEndpoint
     }
 
+    func hasMinimizedFocuslessOwner(_ window: NativeSpaceWindow) -> Bool {
+        guard windows[window]?.visibility == .minimized, focus == nil, foreignFocusScope == nil,
+              let app = focuslessApplication, app.owns(window), nativeFocusEndpoint == .noFocusedWindow(app)
+        else { return false }
+        return !windows.values.contains { $0.visibility == .visible && app.owns($0.window) }
+    }
+
     @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow) throws {
         // Clearing AXMinimized off-desktop can make this last window key again,
         // even though AXFocusedWindow correctly had no value after the yellow click.
@@ -111,6 +118,11 @@ public struct StageWindowCommand: Equatable, Sendable {
         public let state: StageWindowState
         public let inputCounters: [UInt32]
     }
+    public struct MinimizationOrigin: Equatable, Sendable {
+        public let notice: StageWindowMinimization
+        public let inputCounters: [UInt32]
+    }
+    public internal(set) var minimizationOrigin: MinimizationOrigin? = nil
     public internal(set) var minimizationSibling: MinimizationSibling? = nil
 }
 
@@ -494,7 +506,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
     /// clears AXMinimized. Previously minimized Dock windows never enter this method.
     public func retireMinimized(_ window: NativeSpaceWindow, in scope: StageGroupScope,
                                 session: StageWindowSession, revalidation: StageMinimizationRevalidation? = nil,
-                                current: @escaping @MainActor () -> Bool) async throws {
+                                originalNotice: StageWindowMinimization? = nil, current: @escaping @MainActor () -> Bool) async throws {
         guard !busy, !requiresRecovery, let owner = session.engineOwner, owner.backend == .spaces,
               session.qualifiedHiddenState == .stageSpace, ledger.owner == owner,
               !ledger.owned.contains(where: { $0.hidden.window == window }), current() else {
@@ -515,6 +527,14 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   existing.members.count == 1 || !ledger.owned.contains(where: { $0.group == existing.id })
             else { throw StageSwitchError.ownership }
             try first.requireMinimizationHandoff(for: window)
+            var origin: StageWindowCommand.MinimizationOrigin?
+            if let notice = originalNotice ?? transition?.intent, first.hasMinimizedFocuslessOwner(window) {
+                guard current(), notice.window == window, notice.lifetime == before.lifetime, notice.expectedSibling == nil,
+                      transition == nil || transition?.intent == notice, let engine = session as? StageEngineSession,
+                      engine.minimizationIsCurrent(notice), let input = engine.minimizationInputCounters(notice), input.count == 5
+                else { throw StageSwitchError.interrupted }
+                origin = .init(notice: notice, inputCounters: input)
+            }
             var sibling: StageWindowCommand.MinimizationSibling?
             if let transition, let focused = first.focus, focused != window,
                focused.pid == window.pid, focused.birth == window.birth, first.foreignFocusScope == nil,
@@ -560,6 +580,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
             if group.id != existing.id { try recordPending(group: group.id, member: member.id) }
             var command = StageWindowCommand(intent:primitive, group:group.id, member:member.id, generation:first.generation,
                 scope:scope, nativeID:native, action:.hide, before:before, restoring:false, restoreFrame:nil)
+            command.minimizationOrigin = origin
             if let sibling {
                 guard group.id != sibling.group, let remaining = store.groups(in: scope).first(where: { $0.id == sibling.group }),
                       remaining.members.count == 1, let partner = remaining.members.first, partner.id == sibling.member,

@@ -20,6 +20,12 @@ typedef struct {
     NPReceipt receipt;
 } NPSpacesWorkerReply;
 
+typedef struct { uint32_t kind; int32_t pid; uint64_t birth; uint32_t number, reserved; } NPMinimizedHandoffEndpoint;
+uint32_t np_engine_submit_minimized_with_original_input(uint64_t handle, const NPRequest *original,
+    const uint32_t hid[5], uint64_t *ticket);
+uint32_t np_engine_poll_minimized_handoff(uint64_t handle, uint64_t ticket, const NPRequest *original,
+    NPReceipt *receipt, NPMinimizedHandoffEndpoint *endpoint);
+
 static inline int np_spaces_worker_packet_valid(const NPSpacesWorkerRequest *p) {
     if (!p || p->magic != NP_SW_MAGIC || p->version != NP_SW_VERSION ||
         p->size != (p->operation == NP_SW_SUBMIT_MINIMIZED_SIBLING ? sizeof(NPSpacesSiblingWorkerRequest) : sizeof(*p)) ||

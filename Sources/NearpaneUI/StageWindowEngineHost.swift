@@ -1951,7 +1951,7 @@ import NearpaneOrdinaryWindowRuntime
                       minimizationIsCurrent(pending.intent, owner: session.owner) else { throw StageSwitchError.interrupted }
                 let revalidation: StageMinimizationRevalidation? = pending.intent.source.usesIdleBaseline && pending.promotedTopology == nil
                     ? pending.baseline.map { .init(intent: pending.intent, baseline: $0) } : nil
-                try await engine.retireMinimized(window, in:scope, revalidation: revalidation) { [weak self] in
+                try await engine.retireMinimized(window, in:scope, revalidation: revalidation, originalNotice: pending.intent) { [weak self] in
                     self?.revision == token && self?.minimizationIsCurrent(pending.intent, owner: session.owner) == true && !Task.isCancelled
                 }
                 pendingMinimized.removeAll { $0 == key }

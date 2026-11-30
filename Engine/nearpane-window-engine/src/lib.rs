@@ -225,6 +225,31 @@ pub unsafe extern "C" fn np_engine_submit_minimized_with_sibling(
     })
 }
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_original_input(
+    handle: u64, original: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; }
+        output(hid.cast_mut())?;
+        let ticket = find(handle)?.submit_with_original_input(unsafe { original.read() }, unsafe { hid.read() })?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_poll_minimized_handoff(
+    handle: u64, ticket: u64, original: *const Request, receipt: *mut Receipt, endpoint: *mut MinimizedHandoffEndpoint,
+) -> u32 {
+    boundary(|| {
+        output(endpoint)?;
+        unsafe { endpoint.write(MinimizedHandoffEndpoint::default()); header(receipt)?; header(original)?; }
+        let (r, proof) = find(handle)?.poll_with_handoff(ticket, Some(&unsafe { original.read() }))?;
+        unsafe { receipt.write(r); endpoint.write(proof.unwrap_or_default()); }
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn np_engine_submit_guarded_corner_hide(
     handle: u64,
     request: *const Request,

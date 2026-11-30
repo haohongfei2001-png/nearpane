@@ -83,8 +83,10 @@ import NearpaneCore
             return SpacesEngineWorker.MinimizationSibling(descriptor: descriptor, inputCounters: $0.inputCounters)
         } : nil
         let result = try await engine.submit(request, timeoutMilliseconds: timeout, expectedEpoch: expected,
-                                             minimizationSibling: sibling)
+                                             minimizationSibling: sibling, originalInput: nativeOperation == NP_HIDE_MINIMIZED ? command.minimizationOrigin?.inputCounters : nil)
         guard try engine.currentEpoch() == expected else { throw StageSwitchError.interrupted }
+        if nativeOperation == NP_HIDE_MINIMIZED, command.minimizationOrigin != nil, result.status == NP_PASS,
+           result.minimizationHandoffEndpoint == nil { throw StageSwitchError.incomplete }
         return Self.reply(result, minimizationObservationDeadline: observationDeadline)
     }
 
@@ -138,6 +140,7 @@ import NearpaneCore
 
     private static func reply(_ receipt: NativeStageEngineReceipt, minimizationObservationDeadline: TimeInterval? = nil) -> StageEngineReply {
         .init(status: receipt.status, flags: receipt.flags, intent: receipt.intent,
-              nativeID: receipt.nativeID, frame: receipt.frame, minimizationObservationDeadline: minimizationObservationDeadline)
+              nativeID: receipt.nativeID, frame: receipt.frame, minimizationObservationDeadline: minimizationObservationDeadline,
+              minimizationHandoffEndpoint: receipt.minimizationHandoffEndpoint)
     }
 }

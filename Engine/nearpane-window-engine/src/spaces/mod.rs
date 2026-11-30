@@ -274,6 +274,7 @@ trait Platform {
     fn move_window(&mut self, c: i32, route: Route, w: Window, target: u64, mask: u32) -> Delivery;
 }
 trait Authority {
+    fn minimized_origin_input(&self) -> Option<[u32;5]> { None }
     fn original_ticket(&self) -> Option<(u64,u64)> { None }
     fn active(&self) -> Check<()>;
     fn observation(&self) -> Check<()>;
@@ -326,6 +327,7 @@ impl PanelPermit {
     }
 }
 impl Authority for Control {
+    fn minimized_origin_input(&self) -> Option<[u32;5]> { self.minimized_origin_input }
     fn original_ticket(&self) -> Option<(u64,u64)> { Some((self.ticket,self.expected)) }
     fn approved_route(&self) -> Option<Route> {
         match self.approved_spaces_route()? {

@@ -114,12 +114,14 @@ static BOOL parentStillOwnsChannel(void) {
     int count=kevent(parentWatch,NULL,0,&event,1,&now);
     return count==0 && getppid()==parentPID && processBirth(parentPID)==parentBirth;
 }
-static BOOL writeReply(NPSpacesWorkerReply *reply) {
-    reply->magic=NP_SW_MAGIC;reply->version=NP_SW_VERSION;reply->size=sizeof(*reply);
+static BOOL writeReplyWithEndpoint(NPSpacesWorkerReply *reply, const NPMinimizedHandoffEndpoint *endpoint) {
+    reply->magic=NP_SW_MAGIC;reply->version=NP_SW_VERSION;reply->size=sizeof(*reply)+(endpoint?sizeof(*endpoint):0);
     if(engine)(void)np_engine_epoch(engine,&reply->epoch);
-    const uint8_t *bytes=(const uint8_t *)reply;size_t offset=0;
-    while(offset<sizeof(*reply)) {
-        ssize_t n=write(STDOUT_FILENO,bytes+offset,sizeof(*reply)-offset);
+    uint8_t bytes[sizeof(*reply)+sizeof(NPMinimizedHandoffEndpoint)];
+    memcpy(bytes,reply,sizeof(*reply));if(endpoint)memcpy(bytes+sizeof(*reply),endpoint,sizeof(*endpoint));
+    size_t offset=0;
+    while(offset<reply->size) {
+        ssize_t n=write(STDOUT_FILENO,bytes+offset,reply->size-offset);
         if(n>0){offset+=(size_t)n;continue;}
         if(n<0 && errno==EINTR)continue;
         if(n<0 && (errno==EAGAIN || errno==EWOULDBLOCK)) {
@@ -130,6 +132,7 @@ static BOOL writeReply(NPSpacesWorkerReply *reply) {
     }
     return YES;
 }
+static BOOL writeReply(NPSpacesWorkerReply *reply) {return writeReplyWithEndpoint(reply,NULL);}
 static NPReceipt emptyReceipt(void) {
     return (NPReceipt){.size=sizeof(NPReceipt),.version=NP_ENGINE_ABI};
 }
@@ -206,19 +209,26 @@ static int serve(void) {
             if(message.operation==NP_SW_CANCEL){(void)np_engine_cancel(engine,message.ticket);continue;}
             NPSpacesWorkerReply response={.operation=message.operation,.serial=message.serial,.ticket=message.ticket,
                 .receipt=emptyReceipt()};
+            NPMinimizedHandoffEndpoint endpoint={0};
             if(message.operation==NP_SW_SUBMIT || message.operation==NP_SW_SUBMIT_MINIMIZED_SIBLING) {
-                response.transport=message.operation==NP_SW_SUBMIT
-                    ? np_engine_submit(engine,&message.request,&response.ticket)
-                    : np_engine_submit_minimized_with_sibling(engine,&message.request,&packet.sibling,packet.hid,&response.ticket);
+                if(message.operation==NP_SW_SUBMIT)response.transport=np_engine_submit(engine,&message.request,&response.ticket);
+                else if(packet.sibling.operation==NP_HIDE_MINIMIZED){
+                    // The second descriptor repeats the exact original instead of naming
+                    // a sibling. Legacy workers reject it before allocating a ticket.
+                    response.transport=memcmp(&message.request,&packet.sibling,sizeof(NPRequest)) ? NP_INVALID :
+                        np_engine_submit_minimized_with_original_input(engine,&message.request,packet.hid,&response.ticket);
+                } else response.transport=np_engine_submit_minimized_with_sibling(engine,&message.request,&packet.sibling,packet.hid,&response.ticket);
                 if(response.transport==NP_OK)[pending addObject:@(response.ticket)];
             } else if(message.operation==NP_SW_POLL) {
-                response.transport=np_engine_poll(engine,message.ticket,&response.receipt);
+                response.transport=message.request.operation==NP_HIDE_MINIMIZED
+                    ? np_engine_poll_minimized_handoff(engine,message.ticket,&message.request,&response.receipt,&endpoint)
+                    : np_engine_poll(engine,message.ticket,&response.receipt);
                 if(response.transport!=NP_PENDING)[pending removeObject:@(message.ticket)];
             } else {
                 response.transport=np_stage_owner_return_pending()==0?np_engine_destroy(engine):NP_BUSY;
                 if(response.transport==NP_OK)engine=0;
             }
-            if(!writeReply(&response)){ended="reply-channel-lost";break;}
+            if(!writeReplyWithEndpoint(&response,endpoint.kind?&endpoint:NULL)){ended="reply-channel-lost";break;}
             if(!engine){record("closed",NP_OK,NULL);return 0;}
         }}
         if(engine)releaseAfterChannelLoss(ended);
