@@ -207,6 +207,33 @@ struct IndependentStageMinimizeOrder {
         return true
     }
 
+    /// An idle screen change can precede the original AX notice. This read
+    /// keeps its registration eligible to receive that notice without consuming
+    /// the visible arm or starting a retirement.
+    func readsFocuslessMinimization(_ original: Original, deadline: TimeInterval) -> Bool {
+        let key = original.key
+        let owner = StageFocuslessApplication(pid: key.pid, birth: key.birth)
+        return Self.confirmsFocuslessMinimization(current: {
+            deadline.isFinite && ProcessInfo.processInfo.systemUptime < deadline && !Task.isCancelled &&
+                retains(original) && order.hasVisibleOriginal(key) &&
+                NSWorkspace.shared.frontmostApplication?.processIdentifier == key.pid
+        }, originalIsMinimized: {
+            guard let state = Self.read(key, element: original.element, allowMinimizedWithoutDescription: true)
+            else { return false }
+            return state.minimized && !state.onscreen
+        }, originalOwnerIsFocusless: {
+            guard let focus = try? FrontFocus() else { return false }
+            return focus.focuslessApplication == owner
+        })
+    }
+
+    static func confirmsFocuslessMinimization(current: () -> Bool, originalIsMinimized: () -> Bool,
+                                             originalOwnerIsFocusless: () -> Bool) -> Bool {
+        guard current(), originalIsMinimized(), current(), originalOwnerIsFocusless(),
+              current(), originalIsMinimized(), current(), originalOwnerIsFocusless() else { return false }
+        return current()
+    }
+
     func confirmPhysicalTransition(_ original: Original) -> Bool {
         guard retains(original) else { return false }
         // A concurrent real AX notice may already have consumed the same arm.

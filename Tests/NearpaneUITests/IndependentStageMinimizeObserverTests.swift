@@ -61,6 +61,24 @@ struct IndependentStageMinimizeObserverTests {
         #expect(!removed && !previous && !replaced)
     }
 
+    @MainActor @Test(arguments: ["complete", "opening-window", "opening-focus", "closing-window", "closing-focus", "expired"])
+    func idleFocuslessCueRequiresTwoCurrentOriginalObservations(_ boundary: String) {
+        var windows = 0, focuses = 0
+        let confirmed = IndependentStageMinimizeObserver.confirmsFocuslessMinimization(current: {
+            boundary != "expired" || focuses < 2
+        }, originalIsMinimized: {
+            windows += 1
+            return boundary != (windows == 1 ? "opening-window" : "closing-window")
+        }, originalOwnerIsFocusless: {
+            focuses += 1
+            return boundary != (focuses == 1 ? "opening-focus" : "closing-focus")
+        })
+        #expect(confirmed == (boundary == "complete"))
+        #expect(windows <= 2 && focuses <= 2)
+        if boundary == "opening-window" { #expect(windows == 1 && focuses == 0) }
+        if boundary == "opening-focus" { #expect(windows == 1 && focuses == 1) }
+    }
+
     @Test func onlyConfirmedWholeStateTransitionConsumesTheOriginalVisibleArm() {
         var order = IndependentStageMinimizeOrder()
         _ = order.observe(window, event: .snapshot, minimized: false, onscreen: true)
