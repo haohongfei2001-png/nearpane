@@ -49,6 +49,19 @@ import Security
         return scenario
     }
 
+    static func r4ButtonIdentifiers(pid: Int32, number: UInt32, verifiedDisplay: String,
+                                    verifiedHome: UInt64, group: UUID, exactMember: Bool) -> Set<String> {
+        let window = "current-desktop-window:\(pid):\(number)"
+        guard exactMember else {
+            return ["native-held-group:" + group.uuidString, "stage-group-select:" + group.uuidString, window]
+        }
+        // Physical restoration can finish before the coalesced presentation is
+        // published. Use the original verified fixture scope to locate this exact
+        // member once the real AX tree catches up; a group button cannot substitute
+        // for the requested member's focus action.
+        return [window, "native-space-window:\(verifiedDisplay):\(verifiedHome):\(pid):\(number)"]
+    }
+
     static func configurationDirectoriesMatch(configuration: URL, output: URL, profile: URL) -> Bool {
         func canonical(_ url: URL) -> URL { url.resolvingSymlinksInPath().standardizedFileURL }
         func parent(_ url: URL) -> String { canonical(canonical(url).deletingLastPathComponent()).path }
@@ -258,18 +271,12 @@ import Security
                 panels.update(screens: SystemScreens.geometry())
             }
             guard groupIDs.count == 3, Set(groupIDs.values).count == 3 else { throw Failure(reason: "fixtureGroupsNotReady") }
-            guard candidateReady else { throw Failure(reason: "candidateDispatchUnavailable") }
+            guard candidateReady, let r4Display = r4RequestedDisplay else { throw Failure(reason: "candidateDispatchUnavailable") }
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, requireSettlement: Bool = false) async throws {
                 let target = targets[index]
-                let windowID = "current-desktop-window:\(target.fixture.pid):\(target.window.number)"
-                var ids: Set<String> = exactMember ? [windowID] : Set(["native-held-group:" + group.uuidString,
-                    "stage-group-select:" + group.uuidString, windowID])
-                if exactMember, let sample = feed.snapshot,
-                   let observed = sample.windows.first(where: { $0.metadata?.pid == target.fixture.pid && $0.metadata?.number == target.window.number }),
-                   let catalog = NativeSpaceCatalog(sample, displayID: observed.displayID, now: .now, uptime: ProcessInfo.processInfo.systemUptime) {
-                    ids.insert("native-space-window:\(catalog.display.id):\(catalog.current.id):\(target.fixture.pid):\(target.window.number)")
-                }
+                let ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
+                    verifiedDisplay: r4Display, verifiedHome: target.home, group: group, exactMember: exactMember)
                 controller.window?.contentView?.layoutSubtreeIfNeeded()
                 controller.window?.contentView?.displayIfNeeded()
                 CATransaction.flush()

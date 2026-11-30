@@ -3,6 +3,22 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func exactMemberRequestSurvivesPresentationLagWithoutAcceptingAGroupButton() {
+        // 0c4 native FAST/FULL restored the combined group physically while the
+        // last published snapshot still omitted its members. The request must
+        // already name the exact member that the next AX publication will expose.
+        let group = UUID(uuidString: "FC6FD0B1-143E-45EF-9F09-3D9B01790A5B")!
+        let display = "2109FE05-700B-4D86-963C-08B091DE5E60"
+        let ids = IndependentStageAcceptance.r4ButtonIdentifiers(pid: 9799, number: 56,
+            verifiedDisplay: display, verifiedHome: 12, group: group, exactMember: true)
+        #expect(ids.contains("native-space-window:\(display):12:9799:56"))
+        #expect(ids.contains("current-desktop-window:9799:56"))
+        #expect(!ids.contains("native-held-group:" + group.uuidString))
+        #expect(!ids.contains("stage-group-select:" + group.uuidString))
+        #expect(!ids.contains("native-space-window:\(display):12:9632:55"))
+        #expect(ids.count == 2)
+    }
+
     @Test func switchingMeasurementIsExplicitAndCannotSelectCrashOrLifecyclePurposes() {
         for purpose in [nil, "product", "hostCrash", "hostRestart", "lifecycle"] as [String?] {
             #expect(IndependentStageAcceptance.productScenario(nil, purpose: purpose) == .full)
