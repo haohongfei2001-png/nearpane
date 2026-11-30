@@ -182,9 +182,13 @@ import NearpaneOrdinaryWindowRuntime
     func state(of id: NativeSpaceWindow) -> StageWindowState? { lastStates[id] }
 
     static func minimizationBaselineHasVisibleTarget(_ sample: StageWindowSample, intent: StageWindowMinimization) -> Bool {
-        guard intent.source.usesIdleBaseline, let state = sample.windows[intent.window], state.window == intent.window,
-              state.lifetime == intent.lifetime, state.visibility == .visible, state.hiddenSpaceID == nil,
-              sample.focus == intent.window, sample.foreignFocusScope == nil,
+        intent.source.usesIdleBaseline && visibleMinimizationTarget(sample, window: intent.window, lifetime: intent.lifetime)
+    }
+
+    private static func visibleMinimizationTarget(_ sample: StageWindowSample, window: NativeSpaceWindow, lifetime: UUID) -> Bool {
+        guard let state = sample.windows[window], state.window == window,
+              state.lifetime == lifetime, state.visibility == .visible, state.hiddenSpaceID == nil,
+              sample.focus == window, sample.foreignFocusScope == nil,
               sample.workArea.geometry.isValid, sample.workArea.width > 0, sample.workArea.height > 0 else { return false }
         return true
     }
@@ -194,7 +198,14 @@ import NearpaneOrdinaryWindowRuntime
     /// snapshot into a visible baseline. The idle retirement must still obtain
     /// two fresh complete physical witnesses before using its layout basis.
     func minimizationBaseline(for intent: StageWindowMinimization, owner: StageEngineOwner) -> StageWindowSample? {
-        if case .idleSibling = intent.source, !metadataScopes.isEmpty || pendingDeparture != nil { return nil }
+        guard intent.source.usesIdleBaseline else { return nil }
+        return visibleMinimizationBaseline(window: intent.window, lifetime: intent.lifetime, owner: owner,
+                                          requiresIdle: intent.source == .idleSibling)
+    }
+
+    func visibleMinimizationBaseline(window: NativeSpaceWindow, lifetime: UUID, owner: StageEngineOwner,
+                                     requiresIdle: Bool) -> StageWindowSample? {
+        if requiresIdle, !metadataScopes.isEmpty || pendingDeparture != nil { return nil }
         guard owner.backend == .spaces, owner.generation == generation, self.owner == .spaces, releaseInput == nil,
               let sample = lastSample, sample.scope == scope, sample.generation == generation,
               sample.sequence == sequence, sample.windows == lastStates,
@@ -207,8 +218,8 @@ import NearpaneOrdinaryWindowRuntime
               let physical = acceptedDisplays.first(where: { $0.id == display }), let usable = physical.usable,
               sample.workArea == SurfaceRect(x: physical.frame.x + usable.x, y: physical.frame.y + usable.y,
                   width: usable.width, height: usable.height),
-              Self.minimizationBaselineHasVisibleTarget(sample, intent: intent),
-              claims[intent.window] == nil, let target = sample.windows[intent.window], mayManage(target),
+              Self.visibleMinimizationTarget(sample, window: window, lifetime: lifetime),
+              claims[window] == nil, let target = sample.windows[window], mayManage(target),
               claims.keys.allSatisfy({ sample.windows[$0] != nil }),
               bindings.allSatisfy({ key, binding in
                   sample.windows[key]?.window == key && sample.windows[key]?.lifetime == binding.lifetime
@@ -463,6 +474,13 @@ import NearpaneOrdinaryWindowRuntime
 
     /// Holds the existing writer while its original pending transition is being
     /// proven. This does not grant a normal read, adopt a topology, or issue writes.
+    func matchesIdleNoticeEnvironment(_ snapshot: DesktopSnapshot, topology: DesktopDisplayTopology) -> Bool {
+        snapshot.displays == topology.displays && snapshot.separateSpaces == topology.separateSpaces &&
+            snapshot.topologyFingerprint == topology.fingerprint && snapshot.scopes == enrolledTopology &&
+            Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
+                             topology: topology.fingerprint) != nil
+    }
+
     func holdsMinimizationEnvironment(_ snapshot: DesktopSnapshot, intent: StageWindowMinimization,
                                       owner: StageEngineOwner) -> Bool {
         guard let separateSpaces = snapshot.separateSpaces else { return false }
