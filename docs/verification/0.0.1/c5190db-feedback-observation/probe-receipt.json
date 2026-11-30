@@ -1,0 +1,66 @@
+{
+  "sourceSHA256": "e50f7e3cd044777e74324c89366eeb5429eba01b0cafbdf740ce053a77f940cf",
+  "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+  "probeRuns": 1,
+  "inputEvents": 0,
+  "profileWrites": 0,
+  "compileExit": 0,
+  "runExit": 0,
+  "elapsedSeconds": 2.5535975410602987,
+  "observations": [
+    {
+      "phase": "initial-no-feedback",
+      "window": "{{60, 720}, {240, 252}}",
+      "primaryMaxY": 1080,
+      "exactFeedbackIDCount": 0,
+      "nodeCount": 12,
+      "interesting": [
+        {
+          "class": "NSButton",
+          "containedInAppKitWindow": true,
+          "frame": "{{182, 925}, {113, 42}}",
+          "identifier": "tray-file-drop",
+          "label": "Files",
+          "relation": "NSView.subviews",
+          "role": "AXUnknown"
+        },
+        {
+          "class": "NSButton",
+          "containedInAppKitWindow": true,
+          "frame": "{{65, 925}, {113, 42}}",
+          "identifier": "tray-camera-entry",
+          "label": "Camera",
+          "relation": "NSView.subviews",
+          "role": "AXUnknown"
+        }
+      ]
+    },
+    {
+      "phase": "actual-visible-feedback",
+      "window": "{{60, 680}, {240, 292}}",
+      "primaryMaxY": 1080,
+      "exactFeedbackIDCount": 0,
+      "nodeCount": 12,
+      "interesting": [
+        {
+          "class": "NSButton",
+          "containedInAppKitWindow": true,
+          "frame": "{{182, 925}, {113, 42}}",
+          "identifier": "tray-file-drop",
+          "label": "Files",
+          "relation": "NSView.subviews",
+          "role": "AXUnknown"
+        },
+        {
+          "class": "NSButton",
+          "containedInAppKitWindow": true,
+          "frame": "{{65, 925}, {113, 42}}",
+          "identifier": "tray-camera-entry",
+          "label": "Camera",
+          "relation": "NSView.subviews",
+          "role": "AXUnknown"
+        }
+      ]
+    }
+  ]
+}

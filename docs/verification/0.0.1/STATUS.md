@@ -128,3 +128,8 @@ The production entry has no countdown option (delay is zero); countdown cancella
 
 - Info.plist and the runtime preset now both identify build 105. The installed-resource compatibility gate still accepts only the exact reviewed 101 / 103 Riftlet archives, with their original digests, versions and signature checks. New downloads derive the 105 catalog and archive names from the new build identity.
 - The private-upgrade staging and read-only music observer accept an explicit 105 while retaining their 103 default and prior 104 support. Existing non-GUI release/update/install gates passed 32 tests; this does not establish a 105 native build, signing, installation or upgrade result.
+
+## 105 observation checkpoint `c5190db`
+
+- The Mac compiled and packaged this exact source and passed 126 affected tests / 11 suites. The new Core feedback check retained a real FAIL because the in-process AX observer could not discover the SwiftUI text. Its [original image and receipt](c5190db-feedback-observation/README.md) show a correctly separated 40 pt row and complete entry controls; they do not qualify subsequent input, which had not run.
+- The successor changes only DEBUG observation: actual native viewport/window geometry, original interior pixels, and required visual message review replace dependence on that unavailable text node. Real camera/cancel input and all original history/data checks remain. The original failure stays unchanged; build105 remains HOLD pending a fresh exact-source native run and the remaining release gates.

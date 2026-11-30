@@ -96,6 +96,10 @@ import RiftletCapture
                 "productIssue": modules.tray.issue ?? "none"]
             if let panel = edge.window {
                 detail["panelFrame"] = NSStringFromRect(panel.frame)
+                detail["semanticFrames"] = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel).map {
+                    ["identifier": $0.identifier, "role": $0.role,
+                     "frame": $0.frame.map(NSStringFromRect) ?? "unavailable"]
+                }
                 if let scroll = collectionScroll(panel.contentView), let viewport = try? warehouseViewport(scroll) {
                     detail["warehouse"] = viewport.receipt
                 }
@@ -237,13 +241,6 @@ import RiftletCapture
         func clipFrame(_ scroll: NSScrollView, in panel: NSWindow) -> CGRect {
             panel.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
         }
-        func feedbackFrame(in panel: NSWindow) -> CGRect? {
-            UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel).first {
-                $0.identifier == "tray-action-feedback" && $0.frame.map {
-                    !$0.isEmpty && $0.width.isFinite && $0.height.isFinite && panel.frame.contains($0)
-                } == true
-            }?.frame
-        }
         func observeFeedback(_ phase: String, in panel: NSWindow, scroll: NSScrollView,
                              originalPanelHeight: CGFloat, latest: Bool,
                              anchor: WarehouseViewport.Item? = nil) async throws {
@@ -251,24 +248,37 @@ import RiftletCapture
             try await settle(phase + "-layout") {
                 modules.tray.feedbackHeight == WorkbenchVisualPolicy.trayFeedbackHeight &&
                     abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.75 &&
-                    abs(clipFrame(scroll, in: panel).height - expectedViewport) < 0.75 && feedbackFrame(in: panel) != nil
+                    abs(clipFrame(scroll, in: panel).height - expectedViewport) < 0.75
             }
-            guard let feedback = feedbackFrame(in: panel) else { throw Failure("Visible feedback text frame missing") }
+            guard modules.tray.captureSelection == nil, let message = modules.tray.issue,
+                  message == "未能保存默认截图方式，原设置保持不变。" else { throw Failure("Expected settings feedback disappeared") }
             let frame = panel.frame, clip = clipFrame(scroll, in: panel), viewport = try warehouseViewport(scroll)
             let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel)
             let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
             let controlsContained = [camera, file].allSatisfy { value in
                 value.map { $0.width >= 20 && $0.height >= 20 && clip.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
             }
-            try await picture(phase, panel, detail: ["feedbackFrame": NSStringFromRect(feedback),
-                "clipFrame": NSStringFromRect(clip), "producer": "generalIssue from real settings failure"])
-            try require(phase + "-separate-native-layout", panel.frame == frame && !feedback.intersects(clip) &&
+            // Derive the separate area from the observed AppKit viewport and
+            // the measured window growth, not a SwiftUI text identifier. The
+            // original pixels and physical entry/cancel actions remain required.
+            let feedbackHeight = frame.height - originalPanelHeight
+            let footer = CGRect(x: clip.minX, y: clip.minY - feedbackHeight,
+                                width: clip.width, height: feedbackHeight)
+            let feedback = footer.insetBy(dx: 6, dy: 6)
+            try await picture(phase, panel, detail: ["clipFrame": NSStringFromRect(clip),
+                "feedbackRegion": NSStringFromRect(footer), "producer": "generalIssue from real settings failure",
+                "feedbackObservation": "Native clip/window geometry plus original interior pixels; message appearance requires visual review"])
+            try require(phase + "-separate-native-layout", panel.frame == frame && modules.tray.captureSelection == nil && modules.tray.issue == message &&
+                frame.contains(footer) && !feedback.isEmpty && !feedback.intersects(clip) &&
                 (latest ? viewport.twoColumnEntries && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
-                detail: ["feedbackFrame": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
+                detail: ["feedbackPixelRegion": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
+                         "footerFrame": NSStringFromRect(footer), "expectedMessage": message,
+                         "textSemanticReview": "Required on the retained unmodified native image",
                          "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "fileFrame": file.map(NSStringFromRect) ?? "not visible",
                          "naturalTrayHeight": expectedViewport + WorkbenchVisualPolicy.trayFeedbackHeight,
                          "warehouse": viewport.receipt])
-            // Inspect the original native pixels at the observed text frame.
+            // Inspect the original native pixels inside the independently
+            // observed feedback area, excluding its rounded/material edges.
             // Contrast establishes visible ink, not semantic correctness; retain
             // the complete PNG for review of the actual message and full buttons.
             guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: output.appendingPathComponent(phase + ".png"))) else {

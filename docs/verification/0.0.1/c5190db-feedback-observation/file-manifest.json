@@ -1,0 +1,31 @@
+{
+  "sourceRevision": "c5190db78b9a28c0df351dbe742332e803e84868",
+  "scope": "Original failed native observation and one separate owned diagnostic probe",
+  "files": [
+    {
+      "name": "native-receipt.json",
+      "sha256": "4bd476f1caca0639837ed87570deb3812cec2cf8a074e4a48fde80c51852096c",
+      "byteCount": 5322
+    },
+    {
+      "name": "native-runner.json",
+      "sha256": "8e4b21bbcdaf962072c195ba3a6ace06cd00c67f7aaf17f3b1d0de154571681e",
+      "byteCount": 561
+    },
+    {
+      "name": "probe-receipt.json",
+      "sha256": "adc723296ac3476bcc0dc354bf4ad9da733d79423a4ec0a738cacc5dc3ca51c1",
+      "byteCount": 1869
+    },
+    {
+      "name": "probe-observation.json",
+      "sha256": "c9c1de08014afd4707f32616d99887ec8f58ed60c76eab495d1e1eef10043e9d",
+      "byteCount": 7582
+    },
+    {
+      "name": "failed-native-state.png",
+      "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077",
+      "byteCount": 65008
+    }
+  ]
+}
