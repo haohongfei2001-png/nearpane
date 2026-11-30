@@ -513,34 +513,81 @@ public enum StageSwitchError: LocalizedError, Equatable {
         let first = prepared.first, command = prepared.command, before = command.before, original = prepared.original
         guard let native = first.nativeID, current(), token == epoch, !Task.isCancelled, session.engineOwner == owner,
               session.qualifiedHiddenState == .stageSpace else { throw StageSwitchError.interrupted }
-        try await session.dispatch(command)
-        var last = first, hidden: StageWindowState?
-        for _ in 0..<2 {
-            let sample = try await session.read(scope)
-            guard current(), token == epoch, sample.generation == first.generation, sample.nativeID == native,
-                  sample.sequence > last.sequence, sample.windows.keys == first.windows.keys,
-                  let after = sample.windows[window], after.lifetime == before.lifetime,
-                  after.visibility == .stageSpace, let hiddenID = after.hiddenSpaceID, hiddenID > 0, hiddenID != native,
-                  matches(after.frame, original.frame), sample.focus != window,
-                  hidden == nil || hidden == after,
-                  first.windows.keys.filter({ $0 != window }).allSatisfy({ first.windows[$0] == sample.windows[$0] })
-            else { throw StageSwitchError.incomplete }
-            hidden = after; last = sample
+        func finish(_ firstPost: StageWindowSample? = nil,
+                    transition: (StageEngineSession, StageWindowMinimization, StageMetadataReadScope)? = nil) async throws {
+            var last = first, hidden: StageWindowState?
+            for index in 0..<2 {
+                let sample: StageWindowSample
+                if index == 0, let firstPost { sample = firstPost }
+                else if let (engine, intent, metadata) = transition {
+                    sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: first, within: metadata)
+                } else { sample = try await session.read(scope) }
+                guard current(), token == epoch, !Task.isCancelled,
+                      session.engineOwner == owner, sample.scope == scope,
+                      sample.generation == first.generation, sample.nativeID == native,
+                      sample.sequence > last.sequence, sample.windows.keys == first.windows.keys,
+                      let after = sample.windows[window], after.lifetime == before.lifetime,
+                      after.visibility == .stageSpace, let hiddenID = after.hiddenSpaceID, hiddenID > 0, hiddenID != native,
+                      matches(after.frame, original.frame), sample.focus != window,
+                      hidden == nil || hidden == after,
+                      first.windows.keys.filter({ $0 != window }).allSatisfy({ first.windows[$0] == sample.windows[$0] })
+                else { throw StageSwitchError.incomplete }
+                if transition != nil {
+                    guard sample.focus == first.focus, sample.foreignFocusScope == first.foreignFocusScope,
+                          sample.frontToBack == first.frontToBack,
+                          index == 0 || sample.workArea == last.workArea else { throw StageSwitchError.incomplete }
+                }
+                hidden = after; last = sample
+            }
+            guard let hidden else { throw StageSwitchError.incomplete }
+            if let (engine, intent, metadata) = transition {
+                try await engine.checkHealth()
+                guard current(), token == epoch, !Task.isCancelled, engine.hasMetadataReadScope(metadata),
+                      engine.minimizationIsCurrent(intent), store.directory == prepared.directory else {
+                    throw StageSwitchError.interrupted
+                }
+                try verifyJournal(); try store.verifyPersistedDirectory()
+            }
+            try await session.didVerify(command, after:hidden)
+            try update {
+                $0.pending?.entries[0].after = hidden
+                $0.owned.append(.init(scope:scope, original:original, hidden:hidden, owner:owner,
+                    group:command.group, member:command.member, nativeID:native))
+            }
+            let focused = last.focus.flatMap { focus in
+                store.groups(in:scope).first { group in group.members.contains { $0.windowHint == focus } }
+                    .flatMap { group in group.members.first { $0.windowHint == focus }.map { (group.id, $0.id) } }
+            }
+            var layouts = [command.member:prepared.layout]
+            if transition != nil, first.workArea != last.workArea {
+                // Both complete post-HIDE observations proved the same original
+                // usable area. Preserve every saved absolute layout across its
+                // reversible animation change, including other hidden groups.
+                for member in store.groups(in: scope).flatMap(\.members) {
+                    guard let relative = layouts[member.id] ?? member.layout,
+                          let layout = StageGroupWindow.relativeFrame(absolute(relative, work: first.workArea), in: last.workArea)
+                    else { throw StageSwitchError.recoveryRequired }
+                    layouts[member.id] = layout
+                }
+            }
+            try store.saveObservedActivity(focused, in:scope, expected:prepared.directory, verifiedLayouts:layouts)
+            if let (engine, intent, _) = transition {
+                try engine.commitMinimizationTransition(intent, observed: last)
+            }
+            try update { $0.pending = nil }
         }
-        guard let hidden else { throw StageSwitchError.incomplete }
-        try await session.didVerify(command, after:hidden)
-        try update {
-            $0.pending?.entries[0].after = hidden
-            $0.owned.append(.init(scope:scope, original:original, hidden:hidden, owner:owner,
-                group:command.group, member:command.member, nativeID:native))
+        if let engine = session as? StageEngineSession, let begin = engine.beginMinimizationRetirement {
+            try await engine.withMetadataReadScope(purpose: .hide) { metadata in
+                guard let metadata, let intent = begin(command, metadata) else { throw StageSwitchError.interrupted }
+                defer { engine.endMinimizationRetirement(command) }
+                let firstPost = try await engine.dispatchMinimizationRetirement(command, baseline: first,
+                    intent: intent, within: metadata)
+                try await finish(firstPost, transition: (engine, intent, metadata))
+            }
+        } else {
+            try await session.dispatch(command)
+            try await finish()
         }
-        let focused = last.focus.flatMap { focus in
-            store.groups(in:scope).first { group in group.members.contains { $0.windowHint == focus } }
-                .flatMap { group in group.members.first { $0.windowHint == focus }.map { (group.id, $0.id) } }
-        }
-        try store.saveObservedActivity(focused, in:scope, expected:prepared.directory,
-            verifiedLayouts:[command.member:prepared.layout])
-        try update { $0.pending = nil }
     }
 
     /// An idle original-object notice can follow a completely committed choice.

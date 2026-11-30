@@ -89,6 +89,30 @@ import Testing
         #expect(!allows(old, old + old))
     }
 
+    @Test func clearMinimizeMayOnlyReturnToItsExactOriginalUsableTopology() {
+        let original = [display()], promoted = [display(usable: .init(x: 0, y: 31, width: 1024, height: 680))]
+        func returns(_ current: [DisplayObservation], original saved: [DisplayObservation]? = nil,
+                     separate: Bool = true) -> Bool {
+            StageWindowEngineWitness.permitsMinimizationRetirementTopology(from: promoted, separateSpaces: true,
+                original: saved ?? original, originalSeparateSpaces: true,
+                to: current, currentSeparateSpaces: separate)
+        }
+        #expect(returns(original))
+        #expect(!allows(promoted, original)) // Normal transitions still cannot shrink.
+        #expect(!returns(promoted)) // This seam proves the original return only.
+        #expect(!returns([display(usable: .init(x: 0, y: 31, width: 1024, height: 678))]))
+        #expect(!returns([display(usable: .init(x: 0, y: 32, width: 1024, height: 679))]))
+        #expect(!returns([display(scale: 2)]))
+        #expect(!returns([display(rotation: 90)]))
+        #expect(!returns([display(id: "B")]))
+        #expect(!returns([display(frame: .init(x: 1, width: 1024, height: 768))]))
+        #expect(!returns(original, separate: false))
+        #expect(!returns([], original: []))
+        #expect(!returns(original + original, original: original + original))
+        let invalid = [display(usable: .init(x: 0, y: -1, width: 1024, height: 679))]
+        #expect(!returns(invalid, original: invalid))
+    }
+
     @Test func invalidOrOutsideUsableGeometryIsRejectedOnEveryDisplay() {
         let old = display()
         #expect(!allows([old], [display(usable: nil)]))

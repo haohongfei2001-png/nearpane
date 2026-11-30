@@ -1948,6 +1948,90 @@ import Testing
         #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
     }
 
+    @Test(arguments: ["complete", "context", "scope", "bystander", "area-flap", "health", "commit"])
+    func originalMinimizeRetirementRevalidatesTheReversedUsableArea(_ boundary: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        let originals = fixture.windows, originalArea = fixture.displayArea
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let revalidation = try await idleMinimizationRevalidation(groups[0], store: store, fixture: fixture, session: session)
+        let target = revalidation.intent.window
+        let bystander = try #require(fixture.windows.keys.first { $0 != target })
+        fixture.minimizationArea = .init(width: originalArea.width, height: originalArea.height + 1)
+        var starts = 0, ends = 0, current = true
+        session.minimizationIsCurrent = { $0 == revalidation.intent && current }
+        session.beginMinimizationRetirement = { command, metadata in
+            starts += 1
+            #expect(command.before.visibility == .minimized && command.before.window == target)
+            #expect(fixture.minimizationCommits == 1 && fixture.minimizationReads.count == 2)
+            #expect(metadata.purpose == .hide && fixture.metadataActive == [metadata])
+            return revalidation.intent
+        }
+        session.endMinimizationRetirement = { command in
+            ends += 1
+            #expect(command.before.window == target)
+        }
+        fixture.afterVisibilityWrite = {
+            guard fixture.effects.last?.1 == target else { return }
+            // This is the native clear-min animation's 680 -> 679 reversal,
+            // after the original prepared HIDE has entered the writer.
+            fixture.minimizationArea = originalArea
+            if boundary == "context" { current = false }
+        }
+        fixture.beforeMinimizationRead = {
+            guard fixture.minimizationReads.count == 3 else { return }
+            switch boundary {
+            case "scope": fixture.cancelMetadataReadScopes()
+            case "bystander": fixture.windows[bystander]?.frame.x += 1
+            case "area-flap": fixture.minimizationArea?.height += 1
+            case "health": fixture.health = false
+            default: break
+            }
+        }
+        fixture.beforeMinimizationCommit = {
+            guard fixture.minimizationCommits == 1 else { return }
+            let pending = try #require(readJournal(profile).pending)
+            #expect(pending.entries.count == 1 && pending.entries[0].after?.visibility == .stageSpace)
+            #expect(fixture.minimizationReads.count == 4)
+            if boundary == "commit" { throw StageSwitchError.interrupted }
+        }
+        do {
+            try await controller.retireMinimized(target, in: fixture.scope, revalidation: revalidation,
+                current: { current })
+            #expect(boundary == "complete")
+        } catch { #expect(boundary != "complete") }
+        #expect(starts == 1 && ends == 1 && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.map(\.0) == [3, 3])
+        let journal = try readJournal(profile)
+        if boundary == "complete" {
+            #expect(fixture.minimizationCommits == 2 && fixture.minimizationReads.count == 4)
+            #expect(fixture.displayArea == originalArea && journal.pending == nil && journal.owned.count == 2)
+            for member in store.groups(in: fixture.scope).flatMap(\.members) {
+                let layout = try #require(member.layout), original = try #require(originals[member.windowHint])
+                let frame = SurfaceRect(x: originalArea.x + layout.x * originalArea.width,
+                    y: originalArea.y + layout.y * originalArea.height,
+                    width: layout.width * originalArea.width, height: layout.height * originalArea.height)
+                #expect(abs(frame.x - original.frame.x) < 1e-10 && abs(frame.y - original.frame.y) < 1e-10)
+                #expect(abs(frame.width - original.frame.width) < 1e-10 && abs(frame.height - original.frame.height) < 1e-10)
+            }
+            fixture.afterVisibilityWrite = nil; fixture.beforeMinimizationRead = nil; fixture.beforeMinimizationCommit = nil
+            session.minimizationPending = { false }; session.minimizationIsCurrent = { _ in false }
+            try await activate(groups[0], controller, fixture)
+            #expect(fixture.windows[target] == originals[target] && fixture.focus == target)
+            try await controller.release()
+            #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
+        } else {
+            #expect(fixture.minimizationCommits == 1 && journal.pending != nil)
+            #expect(controller.coordinator.requiresRecovery)
+            let requirements = try controller.coordinator.systemReturnRequirements(for: session.owner)
+            #expect(requirements.contains { $0.original.window == target })
+        }
+    }
+
     @Test(arguments: ["cancel", "scope", "bystander", "before-promotion", "after-promotion"])
     func idleMinimizationCannotWriteAcrossAnInterruptedProofOrPreparedJournal(_ boundary: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)

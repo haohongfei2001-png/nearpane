@@ -43,6 +43,7 @@ import NearpaneOrdinaryWindowRuntime
     private(set) var departures = [UUID:StageGroupDeparture]()
     var minimizationContextCurrent: @MainActor (StageWindowMinimization, StageEngineOwner) -> Bool = { _, _ in false }
     var minimizationTopology: @MainActor (StageWindowMinimization, StageEngineOwner) -> DesktopDisplayTopology? = { _, _ in nil }
+    var minimizationReturnTopology: @MainActor (StageWindowMinimization, StageEngineOwner) -> DesktopDisplayTopology? = { _, _ in nil }
     var promoteMinimizationTopology: @MainActor (StageWindowMinimization, StageEngineOwner, DesktopDisplayTopology) -> Bool = { _, _, _ in false }
     private final class MinimizationReadProof {
         let intent: StageWindowMinimization, owner: StageEngineOwner, metadata: StageMetadataReadScope?
@@ -385,14 +386,36 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
 
+    /// Clearing AXMinimized can reverse the Dock's usable-area expansion. Only
+    /// the complete, exact topology captured before this original minimization
+    /// can return; no tolerance admits another display, scale or workspace.
+    static func permitsMinimizationRetirementTopology(from accepted: [DisplayObservation], separateSpaces: Bool,
+        original: [DisplayObservation], originalSeparateSpaces: Bool,
+        to current: [DisplayObservation], currentSeparateSpaces: Bool) -> Bool {
+        current == original && currentSeparateSpaces == originalSeparateSpaces &&
+            permitsMinimizationTopology(from: original, separateSpaces: originalSeparateSpaces,
+                to: accepted, currentSeparateSpaces: separateSpaces)
+    }
+
+    private func permitsMinimizationTopology(_ current: [DisplayObservation], separateSpaces: Bool,
+        intent: StageWindowMinimization, owner: StageEngineOwner) -> Bool {
+        if let original = minimizationReturnTopology(intent, owner) {
+            return (current == acceptedDisplays && separateSpaces == acceptedSeparateSpaces) ||
+                Self.permitsMinimizationRetirementTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
+                    original: original.displays, originalSeparateSpaces: original.separateSpaces,
+                    to: current, currentSeparateSpaces: separateSpaces)
+        }
+        return Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
+            to: current, currentSeparateSpaces: separateSpaces)
+    }
+
     /// Holds the existing writer while its original pending transition is being
     /// proven. This does not grant a normal read, adopt a topology, or issue writes.
     func holdsMinimizationEnvironment(_ snapshot: DesktopSnapshot, intent: StageWindowMinimization,
                                       owner: StageEngineOwner) -> Bool {
         guard let separateSpaces = snapshot.separateSpaces else { return false }
         return minimizationContextCurrent(intent, owner) && snapshot.scopes == enrolledTopology &&
-            Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
-                to: snapshot.displays, currentSeparateSpaces: separateSpaces) &&
+            permitsMinimizationTopology(snapshot.displays, separateSpaces: separateSpaces, intent: intent, owner: owner) &&
             Self.homeCatalog(snapshot, display: display, space: scope.nativeSpace, session: session,
                 topology: snapshot.topologyFingerprint) != nil
     }
@@ -1111,8 +1134,8 @@ import NearpaneOrdinaryWindowRuntime
         guard requested == scope, owner.backend == .spaces, releaseInput == nil,
               minimizationContextCurrent(intent, owner), baseline.scope == scope, baseline.generation == generation,
               let current = minimizationTopology(intent, owner),
-              Self.permitsMinimizationTopology(from: acceptedDisplays, separateSpaces: acceptedSeparateSpaces,
-                  to: current.displays, currentSeparateSpaces: current.separateSpaces) else { throw StageSwitchError.interrupted }
+              permitsMinimizationTopology(current.displays, separateSpaces: current.separateSpaces,
+                  intent: intent, owner: owner) else { throw StageSwitchError.interrupted }
         let proof: MinimizationReadProof
         if let existing = minimizationProof {
             guard existing.intent == intent, existing.owner == owner, existing.metadata == metadata,

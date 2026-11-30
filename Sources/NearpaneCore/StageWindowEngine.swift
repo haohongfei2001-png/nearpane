@@ -288,6 +288,8 @@ struct PreparedStageActivation {
     public var minimizationIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     public var observeMinimizationTransition: @MainActor (StageWindowState) async -> StageWindowMinimization? = { _ in nil }
     public var armFinalMinimizationRead: @MainActor (StageWindowSample, StageMetadataReadScope) -> StageFinalMinimizationRead? = { _, _ in nil }
+    public var beginMinimizationRetirement: (@MainActor (StageWindowCommand, StageMetadataReadScope) -> StageWindowMinimization?)?
+    public var endMinimizationRetirement: @MainActor (StageWindowCommand) -> Void = { _ in }
     public var minimizationCandidateIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     public var confirmMinimizationTransition: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?
@@ -602,8 +604,24 @@ struct PreparedStageActivation {
         return try await dispatch(c, coordinatedPreflight: coordinatedPreflight, healthAlreadyObserved: false, within: nil)
     }
 
+    /// The exact original minimize retirement may restore the pre-animation
+    /// usable area. Its first complete post-HIDE observation belongs to the same
+    /// two-sample proof that the coordinator must persist before promotion.
+    func dispatchMinimizationRetirement(_ c: StageWindowCommand, baseline: StageWindowSample,
+        intent: StageWindowMinimization, within metadata: StageMetadataReadScope) async throws -> StageWindowSample {
+        guard owner.backend == .spaces, c.action == .hide, !c.restoring,
+              c.before.visibility == .minimized, c.before.window == intent.window,
+              c.before.lifetime == intent.lifetime, baseline.windows[intent.window] == c.before,
+              metadata.purpose == .hide, hasMetadataReadScope(metadata), minimizationIsCurrent(intent)
+        else { throw StageSwitchError.ownership }
+        guard let sample = try await dispatch(c, coordinatedPreflight: nil, healthAlreadyObserved: false,
+            within: metadata, retirement: (intent, baseline)) else { throw StageSwitchError.incomplete }
+        return sample
+    }
+
     private func dispatch(_ c: StageWindowCommand, coordinatedPreflight: StageWindowSample?,
-                          healthAlreadyObserved: Bool, within metadata: StageMetadataReadScope?) async throws -> StageWindowSample? {
+                          healthAlreadyObserved: Bool, within metadata: StageMetadataReadScope?,
+                          retirement: (intent: StageWindowMinimization, baseline: StageWindowSample)? = nil) async throws -> StageWindowSample? {
         if coordinatedPreflight != nil {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
         }
@@ -712,7 +730,11 @@ struct PreparedStageActivation {
                   membershipMatches
             else { freeze(); throw StageSwitchError.incomplete }
             witness.expectVisibility(c,nativeID:readback.nativeID,frame:readback.frame)
-            let independentlyRead = try await read(c.scope, within: metadata)
+            let independentlyRead: StageWindowSample
+            if let retirement {
+                independentlyRead = try await readMinimizationTransition(c.scope, intent: retirement.intent,
+                    baseline: retirement.baseline, within: metadata)
+            } else { independentlyRead = try await read(c.scope, within: metadata) }
             guard eligible(settling: true), independentlyRead.generation == pre.generation, independentlyRead.nativeID == pre.nativeID,
                   independentlyRead.sequence > lastReadSequence, let result = independentlyRead.windows[c.before.window],
                   result.lifetime == c.before.lifetime, let measured = readback.frame,
@@ -727,7 +749,7 @@ struct PreparedStageActivation {
             // This is the same full Host witness that just checked Rust's
             // READBACK, not a cached receipt. The coordinator still validates its
             // entire baseline and obtains a second, later physical observation.
-            if coordinatedPreflight != nil, owner.backend == .spaces, !c.restoring {
+            if (coordinatedPreflight != nil || retirement != nil), owner.backend == .spaces, !c.restoring {
                 return independentlyRead
             }
         }

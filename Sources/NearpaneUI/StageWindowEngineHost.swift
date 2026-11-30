@@ -164,6 +164,9 @@ import NearpaneOrdinaryWindowRuntime
         var probePassed = false
         var confirmed = false
         var finalRead: UUID?
+        var retirementCommand: StageWindowCommand?
+        var retirementMetadata: StageMetadataReadScope?
+        var retirementTopologyHeld: DesktopDisplayTopology?
     }
     @MainActor private final class FinalMinimizationReadContext {
         let id = UUID()
@@ -1118,6 +1121,12 @@ import NearpaneOrdinaryWindowRuntime
             created?.armFinalMinimizationRead = { [weak self] baseline, metadata in
                 self?.armFinalMinimizationRead(baseline, within: metadata, owner: owner)
             }
+            created?.beginMinimizationRetirement = { [weak self] command, metadata in
+                self?.beginMinimizationRetirement(command, within: metadata, owner: owner)
+            }
+            created?.endMinimizationRetirement = { [weak self] command in
+                self?.endMinimizationRetirement(command, owner: owner)
+            }
             created?.minimizationCandidateIsCurrent = { [weak self] intent in
                 self?.minimizationCandidateIsCurrent(intent, owner: owner) == true
             }
@@ -1129,6 +1138,13 @@ import NearpaneOrdinaryWindowRuntime
             }
             witness.minimizationTopology = { [weak self] intent, expected in
                 expected == owner ? self?.topologyForMinimization(intent, owner: owner) : nil
+            }
+            witness.minimizationReturnTopology = { [weak self] intent, expected in
+                guard expected == owner, let self,
+                      self.minimizationIsCurrent(intent, owner: owner) else { return nil }
+                let key = DesktopWindowKey(pid: intent.window.pid, birth: intent.window.birth, number: intent.window.number)
+                guard let pending = self.minimizations[key], pending.retirementCommand != nil else { return nil }
+                return pending.topology
             }
             witness.promoteMinimizationTopology = { [weak self] intent, expected, topology in
                 expected == owner && self?.promoteMinimizationTopology(intent, owner: owner, topology: topology) == true
@@ -1472,9 +1488,22 @@ import NearpaneOrdinaryWindowRuntime
         guard let current, minimizations.count == 1, let pending = minimizations.values.first,
               minimizationIsCurrent(pending.intent, owner: pending.owner, requireConfirmation: false) else { return false }
         let previous = pending.promotedTopology ?? pending.topology
-        let allowed = StageWindowEngineWitness.permitsMinimizationTopology(from: previous.displays,
-            separateSpaces: previous.separateSpaces, to: current.displays, currentSeparateSpaces: current.separateSpaces)
+        let allowed: Bool
+        if pending.retirementCommand != nil {
+            allowed = current == previous || StageWindowEngineWitness.permitsMinimizationRetirementTopology(
+                from: previous.displays, separateSpaces: previous.separateSpaces,
+                original: pending.topology.displays, originalSeparateSpaces: pending.topology.separateSpaces,
+                to: current.displays, currentSeparateSpaces: current.separateSpaces)
+        } else {
+            allowed = StageWindowEngineWitness.permitsMinimizationTopology(from: previous.displays,
+                separateSpaces: previous.separateSpaces, to: current.displays, currentSeparateSpaces: current.separateSpaces)
+        }
         if allowed {
+            if pending.retirementCommand != nil {
+                let key = DesktopWindowKey(pid: pending.intent.window.pid, birth: pending.intent.window.birth,
+                    number: pending.intent.window.number)
+                minimizations[key]?.retirementTopologyHeld = current
+            }
             if let read = pending.finalRead {
                 guard let context = finalMinimizationRead, context.id == read,
                       engine?.session?.qualifiedHiddenState == .stageSpace,
@@ -1487,6 +1516,38 @@ import NearpaneOrdinaryWindowRuntime
                 "source": pending.intent.source.rawValue, "accepted": previous.fingerprint, "candidate": current.fingerprint])
         }
         return allowed
+    }
+
+    private func beginMinimizationRetirement(_ command: StageWindowCommand, within metadata: StageMetadataReadScope,
+        owner: StageEngineOwner) -> StageWindowMinimization? {
+        let window = command.before.window
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        guard let pending = minimizations[key], pending.confirmed, pending.promotedTopology != nil,
+              pending.retirementCommand == nil, minimizationIsCurrent(pending.intent, owner: owner),
+              command.action == .hide, !command.restoring, command.before.visibility == .minimized,
+              command.before.hiddenSpaceID == nil, command.generation == owner.generation,
+              command.before.lifetime == pending.intent.lifetime, witness?.state(of: window) == command.before,
+              command.scope == witness?.scope, metadata.purpose == .hide,
+              engine?.session?.hasMetadataReadScope(metadata) == true else { return nil }
+        minimizations[key]?.retirementCommand = command
+        minimizations[key]?.retirementMetadata = metadata
+        return pending.intent
+    }
+
+    private func endMinimizationRetirement(_ command: StageWindowCommand, owner: StageEngineOwner) {
+        let window = command.before.window
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        guard let pending = minimizations[key], pending.owner == owner, pending.retirementCommand == command else { return }
+        minimizations[key]?.retirementCommand = nil
+        minimizations[key]?.retirementMetadata = nil
+        minimizations[key]?.retirementTopologyHeld = nil
+        // A deferred reversal is accepted only by the two-sample proof and
+        // durable layout commit. A failed command cannot silently absorb it.
+        if let held = pending.retirementTopologyHeld, held != watchedTopology,
+           engine?.session?.owner == owner, engine?.session?.isFrozen == false,
+           revision == pending.revision, !releasing {
+            systemTakesOver(source: "unpromoted-minimization-retirement-topology")
+        }
     }
 
     private func topologyForMinimization(_ intent: StageWindowMinimization, owner: StageEngineOwner) -> DesktopDisplayTopology? {
@@ -1656,6 +1717,10 @@ import NearpaneOrdinaryWindowRuntime
         if let read = pending.finalRead {
             guard let context = finalMinimizationRead, context.id == read,
                   finalMinimizationReadIsCurrent(context) else { return false }
+        }
+        if pending.retirementCommand != nil {
+            guard let metadata = pending.retirementMetadata,
+                  engine?.session?.hasMetadataReadScope(metadata) == true else { return false }
         }
         return true
     }
