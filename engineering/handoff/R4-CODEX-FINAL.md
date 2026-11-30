@@ -7,6 +7,10 @@
 
 ## 12 月 1 日接续
 
+同版托管混合组 46538526423 在 `50d5f28f` 完成 3 轮 12 笔实际输入及逐窗双读。单窗／双窗／指定成员的双确认中位分别为 1802.601／1814.911／665.639 ms，实际排队为 8.232／13.010／11.964 ms。呈帧观察器在合组时停止，最后一帧早于首个混合输入，呈帧样本为 0。三窗已还原；独立清册多出 Space 13，其类型和占用者缺读数，整体保持 INCOMPLETE。[分项延迟、独立清册及原件](../verification/independent-stage/mixed-46538526423/manifest.json)
+
+`dafe38a4` 的正常生命周期运行 46536283271 取得 17 次完整 R4 双读、合组／拆分与黄钮退休恢复。第 17 笔已结束后，原生墙纸点击使原窗退至屏幕边缘，Host 全部 33 次读数均未暂停。原地回点后同组恢复未确认，后续崩溃及同资料重启未执行。退出时三原窗原 frame、home 和可见性双读通过；三次原 worker 终态均为 owned=0、drained、destroyed，两个夹具与临时桌面已归还。9 次 warm 单窗的首次变化、整组可用、双确认、原事务结束、保留活动结束和输入排队中位为 387.864、1138.501、1215.640、1439.855、1439.750 和 11.095 ms。[138 份原件和完整时序](../verification/independent-stage/product-lifecycle-46536283271/manifest.json)
+
 106 发行预设已在实体 arm64 Mac 从干净源码 `14e2c6fe` 完整构建。已读回 Host ZIP、音乐、Riftlet、Spaces 三个模块归档以及 Spaces worker 的 ABI 1 和 SHA-256。此次使用临时签名。正式 Developer ID、公证、实体资格、升级和发布待各自原件。[工程发行包逐件摘要](../verification/independent-stage/r4-106-engineering-package/readback.json)
 
 正常 Host 的生命周期专项已改用同一原三窗的零写入开场。独立 ABI 夹具仍在原 full 入口，生命周期只有在正常选组、黄钮、系统接管和清理均通过后才终止原 Host 子进程。云端运行 [46536283271](https://github.com/haohongfei2001-png/nearpane/actions/runs/46536283271) 使用 `dafe38a4`。反馈观察器现在对覆盖侧栏的单一 Dock 表面同时采集同一显示器的两路图像，要求相同显示时刻并逐帧排除底图原有虚线，实际可用样本数待实测。
