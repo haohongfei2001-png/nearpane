@@ -97,7 +97,7 @@ jobs:
           export NEARPANE_ENGINE_ARCHIVE
           python3 scripts/prepare-domains.py
           python3 scripts/prepare-update-runtime.py
-          swift build --build-system native -c release --disable-sandbox \
+          swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
             --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
             --config-path "$build_root/config" --security-path "$build_root/security" \
             2>&1 | tee build/public-000-evidence/optimized-application.log
