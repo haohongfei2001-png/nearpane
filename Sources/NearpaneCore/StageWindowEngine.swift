@@ -838,7 +838,8 @@ struct PreparedStageActivation {
             } else {
                 sent = try await transport.submit(c.restoring ? 5 : 4,owner:owner,c)
             }
-            guard eligible(settling: true), sent.verifies(c.intent,0) else { freeze(); throw StageSwitchError.incomplete }
+            guard eligible(settling: true), sent.verifies(c.intent,0),
+                  (sent.minimizationHandoffEndpoint != nil) == (c.minimizationOrigin != nil) else { freeze(); throw StageSwitchError.incomplete }
             let readback = try await transport.submit(2,owner:owner,c)
             let mask: UInt32 = 4 | 8 | 32 | (hiding ? (owner.backend == .spaces ? 2 : 2 | 128 | 16) : 1)
             let membershipMatches = hiding && owner.backend == .spaces

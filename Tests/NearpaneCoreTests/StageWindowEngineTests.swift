@@ -55,6 +55,11 @@ import Testing
     var duringHealth: (@MainActor () async throws -> Void)?
     var healthCalls = 0
     var afterVisibilityWrite: (() -> Void)?
+    var singleMinimizedOwner: NativeSpaceWindow?
+    var originalHandoffEndpoint: StageNativeFocusEndpoint?
+    func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool {
+        singleMinimizedOwner == window && home == 22
+    }
     var minimizationObservationDeadline: TimeInterval?
     var prepareReplyLost = false, nextReadFails = false
     var withdrawalAttempts = [StageWindowCommand](), withdrawn = Set<UUID>()
@@ -208,7 +213,8 @@ import Testing
         visibleAfterMutation.append(windows.values.filter { $0.visibility == .visible }.count)
         afterVisibilityWrite?()
         return .init(status:0,flags:0,intent:c.intent,nativeID:22,
-            minimizationObservationDeadline: op == 3 && c.before.visibility == .minimized ? minimizationObservationDeadline : nil)
+            minimizationObservationDeadline: op == 3 && c.before.visibility == .minimized ? minimizationObservationDeadline : nil,
+            minimizationHandoffEndpoint: c.minimizationOrigin != nil ? originalHandoffEndpoint : nil)
     }
     func start(_ owner: StageEngineOwner,nativeID: UInt64) async throws { guard canStart && nativeID == 22 else { throw StageSwitchError.incomplete } }
     func prepareHide(_ c: StageWindowCommand, owner: StageEngineOwner) async throws {
@@ -2618,6 +2624,57 @@ import Testing
             #expect(fixture.minimizationReads.count == (fault == "expires-during-read" ? 1 : 0))
             #expect(fixture.minimizationCommits == 0 && controller.coordinator.requiresRecovery)
             #expect(try readJournal(profile).pending?.entries.first?.after == nil)
+        }
+    }
+
+    @Test(arguments: ["returned", "noReceipt", "differentReceiver", "scopeMissing"])
+    func soleOriginalOwnerRequiresItsOwnScopeAndTwoMatchingPostHideReads(_ caseName: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let target = groups[0].members[0].windowHint, before = try #require(fixture.windows[target])
+        let notice = StageWindowMinimization(event: UUID(), window: target, lifetime: before.lifetime)
+        let source = StageFocuslessApplication(pid: target.pid, birth: target.birth)
+        let finder = StageNativeFocusEndpoint.finderDesktop(pid: 77, birth: 770)
+        fixture.metadataEnabled = true
+        fixture.windows[target]?.visibility = .minimized
+        fixture.focus = nil
+        fixture.focuslessApplication = source
+        fixture.nativeFocusEndpoint = .noFocusedWindow(source)
+        fixture.singleMinimizedOwner = caseName == "scopeMissing" ? nil : target
+        fixture.originalHandoffEndpoint = caseName == "noReceipt" ? nil : finder
+        fixture.minimizationObservationDeadline = 102
+        fixture.afterVisibilityWrite = {
+            fixture.focuslessApplication = nil
+            fixture.nativeFocusEndpoint = caseName == "differentReceiver" ? .finderDesktop(pid: 77, birth: 771) : finder
+        }
+        session.minimizationObservationUptime = { 100 }
+        session.minimizationInputCounters = { $0 == notice ? [1, 2, 3, 4, 5] : nil }
+        session.minimizationPending = { true }
+        session.minimizationIsCurrent = { $0 == notice }
+        session.beginMinimizationRetirement = { command, _ in
+            command.minimizationOrigin?.notice == notice ? notice : nil
+        }
+        let count = fixture.writeIntents.count
+        if caseName == "returned" {
+            try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
+            #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+            #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.writeIntents.count == count + 1)
+            #expect(try readJournal(profile).pending == nil)
+        } else if caseName == "scopeMissing" {
+            await #expect(throws: StageSwitchError.minimizationFocusHandoffRequired) {
+                try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
+            }
+            #expect(try readJournal(profile).pending == nil)
+            #expect(fixture.writeIntents.count == count)
+        } else {
+            await #expect(throws: StageSwitchError.incomplete) {
+                try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
+            }
+            #expect(try readJournal(profile).pending != nil)
+            #expect(fixture.minimizationCommits == 0)
         }
     }
 
