@@ -25,6 +25,7 @@ import urllib.request
 import uuid
 
 import candidate_signing as signing
+import r4_release_versions as release_versions
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,7 +38,7 @@ if PRESET not in ("first-release", "spaces-r4"):
     raise ValueError("Unsupported Nearpane release preset")
 R4 = PRESET == "spaces-r4"
 if R4:
-    VERSION, BUILD = "0.1.0", 103
+    VERSION, BUILD = release_versions.reviewed_preset(ROOT)
 TAG = "nearpane-v" + VERSION
 MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
@@ -677,10 +678,11 @@ def qualification_gate(output, *, prepublish):
             "byteCount": len(data), "publicReadback": "NOT_RUN" if prepublish else "PASS"}
 
 
-def previous_102_catalog(raw):
+def previous_catalog(raw, version, build):
+    require(version == "0.0.1" and type(build) is int and 101 < build < BUILD, "Invalid predecessor release identity")
     require(0 < len(raw) <= 65536, "Unexpected predecessor catalog size")
     catalog = json.loads(raw)
-    require(isinstance(catalog, dict) and catalog.get("format") == 1 and catalog.get("hostBuild") == 102,
+    require(isinstance(catalog, dict) and catalog.get("format") == 1 and type(catalog.get("hostBuild")) is int and catalog["hostBuild"] == build,
             "Expected the 0.0.1 predecessor catalog")
     members = catalog.get("modules")
     require(isinstance(members, list) and len(members) == 2, "Expected the two 0.0.1 modules")
@@ -688,42 +690,45 @@ def previous_102_catalog(raw):
         matches = [row for row in members if isinstance(row, dict) and row.get("id") == identifier]
         require(len(matches) == 1, "Missing or duplicate 0.0.1 module")
         item = matches[0]
-        name = f"Nearpane-0.0.1-102-{slug}.zip"
-        require(item.get("teamID") == TEAM and item.get("version") == "0.0.1"
+        name = f"Nearpane-{version}-{build}-{slug}.zip"
+        require(item.get("teamID") == TEAM and item.get("version") == version
                 and item.get("bundleIdentifier") == "com.holdsnow.nearpane.module." + slug
                 and item.get("bundleName") == bundle and item.get("preinstalled") is bundled
-                and item.get("minimumHostBuild") == item.get("maximumHostBuild") == 102
+                and item.get("minimumHostBuild") == item.get("maximumHostBuild") == build
                 and item.get("archiveName") == name and item.get("url") ==
-                "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-102/" + name
+                f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-{version}-{build}/" + name
                 and type(item.get("byteCount")) is int and 0 < item["byteCount"] <= 128 * 1024 * 1024
                 and re.fullmatch(r"[a-f0-9]{64}", item.get("sha256", "")), "Invalid 0.0.1 module seal")
 
 
-def read_previous_102(app):
+def read_predecessor(app):
     require(app.is_dir() and not app.is_symlink(), "Expected the original 0.0.1 Nearpane.app")
     bundle_signature(app, HOST_ID, distribution=True)
     cmd("xcrun", "stapler", "validate", app)
     prior = info(app)
-    require(prior.get("CFBundleIdentifier") == HOST_ID and prior.get("CFBundleVersion") == "102"
+    require(prior.get("CFBundleIdentifier") == HOST_ID and re.fullmatch(r"[1-9]\d*", prior.get("CFBundleVersion", ""))
             and prior.get("NearpaneReleasePreset") == prior.get("CFBundleShortVersionString") == "0.0.1"
-            and prior.get("NearpaneSourceState") == "clean", "Incorrect predecessor Host")
+            and prior.get("NearpaneSourceState") == "clean" and re.fullmatch(r"[a-f0-9]{40}", prior.get("NearpaneSourceRevision", "")), "Incorrect predecessor Host")
     catalog = app / "Contents/Resources/OfficialModules.json"
     require(catalog.is_file() and catalog.resolve() == catalog and catalog.stat().st_size <= 65536,
             "Missing or redirected predecessor catalog")
     raw = catalog.read_bytes()
-    previous_102_catalog(raw)
+    version, build = prior["CFBundleShortVersionString"], int(prior["CFBundleVersion"])
+    previous_catalog(raw, version, build)
     bundle_signature(app, HOST_ID, distribution=True)
     require(catalog.read_bytes() == raw, "Predecessor changed during verification")
-    return raw
+    return raw, {"version": version, "build": build, "sourceRevision": prior["NearpaneSourceRevision"],
+                 "catalogSHA256": hashlib.sha256(raw).hexdigest()}
 
 
-def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None, upgrade_from_102=None):
+def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None, upgrade_from=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
     require(not qualification_pin or R4, "A qualification authority belongs only to the Spaces successor preset")
-    require(upgrade_from_102 is None or R4, "A 102 upgrade source belongs only to the R4 successor")
-    prior_catalog = read_previous_102(upgrade_from_102) if upgrade_from_102 else None
+    require(upgrade_from is None or R4, "A predecessor upgrade source belongs only to the R4 successor")
+    prior_catalog, prior_pin = read_predecessor(upgrade_from) if upgrade_from else (None, None)
+    release_inventory = None
     pin = None
     if R4:
         require(identity == "-" or qualification_pin, "Developer ID R4 requires an independent qualification public key and preallocated evidence ID")
@@ -743,6 +748,10 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     revision, state = source_state()
     seal, distribution = signer(identity)
     require(not distribution or state == "clean", "Distribution signing requires an unchanged, committed source tree")
+    if R4 and distribution:
+        release_inventory = release_versions.freeze_inventory(ROOT, (VERSION, BUILD))
+        release_versions.verify_predecessor(release_inventory, prior_pin)
+
     output.mkdir(parents=True, mode=0o700)
     app = output / "Nearpane.app"
     cmd("/usr/bin/ditto", "--norsrc", "--noextattr", source, app)
@@ -786,14 +795,16 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
     signing.gate.update_runtime.validate_configuration(metadata)
-    require("NearpaneR4Prior102CatalogSHA256" not in original, "Unexpected predecessor pin in native input")
+    require(not {"NearpaneR4Predecessor", "NearpaneR4Prior102CatalogSHA256"}.intersection(original), "Unexpected predecessor pin in native input")
     if prior_catalog:
-        (resources / "UpgradeModules/OfficialModules-102.json").write_bytes(prior_catalog)
-        metadata["NearpaneR4Prior102CatalogSHA256"] = hashlib.sha256(prior_catalog).hexdigest()
+        (resources / "UpgradeModules/PredecessorOfficialModules.json").write_bytes(prior_catalog)
+        metadata["NearpaneR4Predecessor"] = prior_pin
     if pin:
         metadata[R4_PIN_KEY] = pin
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
+    if release_inventory:
+        write_json(resources / "Release/R4ReleaseInventory.json", release_inventory)
     for name in ("PRIVACY.md", "INSTALL.md"):
         shutil.copyfile(ROOT / "docs/release" / VERSION / name, resources / "Release" / name)
     shutil.copyfile(ROOT / "THIRD-PARTY-NOTICES.md", resources / "Release/THIRD-PARTY-NOTICES.md")
@@ -886,15 +897,23 @@ def verify_app(app, *, distribution):
         old = next(i for i in catalog["modules"] if i["id"] == "com.holdsnow.nearpane.riftlet")
         migration = resources / "UpgradeModules"
         expected_migration = {old["archiveName"]}
-        if "NearpaneR4Prior102CatalogSHA256" in metadata:
-            prior_file = migration / "OfficialModules-102.json"
+        if "NearpaneR4Predecessor" in metadata:
+            prior = metadata["NearpaneR4Predecessor"]
+            require(isinstance(prior, dict) and set(prior) == {"version", "build", "sourceRevision", "catalogSHA256"}
+                    and re.fullmatch(r"[a-f0-9]{40}", prior["sourceRevision"]), "Invalid predecessor release binding")
+            prior_file = migration / "PredecessorOfficialModules.json"
             require(prior_file.is_file() and not prior_file.is_symlink() and prior_file.stat().st_size <= 65536
-                    and sha(prior_file) == metadata["NearpaneR4Prior102CatalogSHA256"], "Predecessor catalog changed")
-            previous_102_catalog(prior_file.read_bytes())
+                    and sha(prior_file) == prior["catalogSHA256"], "Predecessor catalog changed")
+            previous_catalog(prior_file.read_bytes(), prior["version"], prior["build"])
             expected_migration.add(prior_file.name)
         require({p.name for p in migration.iterdir()} == expected_migration and
                 sha(migration / old["archiveName"]) == old["sha256"], "Offline Riftlet migration payload differs")
         stage = {"stageEngineABI": 1, "spacesWorkerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+        if distribution:
+            path = resources / "Release/R4ReleaseInventory.json"
+            require(path.is_file() and not path.is_symlink() and path.stat().st_size <= 65536, "Missing signed R4 release freeze inventory")
+            release_versions.validate_inventory(json.loads(path.read_bytes()), (VERSION, BUILD), release_versions.tracks(ROOT))
+            stage["releaseInventorySHA256"] = sha(path)
         if distribution or R4_PIN_KEY in metadata:
             pin = validate_pin(metadata.get(R4_PIN_KEY))
             stage["qualificationEvidenceID"] = pin["evidenceID"]
@@ -1143,6 +1162,10 @@ def final_gate(output, acceptance, *, prepublish=False):
     verified = verify_app(output / "Nearpane.app", distribution=True)
     require(verified == report["app"], "Packaged App differs from the verified candidate")
     if R4:
+        live_inventory = release_versions.release_inventory(ROOT, (VERSION, BUILD))
+        release_versions.verify_predecessor(live_inventory, info(output / "Nearpane.app").get("NearpaneR4Predecessor"),
+                                            measured_revision=report["sourceRevision"])
+        report["r4CurrentReleaseTracks"] = live_inventory
         allowed = {f"Nearpane-{VERSION}-{BUILD}-arm64.{ext}" for ext in ("dmg", "zip")}
         allowed.update(f"Nearpane-{VERSION}-{BUILD}-{slug}.zip" for slug, *_ in MODULES)
         require(set(report["artifacts"]) == allowed, "R4 public asset inventory differs from the five named artifacts")
@@ -1193,7 +1216,7 @@ def main():
                        help="Original signed candidate directory containing the frozen Riftlet ZIP for the current module tag")
     build.add_argument("--reuse-modules-from", type=Path,
                        help="Original 7f signed build-101 directory; reuse both published ZIPs and the catalog byte-for-byte")
-    build.add_argument("--upgrade-from-102", type=Path, help="R4 only: signed and stapled 0.0.1 predecessor Nearpane.app")
+    build.add_argument("--upgrade-from", type=Path, help="R4 only: signed, stapled predecessor Nearpane.app with its original module catalog")
     build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
     if R4:
         stage = sub.add_parser("qualification-stage", help="Stage the signed Spaces module in a fresh private fixture profile")
@@ -1217,7 +1240,7 @@ def main():
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
         args.reuse_modules_from.resolve() if args.reuse_modules_from else None, args.qualification_pin,
-        args.upgrade_from_102.absolute() if args.upgrade_from_102 else None)
+        args.upgrade_from.absolute() if args.upgrade_from else None)
     elif args.operation == "qualification-stage":
         result = stage_qualification_fixture(args.output.resolve(), args.profile.absolute())
     elif args.operation == "qualification-payload":

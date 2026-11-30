@@ -422,9 +422,9 @@ the deadline and a fresh check of the enrolled receiver. All three original
 windows must return and all created Spaces must be removed. Such a run grants
 no retirement or product qualification.
 
-### Staging the sealed 102 candidate for its first qualification
+### Staging the sealed R4 candidate for its first qualification
 
-Run this from the clean source revision of the signed, stapled 0.1.0 (102)
+Run this from the clean source revision of the signed, stapled R4
 candidate. Use a new profile name under an existing owner-only directory outside
 the candidate and checkout.
 
@@ -447,7 +447,7 @@ direct parent and the profile-bound private pipe session. Use a controlled
 system installation for that phase, preserving the daily installation. The old
 `run-installed-stage.py` interactive entry binds build 90 and its reviewed
 fixture identities. Its measurements exercise the Host-linked engine. An
-observed 102 Host/module session and the required physical checks must precede
+observed R4 Host/module session and the required physical checks must precede
 signing the measurement with the authority pinned in the candidate.
 
 The hosted `yellow-original-raise` arm starts after a verified guarded refusal and the original ticket deadline. On the same minimized fixture window with no focused document it copies the advertised AX actions, performs `AXRaise` once only if present, and records the return code. Two later independent reads preserve both directions of home membership, the original AX object and frame, CG onscreen status, foreground PID/birth, AppKit key/main, exact Dock tile count and bystander readbacks. It sends no input. The run records an engineering observation only after the fixture and original desktop have been restored.

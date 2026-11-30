@@ -25,8 +25,14 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 
     public func validated(for build: Int) throws -> Self {
         let expected = PublicReleasePreset.moduleIDs(for: build)
-        let versions = [101: "0.0.0", 102: "0.0.1", PublicReleasePreset.r4Build: PublicReleasePreset.r4Version]
-        guard let version = versions[build], format == 1, hostBuild == build, modules.count == expected.count,
+        let version: String
+        switch build {
+        case 101: version = "0.0.0"
+        case PublicReleasePreset.r4Build: version = PublicReleasePreset.r4Version
+        case 102..<PublicReleasePreset.r4Build: version = "0.0.1"
+        default: throw OfficialModuleError.catalog
+        }
+        guard format == 1, hostBuild == build, modules.count == expected.count,
               Set(modules.map(\.id)) == expected else { throw OfficialModuleError.catalog }
         for item in modules {
             let music = item.id == BuiltinCatalog.lyrics
@@ -99,6 +105,7 @@ public final class OfficialModuleStore {
     public let catalog: OfficialModuleCatalog?
     @ObservationIgnored private let r4Authority: StageR4ReleaseAuthority?
     @ObservationIgnored private let bundledDirectory: URL?
+    @ObservationIgnored private let predecessor: (build: Int, catalogSHA256: String)?
     @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
     @ObservationIgnored private let extract: @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void
@@ -108,13 +115,18 @@ public final class OfficialModuleStore {
         let file = bundle.url(forResource: "OfficialModules", withExtension: "json")
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
+        let previous = bundle.object(forInfoDictionaryKey: "NearpaneR4Predecessor") as? [String: Any]
+        let pin: (Int, String)?
+        if previous?["version"] as? String == "0.0.1", let build = previous?["build"] as? Int,
+           let digest = previous?["catalogSHA256"] as? String { pin = (build, digest) } else { pin = nil }
         self.init(root: root, catalog: catalog, hostBuild: build,
                   bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"),
-                  r4Authority: bundle.infoDictionary.flatMap(StageR4ReleaseAuthority.init(metadata:)))
+                  r4Authority: bundle.infoDictionary.flatMap(StageR4ReleaseAuthority.init(metadata:)), predecessor: pin)
     }
 
     public init(root: URL, catalog: OfficialModuleCatalog?, hostBuild: Int,
                 bundledDirectory: URL? = nil, r4Authority: StageR4ReleaseAuthority? = nil,
+                predecessor: (build: Int, catalogSHA256: String)? = nil,
                 verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
                 fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
                 extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
@@ -122,6 +134,7 @@ public final class OfficialModuleStore {
         // /private/var to the symbolic /var alias when standardizing a URL.
         self.root = root
         self.r4Authority = r4Authority
+        self.predecessor = predecessor
         self.bundledDirectory = bundledDirectory
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
@@ -292,9 +305,14 @@ public final class OfficialModuleStore {
         if receipt.version == "0.0.1" {
             // This catalog is copied from the authenticated predecessor into the
             // new signed Host. The profile's receipt cannot supply its own pin.
-            let source = migration.appendingPathComponent("OfficialModules-102.json")
-            let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: Data(contentsOf: source))
-            guard let previous = try catalog.validated(for: 102).modules.first(where: { $0.id == item.id })
+            let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
+            guard let predecessor, (102..<PublicReleasePreset.r4Build).contains(predecessor.build) else { throw OfficialModuleError.integrity }
+            try checkPath(source)
+            let bytes = try Data(contentsOf: source)
+            guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256
+            else { throw OfficialModuleError.integrity }
+            let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: bytes)
+            guard let previous = try catalog.validated(for: predecessor.build).modules.first(where: { $0.id == item.id })
             else { throw OfficialModuleError.integrity }
             try validateInstalled(previous)
         } else {

@@ -6,7 +6,8 @@ public enum PublicReleasePreset {
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
 
-    public static let r4Build = 103
+    // The release tooling reads the same reviewed literals when freezing a candidate.
+    public static let r4Build = 104
     public static let r4Version = "0.1.0"
 
     public static var isR4: Bool {

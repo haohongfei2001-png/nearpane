@@ -20,7 +20,7 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 class SuccessorTests(unittest.TestCase):
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 103, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 104, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -40,20 +40,72 @@ class SuccessorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.validate_pin(invalid)
 
-    def test_prior_102_catalog_rejects_a_substituted_module_or_an_r4_package(self):
-        modules = []
-        for slug, identifier, bundle, bundled in release.MODULES[:2]:
-            archive = f"Nearpane-0.0.1-102-{slug}.zip"
-            modules.append(dict(id=identifier, bundleName=bundle, preinstalled=bundled, teamID=release.TEAM,
-                bundleIdentifier="com.holdsnow.nearpane.module." + slug, archiveName=archive, minimumHostBuild=102,
-                maximumHostBuild=102, version="0.0.1", sha256="1" * 64, byteCount=64,
-                url="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-102/" + archive))
-        previous = dict(format=1, hostBuild=102, modules=modules)
-        release.previous_102_catalog(json.dumps(previous).encode())
-        for changes in ({"url": "https://example.invalid/file"}, {"version": "0.1.0"},
-                        {"sha256": ""}, {"teamID": ""}, {"maximumHostBuild": 103}):
+    def test_predecessor_seals_follow_actual_host_and_reject_module_or_track_substitution(self):
+        for build in (102, 103):
+            modules = []
+            for slug, identifier, bundle, bundled in release.MODULES[:2]:
+                archive = f"Nearpane-0.0.1-{build}-{slug}.zip"
+                modules.append(dict(id=identifier, bundleName=bundle, preinstalled=bundled, teamID=release.TEAM,
+                    bundleIdentifier="com.holdsnow.nearpane.module." + slug, archiveName=archive, minimumHostBuild=build,
+                    maximumHostBuild=build, version="0.0.1", sha256="1" * 64, byteCount=64,
+                    url=f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-{build}/" + archive))
+            previous = dict(format=1, hostBuild=build, modules=modules)
+            release.previous_catalog(json.dumps(previous).encode(), "0.0.1", build)
             with self.assertRaises(ValueError):
-                release.previous_102_catalog(json.dumps(dict(previous, modules=[modules[0], dict(modules[1], **changes)])).encode())
+                release.previous_catalog(json.dumps(previous).encode(), "0.0.1", build + 1)
+            for changes in ({"url": "https://example.invalid/file"}, {"version": "0.1.0"}, {"sha256": ""},
+                            {"teamID": ""}, {"maximumHostBuild": build + 1}, {"archiveName": "../other.zip"}):
+                with self.assertRaises(ValueError):
+                    release.previous_catalog(json.dumps(dict(previous, modules=[modules[0], dict(modules[1], **changes)])).encode(), "0.0.1", build)
+
+    def test_freeze_reads_published_feed_main_and_immutable_pending_manifest_and_rejects_ties(self):
+        import plistlib
+        tools = release.release_versions
+        def resolve(_root, reservations):
+            self.assertEqual([r["pullRequest"] for r in reservations], [35])
+            heads = {"refs/heads/main": "1" * 40, "refs/pull/35/head": "2" * 40}
+            def read(sha, path):
+                if path == "website/release.json":
+                    return json.dumps(dict(product="Nearpane", status="GO", version="0.0.0", build=101, sourceCommit="d" * 40)).encode()
+                if path.endswith(".xml"):
+                    return b'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>101</sparkle:version><sparkle:shortVersionString>0.0.0</sparkle:shortVersionString></item></channel></rss>'
+                return plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.host", CFBundleExecutable="NearpaneHost",
+                    CFBundleVersion="103" if sha == "2" * 40 else "101",
+                    CFBundleShortVersionString="0.0.1" if sha == "2" * 40 else "0.0.0"))
+            return heads, read
+        subject = tools.reviewed_preset(release.ROOT)
+        receipt = tools.freeze_inventory(release.ROOT, subject, resolve)
+        self.assertEqual(receipt["highestOtherBuild"], 103)
+        tools.validate_inventory(receipt, subject, tools.tracks(release.ROOT))
+        for versions in (("0.1.0", 102), ("0.1.0", 103)):
+            with self.assertRaises(ValueError):
+                tools.freeze_inventory(release.ROOT, versions, resolve)
+        for missing in ("publicFeed", "pendingHost"):
+            broken = {**receipt, "sources": [r for r in receipt["sources"] if r["source"] != missing]}
+            with self.assertRaises(ValueError):
+                tools.validate_inventory(broken, subject, tools.tracks(release.ROOT))
+
+    def test_a_pending_reservation_and_a_published_predecessor_have_distinct_freeze_requirements(self):
+        v = release.release_versions
+        pin = dict(version="0.0.1", build=103)
+        rows = [dict(source="publicWebsite", version="0.0.0", build=101),
+                dict(source="pendingHost", version="0.0.1", build=103)]
+        live = dict(version="0.1.0", build=104, sources=rows)
+        v.verify_predecessor(live, None)
+        v.verify_predecessor(live, pin)
+        with self.assertRaises(ValueError):
+            v.verify_predecessor(live, dict(version="0.0.1", build=102))
+        rows[0] = dict(source="publicFeed", version="0.0.1", build=103)
+        with self.assertRaises(ValueError):
+            v.verify_predecessor(live, None, measured_revision="a" * 40)
+        v.verify_predecessor(live, pin, measured_revision="a" * 40)
+        rows.append(dict(source="publicWebsite", version="0.1.0", build=104, releaseSourceRevision="a" * 40))
+        v.verify_predecessor(live, pin, measured_revision="a" * 40)
+        with self.assertRaises(ValueError):
+            v.verify_predecessor(live, pin, measured_revision="b" * 40)
+        rows[1]["build"] = 104
+        with self.assertRaises(ValueError):
+            v.verify_predecessor(live, pin, measured_revision="a" * 40)
 
     def test_signed_host_must_launch_and_refuse_both_unqualified_operations(self):
         app = Path("/candidate/Nearpane.app")
