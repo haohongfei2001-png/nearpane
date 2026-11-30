@@ -1,6 +1,6 @@
 # R4 空间调度：统一最终接续入口
 
-> 最终交付文档正在收取最后一轮原生结果；终态见第 4 节。
+> **本轮 Pro 代码开发已停止（2026-11-30，上海时间）。当前正式 R4 资格仍未通过。**
 > 只使用本文件作为本轮接续入口；原始证据与源码结论分别绑定精确版本。
 
 ## 1. 范围与基线
@@ -109,9 +109,17 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 - 新失败首因早于 restore 点击：原 AX notice→679/680 拓扑提升已完成；原 retirement HIDE/READBACK 成功，native clear-min 两次完成约 612ms；首次 Host post-HIDE 的目标窗口 physical classification 抛 incomplete。约 871.046s 的失败导致安全接管，871.428s 才发出 restore。它不是旧 d903 的无条件 680→679 提前撤权；当前原始成功物理日志缺少 onscreen/focus 值，须按精确上下文处理，不能删除 hidden/global-focus 守卫。
 - `f6a0493e` 本机 full 模块编译通过，277 项/27 suites 中仅原生窗口尺寸等待测试有一次超时；`e0e34a0c` 的最终 UI 定向回归 15 项/4 suites 全通过，包含该窗口尺寸重排、四边生产卡片容器、浮点几何和目录边界全部参数。原失败仍保留。
 - `f722655d` 实体 Mac 完整配置：307 项、33 suites 全通过（执行 14.537 秒，含构建 229.793 秒）。包含声音/托盘模块、歌词/笔记/面板重排、最终横向生产容器、目录边界、完整最小化状态及单次有界重采样。
-- 最后一次 full：[`46395982999`](https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999)，精确 `f722655d`；源码步骤已通过：Rust198、Swift501通过/1跳过、FFI/worker及证据检查均通过；最终运行终态待补齐。
+- 最后一次 full：[`46395982999`](https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999)，精确 `f722655d`；Rust198、Swift501通过/1跳过、FFI/worker及证据检查、完整Release和bundle签名全部通过。独立engine所有checks通过；正式R4前15次双物理确认/组合/拆分通过，第16次yellowButtonRestore仍失败；原三窗双重归还、worker与CI创建desktop清理通过，后续生命周期未执行。详情和原始收据见 [`cloud-f722655d`](../verification/independent-stage/cloud-f722655d/README.md)。
 - Python：分段计时 8、受控比较 14、生命周期 runner 18 项通过；旧证据重放核实 40 个间隔和每版本 18 个 warm 样本。
 - 测量专用 control：`test/r4-control-20261130` / `37efb713b2935ae16ada042007b4a77f0d72cf09`，为原 `0c4ec763` 加相同精确成员选择修复和测量代码，不是新产品开发分支。与本轮候选的 `IndependentStageAcceptance.swift` blob 均为 `c3999823348a4e4e8f502e746106850161420683`。
+
+### 最终原生首因与性能范围
+
+f722原HIDE_MINIMIZED在1682.550523成功，原READBACK在1682.569994成功。两次post-HIDE分类于1682.624056、1682.714665拒绝，同sequence28、同原窗口54/PID54326/birth1796034071457067；均为membership=claim57、home12排除、onscreen=false、minimized=false、frame匹配，但 **frontFocusMatchesOriginal=true**。有界重读确实执行，第二次拒绝时原ticket仍剩约2.149秒；恢复输入1683.340188比失败晚625.523ms。
+
+这次已明确不是onscreen暂态或owner/AX读取失败。两次相隔90.609ms的焦点事实不证明永不收敛，也不保证增加重试有效。当前安全回退保留；必须在实体fixture区分“逻辑AX焦点保留”与“隐藏窗口实际接收键盘输入”，后续三种裁决见R1。旧应用owner/前台读取偶发失败没有在这次首因中复现，不能宣称已普遍修复，也不能以本次self-focus结论放宽那些失败。
+
+最终full是单次不同runner运行：15个混合成功样本双确认中位数1602.610ms，p95/最大2695.843ms；9个warm singleton中位数1435.371ms。它不是ABBA，不能与上节18个warm直接因果比较，也不能声称最终SHA已经保持f6的26.882%改善。这9次的工作量中位数仍是12 witness、21目录、36原receiver读取、3次shared opening，已实现的优化路径仍在执行；最终实际性能仍需受控实体测量。
 
 已修复的验收入口缺陷：`IndependentStageAcceptance.selectR4` 在物理组已恢复但显示尚未发布时，曾只生成 singleton 按钮 ID，永久遗漏组内精确成员按钮。现在从原已验证 R4 display/native home 和 PID/window 构造精确成员 ID；仍不允许以整个组按钮替代指定成员，外部原进程与物理双确认门槛不变。
 
@@ -125,7 +133,7 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 
 后续需要在受控验收桌面准备合适的显示器/Space 场景，核对实际候选 Host 自己的 AX、录屏和输入条件，再观察物理呈帧、键盘可用性、系统最小化、手势及生命周期。不能把云端 SIP-disabled VirtualMac 的结果直接授予实体桌面的正式资格。当前证据也不足以裁决 200～300ms 目标受到不可突破的 macOS 下限。
 
-已知可确定的普通代码、统一宿主集成和编译问题已处理，最后一轮受影响验证完成后停止本轮开发。后续只在新增实体证据指向具体问题时继续修改，不再重复全局架构研究或同类失败云端矩阵。
+已知可确定的普通代码、统一宿主集成和编译问题已处理，最后一轮受影响验证已完成并保留原始FAIL；本轮停止开发。后续只在新增实体证据指向具体问题时继续修改，不再重复全局架构研究或同类失败云端矩阵。
 
 ## 6. Codex 剩余任务，按依赖顺序
 
@@ -141,9 +149,17 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 
 **代码：** `StageWindowEngine.swift`、`StageWindowEngineWitness.swift`、`StageWindowPhysicalReader.swift`、`LinkedSpacesEngineTransport.swift`；对应 `StageWindowMinimizationTransitionTests`、`StageHostMinimizedPhysicalReadTests`。
 
-**已有证据：** d903 的 680→679 无条件撤权已有精确返回处理；f6 的原 native HIDE/READBACK 成功后，第一次 Host 隐藏分类未收敛导致先行安全归还。98f 的单次重采样只处理已证明身份/成员/布局的 onscreen 或自身全局焦点暂态，不放松权限或期限。最后 full 的新诊断和结论见第 4 节及其原始 packet。
+**已有证据：** d903 的 680→679 无条件撤权已有精确返回处理；f6 的HIDE后首次分类首因缺值，f722已精确读到两次hidden/offscreen且原前台AXfocus仍为自身。98f单次重采样真实执行而未解决此例，不能把黄色恢复写成已修复。原始时间、身份、两次rejection和剩余期限见第4节。
 
-**做法：** 优先使用最后一次 full 的首因；在实际桌面只复验受影响的初始 yellow、已调度后 yellow、held-card 恢复和 679→680→679。若仍失败，比较同一次 rejection 中 `onscreen`、`frontFocusMatchesOriginal`、原 membership/AXMini/frame 与 native 完成时间，结合真实键盘接收窗口确定是原生动画未收敛还是窗口身份/焦点确有冲突。不能把空 owner、nil focus、泛化 AX timeout 或任意 incomplete 当作可恢复成功；不能删除全局可见焦点校验或无限重采样。只有实际证据证明同一活 owner 的合法短暂读取故障，才扩展有界状态转换并补针对测试。
+**做法：** 下一次只复现“最后一个可见原窗口→原生yellow→hidden退休”，不重做15次普通切换。优先复用已通过的独立engine yellow fixture，在原lease/ticket有效期内并列记录NSWorkspace前台PID/birth、原AXFocus对象/窗口号、原receiver与双向membership/onscreen/minimized/frame，以及fixture内部NSApp.isActive、window.isKey/isMain/firstResponder。先看焦点是否在原期限内自然收敛；若不收敛，再在独立可丢弃fixture实验中检查隐藏目标是否收到键盘事件，只记录目标窗口/计数，不记录正文。真实输入变化后的读取不能回用于提交原退休事务，实验最终仍须归还窗口。不要通过放开生产Host守卫来取后续样本。
+
+| 实体验证结果 | 后续实现裁决 |
+| --- | --- |
+| 原期限内自然收敛到无焦点或另一真实可见窗口 | 才考虑原ticket内有限settlement；保留current/owner/身份与两次完整成功采样，不续期、不重发HIDE。 |
+| AX逻辑焦点持续指向hidden目标，但目标不接收键盘 | 显式建模“保留的隐藏焦点”证据状态，保留raw focus；普通选择/恢复及可用性继续要求真实visible focus，不能静默置nil。 |
+| 隐藏目标实际接收键盘 | 修复clear-min激活或焦点交接；不能判退休成功，也不能任意激活Nearpane、Finder或未证明的其他窗口。 |
+
+焦点契约贯穿 `Sources/NearpaneOrdinaryWindowController/SystemEvidence.swift/FrontFocus`、`StageWindowEngineWitness.classify`及`focused-window-scope`、`StageGroupCoordinator.retireMinimized.finish`。只删第一处会在后两处继续失败；一起删除会改变输入安全契约。合法暂态AX/application owner失败若复现，保留原PID/birth/receiver以及原始返回码，先证明原owner仍存活，再做具体有界状态处理；泛化incomplete、nil focus、AX timeout均不能算成功。
 
 **验收：** 黄钮不丢失窗口，不额外反复切换权限；恢复到正确普通 desktop、原几何与准确焦点；两次完整成功证明、WAL/leases/ownership 一致。显示器拔插、scale/rotation、真实 Space/owner 变化仍撤销旧授权。无变化的正常窗口切换不新增等待。
 
@@ -251,6 +267,7 @@ python3 -B scripts/acceptance/independent-stage/run.py /private/tmp/nearpane-r4-
 
 原始证据已进入 Git，不依赖30天 Actions artifact 保留期：
 
+- [`cloud-f722655d`](../verification/independent-stage/cloud-f722655d/README.md)：最终full、两次hidden self-focus首因、最终实际延迟范围及18张R4原始渲染。
 - [`cloud-f6a0493e`](../verification/independent-stage/cloud-f6a0493e/README.md)：4轮 ABBA、第一轮 full、原始失败、计数/耗时重放。
 - [`pro-final-20261130`](../verification/independent-stage/pro-final-20261130/README.md)：实体 Mac 各次回归、最终候选、现场条件、原字节/保存字节 SHA-256 manifest。
 - [`cloud-0c4ec763`](../verification/independent-stage/cloud-0c4ec763/README.md)：上一轮已完成证据，仅用于历史范围，禁止重新计为本轮提升。

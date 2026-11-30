@@ -45,11 +45,20 @@
 
 ### f722655d
 
-[最后一次受影响 full 46395982999](https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999) 验证新增最小化重采样。
-本节在该运行终态后补齐；正常切换ABBA不因这一专用退休路径变化重复。
+[最后一次受影响 full 46395982999](https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999) 已结束：Rust198、Swift501通过/1跳过、FFI/worker/source、完整Release与签名全部通过。独立引擎所有checks通过；正式R4前15次确认通过，第16次yellowButtonRestore仍失败，最终三窗两次归还和清理通过，后续生命周期未执行。
+
+唯一一次原ticket内重读真实执行。两次完整分类相隔90.609ms，都确认目标hidden/offscreen、身份/成员/几何正确，但原前台AXfocus仍指向该窗口。第二次失败时原期限仍剩2.149秒；失败早于恢复点击625.523ms。下一个实机任务是判断它是否真实接收键盘输入，不是再盲目增加重试。详细时序、9个warm区间及原始资料见 [`cloud-f722655d`](../cloud-f722655d/README.md)。
+
+最终full的15个混合成功样本双确认中位数1602.610ms，9个warm singleton为1435.371ms；单次不同runner的数据不与此前ABBA直接比较。此前26.882%的受控改善只属于精确f6候选，最终f722未重跑ABBA。
+
+## 目标Mac只读现场
+
+`mac/nearpane-r4-target-readonly-context.json`记录有真实登录桌面、两个活动显示器、可读Space目录，普通current desktop计数为2；现成Controller.runScenario要求1个，因此该入口的前提不满足。`mac/nearpane-r4-target-preflight.json`记录SIP enabled。AX与录屏权限没有在此只读模式被查询，保持UNKNOWN，不能推定缺权限或把Controller身份当Host身份。
+
+未启动验收Host/fixtures，`windowWrites=0`；日常应用、用户显示器/TCC/系统偏好和PR #27均未被改动。
 
 ## 保存与核验
 
-`packet-manifest.json` 记录所有保存文件的原始SHA-256、原始长度、保存长度与保存SHA-256。`.gz` 使用确定性头部，解压字节与原artifact完全一致。实际App、编译中间二进制、fixture私有App副本没有写入git；其完整CI成品仍由对应Actions artifact保存。
+`packet-manifest.json` 记录721份保存收据的原始SHA-256、原始长度、保存长度与保存SHA-256，全部已逐份核验。`.gz` 使用确定性头部，解压字节与原artifact完全一致。实际App、编译中间二进制、fixture私有App副本没有写入git；其完整CI成品仍由对应Actions artifact保存。
 
 Linux侧已运行的计时8项、比较14项、生命周期runner18项Python回归均通过；旧证据重放验证40个选择间隔。新原始ABBA和trace的重放另由同目录脚本完成，不以派生摘要替代原始失败。
