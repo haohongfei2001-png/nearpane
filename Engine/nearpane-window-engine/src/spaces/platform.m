@@ -826,6 +826,14 @@ void *np_stage_minimized_focus(uint32_t n,int32_t pid,uint64_t started) {
     }
 }
 int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t n,int32_t pid,uint64_t started) {
+    if(focus&&[(__bridge id)focus isKindOfClass:NPRetainedOwnerFocus.class]){
+        NPRetainedOwnerFocus *proof=(__bridge NPRetainedOwnerFocus *)focus;
+        NPOriginalOwnerReturn *source=proof->source;
+        if(n!=source->request.window||pid!=source->request.pid||started!=source->request.birth||
+           !ownerScopeMatches(source->scope,(__bridge AXUIElementRef)source->applicationAX,
+               (__bridge AXUIElementRef)source->originalAX,NO,YES))return 0;
+        focus=(__bridge void *)proof->receiver;
+    }
     if(!focus)return 0;
     void *current=np_stage_minimized_focus(n,pid,started);
     if(!current)return 0;

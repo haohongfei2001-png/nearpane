@@ -268,6 +268,7 @@ impl State {
 struct Job {
     id: u64,
     origin_input: Option<[u32;5]>,
+    original_held_peer: Option<Request>,
     sibling: Option<MinimizedSibling>,
     r: Request,
     began: Instant,
@@ -368,15 +369,19 @@ impl Session {
         })
     }
     pub fn submit(&self, r: Request) -> Result<u64, u32> {
-        self.enqueue(r, None, None, None)
+        self.enqueue(r, None, None, None, None)
     }
     pub fn submit_with_sibling(&self, r: Request, sibling: MinimizedSibling) -> Result<u64, u32> {
         if !r.names_minimized_sibling(&sibling.request) { return Err(INVALID); }
-        self.enqueue(r, None, Some(sibling), None)
+        self.enqueue(r, None, Some(sibling), None, None)
     }
     pub fn submit_with_original_input(&self, r: Request, hid: [u32; 5]) -> Result<u64, u32> {
         if r.operation != HIDE_MINIMIZED || r.backend != SPACES { return Err(INVALID); }
-        self.enqueue(r, None, None, Some(hid))
+        self.enqueue(r, None, None, Some(hid), None)
+    }
+    pub fn submit_with_held_peer(&self, r: Request, held: Request, hid: [u32;5]) -> Result<u64,u32> {
+        if !r.names_held_minimization_peer(&held) { return Err(INVALID); }
+        self.enqueue(r,None,None,Some(hid),Some(held))
     }
     pub fn submit_corner_hide(&self, r: Request, child: i32, birth: u64, writer: i32) -> Result<u64, u32> {
         if !r.valid() || r.backend != CORNER || r.operation != HIDE || child <= 1 || birth == 0 {
@@ -386,9 +391,9 @@ impl Session {
             return Err(INCOMPATIBLE);
         }
         let peer = GuardianPeer::open(child, birth, writer).ok_or(INCOMPATIBLE)?;
-        self.enqueue(r, Some(Arc::new(peer)), None, None)
+        self.enqueue(r, Some(Arc::new(peer)), None, None, None)
     }
-    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>, origin_input: Option<[u32;5]>) -> Result<u64, u32> {
+    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>, origin_input: Option<[u32;5]>, original_held_peer: Option<Request>) -> Result<u64, u32> {
         if !r.valid() || r.epoch != self.epoch.load(Ordering::Acquire) {
             return Err(INVALID);
         }
@@ -420,7 +425,7 @@ impl Session {
             },
         );
         if let Err(error) = self.tx.try_send(Job {
-            id, sibling, origin_input,
+            id, sibling, origin_input, original_held_peer,
             r,
             began,
             cancelled,
@@ -535,7 +540,7 @@ fn process(
 ) {
     let r = job.r;
     let control = Control {
-        minimized_origin_input: job.origin_input,
+        original_held_peer: job.original_held_peer, minimized_origin_input: job.origin_input,
         ticket: job.id,
         epoch: epoch.clone(),
         expected: r.epoch,
@@ -712,7 +717,7 @@ mod tests {
             let job = rx.recv().unwrap();
             assert_eq!(job.origin_input, (mode != 2).then_some(input));
             let control = Control {
-                ticket: id, minimized_origin_input: job.origin_input, epoch: session.epoch.clone(),
+                ticket: id, original_held_peer: job.original_held_peer, minimized_origin_input: job.origin_input, epoch: session.epoch.clone(),
                 expected: r.epoch, cancelled: job.cancelled, deadline: Instant::now() + Duration::from_secs(1),
                 write: true, spaces_route: Some(2), corner_input_check: false, guardian: None,
             };
@@ -1057,7 +1062,7 @@ mod tests {
                 }
             }
             let control = Control {
-                minimized_origin_input: None,
+                original_held_peer: None, minimized_origin_input: None,
                 ticket: 0,
                 epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
                 deadline: Instant::now() + Duration::from_secs(1), write: true,
@@ -1094,7 +1099,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert!(matches!(session.poll(id), Err(PENDING)));
         let control = Control {
-            minimized_origin_input: None,
+            original_held_peer: None, minimized_origin_input: None,
             ticket: 0,
             epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
             deadline: Instant::now() + Duration::from_secs(1), write: true,
@@ -1182,7 +1187,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert_eq!(session.poll(id).unwrap().status, UNKNOWN);
         let control = Control {
-            minimized_origin_input: None,
+            original_held_peer: None, minimized_origin_input: None,
             ticket: 0,
             epoch: session.epoch.clone(),
             expected: r.epoch,

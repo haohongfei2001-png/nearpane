@@ -24,6 +24,11 @@ import Testing
     func checkRetirementSurface(_ scope: StageGroupScope, nativeID: UInt64, bottomOnly: Bool, owner: StageEngineOwner) throws {
         guard scope == self.scope && nativeID == 22 else { throw StageSwitchError.unavailable }
     }
+    var observedOwnerPeers: [StageWindowCommand.HeldOwnerPeer?] = []
+    func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
+        observedOwnerPeers.append(held)
+        return held == nil && observesSingleMinimizedOwner(source.window, home: home)
+    }
     var canManage = true
     func mayManage(_ state: StageWindowState) -> Bool { canManage }
     let scope = StageGroupScope(display:UUID(),nativeSpace:UUID()), epoch = UUID()
@@ -2822,6 +2827,37 @@ import Testing
         fixture.systemClose = true
         try await controller.handoffToSystem()
         #expect(fixture.windows[target] == windows[target] && !controller.holdsWindowDispatch)
+    }
+
+    @Test(arguments: [false, true])
+    func ownerScopeReadBeforeJournalRequiresTheExactPreviouslyHeldGroup(_ changed: Bool) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session)
+        let source = groups[0].members[0].windowHint, peer = groups[1].members[0].windowHint
+        let parked = try #require(fixture.windows[peer])
+        #expect(parked.visibility == .stageSpace && parked.hiddenSpaceID != nil)
+        let notice = StageWindowMinimization(event: UUID(), window: source, lifetime: try #require(fixture.windows[source]?.lifetime))
+        session.minimizationIsCurrent = { $0 == notice }
+        session.minimizationInputCounters = { $0 == notice ? [1,2,3,4,5] : nil }
+        fixture.windows[source]?.visibility = .minimized
+        fixture.focus = nil
+        let owner = StageFocuslessApplication(pid:source.pid, birth:source.birth)
+        fixture.focuslessApplication = owner; fixture.nativeFocusEndpoint = .noFocusedWindow(owner)
+        if changed { fixture.windows[peer]?.frame.x += 2 }
+        let path = profile.appendingPathComponent("stage-visibility-v1.json"), before = try Data(contentsOf:path)
+        await #expect(throws: StageSwitchError.minimizationFocusHandoffRequired) {
+            try await controller.retireMinimized(source,in:fixture.scope,originalNotice:notice,current:{true})
+        }
+        #expect(try Data(contentsOf:path) == before)
+        if changed { #expect(fixture.observedOwnerPeers.isEmpty) }
+        else {
+            let saved = try #require(fixture.observedOwnerPeers.last ?? nil)
+            #expect(saved.state == parked && saved.group == groups[1].id && saved.member == groups[1].members[0].id)
+        }
     }
 
     @Test(arguments: ["visible-focus", "visible-sibling", "other-front-app"])

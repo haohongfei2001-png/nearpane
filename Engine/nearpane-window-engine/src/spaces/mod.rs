@@ -204,13 +204,19 @@ impl OwnerReturnObservation {
         }
     }
 }
+struct OwnerReturnPeer<'a,W> {
+    lease: Lease,
+    parking: u64,
+    frame: [f64;4],
+    witness: &'a W,
+}
 trait Platform {
     type Witness: Clone;
     type MinimizedFocus;
     type OwnerReturn;
     fn owner_return_marker(&self) -> bool { false }
     fn prepare_owner_return(&self, _request: &Request, _ticket: u64, _c: i32, _original: &Self::Witness,
-                            _hid: &[u32; 5]) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
+                            _hid: &[u32; 5], _peer: Option<OwnerReturnPeer<Self::Witness>>) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
     fn seal_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn hide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
     fn returned_owner_focus(&self, _token: &Self::OwnerReturn) -> Check<(Self::MinimizedFocus, MinimizedHandoffEndpoint)> {
@@ -278,6 +284,7 @@ trait Platform {
     fn move_window(&mut self, c: i32, route: Route, w: Window, target: u64, mask: u32) -> Delivery;
 }
 trait Authority {
+    fn original_held_peer(&self) -> Option<Request> { None }
     fn minimized_origin_input(&self) -> Option<[u32;5]> { None }
     fn original_ticket(&self) -> Option<(u64,u64)> { None }
     fn active(&self) -> Check<()>;
@@ -331,6 +338,7 @@ impl PanelPermit {
     }
 }
 impl Authority for Control {
+    fn original_held_peer(&self) -> Option<Request> { self.original_held_peer }
     fn minimized_origin_input(&self) -> Option<[u32;5]> { self.minimized_origin_input }
     fn original_ticket(&self) -> Option<(u64,u64)> { Some((self.ticket,self.expected)) }
     fn approved_route(&self) -> Option<Route> {
@@ -1469,7 +1477,7 @@ impl<P: Platform> State<P> {
         a.active()?;
         let lease = Lease::from(r)?;
         if r.operation != HIDE_MINIMIZED || !r.valid() || ticket == 0 || a.original_ticket()!=Some((ticket,r.epoch)) || self.failed || self.route.is_none() || self.owes_owner_visibility() ||
-           self.owned.keys().chain(self.visible.keys()).any(|w| w.pid == lease.window.pid && w.birth == lease.window.birth && *w != lease.window) ||
+           self.visible.keys().any(|w| w.pid == lease.window.pid && w.birth == lease.window.birth && *w != lease.window) ||
            self.owned.contains_key(&lease.window) || self.sys.physical_input()? != *hid {
             return Err(unknown(Why::Conflict));
         }
@@ -1481,7 +1489,26 @@ impl<P: Platform> State<P> {
         let expected = [r.frame.x,r.frame.y,r.frame.width,r.frame.height];
         if self.minimized_view(c,lease,&witness,0)?.rect != expected { return Err(unknown(Why::Identity)); }
         a.active()?;
-        let (token, durable) = self.sys.prepare_owner_return(r,ticket,c,&witness,hid)?;
+        let mut others = self.owned.values().filter(|bound| bound.lease.window.pid == r.pid && bound.lease.window.birth == r.birth);
+        let peer = if let Some(bound) = others.next() {
+            let named = bound.lease;
+            let space = self.slots.get(&named.slot).ok_or(unknown(Why::Unowned))?;
+            if others.next().is_some() || named.slot.home != lease.slot.home || named.generation != lease.generation ||
+                named.member == lease.member || named.lifetime == lease.lifetime || named.slot.group == lease.slot.group ||
+                space.destroy_issued || bound.pending_target.get().is_some() || space.id == 0 || space.id == r.native_id ||
+                self.view(c,named,&bound.witness,space.id,true)?.rect != bound.original { return Err(unknown(Why::Conflict)); }
+            let descriptor=a.original_held_peer().ok_or(unknown(Why::Unowned))?;
+            if !r.names_held_minimization_peer(&descriptor) || descriptor.native_id!=space.id ||
+                descriptor.window!=named.window.number || descriptor.group!=named.slot.group || descriptor.member!=named.member ||
+                descriptor.lifetime!=named.lifetime || bound.original!=[descriptor.frame.x,descriptor.frame.y,descriptor.frame.width,descriptor.frame.height] {
+                return Err(unknown(Why::Conflict));
+            }
+            Some(OwnerReturnPeer { lease:named, parking:space.id, frame:bound.original, witness:&bound.witness })
+        } else {
+            if a.original_held_peer().is_some() {return Err(unknown(Why::Unowned));}
+            None
+        };
+        let (token, durable) = self.sys.prepare_owner_return(r,ticket,c,&witness,hid,peer)?;
         // Even a partial file creation is owned until the exact worker returns it.
         self.owner_return = Some(OriginalOwnerReturn { token, lease, intent:r.intent, epoch:r.epoch, ticket,
             hid:*hid, durable, may_have_dispatched:false, unhide_sent:false });
@@ -1587,6 +1614,12 @@ impl<P: Platform> State<P> {
         self.reap_departed();
         let route = self.route.or_else(|| a.approved_route())
             .ok_or(Fault(UNSUPPORTED, Why::Disabled))?;
+        // A visibility debt is created and settled before the original source
+        // can acquire a parking slot. An older same-owner held peer must remain
+        // in its recorded slot while the original worker proves the return.
+        if self.owes_owner_visibility() {
+            self.reconcile_owner_return(a)?;
+        }
         let leases: Vec<_> = self.owned.values().map(|b| b.lease).collect();
         let mut error = None;
         for lease in leases {

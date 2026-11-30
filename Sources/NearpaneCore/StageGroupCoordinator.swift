@@ -119,7 +119,12 @@ public struct StageWindowCommand: Equatable, Sendable {
         public let state: StageWindowState
         public let inputCounters: [UInt32]
     }
+    public struct HeldOwnerPeer: Equatable, Sendable {
+        public let group, member: UUID
+        public let state: StageWindowState
+    }
     public struct MinimizationOrigin: Equatable, Sendable {
+        public internal(set) var heldPeer: HeldOwnerPeer? = nil
         public let notice: StageWindowMinimization
         public let inputCounters: [UInt32]
     }
@@ -533,8 +538,23 @@ public enum StageSwitchError: LocalizedError, Equatable {
                       transition == nil || transition?.intent == notice, let engine = session as? StageEngineSession,
                       engine.minimizationIsCurrent(notice), let input = engine.minimizationInputCounters(notice), input.count == 5
                 else { throw StageSwitchError.interrupted }
-                if engine.observesSingleMinimizedOwner(window, home: native) {
-                    origin = .init(notice: notice, inputCounters: input)
+                let peers = first.windows.values.filter { $0.window != window && $0.window.pid == window.pid && $0.window.birth == window.birth }
+                let owned = ledger.owned.filter { $0.hidden.window.pid == window.pid && $0.hidden.window.birth == window.birth }
+                var held: StageWindowCommand.HeldOwnerPeer?
+                if !peers.isEmpty || !owned.isEmpty {
+                    guard peers.count == 1, owned.count == 1, let peer = peers.first, let record = owned.first,
+                          record.owner == owner, record.scope == scope, record.nativeID == native,
+                          record.hidden == peer, record.original.window == peer.window, record.original.frame == peer.frame,
+                          record.original.lifetime == peer.lifetime, peer.visibility == .stageSpace,
+                          let parking = peer.hiddenSpaceID, parking > 0, parking != native,
+                          let group = record.group, group != existing.id, let member = record.member, member != oldMember.id,
+                          let saved = store.groups(in: scope).first(where: { $0.id == group })?.members.first(where: { $0.id == member }),
+                          saved.windowHint == peer.window, store.isBound(saved, to: peer.lifetime), session.mayManage(peer)
+                    else { throw StageSwitchError.minimizationFocusHandoffRequired }
+                    held = .init(group:group, member:member, state:peer)
+                }
+                if engine.observesEnrolledMinimizedOwner(before, home: native, held: held) {
+                    origin = .init(heldPeer: held, notice: notice, inputCounters: input)
                 }
             }
             try first.requireMinimizationHandoff(for: window, originalOwnerMeasured: origin != nil)

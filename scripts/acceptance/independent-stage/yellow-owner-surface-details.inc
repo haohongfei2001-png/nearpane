@@ -13,7 +13,8 @@ static NSDictionary *workerAttachments(NSDictionary *target) {
         [rows addObject:@{@"number": @(row->number), @"onscreen": [NSNumber numberWithBool:row->onscreen],
             @"visibleAcrossSpaces": [NSNumber numberWithBool:row->visible_across_spaces], @"layer": @(row->layer),
             @"frame": @[@(row->rect[0]), @(row->rect[1]), @(row->rect[2]), @(row->rect[3])],
-            @"alpha": @(row->alpha), @"membership": membership}];
+            @"alpha": @(row->alpha), @"sharing":@(row->sharing), @"store":@(row->store),
+            @"onscreenAttribute":row->onscreen_attribute?[NSNumber numberWithBool:row->onscreen_attribute==2]:NSNull.null, @"membership": membership}];
     }
     return @{@"status": @(status), @"spaces": spaces, @"surfaces": rows};
 }

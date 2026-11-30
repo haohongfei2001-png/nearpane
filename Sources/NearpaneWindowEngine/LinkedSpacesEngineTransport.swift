@@ -30,6 +30,14 @@ import NearpaneCore
         (try? epoch(for: owner)) != nil && np_spaces_single_minimized_owner(window.number, window.pid, window.birth, home) == 1
     }
 
+    func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
+        guard (try? epoch(for: owner)) != nil else { return false }
+        if held == nil, observesSingleMinimizedOwner(source.window, home: home) { return true }
+        func rect(_ frame: SurfaceRect) -> NPRect { .init(x:frame.x, y:frame.y, width:frame.width, height:frame.height) }
+        return np_spaces_enrolled_minimized_owner(source.window.number, source.window.pid, source.window.birth, home, rect(source.frame),
+            held?.state.window.number ?? 0, held?.state.hiddenSpaceID ?? 0, held.map { rect($0.state.frame) } ?? .init()) == 1
+    }
+
     func start(_ owner: StageEngineOwner, nativeID: UInt64) async throws {
         guard nativeID > 0 else { throw StageSwitchError.incomplete }
         let expected = try epoch(for: owner)
@@ -86,8 +94,13 @@ import NearpaneCore
                 nativeID: command.nativeID ?? 0, frame: $0.state.frame)
             return SpacesEngineWorker.MinimizationSibling(descriptor: descriptor, inputCounters: $0.inputCounters)
         } : nil
+        let held = nativeOperation == NP_HIDE_MINIMIZED ? command.minimizationOrigin?.heldPeer.map {
+            NativeStageEngineRequest(backend: UInt32(NP_SPACES), operation: nativeOperation, intent:command.intent,
+                group:$0.group, scope:command.scope, member:$0.member, lifetime:$0.state.lifetime, generation:command.generation,
+                window:$0.state.window, nativeID:$0.state.hiddenSpaceID ?? 0, frame:$0.state.frame)
+        } : nil
         let result = try await engine.submit(request, timeoutMilliseconds: timeout, expectedEpoch: expected,
-                                             minimizationSibling: sibling, originalInput: nativeOperation == NP_HIDE_MINIMIZED ? command.minimizationOrigin?.inputCounters : nil)
+                                             minimizationSibling: sibling, originalInput: nativeOperation == NP_HIDE_MINIMIZED ? command.minimizationOrigin?.inputCounters : nil, originalHeld: held)
         guard try engine.currentEpoch() == expected else { throw StageSwitchError.interrupted }
         if nativeOperation == NP_HIDE_MINIMIZED, command.minimizationOrigin != nil, result.status == NP_PASS,
            result.minimizationHandoffEndpoint == nil { throw StageSwitchError.incomplete }

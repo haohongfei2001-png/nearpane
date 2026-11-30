@@ -56,7 +56,7 @@ mod mac {
         fn np_stage_adopt_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_owner_return_guarded() -> i32;
         fn np_stage_prepare_owner_return(request: *const Request, ticket: u64, c: i32, original: *mut c_void,
-                                         hid: *const u32, durable: *mut i32) -> *mut c_void;
+                                         hid: *const u32, peer: *const Request, parked: u64, peer_ax: *mut c_void, durable: *mut i32) -> *mut c_void;
         fn np_stage_seal_owner_return(token: *mut c_void) -> i32;
         fn np_stage_hide_original_owner(token: *mut c_void, authority: *const c_void,
             allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
@@ -265,10 +265,19 @@ mod mac {
         type MinimizedFocus = Reference;
         type OwnerReturn = Reference;
         fn owner_return_marker(&self) -> bool { unsafe { np_stage_owner_return_guarded() != 0 } }
-        fn prepare_owner_return(&self, r: &Request, ticket: u64, c: i32, original: &Witness, hid: &[u32;5]) -> Check<(Reference,bool)> {
+        fn prepare_owner_return(&self, r: &Request, ticket: u64, c: i32, original: &Witness, hid: &[u32;5], peer: Option<OwnerReturnPeer<Witness>>) -> Check<(Reference,bool)> {
             let Witness::Minimized(w) = original else { return Err(unknown(Why::Identity)); };
             let mut durable = 0;
-            let token = unsafe { np_stage_prepare_owner_return(r,ticket,c,w.0.as_ptr(),hid.as_ptr(),&mut durable) };
+            let descriptor;
+            let (peer_request, parking, peer_ax) = if let Some(peer) = peer {
+                let Window {number,pid,birth}=peer.lease.window;
+                let [x,y,width,height]=peer.frame;
+                let Witness::Document(ax)=peer.witness else {return Err(unknown(Why::Identity));};
+                descriptor = Request {operation:READBACK, group:peer.lease.slot.group, member:peer.lease.member,
+                    lifetime:peer.lease.lifetime, window:number, pid, birth, frame:Rect{x,y,width,height}, ..*r};
+                (&raw const descriptor,peer.parking,ax.0.as_ptr())
+            } else {(std::ptr::null(),0,std::ptr::null_mut())};
+            let token = unsafe { np_stage_prepare_owner_return(r,ticket,c,w.0.as_ptr(),hid.as_ptr(),peer_request,parking,peer_ax,&mut durable) };
             std::ptr::NonNull::new(token).map(|p| (Reference(p),durable==1)).ok_or(unknown(Why::RestoreFirst))
         }
         fn seal_owner_return(&self, token:&Reference) -> Check<()> {

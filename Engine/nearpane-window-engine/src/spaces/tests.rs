@@ -6,12 +6,14 @@ use std::rc::Rc;
 struct Guard {
     original_ticket:Option<(u64,u64)>,
     origin_input: Option<[u32; 5]>,
+    origin_peer: Option<Request>,
     ok: Cell<bool>,
     approved: Option<Route>,
     lose_companion_while_hidden: bool,
     input_observed: bool,
 }
 impl Authority for Guard {
+    fn original_held_peer(&self) -> Option<Request> { self.origin_peer }
     fn minimized_origin_input(&self) -> Option<[u32;5]> { self.origin_input }
     fn original_ticket(&self) -> Option<(u64,u64)> { self.original_ticket }
     fn fixture_companions(&self, _home: u64, hidden: bool) -> Check<()> {
@@ -70,6 +72,7 @@ impl Authority for MoveAuthority {
 struct Fake {
     owner_marker: Cell<bool>,
     owner_prepare_durable: bool,
+    owner_peer: Cell<Option<(Lease,u64)>>,
     owner_unhides: Cell<u32>,
     owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
@@ -183,7 +186,8 @@ impl Platform for Fake {
     type MinimizedFocus = u32;
     type OwnerReturn = u64;
     fn owner_return_marker(&self) -> bool { self.owner_marker.get() }
-    fn prepare_owner_return(&self, r: &Request, ticket: u64, _c: i32, original: &u64, _hid: &[u32;5]) -> Check<(u64,bool)> {
+    fn prepare_owner_return(&self, r: &Request, ticket: u64, _c: i32, original: &u64, _hid: &[u32;5], peer: Option<OwnerReturnPeer<u64>>) -> Check<(u64,bool)> {
+        self.owner_peer.set(peer.map(|p| (p.lease,p.parking)));
         if self.owner_marker.replace(true) { return Err(unknown(Why::Conflict)); }
         self.owner_persisted.set(Some((ticket,r.intent,Lease::from(r)?.window)));
         Ok((*original,self.owner_prepare_durable))
@@ -761,7 +765,7 @@ fn setup() -> (State<Fake>, Guard) {
         s,
         Guard {
             original_ticket:None,
-            origin_input:None,
+            origin_input:None, origin_peer:None,
             ok: Cell::new(true),
             approved: None,
             lose_companion_while_hidden: false,
@@ -2638,5 +2642,50 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
             assert_eq!(result.minimization_handoff,Some(MinimizedHandoffEndpoint::window(800,1200,3)));
             assert!(result.native_id!=10&&!state.owes_owner_visibility());
         }
+    }
+}
+
+
+#[test]
+fn held_owner_scope_requires_the_original_worker_lease_and_preserves_it_until_visibility_returns() {
+    for mode in 0..9 {
+        let (mut s,mut a)=setup();
+        assert_eq!(s.run(&request(1,TRIAL,1),&a).status,PASS);
+        let mut peer=request(2,HIDE,2);
+        peer.group=[91;16];
+        let old=s.run(&peer,&a);
+        assert_eq!(old.status,PASS);
+        s.sys.windows.get_mut(&1).unwrap().3=true;
+        s.sys.owner_prepare_durable=true;
+        let mut source=request(1,HIDE_MINIMIZED,3);
+        source.epoch=1;source.timeout_ms=3000;
+        let mut claimed=Request {operation:HIDE_MINIMIZED,epoch:source.epoch,timeout_ms:source.timeout_ms,
+            intent:source.intent,native_id:old.native_id,..peer};
+        match mode {
+            2=>claimed.group=[99;16],3=>claimed.member=[99;16],4=>claimed.lifetime=[99;16],
+            5=>claimed.native_id+=1,6=>claimed.frame.x+=2.,7=>claimed.generation=[99;16],
+            8=>claimed.window+=1,_=>(),
+        }
+        a.original_ticket=Some((88,1));a.origin_input=Some([7;5]);
+        a.origin_peer=(mode!=1).then_some(claimed);
+        let prepared=s.prepare_original_owner_return(&source,88,&[7;5],&a);
+        if mode!=0 {
+            assert!(prepared.is_err(), "accepted unrelated peer, mode {mode}");
+            assert!(!s.sys.owner_marker.get());
+            continue;
+        }
+        prepared.unwrap();
+        assert_eq!(s.sys.owner_peer.get(),Some((Lease::from(&peer).unwrap(),old.native_id)));
+        s.seal_original_owner_return(&source,88,&a).unwrap();
+        let moves=s.sys.moved.len();
+        *s.sys.owner_return_reads.borrow_mut()=[0].into();
+        assert_ne!(s.run(&launch_request(RELEASE_SPACES),&a).status,PASS);
+        assert_eq!(s.sys.moved.len(),moves);
+        assert!(s.sys.owner_marker.get()&&s.owned.contains_key(&Lease::from(&peer).unwrap().window));
+        *s.sys.owner_return_reads.borrow_mut()=[1,1].into();
+        let release=s.run(&launch_request(RELEASE_SPACES),&a);
+        assert_eq!((release.status,release.owned),(PASS,0));
+        assert!(!s.sys.owner_marker.get());
+        assert_eq!(s.sys.moved.last().map(|x|(x.1,x.2)),Some((2,10)));
     }
 }

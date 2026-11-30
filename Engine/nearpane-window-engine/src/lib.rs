@@ -12,6 +12,9 @@ mod spaces;
 #[cfg(not(all(feature = "spaces", target_os = "macos")))]
 #[unsafe(no_mangle)]
 pub extern "C" fn np_spaces_single_minimized_owner(_window:u32,_pid:i32,_birth:u64,_home:u64) -> i32 { 0 }
+#[cfg(not(all(feature = "spaces", target_os = "macos")))]
+#[unsafe(no_mangle)]
+pub extern "C" fn np_spaces_enrolled_minimized_owner(_:u32,_:i32,_:u64,_:u64,_:Rect,_:u32,_:u64,_:Rect)->i32 {0}
 
 // Optional backend builds expose the same ABI and never dereference caller storage here.
 #[cfg(not(all(feature = "spaces", target_os = "macos")))]
@@ -237,6 +240,19 @@ pub unsafe extern "C" fn np_engine_submit_minimized_with_original_input(
         unsafe { out.write(0); header(original)?; }
         output(hid.cast_mut())?;
         let ticket = find(handle)?.submit_with_original_input(unsafe { original.read() }, unsafe { hid.read() })?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_held_peer(
+    handle: u64, original: *const Request, peer: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; header(peer)?; }
+        output(hid.cast_mut())?;
+        let ticket = find(handle)?.submit_with_held_peer(unsafe { original.read() },unsafe { peer.read() },unsafe { hid.read() })?;
         unsafe { out.write(ticket) };
         Ok(())
     })

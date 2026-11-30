@@ -266,6 +266,7 @@ package struct StageMinimizationClassificationPending: Error {
 
 @MainActor package protocol StageEngineTransport: AnyObject {
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool
+    func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool
     func submit(_ operation: UInt32, owner: StageEngineOwner, _ c: StageWindowCommand) async throws -> StageEngineReply
     func start(_ owner: StageEngineOwner, nativeID: UInt64) async throws
     func checkRetirementSurface(_ scope: StageGroupScope, nativeID: UInt64, bottomOnly: Bool, owner: StageEngineOwner) async throws
@@ -284,6 +285,9 @@ package struct StageMinimizationClassificationPending: Error {
 
 package extension StageEngineTransport {
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool { false }
+    func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
+        held == nil && observesSingleMinimizedOwner(source.window, home: home)
+    }
     func returnMeasured(_ proof: MeasuredCornerHide, intent: UUID, valid: @escaping @MainActor () -> Bool) async throws -> StageEngineReply {
         throw StageSwitchError.unavailable
     }
@@ -355,6 +359,9 @@ struct PreparedStageActivation {
     public var engineOwner: StageEngineOwner? { owner }
     func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool {
         owner.backend == .spaces && transport.observesSingleMinimizedOwner(window, home: home)
+    }
+    func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
+        owner.backend == .spaces && transport.observesEnrolledMinimizedOwner(source, home: home, held: held)
     }
     private let witness: any StageEngineWindowWitness, transport: any StageEngineTransport
     private var frozen = false, closed = false, recovering = false
@@ -743,8 +750,13 @@ struct PreparedStageActivation {
         let adoptingMinimized = owner.backend == .spaces && c.action == .hide && c.before.visibility == .minimized && !c.restoring
         func checkHandoff(_ sample: StageWindowSample) throws {
             guard adoptingMinimized else { return }
-            let measured = c.minimizationOrigin != nil && sample.hasMinimizedFocuslessOwner(c.before.window) &&
-                sample.nativeID.map { observesSingleMinimizedOwner(c.before.window, home: $0) } == true
+            let held = c.minimizationOrigin?.heldPeer
+            let peers = sample.windows.values.filter {
+                $0.window != c.before.window && $0.window.pid == c.before.window.pid && $0.window.birth == c.before.window.birth
+            }
+            let peerMatches = held.map { peers.count == 1 && peers.first == $0.state } ?? peers.isEmpty
+            let measured = c.minimizationOrigin != nil && peerMatches && sample.hasMinimizedFocuslessOwner(c.before.window) &&
+                sample.nativeID.map { observesEnrolledMinimizedOwner(c.before, home: $0, held: held) } == true
             try sample.requireMinimizationHandoff(for: c.before.window, originalOwnerMeasured: measured)
         }
         try checkHandoff(pre)

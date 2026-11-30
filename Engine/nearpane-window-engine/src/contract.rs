@@ -122,6 +122,15 @@ pub struct MinimizedSibling {
     pub hid: [u32; 5],
 }
 impl Request {
+    pub fn names_held_minimization_peer(&self, other: &Request) -> bool {
+        self.valid() && other.valid() && self.backend == SPACES && other.backend == SPACES &&
+            self.operation == HIDE_MINIMIZED && other.operation == HIDE_MINIMIZED &&
+            self.epoch == other.epoch && self.intent == other.intent && self.generation == other.generation &&
+            self.native_space == other.native_space && self.display == other.display && self.native_id != other.native_id &&
+            self.pid == other.pid && self.birth == other.birth && self.window != other.window &&
+            self.member != other.member && self.lifetime != other.lifetime && self.group != other.group &&
+            self.timeout_ms == other.timeout_ms && self.target == Rect::default() && other.target == Rect::default()
+    }
     pub fn names_minimized_sibling(&self, other: &Request) -> bool {
         self.valid() && other.valid() && self.backend == SPACES && self.operation == HIDE_MINIMIZED
             && other.backend == SPACES && other.operation == READBACK && other.flags == 0
@@ -208,6 +217,7 @@ impl Request {
 pub struct Control {
     pub(crate) ticket: u64,
     pub(crate) minimized_origin_input: Option<[u32; 5]>,
+    pub(crate) original_held_peer: Option<Request>,
     pub(crate) epoch: Arc<AtomicU64>,
     pub(crate) expected: u64,
     pub(crate) cancelled: Arc<AtomicBool>,

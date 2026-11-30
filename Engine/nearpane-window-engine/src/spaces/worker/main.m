@@ -213,9 +213,10 @@ static int serve(void) {
             if(message.operation==NP_SW_SUBMIT || message.operation==NP_SW_SUBMIT_MINIMIZED_SIBLING) {
                 if(message.operation==NP_SW_SUBMIT)response.transport=np_engine_submit(engine,&message.request,&response.ticket);
                 else if(packet.sibling.operation==NP_HIDE_MINIMIZED){
-                    // The second descriptor repeats the exact original instead of naming
-                    // a sibling. Legacy workers reject it before allocating a ticket.
-                    response.transport=memcmp(&message.request,&packet.sibling,sizeof(NPRequest)) ? NP_INVALID :
+                    // A repeated original names a singleton. A distinct op14 descriptor
+                    // must identify the worker's existing held lease and its parking slot.
+                    response.transport=memcmp(&message.request,&packet.sibling,sizeof(NPRequest)) ?
+                        np_engine_submit_minimized_with_held_peer(engine,&message.request,&packet.sibling,packet.hid,&response.ticket) :
                         np_engine_submit_minimized_with_original_input(engine,&message.request,packet.hid,&response.ticket);
                 } else response.transport=np_engine_submit_minimized_with_sibling(engine,&message.request,&packet.sibling,packet.hid,&response.ticket);
                 if(response.transport==NP_OK)[pending addObject:@(response.ticket)];

@@ -22,6 +22,7 @@ fn main() {
     println!("cargo:rerun-if-changed=src/spaces/owner-attachments.inc");
     println!("cargo:rerun-if-changed=src/spaces/owner-visibility-journal.inc");
     println!("cargo:rerun-if-changed=src/spaces/owner-visibility-return.inc");
+    println!("cargo:rerun-if-changed=src/spaces/owner-return-scope.inc");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
         return;
     }

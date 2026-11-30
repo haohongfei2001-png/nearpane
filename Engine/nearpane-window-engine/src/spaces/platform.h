@@ -13,7 +13,7 @@ int32_t np_stage_owner_return_guarded(void);
 /* No application write. Hold the returned original until the same worker
  * observes two original-owner return reads and retires its own durable marker. */
 void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t connection,void *receiver,
-                                    const uint32_t hid[5],int32_t *durable);
+                                    const uint32_t hid[5],const void *peer,uint64_t parking,void *peerAX,int32_t *durable);
 int32_t np_stage_seal_owner_return(void *handle);
 int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t (*allowed)(const void *));
 void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *birth,uint32_t *number);
@@ -43,7 +43,7 @@ int32_t np_stage_owner_surface_census(uint32_t original,int32_t pid,uint64_t bir
  * private window class, exclude unmaterialized windows or authorize a write. */
 enum { NP_STAGE_SURFACE_LIMIT = 64, NP_STAGE_SURFACE_SPACES = 16, NP_STAGE_CATALOG_LIMIT = 128 };
 typedef struct {
-    uint32_t number, onscreen, visible_across_spaces;
+    uint32_t number, onscreen, visible_across_spaces, sharing, store, onscreen_attribute;
     int32_t layer;
     double rect[4], alpha;
     uint32_t membership_count;

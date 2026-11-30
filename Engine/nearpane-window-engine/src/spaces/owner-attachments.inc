@@ -33,6 +33,13 @@ static BOOL captureSurfaceFacts(NSDictionary *row, NSSet *onscreen, NSSet *acros
         ![bounds isKindOfClass:NSDictionary.class] || !CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)bounds, &rect) ||
         !isfinite(rect.origin.x) || !isfinite(rect.origin.y) || !isfinite(rect.size.width) || !isfinite(rect.size.height) ||
         rect.size.width < 0 || rect.size.height < 0) return NO;
+    uint64_t sharing=0,store=0;
+    id rawOnscreen=row[(id)kCGWindowIsOnscreen];
+    if(!exactNumber(row[(id)kCGWindowSharingState],&sharing,YES)||sharing>UINT32_MAX||
+       !exactNumber(row[(id)kCGWindowStoreType],&store,YES)||store>UINT32_MAX||
+       (rawOnscreen&&CFGetTypeID((__bridge CFTypeRef)rawOnscreen)!=CFBooleanGetTypeID()))return NO;
+    out->sharing=(uint32_t)sharing;out->store=(uint32_t)store;
+    out->onscreen_attribute=rawOnscreen?([rawOnscreen boolValue]?2:1):0;
     out->number = number.unsignedIntValue;
     out->rect[0] = rect.origin.x; out->rect[1] = rect.origin.y;
     out->rect[2] = rect.size.width; out->rect[3] = rect.size.height;

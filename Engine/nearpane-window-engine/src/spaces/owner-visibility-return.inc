@@ -2,6 +2,7 @@
 // may undo only the original owner hide, never activate an application.
 #import <AppKit/AppKit.h>
 #import <Security/Security.h>
+#include "owner-return-scope.inc"
 
 @interface NPOriginalOwnerReturn : NSObject {
 @public
@@ -14,6 +15,7 @@
     uint32_t hid[5];
     int32_t connection;
     id originalAX,applicationAX;
+    NPOriginalOwnerScope *scope;
     NSRunningApplication *application;
     NPOwnerVisibilityJournal *journal;
     NSData *bytes;
@@ -100,11 +102,7 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
        AXUIElementCopyAttributeValue(app,kAXHiddenAttribute,&raw)!=kAXErrorSuccess||!raw){if(raw)CFRelease(raw);return 0;}
     BOOL agrees=CFGetTypeID(raw)==CFBooleanGetTypeID()&&CFBooleanGetValue((CFBooleanRef)raw)==hidden;CFRelease(raw);raw=NULL;
     if(!agrees)return 0;
-    AXError windows=AXUIElementCopyAttributeValue(app,kAXWindowsAttribute,&raw);
-    BOOL one=windows==kAXErrorSuccess&&raw&&CFGetTypeID(raw)==CFArrayGetTypeID()&&CFArrayGetCount(raw)==1&&
-        CFEqual(CFArrayGetValueAtIndex(raw,0),original);
-    if(raw)CFRelease(raw);
-    if(!one||np_spaces_single_minimized_owner(r->window,r->pid,r->birth,r->native_id)!=1||
+    if(!ownerScopeMatches(token->scope,app,original,hidden,NO)||
        np_stage_check_bound_minimized((__bridge void *)token->originalAX,r->window,r->pid,r->birth,0)!=1||
        np_stage_is_minimized((__bridge void *)token->originalAX)!=1||!ownerReturnAtHome(token))return 0;
     BOOL waitingForHide=!preparing&&!hidden&&token->hideAttempted&&!token->unhideAttempted;
@@ -151,7 +149,7 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
     return hidden?3:1;
 }
 void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t connection,void *receiver,
-                                   const uint32_t hid[5],int32_t *durable) {
+                                   const uint32_t hid[5],const void *peerRequest,uint64_t parking,void *peerAX,int32_t *durable) {
     @autoreleasepool {
         if(!durable)return NULL;
         *durable=0;
@@ -162,11 +160,33 @@ void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t 
         token->originalAX=(__bridge id)receiver;token->applicationAX=CFBridgingRelease(AXUIElementCreateApplication(r->pid));
         token->application=[NSRunningApplication runningApplicationWithProcessIdentifier:r->pid];
         token->journal=visibilityJournal;
+        NPOriginalOwnerScope *scope=[NPOriginalOwnerScope new];
+        scope->source=r->window;scope->pid=r->pid;scope->generation=r->birth;scope->home=r->native_id;scope->connection=connection;
+        NSMutableDictionary *record=[identity mutableCopy];const NPRequest *peer=peerRequest;
+        if(peer||peerAX||parking){
+            const uint8_t empty[16]={0};
+            if(!peer||!peerAX||!parking||parking==r->native_id||CFGetTypeID(peerAX)!=AXUIElementGetTypeID()||
+               peer->size!=sizeof(*peer)||peer->version!=NP_ENGINE_ABI||peer->backend!=NP_SPACES||peer->operation!=NP_READBACK||
+               peer->pid!=r->pid||peer->birth!=r->birth||!peer->window||peer->window==r->window||peer->native_id!=r->native_id||
+               peer->epoch!=r->epoch||memcmp(peer->intent,r->intent,16)||memcmp(peer->generation,r->generation,16)||
+               memcmp(peer->display,r->display,16)||memcmp(peer->native_space,r->native_space,16)||
+               !memcmp(peer->group,r->group,16)||!memcmp(peer->member,r->member,16)||!memcmp(peer->lifetime,r->lifetime,16)||
+               !memcmp(peer->group,empty,16)||!memcmp(peer->member,empty,16)||!memcmp(peer->lifetime,empty,16))return NULL;
+            double frame[]={peer->frame.x,peer->frame.y,peer->frame.width,peer->frame.height};
+            for(int i=0;i<4;i++)if(!isfinite(frame[i])||(i>=2&&frame[i]<=0))return NULL;
+            scope->peerAX=(__bridge id)peerAX;scope->peer=peer->window;scope->parking=parking;memcpy(scope->peerFrame,frame,sizeof(frame));
+            record[@"heldPeer"]=@{@"number":@(peer->window),@"parking":@(parking),
+                @"group":[[[NSUUID alloc] initWithUUIDBytes:peer->group] UUIDString].lowercaseString,
+                @"member":[[[NSUUID alloc] initWithUUIDBytes:peer->member] UUIDString].lowercaseString,
+                @"lifetime":[[[NSUUID alloc] initWithUUIDBytes:peer->lifetime] UUIDString].lowercaseString};
+        }
+        scope->baseline=ownerScopeCapture(scope,NO);if(!scope->baseline)return NULL;
+        record[@"originalOtherSurfaces"]=scope->baseline;record[@"originalSpaces"]=scope->spaces;token->scope=scope;
         if(!token->applicationAX||!token->application||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)token->applicationAX,.10)!=kAXErrorSuccess||
            ownerVisibilityObservation(token,YES)!=1)return NULL;
         @synchronized(token->journal){
             if(visibilityMarkerState(token->journal)!=0)return NULL;
-            *durable=writeVisibilityRecord(token->journal,identity);
+            *durable=writeVisibilityRecord(token->journal,record);
             token->durable=*durable==1;token->bytes=token->journal->record;
             if(!token->bytes)return NULL;
         }
@@ -217,6 +237,14 @@ int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t 
 }
 // Copy the same AX receiver that macOS selected while the source was hidden.
 // An identifier projected into the Host receipt cannot substitute for this object.
+@interface NPRetainedOwnerFocus : NSObject {
+@public
+    NSArray *receiver;
+    NPOriginalOwnerReturn *source;
+}
+@end
+@implementation NPRetainedOwnerFocus
+@end
 void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *started,uint32_t *number) {
     @autoreleasepool {
         if(!handle||!pid||!started||!number)return NULL;
@@ -225,7 +253,8 @@ void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *start
         if(!token->hideAttempted||!token->unhideAttempted||receiver.count!=4||
            token->originalReturnObservation!=1||ownerVisibilityObservation(token,NO)!=1)return NULL;
         *pid=[receiver[0] intValue];*started=[receiver[1] unsignedLongLongValue];*number=[receiver[2] unsignedIntValue];
-        return (void *)CFBridgingRetain(receiver);
+        NPRetainedOwnerFocus *proof=[NPRetainedOwnerFocus new];proof->receiver=receiver;proof->source=token;
+        return (void *)CFBridgingRetain(proof);
     }
 }
 int32_t np_stage_abort_unsent_owner_return(void *handle) {

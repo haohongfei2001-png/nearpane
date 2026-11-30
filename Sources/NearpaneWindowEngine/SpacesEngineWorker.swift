@@ -40,7 +40,7 @@ actor SpacesEngineWorker {
                          timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
-                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil) async throws -> NativeStageEngineReceipt {
+                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil, originalInput: [UInt32]? = nil, originalHeld: NativeStageEngineRequest? = nil) async throws -> NativeStageEngineReceipt {
         let priority = Task.currentPriority, started = ProcessInfo.processInfo.systemUptime
         try Task.checkCancellation()
         guard input.backend == NP_SPACES else { throw NativeStageEngineError.correlation }
@@ -73,7 +73,12 @@ actor SpacesEngineWorker {
         let payload = withUnsafeBytes(of: &raw) { Data($0) }, channel = channel
         guard originalInput == nil || (input.operation == NP_HIDE_MINIMIZED && minimizationSibling == nil && originalInput?.count == 5)
         else { throw NativeStageEngineError.correlation }
-        let siblingBytes = originalInput.map { EncodedMinimizationSibling(request: payload, input: $0) } ?? minimizationSibling.map {
+        guard originalHeld == nil || originalInput != nil else { throw NativeStageEngineError.correlation }
+        let heldPayload = originalHeld.map {
+            var held = NativeStageWindowEngine.encode($0, timeout: timeoutMilliseconds, epoch: epoch)
+            return withUnsafeBytes(of: &held) { Data($0) }
+        }
+        let siblingBytes = originalInput.map { EncodedMinimizationSibling(request: heldPayload ?? payload, input: $0) } ?? minimizationSibling.map {
             var sibling = NativeStageWindowEngine.encode($0.descriptor, timeout: timeoutMilliseconds, epoch: epoch)
             return EncodedMinimizationSibling(request: withUnsafeBytes(of: &sibling) { Data($0) }, input: $0.inputCounters)
         }
