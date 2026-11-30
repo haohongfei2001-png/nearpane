@@ -25,6 +25,8 @@
 
 首发 #27 已合并，0.0.0（101）已公开。原 PR 增量合入首发后的 main `abd5668f`，合并点为 `5e1b59cc`。完整宿主配置定向回归首轮 132/136，原二进制在常规系统权限下复检 47/47，其中含先前失败的 4 项。两批去重共 175 项、21 suites 最终通过。[合并回归及原始测试结果摘要](../verification/independent-stage/main-abd5668f-integration/verification.json)。
 
+[run 46411329539](https://github.com/haohongfei2001-png/nearpane/actions/runs/46411329539) 在隐藏窗确实收到 F18 后，单次对原应用写 AXFrontmost=false 返回 -25201。归还原窗后，另起一次原生黄色最小化，在原 AXFocusedWindow 明确 noValue 时写同一属性也返回 -25201。两次均读出 settable=true、原应用仍在前台。未指定其他前台，写后没有发送键盘事件；原三窗及 Space 清理完成。[两阶段逐样本收据](../verification/independent-stage/yellow-focus-46411329539/manifest.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
