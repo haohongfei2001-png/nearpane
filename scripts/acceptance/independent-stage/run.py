@@ -367,6 +367,13 @@ def source_checks(out, env):
         "-o", departure_test], out, "departure-identity-build", env, 30)
     if checks["departureIdentityBuild"]["status"] == "PASS":
         checks["departureIdentity"] = execute([departure_test], out, "departure-identity", env, 30)
+    visible_test = out / "visible-descriptions-selftest"
+    checks["visibleDescriptionsBuild"] = execute(["xcrun", "clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror",
+        "-I", ROOT / "Sources/CReadOnlySpaces/include", HERE / "visible-descriptions-selftest.c",
+        "-framework", "ApplicationServices", "-framework", "CoreFoundation", "-o", visible_test],
+        out, "visible-descriptions-build", env, 30)
+    if checks["visibleDescriptionsBuild"]["status"] == "PASS":
+        checks["visibleDescriptions"] = execute([visible_test], out, "visible-descriptions", env, 30)
     minimized_test = out / "minimized-surface-selftest"
     checks["minimizedSurfaceBuild"] = execute(["xcrun", "clang", "-std=gnu11", "-O1", "-Wall", "-Wextra", "-Werror",
         HERE / "minimized-surface-selftest.c", "-o", minimized_test], out, "minimized-surface-build", env, 30)

@@ -44,5 +44,7 @@ int NPReadOnscreenWindowNumbers(uint32_t * _Nonnull out, int capacity);
 // Returns 0 on an unreadable list. Never establishes a window identity or authority.
 int NPReadWindowNumbersFingerprint(uint64_t * _Nonnull out);
 
-// Preserve global z-order using IDs alone; fetch metadata only for the supplied windows.
+// Return only the supplied visible windows, in their original global z-order.
+// An empty array proves none appeared in the on-screen ID list. Missing or
+// inconsistent descriptions for IDs present in that list return NULL.
 CFArrayRef _Nullable NPReadVisibleWindowDescriptions(const uint32_t * _Nonnull windows, int count) CF_RETURNS_RETAINED;
