@@ -1055,7 +1055,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and trial.get("observed") is True and trial.get("hideAttempts") == trial.get("unhideAttempts") == 1
                         and trial.get("appHideConfirmed") is True and trial.get("unhideAcknowledged") is True
                         and trial.get("usedForRetirement") is False and trial.get("explicitExternalActivation") is False
-                        and trial.get("ownerHideAcknowledged") is True and trial.get("visibleFixtureControl") is application_hide_visible)
+                        and trial.get("ownerHideAcknowledged") is True and trial.get("visibleFixtureControl") is application_hide_visible
+                        and trial.get("beforeHandoffOp14Attempts") == 0 and trial.get("confirmedNoAdmissibleReceiverBeforeHandoff") is True)
             if trial.get("independentOp14Attempts") == 0:
                 observed = (observed and trial.get("keyEvents") == 0 and trial.get("keyboardIsolation") == "UNKNOWN"
                             and (trial.get("outcome") == "originalRemainsMinimizedWithoutNativeFocusAuthority"

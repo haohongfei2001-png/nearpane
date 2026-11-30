@@ -102,8 +102,8 @@ static BOOL applicationHidePhase(NSArray *pair,double from,double until,BOOL hid
     }
     return pair.count==2;
 }
-static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSDictionary *ticket,BOOL naturalVisible) {
-    NSMutableDictionary *r=[@{@"observed":@NO,@"outcome":@"guardedTicketUnconfirmed",@"hideAttempts":@0,@"unhideAttempts":@0,
+static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,BOOL naturalVisible) {
+    NSMutableDictionary *r=[@{@"observed":@NO,@"outcome":@"sourceAdmissionUnknown",@"hideAttempts":@0,@"unhideAttempts":@0,
         @"independentOp14Attempts":@0,@"keyEvents":@0,@"keyboardIsolation":@"UNKNOWN",@"explicitExternalActivation":@NO,
         @"usedForRetirement":@NO,@"qualificationGranted":@NO} mutableCopy];
     r[@"visibleFixtureControl"]=@(naturalVisible);r[@"hideAPI"]=@"NSApplication.hide";
@@ -113,14 +113,18 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         if(app){visible=CFBridgingRelease(copyFixtureAXWindow(app,other));CFRelease(app);}
         if(!visible||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)visible,.10)!=kAXErrorSuccess)return r;
     }
-    if(![ticket[@"guardedReturn"][@"verified"] isEqual:@YES]||![ticket[@"outcome"] isEqual:@"nativeMinimizationPreservedWithoutHandoff"])return r;
-    double expiry=[ticket[@"deadline"] doubleValue];if(yellowNow()<expiry)pump(expiry-yellowNow());
     NSArray *inventory=allSpaces();if(!inventory)return r;
     double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory);r[@"before"]=before;
-    r[@"originalDeadline"]=@(expiry);r[@"start"]=@(start);r[@"outcome"]=@"originalApplicationScopeUnconfirmed";
+    r[@"beforeHandoffOp14Attempts"]=@0;r[@"start"]=@(start);r[@"outcome"]=@"originalApplicationScopeUnconfirmed";
     if(!applicationHidePhase(before,start,deadline,NO)||!fixtureConsoleAvailable())return r;
-    for(NSDictionary *row in before)if(![row[@"originalMinimizedAtHome"] isEqual:@YES]||![row[@"physical"][@"noFocus"] isEqual:@YES]||
-        ![row[@"physical"][@"exactDockTileCount"] isEqual:@1])return r;
+    for(NSDictionary *row in before){
+        NSDictionary *natural=row[@"naturalFront"];
+        if(![row[@"originalMinimizedAtHome"] isEqual:@YES]||![row[@"physical"][@"noFocus"] isEqual:@YES]||
+           ![row[@"physical"][@"exactDockTileCount"] isEqual:@1]||![natural[@"stable"] isEqual:@YES]||
+           ![natural[@"pid"] isEqual:t[@"pid"]]||![natural[@"birth"] isEqual:t[@"birth"]]||
+           ![natural[@"focusedWindowRead"] isEqual:@(kAXErrorNoValue)]||![natural[@"nativeReceiverAccepted"] isEqual:@NO])return r;
+    }
+    r[@"confirmedNoAdmissibleReceiverBeforeHandoff"]=@YES;
     NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:[t[@"pid"] intValue]];
     if(!ownerMatches(t)||![app.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"]||app.hidden||app.terminated||
        frontmostApplication().processIdentifier!=app.processIdentifier||yellowNow()>=deadline)return r;

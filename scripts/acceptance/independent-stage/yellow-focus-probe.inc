@@ -659,8 +659,10 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
     } else if(prepared&&applicationHide){
-        NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
-        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,ticket,naturalVisible);result[@"applicationHide"]=trial;
+        // A real rejected mutating request puts the handle into recovery-only
+        // mode. Keep this independent trial healthy by doing only the original
+        // focus admission reads before the sole post-handoff operation.
+        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,naturalVisible);result[@"applicationHide"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
