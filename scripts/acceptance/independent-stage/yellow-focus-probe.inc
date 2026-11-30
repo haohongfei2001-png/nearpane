@@ -593,6 +593,7 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 #include "yellow-home-hide.inc"
 #include "yellow-raise.inc"
 #include "yellow-parked-owner.inc"
+#include "yellow-dock-restore.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
@@ -602,7 +603,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     BOOL parkedOwner=[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
     BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
-    if(positive||ownerVisibility||homeThenHide||raise) {
+    BOOL dock=[config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"];
+    if(positive||ownerVisibility||homeThenHide||raise||dock) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
@@ -642,9 +644,10 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
-    } else if(prepared&&raise){
+    } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
-        NSDictionary *trial=yellowRaiseOriginal(target,receiver,reader,ticket);result[@"originalRaise"]=trial;
+        NSDictionary *trial=dock?yellowDockRestore(target,receiver,reader,ticket):yellowRaiseOriginal(target,receiver,reader,ticket);
+        result[dock?@"originalDockRestore":@"originalRaise"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&homeThenHide){
         NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader) mutableCopy];

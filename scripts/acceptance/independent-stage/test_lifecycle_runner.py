@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
@@ -30,6 +30,29 @@ class LifecycleRunnerTests(unittest.TestCase):
                 result = runtime_checks(Path(root) / "parked", env, None, host, 1, "revision", yellow_focus=True, parked_owner=True)
                 self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                 build.assert_not_called()
+
+    def test_dock_title_or_action_alone_cannot_authorize_a_press(self):
+        sample = dict(known=True, exactDockTileCount=1, originalAX={"minimized": True}, noFocus=True, cgRead=0)
+        rows = [dict(sample, fixture={"uptime": beat}) for beat in (3.1, 3.2)]
+        miss = dict(complete=True, uniqueOriginal=False, equalOriginal=0)
+        link = dict(complete=True, uniqueOriginal=True, equalOriginal=1, nonmatching=0, code=0,
+                    originalPID=21, originalWindow=22)
+        attrs = dict(AXWindow=miss, AXTopLevelUIElement=miss, AXLinkedUIElements=link)
+        bound = dict(status="ready", dockPID=31, dockBirth=45, dockPIDRead=0, attributeNamesCode=0, candidateCount=1,
+                     actions={"code": 0, "valid": True, "names": ["AXPress"]}, links=attrs)
+        trial = dict(observed=True, usedForRetirement=False, inputEvents=0, firstBinding=bound, secondBinding=bound,
+                     originalDeadline=1, start=2, actionBoundaryEnded=3, ended=3.5, deadline=5, after=rows,
+                     startingSpaces=[5], endingSpaces=[5], endpoint="originalRemainedMinimized", sameDockAXObject=True,
+                     pid=21, window=22, outcome="originalEndpointAfterOneExactDockPressAttempt", attempts=1, actionCode=-25204)
+        self.assertTrue(original_dock_observed(trial))
+        for delta in (dict(links=dict(attrs, AXLinkedUIElements=miss)), dict(actions={"code": 0, "valid": True, "names": []}),
+                      dict(dockBirth=46), dict(links=dict(attrs, AXLinkedUIElements=dict(link, originalPID=33)))):
+            self.assertFalse(original_dock_observed(dict(trial, secondBinding=dict(bound, **delta))))
+        missing = dict(bound, status="noExactPublicLink", links=dict(attrs, AXLinkedUIElements=miss))
+        negative = dict(trial, firstBinding=missing, secondBinding=missing, outcome="noExactPublicLink", attempts=0)
+        del negative["actionCode"]
+        self.assertTrue(original_dock_observed(negative))
+        self.assertFalse(original_dock_observed(dict(negative, attempts=1)))
 
     def test_original_raise_needs_advertisement_original_window_and_two_fresh_reads(self):
         row = dict(known=True, exactDockTileCount=1, originalAX={"minimized": True},

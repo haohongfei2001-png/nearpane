@@ -644,6 +644,7 @@ static int runScenario(NSString *configuration) {
         if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)

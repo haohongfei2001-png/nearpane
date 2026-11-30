@@ -506,13 +506,11 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
-def original_raise_observed(trial):
-    actions = trial.get("originalActionNames", {})
+def original_action_endpoint_confirmed(trial):
     pair = trial.get("after", [])
     clocks = [trial.get(k) for k in ("originalDeadline", "start", "actionBoundaryEnded", "ended", "deadline")]
     if not (trial.get("observed") is True and trial.get("usedForRetirement") is False and trial.get("inputEvents") == 0
-            and trial.get("action") == "AXRaise" and actions.get("valid") is True and actions.get("code") == 0
-            and isinstance(actions.get("names"), list) and len(pair) == 2
+            and len(pair) == 2
             and all(number(t) for t in clocks) and clocks == sorted(clocks)
             and math.isclose(clocks[-1] - clocks[1], 3, abs_tol=.000001)
             and isinstance(trial.get("startingSpaces"), list) and trial["startingSpaces"] == trial.get("endingSpaces")):
@@ -524,7 +522,7 @@ def original_raise_observed(trial):
     beats = [sample.get("fixture", {}).get("uptime") for sample in pair]
     if not all(number(t) for t in beats) or not clocks[2] <= beats[0] < beats[1] <= clocks[3]:
         return False
-    outcome, endpoint = trial.get("outcome"), trial.get("endpoint")
+    endpoint = trial.get("endpoint")
     zero = "originalRemainedMinimized"
     states = {zero: (True, False, False), "originalClearedOffscreenWithoutFocus": (False, False, False),
               "originalClearedVisibleWithFocus": (False, True, True), "originalClearedVisibleWithoutFocus": (False, True, False),
@@ -539,6 +537,16 @@ def original_raise_observed(trial):
                 and ((cg == 0 and not visible) or (cg == 1 and sample.get("cgOnScreen") in (0, 1)
                      and bool(sample["cgOnScreen"]) == visible))):
             return False
+    return True
+
+
+def original_raise_observed(trial):
+    actions = trial.get("originalActionNames", {})
+    if not (original_action_endpoint_confirmed(trial) and trial.get("action") == "AXRaise" and actions.get("valid") is True
+            and actions.get("code") == 0 and isinstance(actions.get("names"), list)):
+        return False
+    outcome, endpoint = trial.get("outcome"), trial.get("endpoint")
+    zero = "originalRemainedMinimized"
     advertised = "AXRaise" in actions["names"]
     if actions.get("advertised") is not advertised:
         return False
@@ -554,6 +562,44 @@ def original_raise_observed(trial):
     return (outcome == "advertisedRaiseReturnedSuccess" and trial.get("actionCode") == 0
             and endpoint in (zero, "originalClearedOffscreenWithoutFocus", "originalClearedVisibleWithFocus",
                              "originalClearedVisibleWithoutFocus", "originalClearedOffscreenWithFocus"))
+
+
+def original_dock_observed(trial):
+    if not original_action_endpoint_confirmed(trial):
+        return False
+    bindings = [trial.get(k, {}) for k in ("firstBinding", "secondBinding")]
+    status = bindings[0].get("status")
+    if status != bindings[1].get("status") or status not in ("noStandaloneTile", "noExactPublicLink", "noAdvertisedPress", "ready"):
+        return False
+    for binding in bindings:
+        if status == "noStandaloneTile":
+            if binding.get("candidateCount") != 0:
+                return False
+            continue
+        if not (trial.get("sameDockAXObject") is True and binding.get("candidateCount") == 1
+                and binding.get("dockPIDRead") == 0 and binding.get("attributeNamesCode") == 0
+                and binding.get("dockPID") == bindings[0].get("dockPID") and binding.get("dockBirth") == bindings[0].get("dockBirth")
+                and type(binding.get("dockPID")) is int and binding["dockPID"] > 1
+                and type(binding.get("dockBirth")) is int and binding["dockBirth"] > 0):
+            return False
+        links = binding.get("links", {})
+        if set(links) != {"AXWindow", "AXTopLevelUIElement", "AXLinkedUIElements"} or not all(r.get("complete") is True for r in links.values()):
+            return False
+        exact = any(r.get("uniqueOriginal") is True and r.get("code") == 0 and r.get("equalOriginal") == 1
+                    and r.get("nonmatching") == 0 and r.get("originalPID") == trial.get("pid")
+                    and r.get("originalWindow") == trial.get("window") for r in links.values())
+        actions = binding.get("actions", {})
+        if actions.get("code") != 0 or actions.get("valid") is not True or not isinstance(actions.get("names"), list):
+            return False
+        if (status != "noExactPublicLink") != exact or (status == "ready" and "AXPress" not in actions["names"]):
+            return False
+        if status == "noAdvertisedPress" and "AXPress" in actions["names"]:
+            return False
+    if status != "ready":
+        return (trial.get("attempts") == 0 and "actionCode" not in trial and trial.get("outcome") == status
+                and trial.get("endpoint") == "originalRemainedMinimized")
+    return (trial.get("attempts") == 1 and type(trial.get("actionCode")) is int
+            and trial.get("outcome") == "originalEndpointAfterOneExactDockPressAttempt")
 
 
 def home_hide_observed(trial):
@@ -636,7 +682,7 @@ def parked_owner_observed(focus, sealed, nonce):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection", "naturalSibling"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -651,6 +697,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if original_dock and (not yellow_focus or original_raise or parked_owner or home_then_hide or owner_visibility or visible_receiver):
+        raise ValueError("original Dock action requires its own hosted diagnostic")
     if parked_owner and (not yellow_focus or home_then_hide or original_raise or owner_visibility or visible_receiver):
         raise ValueError("parked owner requires its own hosted diagnostic")
     if original_raise and (not yellow_focus or home_then_hide or owner_visibility or visible_receiver):
@@ -700,6 +748,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["hostedKeyboardProbe"] = True
         config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+        if original_dock:
+            config["yellowHandoffExperiment"] = "originalDockRestore"
         if parked_owner:
             config["yellowHandoffExperiment"] = "parkedOwner"
             env["NEARPANE_YELLOW_PARKED_OWNER"] = "1"
@@ -948,12 +998,14 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             except (OSError, ValueError):
                 sealed = {}
             observed = observed and parked_owner_observed(focus, sealed, nonce)
+        if original_dock:
+            observed = observed and original_dock_observed(engine.get("yellowFocus", {}).get("originalDockRestore", {}))
         if original_raise:
             observed = observed and original_raise_observed(engine.get("yellowFocus", {}).get("originalRaise", {}))
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -974,6 +1026,7 @@ def main():
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
+    p.add_argument("--original-dock", action="store_true", help="measure the public original-window relationship of its Dock miniature before any action")
     p.add_argument("--original-raise", action="store_true", help="measure one original minimized window action only if AXRaise is advertised")
     p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
     p.add_argument("--owner-visibility", action="store_true", help="measure only the original disposable NSWindow visibility setter after guarded refusal")
@@ -984,6 +1037,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.original_dock and (not a.yellow_focus or a.original_raise or a.parked_owner or a.home_then_hide or a.owner_visibility or a.visible_receiver):
+        p.error("--original-dock requires its own --yellow-focus run")
     if a.parked_owner and (not a.yellow_focus or a.home_then_hide or a.original_raise or a.owner_visibility or a.visible_receiver):
         p.error("--parked-owner requires its own --yellow-focus run")
     if a.original_raise and (not a.yellow_focus or a.home_then_hide or a.owner_visibility or a.visible_receiver):
@@ -1033,7 +1088,7 @@ def main():
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
                                                   visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide,
-                                                  original_raise=a.original_raise, parked_owner=a.parked_owner)
+                                                  original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

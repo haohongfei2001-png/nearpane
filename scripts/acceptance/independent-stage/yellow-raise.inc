@@ -1,13 +1,13 @@
 // Optional cross-process AX action on the retained original document only.
 // The guarded retirement is sealed before this independent experiment starts.
-static NSDictionary *yellowActions(AXUIElementRef receiver) {
+static NSDictionary *yellowActions(AXUIElementRef receiver,CFStringRef action) {
     CFArrayRef raw=NULL;
     AXError code=AXUIElementCopyActionNames(receiver,&raw);
     NSArray *names=CFBridgingRelease(raw);
     BOOL valid=code==kAXErrorSuccess&&[names isKindOfClass:NSArray.class]&&names.count<=128;
     for(id item in valid?names:@[])if(![item isKindOfClass:NSString.class]){valid=NO;break;}
     return @{@"code":@(code),@"valid":@(valid),@"names":valid?names:NSNull.null,
-        @"advertised":[NSNumber numberWithBool:valid&&[names containsObject:(__bridge NSString *)kAXRaiseAction]]};
+        @"advertised":[NSNumber numberWithBool:valid&&[names containsObject:(__bridge NSString *)action]]};
 }
 
 static NSString *yellowRaiseEndpoint(NSArray *pair,double after,double deadline) {
@@ -43,7 +43,7 @@ static NSDictionary *yellowRaiseOriginal(NSDictionary *target,AXUIElementRef rec
     NSArray *before=yellowVisibilityPair(target,receiver,reader,deadline);r[@"before"]=before;
     if(![yellowRaiseEndpoint(before,expired,deadline) isEqual:@"originalRemainedMinimized"])return r;
 
-    NSDictionary *catalog=yellowActions(receiver);r[@"originalActionNames"]=catalog;
+    NSDictionary *catalog=yellowActions(receiver,kAXRaiseAction);r[@"originalActionNames"]=catalog;
     NSDictionary *fresh=yellowVisibilitySample(target,receiver,reader);r[@"immediatelyBefore"]=fresh;
     if(![catalog[@"valid"] boolValue]||![fresh[@"known"] boolValue]||![fresh[@"noFocus"] boolValue]||
        ![fresh[@"originalAX"][@"minimized"] isEqual:@YES]||!([fresh[@"cgRead"] isEqual:@0]||[fresh[@"cgOnScreen"] isEqual:@NO])||
@@ -66,7 +66,7 @@ static NSDictionary *yellowRaiseOriginal(NSDictionary *target,AXUIElementRef rec
     if(yellowNow()<waitUntil)pump(waitUntil-yellowNow());
     NSArray *late=yellowVisibilityPair(target,receiver,reader,deadline);r[@"after"]=late;
     NSString *state=yellowRaiseEndpoint(late,end,deadline);
-    NSDictionary *finalCatalog=yellowActions(receiver);r[@"finalActionNames"]=finalCatalog;
+    NSDictionary *finalCatalog=yellowActions(receiver,kAXRaiseAction);r[@"finalActionNames"]=finalCatalog;
     r[@"ended"]=@(yellowNow());r[@"endingSpaces"]=allSpaces()?:NSNull.null;
     if(!state||![r[@"endingSpaces"] isEqual:inventory]||!ownerMatches(target)||yellowNow()>deadline)return r;
     r[@"endpoint"]=state;

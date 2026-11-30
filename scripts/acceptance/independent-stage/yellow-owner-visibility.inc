@@ -28,7 +28,8 @@ static id yellowDockAttribute(AXUIElementRef item,CFStringRef key,CFTypeID type)
 }
 // Match only the original nonce-bearing document title. Never log other titles.
 // A missing list, inaccessible subrole or timeout cannot count as disappearance.
-static NSInteger yellowOriginalDockTiles(NSDictionary *target) {
+static NSInteger yellowFindOriginalDockTile(NSDictionary *target,id __autoreleasing *matched) {
+    if(matched)*matched=nil;
     NSArray *docks=[NSRunningApplication runningApplicationsWithBundleIdentifier:@"com.apple.dock"];
     if(docks.count!=1)return -1;
     NSRunningApplication *dock=docks.firstObject;pid_t pid=dock.processIdentifier;uint64_t started=birth(pid);
@@ -40,7 +41,7 @@ static NSInteger yellowOriginalDockTiles(NSDictionary *target) {
     if(!children.count||children.count>64)return -1;
     NSString *title=[NSString stringWithFormat:@"Nearpane Fixture %@ com.holdsnow.stage-engine-fixture-a %@",
                      runNonce.lowercaseString,target[@"index"]];
-    NSInteger lists=0,apps=0,matches=0;
+    NSInteger lists=0,apps=0,matches=0;id found=nil;
     for(id child in children) {
         if(CFGetTypeID((__bridge CFTypeRef)child)!=AXUIElementGetTypeID())return -1;
         AXUIElementRef element=(__bridge AXUIElementRef)child;
@@ -59,11 +60,16 @@ static NSInteger yellowOriginalDockTiles(NSDictionary *target) {
             if([subrole isEqual:(__bridge NSString *)kAXMinimizedWindowDockItemSubrole]){
                 NSString *name=yellowDockAttribute(e,kAXTitleAttribute,CFStringGetTypeID());
                 if(!name)return -1;
-                if([name isEqual:title])matches++;
+                if([name isEqual:title]){matches++;found=item;}
             }
         }
     }
-    return lists==1&&apps>0&&birth(pid)==started?matches:-1;
+    if(lists!=1||apps<=0||birth(pid)!=started)return -1;
+    if(matched&&matches==1)*matched=found;
+    return matches;
+}
+static NSInteger yellowOriginalDockTiles(NSDictionary *target) {
+    return yellowFindOriginalDockTile(target,NULL);
 }
 static NSDictionary *yellowVisibilitySample(NSDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
     double start=yellowNow();
