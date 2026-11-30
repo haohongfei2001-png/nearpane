@@ -23,6 +23,10 @@
 
 已实现 warm activation 重排：已成功启动的同一 Spaces owner 在初始完整观察之前执行新的 native HEALTH，然后只取一次新的完整 witness。只在同一 scope/nativeID/generation 的单次 receipt 被同步消费时，省去重复的启动后 witness。初次启动、恢复、换 scope、失效 owner 保留原路径；每个写入的原生前置检查和物理确认保持。任何另一次读取的开始或结束、冻结、权限和输入失效均作废 receipt。
 
+已实现相邻 post-write witness 的目录边界共享：`D1-P1-D2 / D2-P2-D3` 替代 `D1-P1-D2 / D3-P2-D4`。只在正常 HIDE/SHOW 已成功写入、原 metadata scope、原 producer/epoch/reservation、完整目录、精确 owner/receiver/lifetime/claim/lease/输入/拓扑均一致，且原生目录完成不超过 100ms 时一次性消费。每个 P 仍重新读取原 AX receiver 的物理状态、焦点、成员关系并取新的 closing directory。所有 writer 在原生准备前撤销边界；并发、取消、失败、特殊读取、最小化、恢复和 scope 结束均不复用。它不缓存物理确认，也不延长授权寿命。
+
+六阶段测量复用现有外部物理轮询和导航事件，不新增 OS 查询或等待。`selection-timing.json` 分开记录请求接受、首次观测变化、目标组可用、双物理确认、任务及 retained activity 结束、队列等待。`feedbackPresented` 没有 compositor 证据时必须是 null；请求被模型接受不等于画面呈帧。首个物理观测是时间上界，不宣称捕捉到实际动画首帧。事务任务结束也不代替全局 WAL/Guardian 清理证明。
+
 关键位置：
 
 - `Sources/NearpaneCore/StageWindowEngine.swift`：warm preparation、原生命令、单次授权、最小化退休 scope。
@@ -39,9 +43,15 @@
 
 已恢复并审核上一轮未提交的有效修改：末 HIDE final-read 前绑定原最小化观察，避免 screen 通知先于 AX 通知导致无条件撤权；CG 描述缺失的最小化原窗口归还仍要求真实 AXMini、原身份和完整双向 membership，不以 nil 当成功。
 
+复核补齐了已确认 AX notice 没有可见 baseline 的正常退休：仅在完整显示器拓扑与 separateSpaces 完全不变时允许，整次退休保持该限制，不能申请 usable-area 反转权限。仍要求新完整 minimized 样本、两次 post-HIDE 确认、native HEALTH、WAL 和布局提交。
+
 ### 产品集成
 
 工作组卡片保留真实成员几何和原图比例，命中区/拖拽/AX 使用可见裁剪范围。立即的中性虚线反馈只表示请求已提交；原确认实线仍代表经过物理验证的活动组。反馈以请求 UUID 绑定，旧任务完成不能清除新请求。
+
+按现行视觉权威接入真实使用状态：当前语音会话和编辑保持最高优先级，历史文字本身不永久占用；截图或文件托盘有内容时受保护；笔记明确结束、删除当前记录或收起最后任务面板时只在真正空闲后让位。先收纳空闲模块，再减少可见 Spaces 数并滚动；托盘只做整行/列离散收纳，正常按钮、字体、单元尺寸和窗口比例不缩放。保留成熟歌词 192/104pt 及显式待办展开语义。
+
+Mac CLT 6.4 未提供 SwiftUIMacros 插件，统一宿主新增视图已统一采用既有公开 `State<T>` 属性包装器别名；这是等价编译兼容修复，没有变更第三方 pin 或视图行为。
 
 ## 3. 已有真实性能证据
 
@@ -64,6 +74,11 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 ## 4. 验收断点
 
 本节由本轮最终回执补齐。源码与原生结论必须绑定确切 SHA；禁止把旧 475 项或旧 15/15 写成新增代码的 PASS。
+
+- `c219dd34` 加精确 `69e6967d` package 访问级别修复：Mac 定向 115 项通过，覆盖 warm 准备与首两批最小化修复。
+- `80ad3ed2` 集成编译失败于上述缺失 SwiftUIMacros，未执行测试；修复位于 `26797d09`，正在重新验证。
+- Python：分段计时 8、受控比较 14、生命周期 runner 18 项通过；旧证据重放核实 40 个间隔和每版本 18 个 warm 样本。
+- 测量专用 control：`test/r4-control-20261130` / `37efb713b2935ae16ada042007b4a77f0d72cf09`，为原 `0c4ec763` 加相同精确成员选择修复和测量代码，不是新产品开发分支。与本轮候选的 `IndependentStageAcceptance.swift` blob 均为 `c3999823348a4e4e8f502e746106850161420683`。
 
 已修复的验收入口缺陷：`IndependentStageAcceptance.selectR4` 在物理组已恢复但显示尚未发布时，曾只生成 singleton 按钮 ID，永久遗漏组内精确成员按钮。现在从原已验证 R4 display/native home 和 PID/window 构造精确成员 ID；仍不允许以整个组按钮替代指定成员，外部原进程与物理双确认门槛不变。
 
