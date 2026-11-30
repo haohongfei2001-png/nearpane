@@ -23,7 +23,7 @@ from build import build, ROOT
 from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
-from natural_sibling import ticket_proof
+from natural_sibling import ticket_proof, worker_focus_proof
 from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
@@ -905,9 +905,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     product["originalTicket"] = ticket_proof(product, out / "product.stderr.log")
                     workers = profile_return(product_dir, [product_dir / "profile"])
                     owner = str((product.get("naturalSibling") or {}).get("ownerGeneration", "")).lower()
-                    product["originalWorkerReturned"] = workers["confirmed"] and any(
+                    original_workers = [w for w in workers["workers"] if
                         Path(w["path"]).name == "spaces-lifecycle-" + owner + ".json" and w["hostPID"] == product.get("hostPID")
-                        and w["hostBirth"] == product.get("hostBirth") for w in workers["workers"])
+                        and w["hostBirth"] == product.get("hostBirth")]
+                    product["originalWorkerReturned"] = workers["confirmed"] and len(original_workers) == 1
+                    if len(original_workers) == 1:
+                        product["workerFocusDecision"] = worker_focus_proof(product, product["originalTicket"],
+                            product_dir / original_workers[0]["diagnostic"])
                     product["originalProfileReturn"] = workers
                     product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"],
                         readback_configuration(engine, {}, executable, "home"), product_dir, "sibling-original-home", product_env)
@@ -1003,6 +1007,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                          and product.get("nonce") == nonce and product.get("purpose") == "product" and product.get("productScenario") == product_scenario
                          and product.get("actualR4Inputs") == 2 and product.get("qualificationGranted") is False
                          and product.get("cleanup") is True and product.get("originalWorkerReturned") is True and product.get("originalTicket", {}).get("confirmed") is True
+                         and product.get("workerFocusDecision", {}).get("confirmed") is True
                          and home.get("status") == "INDEPENDENT_READBACK_PASS" and home.get("cleanup") is True and clean)
         mode = ((product or {}).get("naturalSibling") or {}).get("nativeDockPresentation")
         path = "INCOMPLETE"

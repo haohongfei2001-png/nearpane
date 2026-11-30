@@ -767,6 +767,7 @@ import Security
                 guard let combined = feed.groups.groups(in: scope).first(where: { Set($0.members.map(\.windowHint)) == [first.key, sibling.key] }),
                       let originalMember = combined.members.first(where: { $0.windowHint == first.key }),
                       let partnerMember = combined.members.first(where: { $0.windowHint == sibling.key }),
+                      let originalOwner = feed.stageEngine.heldGroups.first(where: { $0.state.window == targets[2].key && $0.scope == scope })?.owner,
                       let baseline = await waitForState(targets, visible: Set(pair), focus: first, seconds: 6),
                       let probe = NaturalYellowSibling(pid: first.fixture.pid, birth: first.fixture.birth, first: first.window.number,
                           second: sibling.window.number, index: first.window.index, executable: first.fixture.executable, home: first.home, firstFrame: first.frame, secondFrame: sibling.frame,
@@ -776,7 +777,8 @@ import Security
                 let before = probe.sample()
                 var proof: [String: Any] = ["originalGroup": combined.id.uuidString, "a0": first.window.number, "a1": sibling.window.number,
                     "originalMember": originalMember.id.uuidString, "siblingMember": partnerMember.id.uuidString, "startPhysical": baseline,
-                    "nonoverlapping": true, "beforeYellow": before, "priorR4Inputs": actualInputs, "noPostYellowFocusCommand": true]
+                    "nonoverlapping": true, "beforeYellow": before, "priorR4Inputs": actualInputs, "ownerGeneration": originalOwner.generation.uuidString,
+                    "fixtureActionsDuringObservation": ["minimize"]]
                 func persistProof() { report["naturalSibling"] = proof; save() }
                 persistProof()
                 guard before["originalDockTileCount"] as? Int == 0, before["frontOpen"] as? UInt32 == first.window.number,
@@ -811,7 +813,7 @@ import Security
                       standalone || applicationMode,
                       readings.suffix(2).count == 2, readings.suffix(2).allSatisfy({ $0["removedFromDock"] as? Bool == true }),
                       let retired = feed.stageEngine.heldGroups.first(where: { $0.state.window == first.key && $0.member == originalMember.id }),
-                      retired.count == 1, retired.id != combined.id, retired.scope == scope, retired.state.visibility == .stageSpace,
+                      retired.count == 1, retired.id != combined.id, retired.scope == scope, retired.owner == originalOwner, retired.state.visibility == .stageSpace,
                       let remaining = feed.groups.groups(in: scope).first(where: { $0.id == combined.id }), remaining.members.count == 1,
                       remaining.members[0].id == partnerMember.id, remaining.members[0].windowHint == sibling.key,
                       let after = await waitForState(targets, visible: [sibling.window.number], focus: sibling, seconds: 4) else {

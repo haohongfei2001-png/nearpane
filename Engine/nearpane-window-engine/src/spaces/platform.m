@@ -793,8 +793,8 @@ int32_t np_stage_sibling_focus(void *focus,void *target,void *sibling,const NPSt
             else if(n==s->target && CFEqual(actual,target))disposition=2;
         }
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-            "{\"event\":\"spacesMinimizedSiblingFocus\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"frontPID\":%d,\"frontBirth\":%llu,\"actualFocus\":%u,\"disposition\":%d}\n",
-            s->pid,(unsigned long long)s->birth,s->target,s->receiver,front,(unsigned long long)ownerBirth,n,disposition);
+            "{\"event\":\"spacesMinimizedSiblingFocus\",\"uptime\":%.9f,\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"frontPID\":%d,\"frontBirth\":%llu,\"actualFocus\":%u,\"disposition\":%d}\n",
+            NSProcessInfo.processInfo.systemUptime,s->pid,(unsigned long long)s->birth,s->target,s->receiver,front,(unsigned long long)ownerBirth,n,disposition);
         if(actual)CFRelease(actual);
         return disposition;
     }
@@ -815,8 +815,8 @@ static BOOL matchesSiblingSurface(const NPStageSiblingScope *s,void *handle,BOOL
 }
 static int32_t rejectSiblingRaise(const NPStageSiblingScope *s,const char *phase,AXError error) {
     if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-        "{\"event\":\"spacesMinimizedSiblingRaiseRefused\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"phase\":\"%s\",\"axError\":%d}\n",
-        s->pid,(unsigned long long)s->birth,s->target,s->receiver,phase,error);
+        "{\"event\":\"spacesMinimizedSiblingRaiseRefused\",\"uptime\":%.9f,\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"phase\":\"%s\",\"axError\":%d}\n",
+        NSProcessInfo.processInfo.systemUptime,s->pid,(unsigned long long)s->birth,s->target,s->receiver,phase,error);
     return 0;
 }
 int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *s,
@@ -838,8 +838,8 @@ int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,con
             return rejectSiblingRaise(s,"original-authority",kAXErrorSuccess);
         AXError result=AXUIElementPerformAction((AXUIElementRef)sibling,kAXRaiseAction);
         if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
-            "{\"event\":\"spacesMinimizedSiblingRaise\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"axError\":%d}\n",
-            s->pid,(unsigned long long)s->birth,s->target,s->receiver,result);
+            "{\"event\":\"spacesMinimizedSiblingRaise\",\"uptime\":%.9f,\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"axError\":%d}\n",
+            NSProcessInfo.processInfo.systemUptime,s->pid,(unsigned long long)s->birth,s->target,s->receiver,result);
         return result==kAXErrorSuccess?1:-1;
     }
 }

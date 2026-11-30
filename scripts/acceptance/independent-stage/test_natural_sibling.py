@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from natural_sibling import ticket_proof
+from natural_sibling import ticket_proof, worker_focus_proof
 
 
 class NaturalSiblingTicketTests(unittest.TestCase):
@@ -45,6 +45,34 @@ class NaturalSiblingTicketTests(unittest.TestCase):
             proof["samples"][1].update(change)
             self.assertFalse(self.read(proof)["confirmed"])
         self.assertFalse(self.read(dict(self.proof, restoredByHeldGroupPress=False))["confirmed"])
+
+    def test_original_worker_reads_and_scoped_raise(self):
+        identity = {"pid": 202, "birth": 5400, "original": 56, "sibling": 57}
+        proof = {"naturalSibling": {"a0": 56, "a1": 57, "beforeYellow": identity}}
+        def decision(items, change=None):
+            rows = []
+            for n, kind in enumerate(items):
+                obs = dict(identity, uptime=11 + n * .01)
+                if kind == "raise":
+                    obs.update(event="spacesMinimizedSiblingRaise", axError=0)
+                else:
+                    receiver = kind == "sibling"
+                    obs.update(event="spacesMinimizedSiblingFocus", frontPID=202, frontBirth=5400,
+                               disposition=1 if receiver else 2, actualFocus=57 if receiver else 56)
+                rows.append(obs)
+            if change:
+                rows[-1].update(change)
+            self.log.write_text("".join(json.dumps(r) + "\n" for r in rows))
+            return worker_focus_proof(proof, {"start": 11, "hideEnd": 11.8}, self.log)
+        retained = ["sibling"] * 4
+        repaired = ["sibling", "sibling", "original", "original", "raise", "sibling", "sibling"]
+        self.assertEqual(decision(retained)["route"], "visibleSiblingRetained")
+        self.assertEqual(decision(repaired)["route"], "originalVisibleSiblingRaisedOnce")
+        for sequence in (repaired[:-1], repaired + ["raise"], repaired + ["original"], retained[:2],
+                         retained[:2] + ["raise"] + retained[:2]):
+            self.assertFalse(decision(sequence)["confirmed"])
+        for change in ({"uptime": 11.9}, {"pid": 201}, {"frontBirth": 5401}, {"actualFocus": 56}, {"uptime": 10.9}):
+            self.assertFalse(decision(repaired, change)["confirmed"])
 
 
 if __name__ == "__main__":
