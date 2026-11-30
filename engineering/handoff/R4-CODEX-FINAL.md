@@ -78,6 +78,8 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 `b79e3710` 六模块右边全项通过，外层打开 195pt，九次原生组内滚轮到达八张卡和末卡，随后正常归零。五模块左边首次同场景证实 2→1→2 和完整 0→3→8→0 布局恢复，八组的第六次滚轮未抵达原面板，全项连续通过仍待单左边复验。[左右两边原始回执](../verification/independent-stage/sidebar-differences-b79e3710/README.md)
 
+`e1613173` 左侧 16 次滚轮均有原 AppKit 和面板双分派，已到 1522pt 末端。八组中有两张卡在中间位置跳变时未取得视区读数；五模块托盘、面板和显示/桌面归还通过。[逐次滚轮与清理原件](../verification/independent-stage/sidebar-differences-e1613173/README.md)
+
 侧栏 `641873db` 的两轴运行完成 Quick Notes 23 项并验证可操作的暂停语音／复制控件。布局观察寻找不存在的 tray-content AX 节点，在 0 组时停止。实际文件控件的可访问性父链可分辨模块内滚动区与宿主滚动区。[原始 JSON 与日志](../verification/independent-stage/sidebar-differences-641873db/raw-receipts.zip) · [控件父链](../verification/independent-stage/sidebar-differences-641873db/control-ancestry.json)。实体手势的只读观察器已接入原 fixture，真手指输入仍待执行。
 
 工程发行预设 `a826df52` 已顺延至 0.1.0（103）。已公开的 101 可直接升级。对 0.0.1（102），打包工具可以从同一团队已签名、公证装订的前版 Host 封存两模块 catalog，核对源、原安装收据、包签名及资源后升级已安装的 Riftlet。单测覆盖缺少封存目录时保留原包；两版本的实际资料升级仍需相应正式成品。模块与场景配置 32 项通过；Python 的 R4、首发、appcast、更新运行时回归分别 7／12／9／7 项通过。[定向原始回归](../verification/independent-stage/r4-103-upgrade-a826df52/module-tests.xml)。

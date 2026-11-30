@@ -250,13 +250,30 @@ import SaytileKit
                                 }
                             }
                             var cards = reachable(in: groupFrames), seen = Set(cards.keys), turns: [[String: Any]] = []
-                            for _ in 0..<16 where seen != ids {
+                            let clip = groupClip.scroll.contentView
+                            let start = clip.bounds.origin
+                            var reverse = false, atEnd = false, returnedToStart = false
+                            let checkRoundTrip = edge == .left
+                            var end = start
+                            if checkRoundTrip {
+                                guard let document = groupClip.scroll.documentView else { throw Rejected("Original card document missing") }
+                                var proposed = clip.bounds
+                                proposed.origin.y = document.frame.maxY
+                                end = clip.constrainBoundsRect(proposed).origin
+                                guard end.y > start.y + 1 else { throw Rejected("No bounded original group scroll range") }
+                            }
+                            for _ in 0..<(checkRoundTrip ? 64 : 16) {
+                                if checkRoundTrip ? returnedToStart : seen == ids { break }
                                 // A gap can briefly cross the viewport center. Hit
                                 // the same clip in the exposed part of a real card.
                                 let partial = groupFrames.filter { ids.contains($0.key) }.values
                                     .map { $0.intersection(region) }.first { !$0.isEmpty }
                                 let item = try required(cards.values.first ?? partial)
-                                let moved = try await scroll(panel: panel, session: wheelSession, at: item, viewport: groupClip, horizontal: edge.isHorizontal, continueAfterUnobserved: edge == .left)
+                                // AppKit can update several previously stationary notches together and skip
+                                // intermediate cards. Walk back from the actual endpoint in smaller increments.
+                                let moved = try await scroll(panel: panel, session: wheelSession, at: item, viewport: groupClip,
+                                    horizontal: edge.isHorizontal, pageLength: reverse ? region.height / 3 : nil,
+                                    reverse: reverse, continueAfterUnobserved: checkRoundTrip)
                                 let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
                                 guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
                                     throw Rejected("Wheel readback lost the original group clip")
@@ -266,7 +283,14 @@ import SaytileKit
                                 }
                                 groupFrames = after.frames
                                 cards = reachable(in: after.frames)
-                                if moved["unconfirmed"] as? Bool != true { seen.formUnion(cards.keys) }
+                                let observedMovement = moved["unconfirmed"] as? Bool != true && moved["stationary"] as? Bool != true
+                                if observedMovement {
+                                    seen.formUnion(cards.keys)
+                                    if checkRoundTrip {
+                                        if reverse { returnedToStart = abs(clip.bounds.origin.y - start.y) <= 1 }
+                                        else if abs(clip.bounds.origin.y - end.y) <= 1 { atEnd = true; reverse = true }
+                                    }
+                                }
                                 turns.append(["wheel": moved, "cardFrames": cards.mapValues(NSStringFromRect)])
                                 sample["groupWheel"] = turns
                                 scenes[scenes.count - 1] = sample
@@ -275,6 +299,11 @@ import SaytileKit
                             sample["groupWheel"] = turns
                             sample["groupsReached"] = seen.sorted()
                             checks["\(edge.rawValue)-groupOverflow"] = seen == ids && !turns.isEmpty
+                            if checkRoundTrip {
+                                sample["groupRoundTrip"] = ["original": NSStringFromPoint(start), "farEnd": NSStringFromPoint(end),
+                                    "returned": NSStringFromPoint(clip.bounds.origin), "farEndObserved": atEnd, "originalObserved": returnedToStart]
+                                checks["left-groupRoundTrip"] = atEnd && returnedToStart
+                            }
                         }
                         if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
                             let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
@@ -441,7 +470,7 @@ import SaytileKit
         return nil
     }
 
-    private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool, pageLength: CGFloat? = nil, continueAfterUnobserved: Bool = false) async throws -> [String: Any] {
+    private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool, pageLength: CGFloat? = nil, reverse: Bool = false, continueAfterUnobserved: Bool = false) async throws -> [String: Any] {
         let region = expected.frame
         guard let content = panel.contentView else { throw Rejected("Missing native panel content") }
         var point = NSPoint(x: item.midX, y: item.midY)
@@ -469,11 +498,12 @@ import SaytileKit
         let targetDistance = max(30, 0.85 * page)
         let line = horizontal ? scroll.horizontalLineScroll : scroll.verticalLineScroll
         let distance = Int32(max(1, min(32, (targetDistance / max(10, line)).rounded(.down))))
+        let signedLines = reverse ? distance : -distance
         let marker = Int64.random(in: 1...Int64.max)
         let windowID = Int64(panel.windowNumber)
         guard let event = CGEvent(scrollWheelEvent2Source: session.source, units: .line, wheelCount: 2,
-                                  wheel1: horizontal ? 0 : -distance,
-                                  wheel2: horizontal ? -distance : 0, wheel3: 0),
+                                  wheel1: horizontal ? 0 : signedLines,
+                                  wheel2: horizontal ? signedLines : 0, wheel3: 0),
               let screen = NSScreen.screens.first, NSScreen.screens.count == 1,
               panel.isVisible, !panel.ignoresMouseEvents, panel.windowNumber > 0 else {
             throw Rejected("Could not address the isolated candidate panel")
@@ -529,13 +559,14 @@ import SaytileKit
             try await Task.sleep(for: .milliseconds(20))
             guard session.late == nil else { throw Rejected("A previous unconfirmed wheel arrived during the new input") }
             let changed = clip.bounds.origin
+            let delta = horizontal ? changed.x - origin.x : changed.y - origin.y
             if routed == 1, session.windows(for: marker) == [panel.windowNumber], payloadWindow == panel.windowNumber, originalHit, scroll.window === panel, scroll.contentView === clip,
                scroll.documentView === document,
-               abs(horizontal ? changed.x - origin.x : changed.y - origin.y) > 1 {
+               (reverse ? -delta : delta) > 1 {
                 return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(changed),
                     "viewport": NSStringFromRect(viewport), "receiverWindow": edgePanel.windowNumber,
                     "eventWindowNumber": payloadWindow, "systemAXOwnerPID": hitPID, "originalWindow": panel.windowNumber,
-                    "marker": String(marker), "localWindows": session.windows(for: marker), "routedEvents": routed, "wheelLines": distance, "receiverView": String(reflecting: type(of: view))]
+                    "marker": String(marker), "localWindows": session.windows(for: marker), "routedEvents": routed, "wheelLines": signedLines, "receiverView": String(reflecting: type(of: view))]
             }
             if routed > 0 && !originalHit { break }
         } while ContinuousClock.now < until
@@ -547,7 +578,7 @@ import SaytileKit
             return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(clip.bounds.origin),
                 "viewport": NSStringFromRect(viewport), "receiverWindow": edgePanel.windowNumber,
                 "eventWindowNumber": payloadWindow, "systemAXOwnerPID": hitPID, "originalWindow": panel.windowNumber,
-                "marker": String(marker), "localWindows": session.windows(for: marker), "routedEvents": routed, "wheelLines": distance, "receiverView": String(reflecting: type(of: view)),
+                "marker": String(marker), "localWindows": session.windows(for: marker), "routedEvents": routed, "wheelLines": signedLines, "receiverView": String(reflecting: type(of: view)),
                 "stationary": true]
         }
         if continueAfterUnobserved, session.missing == nil, routed == 0, session.windows(for: marker).isEmpty,
