@@ -1,0 +1,16 @@
+{
+  "head": "e0e34a0ca669a23f6430518bc8449687e43bddcf",
+  "configuration": "full",
+  "command": [
+    "bash",
+    "scripts/test.sh",
+    "--jobs",
+    "4",
+    "--filter",
+    "StageHostDirectoryBoundaryTests|SpacePreviewGeometryTests|SpacePreviewCardStripTests|SidebarNaturalExtentTests",
+    "--xunit-output",
+    "/tmp/nearpane-r4-final-ui.xml"
+  ],
+  "exitCode": 0,
+  "elapsedSeconds": 148.7912061214447
+}
