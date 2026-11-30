@@ -138,7 +138,11 @@ import Testing
         let complete = try #require(race.releaseCompletion)
         #expect(!race.navigation.isDispatching && race.active == 1 && race.resumed == 0)
         #expect(race.endedActivities == 0 && race.navigation.retainRunningUserActivity() == nil)
+        let original = race.navigation.generation
+        if userActivity { #expect(!race.navigation.finishedActivity(for: original)) }
         complete()
+        #expect(race.navigation.finishedActivity(for: original))
+        #expect(!race.navigation.finishedActivity(for: UUID()))
         #expect(race.active == 0 && race.resumed == 1 && race.endedActivities == (userActivity ? 1 : 0))
         complete()
         #expect(race.resumed == 1)

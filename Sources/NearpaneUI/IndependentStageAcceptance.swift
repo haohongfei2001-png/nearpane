@@ -404,11 +404,11 @@ import Security
                 feed.changed()
                 try await Task.sleep(for: .milliseconds(120))
                 if requireSettlement {
-                    // Keep rapid-cycle input unchanged. Only a phase that consumes
-                    // the resulting group directory waits for the actual job end.
+                    // A standalone measurement or directory consumer needs the original
+                    // job and its retained release work to finish before the next input.
                     // Its deadline still starts at this same physical input.
                     let until = pressedAt + 8
-                    while navigation.idleGeneration == nil, navigation.ownershipEpoch == inputEpoch,
+                    while !navigation.finishedActivity(for: selectionGeneration), navigation.ownershipEpoch == inputEpoch,
                           navigation.generation == selectionGeneration, selectionGeneration != priorGeneration,
                           navigation.issue == nil, !Task.isCancelled, ProcessInfo.processInfo.systemUptime < until {
                         try await Task.sleep(for: .milliseconds(20))
@@ -417,14 +417,15 @@ import Security
                     let committed = feed.groups.directory.displays.flatMap(\.groups).first { $0.id == group }
                     let selected = committed?.members.first { $0.id == committed?.selectedMember }
                     let settled = !Task.isCancelled && settledAt < until && navigation.ownershipEpoch == inputEpoch &&
-                        selectionGeneration != priorGeneration && navigation.idleGeneration == selectionGeneration &&
+                        selectionGeneration != priorGeneration && navigation.finishedActivity(for: selectionGeneration) &&
                         navigation.issue == nil && committed?.verifiedActive == true &&
                         committed?.needsReorganization != true && selected?.windowHint == target.key
                     record(settled ? "R4SelectionSettled" : "R4SelectionUnsettled", [
                         "window": target.window.number, "group": group.uuidString, "step": phase,
                         "selection": selectionGeneration.uuidString, "sameOwnershipEpoch": navigation.ownershipEpoch == inputEpoch,
                         "newSelection": selectionGeneration != priorGeneration, "sameSelection": navigation.generation == selectionGeneration,
-                        "navigationIdle": navigation.idleGeneration == selectionGeneration, "navigationIssue": navigation.issue ?? "none",
+                        "navigationIdle": navigation.idleGeneration == selectionGeneration,
+                        "activityFinished": navigation.finishedActivity(for: selectionGeneration), "navigationIssue": navigation.issue ?? "none",
                         "verifiedActive": committed?.verifiedActive == true, "selectedMember": selected?.id.uuidString ?? "none",
                         "exactMember": selected?.windowHint == target.key, "pressToSettlementMS": (settledAt - pressedAt) * 1000,
                         "originalDeadlineUptime": until])
@@ -804,9 +805,9 @@ import Security
                         throw Failure(reason: "mixedHeldPairMembershipChanged")
                     }
                     let other = primary == 0 ? 2 : 0
-                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "pair", groupButtonOnly: true)
-                    try await selectR4(other, group: held.id, visible: pairNumbers, phase: step + "otherMember", exactMember: true)
-                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "firstMember", exactMember: true)
+                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "pair", groupButtonOnly: true, requireSettlement: true)
+                    try await selectR4(other, group: held.id, visible: pairNumbers, phase: step + "otherMember", exactMember: true, requireSettlement: true)
+                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "firstMember", exactMember: true, requireSettlement: true)
                 }
             } else {
                 try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "leaveCombinedGroup")

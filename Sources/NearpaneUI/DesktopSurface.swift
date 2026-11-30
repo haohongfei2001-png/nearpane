@@ -505,14 +505,22 @@ struct DesktopSurface: View {
         navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
                           outcome: { _ in selectionFeedback.finish(feedback) }) { token in
             var prepared = false
-            let valid: @MainActor () -> Bool = {
-                canNavigate && navigation.isCurrent(token) &&
-                    (prepared ? feed.stillGroups(member, in: group, appearance: lifetime)
-                              : feed.stillIntendsGroup(member, group: requested, appearance: lifetime)) &&
-                    NativeSelectionPermit.inputCounters() == input
+            @MainActor func rejection() -> String? {
+                guard canNavigate else { return "navigationUnavailable" }
+                guard navigation.isCurrent(token) else { return "superseded" }
+                if prepared {
+                    guard feed.stillGroups(member, in: group, appearance: lifetime) else { return "preparedBindingChanged" }
+                } else if !feed.stillIntendsGroup(member, group: requested, appearance: lifetime) {
+                    return "originalGroupIntentChanged"
+                }
+                guard NativeSelectionPermit.inputCounters() == input else { return "newHardwareInput" }
+                return nil
             }
-            let currentAtEntry = valid()
-            IndependentStageTrace.record("group-job-start", ["window": member.key.number, "current": currentAtEntry])
+            let valid: @MainActor () -> Bool = { rejection() == nil }
+            let entryRejection = rejection()
+            let currentAtEntry = entryRejection == nil
+            IndependentStageTrace.record("group-job-start", ["window": member.key.number, "current": currentAtEntry,
+                "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
             let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: lifetime, current: valid)

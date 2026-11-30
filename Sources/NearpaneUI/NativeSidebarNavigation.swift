@@ -145,6 +145,8 @@ struct CrossSpaceFocusContinuity {
         IndependentStageTrace.record("navigation-user-activity-begin", ["job": job.uuidString])
     }
 
+    var hasEnded: Bool { end == nil }
+
     func completeJob() { release(0) }
 
     func retainCompletion() -> Completion? {
@@ -205,6 +207,8 @@ struct CrossSpaceFocusContinuity {
     @ObservationIgnored private var runningCaptureSuspension: StageCaptureSuspension?
     @ObservationIgnored private let beginUserActivity: BeginUserActivity
     @ObservationIgnored private var runningUserActivity: SidebarUserActivity?
+    // A read-only settlement witness. A release closure owns its activity until the final hold ends.
+    @ObservationIgnored private weak var latestUserActivity: SidebarUserActivity?
     private(set) var generation = UUID()
     private var activeSelection: NativeSelectionPermit?
     private(set) var dispatchAvailable = true
@@ -303,6 +307,10 @@ struct CrossSpaceFocusContinuity {
     /// Include queued work so they cannot slip between two rapid choices.
     var isDispatching: Bool { running || !pending.isEmpty }
     var idleGeneration: UUID? { dispatchAvailable && !isDispatching ? generation : nil }
+    func finishedActivity(for token: UUID) -> Bool {
+        idleGeneration == token && latestUserActivity?.hasEnded != false
+    }
+
     /// Starting an idle observation and checking the action lane are one actor turn.
     /// A caller still owns completion of a read that began before the next action.
     func whenIdle(_ observe: @MainActor () -> Void) {
@@ -454,6 +462,7 @@ struct CrossSpaceFocusContinuity {
             "precedingJob": activeObservationJob?.token.uuidString as Any? ?? NSNull()
         ])
         let activity = userActivity ? SidebarUserActivity(job: generation, end: beginUserActivity()) : nil
+        latestUserActivity = activity
         if let prepare { prepare() } else { windowSwitch.cancel() }
         let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
                             needsInitialObservation: needsInitialObservation,

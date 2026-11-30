@@ -202,15 +202,35 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 emit(["status":"UNAVAILABLE","reason":"singleDisplayPanelNotInCaptureInventory",
                       "displayCount":available.displays.count]); return
             }
-            // A fixed crop around the first two typical vertical cards avoids
-            // moving a capture region during a timed input. The classifier below
-            // still requires actual AX bounds. Off-strip targets stay unknown.
-            let cardHeight = 16 + (bounds.width - 16) * display.frame.height / display.frame.width
-            let limit = min(1024, ceil(cardHeight * 2) + 8)
-            let strip = CGRect(x:floor(bounds.midX)-30, y:ceil(bounds.minY), width:60,
-                              height:min(limit,floor(bounds.maxY)-ceil(bounds.minY)))
-            guard strip.height >= 64, panel.unobscured(strip) == bounds else {
-                emit(["status":"UNAVAILABLE","reason":"enrolledPanelStripObscuredOrTooSmall"]); return
+            // Select one fixed crop before capture. The enrolled panel may still be
+            // changing height or temporarily covered during the first AX input.
+            // Only the actual AX rectangle and clean, composited frames qualify a card.
+            let deadline = ProcessInfo.processInfo.systemUptime + 2
+            var selected: CGRect?
+            var attempts = 0, small = 0, obscured = 0, missing = 0
+            repeat {
+                attempts += 1
+                if let live = panel.unobscured(nil), live.width >= 96, display.frame.contains(live) {
+                    let card = ceil(16 + (live.width - 16) * display.frame.height / display.frame.width)
+                    let top = ceil(live.minY), bottom = floor(live.maxY)
+                    let x = floor(live.midX) - 30
+                    let spans = [(top, min(bottom, top + 2 * card + 8)),
+                                 (top, min(bottom, top + card)),
+                                 (top + card + 8, min(bottom, top + 2 * card + 8))]
+                    for (start, end) in spans {
+                        guard end - start >= 64, end - start <= 1024 else { small += 1; continue }
+                        let candidate = CGRect(x: x, y: start, width: 60, height: end - start)
+                        guard panel.unobscured(candidate) == live else { obscured += 1; continue }
+                        selected = candidate
+                        break
+                    }
+                } else { missing += 1 }
+                if selected == nil { try await Task.sleep(for: .milliseconds(50)) }
+            } while selected == nil && birth(pid) == generation && ProcessInfo.processInfo.systemUptime < deadline
+            guard let strip = selected else {
+                emit(["status":"UNAVAILABLE","reason":"enrolledPanelHasNoVerifiedCaptureStrip","attempts":attempts,
+                      "outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing])
+                return
             }
             guard let sink = Frames(panel:panel,strip:strip,nonce:nonce) else {
                 emit(["status":"UNAVAILABLE","reason":"presentationClockCalibrationFailed"]); return
