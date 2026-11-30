@@ -21,6 +21,78 @@ struct StageHostMinimizedPhysicalReadTests {
             allowed: allowed, opening: first, closing: { second })
     }
 
+    func returnedSample(current: Bool = true) -> Sample {
+        var value = sample(); value.launch = id.launch
+        if !current {
+            let original: [String: Any] = ["id64": UInt64(41), "type": 0, "uuid": home.uuid.uuidString]
+            let other: [String: Any] = ["id64": UInt64(42), "type": 4, "uuid": UUID().uuidString]
+            value.inventory = [["Display Identifier": "display", "Current Space": other, "Spaces": [original, other]]]
+        }
+        return value
+    }
+
+    func returned(_ first: Sample, _ second: Sample?, allowMinimized: Bool = true,
+                  retained: Bool = true, expected: SurfaceRect? = nil) -> Bool {
+        StageWindowPhysicalReader.returnedMinimizedWithoutDescription(id, home: home,
+            frame: expected ?? .init(x: 40, y: 60, width: 500, height: 300),
+            allowMinimized: allowMinimized, retainedStandardWindow: retained,
+            opening: first, closing: { second })
+    }
+
+    @Test(arguments: [true, false])
+    func anUnissuedMinimizedOriginalReturnsWithTwoFreshSamplesEvenFromAnotherDesktop(_ current: Bool) {
+        let first = returnedSample(current: current)
+        var closingReads = 0
+        let accepted = StageWindowPhysicalReader.returnedMinimizedWithoutDescription(id, home: home,
+            frame: .init(x: 40, y: 60, width: 500, height: 300), allowMinimized: true,
+            retainedStandardWindow: true, opening: first, closing: { closingReads += 1; return first })
+        #expect(accepted && closingReads == 1)
+        #expect(!returned(first, nil))
+        // A return may be off the current desktop. Ordinary observation still
+        // requires the old, current-home contract and never borrows this exception.
+        #expect((confirm(first, first) != nil) == current)
+    }
+
+    @Test func aVisibleOriginalOrFreshBindingCannotBorrowTheMinimizedReturnProof() {
+        let first = returnedSample()
+        for (allowed, retained) in [(false, true), (true, false), (false, false)] {
+            var closingReads = 0
+            let accepted = StageWindowPhysicalReader.returnedMinimizedWithoutDescription(id, home: home,
+                frame: .init(x: 40, y: 60, width: 500, height: 300), allowMinimized: allowed,
+                retainedStandardWindow: retained, opening: first, closing: { closingReads += 1; return first })
+            #expect(!accepted && closingReads == 0)
+        }
+        #expect(!returned(first, first, expected: .init(x: 41, y: 60, width: 500, height: 300)))
+    }
+
+    @Test func returnedMinimizedOriginalRequiresExactBirthLayoutAbsenceAndHomeInBothSamples() {
+        let first = returnedSample()
+        let corruptions: [(inout Sample) -> Void] = [
+            { $0.pid = 78 }, { $0.number = 102 }, { $0.launch = nil }, { $0.launch = 1235 },
+            { $0.frame = self.frame.offsetBy(dx: 1, dy: 0) }, { $0.minimized = false },
+            { $0.descriptions = nil }, { $0.descriptions = [[:]] },
+            { $0.onscreenNumbers = nil }, { $0.onscreenNumbers = [101] },
+            { $0.forward = [41, 98] }, { $0.reverse = [101, 101] },
+            { $0.inventory = [] }
+        ]
+        for change in corruptions {
+            var changed = first; change(&changed)
+            var closingReads = 0
+            let accepted = StageWindowPhysicalReader.returnedMinimizedWithoutDescription(id, home: home,
+                frame: .init(x: 40, y: 60, width: 500, height: 300), allowMinimized: true,
+                retainedStandardWindow: true, opening: changed, closing: { closingReads += 1; return first })
+            #expect(!accepted && closingReads == 0)
+            #expect(!returned(first, changed))
+        }
+        var different = first
+        different.inventory = [["Display Identifier": "display", "Current Space": ["id64": UInt64(41)],
+            "Spaces": [["id64": UInt64(41), "type": 0, "uuid": UUID().uuidString]]]]
+        #expect(!returned(first, different))
+        var changedInventory = first
+        changedInventory.inventory?[0]["newNativeField"] = 1
+        #expect(!returned(first, changedInventory))
+    }
+
     @Test func onlyAnExistingBindingCanRequestASecondIndependentMinimizedSample() {
         let first = sample()
         var reads = 0

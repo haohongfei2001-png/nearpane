@@ -108,6 +108,51 @@ public struct StageWindowMinimization: Equatable, Sendable {
     }
 }
 
+/// Holds one read-only observation at the sealed final-read boundary. The Host
+/// captures its original receiver and context before that read can suspend.
+/// Starting observation supplies no minimization evidence or window authority;
+/// Core must still obtain both complete witnesses and commit their proof.
+@MainActor public final class StageFinalMinimizationRead {
+    private let current: @MainActor () -> Bool
+    private let begin: @MainActor () -> Task<StageWindowMinimization?, Never>?
+    private var end: (@MainActor () -> Void)?
+    private var observation: Task<StageWindowMinimization?, Never>?
+    private var attempted = false
+
+    public init(current: @escaping @MainActor () -> Bool,
+                begin: @escaping @MainActor () -> Task<StageWindowMinimization?, Never>?,
+                end: @escaping @MainActor () -> Void) {
+        self.current = current; self.begin = begin; self.end = end
+    }
+
+    public var isCurrent: Bool { end != nil && !Task.isCancelled && current() }
+
+    /// Synchronous so the screen-notification turn installs the pending cue
+    /// before any suspended directory producer can resume on the same actor.
+    @discardableResult public func beginObservation() -> Bool {
+        guard isCurrent else { return false }
+        if !attempted { attempted = true; observation = begin() }
+        return observation != nil && isCurrent
+    }
+
+    public func observe() async -> StageWindowMinimization? {
+        guard beginObservation(), let observation else { return nil }
+        let result = await withTaskCancellationHandler {
+            await observation.value
+        } onCancel: { [weak self] in
+            Task { @MainActor in self?.finish() }
+        }
+        return isCurrent ? result : nil
+    }
+
+    public func finish() {
+        guard let end else { return }
+        self.end = nil
+        observation?.cancel(); observation = nil
+        end()
+    }
+}
+
 /// The Host captures this complete visible sample on the original AX-notice
 /// turn. It permits only fresh read-only revalidation before idle retirement.
 public struct StageMinimizationRevalidation: Sendable {
@@ -233,6 +278,7 @@ struct PreparedSpacesDispatch {
     public var confirmedMinimization: @MainActor () async -> StageWindowMinimization? = { nil }
     public var minimizationIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     public var observeMinimizationTransition: @MainActor (StageWindowState) async -> StageWindowMinimization? = { _ in nil }
+    public var armFinalMinimizationRead: @MainActor (StageWindowSample, StageMetadataReadScope) -> StageFinalMinimizationRead? = { _, _ in nil }
     public var minimizationCandidateIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     public var confirmMinimizationTransition: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?

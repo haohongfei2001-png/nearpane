@@ -1985,6 +1985,96 @@ import Testing
         #expect(fixture.windows == originals && !controller.holdsWindowDispatch)
     }
 
+    @Test(.timeLimit(.minutes(1)), arguments: ["member-presentation", "context", "scope", "permission", "frozen"])
+    func aScreenCueDuringTheSealedFinalReadJoinsOnlyItsPrearmedObservation(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        fixture.stacking = fixture.windows.keys.sorted { $0.number < $1.number }
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[1].members[0].windowHint
+        let probe = try interruptSecondHidePost(target, profile: profile, fixture: fixture, session: session,
+            afterSealing: true)
+        fixture.minimizationArea = .init(width: fixture.displayArea.width, height: fixture.displayArea.height + 1)
+        let originalProbe = session.observeMinimizationTransition, originalBeforeRead = fixture.beforeRead
+        var currentMember = true, originalContext = true
+        var arm: StageFinalMinimizationRead?, arms = 0, starts = 0, ends = 0, triggered = false
+        session.armFinalMinimizationRead = { baseline, metadata in
+            arms += 1
+            #expect(probe.postReads == 2 && !probe.triggered)
+            #expect(baseline.sequence == fixture.sequence && baseline.focus == target)
+            #expect(fixture.metadataActive == [metadata])
+            #expect((try? readJournal(profile).pending?.entries.allSatisfy { $0.after != nil }) == true)
+            let observation = StageFinalMinimizationRead(current: {
+                originalContext && !session.isFrozen && fixture.metadataActive.contains(metadata)
+            }, begin: {
+                starts += 1
+                // Like the real screen callback, install the pending cue before
+                // returning control to the suspended directory producer.
+                probe.candidate = true
+                return Task {
+                    guard originalContext, !session.isFrozen, fixture.metadataActive.contains(metadata),
+                          let visible = baseline.windows[target] else { return nil }
+                    return await originalProbe(visible)
+                }
+            }, end: {
+                ends += 1
+                if change == "member-presentation" {
+                    // Finish runs before the original metadata defer releases
+                    // its scope, including a successful minimize handoff.
+                    #expect(fixture.metadataActive == [metadata])
+                }
+            })
+            arm = observation
+            return observation
+        }
+        session.observeMinimizationTransition = { _ in
+            Issue.record("A final-read cue cannot start a replacement probe or capture a newer context")
+            return nil
+        }
+        fixture.beforeRead = {
+            originalBeforeRead?()
+            guard probe.triggered, !triggered else { return }
+            triggered = true
+            #expect(arm?.beginObservation() == true && probe.candidate)
+            #expect(arm?.beginObservation() == true && starts == 1)
+            // A fresh directory can remove ordinary member presentation while
+            // the exact captured owner, receiver and input remain unchanged.
+            currentMember = false
+            switch change {
+            case "context": originalContext = false; probe.current = false
+            case "scope": fixture.cancelMetadataReadScopes()
+            case "permission": fixture.health = false
+            case "frozen": session.freeze()
+            default: break
+            }
+        }
+        do {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                consent: true, current: { currentMember })
+            Issue.record("A screen/minimize cue cannot commit the old selection")
+        } catch let yielded as StageSelectionYieldedToMinimization {
+            #expect(change == "member-presentation" && yielded.intent == probe.intent)
+        } catch {
+            #expect(change != "member-presentation")
+        }
+        #expect(triggered && arms == 1 && starts == 1 && ends == 1)
+        #expect(probe.postReads == 3 && fixture.metadataActive.isEmpty)
+        #expect(fixture.effects.map(\.0) == [3, 4, 3])
+        if change == "member-presentation" {
+            #expect(probe.probes == 1 && probe.confirmed && fixture.minimizationReads.count == 2)
+            #expect(fixture.minimizationCommits == 1 && !controller.coordinator.requiresRecovery)
+            #expect(try readJournal(profile).pending == nil)
+        } else {
+            #expect(!probe.confirmed && fixture.minimizationCommits == 0)
+            let pending = try #require(readJournal(profile).pending)
+            #expect(pending.entries.allSatisfy { $0.after != nil })
+            #expect(!pending.verifiedDirectoryCommit && controller.coordinator.requiresRecovery)
+        }
+        #expect(arm?.beginObservation() == false && starts == 1)
+    }
+
     @Test(arguments: ["candidate", "scope", "bystander", "lifetime", "health", "shrink", "area-flap"])
     func interruptedHideRequiresTheOriginalTransitionAndTwoUnchangedWholeProofs(_ change: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)

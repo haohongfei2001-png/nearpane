@@ -1384,9 +1384,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     // then return from activation without another native write.
                     let baseline = last
                     var finalReadStarted = false, finalObservation: StageWindowSample?
+                    var finalMinimizationRead: StageFinalMinimizationRead?
+                    defer { finalMinimizationRead?.finish() }
                     var trackFinalRead: (@MainActor (StageWindowSample?) -> Void)?
                     if action == .hide {
-                        trackFinalRead = { sample in finalReadStarted = true; finalObservation = sample }
+                        trackFinalRead = { sample in
+                            finalReadStarted = true; finalObservation = sample
+                            if sample == nil, id != preferred.windowHint,
+                               let engine = session as? StageEngineSession {
+                                // Both post-HIDE samples have passed every final
+                                // comparison in this exact scope. Capture the
+                                // read-only context before the third read awaits.
+                                finalMinimizationRead = engine.armFinalMinimizationRead(baseline, metadata)
+                            }
+                        }
                     }
                     do {
                         try await verifySelection(reusing: .init(metadata: metadata, beforeSequence: pre.sequence,
@@ -1403,6 +1414,13 @@ public enum StageSwitchError: LocalizedError, Equatable {
                             let notified = engine.minimizationPending() ? await engine.confirmedMinimization() : nil
                             let minimized: StageWindowMinimization?
                             if let notified { minimized = notified }
+                            else if let finalMinimizationRead {
+                                // A screen change may have invalidated ordinary
+                                // member presentation while this read awaited.
+                                // Join only the context armed before that read;
+                                // never recapture a newer context or probe budget.
+                                minimized = await finalMinimizationRead.observe()
+                            }
                             else if current() { minimized = await engine.observeMinimizationTransition(visible) }
                             else { minimized = nil }
                             if let minimized, engine.minimizationObservationIsCurrent(minimized) {

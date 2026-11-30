@@ -163,7 +163,26 @@ import NearpaneOrdinaryWindowRuntime
         var promotedTopology: DesktopDisplayTopology?
         var probePassed = false
         var confirmed = false
+        var finalRead: UUID?
     }
+    @MainActor private final class FinalMinimizationReadContext {
+        let id = UUID()
+        let owner: StageEngineOwner, metadata: StageMetadataReadScope, baseline: StageWindowSample
+        let visible: StageWindowState, original: IndependentStageMinimizeObserver.Original
+        let revision: UInt64, navigation: UUID, input: [UInt32], topology: DesktopDisplayTopology
+        var observation: StageFinalMinimizationRead?
+        var intent: StageWindowMinimization?, heldTopology: DesktopDisplayTopology?
+        var failed = false
+
+        init(owner: StageEngineOwner, metadata: StageMetadataReadScope, baseline: StageWindowSample,
+             visible: StageWindowState, original: IndependentStageMinimizeObserver.Original,
+             revision: UInt64, navigation: UUID, input: [UInt32], topology: DesktopDisplayTopology) {
+            self.owner = owner; self.metadata = metadata; self.baseline = baseline
+            self.visible = visible; self.original = original; self.revision = revision
+            self.navigation = navigation; self.input = input; self.topology = topology
+        }
+    }
+    private var finalMinimizationRead: FinalMinimizationReadContext?
     private var minimizations = [DesktopWindowKey: PendingMinimization]()
     private var minimizationWaiters = [UUID: CheckedContinuation<Void, Never>]()
     private var watchedTopology: DesktopDisplayTopology?
@@ -462,7 +481,7 @@ import NearpaneOrdinaryWindowRuntime
                     "readable": current != nil, "previousReadable": self.watchedTopology != nil,
                     "previousTopology": Self.traceTopology(self.watchedTopology),
                     "currentTopology": Self.traceTopology(current)])
-                if !unchanged && !self.holdsMinimizationTopology(current) {
+                if !unchanged && !self.holdsMinimizationTopology(current) && !self.holdsFinalMinimizationReadTopology(current) {
                     self.systemTakesOver(source: NSApplication.didChangeScreenParametersNotification.rawValue)
                 }
                 self.needsReassessment = true; self.feed?.changed()
@@ -1096,6 +1115,9 @@ import NearpaneOrdinaryWindowRuntime
             created?.observeMinimizationTransition = { [weak self] state in
                 await self?.observeMinimizationTransition(state, owner: owner)
             }
+            created?.armFinalMinimizationRead = { [weak self] baseline, metadata in
+                self?.armFinalMinimizationRead(baseline, within: metadata, owner: owner)
+            }
             created?.minimizationCandidateIsCurrent = { [weak self] intent in
                 self?.minimizationCandidateIsCurrent(intent, owner: owner) == true
             }
@@ -1316,8 +1338,134 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     private func clearMinimizations() {
+        let finalRead = finalMinimizationRead
+        finalMinimizationRead = nil
+        finalRead?.observation?.finish()
         for pending in minimizations.values { pending.noticeCue?.cancel() }
         pendingMinimized.removeAll(); minimizations.removeAll(); minimizationsChanged()
+    }
+
+    private func finalMinimizationReadIsCurrent(_ context: FinalMinimizationReadContext) -> Bool {
+        guard finalMinimizationRead === context, !context.failed, !Task.isCancelled,
+              revision == context.revision, engine?.session?.owner == context.owner,
+              engine?.session?.isFrozen == false, engine?.session?.hasMetadataReadScope(context.metadata) == true,
+              !releasing, !recoveryRequested, !terminationOwnsLane, !wallpaperPaused,
+              NativeSidebarNavigation.shared.generation == context.navigation,
+              NativeSelectionPermit.inputCounters() == context.input,
+              granted?.lifetimes[context.visible.window] == context.visible.lifetime,
+              witness?.lifetime(of: context.visible.window) == context.visible.lifetime,
+              minimizeObserver.retains(context.original) else { return false }
+        let key = DesktopWindowKey(pid: context.visible.window.pid, birth: context.visible.window.birth,
+                                   number: context.visible.window.number)
+        return watchedTopology == (minimizations[key]?.promotedTopology ?? context.topology)
+    }
+
+    private func armFinalMinimizationRead(_ baseline: StageWindowSample, within metadata: StageMetadataReadScope,
+                                         owner: StageEngineOwner) -> StageFinalMinimizationRead? {
+        guard finalMinimizationRead == nil, minimizations.isEmpty, owner.backend == .spaces, metadata.purpose == .hide,
+              engine?.session?.owner == owner, engine?.session?.isFrozen == false,
+              engine?.session?.qualifiedHiddenState == .stageSpace,
+              engine?.session?.hasMetadataReadScope(metadata) == true,
+              !releasing, !recoveryRequested, !terminationOwnsLane, !wallpaperPaused, !Task.isCancelled,
+              let witness, baseline.generation == owner.generation, baseline.scope == witness.scope,
+              baseline.sequence > 0, baseline.foreignFocusScope == nil, let focus = baseline.focus,
+              let visible = baseline.windows[focus], visible.visibility == .visible, visible.hiddenSpaceID == nil,
+              granted?.lifetimes[focus] == visible.lifetime, witness.mayManage(visible),
+              !witness.hasVisibilityClaim(focus), witness.lifetime(of: focus) == visible.lifetime,
+              baseline.windows.allSatisfy({ witness.state(of: $0.key) == $0.value }),
+              let topology = watchedTopology else { return nil }
+        let key = DesktopWindowKey(pid: focus.pid, birth: focus.birth, number: focus.number)
+        guard let original = minimizeObserver.original(key) else { return nil }
+        // This complete visible witness, not a screen notification, arms the
+        // retained receiver. No AX query or pending minimization is invented.
+        minimizeObserver.rememberVisibleOriginal(key)
+        let context = FinalMinimizationReadContext(owner: owner, metadata: metadata, baseline: baseline,
+            visible: visible, original: original, revision: revision,
+            navigation: NativeSidebarNavigation.shared.generation, input: NativeSelectionPermit.inputCounters(), topology: topology)
+        finalMinimizationRead = context
+        let observation = StageFinalMinimizationRead(current: { [weak self, weak context] in
+            guard let context else { return false }
+            return self?.finalMinimizationReadIsCurrent(context) == true
+        }, begin: { [weak self, weak context] in
+            guard let self, let context else { return nil }
+            return self.beginFinalMinimizationObservation(context)
+        }, end: { [weak self, weak context] in
+            guard let context else { return }
+            self?.endFinalMinimizationRead(context)
+        })
+        context.observation = observation
+        traceLifecycle("minimize-final-read-armed", fields: ["scope": metadata.id.uuidString,
+            "sequence": baseline.sequence, "window": focus.number, "read": context.id.uuidString])
+        return observation
+    }
+
+    private func holdsFinalMinimizationReadTopology(_ current: DesktopDisplayTopology?) -> Bool {
+        guard let current, let context = finalMinimizationRead, finalMinimizationReadIsCurrent(context),
+              engine?.session?.qualifiedHiddenState == .stageSpace,
+              context.heldTopology.map({ $0 == current }) != false,
+              StageWindowEngineWitness.permitsMinimizationTopology(from: context.topology.displays,
+                  separateSpaces: context.topology.separateSpaces, to: current.displays,
+                  currentSeparateSpaces: current.separateSpaces) else { return false }
+        context.heldTopology = current
+        // beginObservation installs the unconfirmed pending record synchronously
+        // on this notification turn; only its native probe is scheduled.
+        guard context.observation?.beginObservation() == true else { return false }
+        traceLifecycle("minimize-final-read-topology-held", fields: ["read": context.id.uuidString,
+            "scope": context.metadata.id.uuidString, "sequence": context.baseline.sequence,
+            "accepted": context.topology.fingerprint, "candidate": current.fingerprint])
+        return true
+    }
+
+    private func beginFinalMinimizationObservation(_ context: FinalMinimizationReadContext) -> Task<StageWindowMinimization?, Never>? {
+        let visible = context.visible, window = visible.window
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        guard finalMinimizationReadIsCurrent(context), engine?.session?.qualifiedHiddenState == .stageSpace,
+              minimizations.isEmpty,
+              let witness, witness.mayManage(visible), !witness.hasVisibilityClaim(window),
+              Self.minimizationCueMatches(original: visible, latest: witness.state(of: window)) else { return nil }
+        let intent = StageWindowMinimization(event: UUID(), window: window, lifetime: visible.lifetime, source: .physicalTransition)
+        let cue = MinimizationNoticeCue(deadline: ProcessInfo.processInfo.systemUptime + 0.5)
+        context.intent = intent
+        minimizations[key] = .init(intent: intent, owner: context.owner, revision: context.revision,
+            navigation: context.navigation, input: context.input, original: context.original,
+            topology: context.topology, baseline: nil, noticeCue: cue, finalRead: context.id)
+        minimizationsChanged()
+        return Task { [weak self, context] in
+            guard let self else { return nil }
+            let result = await self.performMinimizationTransitionProbe(intent, owner: context.owner,
+                original: context.original, cue: cue)
+            if result == nil {
+                context.failed = true
+                if context.heldTopology != nil, self.engine?.session?.owner == context.owner,
+                   self.revision == context.revision, !self.releasing, self.engine?.session?.isFrozen == false {
+                    self.systemTakesOver(source: "unconfirmed-final-read-topology")
+                }
+            }
+            return result
+        }
+    }
+
+    private func endFinalMinimizationRead(_ context: FinalMinimizationReadContext) {
+        guard finalMinimizationRead === context else { return }
+        finalMinimizationRead = nil
+        let window = context.visible.window
+        let key = DesktopWindowKey(pid: window.pid, birth: window.birth, number: window.number)
+        let pending = minimizations[key]
+        let promoted = context.intent.map {
+            pending?.intent == $0 && pending?.confirmed == true && pending?.promotedTopology != nil
+        } ?? false
+        if !promoted, let intent = context.intent, pending?.intent == intent {
+            pending?.noticeCue?.cancel()
+            minimizations.removeValue(forKey: key); pendingMinimized.removeAll { $0 == key }; minimizationsChanged()
+        }
+        traceLifecycle("minimize-final-read-ended", fields: ["read": context.id.uuidString,
+            "heldTopology": context.heldTopology != nil, "promoted": promoted])
+        // A deferred screen change is never silently forgotten when its scope
+        // ends. Only the existing durable whole-state proof can accept it.
+        if context.heldTopology != nil, !promoted, engine?.session?.owner == context.owner,
+           revision == context.revision, !releasing, engine?.session?.isFrozen == false {
+            systemTakesOver(source: "unpromoted-final-read-topology")
+        }
     }
 
     private func holdsMinimizationTopology(_ current: DesktopDisplayTopology?) -> Bool {
@@ -1327,6 +1475,14 @@ import NearpaneOrdinaryWindowRuntime
         let allowed = StageWindowEngineWitness.permitsMinimizationTopology(from: previous.displays,
             separateSpaces: previous.separateSpaces, to: current.displays, currentSeparateSpaces: current.separateSpaces)
         if allowed {
+            if let read = pending.finalRead {
+                guard let context = finalMinimizationRead, context.id == read,
+                      engine?.session?.qualifiedHiddenState == .stageSpace,
+                      context.heldTopology.map({ $0 == current }) != false else { return false }
+                // The first screen notification may arrive after the failed
+                // final read has already started this same physical probe.
+                context.heldTopology = current
+            }
             traceLifecycle("minimize-topology-awaiting-proof", fields: ["event": pending.intent.event.uuidString,
                 "source": pending.intent.source.rawValue, "accepted": previous.fingerprint, "candidate": current.fingerprint])
         }
@@ -1383,6 +1539,12 @@ import NearpaneOrdinaryWindowRuntime
             navigation: NativeSidebarNavigation.shared.generation, input: NativeSelectionPermit.inputCounters(),
             original: original, topology: topology, baseline: nil, noticeCue: cue)
         minimizationsChanged()
+        return await performMinimizationTransitionProbe(intent, owner: owner, original: original, cue: cue)
+    }
+
+    private func performMinimizationTransitionProbe(_ intent: StageWindowMinimization, owner: StageEngineOwner,
+        original: IndependentStageMinimizeObserver.Original, cue: MinimizationNoticeCue) async -> StageWindowMinimization? {
+        let key = DesktopWindowKey(pid: intent.window.pid, birth: intent.window.birth, number: intent.window.number)
         let current: @MainActor () -> Bool = { [weak self] in
             !cue.cancelled && cue.result != false &&
                 self?.minimizationIsCurrent(intent, owner: owner, requireConfirmation: false) == true
@@ -1413,7 +1575,7 @@ import NearpaneOrdinaryWindowRuntime
         let key = DesktopWindowKey(pid: intent.window.pid, birth: intent.window.birth, number: intent.window.number)
         guard minimizationCandidateIsCurrent(intent, owner: owner), var pending = minimizations[key],
               pending.promotedTopology != nil, minimizeObserver.confirmPhysicalTransition(pending.original) else { return false }
-        pending.confirmed = true; minimizations[key] = pending
+        pending.confirmed = true; pending.finalRead = nil; minimizations[key] = pending
         if !pendingMinimized.contains(key) { pendingMinimized.append(key) }
         traceLifecycle("minimize-physical-transition-confirmed", fields: ["key": Self.traceKey(key),
             "event": intent.event.uuidString, "source": intent.source.rawValue])
@@ -1491,6 +1653,10 @@ import NearpaneOrdinaryWindowRuntime
               witness?.lifetime(of: intent.window) == intent.lifetime,
               minimizeObserver.retains(pending.original), watchedTopology == (pending.promotedTopology ?? pending.topology)
               else { return false }
+        if let read = pending.finalRead {
+            guard let context = finalMinimizationRead, context.id == read,
+                  finalMinimizationReadIsCurrent(context) else { return false }
+        }
         return true
     }
 

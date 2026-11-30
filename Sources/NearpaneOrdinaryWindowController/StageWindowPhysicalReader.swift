@@ -109,6 +109,7 @@ enum StageWindowPhysicalReader {
             rejected?("physical/" + phase, [:])
             throw StageSwitchError.unavailable
         }
+        var minimizedPairReturned = false
         func read(_ sample: Int) -> Bool {
             var pid: pid_t = 0
             var actualNumber: UInt32?, actualFrame: CGRect?, minimized: Bool?
@@ -118,20 +119,7 @@ enum StageWindowPhysicalReader {
                 if rejected != nil { phase = step; reads.append(step); capture(value) }
                 return value
             }
-            // Each wrapper receives the result of the original query at the same
-            // short-circuit position. Diagnostics never fetch a missing field.
-            guard checked(AXUIElementGetPid(original, &pid) == .success, "ax-pid-read"),
-                  checked(pid == id.pid, "ax-pid-match"),
-                  observed("ax-number", number(original), capture: { actualNumber = $0 }) == id.number,
-                  let fields = observed("ax-attributes", OrdinaryFocusAttributes(original, retainedStandardWindow: retainedStandardWindow),
-                      capture: { actualFrame = $0?.frame; minimized = $0?.minimized }),
-                  let inventory = observed("inventory", NPReadInventory() as? [[String: Any]], capture: { inventoryCount = $0?.count }),
-                  let members = observed("forward-membership", NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64], capture: { forward = $0 }),
-                  let reverse = observed("reverse-membership", NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
-                      capture: { reverseCount = $0?.count; reverseMatches = $0?.filter { $0 == id.number }.count }),
-                  let rows = observed("cg-description", CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
-                      capture: { rowCount = $0?.count }),
-                  checked(rows.count == 1, "cg-row-count"), let row = rows.first else {
+            func rejectRead() -> Bool {
                 if let rejected {
                     var facts: [String: Any] = ["sample": sample, "actualAXPID": pid, "queriesCompleted": reads,
                         "actualAXNumber": actualNumber.map { $0 as Any } ?? NSNull(),
@@ -148,6 +136,51 @@ enum StageWindowPhysicalReader {
                 }
                 return false
             }
+            // Each wrapper receives the result of the original query at the same
+            // short-circuit position. Diagnostics never fetch a missing field.
+            guard checked(AXUIElementGetPid(original, &pid) == .success, "ax-pid-read"),
+                  checked(pid == id.pid, "ax-pid-match"),
+                  observed("ax-number", number(original), capture: { actualNumber = $0 }) == id.number,
+                  let fields = observed("ax-attributes", OrdinaryFocusAttributes(original, retainedStandardWindow: retainedStandardWindow),
+                      capture: { actualFrame = $0?.frame; minimized = $0?.minimized }),
+                  let inventory = observed("inventory", NPReadInventory() as? [[String: Any]], capture: { inventoryCount = $0?.count }),
+                  let members = observed("forward-membership", NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64], capture: { forward = $0 }),
+                  let reverse = observed("reverse-membership", NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
+                      capture: { reverseCount = $0?.count; reverseMatches = $0?.filter { $0 == id.number }.count }),
+                  let rows = observed("cg-description", CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
+                      capture: { rowCount = $0?.count }) else { return rejectRead() }
+            if sample == 1, rows.isEmpty, allowMinimized, retainedStandardWindow, fields.minimized == true {
+                // A prepared, unissued retirement records the genuine minimized
+                // original in its WAL. Only that original may return still minimized;
+                // the retained AX receiver and two complete samples prove CG absence.
+                let opening = MinimizedDescriptionSample(pid: pid, number: id.number, frame: fields.frame,
+                    minimized: fields.minimized, descriptions: rows, onscreenNumbers: onscreenNumbers(),
+                    forward: members, reverse: reverse, inventory: inventory,
+                    launch: try? OrdinaryProcessImage.read(id.pid).launch)
+                minimizedPairReturned = returnedMinimizedWithoutDescription(id, home: home, frame: frame,
+                    allowMinimized: allowMinimized, retainedStandardWindow: retainedStandardWindow,
+                    opening: opening, closing: {
+                        var closingPID: pid_t = 0
+                        guard AXIsProcessTrusted(), NPProbeReadOnlyCatalog() == 1,
+                              AXUIElementGetPid(original, &closingPID) == .success,
+                              let closingNumber = number(original),
+                              let closingFields = OrdinaryFocusAttributes(original, retainedStandardWindow: true) else { return nil }
+                        return .init(pid: closingPID, number: closingNumber, frame: closingFields.frame,
+                            minimized: closingFields.minimized,
+                            descriptions: CGWindowListCopyWindowInfo(.optionIncludingWindow, id.number) as? [[String: Any]],
+                            onscreenNumbers: onscreenNumbers(),
+                            forward: NPReadWindowSpacesIncludingHidden(id.number) as? [UInt64],
+                            reverse: NPReadCatalogSpaceWindowNumbers(homeNumber) as? [UInt32],
+                            inventory: NPReadInventory() as? [[String: Any]],
+                            launch: try? OrdinaryProcessImage.read(id.pid).launch)
+                    })
+                if !minimizedPairReturned {
+                    phase = "minimized-original-pair"
+                    return rejectRead()
+                }
+                return true
+            }
+            guard checked(rows.count == 1, "cg-row-count"), let row = rows.first else { return rejectRead() }
             let matchRejected: ((String, [String: Any]) -> Void)?
             if let rejected {
                 matchRejected = { step, facts in
@@ -163,7 +196,7 @@ enum StageWindowPhysicalReader {
         }
         // The two independent samples also reject a Space deletion or membership change
         // during the read. Neither sample changes focus, desktop, window order or geometry.
-        return read(1) && read(2)
+        return read(1) && (minimizedPairReturned || read(2))
     }
 
     private static func returnFrameFacts(_ frame: CGRect) -> [String: Any] {
@@ -227,6 +260,12 @@ enum StageWindowPhysicalReader {
         var forward: [UInt64]?
         var reverse: [UInt32]?
         var inventory: [[String: Any]]?
+        var launch: UInt64? = nil
+    }
+
+    private enum MinimizedDescriptionPurpose {
+        case observation
+        case returnedOriginal(CGRect)
     }
 
     /// An existing bound AX receiver can outlive its WindowServer description
@@ -236,7 +275,25 @@ enum StageWindowPhysicalReader {
     static func confirmMinimizedWithoutDescription(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity,
         allowed: Bool, opening: MinimizedDescriptionSample,
         closing: () -> MinimizedDescriptionSample?) -> MinimizedDescriptionSample? {
-        guard allowed, let homeNumber = UInt64(home.record), homeNumber > 0 else { return nil }
+        guard allowed else { return nil }
+        return confirmMinimizedDescriptionSamples(id, home: home, purpose: .observation, opening: opening, closing: closing)
+    }
+
+    /// This read-only return seam is unavailable to a newly rebound receiver and
+    /// to an original recorded as visible. Home need not be the current desktop.
+    static func returnedMinimizedWithoutDescription(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity,
+        frame: SurfaceRect, allowMinimized: Bool, retainedStandardWindow: Bool,
+        opening: MinimizedDescriptionSample, closing: () -> MinimizedDescriptionSample?) -> Bool {
+        guard allowMinimized, retainedStandardWindow else { return false }
+        let expected = CGRect(x: frame.x, y: frame.y, width: frame.width, height: frame.height)
+        return confirmMinimizedDescriptionSamples(id, home: home, purpose: .returnedOriginal(expected),
+            opening: opening, closing: closing) != nil
+    }
+
+    private static func confirmMinimizedDescriptionSamples(_ id: ManagedWindowID, home: OrdinaryDesktopIdentity,
+        purpose: MinimizedDescriptionPurpose, opening: MinimizedDescriptionSample,
+        closing: () -> MinimizedDescriptionSample?) -> MinimizedDescriptionSample? {
+        guard let homeNumber = UInt64(home.record), homeNumber > 0 else { return nil }
         func matches(_ sample: MinimizedDescriptionSample) -> Bool {
             guard sample.pid == id.pid, sample.number == id.number, sample.minimized == true,
                   let frame = sample.frame, frame.width > 0, frame.height > 0,
@@ -246,10 +303,16 @@ enum StageWindowPhysicalReader {
                   onscreen.allSatisfy({ $0 > 0 }), Set(onscreen).count == onscreen.count,
                   !onscreen.contains(id.number), sample.forward == [homeNumber],
                   let reverse = sample.reverse, reverse.filter({ $0 == id.number }).count == 1,
-                  let inventory = sample.inventory,
-                  OrdinaryDesktopMembership.matches(display: home.display, record: homeNumber, uuid: home.uuid,
-                      exclusive: true, inventory: inventory, members: [homeNumber]) else { return false }
-            return true
+                  let inventory = sample.inventory else { return false }
+            switch purpose {
+            case .observation:
+                return OrdinaryDesktopMembership.matches(display: home.display, record: homeNumber, uuid: home.uuid,
+                    exclusive: true, inventory: inventory, members: [homeNumber])
+            case .returnedOriginal(let expected):
+                return sample.launch == id.launch && frame == expected &&
+                    OrdinaryDesktopMembership.restored(display: home.display, record: homeNumber, uuid: home.uuid,
+                        inventory: inventory, members: [homeNumber])
+            }
         }
         guard matches(opening), let closing = closing(), matches(closing),
               opening.frame == closing.frame, let firstInventory = opening.inventory,

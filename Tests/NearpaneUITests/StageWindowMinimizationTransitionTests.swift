@@ -246,4 +246,83 @@ import Testing
         #expect(!(await cue.resolve(.minimized, current: { true })))
         #expect(!cue.isWaiting && cue.deadline == 100.5)
     }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aScreenTurnInstallsOnePendingProbeBeforeTheSealedReadCanResume() async {
+        var now: TimeInterval = 100, starts = 0, ends = 0, installed = false
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { now })
+        let intent = StageWindowMinimization(event: UUID(), window: .init(pid: 42, birth: 17, number: 100),
+            lifetime: UUID(), source: .physicalTransition)
+        let observation = StageFinalMinimizationRead(current: { true }, begin: {
+            starts += 1; installed = true
+            return Task {
+                await cue.resolve(.unavailable, current: { true }) ? intent : nil
+            }
+        }, end: { ends += 1; cue.cancel() })
+        // The native task has not had a MainActor turn yet. Admission is already
+        // closed by the synchronous pending installation, not by a later Task.
+        #expect(observation.beginObservation() && installed && starts == 1)
+        #expect(!cue.isWaiting && cue.result == nil)
+        #expect(observation.beginObservation() && starts == 1)
+        var finished = false
+        let joined = Task {
+            let result = await observation.observe()
+            finished = true
+            return result
+        }
+        while !cue.isWaiting && !finished { await Task.yield() }
+        #expect(cue.isWaiting && !finished && starts == 1)
+        let originalNotice = UUID()
+        now += 0.026
+        #expect(cue.join(originalNotice))
+        now += 0.026
+        #expect(cue.complete(originalNotice, positive: true))
+        #expect(await joined.value == intent)
+        #expect(await observation.observe() == intent && starts == 1)
+        #expect(cue.deadline == 100.5 && intent.source == .physicalTransition)
+        observation.finish(); observation.finish()
+        #expect(ends == 1 && !observation.beginObservation() && starts == 1)
+    }
+
+    @Test(.timeLimit(.minutes(1)), arguments: ["context", "scope-end", "cancel"])
+    func aPrearmedReadCannotWaitBeyondItsCapturedContextOrStartAnotherProbe(_ boundary: String) async {
+        var current = true, starts = 0, ends = 0, finished = false
+        let cue = StageWindowEngineHost.MinimizationNoticeCue(deadline: 100.5, clock: { 100.2 })
+        let observation = StageFinalMinimizationRead(current: { current }, begin: {
+            starts += 1
+            return Task {
+                _ = await cue.resolve(.unavailable, current: { current })
+                return nil
+            }
+        }, end: { ends += 1; cue.cancel() })
+        #expect(observation.beginObservation())
+        let joined = Task {
+            let result = await observation.observe()
+            finished = true
+            return result
+        }
+        while !cue.isWaiting && !finished { await Task.yield() }
+        #expect(cue.isWaiting && starts == 1)
+        switch boundary {
+        case "context": current = false
+        case "scope-end": observation.finish()
+        default: joined.cancel()
+        }
+        #expect(await joined.value == nil)
+        observation.finish()
+        #expect(ends == 1 && starts == 1 && !observation.beginObservation())
+        #expect(!cue.isWaiting && !cue.join(UUID()))
+    }
+
+    @Test func aRejectedPrearmedStartCannotMintAnotherObservationBudget() async {
+        var starts = 0, ends = 0
+        let observation = StageFinalMinimizationRead(current: { true }, begin: {
+            starts += 1; return nil
+        }, end: { ends += 1 })
+        #expect(!observation.beginObservation())
+        #expect(await observation.observe() == nil)
+        #expect(!observation.beginObservation() && starts == 1)
+        observation.finish(); observation.finish()
+        #expect(ends == 1)
+    }
 }
