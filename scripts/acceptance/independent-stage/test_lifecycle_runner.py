@@ -23,8 +23,14 @@ class LifecycleRunnerTests(unittest.TestCase):
         self.assertEqual(stable_owner_scope([sample(), sample()])["surfaceStatus"], 1)
         self.assertEqual(stable_owner_scope([sample(2), sample(2)])["surfaceStatus"], 0)
         self.assertEqual(stable_owner_scope([sample(0, False), sample(0, False)])["surfaceStatus"], 0)
-        for bad in (sample(2), sample(status=False), sample(descriptionCount=54), sample(ownerSurfaceCount=0)):
+        for bad in (sample(2), sample(status=False), sample(descriptionCount=54), sample(ownerSurfaceCount=0), sample(listed=1)):
             self.assertIsNone(stable_owner_scope([sample(), bad]))
+        numeric_predicate = sample()
+        numeric_predicate["originalMinimizedAtHome"] = 1
+        self.assertIsNone(stable_owner_scope([numeric_predicate, numeric_predicate]))
+        numeric_singleton = sample()
+        numeric_singleton["owner"]["singletonAXWindow"] = 1
+        self.assertIsNone(stable_owner_scope([numeric_singleton, numeric_singleton]))
         missing = sample()
         missing["owner"]["axWindowsRead"] = -25204
         self.assertIsNone(stable_owner_scope([missing, missing]))

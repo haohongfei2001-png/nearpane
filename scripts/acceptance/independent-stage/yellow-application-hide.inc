@@ -11,7 +11,8 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
         docs.count==(held?2u:1u)&&[docs[0][@"number"] isEqual:t[@"number"]]&&[s[@"otherInteractiveWindowCount"] isEqual:@0]&&
         (!held||[docs[1][@"number"] isEqual:held[@"identity"][@"number"]]);
     AXUIElementRef owner=bound?AXUIElementCreateApplication(pid):NULL;CFTypeRef raw=NULL;
-    AXError rc=owner?AXUIElementSetMessagingTimeout(owner,.10):kAXErrorFailure;
+    AXError timeout=owner?AXUIElementSetMessagingTimeout(owner,.10):kAXErrorFailure;
+    AXError rc=timeout;
     if(rc==kAXErrorSuccess)rc=AXUIElementCopyAttributeValue(owner,kAXWindowsAttribute,&raw);
     NSArray *windows=rc==kAXErrorSuccess&&raw&&CFGetTypeID(raw)==CFArrayGetTypeID()?(__bridge NSArray *)raw:nil;
     NSUInteger originalMatches=0,peerMatches=0;
@@ -26,18 +27,18 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
     // AXHidden is a fresh read from the identified owner. NSRunningApplication
     // properties can remain cached until the next main run-loop turn.
     CFTypeRef hiddenAttribute=NULL;
-    AXError hiddenRead=owner?AXUIElementCopyAttributeValue(owner,kAXHiddenAttribute,&hiddenAttribute):kAXErrorFailure;
+    AXError hiddenRead=timeout==kAXErrorSuccess?AXUIElementCopyAttributeValue(owner,kAXHiddenAttribute,&hiddenAttribute):timeout;
     BOOL hiddenBoolean=hiddenRead==kAXErrorSuccess&&hiddenAttribute&&CFGetTypeID(hiddenAttribute)==CFBooleanGetTypeID();
-    id hiddenValue=hiddenBoolean?@(CFBooleanGetValue((CFBooleanRef)hiddenAttribute)):NSNull.null;
+    id hiddenValue=hiddenBoolean?[NSNumber numberWithBool:CFBooleanGetValue((CFBooleanRef)hiddenAttribute)]:NSNull.null;
     if(hiddenAttribute)CFRelease(hiddenAttribute);
     NPStageOwnerCensus census={0};
     int ownerScope=measureSurfaces&&bound?np_stage_owner_surface_census([t[@"number"] unsignedIntValue],pid,[t[@"birth"] unsignedLongLongValue],&census):-1;
     NSDictionary *result=@{@"externalOwnerSurfaces":measureSurfaces?@{@"status":@(ownerScope),@"openingCount":@(census.opening_count),
         @"descriptionCount":@(census.description_count),@"closingCount":@(census.closing_count),
         @"ownerSurfaceCount":ownerScope>=0?@(census.owner_surfaces):NSNull.null,
-        @"originalPresent":ownerScope>=0?@(census.original_present!=0):NSNull.null}:NSNull.null,@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
+        @"originalPresent":ownerScope>=0?[NSNumber numberWithBool:census.original_present!=0]:NSNull.null}:NSNull.null,@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
         @"allOriginalAXWindows":@(complete),@"allFixtureDocuments":@(fixture),@"primaryAXOccurrences":@(originalMatches),@"peerAXOccurrences":@(peerMatches),
-        @"singletonAXWindow":@(complete&&!held),@"singletonFixture":@(fixture&&!held),@"appKitDocumentCount":@(docs.count),
+        @"singletonAXWindow":[NSNumber numberWithBool:complete&&!held],@"singletonFixture":[NSNumber numberWithBool:fixture&&!held],@"appKitDocumentCount":@(docs.count),
         @"otherInteractiveWindows":s[@"otherInteractiveWindowCount"]?:NSNull.null,@"fixtureUptime":s[@"uptime"]?:NSNull.null,
         @"fixtureHidden":fixture?s[@"applicationHidden"]?:NSNull.null:NSNull.null,@"workspaceHidden":bound?@(app.hidden):NSNull.null,
         @"ownerAXHiddenRead":@(hiddenRead),@"ownerAXHidden":hiddenValue,
@@ -118,7 +119,7 @@ static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumbe
             [s[@"epoch"] isEqual:@(epoch)]&&bystanders&&[inventory isEqual:allSpaces()]&&[o[@"allFixtureDocuments"] isEqual:@YES]&&
             (roster||(!held&&[o[@"ownerAXCount"] isEqual:@0]));
         [samples addObject:@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),
-            @"heldPeer":peer?:NSNull.null,@"onlyRetainedPeerOmittedWhileAppHidden":@(projection),@"exactOriginalOwnerScope":@(roster),@"originalMinimizedAtHome":@(mini&&(!held||[peer[@"verified"] isEqual:@YES]))}];
+            @"heldPeer":peer?:NSNull.null,@"onlyRetainedPeerOmittedWhileAppHidden":@(projection),@"exactOriginalOwnerScope":@(roster),@"originalMinimizedAtHome":[NSNumber numberWithBool:mini&&(!held||[peer[@"verified"] isEqual:@YES])]}];
     }
     return samples;
 }
