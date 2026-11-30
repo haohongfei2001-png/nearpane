@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 _Static_assert(sizeof(NPSpacesWorkerRequest)==264,"Spaces worker request ABI");
+_Static_assert(sizeof(NPSpacesSiblingWorkerRequest)==520,"Spaces original sibling ticket ABI");
 _Static_assert(sizeof(NPSpacesWorkerReply)==144,"Spaces worker reply ABI");
 static uint64_t engine;
 static pid_t parentPID;
@@ -175,7 +176,8 @@ static int serve(void) {
         NPSpacesWorkerReply ready={.operation=NP_SW_READY,.transport=created};
         if(!writeReply(&ready)){if(engine)releaseAfterChannelLoss("ready-channel-lost");return 1;}
         if(created!=NP_OK)return 1;
-        uint8_t buffer[sizeof(NPSpacesWorkerRequest)]={0};size_t used=0;
+        NPSpacesSiblingWorkerRequest packet={0};
+        size_t used=0, needed=sizeof(NPSpacesWorkerRequest);
         const char *ended="host-eof";
         for(;;) {@autoreleasepool {
             if(!parentStillOwnsChannel()){ended="parent-exited-or-execed";break;}
@@ -186,18 +188,22 @@ static int serve(void) {
             if(sources[1].revents){ended="parent-exited-or-execed";break;}
             if(!sources[0].revents)continue;
             if(sources[0].revents&(POLLERR|POLLNVAL)){ended="host-channel-failed";break;}
-            ssize_t n=read(STDIN_FILENO,buffer+used,sizeof(buffer)-used);
+            ssize_t n=read(STDIN_FILENO,(uint8_t *)&packet+used,needed-used);
             if(n<0 && (errno==EINTR || errno==EAGAIN || errno==EWOULDBLOCK))continue;
             if(n<=0){ended=used?"host-eof-partial-packet":"host-eof";break;}
-            used+=(size_t)n;if(used<sizeof(buffer))continue;
-            NPSpacesWorkerRequest message;memcpy(&message,buffer,sizeof(message));used=0;
+            used+=(size_t)n;if(used<needed)continue;
+            NPSpacesWorkerRequest message=packet.command;
             if(!np_spaces_worker_packet_valid(&message)){ended="protocol-rejected";break;}
+            if(message.size>used){needed=message.size;continue;}
+            used=0;needed=sizeof(NPSpacesWorkerRequest);
             if(message.operation==NP_SW_REVOKE){(void)np_engine_revoke(engine);continue;}
             if(message.operation==NP_SW_CANCEL){(void)np_engine_cancel(engine,message.ticket);continue;}
             NPSpacesWorkerReply response={.operation=message.operation,.serial=message.serial,.ticket=message.ticket,
                 .receipt=emptyReceipt()};
-            if(message.operation==NP_SW_SUBMIT) {
-                response.transport=np_engine_submit(engine,&message.request,&response.ticket);
+            if(message.operation==NP_SW_SUBMIT || message.operation==NP_SW_SUBMIT_MINIMIZED_SIBLING) {
+                response.transport=message.operation==NP_SW_SUBMIT
+                    ? np_engine_submit(engine,&message.request,&response.ticket)
+                    : np_engine_submit_minimized_with_sibling(engine,&message.request,&packet.sibling,packet.hid,&response.ticket);
                 if(response.transport==NP_OK)[pending addObject:@(response.ticket)];
             } else if(message.operation==NP_SW_POLL) {
                 response.transport=np_engine_poll(engine,message.ticket,&response.receipt);
@@ -223,6 +229,11 @@ static int protocolSelfTest(void) {
     p.serial=0;if(!np_spaces_worker_packet_valid(&p))return 5;
     p.operation=NP_SW_CANCEL;if(np_spaces_worker_packet_valid(&p))return 6;
     p.ticket=1;if(!np_spaces_worker_packet_valid(&p))return 7;
+    p.serial=1;p.ticket=0;p.operation=NP_SW_SUBMIT_MINIMIZED_SIBLING;p.request.operation=NP_HIDE_MINIMIZED;
+    if(np_spaces_worker_packet_valid(&p))return 9;
+    p.size=sizeof(NPSpacesSiblingWorkerRequest);if(!np_spaces_worker_packet_valid(&p))return 10;
+    p.request.operation=NP_SHOW;if(np_spaces_worker_packet_valid(&p))return 11;
+    p.operation=NP_SW_SUBMIT;if(np_spaces_worker_packet_valid(&p))return 12;
     NSString *path=@"/profile/Nearpane/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine";
     NSString *log=@"/profile/Nearpane/spaces-worker-test.jsonl";
     if(!profileOwnsWorker(path,log,@"test") || profileOwnsWorker(path,log,@"other") ||

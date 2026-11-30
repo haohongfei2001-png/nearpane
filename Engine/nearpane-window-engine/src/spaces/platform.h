@@ -45,6 +45,17 @@ void *np_stage_minimized_focus(uint32_t number,int32_t pid,uint64_t birth);
 int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t number,int32_t pid,uint64_t birth);
 int32_t np_stage_clear_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth,void *focus,
     const void *authority,int32_t (*allowed)(const void *));
+typedef struct {
+    int32_t connection,pid;
+    uint64_t birth,home,hidden;
+    uint32_t target,receiver;
+    double target_rect[4],receiver_rect[4];
+    uint32_t hid[5];
+} NPStageSiblingScope;
+void np_stage_input_counts(uint32_t counts[5]);
+int32_t np_stage_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *scope);
+int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *scope,
+    const void *authority,int32_t (*allowed)(const void *));
 void np_stage_release(void *handle);
 // focus_same remains Boolean. Only a read of the retained original Finder desktop
 // can separately report AXRole CannotComplete; that error never grants focus.

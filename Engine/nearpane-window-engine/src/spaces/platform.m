@@ -767,4 +767,80 @@ int32_t np_stage_clear_minimized(void *handle,uint32_t n,int32_t pid,uint64_t st
     return AXUIElementSetAttributeValue((AXUIElementRef)handle,kAXMinimizedAttribute,kCFBooleanFalse)
         ==kAXErrorSuccess ? 1 : -1;
 }
+// These five physical event counters carry no keycodes, pointer coordinates or text.
+void np_stage_input_counts(uint32_t counts[5]) {
+    const CGEventType types[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    for(unsigned i=0;i<5;i++) counts[i]=CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]);
+}
+static BOOL siblingInputUnchanged(const NPStageSiblingScope *s) {
+    uint32_t counts[5]; np_stage_input_counts(counts);
+    return memcmp(s->hid,counts,sizeof(counts))==0;
+}
+// Return 1 for the actual original visible receiver, 2 for its exact hidden
+// sibling and 0 for every other focus, missing observation or changed input.
+int32_t np_stage_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *s) {
+    @autoreleasepool {
+        if(!s || !focus || !target || !sibling || s->target==s->receiver || s->pid<=1 || !s->birth ||
+           CFEqual(target,sibling) || !siblingInputUnchanged(s))return 0;
+        NSArray *saved=(__bridge NSArray *)focus;
+        if(saved.count!=4 || [saved[0] intValue]!=s->pid || [saved[1] unsignedLongLongValue]!=s->birth ||
+           [saved[2] unsignedIntValue]!=s->receiver || !CFEqual((__bridge CFTypeRef)saved[3],sibling))return 0;
+        pid_t front=0;uint64_t ownerBirth=0;uint32_t n=0;AXUIElementRef actual=NULL;
+        BOOL ok=readFocusObservation(&front,&ownerBirth,&n,&actual,NULL,NULL,YES);
+        int disposition=0;
+        if(ok && actual && front==s->pid && ownerBirth==s->birth && siblingInputUnchanged(s)) {
+            if(n==s->receiver && CFEqual(actual,sibling))disposition=1;
+            else if(n==s->target && CFEqual(actual,target))disposition=2;
+        }
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesMinimizedSiblingFocus\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"frontPID\":%d,\"frontBirth\":%llu,\"actualFocus\":%u,\"disposition\":%d}\n",
+            s->pid,(unsigned long long)s->birth,s->target,s->receiver,front,(unsigned long long)ownerBirth,n,disposition);
+        if(actual)CFRelease(actual);
+        return disposition;
+    }
+}
+static BOOL matchesSiblingSurface(const NPStageSiblingScope *s,void *handle,BOOL isReceiver) {
+    uint32_t n=isReceiver?s->receiver:s->target;
+    uint64_t where=isReceiver?s->home:s->hidden,other=isReceiver?s->hidden:s->home,spaces[2];
+    const double *rect=isReceiver?s->receiver_rect:s->target_rect;
+    NPStageWindow row={0};
+    if(np_stage_check_bound_status(handle,n,s->pid,s->birth,isReceiver,isReceiver?0:1)!=1 ||
+       np_stage_is_minimized(handle)!=0 ||
+       np_stage_window(n,&row)!=1 || row.number!=n || row.pid!=s->pid || row.birth!=s->birth ||
+       row.layer_zero!=1 || row.onboard!=isReceiver || np_stage_membership(s->connection,n,spaces,2)!=1 ||
+       spaces[0]!=where || minimizedSurfaceMatches(s->connection,where,n)!=1 ||
+       minimizedSurfaceMatches(s->connection,other,n)!=0)return NO;
+    for(int i=0;i<4;i++)if(!isfinite(rect[i]) || rect[i]!=row.rect[i])return NO;
+    return YES;
+}
+static int32_t rejectSiblingRaise(const NPStageSiblingScope *s,const char *phase,AXError error) {
+    if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+        "{\"event\":\"spacesMinimizedSiblingRaiseRefused\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"phase\":\"%s\",\"axError\":%d}\n",
+        s->pid,(unsigned long long)s->birth,s->target,s->receiver,phase,error);
+    return 0;
+}
+int32_t np_stage_return_sibling_focus(void *focus,void *target,void *sibling,const NPStageSiblingScope *s,
+    const void *authority,int32_t (*allowed)(const void *)) {
+    @autoreleasepool {
+        if(!authority || !allowed || !s || !s->home || !s->hidden || s->home==s->hidden ||
+           !allowed(authority) || np_stage_sibling_focus(focus,target,sibling,s)!=2)return 0;
+        CFArrayRef actions=NULL;
+        AXError advertised=AXUIElementCopyActionNames((AXUIElementRef)sibling,&actions);
+        BOOL canRaise=advertised==kAXErrorSuccess && actions && CFArrayContainsValue(actions,
+            CFRangeMake(0,CFArrayGetCount(actions)),kAXRaiseAction);
+        if(actions)CFRelease(actions);
+        if(!canRaise)return rejectSiblingRaise(s,"advertised-action",advertised);
+        if(!matchesSiblingSurface(s,target,NO))return rejectSiblingRaise(s,"hidden-original",kAXErrorSuccess);
+        if(!matchesSiblingSurface(s,sibling,YES))return rejectSiblingRaise(s,"visible-receiver",kAXErrorSuccess);
+        if(np_stage_sibling_focus(focus,target,sibling,s)!=2)return rejectSiblingRaise(s,"original-focus",kAXErrorSuccess);
+        if(!allowed(authority) || !siblingInputUnchanged(s) ||
+           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=s->pid || birth(s->pid)!=s->birth)
+            return rejectSiblingRaise(s,"original-authority",kAXErrorSuccess);
+        AXError result=AXUIElementPerformAction((AXUIElementRef)sibling,kAXRaiseAction);
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesMinimizedSiblingRaise\",\"pid\":%d,\"birth\":%llu,\"original\":%u,\"sibling\":%u,\"axError\":%d}\n",
+            s->pid,(unsigned long long)s->birth,s->target,s->receiver,result);
+        return result==kAXErrorSuccess?1:-1;
+    }
+}
 #include "installed-fixture.inc"

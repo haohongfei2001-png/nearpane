@@ -12,6 +12,10 @@ mod mac {
     unsafe extern "C" fn mini_write_allowed<A: Authority>(ctx: *const c_void) -> i32 {
         i32::from(unsafe { &*ctx.cast::<A>() }.active().is_ok())
     }
+    // The caller borrows this authority only across one synchronous AX action.
+    unsafe extern "C" fn sibling_write_allowed<F: Fn() -> bool>(ctx: *const c_void) -> i32 {
+        i32::from(unsafe { &*ctx.cast::<F>() }())
+    }
     unsafe extern "C" fn still_allowed(ctx: *mut c_void) -> i32 {
         (!ctx.is_null() && unsafe { &*ctx.cast::<PanelPermit>() }.allowed()) as i32
     }
@@ -53,6 +57,10 @@ mod mac {
         fn np_stage_is_minimized(witness: *mut c_void) -> i32;
         fn np_stage_minimized_focus(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_confirm_minimized_focus(focus: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
+        fn np_stage_input_counts(out: *mut u32);
+        fn np_stage_sibling_focus(focus: *mut c_void, target: *mut c_void, sibling: *mut c_void, scope: *const SiblingScope) -> i32;
+        fn np_stage_return_sibling_focus(focus: *mut c_void, target: *mut c_void, sibling: *mut c_void, scope: *const SiblingScope,
+            authority: *const c_void, allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
         fn np_stage_clear_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64, focus: *mut c_void,
             authority: *const c_void, allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
         fn np_stage_check_bound_status(
@@ -339,6 +347,23 @@ mod mac {
             if unsafe { np_stage_confirm_minimized_focus(focus.0.as_ptr(), w.number, w.pid, w.birth) } == 1 {
                 Ok(())
             } else { Err(unknown(Why::MinimizedFocus)) }
+        }
+        fn physical_input(&self) -> Check<[u32; 5]> {
+            let mut counts = [0; 5]; unsafe { np_stage_input_counts(counts.as_mut_ptr()) }; Ok(counts)
+        }
+        fn sibling_focus(&self, focus: &Reference, target: &Witness, sibling: &Witness, scope: &SiblingScope) -> Check<SiblingFocus> {
+            let (Witness::Minimized(target), Witness::Document(receiver)) = (target, sibling) else { return Err(unknown(Why::Identity)); };
+            match unsafe { np_stage_sibling_focus(focus.0.as_ptr(), target.0.as_ptr(), receiver.0.as_ptr(), scope) } {
+                1 => Ok(SiblingFocus::Receiver),
+                2 => Ok(SiblingFocus::MinimizedOriginal),
+                _ => Err(unknown(Why::MinimizedFocus)),
+            }
+        }
+        fn return_sibling_focus<F: Fn() -> bool>(&self, focus: &Reference, target: &Witness, sibling: &Witness,
+                                              scope: &SiblingScope, allowed: &F) -> Delivery {
+            let (Witness::Minimized(target), Witness::Document(receiver)) = (target, sibling) else { return Delivery::Refused; };
+            delivery(unsafe { np_stage_return_sibling_focus(focus.0.as_ptr(), target.0.as_ptr(), receiver.0.as_ptr(), scope,
+                (allowed as *const F).cast(), sibling_write_allowed::<F>) })
         }
         fn clear_minimized<A: Authority>(&mut self, w: Window, witness: &Witness, focus: &Reference, a: &A) -> Delivery {
             let Witness::Minimized(reference) = witness else { return Delivery::Refused; };

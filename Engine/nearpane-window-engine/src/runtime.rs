@@ -260,6 +260,7 @@ impl State {
 }
 struct Job {
     id: u64,
+    sibling: Option<MinimizedSibling>,
     r: Request,
     began: Instant,
     cancelled: Arc<AtomicBool>,
@@ -359,7 +360,11 @@ impl Session {
         })
     }
     pub fn submit(&self, r: Request) -> Result<u64, u32> {
-        self.enqueue(r, None)
+        self.enqueue(r, None, None)
+    }
+    pub fn submit_with_sibling(&self, r: Request, sibling: MinimizedSibling) -> Result<u64, u32> {
+        if !r.names_minimized_sibling(&sibling.request) { return Err(INVALID); }
+        self.enqueue(r, None, Some(sibling))
     }
     pub fn submit_corner_hide(&self, r: Request, child: i32, birth: u64, writer: i32) -> Result<u64, u32> {
         if !r.valid() || r.backend != CORNER || r.operation != HIDE || child <= 1 || birth == 0 {
@@ -369,9 +374,9 @@ impl Session {
             return Err(INCOMPATIBLE);
         }
         let peer = GuardianPeer::open(child, birth, writer).ok_or(INCOMPATIBLE)?;
-        self.enqueue(r, Some(Arc::new(peer)))
+        self.enqueue(r, Some(Arc::new(peer)), None)
     }
-    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>) -> Result<u64, u32> {
+    fn enqueue(&self, r: Request, guardian: Option<Arc<GuardianPeer>>, sibling: Option<MinimizedSibling>) -> Result<u64, u32> {
         if !r.valid() || r.epoch != self.epoch.load(Ordering::Acquire) {
             return Err(INVALID);
         }
@@ -402,7 +407,7 @@ impl Session {
             },
         );
         if let Err(error) = self.tx.try_send(Job {
-            id,
+            id, sibling,
             r,
             began,
             cancelled,
@@ -543,7 +548,10 @@ fn process(
     } else if r.writes() && !may_enter {
         Outcome::new(UNSUPPORTED)
     } else if let Some(b) = backends.get(r.backend) {
-        catch_unwind(AssertUnwindSafe(|| b.execute(&r, &control))).unwrap_or(Outcome::new(UNKNOWN))
+        catch_unwind(AssertUnwindSafe(|| match &job.sibling {
+            Some(sibling) => b.execute_with_sibling(&r, sibling, &control),
+            None => b.execute(&r, &control),
+        })).unwrap_or(Outcome::new(UNKNOWN))
     } else {
         Outcome::new(UNSUPPORTED)
     };

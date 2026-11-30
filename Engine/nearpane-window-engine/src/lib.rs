@@ -211,6 +211,20 @@ pub unsafe extern "C" fn np_engine_submit(
     })
 }
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn np_engine_submit_minimized_with_sibling(
+    handle: u64, original: *const Request, sibling: *const Request, hid: *const [u32; 5], out: *mut u64,
+) -> u32 {
+    boundary(|| {
+        output(out)?;
+        unsafe { out.write(0); header(original)?; header(sibling)?; }
+        if hid.is_null() || !hid.is_aligned() { return Err(INVALID); }
+        let proof = MinimizedSibling { request: unsafe { sibling.read() }, hid: unsafe { hid.read() } };
+        let ticket = find(handle)?.submit_with_sibling(unsafe { original.read() }, proof)?;
+        unsafe { out.write(ticket) };
+        Ok(())
+    })
+}
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn np_engine_submit_guarded_corner_hide(
     handle: u64,
     request: *const Request,

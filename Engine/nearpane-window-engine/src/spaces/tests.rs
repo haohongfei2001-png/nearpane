@@ -117,6 +117,10 @@ struct Fake {
     minimize_writes: Vec<(u32, u64, bool)>,
     refuse_unminimize: bool,
     mini_focus_reads: Cell<u32>,
+    sibling_reads: RefCell<VecDeque<Option<SiblingFocus>>>,
+    sibling_attempts: Cell<u32>,
+    sibling_delivery: Option<Delivery>,
+    sibling_action_cost: Duration,
     lost_mini_focus_at: Option<u32>,
     unminimize_returns_to_desktop: bool,
     unminimize_observation_delay: Duration,
@@ -307,6 +311,20 @@ impl Platform for Fake {
     }
     fn confirm_minimized_focus(&self, w: Window, focus: &u32) -> Check<()> {
         if self.minimized_focus(w)? == *focus { Ok(()) } else { Err(unknown(Why::MinimizedFocus)) }
+    }
+    fn physical_input(&self) -> Check<[u32; 5]> { Ok([7; 5]) }
+    fn sibling_focus(&self, original: &u32, _target: &u64, receiver: &u64, proof: &SiblingScope) -> Check<SiblingFocus> {
+        if *original != proof.receiver || self.windows[&proof.receiver].2 != *receiver || proof.hid != [7; 5] {
+            return Err(unknown(Why::Identity));
+        }
+        self.sibling_reads.borrow_mut().pop_front().flatten().ok_or(unknown(Why::MinimizedFocus))
+    }
+    fn return_sibling_focus<F: Fn() -> bool>(&self, _original: &u32, _target: &u64, _receiver: &u64,
+                                          proof: &SiblingScope, allowed: &F) -> Delivery {
+        self.wait(self.sibling_action_cost);
+        if !allowed() || proof.hid != [7; 5] { return Delivery::Refused; }
+        self.sibling_attempts.set(self.sibling_attempts.get() + 1);
+        self.sibling_delivery.unwrap_or(Delivery::Accepted)
     }
     fn clear_minimized<A: Authority>(&mut self, w: Window, witness: &u64, focus: &u32, a: &A) -> Delivery {
         if self.confirm_minimized_focus(w, focus).is_err() || a.active().is_err() { return Delivery::Refused; }
@@ -1705,6 +1723,64 @@ fn yellow_requires_the_same_input_receiver_in_both_completed_observations() {
     }
 }
 
+#[test]
+fn yellow_returns_an_exact_original_sibling_once_and_demands_two_post_action_proofs() {
+    use SiblingFocus::{Receiver, MinimizedOriginal as Hidden};
+    for (reads, delivery, cost, passes, attempts) in [
+        (vec![Some(Receiver),Some(Receiver),Some(Hidden),Some(Receiver),Some(Receiver)], Delivery::Accepted, Duration::ZERO, true, 1),
+        (vec![Some(Receiver);4], Delivery::Accepted, Duration::ZERO, true, 0),
+        (vec![Some(Receiver),Some(Receiver),None], Delivery::Accepted, Duration::ZERO, false, 0),
+        (vec![Some(Receiver),Some(Receiver),Some(Receiver),Some(Hidden)], Delivery::Accepted, Duration::ZERO, false, 0),
+        (vec![Some(Receiver),Some(Receiver),Some(Hidden),Some(Hidden)], Delivery::Accepted, Duration::ZERO, false, 1),
+        (vec![Some(Receiver),Some(Receiver),Some(Hidden),Some(Receiver),None], Delivery::Accepted, Duration::ZERO, false, 1),
+        (vec![Some(Receiver),Some(Receiver),Some(Hidden)], Delivery::Uncertain, Duration::ZERO, false, 1),
+        (vec![Some(Receiver),Some(Receiver),Some(Hidden)], Delivery::Accepted, MINIMIZE_COMPLETION_BUDGET, false, 0),
+    ] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        let mut hide = request(1, HIDE_MINIMIZED, 3);
+        let mut sibling = request(3, READBACK, 3);
+        hide.epoch = 1; hide.timeout_ms = 3000;
+        sibling.epoch = hide.epoch; sibling.timeout_ms = hide.timeout_ms;
+        assert_eq!(state.run(&sibling, &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.sibling_reads = RefCell::new(reads.into());
+        state.sys.sibling_delivery = Some(delivery);
+        state.sys.sibling_action_cost = cost;
+        let result = state.run_with_sibling(&hide, &guard, Some(&MinimizedSibling { request: sibling, hid: [7;5] }));
+        assert_eq!(result.status == PASS, passes);
+        assert_eq!(state.sys.sibling_attempts.get(), attempts);
+        assert!(state.sys.sibling_reads.borrow().is_empty());
+        assert_eq!(state.sys.minimize_writes.len(), 1);
+        assert_eq!(state.sys.windows[&3].1, 10);
+        assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+        assert_eq!(state.sys.windows[&1].1, 10);
+    }
+}
+#[test]
+fn yellow_sibling_must_be_the_exact_remembered_lease_and_correlated_read_descriptor() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    let mut hide = request(1, HIDE_MINIMIZED, 3);
+    hide.epoch=1;hide.timeout_ms=3000;
+    let mut original = request(3, READBACK, 3);
+    original.epoch=1;original.timeout_ms=3000;
+    assert_eq!(state.run(&original, &guard).status, PASS);
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    for change in 0..14 {
+        let mut candidate = original;
+        match change {
+            0 => candidate.group=[99;16], 1 => candidate.member=[99;16], 2 => candidate.lifetime=[99;16],
+            3 => candidate.generation=[99;16], 4 => candidate.display=[99;16], 5 => candidate.native_space=[99;16],
+            6 => candidate.birth+=1, 7 => candidate.pid+=1, 8 => candidate.epoch+=1, 9 => candidate.intent=[99;16],
+            10 => candidate.operation=HIDE, 11 => candidate.frame.x+=1., 12 => candidate.native_id+=1, _ => {},
+        };
+        assert_ne!(state.run_with_sibling(&hide,&guard,Some(&MinimizedSibling {request: candidate, hid: [if change == 13 { 8 } else { 7 };5]})).status,PASS);
+        assert!(state.sys.minimize_writes.is_empty());
+        assert_eq!(state.sys.sibling_attempts.get(),0);
+        assert_eq!(state.sys.windows[&1].1,10);
+    }
+}
 #[test]
 fn yellow_button_adoption_moves_the_minimized_window_before_removing_its_dock_item() {
     let (mut s, a) = setup();

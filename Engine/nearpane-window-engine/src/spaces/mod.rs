@@ -181,6 +181,18 @@ struct Seen {
     rect: [f64; 4],
 }
 
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct SiblingScope {
+    connection: i32, pid: i32,
+    birth: u64, home: u64, hidden: u64,
+    target: u32, receiver: u32,
+    target_rect: [f64; 4], receiver_rect: [f64; 4],
+    hid: [u32; 5],
+}
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SiblingFocus { Receiver, MinimizedOriginal }
+
 trait Platform {
     type Witness: Clone;
     type MinimizedFocus;
@@ -209,6 +221,15 @@ trait Platform {
     fn minimized(&self, _w: &Self::Witness) -> Check<bool> { Ok(false) }
     fn minimized_focus(&self, _w: Window) -> Check<Self::MinimizedFocus> { Err(unknown(Why::MinimizedFocus)) }
     fn confirm_minimized_focus(&self, _w: Window, _focus: &Self::MinimizedFocus) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
+    fn physical_input(&self) -> Check<[u32; 5]> { Err(unknown(Why::MinimizedFocus)) }
+    fn sibling_focus(&self, _focus: &Self::MinimizedFocus, _target: &Self::Witness,
+                     _sibling: &Self::Witness, _scope: &SiblingScope) -> Check<SiblingFocus> {
+        Err(unknown(Why::MinimizedFocus))
+    }
+    fn return_sibling_focus<F: Fn() -> bool>(&self, _focus: &Self::MinimizedFocus, _target: &Self::Witness,
+                            _sibling: &Self::Witness, _scope: &SiblingScope, _allowed: &F) -> Delivery {
+        Delivery::Refused
+    }
     fn clear_minimized<A: Authority>(&mut self, _w: Window, _witness: &Self::Witness, _focus: &Self::MinimizedFocus, _a: &A) -> Delivery { Delivery::Refused }
     fn transparent_canary(&self, _w: &Self::Witness) -> bool {
         false
@@ -818,7 +839,7 @@ impl<P: Platform> State<P> {
         self.visible.remove(&lease.window);
         self.moved(c, lease, sid, true, route, &top, a)
     }
-    fn hide_minimized(&mut self, c: i32, lease: Lease, expected: [f64; 4], route: Route, a: &impl Authority) -> Check<()> {
+    fn hide_minimized(&mut self, c: i32, lease: Lease, expected: [f64; 4], route: Route, a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<()> {
         let top = self.topology(c, lease.slot.home)?;
         if !top.iter().any(|d| d.id == lease.slot.home.id && d.current == 1)
             || self.owned.len() >= LIMIT || self.owned.contains_key(&lease.window)
@@ -833,8 +854,27 @@ impl<P: Platform> State<P> {
         // An active app can make its last window key again when AXMinimized is
         // cleared, even on a hidden Space. Retain the actual alternate input
         // receiver before acquiring a slot. Never manufacture a handoff.
+        let sibling = if let Some(request) = sibling {
+            let q = &request.request;
+            let named = Lease::from(q)?;
+            let saved = self.visible.get(&named.window).filter(|s| s.lease == named).ok_or(fail(Why::Unowned))
+                .inspect_err(|&fault| trace_fault("minimized-sibling-original-lease", named, 0, fault))?;
+            if self.owned.contains_key(&named.window) { return Err(fail(Why::Conflict)); }
+            let frame = [q.frame.x, q.frame.y, q.frame.width, q.frame.height];
+            let hid = request.hid;
+            if self.sys.physical_input()? != hid { return Err(unknown(Why::MinimizedFocus)); }
+            if self.view(c, named, &saved.witness, 0, false)?.rect != frame { return Err(unknown(Why::Identity)); }
+            Some((named, saved.witness.clone(), SiblingScope {
+                connection: c, pid: lease.window.pid, birth: lease.window.birth, home: lease.slot.home.id, hidden: 0,
+                target: lease.window.number, receiver: named.window.number, target_rect: before.rect, receiver_rect: frame, hid,
+            }))
+        } else { None };
         let focus = self.sys.minimized_focus(lease.window)
             .inspect_err(|&fault| trace_fault("minimized-focus-before-slot", lease, 0, fault))?;
+        if let Some((_, receiver, proof)) = &sibling
+            && self.sys.sibling_focus(&focus, &witness, receiver, proof)? != SiblingFocus::Receiver {
+            return Err(unknown(Why::MinimizedFocus));
+        }
         let sid = self.get_slot(c, lease, &witness, &top, a, true)?;
         self.scope(c, lease.slot.home, &top, a)?;
         self.sys.confirm_minimized_focus(lease.window, &focus)
@@ -859,12 +899,21 @@ impl<P: Platform> State<P> {
         // Clearing Dock minimization is safe only after exclusive hidden-Space
         // membership is independently observed. Never reveal first and hide later.
         a.active()?;
+        let sibling = sibling.map(|(named, receiver, mut proof)| { proof.hidden = sid; (named, receiver, proof) });
+        if let Some((named, receiver, proof)) = &sibling {
+            if self.view(c, *named, receiver, sid, false)?.rect != proof.receiver_rect ||
+               self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? != SiblingFocus::Receiver {
+                return Err(unknown(Why::MinimizedFocus));
+            }
+        }
         if self.sys.clear_minimized(lease.window, &bound.witness, &focus, a) == Delivery::Refused {
             return Err(fail(Why::NoDelivery));
         }
         // AX deminiaturization is an AppKit animation, not a Space move ack.
         // Observe its completion through the same original witness; never send
         // set_minimized again or conceal a positive return to a managed desktop.
+        let mut attempted_return = false;
+        let mut observed_receiver = false;
         let started = self.sys.now();
         let until = started + MINIMIZE_COMPLETION_BUDGET;
         let mut consecutive = 0;
@@ -921,8 +970,34 @@ impl<P: Platform> State<P> {
             };
             match sample {
                 Ok(seen) if seen.rect == before.rect => {
-                    self.sys.confirm_minimized_focus(lease.window, &focus)
-                        .inspect_err(|&fault| trace_fault("minimized-focus-after-clear", lease, sid, fault))?;
+                    if let Some((named, receiver, proof)) = &sibling {
+                        if self.view(c, *named, receiver, sid, false)?.rect != proof.receiver_rect {
+                            return Err(unknown(Why::Identity));
+                        }
+                        match self.sys.sibling_focus(&focus, &bound.witness, receiver, proof)? {
+                            SiblingFocus::Receiver => {
+                                self.scope(c, lease.slot.home, &top, a)?;
+                                observed_receiver = true;
+                            }
+                            SiblingFocus::MinimizedOriginal if !attempted_return && !observed_receiver => {
+                                self.scope(c, lease.slot.home, &top, a)?;
+                                a.active()?;
+                                if self.sys.now() >= until { return Err(Fault(TIMEOUT, Why::MinimizedFocus)); }
+                                attempted_return = true;
+                                let permitted = || self.sys.now() < until && self.scope(c, lease.slot.home, &top, a).is_ok()
+                                    && a.active().is_ok() && self.sys.now() < until;
+                                if self.sys.return_sibling_focus(&focus, &bound.witness, receiver, proof, &permitted) != Delivery::Accepted {
+                                    return Err(unknown(Why::MinimizedFocus));
+                                }
+                                // Neither the action result nor its preimage can serve as a post-return proof.
+                                continue;
+                            }
+                            SiblingFocus::MinimizedOriginal => return Err(unknown(Why::MinimizedFocus)),
+                        }
+                    } else {
+                        self.sys.confirm_minimized_focus(lease.window, &focus)
+                            .inspect_err(|&fault| trace_fault("minimized-focus-after-clear", lease, sid, fault))?;
+                    }
                     a.observation()?;
                     consecutive += 1;
                 }
@@ -1329,6 +1404,10 @@ impl<P: Platform> State<P> {
     }
 
     fn run(&mut self, r: &Request, a: &impl Authority) -> Outcome {
+        self.run_with_sibling(r, a, None)
+    }
+    fn run_with_sibling(&mut self, r: &Request, a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Outcome {
+        if sibling.is_some_and(|s| !r.names_minimized_sibling(&s.request)) { return Outcome::new(UNSUPPORTED); }
         let mut out = Outcome::new(UNKNOWN);
         let mut detail = Why::Ready;
         let health_began = (r.operation == HEALTH).then(|| self.sys.now());
@@ -1460,7 +1539,7 @@ impl<P: Platform> State<P> {
                 }
                 match r.operation {
                     HIDE | HIDE_MINIMIZED => {
-                        if r.operation == HIDE_MINIMIZED { self.hide_minimized(c, lease, requested, route, a)?; }
+                        if r.operation == HIDE_MINIMIZED { self.hide_minimized(c, lease, requested, route, a, sibling)?; }
                         else { self.hide(c, lease, requested, route, a)?; }
                         detail = Why::HideVerified;
                         out.flags = HIDDEN | OWNED;
@@ -1528,6 +1607,9 @@ impl Default for Spaces {
 impl WindowEngine for Spaces {
     fn execute(&mut self, r: &Request, c: &Control) -> Outcome {
         self.0.run(r, c)
+    }
+    fn execute_with_sibling(&mut self, r: &Request, sibling: &MinimizedSibling, c: &Control) -> Outcome {
+        self.0.run_with_sibling(r, c, Some(sibling))
     }
     fn tick(&mut self) {
         self.0.observe_health()

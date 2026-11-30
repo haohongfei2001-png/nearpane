@@ -116,7 +116,21 @@ pub struct Request {
     pub frame: Rect,
     pub target: Rect,
 }
+#[derive(Debug, Clone, Copy)]
+pub struct MinimizedSibling {
+    pub request: Request,
+    pub hid: [u32; 5],
+}
 impl Request {
+    pub fn names_minimized_sibling(&self, other: &Request) -> bool {
+        self.valid() && other.valid() && self.backend == SPACES && self.operation == HIDE_MINIMIZED
+            && other.backend == SPACES && other.operation == READBACK && other.flags == 0
+            && self.intent == other.intent && self.epoch == other.epoch && self.timeout_ms == other.timeout_ms
+            && self.native_id == other.native_id && self.display == other.display && self.native_space == other.native_space
+            && self.pid == other.pid && self.birth == other.birth && self.generation == other.generation
+            && self.window != other.window && self.member != other.member && self.lifetime != other.lifetime
+            && other.frame.valid() && other.target == Rect::default()
+    }
     pub fn writes(&self) -> bool {
         matches!(
             self.operation,
@@ -254,6 +268,9 @@ impl Outcome {
 }
 pub trait WindowEngine {
     fn execute(&mut self, request: &Request, control: &Control) -> Outcome;
+    fn execute_with_sibling(&mut self, _original: &Request, _sibling: &MinimizedSibling, _control: &Control) -> Outcome {
+        Outcome::new(UNSUPPORTED)
+    }
     fn tick(&mut self) {}
 }
 #[repr(C)]
