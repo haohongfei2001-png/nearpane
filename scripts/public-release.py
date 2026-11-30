@@ -637,7 +637,13 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
             path = helpers / name
             require(path.is_file() and not path.is_symlink() and sha(path) == metadata.get(name + "SHA256"),
                     "R4 helper differs from the source bundle: " + name)
-            bundle_signature(path, identifier, distribution=False)
+            # SpaceAction is an unchanged SwiftPM linker-signed input and can
+            # legitimately carry its UUID-suffixed identifier before sealing.
+            # The native Guardian, in contrast, is explicitly identified at build.
+            if name == "NearpaneSpaceAction":
+                cmd("/usr/bin/codesign", "--verify", "--strict", path)
+            else:
+                bundle_signature(path, identifier, distribution=False)
             seal(path, identifier)
             metadata[name + "SHA256"] = sha(path)
         write_plist(app / "Contents/Info.plist", metadata)
