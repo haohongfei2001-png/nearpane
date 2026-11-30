@@ -27,6 +27,7 @@ import uuid
 import candidate_signing as signing
 import r4_release_versions as release_versions
 import r4_measurement_tools
+import r4_notary
 from r4_lifecycle_gate import verify_lifecycle
 from domain_resources import source_receipt, verify_resources
 
@@ -1000,6 +1001,13 @@ def make_dmg(output, identity):
 
 
 def notarize(output, profile, identity):
+    if R4:
+        with r4_notary.exclusive(output):
+            return notarize_candidate(output, profile, identity)
+    return notarize_candidate(output, profile, identity)
+
+
+def notarize_candidate(output, profile, identity):
     report = json.loads((output / "package-verification.json").read_bytes())
     require(report["signing"] == "DEVELOPER_ID" and report["sourceState"] == "clean", "Only a frozen Developer ID package can be notarized")
     app = output / "Nearpane.app"
@@ -1017,6 +1025,9 @@ def notarize(output, profile, identity):
         submissions.insert(1, (output / f"Nearpane-{VERSION}-{BUILD}-spaces.zip", "spaces"))
     for archive, receipt_name in submissions:
         record = receipts / (receipt_name + ".json")
+        if R4:
+            r4_notary.submission(archive, record, profile, sha, cmd, report["sourceRevision"])
+            continue
         if receipt_name == "lyrics" and not record.exists() and report.get("moduleReuse", {}).get("format") == 2:
             reused = report["moduleReuse"]
             prior = reused.get("musicNotarization", {})
@@ -1042,7 +1053,13 @@ def notarize(output, profile, identity):
     if not pre_staple.exists():
         app_archive.rename(pre_staple)
     if not app_archive.exists():
-        archive_bundle(app, app_archive)
+        if R4:
+            with tempfile.TemporaryDirectory(dir=receipts) as stage:
+                complete_zip = Path(stage) / app_archive.name
+                archive_bundle(app, complete_zip)
+                os.replace(complete_zip, app_archive)
+        else:
+            archive_bundle(app, app_archive)
     # The final DMG contains the stapled App, then receives its own ticket.
     # Resume an existing accepted submission rather than uploading duplicate bytes.
     engineering_dmg = output / f"Nearpane-{VERSION}-{BUILD}-arm64-unnotarized.dmg"
@@ -1055,7 +1072,9 @@ def notarize(output, profile, identity):
     if not dmg.exists():
         make_dmg(output, identity)
     installer_receipt = receipts / "installer.json"
-    if installer_receipt.exists():
+    if R4:
+        response = r4_notary.submission(dmg, installer_receipt, profile, sha, cmd, report["sourceRevision"])
+    elif installer_receipt.exists():
         saved = json.loads(installer_receipt.read_bytes())
         require(sha(dmg) in {saved.get("archiveSHA256"), saved.get("stapledSHA256")},
                 "Installer bytes differ from the recorded submission")
@@ -1064,12 +1083,26 @@ def notarize(output, profile, identity):
     else:
         response = json.loads(cmd("/usr/bin/xcrun", "notarytool", "submit", dmg, "--keychain-profile", profile, "--wait", "--output-format", "json"))
         response["archiveSHA256"] = sha(dmg)
-    write_json(installer_receipt, response)
-    require(response.get("status") == "Accepted", "Apple did not accept the installer")
-    cmd("/usr/bin/xcrun", "stapler", "staple", dmg)
+    if R4:
+        if response.get("stapledSHA256") != sha(dmg):
+            # Persist both identities before replacing the installer. Either file
+            # can then be reconciled after an interruption without a second upload.
+            with tempfile.TemporaryDirectory(dir=receipts) as stage:
+                stapled = Path(stage) / dmg.name
+                shutil.copyfile(dmg, stapled)
+                cmd("/usr/bin/xcrun", "stapler", "staple", stapled)
+                cmd("/usr/bin/xcrun", "stapler", "validate", stapled)
+                response["stapledSHA256"] = sha(stapled)
+                r4_notary.save(installer_receipt, response)
+                os.replace(stapled, dmg)
+    else:
+        write_json(installer_receipt, response)
+        require(response.get("status") == "Accepted", "Apple did not accept the installer")
+        cmd("/usr/bin/xcrun", "stapler", "staple", dmg)
     cmd("/usr/bin/xcrun", "stapler", "validate", dmg)
     response["stapledSHA256"] = sha(dmg)
-    write_json(installer_receipt, response)
+    if not R4:
+        write_json(installer_receipt, response)
     installer_gate = cmd("/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "--verbose=4", dmg)
     (receipts / "installer-gatekeeper.txt").write_text(installer_gate)
     require("accepted" in installer_gate and "Notarized Developer ID" in installer_gate,
