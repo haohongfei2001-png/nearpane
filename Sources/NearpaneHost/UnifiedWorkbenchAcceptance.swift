@@ -264,8 +264,8 @@ enum UnifiedWorkbenchAcceptance {
                     let thickness = side.isHorizontal ? frame.height : frame.width
                     let expectedThickness = side.isHorizontal ? 192.0 : 240.0
                     try check("sidebar-native-edge-" + side.rawValue,
-                              panel.isVisible && abs(clearance - 16) <= 1 && abs(thickness - expectedThickness) <= 1,
-                              detail: "Actual NSPanel frame \(frame); default edge clearance 16 pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                              panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
+                              detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
                         panel.appearance = NSAppearance(named: .darkAqua)

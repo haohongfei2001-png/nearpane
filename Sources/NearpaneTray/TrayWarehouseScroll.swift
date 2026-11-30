@@ -55,9 +55,6 @@ struct TrayWarehouseScrollGeometry {
 struct TrayWarehouseScroll: NSViewRepresentable {
     @Environment(\.accessibilityEnabled) private var accessibilityEnabled
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
     let module: TrayModule
     let slots: [TrayContentSlot]
     let viewport: CGSize
@@ -146,9 +143,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let generation = updateGeneration
             let oldOffset = scroll.contentView.bounds.minY
             var anchor = geometry?.anchor(at: oldOffset)
+            let endedCapture = !value.captureActive && scroll.captureActive
             if value.captureActive && !scroll.captureActive { suspendedAnchor = anchor }
-            if !value.captureActive && scroll.captureActive {
-                anchor = suspendedAnchor ?? anchor
+            if endedCapture {
+                // nil is a meaningful saved location: the latest end, before
+                // pressure temporarily scrolled its fourth camera cell into view.
+                anchor = suspendedAnchor
                 suspendedAnchor = nil
             }
             let next = TrayWarehouseScrollGeometry(slots: value.slots, cell: value.cell, gap: value.rowGap,
@@ -162,13 +162,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             let changed = slots != value.slots
             slots = value.slots
             // New reusable NSHostingViews form their own environment roots.
-            // Explicitly propagate the board's accessibility and appearance.
+            // Propagate writable, view-scoped values. Reduce Motion,
+            // Reduce Transparency and contrast are read-only system values;
+            // each hosting root obtains those directly from AppKit.
             builder = { slot, size in AnyView(value.content(slot, size)
                 .environment(\.accessibilityEnabled, value.accessibilityEnabled)
-                .environment(\.colorScheme, value.colorScheme)
-                .environment(\.accessibilityReduceMotion, value.reduceMotion)
-                .environment(\.accessibilityReduceTransparency, value.reduceTransparency)
-                .environment(\.colorSchemeContrast, value.contrast)) }
+                .environment(\.colorScheme, value.colorScheme)) }
             module = value.module
             scroll.captureActive = value.captureActive
             scroll.hasVerticalScroller = !value.captureActive
@@ -189,7 +188,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], next.size(at: index.item)))
             }
             let requested = value.captureActive ? next.captureOffset(viewport: value.viewport.height)
-                : (next.offset(for: anchor) ?? (oldOffset <= 0.5 ? 0 : oldOffset))
+                : (endedCapture && anchor == nil ? 0 : (next.offset(for: anchor) ?? (oldOffset <= 0.5 ? 0 : oldOffset)))
             let offset = min(max(0, requested), max(0, height - value.viewport.height))
             (scroll.contentView as? CaptureAwareClipView)?.captureOffset = value.captureActive ? offset : nil
             scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))

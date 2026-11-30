@@ -130,14 +130,19 @@ public struct TraySurface: View {
     }
 
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
-        let rim = min(2.75 * unit, cell.width / 8, cell.height / 8)
-        let foot = min(0.75 * unit, cell.height / 10)
+        // Leave only transparent space for the shallow shadow. A filled padded
+        // backing turns the screenshot into a second card inside the board.
+        let inset = min(2 * unit, cell.width / 8, cell.height / 8)
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
-                                     cell: .init(width: cell.width - 2 * rim, height: cell.height - 2 * rim - foot))
+                                     cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
+        let radius = min(size.width * 4 / 114, size.height / 2)
         let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
                 .opacity(module.flyingID == row.id ? 0 : 1)
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay { TrayImageRim(radius: radius).allowsHitTesting(false).accessibilityHidden(true) }
+                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
                 .overlay(alignment: .bottomTrailing) {
                     if let symbol = statusSymbol(row.status) {
                         Image(systemName: symbol).font(.caption2.weight(.medium)).padding(3)
@@ -148,11 +153,6 @@ public struct TraySurface: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id, left: left) }
-                .padding(rim).padding(.bottom, foot)
-                .background {
-                    TrayTileBackground(radius: min((size.width + 2 * rim) * 9 / 114, (size.height + 2 * rim + foot) / 2))
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
                 .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
                 .opacity(leaving ? 0 : 1)
                 .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
@@ -216,38 +216,21 @@ struct TrayCaptureControls: View {
     }
 }
 
-/// The cover keeps travelling gently within its current mode slot. Its visual
-/// face moves, while the full normal-sized mouse target stays fixed and usable.
-enum TrayCancelCoverMotion {
-    static func offset(at seconds: TimeInterval, reduceMotion: Bool) -> CGFloat {
-        reduceMotion ? 0 : 2 * sin(seconds * 2 * .pi / 1.6)
-    }
-}
-
 private struct TrayCancelCover: View {
     let size: CGSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.035))
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: max(0, size.width - 6), height: max(0, size.height - 2))
-                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.20), lineWidth: 1)
-                    }
-                    .offset(x: TrayCancelCoverMotion.offset(at: timeline.date.timeIntervalSinceReferenceDate,
-                                                           reduceMotion: reduceMotion))
-            }
+        Image(systemName: "xmark")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.primary)
             .frame(width: size.width, height: size.height)
+            .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.20), lineWidth: 1)
+            }
             .contentShape(Rectangle())
-        }
     }
 }
 
@@ -276,24 +259,18 @@ struct TrayCameraGlyph: View {
     }
 }
 
-/// Riftlet's glass card follows the fitted bitmap. The grid slot stays fixed;
-/// only the image above this passive backing accepts draft input.
-private struct TrayTileBackground: View {
+/// A single border follows the fitted bitmap, with no second opaque backing.
+private struct TrayImageRim: View {
     let radius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.displayScale) private var scale
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     var body: some View {
-        shape.fill(Color(nsColor: .controlBackgroundColor))
-            .opacity(reduceTransparency || contrast == .increased ? 1 : 0.90)
-            .overlay {
-                shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55) : Color.white.opacity(colorScheme == .dark ? 0.25 : 0.6),
-                                   lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
-            }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: min(2.5, radius / 3), y: 1)
+        shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55)
+                           : (colorScheme == .dark ? Color.white.opacity(0.22) : Color.black.opacity(0.14)),
+                           lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
     }
 }
 

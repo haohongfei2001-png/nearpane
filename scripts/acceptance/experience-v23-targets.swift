@@ -9,6 +9,7 @@ import Foundation
     let manifest: URL
     let nonce: String
     var windows: [NSWindow] = []
+    var backdrops: [NSWindow] = []
     var lastCommand = ""
     var timer: Timer?
     init(manifest: URL, nonce: String) { self.manifest = manifest; self.nonce = nonce }
@@ -20,7 +21,7 @@ import Foundation
                 let size = index == 2 ? CGSize(width: standard.width * 0.45, height: standard.height * 0.5) : standard
                 let rect = CGRect(x: safe.minX + 45 + CGFloat(index) * standard.width * 0.48,
                                   y: safe.midY - standard.height * 0.5 + CGFloat(index) * standard.height * 0.35,
-                                  width: size.width, height: size.height)
+                                  width: size.width, height: size.height).integral
                 let localRect = rect.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
                 let window = NSWindow(contentRect: localRect, styleMask: [.titled, .closable, .resizable],
                                       backing: .buffered, defer: false, screen: screen)
@@ -42,6 +43,43 @@ import Foundation
                 window.orderFrontRegardless()
                 window.displayIfNeeded()
             }
+            // This belongs to the independent fixture process, so the real
+            // product's host-exclusion filter cannot remove our privacy cover.
+            // Keep it hidden for window selection; only full-screen verification
+            // explicitly enables it, after switching the actual capture mode.
+            let backdrop = NSWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),
+                styleMask: [.borderless], backing: .buffered, defer: false, screen: screen)
+            backdrop.title = "Owned full-screen verification cover \(displayIndex + 1)"
+            backdrop.isReleasedWhenClosed = false
+            backdrop.isOpaque = true; backdrop.hasShadow = false
+            let hue = CGFloat((Double(displayIndex) * 0.38196601125).truncatingRemainder(dividingBy: 1))
+            backdrop.backgroundColor = NSColor(calibratedHue: hue, saturation: 0.65, brightness: 0.58, alpha: 1)
+            let width = screen.frame.width, height = screen.frame.height
+            let heading = NSTextField(labelWithString: "DISPLAY \(displayIndex + 1)")
+            heading.frame = CGRect(x: width * 0.08, y: height * 0.59, width: width * 0.84, height: height * 0.18)
+            heading.font = .monospacedSystemFont(ofSize: min(96, height * 0.12, width * 0.09), weight: .bold)
+            heading.textColor = .white; heading.alignment = .center
+            backdrop.contentView?.addSubview(heading)
+            let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
+            let legend = NSTextField(labelWithString: "NEARPANE OWNED CAPTURE FIXTURE\nDisplay ID \(displayID) | ABCDEFG 0123456789 | No personal content")
+            legend.frame = CGRect(x: width * 0.08, y: height * 0.43, width: width * 0.84, height: height * 0.14)
+            legend.font = .monospacedSystemFont(ofSize: min(24, width / 55), weight: .semibold)
+            legend.textColor = .white; legend.alignment = .center
+            backdrop.contentView?.addSubview(legend)
+            // Large asymmetric marks also reject a blank/flat-color image,
+            // even when the display dimensions happen to match another screen.
+            for mark in 0..<3 {
+                let block = NSBox(frame: CGRect(x: width * (0.10 + CGFloat(mark) * 0.29), y: height * 0.13,
+                    width: width * (0.12 + CGFloat((displayIndex + mark) % 3) * 0.025), height: height * 0.20))
+                block.boxType = .custom; block.borderType = .noBorder; block.borderWidth = 0
+                block.fillColor = mark == 1 ? .black : .white
+                backdrop.contentView?.addSubview(block)
+            }
+            backdrop.ignoresMouseEvents = true
+            backdrop.level = NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+            backdrop.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            backdrop.animationBehavior = .none
+            backdrops.append(backdrop)
         }
         writeManifest()
         let timer = Timer(timeInterval: 0.04, repeats: true) { [weak self] _ in
@@ -58,6 +96,9 @@ import Foundation
         lastCommand = id
         switch value["action"] as? String {
         case "front": windows.filter(\.isVisible).forEach { $0.orderFrontRegardless() }
+        case "protect":
+            backdrops.forEach { $0.orderFrontRegardless(); $0.displayIfNeeded() }
+        case "unprotect": backdrops.forEach { $0.orderOut(nil) }
         case "move":
             if let index = value["index"] as? Int, windows.indices.contains(index), windows[index].isVisible {
                 let window = windows[index]
@@ -70,7 +111,7 @@ import Foundation
         writeManifest()
     }
     func writeManifest() {
-        let records: [[String: Any]] = windows.enumerated().map { index, window in
+        func record(_ index: Int, _ window: NSWindow) -> [String: Any] {
             let screen = window.screen ?? NSScreen.screens[min(index / 3, NSScreen.screens.count - 1)]
             return ["index": index, "windowID": window.windowNumber, "ownerPID": getpid(),
                     "title": window.title, "visible": window.isVisible,
@@ -78,7 +119,10 @@ import Foundation
                     "scale": screen.backingScaleFactor, "level": window.level.rawValue,
                     "displayID": (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0]
         }
-        let value: [String: Any] = ["nonce": nonce, "pid": getpid(), "command": lastCommand, "windows": records]
+        let records = windows.enumerated().map { record($0.offset, $0.element) }
+        let covers = backdrops.enumerated().map { record($0.offset, $0.element) }
+        let value: [String: Any] = ["nonce": nonce, "pid": getpid(), "command": lastCommand,
+                                  "windows": records, "backdrops": covers]
         if let bytes = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
             try? bytes.write(to: manifest, options: .atomic)
         }

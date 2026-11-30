@@ -1,4 +1,4 @@
-name: Nearpane 0.0.0 public candidate
+name: Nearpane public candidate
 on:
   pull_request:
     branches: [main]
@@ -84,6 +84,7 @@ jobs:
         run: |
           python3 scripts/test-update-runtime.py
           python3 scripts/test-public-release.py
+          python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
       - name: Verify optimized application compilation before the full suite
         run: |

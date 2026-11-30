@@ -1463,6 +1463,15 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
                 try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                installMenu()
+                guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
+                defer {
+                    item.menu?.cancelTracking()
+                    NSStatusBar.system.removeStatusItem(item)
+                    statusItem = nil
+                }
+                try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
+                    mainWindow: window, statusItem: item)
             } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {

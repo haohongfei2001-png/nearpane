@@ -88,12 +88,14 @@ def main():
             "sourceAppModified": False, "publicReleaseModified": False,
             "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
         }, indent=2) + "\n")
-    if not (output / "receipt.json").is_file():
-        print("Native fixture did not produce a product receipt", file=sys.stderr)
+    if not all((output / name).is_file() for name in ("receipt.json", "visual-receipt.json")):
+        print("Native fixture did not produce both product and visual receipts", file=sys.stderr)
         return result or 3
     receipt = json.loads((output / "receipt.json").read_text())
-    print(json.dumps({"status": receipt.get("status"), "checks": len(receipt.get("checks", [])), "error": receipt.get("error")}))
-    return result or (0 if receipt.get("status") == "PASS" else 3)
+    visual = json.loads((output / "visual-receipt.json").read_text())
+    print(json.dumps({"productStatus": receipt.get("status"), "visualStatus": visual.get("status"),
+                      "checks": len(receipt.get("checks", [])), "error": receipt.get("error") or visual.get("error")}))
+    return result or (0 if receipt.get("status") == visual.get("status") == "PASS" else 3)
 
 
 if __name__ == "__main__":

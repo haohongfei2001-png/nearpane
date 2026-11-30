@@ -41,6 +41,7 @@ public final class TrayModule: HostModule {
     @ObservationIgnored var pointer = PointerSelectionGate()
     @ObservationIgnored private var fileStore: (any TrayFileStorage)?
     @ObservationIgnored private var fileGeneration: UInt64 = 0
+    @ObservationIgnored private var fileReadRevision: UInt64 = 0
     @ObservationIgnored private var importWaiters: [CheckedContinuation<Void, Never>] = []
     @ObservationIgnored private var expiry: Task<Void, Never>?
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
@@ -111,10 +112,14 @@ public final class TrayModule: HostModule {
     private func refreshFiles() async {
         guard active, let fileStore else { return }
         let generation = fileGeneration
+        fileReadRevision &+= 1
+        let request = fileReadRevision
         do {
+            let recent = try await fileStore.recent(now: visibilityNow())
+            guard active, generation == fileGeneration, request == fileReadRevision else { return }
+            // Re-read wall time after I/O: a wake or slow folder scan must not
+            // extend each file's original deadline by the time spent awaiting it.
             let now = visibilityNow()
-            let recent = try await fileStore.recent(now: now)
-            guard active, generation == fileGeneration else { return }
             files = recent.filter { file in
                 displayPreferences.fileSeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
             }
@@ -126,7 +131,11 @@ public final class TrayModule: HostModule {
                     await refreshFiles()
                 }
             }
-        } catch { if active, generation == fileGeneration { issue = "无法读取暂存文件：" + error.localizedDescription } }
+        } catch {
+            if active, generation == fileGeneration, request == fileReadRevision {
+                issue = "无法读取暂存文件：" + error.localizedDescription
+            }
+        }
     }
 
     private(set) var rows: [AssetRecord] = []

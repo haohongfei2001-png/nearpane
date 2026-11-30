@@ -50,13 +50,4 @@ struct TrayLayoutTests {
         #expect(TrayLayout.fitted(pixels: .init(width: 30, height: 600), cell: s) == .init(width: 5, height: 100))
     }
 
-    @Test func cancelFaceMovesContinuouslyWithinItsFixedClickableSlotAndHonorsReducedMotion() {
-        #expect(TrayCancelCoverMotion.offset(at: 0, reduceMotion: false) == 0)
-        #expect(abs(TrayCancelCoverMotion.offset(at: 0.4, reduceMotion: false) - 2) < 0.001)
-        #expect(abs(TrayCancelCoverMotion.offset(at: 1.2, reduceMotion: false) + 2) < 0.001)
-        #expect(TrayCancelCoverMotion.offset(at: 0.4, reduceMotion: true) == 0)
-        for step in 0...160 {
-            #expect(abs(TrayCancelCoverMotion.offset(at: Double(step) / 100, reduceMotion: false)) <= 2)
-        }
-    }
 }

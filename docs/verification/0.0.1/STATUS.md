@@ -29,7 +29,7 @@ Public regression evidence must use only controlled fixture content.
 
 ## Subsequent implementation
 - Warehouse CI at 24748c65 compiled and ran 115 tests; one existing admitted-upload swallow animation assertion failed. The animation is restored rather than deleting that valid expectation.
-- Window identity uses CGWindowID plus owner PID, not mutable window-frame equality. Pointer-up follows the same window's current bounds; replacement/front-window changes remain rejected. The ordinary Nearpane main window is selectable; selection/control panels remain excluded. Output still uses native `screencapture -l`. Native image comparison is pending.
+- Window identity uses CGWindowID plus owner PID, not mutable window-frame equality. Pointer-up follows the same window's current bounds; replacement/front-window changes remain rejected. All Nearpane host windows and selection/control panels are excluded. Output uses native `screencapture -l`. Final-candidate native image comparison is pending.
 - Proposed geometry: 6pt outer edge, 4pt below the menu-bar safe area, existing 8pt module separation. Empty tray 52pt; mode covers remain 32×28pt maximum and screenshot cells do not shrink under viewport pressure. Native desktop comparison pending.
 - Files have their own configurable ten-minute presentation default; expiry does not remove stored copies. Folder entry supports the system file picker; the retained file folder remains directly accessible.
 - Menu-bar mark is the existing website n + companion rail, rendered as an 18pt monochrome system template. Website/main-window redesign is not involved.
@@ -43,7 +43,7 @@ Public regression evidence must use only controlled fixture content.
 ## Continued implementation, 2026-11-30
 
 - Window selection now includes application dialog levels, refreshes stationary-pointer highlights while windows move, and excludes all host windows. Native system capture publishes only a confirmed request; cancellation cleans its reserved output even when `screencapture` atomically replaces the inode.
-- Capture cover continuously glides inside its active slot without moving the full-slot hit target; Reduce Motion leaves a stable equivalent. Screenshot rows retain their normal size across empty/history transitions; file overflow remains directly accessible.
+- Capture cover moves between the three slots on a mode change without moving the full-slot hit target; Reduce Motion leaves a stable equivalent. There is no idle oscillation. Screenshot rows retain their normal size across empty/history transitions; file overflow remains directly accessible.
 - Known wrong LRCLIB content is rejected by exact source/body fingerprint. Corrected provider content remains eligible. Users can reject a wrong lyric for that track in the existing song menu; music controls and local source files are preserved.
 - Upgrade admits the exact already-published, signature-revalidated 101 Riftlet resource on host 103. New downloads remain version 103. A persisted deletion marker takes precedence over a leftover module directory after an interrupted removal.
 - The native runner now uses independent-process windows on every attached screen, including overlapping windows and an application dialog, with desktop-routed mouse events and observed delivery. It cannot qualify window identity with its own host windows or bypass hit testing by posting directly to a window.
@@ -51,3 +51,11 @@ Public regression evidence must use only controlled fixture content.
 
 These are implementation changes awaiting the next macOS build and native run, not release PASS claims.
 The production entry has no countdown option (delay is zero); countdown cancellation remains a controller regression, not a claim about a user-facing setting.
+
+## Native review and second checkpoint
+
+- The authorized Mac's installed 101 panel has a 16pt right inset and 16pt gap below the menu bar at a 1920×1080pt / 2× display. The actual readback is in `baseline-101-geometry.json`; its private desktop screenshot is not published.
+- Earlier `98dc677` raw WindowServer pictures exposed an extra opaque pad behind screenshot images and a history assertion that passed while the camera remained in view. The pad is removed; the new native test must scroll beyond the actual camera cell and verify its viewport intersection, not merely a positive scroll offset.
+- An idle cancel-cover oscillation was removed after rechecking §6.1: the required motion is the mode-to-mode transition. Actual transition keyframes remain subject to visual review; changes in whole-panel image hashes alone are not a PASS criterion.
+- `6877fd1` CI failed before runtime because three system SwiftUI environment values are read-only. Their hosting roots now read them from AppKit instead of trying to overwrite them. This is a compilation correction, not a passed native gate.
+- The 103 clean-install driver now binds the current version and build instead of rejecting everything except 0.0.0. Existing source, signature, binary and application-copy checks remain required.
