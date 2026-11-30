@@ -19,6 +19,14 @@
 
 侧栏 `85d81748` 两轴已直接读取实际模块内 NSClipView。顶边已从 0→3→8，8 组时以滚轮到达溢出项，露出两张完整卡；返回 0 时桌面读到 0 而侧栏计数未知。右边初始托盘已经单行且 Spaces 内窗在宿主视口外，只取得部分样本。托管临时桌面切回后，删除前的空桌面检查未通过。总体仍为 FAIL。[两轴与清理原始收据](../verification/independent-stage/sidebar-differences-85d81748/raw-receipts.zip)。
 
+云端 `bea77274` 两个全新会话给出了不同边界。第一臂两次读到同一个 Dock mini 项，均广告 AXPress，但 AXLinkedUIElements 返回 -25205、AXWindow 返回 -25212，AXTopLevelUIElement 返回 Dock 自身层级，零次动作，原窗与桌面归还。第二臂从普通可见键窗开始，黄色与 AX clear 都未执行。一次普通 HIDE 后，独立 F18 只送到隐藏原窗 113；这也复现了移走普通键窗时键盘仍跟随。封存该次输入后，只有原 fixture 对自己的确切 NSWindow 执行一次 setIsVisible:NO。十个随后样本均见原前台 PID/birth、明确 AX noValue、AppKit key/main=false、非最小化、CG 原 frame 与双向 hidden membership 保留；但原 AX receiver 的 minimized/位置/大小返回 -25202，窗口号返回 -25201。归还原 NSWindow 的请求有应答，原 worker 未能确认原窗返回，因此原窗 cleanup 为失败；两个夹具退出、外层 CI 桌面恢复。两个操作不能用于退休提交。[Dock、首枚 F18 封存、Cocoa 后读及归还原始证据](../verification/independent-stage/yellow-focus-46435965261/manifest.json)。
+
+正式 103 首次资格入口 `10e0be01` 接通既有受审夹具。一次独立签名挑战绑定原 Host PID/birth/CDHash、原模块 worker 摘要、资料目录设备号/inode、双夹具签名和 nonce。只允许单个原窗按顺序隐藏、双读、归还和 worker 终态验证；常规 Spaces 启动仍由正式资格记录控制。完整 Host 配置 42 项、Python 26 项定向回归通过。正式成品写入尚未执行。
+
+首次真宿主同应用双窗黄色测试，源码 `a826df52`。原生按黄后 66 个配对读数中有 62 个同时证实 A0 最小化、原 Dock 项存在、A1 自然得到 AX focus 与 AppKit key/main。Host 在收到屏幕参数通知时发现唯一显示器的 usable height 679→680 pt，其余几何、缩放、方向、Space 模式和标识相同。此时 pending 为 0，原观察器随接管被卸载。op14 未执行；三个原窗、worker、fixture 与桌面完成归还。该次证明同应用可自然接焦，R4 退休仍失败。[原始 12 份收据与轨迹](../verification/independent-stage/natural-sibling-46434855923/manifest.json)。
+
+连续成员选择修复 `ccd678cf` 只允许接续已封印焦点并清除 verifiedActive 标记的旧任务。相同会话、所有者、请求 UUID、成员和布局是必要条件。专项 7 项通过，覆盖真实 Core 目录和 WAL；既有 33 项亦通过。实体前次缺少目录字段差分记录，不能归为已验证的唯一原因。
+
 接续时 GitHub PR #16 仍为 `98aaa6c9`，main 为 `b17c1fd2`，首发草稿 PR #27 为 `9dc2636c`。已在原隔离树快进本地同名分支。首次诊断只取最后一扇可见原窗口的黄色最小化，使用独立 engine 和两个一次性应用。只读观察及后续键盘实验的结论以各次实测收据为准。原正式 Host 对隐藏焦点的拒绝继续有效。
 
 目标 Mac 确认 Mac17,3 / 26A428 / SIP enabled，两个非镜像当前普通桌面分别在 DELL S2725QS 与 MB16NCG。通过已深验签的 f722 workspace 候选 Host 本身测得辅助功能和屏幕录制可用。所测 Host CDHash 为 `67ec0cd2679109f79ca0405c9717d440eeaae475`。运行时的 PID 范围验收副本单独签名，权限仍须由实际进程读取。单屏条件及真三指输入仍待实体取证。
