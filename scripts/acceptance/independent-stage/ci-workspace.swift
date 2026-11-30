@@ -411,30 +411,27 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
 
     // A deep layer alone does not exclude a user window. Bind the desktop-sized
     // backdrop to an Apple-signed system image and its original live process.
-    private func backdropOwner(_ row: [String: Any]?, number: UInt32, on desktop: UInt64) -> CIBackdropOwner? {
-        guard let row, row[kCGWindowNumber as String] as? UInt32 == number,
-              let pid = row[kCGWindowOwnerPID as String] as? pid_t, let birth = OverviewProcess.kernelBirth(pid),
-              row[kCGWindowLayer as String] as? Int == Int(CGWindowLevelForKey(.desktopWindow)) - 2,
-              let bounds = row[kCGWindowBounds as String] as? NSDictionary,
-              CGRect(dictionaryRepresentation: bounds) == CGDisplayBounds(CGMainDisplayID()),
-              let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], memberships.contains(desktop),
-              let apple = signedAppleIdentifier(pid), apple == "com.apple.wallpaper.agent" || apple.hasPrefix("com.apple.wallpaper.extension."),
-              OverviewProcess.kernelBirth(pid) == birth else { return nil }
+    private func wallpaperService(_ pid: pid_t) -> CIBackdropOwner? {
+        guard let birth = OverviewProcess.kernelBirth(pid) else { return nil }
         var bytes = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
-        let path = URL(fileURLWithPath: String(cString: bytes)).standardizedFileURL
-        let bundle = path.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let agent = apple == "com.apple.wallpaper.agent" && path.path == "/System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent"
-        let ext = apple.hasPrefix("com.apple.wallpaper.extension.") && bundle.pathExtension == "appex" &&
-            bundle.deletingLastPathComponent().path == "/System/Library/ExtensionKit/Extensions" &&
-            bundle.lastPathComponent.hasPrefix("Wallpaper") && Bundle(url: bundle)?.executableURL?.standardizedFileURL == path
-        guard agent || ext, OverviewProcess.kernelBirth(pid) == birth else { return nil }
-        return .init(pid: pid, birth: birth, appleIdentifier: apple)
+        guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0,
+              String(cString: bytes) == "/System/Library/CoreServices/WallpaperAgent.app/Contents/MacOS/WallpaperAgent",
+              signedAppleIdentifier(pid) == "com.apple.wallpaper.agent",
+              OverviewProcess.kernelBirth(pid) == birth else { return nil }
+        return .init(pid: pid, birth: birth, appleIdentifier: "com.apple.wallpaper.agent")
     }
 
-    private func originalBackdrops(on desktop: UInt64) -> [CIBackdropOwner] {
-        guard let ids = NPReadCatalogSpaceWindowNumbers(desktop) as? [UInt32], ids.count <= 512 else { return [] }
-        return ids.compactMap { number in backdropOwner(description(of: number)?.only, number: number, on: desktop) }
+    private func originalWallpaperServices() -> [CIBackdropOwner] {
+        // The original startup desktop can have an empty managed UUID. Its
+        // window membership cannot identify a pre-existing login service.
+        let count = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), nil, 0)
+        guard count > 0, count < 1_000_000 else { return [] }
+        var pids = [pid_t](repeating: 0, count: Int(count) / MemoryLayout<pid_t>.size + 64)
+        let capacity = Int32(pids.count * MemoryLayout<pid_t>.size)
+        let used = proc_listpids(UInt32(PROC_UID_ONLY), getuid(), &pids, capacity)
+        guard used > 0, used < capacity else { return [] }
+        return pids.prefix(Int(used) / MemoryLayout<pid_t>.size)
+            .filter { $0 > 1 }.compactMap(wallpaperService)
     }
 
     func empty(_ desktop: UInt64, beforeOverview: Set<UInt32>? = nil) throws -> Set<UInt32> {
@@ -448,9 +445,12 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
             let layer = row?[kCGWindowLayer as String] as? Int
             let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
             let service = pid.flatMap(signedSystemService)
-            if service == nil, let state, let owner = backdropOwner(row, number: number, on: desktop),
-               state.originalBackdropOwners?.contains(owner) == true,
-               originalBackdrops(on: state.original.current).contains(owner) {
+            let bounds = (row?[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+            let fillsDisplay = bounds == CGDisplayBounds(CGMainDisplayID())
+            let originalWallpaper = pid.flatMap { owner in state?.originalBackdropOwners?.first { $0.pid == owner } }
+            if service == nil, exact, let state, let owner = originalWallpaper,
+               layer == Int(CGWindowLevelForKey(.desktopWindow)) - 2, fillsDisplay,
+               memberships?.contains(desktop) == true, wallpaperService(owner.pid) == owner {
                 witnessedBackdrop = ["window": number, "pid": owner.pid, "birth": owner.birth,
                     "appleIdentifier": owner.appleIdentifier, "originalDesktop": state.original.current,
                     "createdDesktop": desktop, "exactDisplayFrame": true, "relativeDesktopLayer": -2]
@@ -466,6 +466,8 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
                 refusedCleanupMember = ["number": number, "pid": pid.map { $0 as Any } ?? NSNull(),
                     "processBirth": birth.map { $0 as Any } ?? NSNull(), "exactCGRow": exact,
                     "appleCodeIdentifier": pid.flatMap(signedAppleIdentifier).map { $0 as Any } ?? NSNull(),
+                    "matchesOriginalWallpaperProcess": originalWallpaper.map { wallpaperService($0.pid) == $0 } ?? false,
+                    "exactDisplayFrame": fillsDisplay,
                     "layer": layer.map { $0 as Any } ?? NSNull(), "signedSystemService": service.map { $0 as Any } ?? NSNull(),
                     "containsCreatedDesktop": memberships.map { $0.contains(desktop) as Any } ?? NSNull(),
                     "beforeOverview": beforeOverview?.contains(number) as Any? ?? NSNull()]
@@ -491,7 +493,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         }
         state?.latest = current; try save("systemInitialized")
         if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
-        state?.originalBackdropOwners = originalBackdrops(on: original.current)
+        state?.originalBackdropOwners = originalWallpaperServices()
         state?.pendingAdd = true; try save("adding")
         try await action("add", snapshot: current)
         current = try await poll(6) {

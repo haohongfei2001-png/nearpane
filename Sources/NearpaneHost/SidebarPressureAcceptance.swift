@@ -19,7 +19,6 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
               ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent,
               NSScreen.screens.count == 1, let panel = native.controller.window else { throw Rejected("Isolated panel required") }
-        guard NSApp.isRunning, panel.windowNumber > 0 else { throw Rejected("The candidate AppKit event loop is unavailable") }
         let originalMousePolicy = panel.ignoresMouseEvents
         panel.ignoresMouseEvents = false
         defer { panel.ignoresMouseEvents = originalMousePolicy }
@@ -85,6 +84,12 @@ import SaytileKit
                 for count in [0, 3, 8, 0] {
                     step = "\(edge.rawValue)-\(count)-\(scenes.count)"
                     let groups = try await native.presentPressure(edge: edge, count: count)
+                    // The borderless panel defers its WindowServer allocation
+                    // until place/present. Only the actual presented window can
+                    // identify the receiver for this phase.
+                    guard NSApp.isRunning, panel.isVisible, panel.windowNumber > 0 else {
+                        throw Rejected("Presented panel: eventLoop=\(NSApp.isRunning), visible=\(panel.isVisible), window=\(panel.windowNumber)")
+                    }
                     if count == 3 { retained = groups }
                     if count == 8, !retained.allSatisfy({ groups[$0.key] == $0.value }) {
                         throw Rejected("New arrivals replaced an existing group identity")
