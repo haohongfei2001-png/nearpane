@@ -10,17 +10,53 @@ import AppKit
 /// One object per domain, shared by the registry and the surface. Content never enters the Host bus.
 @MainActor
 public final class EmbeddedModules {
+    let moduleSwitches = ModuleSwitchCoordinator()
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
     let voicePasteboard: NSPasteboard
+    #if DEBUG
+    private let desktopVisualVoice: VoiceDesktopVerification?
+    /// Only the already-created, non-microphone fixture can answer this request.
+    public func setDesktopVisualVoice(active: Bool) async -> Bool {
+        guard let desktopVisualVoice else { return false }
+        return await desktopVisualVoice.setActive(active)
+    }
+    #endif
     #endif
 
+    #if canImport(NearpaneLyricsModule)
+    let lyrics: HostLyrics?
+    #endif
+    /// Every module asks the Host to navigate its one management window.
+    public var openManagementPage: ((String, String?) -> Void)? {
+        didSet {
+            #if canImport(NearpaneLyricsModule)
+            lyrics?.requestManagementPage = { [weak self] page in
+                self?.openManagementPage?(BuiltinCatalog.lyrics, page)
+            }
+            #endif
+        }
+    }
+    var lyricsHeight: Double {
+        #if canImport(NearpaneLyricsModule)
+        lyrics?.height ?? 0
+        #else
+        0
+        #endif
+    }
     let notebook: SidebarNotebook
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
         service.bind(notebook: notebook, generation: generation)
+    }
+    var voiceMinimumHeight: Double {
+        #if canImport(NearpaneVoice)
+        voice.sidebarMinimumHeight
+        #else
+        80
+        #endif
     }
     var voiceCompact: Bool {
         #if canImport(NearpaneVoice)
@@ -59,7 +95,17 @@ public final class EmbeddedModules {
     }
     public func desktopWindowsChanged() { windowPreviews.currentDesktop?.changed() }
 
+    /// A healthy notebook needs no extra work or confirmation. A failed automatic
+    /// save must succeed before its in-memory draft can be released by the Host.
+    @discardableResult public func prepareNotebookShutdown() -> Bool {
+        NotebookTextEditor.finishMarkedText()
+        return !notebook.hasUnsavedChanges || notebook.retrySave()
+    }
+
     @MainActor public func updateRelaunchBlock() async -> String? {
+        guard prepareNotebookShutdown() else {
+            return "随手记还有未保存的内容。请在仓库中重试保存后，再继续安装。"
+        }
         #if canImport(NearpaneVoice)
         if await tray.updateRequiresTrayToFinish() { return "请等待截图或草稿附加操作结束，再继续安装。" }
         if voice.updateRequiresVoiceToFinish { return "请先暂停收音，并等待语音处理或播放结束，再继续安装。" }
@@ -76,6 +122,13 @@ public final class EmbeddedModules {
     public let workRect: CandidateWorkRect?
     public let candidate: Bool
     public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false) {
+        #if canImport(NearpaneLyricsModule)
+        #if DEBUG
+        lyrics = HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true), verificationOnly: testSession != nil)
+        #else
+        lyrics = testSession == nil ? HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true)) : nil
+        #endif
+        #endif
         notebook = SidebarNotebook(directory: support)
         windowPreviews = WindowContentPreview(readOverview: testSession == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
             stageGroupProfile: support, permitsGalleryWindow: { _ in testSession == nil })
@@ -85,25 +138,46 @@ public final class EmbeddedModules {
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
                          productAttachments: candidate && testSession == nil)
+        #if DEBUG
+        let visualSession = testSession.flatMap { UUID(uuidString: $0.lastPathComponent) }
+        let visualVoice = candidate && visualSession != nil
+            ? visualSession.flatMap { VoiceDesktopVerification(directory: support.appendingPathComponent("Voice", isDirectory: true), session: $0) }
+            : nil
+        desktopVisualVoice = visualVoice
+        if let visualVoice {
+            voice = visualVoice.module
+        } else {
+            voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
+                                requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
+                                allowManualInsertion: candidate && testSession == nil)
+        }
+        #else
         voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
                             requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
                             allowManualInsertion: candidate && testSession == nil)
+        #endif
         #endif
     }
 
     public var factories: [String: @MainActor () -> any HostModule] {
         var result: [String: @MainActor () -> any HostModule] = [
-            BuiltinCatalog.memo: { NotebookModule() }, BuiltinCatalog.tasks: { NotebookModule() }
+            BuiltinCatalog.memo: { NotebookModule() }
         ]
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }
         result[BuiltinCatalog.voice] = { [voice] in voice }
         #endif
+        #if canImport(NearpaneLyricsModule)
+        if let lyrics { result[BuiltinCatalog.lyrics] = { lyrics } }
+        #endif
         return result
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {
-        let host = HostSession(store: store, provider: provider, includeSampleModules: !candidate, coreFactories: factories,
+        // Every assembled app uses the current product catalog, including local
+        // debug/release packages. Lifecycle samples belong to explicit core-test
+        // sessions, never to a different bundle identity's sidebar.
+        let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {
@@ -116,10 +190,32 @@ public final class EmbeddedModules {
             if let voice { host?.registry.reportFailure(BuiltinCatalog.voice, from: voice) }
         }
         #endif
+        #if canImport(NearpaneLyricsModule)
+        lyrics?.openingFailed = { [weak host, weak lyrics = self.lyrics] in
+            if let lyrics { host?.registry.reportFailure(BuiltinCatalog.lyrics, from: lyrics) }
+        }
+        #endif
         return host
     }
 
+    private var ordinarySurfaceHidden = true
+    private var fullscreenInteractionVisible = false
+
     public func setInteractionHidden(_ hidden: Bool) {
+        ordinarySurfaceHidden = hidden
+        updateInteractionExposure()
+    }
+
+    public func setFullscreenInteractionVisible(_ visible: Bool) {
+        fullscreenInteractionVisible = visible
+        updateInteractionExposure()
+    }
+
+    private func updateInteractionExposure() {
+        let hidden = ordinarySurfaceHidden && !fullscreenInteractionVisible
+        #if canImport(NearpaneLyricsModule)
+        lyrics?.setHostHidden(hidden)
+        #endif
         #if canImport(NearpaneTray)
         tray.surfaceHidden(hidden)
         #endif
@@ -131,6 +227,9 @@ public final class EmbeddedModules {
     }
 
     public func finishStopping() async {
+        #if canImport(NearpaneLyricsModule)
+        await lyrics?.finishStopping()
+        #endif
         translation?.detach()
         await prepareStageWindowShutdown()
         await workRect?.finish()

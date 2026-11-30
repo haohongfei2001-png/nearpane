@@ -24,7 +24,7 @@ public struct FullscreenVoiceButton: View {
                 await module.toggle(requestPermission: false)
             }
         } label: {
-            VoiceCaptureGlyph(presentation: module.control, width: 22)
+            VoiceCaptureGlyph(presentation: module.control)
                 .frame(width: 38, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain).disabled(unavailable != nil)

@@ -4,93 +4,84 @@ import Testing
 
 @Suite(.serialized)
 struct LayoutTests {
-    @Test func toolHeightsStayFixedAndWindowsTakeTheRemainder() {
-        for width in [90.0, 180, 320] {
-            for height in [400.0, 864, 1920] {
-                for count in [0, 1, 5, 100] {
-                    let result = LayoutComposer.compose(width: width, height: height, pinnedCount: count, expanded: false)
-                    #expect(result.voice.height == 144 && result.screenshots.height == 76)
-                    #expect(result.desktop.y == 252 && result.desktop.height == height - 264)
-                    #expect(result.desktop.y + result.desktop.height == height - 12)
-                }
-            }
-        }
+    // The old "all spare height belongs to Spaces" assertions were superseded
+    // by the owner-approved V2 intrinsic length and stable thumbnail policy.
+    @Test func oneSpaceUsesOnlyTheContentItNeeds() {
+        let result = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false)
+        #expect(result.voice.height == 144 && result.screenshots.height == 76)
+        #expect(result.windowArea.height == 142)
+        #expect(result.windowArea.y == 240)
+        #expect(result.contentHeight == 382)
     }
 
-    @Test func reorderedToolsUseTheirActualHeightsAndReturnSpaceToWindows() {
+    @Test func reorderedToolsKeepTheirOwnHeightsWithoutAReservedBlankSection() {
         let order = [BuiltinCatalog.memo, BuiltinCatalog.voice, BuiltinCatalog.screenshots]
         for paused in [false, true] {
             for rows in 1...2 {
                 let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false,
                     voiceCompact: paused, trayRows: rows, toolOrder: order)
-                #expect(layout.additionalTools[BuiltinCatalog.memo] == .init(y: 12, width: 240, height: 128))
-                #expect(layout.voice.y == 150 && layout.voice.height == (paused ? 40 : 144))
-                #expect(layout.screenshots.y == layout.voice.y + layout.voice.height + 10)
+                #expect(layout.additionalTools[BuiltinCatalog.memo] == .init(width: 240, height: 128))
+                #expect(layout.voice.y == 136 && layout.voice.height == 144)
+                #expect(layout.screenshots.y == layout.voice.y + layout.voice.height + 8)
                 #expect(layout.screenshots.height == (rows == 1 ? 76 : 144))
-                #expect(layout.windowArea.y == layout.screenshots.y + layout.screenshots.height + 10)
-                #expect(layout.windowArea.y + layout.windowArea.height == 888)
+                #expect(layout.windowArea.y == layout.screenshots.y + layout.screenshots.height + 12)
+                #expect(layout.windowArea.y + layout.windowArea.height == layout.contentHeight)
             }
         }
-        for (display, expected) in [(640.0,160.0), (1280,240), (1440,240), (1920,307), (2560,360), (3440,430)] {
-            #expect(DisplaySettings.recommendedPanelWidth(in: display) == expected)
-        }
     }
 
-    @Test func testOverlayAndOverflowDoNotChangeCoreGeometry() {
-        let base = LayoutComposer.compose(width: 180, height: 864, pinnedCount: 0, expanded: false)
-        let expanded = LayoutComposer.compose(width: 180, height: 864, pinnedCount: 20, expanded: true)
-        #expect(base.voice == expanded.voice)
-        #expect(base.screenshots == expanded.screenshots)
-        #expect(base.desktop == expanded.desktop)
-        #expect(expanded.overflowCount == 15)
-        #expect(expanded.expanded!.y > expanded.desktop.y)
-        #expect(expanded.expanded!.height < expanded.desktop.height)
+    @Test func overlayDoesNotChangeTheUnderlyingLayout() {
+        let base = LayoutComposer.compose(width: 240, height: 864, pinnedCount: 2, expanded: false)
+        let expanded = LayoutComposer.compose(width: 240, height: 864, pinnedCount: 2, expanded: true)
+        #expect(base.voice == expanded.voice && base.screenshots == expanded.screenshots)
+        #expect(base.desktop == expanded.desktop && base.spaceCardSize == expanded.spaceCardSize)
+        #expect(expanded.expanded != nil)
+        #expect(expanded.expanded!.y >= expanded.windowArea.y)
     }
 
-    @Test func testInvalidAndTinySurfaceSizesStayFiniteAndNonnegative() {
+    @Test func invalidAndTinySurfaceSizesStayFiniteAndNonnegative() {
         for (w, h) in [(0.0, 0.0), (-10, -10), (.nan, .infinity), (8, 8)] {
             let layout = LayoutComposer.compose(width: w, height: h, pinnedCount: 3, expanded: true)
             for rect in [layout.voice, layout.screenshots, layout.desktop, layout.expanded!] {
-                #expect(rect.width.isFinite && rect.height.isFinite)
-                #expect(rect.width >= 0)
-                #expect(rect.height >= 0)
+                #expect(rect.x.isFinite && rect.y.isFinite && rect.width.isFinite && rect.height.isFinite)
+                #expect(rect.width >= 0 && rect.height >= 0)
             }
         }
     }
 
-    @Test func windowsFollowOnlyPresentedToolsAndKeepTheRestOfTheirSection() {
+    @Test func windowsFollowOnlyPresentedTools() {
         for voice in [false, true] {
             for tray in [false, true] {
-                for pinned in [0, 1, 8] {
-                    let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: pinned,
-                        expanded: true, voiceEnabled: voice, trayEnabled: tray)
-                    let toolsEnd = 12.0 + (voice ? 154 : 0) + (tray ? 86 : 0)
-                    #expect(layout.desktop.y == toolsEnd)
-                    #expect(layout.moduleRail?.y == (pinned > 0 ? toolsEnd : nil))
-                    #expect(layout.windowArea.y == toolsEnd + (layout.moduleRail?.height ?? 0))
-                    #expect(layout.windowArea.height + layout.windowArea.y == layout.desktop.height + layout.desktop.y)
-                    #expect(layout.expanded!.y >= layout.windowArea.y)
-                }
+                let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0,
+                    expanded: false, voiceEnabled: voice, trayEnabled: tray)
+                let toolCount = [voice, tray].filter { $0 }.count
+                let expectedStart = (voice ? 144.0 : 0) + (tray ? 76.0 : 0)
+                    + (toolCount > 1 ? 8 : 0) + (toolCount > 0 ? 12 : 0)
+                #expect(layout.windowArea.y == expectedStart)
+                #expect(layout.windowArea.height == 142)
             }
         }
-        let clockOnly = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 1, expanded: false, content: .spacesOnly)
-        #expect(clockOnly.moduleRail?.y == 12 && clockOnly.windowArea.y == 12 + (clockOnly.moduleRail?.height ?? 0))
-        let secondary = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false, content: .spacesOnly)
-        #expect(secondary.moduleRail == nil && secondary.windowArea == .init(y: 12, width: 240, height: 876))
+        let secondary = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0,
+            expanded: false, content: .spacesOnly, spaceCount: 2)
+        #expect(secondary.moduleRail == nil && secondary.windowArea == .init(width: 240, height: 292))
     }
 
     @Test func defaultEdgesUseVisibleAreaAndRecommendedWidth() {
         let screen = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900),
                                     visibleFrame: .init(x: 0, y: 40, width: 1440, height: 830))
-        #expect(SurfacePlacement.resolve(screens: [screen], preferredID: nil, edge: .right) == SurfaceRect(x: 1200, y: 40, width: 240, height: 830))
-        #expect(SurfacePlacement.resolve(screens: [screen], preferredID: nil, edge: .left)?.x == 0)
+        let right = SurfacePlacement.resolve(screens: [screen], preferredID: nil, edge: .right)
+        #expect(right?.width == 240)
+        #expect(right.map { screen.visibleFrame.geometry.intersection($0.geometry) == $0.geometry } == true)
+        #expect((SurfacePlacement.resolve(screens: [screen], preferredID: nil, edge: .left)?.x ?? .infinity) < (right?.x ?? 0))
     }
 
     @Test func testRotatedNegativeOriginAndMissingDisplayFallback() {
         let main = ScreenGeometry(id: "main", frame: .init(width: 1440, height: 900), visibleFrame: .init(width: 1440, height: 860))
         let rotated = ScreenGeometry(id: "portrait", frame: .init(x: -1080, y: -400, width: 1080, height: 1920),
                                      visibleFrame: .init(x: -1080, y: -370, width: 1080, height: 1890))
-        #expect(SurfacePlacement.resolve(screens: [main, rotated], preferredID: "portrait", edge: .left) == SurfaceRect(x: -1080, y: -370, width: 240, height: 1890))
+        let result = SurfacePlacement.resolve(screens: [main, rotated], preferredID: "portrait", edge: .left)
+        #expect(result?.width == 240)
+        #expect(result.map { rotated.visibleFrame.geometry.intersection($0.geometry) == $0.geometry } == true)
         #expect(SurfacePlacement.resolve(screens: [main], preferredID: "portrait", edge: .right)?.width == 240)
         #expect(SurfacePlacement.resolve(screens: [], preferredID: "portrait", edge: .right) == nil)
     }

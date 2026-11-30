@@ -100,6 +100,11 @@ struct PreviewWindowBinding: Equatable {
 @MainActor @Observable final class WindowContentPreview {
     let gallery: DesktopWindowGallery
     let currentDesktop: CurrentDesktopWindows?
+    #if DEBUG
+    // Presentation-only visual fixture. It never changes native membership,
+    // gallery admission, group directory or action eligibility.
+    var desktopVisualGroups: SidebarDesktopVisualGroups?
+    #endif
     init(readOverview: NativeDesktopProvider.Read? = nil, stageGroupProfile: URL? = nil, permitsGalleryWindow: @escaping (DesktopWindowKey) -> Bool = { _ in true }) {
         let feed = readOverview.map { CurrentDesktopWindows(read: $0, stageGroupProfile: stageGroupProfile) }
         currentDesktop = feed

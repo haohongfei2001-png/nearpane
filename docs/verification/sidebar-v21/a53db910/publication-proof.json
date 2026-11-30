@@ -1,0 +1,10 @@
+{
+  "testedBranchCommit": "a53db910b06e7350c82757ae0e5820680844af94",
+  "ciCheckoutCommit": "4a24b9ab7ae5e88b660fdd17c4b7421226ba8560",
+  "testedFullTree": "5374997ef56347549eb7c04f7982bd6d5b266979",
+  "scope": "All tracked paths except docs/, design/ and README.md",
+  "entryCount": 4955,
+  "canonicalTreeEntriesSHA256": "4b03e19bf9c385c290210990e73a601de107df45c8357c1ac1b67dcac07cba0c",
+  "status": "PASS",
+  "verification": "The documentation archive preserves every tracked path outside docs/, design/ and README.md; verified again against the final commit before publication."
+}

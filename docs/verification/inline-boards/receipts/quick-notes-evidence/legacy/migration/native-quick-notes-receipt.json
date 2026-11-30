@@ -1,0 +1,92 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "legacy-memo-and-tasks-migrated",
+      "detail" : "Old memo and both legacy tasks survived startup migration with task identities and completion preserved.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "migrated-disk-readback",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "migrated-tasks-do-not-auto-expand",
+      "detail" : "The same board exposes its disclosure button with no task editor, task preview or add-task row while closed.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "migration-explicit-task-disclosure-native-press",
+      "detail" : "Native accessibility press: quick-notes-toggle-tasks",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "migration-explicit-task-disclosure-inline-state",
+      "detail" : "The inline task region and its add action appear only after the disclosure action.",
+      "evidenceKind" : "native-accessibility-and-view-tree",
+      "passed" : true
+    },
+    {
+      "check" : "migration-explicit-task-disclosure-same-window-and-records",
+      "detail" : "Disclosure changes presentation inside the retained board; it creates no window or record, and changes no persisted property.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses, observed AppKit context-menu actions, actual NSTextView input after AppKit mouse dispatch and hit-tested AppKit wheel responder dispatch; no model fallback can pass input checks",
+  "mode" : "migration",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "presentationScopes" : {
+
+  },
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 128,
+      "contentWidth" : 240,
+      "file" : "legacy-migration-sidebar.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 128,
+      "pixelsWide" : 240,
+      "sha256" : "e682d9dae5a09f23e11be0696a3494c802941277f46464437d98b32b940539dc",
+      "windowNumber" : 244,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 205,
+      "contentWidth" : 240,
+      "file" : "legacy-migration-tasks-open.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 205,
+      "pixelsWide" : 240,
+      "sha256" : "5c6a9dd4cea3fbffbbf63f32f9feb86d46fc4d159b5ebaf93149122b2cbaf571",
+      "windowNumber" : 244,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 646,
+      "contentWidth" : 920,
+      "file" : "legacy-migration-library.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 678,
+      "pixelsWide" : 920,
+      "sha256" : "4d0537f2c76815ef5346ae71e5f04881ef70c0840218cda296093a659e80c5c4",
+      "windowNumber" : 238,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "PASS"
+}

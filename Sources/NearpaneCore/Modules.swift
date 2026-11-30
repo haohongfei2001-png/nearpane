@@ -31,20 +31,24 @@ public enum BuiltinCatalog {
     public static let voice = "com.holdsnow.nearpane.saytile"
     public static let screenshots = "com.holdsnow.nearpane.riftlet"
     public static let desktop = "com.holdsnow.nearpane.desktop"
+    /// The unified Notes module retains the original memo identity so saved placement stays meaningful.
     public static let memo = "com.holdsnow.nearpane.memo"
+    /// Migration and old deep links only; no separate task runtime is registered.
     public static let tasks = "com.holdsnow.nearpane.tasks"
-    public static let sidebarTools = [voice, screenshots, memo, tasks]
+    public static let lyrics = "com.holdsnow.nearpane.lyrictile"
+    /// Non-Spaces content that can also participate in the primary tool surface.
+    public static let sidebarTools = [voice, screenshots, lyrics, memo, clock]
     public static let notes = "com.holdsnow.nearpane.notes-sample"
     public static let clock = "com.holdsnow.nearpane.clock-sample"
     public static let calendar = "com.holdsnow.nearpane.calendar-sample"
     public static let manifests: [ModuleManifest] = [
         .init(id: voice, name: "Saytile", symbol: "mic", kind: .core, actions: [:]),
         .init(id: screenshots, name: "Riftlet", symbol: "photo", kind: .core, actions: [:]),
-        .init(id: desktop, name: "Spaces", symbol: "rectangle.on.rectangle", kind: .core, actions: [:]),
-        .init(id: memo, name: "备忘录", symbol: "note.text"),
-        .init(id: tasks, name: "待办", symbol: "checklist"),
-        .init(id: notes, name: "Notes sample", symbol: "note.text"),
+        .init(id: lyrics, name: "LyricTile", symbol: "music.note", actions: [:]),
+        .init(id: memo, name: "随手记", symbol: "note.text", actions: [:]),
         .init(id: clock, name: "时钟", symbol: "clock"),
+        .init(id: desktop, name: "Spaces", symbol: "rectangle.on.rectangle", kind: .core, actions: [:]),
+        .init(id: notes, name: "Notes sample", symbol: "note.text"),
         .init(id: "com.holdsnow.nearpane.tasks-sample", name: "Tasks sample", symbol: "checklist"),
         .init(id: calendar, name: "Calendar sample", symbol: "calendar", permissions: [.calendarRead], actions: [.refresh: [.calendarRead]]),
         .init(id: "com.holdsnow.nearpane.weather-sample", name: "Weather sample", symbol: "cloud.sun")
@@ -104,20 +108,23 @@ public final class ModuleRegistry {
         }
         manifests.append(manifest)
         factories[manifest.id] = factory
-        preferences.append(ModulePreference(id: manifest.id, enabled: manifest.kind == .core))
+        preferences.append(ModulePreference(id: manifest.id, enabled: manifest.kind == .core || manifest.id == BuiltinCatalog.memo))
         states[manifest.id] = .available
     }
 
     public func restore(_ saved: [ModulePreference]) {
-        let catalog = manifests.map { ModulePreference(id: $0.id, enabled: $0.kind == .core) }
+        // Only a new profile receives the current first-run preset. An upgrade without
+        // either old writing module must not silently acquire another enabled module.
+        let catalog = manifests.map {
+            ModulePreference(id: $0.id, enabled: $0.kind == .core || (saved.isEmpty && $0.id == BuiltinCatalog.memo))
+        }
         let known = Set(catalog.map(\.id))
         var seen: Set<String> = []
-        let restored = saved.filter { known.contains($0.id) && seen.insert($0.id).inserted }
+        let restored = QuickNotesModuleMigration.merge(saved).filter { known.contains($0.id) && seen.insert($0.id).inserted }
         let merged = restored + catalog.filter { !seen.contains($0.id) }
-        let coreIDs = manifests.filter { $0.kind == .core }.map(\.id)
-        let base = coreIDs.compactMap { id in merged.first { $0.id == id } } + merged.filter { !coreIDs.contains($0.id) }
-        var tools = merged.filter { BuiltinCatalog.sidebarTools.contains($0.id) }.makeIterator()
-        preferences = base.map { BuiltinCatalog.sidebarTools.contains($0.id) ? (tools.next() ?? $0) : $0 }
+        // Registration kind is an adapter detail, never a product ordering boundary.
+        // Upgrades retain the user's entire saved order and append only new modules.
+        preferences = merged
         for pref in preferences { states[pref.id] = pref.enabled ? .available : .disabled }
     }
 
@@ -148,17 +155,22 @@ public final class ModuleRegistry {
     }
 
     public func move(_ id: String, by offset: Int) throws {
-        guard let manifest = manifests.first(where: { $0.id == id }) else { throw RegistryError.unknownModule }
-        let tool = BuiltinCatalog.sidebarTools.contains(id)
-        guard tool || manifest.kind == .builtin else { throw RegistryError.coreOrderLocked }
-        let slots = preferences.indices.filter { index in
-            let sibling = preferences[index].id
-            if tool { return BuiltinCatalog.sidebarTools.contains(sibling) }
-            return !BuiltinCatalog.sidebarTools.contains(sibling) && manifests.contains { $0.id == sibling && $0.kind == .builtin }
+        guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
+        let next = min(preferences.count - 1, max(0, index + max(-1, min(1, offset))))
+        preferences.swapAt(index, next)
+    }
+
+    /// One persisted order for every module, including Spaces and the clock.
+    /// Moving an item never changes its enabled state, settings, or saved content.
+    public func move(_ id: String, before target: String?) throws {
+        guard let source = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
+        if let target {
+            guard preferences.contains(where: { $0.id == target }) else { throw RegistryError.unknownModule }
+            if target == id { return }
         }
-        guard let index = slots.firstIndex(where: { preferences[$0].id == id }) else { return }
-        let next = min(slots.count - 1, max(0, index + max(-1, min(1, offset))))
-        preferences.swapAt(slots[index], slots[next])
+        let moving = preferences.remove(at: source)
+        let destination = target.flatMap { target in preferences.firstIndex { $0.id == target } } ?? preferences.endIndex
+        preferences.insert(moving, at: destination)
     }
 
     public func expand(_ id: String) throws {

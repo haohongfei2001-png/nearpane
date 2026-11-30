@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "status": "PASS",
+  "session": "06e65475-48a6-49d8-a89d-88d00d8bcbc6",
+  "sourceCommit": "5b0c60a26ac50d2bcd94790616770d92f8447339",
+  "captureCheckout": "de3b18ea14cb20e9723c144312e9cb0e78bf92f8",
+  "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification",
+  "candidateSigning": {
+    "status": "PASS",
+    "helpersDirectory": "Contents/Helpers",
+    "signingArguments": [
+      "--force",
+      "--sign",
+      "-"
+    ],
+    "verificationArguments": [
+      "--verify",
+      "--strict",
+      "--deep"
+    ],
+    "helpersBefore": {
+      "Helpers/NearpaneCornerGuardian": {
+        "kind": "file",
+        "bytes": 2696560,
+        "sha256": "74b03495ccb14ce61d7be0e27f9e20c2501d6f5a4992a01220a9079e54b4b8c7"
+      },
+      "Helpers/NearpaneDesktopReader": {
+        "kind": "file",
+        "bytes": 9920768,
+        "sha256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c"
+      },
+      "Helpers/NearpaneOrdinaryWindowController": {
+        "kind": "file",
+        "bytes": 10123152,
+        "sha256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+      },
+      "Helpers/NearpaneSpaceAction": {
+        "kind": "file",
+        "bytes": 9648128,
+        "sha256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6"
+      },
+      "Helpers/NearpaneSpacesEngine": {
+        "kind": "file",
+        "bytes": 2628096,
+        "sha256": "4466755b6411eb0818a4a8f5f312b6f49f7887a87f186c5757598c4dd3578d6d"
+      }
+    },
+    "helpersBeforeSHA256": "f72fa27228b3463a12fe2972974e8f6948fc70c9dbb8aa9aead2913076871dd4",
+    "readerExpectedBeforeSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "readerActualBeforeSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "helpersAfter": {
+      "Helpers/NearpaneCornerGuardian": {
+        "kind": "file",
+        "bytes": 2696560,
+        "sha256": "74b03495ccb14ce61d7be0e27f9e20c2501d6f5a4992a01220a9079e54b4b8c7"
+      },
+      "Helpers/NearpaneDesktopReader": {
+        "kind": "file",
+        "bytes": 9920768,
+        "sha256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c"
+      },
+      "Helpers/NearpaneOrdinaryWindowController": {
+        "kind": "file",
+        "bytes": 10123152,
+        "sha256": "ecdddfd4ba7cbd66e7e57a8864342ebd07650ab168716e615450c380d197c1f0"
+      },
+      "Helpers/NearpaneSpaceAction": {
+        "kind": "file",
+        "bytes": 9648128,
+        "sha256": "507d2c2da904549efed888280e64f563d9026253c9db1388a39d3cea88238ae6"
+      },
+      "Helpers/NearpaneSpacesEngine": {
+        "kind": "file",
+        "bytes": 2628096,
+        "sha256": "4466755b6411eb0818a4a8f5f312b6f49f7887a87f186c5757598c4dd3578d6d"
+      }
+    },
+    "helpersAfterSHA256": "f72fa27228b3463a12fe2972974e8f6948fc70c9dbb8aa9aead2913076871dd4",
+    "helperBytesPreserved": true,
+    "readerExpectedAfterSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "readerActualAfterSHA256": "1c7da41bcdc50b104298e20ad0c7f3e4f8dd34b6c482c03657f574638af6042c",
+    "strictDeepVerificationExit": 0,
+    "strictDeepVerificationPassed": true
+  },
+  "fixtureExecutableSHA256": "1c2e3522ad8c4d1b5a765e9e0018ee9e73f522f943a40f3ab29cfbd268e21268",
+  "sceneCount": 36,
+  "fullDesktopCaptured": true
+}

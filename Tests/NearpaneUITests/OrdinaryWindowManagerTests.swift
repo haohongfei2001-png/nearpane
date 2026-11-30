@@ -175,6 +175,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
 
     @Test func localDropPlacesOnlyItsTwoCardsAndReleasesTemporaryGrants() async throws {
         let env = OrdinaryScope(), world = DesktopFixture(), manager = env.manager()
+        env.context.settings.visualStyleRevision = 0 // Existing 160pt reservation fixture.
         env.context.settings.measures[.reservedWidth] = .init(160)
         let a = WindowDouble(pid: 101, number: 101), b = WindowDouble(pid: 101, number: 102), other = WindowDouble()
         a.desktopBinding = world.space; b.desktopBinding = world.space
@@ -307,6 +308,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
 
     @Test func localDropPreservesGrantedRatioAndLeavesAnUnselectedManagedSiblingInPlace() async throws {
         let env = OrdinaryScope(), world = DesktopFixture(), manager = env.manager()
+        env.context.settings.visualStyleRevision = 0 // Preserve the saved WorkRect and pair-ratio regression.
         env.context.settings.measures[.reservedWidth] = .init(160)
         let a = WindowDouble(), b = WindowDouble(), c = WindowDouble()
         let plan = try await manager.prepare([a, b], context: env.context)
@@ -339,6 +341,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
 
     @Test func currentDeskGrantAutomaticallyTilesTwoDifferentOwnersAndRestoresThem() async throws {
         let s = OrdinaryScope(), manager = s.manager(), world = DesktopFixture()
+        s.context.settings.visualStyleRevision = 0 // Existing desktop grant under a 160pt reservation.
         s.context.settings.measures[.reservedWidth] = .init(160)
         let a = WindowDouble(pid: 101, number: 101), b = WindowDouble(pid: 102, number: 102)
         b.bundle = "test.second.app"
@@ -364,6 +367,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
 
     @Test func confirmedDragReleasesOnlyItsOldGrantAndKeepsTheDestinationUnmanaged() async throws {
         let env = OrdinaryScope(), manager = env.manager(), world = DesktopFixture()
+        env.context.settings.visualStyleRevision = 0 // Existing desktop grant under a 160pt reservation.
         env.context.settings.measures[.reservedWidth] = .init(160)
         let moved = WindowDouble(number: 101), sibling = WindowDouble(number: 102)
         let feed = world.feed(), tiling = world.automation(manager, feed)
@@ -387,6 +391,7 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
 
     @Test func explicitDropIntoGrantedDesktopSchedulesTheExistingLayoutOnce() async throws {
         let env = OrdinaryScope(), manager = env.manager(), world = DesktopFixture()
+        env.context.settings.visualStyleRevision = 0 // Existing desktop grant under a 160pt reservation.
         env.context.settings.measures[.reservedWidth] = .init(160)
         let old = WindowDouble(number: 120), arrival = WindowDouble(number: 121)
         let feed = world.feed(), auto = world.automation(manager, feed)
@@ -557,6 +562,9 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         s.context.primary = true
         s.context.screen = .init(width: 1470, height: 956)
         s.context.usable = .init(y: 25, width: 1470, height: 923)
+        // Keep the historical fractional reservation exact while testing its
+        // rounding and drag-release lifecycle; V2 new panels use a wider minimum.
+        s.context.settings.visualStyleRevision = 0
         s.context.settings.measures[.panelWidth] = .init(183.75)
         let review = try await manager.prepare([a, b, c], context: s.context)
         #expect(review.proposed[c.id] == SurfaceRect(x: 0, y: 25, width: 643, height: 923))
@@ -678,8 +686,10 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         anchor.nextCreation = eligible
         await manager.checkNewWindows()
         #expect(manager.activeIDs == [anchor.id, eligible.id] && eligible.writes == 1)
-        #expect(anchor.frame == SurfaceRect(width: 380, height: 800))
-        #expect(eligible.frame == SurfaceRect(x: 380, width: 380, height: 800))
+        // A new V2 profile reserves 240pt plus the 16pt screen-edge inset.
+        // New-window admission still divides the remaining 744pt equally.
+        #expect(anchor.frame == SurfaceRect(width: 372, height: 800))
+        #expect(eligible.frame == SurfaceRect(x: 372, width: 372, height: 800))
         await manager.checkNewWindows()
         #expect(eligible.writes == 1)
         try manager.pause()

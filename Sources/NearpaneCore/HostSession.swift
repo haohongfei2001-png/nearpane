@@ -13,7 +13,7 @@ public final class HostSession {
     private var glassPreviews: [String: PanelGlassSettings] = [:]
 
     public func panelPresentationSettings(on display: String) -> DisplaySettings {
-        var settings = configuration.displays[display] ?? .init()
+        var settings = (configuration.displays[display] ?? .init()).applyingWorkbenchVisualPolicy()
         if let preview = glassPreviews[display] { settings.glass = preview }
         return settings
     }
@@ -72,6 +72,8 @@ public final class HostSession {
             diagnostics?.record(.permissionChanged, moduleID: key.moduleID)
         }
         for manifest in includeSampleModules ? BuiltinCatalog.manifests : BuiltinCatalog.productManifests {
+            // The optional lyrics module is never represented by synthetic content.
+            guard manifest.id != BuiltinCatalog.lyrics || coreFactories[manifest.id] != nil else { continue }
             // Static catalog registration failures are programmer errors caught by the catalog tests.
             do {
                 try registry.register(manifest) {
@@ -87,6 +89,7 @@ public final class HostSession {
         guard !isRunning else { return }
         do {
             configuration = try store.load()
+            configuration.displays = configuration.displays.mapValues { $0.applyingWorkbenchVisualPolicy() }
             clockNeedsAttention = store.clockNeedsAttention
             configurationProtected = false
         } catch {
@@ -94,9 +97,14 @@ public final class HostSession {
             configurationProtected = true
             diagnostics.record(.configurationReadFailed)
         }
+        let storedModules = configuration.modules
+        configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
         lastAction = nil
         configurationSaveFailed = false
+        // Commit only the migration, not a new installation preset over old preferences.
+        // A rejected write remains visible and leaves the original file recoverable.
+        if configuration.modules != storedModules { save() }
         registry.startEnabled()
         isRunning = true
         providerFailed = false
@@ -140,14 +148,27 @@ public final class HostSession {
                 }
                 persistModulePreferences()
                 presentationChanged?()
-            case .setPinned, .move: persistModulePreferences()
+            case .setPinned, .move:
+                persistModulePreferences()
+                presentationChanged?()
             default: break
             }
         }
         return result
     }
 
+    @discardableResult public func moveModule(_ id: String, before target: String?) -> Bool {
+        guard isRunning, !configurationProtected else { return false }
+        do {
+            try registry.move(id, before: target)
+            persistModulePreferences()
+            presentationChanged?()
+            return !configurationSaveFailed
+        } catch { return false }
+    }
+
     public func setDisplaySettings(_ value: DisplaySettings, id: String) {
+        let value = value.applyingWorkbenchVisualPolicy()
         guard configuration.displays[id] != value else { return }
         var next = configuration
         next.displays[id] = value

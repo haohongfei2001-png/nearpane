@@ -1,0 +1,63 @@
+// Public downloads come only from this product's qualified, explicit release.
+// The shared repository's /latest release may belong to standalone LyricTile.
+const repository = "https://github.com/haohongfei2001-png/nearpane";
+const requiredChecks = ["signed", "notarized", "gatekeeper", "cleanInstall", "realMusicPlayback", "realScreenshotAttachment"];
+
+export function qualifiedRelease(value) {
+  if (!value || value.schemaVersion !== 1 || value.product !== "Nearpane" || !["READY_FOR_PUBLIC_READBACK", "GO"].includes(value.status)) return null;
+  if (!/^\d+\.\d+\.\d+$/.test(value.version || "") || !Number.isSafeInteger(value.build) || value.build < 100) return null;
+  if (value.architecture !== "arm64" || !/^\d+\.\d+(?:\.\d+)?$/.test(value.minimumMacOS || "")) return null;
+  if (!/^[a-f\d]{40}$/.test(value.sourceCommit || "") || !Number.isFinite(Date.parse(value.publishedAt || ""))) return null;
+  if (!requiredChecks.every(name => value.verification?.[name] === true)) return null;
+  const tag = `nearpane-v${value.version}`;
+  if (value.releaseURL !== `${repository}/releases/tag/${tag}`) return null;
+  const asset = value.download;
+  if (!asset || !Number.isSafeInteger(asset.bytes) || asset.bytes < 1 || !/^[a-f\d]{64}$/.test(asset.sha256 || "")) return null;
+  let url;
+  try { url = new URL(asset.url); } catch { return null; }
+  const prefix = `/haohongfei2001-png/nearpane/releases/download/${tag}/`;
+  if (url.origin !== "https://github.com" || url.username || url.password || url.search || url.hash || !url.pathname.startsWith(prefix)) return null;
+  const filename = url.pathname.slice(prefix.length);
+  if (filename !== `Nearpane-${value.version}-${value.build}-arm64.dmg`) return null;
+  if (!value.compatibility || !["players", "browsers", "aiDestinations"].every(key => Array.isArray(value.compatibility[key]) && value.compatibility[key].length > 0 && value.compatibility[key].every(item => typeof item === "string" && item.trim().length > 0))) return null;
+  return { ...value, download: { ...asset, url: url.href, filename } };
+}
+
+export function displayRelease(release, document) {
+  const isFinal = release.status === "GO";
+  const text = (selector, content) => document.querySelectorAll(selector).forEach(node => { node.textContent = content; });
+  text("[data-release-status]", `Nearpane ${release.version} · ${isFinal ? "正式发行" : "发布验证中"}`);
+  text("[data-release-compatibility]", `Apple 芯片 Mac · macOS ${release.minimumMacOS} 或更新版本`);
+  text("[data-download-label]", `下载 Nearpane ${release.version}`);
+  text("[data-release-preinstalled]", "音乐板已随 Nearpane 预装，无需另外下载。");
+  text("[data-download-faq]", isFinal
+    ? `可以。Nearpane ${release.version} 已正式发行，适用于 Apple 芯片 Mac、macOS ${release.minimumMacOS} 或更新版本。请通过本页下载按钮获取正式安装包，校验信息见发行说明。`
+    : `下载入口已开放。Nearpane ${release.version} 正在进行发布验证。适用于 Apple 芯片 Mac、macOS ${release.minimumMacOS} 或更新版本。请通过本页下载按钮获取安装包，校验信息见发行说明。`);
+  document.querySelectorAll("[data-download-link]").forEach(link => {
+    link.href = release.download.url;
+    link.removeAttribute("target");
+    link.setAttribute("aria-label", `下载 Nearpane ${release.version}，Apple 芯片 Mac 安装包`);
+  });
+  document.querySelectorAll("[data-release-url]").forEach(link => {
+    link.href = release.releaseURL;
+    link.textContent = isFinal ? "打开本产品的正式 GitHub Release ↗" : "查看本次发布的 GitHub Release ↗";
+  });
+  text("[data-release-build]", String(release.build));
+  text("[data-release-sha256]", release.download.sha256);
+  text("[data-release-bytes]", `${release.download.bytes.toLocaleString("zh-CN")} 字节`);
+  text("[data-release-filename]", release.download.filename);
+  text("[data-release-date]", new Date(release.publishedAt).toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai" }));
+  text("[data-release-source]", release.sourceCommit);
+  for (const key of ["players", "browsers", "aiDestinations"]) text(`[data-release-${key}]`, release.compatibility[key].join("、"));
+  document.querySelectorAll("[data-release-only]").forEach(node => { node.hidden = false; });
+  // This existing release-notes paragraph claims completed release acceptance.
+  document.querySelectorAll(".document-notice [data-release-only]").forEach(node => { node.hidden = !isFinal; });
+  document.querySelectorAll("[data-hold-only]").forEach(node => { node.hidden = true; });
+}
+
+if (typeof document !== "undefined") {
+  fetch(new URL("../release.json", import.meta.url), { cache: "no-cache" })
+    .then(response => response.ok ? response.json() : null)
+    .then(value => { const release = qualifiedRelease(value); if (release) displayRelease(release, document); })
+    .catch(() => { /* Preserve the static, truthful HOLD state on network or manifest errors. */ });
+}

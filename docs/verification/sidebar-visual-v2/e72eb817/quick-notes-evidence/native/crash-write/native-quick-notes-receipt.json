@@ -1,0 +1,53 @@
+{
+  "applicationEventLoopRunning" : true,
+  "checks" : [
+    {
+      "check" : "crash-trial-new-note",
+      "detail" : "Native accessibility press: quick-notes-new",
+      "evidenceKind" : "native-accessibility",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-native-input",
+      "detail" : "Mouse-focused production NSTextView received insertText; its delegate and binding own persistence.",
+      "evidenceKind" : "appkit-text-input",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-body",
+      "detail" : "The current production record contains the final text.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    },
+    {
+      "check" : "crash-trial-already-autosaved",
+      "detail" : "Fresh production notebook read matches every identity, body, type, timestamp, completion and active note.",
+      "evidenceKind" : "production-state-readback",
+      "passed" : true
+    }
+  ],
+  "evidenceScope" : "Real packaged AppKit\/SwiftUI windows; isolated generated notebook, speech, tray and lyric content",
+  "fullscreenScope" : "Production temporary tool panel shown on cloud desktop; does not qualify a real native-fullscreen transition",
+  "inputScope" : "In-process native AX button presses and actual NSTextView input after AppKit mouse dispatch; no model fallback can pass input checks",
+  "mode" : "crash-write",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "reduceTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 211,
+      "contentWidth" : 280,
+      "file" : "before-process-kill.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 211,
+      "pixelsWide" : 280,
+      "sha256" : "d2680da7e37661cdc2e7e0ba6420983dd1c03f50c62ed2ed9b68f9219a5b3c75",
+      "windowNumber" : 123,
+      "windowServerVisible" : true
+    }
+  ],
+  "sourceCommit" : "dd637b4a1a1f7c3784e24e8e856576780adc3791",
+  "spacesScope" : "Production Spaces surface only; no real foreign-window dispatch is claimed",
+  "status" : "READY_FOR_SIGKILL"
+}

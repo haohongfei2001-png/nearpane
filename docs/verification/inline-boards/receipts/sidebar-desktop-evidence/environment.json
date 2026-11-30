@@ -1,0 +1,1479 @@
+{
+  "schema": 2,
+  "status": "PASS",
+  "commands": [
+    {
+      "argv": [
+        "xcrun",
+        "swiftc",
+        "-swift-version",
+        "5",
+        "/Users/runner/work/nearpane/nearpane/scripts/acceptance/sidebar-desktop/Environment.swift",
+        "-o",
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "inventory"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "defaults",
+        "read",
+        "com.apple.universalaccess",
+        "reduceTransparency"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "set",
+        "10"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "set-wallpaper",
+        "/System/Library/CoreServices/DefaultDesktop.heic"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "defaults",
+        "write",
+        "com.apple.universalaccess",
+        "reduceTransparency",
+        "-bool",
+        "false"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "query"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/usr/sbin/screencapture",
+        "-x",
+        "-D",
+        "1",
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/environment-desktop.png"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/opt/homebrew/opt/python@3.15/bin/python3.15",
+        "/Users/runner/work/nearpane/nearpane/scripts/acceptance/sidebar-desktop/run.py",
+        "build/debug/Nearpane.app"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "query"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "set-wallpaper",
+        "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+        "{\"NSWorkspaceDesktopImageAllowClippingKey\":true,\"NSWorkspaceDesktopImageFillColorKey\":{\"colorRGBA\":[0.31864404678344727,0.49485719203948975,0.7241058945655823,1]},\"NSWorkspaceDesktopImageScalingKey\":3}"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "defaults",
+        "write",
+        "com.apple.universalaccess",
+        "reduceTransparency",
+        "-bool",
+        "true"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "set",
+        "3"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "/Users/runner/work/nearpane/nearpane/build/sidebar-desktop-evidence/native-environment",
+        "query"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    },
+    {
+      "argv": [
+        "defaults",
+        "read",
+        "com.apple.universalaccess",
+        "reduceTransparency"
+      ],
+      "exitCode": 0,
+      "stderr": ""
+    }
+  ],
+  "requestedResolution": [
+    1920,
+    1080
+  ],
+  "scope": "Disposable GitHub Actions login session; public macOS APIs; no user-device changes",
+  "original": {
+    "native": {
+      "availableModes": [
+        {
+          "height": 600,
+          "id": 0,
+          "pixelHeight": 600,
+          "pixelWidth": 800,
+          "refreshRate": 60,
+          "width": 800
+        },
+        {
+          "height": 540,
+          "id": 1,
+          "pixelHeight": 540,
+          "pixelWidth": 960,
+          "refreshRate": 60,
+          "width": 960
+        },
+        {
+          "height": 576,
+          "id": 2,
+          "pixelHeight": 576,
+          "pixelWidth": 1024,
+          "refreshRate": 60,
+          "width": 1024
+        },
+        {
+          "height": 768,
+          "id": 3,
+          "pixelHeight": 768,
+          "pixelWidth": 1024,
+          "refreshRate": 60,
+          "width": 1024
+        },
+        {
+          "height": 720,
+          "id": 4,
+          "pixelHeight": 720,
+          "pixelWidth": 1280,
+          "refreshRate": 60,
+          "width": 1280
+        },
+        {
+          "height": 960,
+          "id": 5,
+          "pixelHeight": 960,
+          "pixelWidth": 1280,
+          "refreshRate": 60,
+          "width": 1280
+        },
+        {
+          "height": 756,
+          "id": 6,
+          "pixelHeight": 756,
+          "pixelWidth": 1344,
+          "refreshRate": 60,
+          "width": 1344
+        },
+        {
+          "height": 1008,
+          "id": 7,
+          "pixelHeight": 1008,
+          "pixelWidth": 1344,
+          "refreshRate": 60,
+          "width": 1344
+        },
+        {
+          "height": 900,
+          "id": 8,
+          "pixelHeight": 900,
+          "pixelWidth": 1600,
+          "refreshRate": 60,
+          "width": 1600
+        },
+        {
+          "height": 1200,
+          "id": 9,
+          "pixelHeight": 1200,
+          "pixelWidth": 1600,
+          "refreshRate": 60,
+          "width": 1600
+        },
+        {
+          "height": 1080,
+          "id": 10,
+          "pixelHeight": 1080,
+          "pixelWidth": 1920,
+          "refreshRate": 60,
+          "width": 1920
+        },
+        {
+          "height": 480,
+          "id": 11,
+          "pixelHeight": 480,
+          "pixelWidth": 640,
+          "refreshRate": 60,
+          "width": 640
+        }
+      ],
+      "backingScale": 1,
+      "currentMode": {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      "displayBounds": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "displayID": 1,
+      "increaseContrast": false,
+      "reduceMotion": true,
+      "reduceTransparency": true,
+      "screenFrame": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "wallpaper": {
+        "height": 128,
+        "imageCount": 1,
+        "path": "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+        "readable": true,
+        "url": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+        "width": 128
+      },
+      "wallpaperCandidates": [
+        {
+          "height": 2160,
+          "imageCount": 1,
+          "path": "/System/Library/CoreServices/DefaultDesktop.heic",
+          "readable": true,
+          "url": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+          "width": 3840
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/Mac Blue.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Mac%20Blue.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/Mac Pink.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Mac%20Pink.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/Mac Purple.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Mac%20Purple.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/Mac Yellow.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Mac%20Yellow.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/Radial Sky Blue.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Radial%20Sky%20Blue.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 2,
+          "path": "/System/Library/Desktop Pictures/Sonoma.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/Sonoma.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Blue.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Blue.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Green.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Green.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Orange.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Orange.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Pink.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Pink.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Purple.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Purple.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Silver.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Silver.heic",
+          "width": 6016
+        },
+        {
+          "height": 6016,
+          "imageCount": 1,
+          "path": "/System/Library/Desktop Pictures/iMac Yellow.heic",
+          "readable": true,
+          "url": "file:///System/Library/Desktop%20Pictures/iMac%20Yellow.heic",
+          "width": 6016
+        }
+      ],
+      "wallpaperOptions": {
+        "NSWorkspaceDesktopImageAllowClippingKey": true,
+        "NSWorkspaceDesktopImageFillColorKey": {
+          "colorRGBA": [
+            0.31864404678344727,
+            0.49485719203948975,
+            0.7241058945655823,
+            1
+          ]
+        },
+        "NSWorkspaceDesktopImageScalingKey": 3
+      }
+    },
+    "reduceTransparencyPreference": "1"
+  },
+  "resolutionSupported": true,
+  "selectedMode": {
+    "height": 1080,
+    "id": 10,
+    "pixelHeight": 1080,
+    "pixelWidth": 1920,
+    "refreshRate": 60,
+    "width": 1920
+  },
+  "modeChange": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "beginConfigurationResult": 0,
+    "completeConfigurationResult": 0,
+    "configurationScope": "currentLoginSession",
+    "configureModeResult": 0,
+    "currentMode": {
+      "height": 1080,
+      "id": 10,
+      "pixelHeight": 1080,
+      "pixelWidth": 1920,
+      "refreshRate": 60,
+      "width": 1920
+    },
+    "displayBounds": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": true,
+    "screenFrame": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "setModeID": 10,
+    "setModeResult": 0,
+    "wallpaper": {
+      "height": 128,
+      "imageCount": 1,
+      "path": "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+      "readable": true,
+      "url": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+      "width": 128
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0.31864404678344727,
+          0.49485719203948975,
+          0.7241058945655823,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "selectedWallpaper": {
+    "height": 2160,
+    "imageCount": 1,
+    "path": "/System/Library/CoreServices/DefaultDesktop.heic",
+    "readable": true,
+    "url": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+    "width": 3840
+  },
+  "originalWallpaperRestorable": true,
+  "wallpaperChange": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "currentMode": {
+      "height": 1080,
+      "id": 10,
+      "pixelHeight": 1080,
+      "pixelWidth": 1920,
+      "refreshRate": 60,
+      "width": 1920
+    },
+    "displayBounds": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": true,
+    "screenFrame": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "setWallpaperResult": "success",
+    "setWallpaperURL": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+    "wallpaper": {
+      "height": 128,
+      "imageCount": 1,
+      "path": "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+      "readable": true,
+      "url": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+      "width": 128
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "active": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "currentMode": {
+      "height": 1080,
+      "id": 10,
+      "pixelHeight": 1080,
+      "pixelWidth": 1920,
+      "refreshRate": 60,
+      "width": 1920
+    },
+    "displayBounds": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": false,
+    "screenFrame": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "wallpaper": {
+      "height": 2160,
+      "imageCount": 1,
+      "path": "/System/Library/CoreServices/DefaultDesktop.heic",
+      "readable": true,
+      "url": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+      "width": 3840
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "hostObserved": {
+    "reduceTransparency": false,
+    "display": {
+      "height": 1080,
+      "scale": 1,
+      "width": 1920
+    }
+  },
+  "afterCapture": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "currentMode": {
+      "height": 1080,
+      "id": 10,
+      "pixelHeight": 1080,
+      "pixelWidth": 1920,
+      "refreshRate": 60,
+      "width": 1920
+    },
+    "displayBounds": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": false,
+    "screenFrame": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "wallpaper": {
+      "height": 2160,
+      "imageCount": 1,
+      "path": "/System/Library/CoreServices/DefaultDesktop.heic",
+      "readable": true,
+      "url": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+      "width": 3840
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "wallpaperRestore": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "currentMode": {
+      "height": 1080,
+      "id": 10,
+      "pixelHeight": 1080,
+      "pixelWidth": 1920,
+      "refreshRate": 60,
+      "width": 1920
+    },
+    "displayBounds": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": false,
+    "screenFrame": {
+      "height": 1080,
+      "width": 1920,
+      "x": 0,
+      "y": 0
+    },
+    "setWallpaperResult": "success",
+    "setWallpaperURL": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+    "wallpaper": {
+      "height": 2160,
+      "imageCount": 1,
+      "path": "/System/Library/CoreServices/DefaultDesktop.heic",
+      "readable": true,
+      "url": "file:///System/Library/CoreServices/DefaultDesktop.heic",
+      "width": 3840
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0.3186439871788025,
+          0.49485719203948975,
+          0.7241058945655823,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "modeRestore": {
+    "availableModes": [
+      {
+        "height": 600,
+        "id": 0,
+        "pixelHeight": 600,
+        "pixelWidth": 800,
+        "refreshRate": 60,
+        "width": 800
+      },
+      {
+        "height": 540,
+        "id": 1,
+        "pixelHeight": 540,
+        "pixelWidth": 960,
+        "refreshRate": 60,
+        "width": 960
+      },
+      {
+        "height": 576,
+        "id": 2,
+        "pixelHeight": 576,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      {
+        "height": 720,
+        "id": 4,
+        "pixelHeight": 720,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 960,
+        "id": 5,
+        "pixelHeight": 960,
+        "pixelWidth": 1280,
+        "refreshRate": 60,
+        "width": 1280
+      },
+      {
+        "height": 756,
+        "id": 6,
+        "pixelHeight": 756,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 1008,
+        "id": 7,
+        "pixelHeight": 1008,
+        "pixelWidth": 1344,
+        "refreshRate": 60,
+        "width": 1344
+      },
+      {
+        "height": 900,
+        "id": 8,
+        "pixelHeight": 900,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1200,
+        "id": 9,
+        "pixelHeight": 1200,
+        "pixelWidth": 1600,
+        "refreshRate": 60,
+        "width": 1600
+      },
+      {
+        "height": 1080,
+        "id": 10,
+        "pixelHeight": 1080,
+        "pixelWidth": 1920,
+        "refreshRate": 60,
+        "width": 1920
+      },
+      {
+        "height": 480,
+        "id": 11,
+        "pixelHeight": 480,
+        "pixelWidth": 640,
+        "refreshRate": 60,
+        "width": 640
+      }
+    ],
+    "backingScale": 1,
+    "beginConfigurationResult": 0,
+    "completeConfigurationResult": 0,
+    "configurationScope": "currentLoginSession",
+    "configureModeResult": 0,
+    "currentMode": {
+      "height": 768,
+      "id": 3,
+      "pixelHeight": 768,
+      "pixelWidth": 1024,
+      "refreshRate": 60,
+      "width": 1024
+    },
+    "displayBounds": {
+      "height": 768,
+      "width": 1024,
+      "x": 0,
+      "y": 0
+    },
+    "displayID": 1,
+    "increaseContrast": false,
+    "reduceMotion": true,
+    "reduceTransparency": true,
+    "screenFrame": {
+      "height": 768,
+      "width": 1024,
+      "x": 0,
+      "y": 0
+    },
+    "setModeID": 3,
+    "setModeResult": 0,
+    "wallpaper": {
+      "height": 128,
+      "imageCount": 1,
+      "path": "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+      "readable": true,
+      "url": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+      "width": 128
+    },
+    "wallpaperOptions": {
+      "NSWorkspaceDesktopImageAllowClippingKey": true,
+      "NSWorkspaceDesktopImageFillColorKey": {
+        "colorRGBA": [
+          0.3186439871788025,
+          0.49485719203948975,
+          0.7241058945655823,
+          1
+        ]
+      },
+      "NSWorkspaceDesktopImageScalingKey": 3
+    }
+  },
+  "restored": {
+    "native": {
+      "availableModes": [
+        {
+          "height": 600,
+          "id": 0,
+          "pixelHeight": 600,
+          "pixelWidth": 800,
+          "refreshRate": 60,
+          "width": 800
+        },
+        {
+          "height": 540,
+          "id": 1,
+          "pixelHeight": 540,
+          "pixelWidth": 960,
+          "refreshRate": 60,
+          "width": 960
+        },
+        {
+          "height": 576,
+          "id": 2,
+          "pixelHeight": 576,
+          "pixelWidth": 1024,
+          "refreshRate": 60,
+          "width": 1024
+        },
+        {
+          "height": 768,
+          "id": 3,
+          "pixelHeight": 768,
+          "pixelWidth": 1024,
+          "refreshRate": 60,
+          "width": 1024
+        },
+        {
+          "height": 720,
+          "id": 4,
+          "pixelHeight": 720,
+          "pixelWidth": 1280,
+          "refreshRate": 60,
+          "width": 1280
+        },
+        {
+          "height": 960,
+          "id": 5,
+          "pixelHeight": 960,
+          "pixelWidth": 1280,
+          "refreshRate": 60,
+          "width": 1280
+        },
+        {
+          "height": 756,
+          "id": 6,
+          "pixelHeight": 756,
+          "pixelWidth": 1344,
+          "refreshRate": 60,
+          "width": 1344
+        },
+        {
+          "height": 1008,
+          "id": 7,
+          "pixelHeight": 1008,
+          "pixelWidth": 1344,
+          "refreshRate": 60,
+          "width": 1344
+        },
+        {
+          "height": 900,
+          "id": 8,
+          "pixelHeight": 900,
+          "pixelWidth": 1600,
+          "refreshRate": 60,
+          "width": 1600
+        },
+        {
+          "height": 1200,
+          "id": 9,
+          "pixelHeight": 1200,
+          "pixelWidth": 1600,
+          "refreshRate": 60,
+          "width": 1600
+        },
+        {
+          "height": 1080,
+          "id": 10,
+          "pixelHeight": 1080,
+          "pixelWidth": 1920,
+          "refreshRate": 60,
+          "width": 1920
+        },
+        {
+          "height": 480,
+          "id": 11,
+          "pixelHeight": 480,
+          "pixelWidth": 640,
+          "refreshRate": 60,
+          "width": 640
+        }
+      ],
+      "backingScale": 1,
+      "currentMode": {
+        "height": 768,
+        "id": 3,
+        "pixelHeight": 768,
+        "pixelWidth": 1024,
+        "refreshRate": 60,
+        "width": 1024
+      },
+      "displayBounds": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "displayID": 1,
+      "increaseContrast": false,
+      "reduceMotion": true,
+      "reduceTransparency": true,
+      "screenFrame": {
+        "height": 768,
+        "width": 1024,
+        "x": 0,
+        "y": 0
+      },
+      "wallpaper": {
+        "height": 128,
+        "imageCount": 1,
+        "path": "/System/Library/Desktop Pictures/Solid Colors/Black.png",
+        "readable": true,
+        "url": "file:///System/Library/Desktop%20Pictures/Solid%20Colors/Black.png",
+        "width": 128
+      },
+      "wallpaperOptions": {
+        "NSWorkspaceDesktopImageAllowClippingKey": true,
+        "NSWorkspaceDesktopImageFillColorKey": {
+          "colorRGBA": [
+            0.3186439871788025,
+            0.49485719203948975,
+            0.7241058945655823,
+            1
+          ]
+        },
+        "NSWorkspaceDesktopImageScalingKey": 3
+      }
+    },
+    "reduceTransparencyPreference": "1"
+  }
+}

@@ -9,11 +9,17 @@ public struct EdgeSurfaceView: View {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display: SurfaceDisplay?
+    private let openManagement: ((String, String?) -> Void)?
+    @State private var scrollOffset = 0.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    public init(host: HostSession, modules: EmbeddedModules? = nil) { self.host = host; self.modules = modules; display = nil }
-    init(host: HostSession, modules: EmbeddedModules?, display: SurfaceDisplay) {
-        self.host = host; self.modules = modules; self.display = display
+    public init(host: HostSession, modules: EmbeddedModules? = nil,
+                openManagement: ((String, String?) -> Void)? = nil) {
+        self.host = host; self.modules = modules; display = nil; self.openManagement = openManagement
+    }
+    init(host: HostSession, modules: EmbeddedModules?, display: SurfaceDisplay,
+         openManagement: ((String, String?) -> Void)? = nil) {
+        self.host = host; self.modules = modules; self.display = display; self.openManagement = openManagement
     }
 
     private var settings: DisplaySettings {
@@ -25,46 +31,61 @@ public struct EdgeSurfaceView: View {
     private var innerMaterialStrength: Double {
         SurfaceGlassLevels(settings.glass, dark: scheme == .dark, reduceTransparency: reduceTransparency).innerMaterial
     }
+    private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
+
     public var body: some View {
         GeometryReader { geometry in
-            let layout = LayoutComposer.compose(width: geometry.size.width, height: geometry.size.height,
-                                                pinnedCount: display?.secondary == true ? 0 : host.registry.pinnedModules.count,
-                                                expanded: host.registry.expandedID != nil, settings:settings, content:display?.content ?? .full,
-                                                voiceEnabled:enabled(BuiltinCatalog.voice),trayEnabled:enabled(BuiltinCatalog.screenshots),
-                                                referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
-                                                trayRows: modules?.trayRowCount ?? 1, toolOrder: host.registry.preferences.filter(\.enabled).map(\.id))
-            ZStack(alignment: .topLeading) {
-                SurfaceShell(layout: layout, width: geometry.size.width, settings: settings)
-                if layout.voice.height > 0 { voice.surfaceCard(width: geometry.size.width, settings: settings).place(in:layout.voice) }
-                if layout.screenshots.height > 0 { screenshots.surfaceCard(width: geometry.size.width, settings: settings).place(in:layout.screenshots) }
-                if let notebook = modules?.notebook {
-                    ForEach(Array(layout.additionalTools.keys.sorted()), id: \.self) { id in
-                        if let rect = layout.additionalTools[id] {
-                            NotebookCard(notebook: notebook, tasks: id == BuiltinCatalog.tasks)
-                                .surfaceCard(width: geometry.size.width, settings: settings).place(in: rect)
+            let horizontal = selectedEdge.isHorizontal
+            let notesHeight = enabled(BuiltinCatalog.memo)
+                ? (modules?.notebook.sidebarHeight(width: horizontal ? 240 : geometry.size.width) ?? 80) : 80
+            let layout = LayoutComposer.compose(width: horizontal ? (display?.referenceWidth ?? geometry.size.width) : geometry.size.width,
+                height: horizontal ? geometry.size.height : (display?.referenceHeight ?? geometry.size.height),
+                pinnedCount: display?.secondary == true ? 0 : host.registry.pinnedModules.count,
+                expanded: host.registry.expandedID != nil, settings: settings, content: display?.content ?? .full,
+                voiceEnabled: enabled(BuiltinCatalog.voice), trayEnabled: enabled(BuiltinCatalog.screenshots),
+                referenceHeight: display?.referenceHeight, voiceCompact: modules?.voiceCompact ?? false,
+                trayRows: modules?.trayRowCount ?? 1, lyricsHeight: modules?.lyricsHeight ?? 0,
+                notesHeight: notesHeight, notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
+                toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
+                edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
+                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
+            let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
+                : layout.contentHeight > geometry.size.height + 0.5
+            let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
+                                                  y: !horizontal && overflows ? scrollOffset : 0)
+            // Each module owns its material. The gaps have no full-sidebar shell.
+            ScrollView(horizontal ? .horizontal : .vertical) {
+                moduleContents(layout: layout, width: horizontal ? geometry.size.height : geometry.size.width)
+                    .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
+                           height: horizontal ? geometry.size.height : max(geometry.size.height, layout.contentHeight),
+                           alignment: .topLeading)
+                    .background {
+                        GeometryReader { content in
+                            let rect = content.frame(in: .named("nearpane-module-scroll"))
+                            Color.clear.preference(key: SidebarScrollOffsetKey.self,
+                                value: Double(horizontal ? rect.minX : rect.minY))
                         }
                     }
-                }
-                if let rail = layout.moduleRail { moduleRail(width:geometry.size.width,height:rail.height).place(in:rail) }
-                if display?.content != .toolsOnly, layout.windowArea.height > 0 { desktop.padding(.horizontal, settings.glass.inset(width: geometry.size.width)).place(in: layout.windowArea) }
-                if display?.secondary != true, let rect = layout.expanded, let id = host.registry.expandedID {
-                    // Kept alongside the underlying desktop view: expansion never replaces or resizes it.
-                    Color.clear.contentShape(Rectangle())
-                        .onTapGesture { host.handle(.collapse) }
-                        .place(in: layout.windowArea)
-                    expandedModule(id,width:geometry.size.width).place(in:rect)
-                }
+                    .overlayScrollbars()
             }
+            .scrollIndicators(overflows ? .automatic : .hidden)
+            .coordinateSpace(name: "nearpane-module-scroll")
+            .onPreferenceChange(SidebarScrollOffsetKey.self) { [offset = $scrollOffset] value in
+                offset.wrappedValue = value
+            }
+            .accessibilityIdentifier("sidebar-module-scroll")
             .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-            // Offset children don't contribute their offsets to a ZStack's measured size.
-            // Clip at the whole panel, not at the height of its largest individual region.
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
             .clipped()
-            .onChange(of: layout, initial: true) { _, next in display?.updateMaterial?(next) }
+            .onChange(of: visibleLayout, initial: true) { _, next in
+                display?.updateMaterial?(next, notesHeight)
+            }
+            .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
+            .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
             #if canImport(NearpaneTray)
             .contentShape(Rectangle())
             .simultaneousGesture(SpatialTapGesture().onEnded { event in
-                let r = layout.screenshots
+                let r = visibleLayout.screenshots
                 if !CGRect(x: r.x, y: r.y, width: r.width, height: r.height).contains(event.location) {
                     modules?.tray.collapseMenu()
                 }
@@ -72,6 +93,112 @@ public struct EdgeSurfaceView: View {
             #endif
         }
         .productAccent(host.configuration.accent)
+        .nativeVerificationAccessibility()
+    }
+
+    private func moduleContents(layout: SurfaceLayout, width: Double) -> some View {
+        ZStack(alignment: .topLeading) {
+            if layout.voice.width > 0, layout.voice.height > 0 {
+                voice
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.voice)
+                    .contextMenu {
+                        Button("语音仓库…") { modules?.openManagementPage?(BuiltinCatalog.voice, "library") }
+                        Button("语音设置…") { modules?.openManagementPage?(BuiltinCatalog.voice, nil) }
+                    }
+                    .place(in: layout.voice)
+            }
+            if layout.screenshots.width > 0, layout.screenshots.height > 0 {
+                screenshots
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.screenshots)
+                    .contextMenu {
+                        Button("截图仓库…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, "library") }
+                        Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
+                    }
+                    .place(in: layout.screenshots)
+            }
+            #if canImport(NearpaneLyricsModule)
+            if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {
+                HostLyricsCard(lyrics: lyrics)
+                .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.lyrics)
+                .place(in: rect)
+            }
+            #endif
+            if let notebook = modules?.notebook, let rect = layout.additionalTools[BuiltinCatalog.memo] {
+                notes(notebook)
+                .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.memo)
+                .place(in: rect)
+            }
+            if let rect = layout.additionalTools[BuiltinCatalog.clock] {
+                clock(horizontal: layout.isHorizontal)
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect)
+            }
+            if let rail = layout.moduleRail { moduleRail(width: rail.width, height: rail.height).place(in: rail) }
+            // Stay mounted at zero height as an observer so an empty display can
+            // publish newly arrived groups without creating a blank placeholder.
+            if display?.content != .toolsOnly {
+                desktop(horizontal: layout.isHorizontal, cardSize: layout.spaceCardSize).place(in: layout.windowArea)
+            }
+            if display?.secondary != true, let rect = layout.expanded, let id = host.registry.expandedID {
+                Color.clear.contentShape(Rectangle()).onTapGesture { host.handle(.collapse) }.place(in: layout.windowArea)
+                expandedModule(id, width: width).place(in: rect)
+            }
+        }
+    }
+
+    private func notes(_ notebook: SidebarNotebook) -> some View {
+        QuickNotesCard(notebook: notebook) { record in
+            modules?.openManagementPage?(BuiltinCatalog.memo, record.map { "record:" + $0.uuidString } ?? "library")
+        }
+    }
+
+    private func clock(horizontal: Bool) -> some View {
+        Button { modules?.openManagementPage?(BuiltinCatalog.clock, nil) } label: {
+            if clockVisible {
+            TimelineView(.everyMinute) { tick in
+                let formattedTime = LocalClock.time(tick.date)
+                let visibleTime = horizontal ? horizontalClockTime(tick.date) : AttributedString(formattedTime)
+                let axis = horizontal ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+                axis {
+                    // A narrow horizontal column shares the full sidebar height.
+                    // Give its primary content a readable scale; localized AM/PM
+                    // can wrap instead of shrinking the whole time to a caption.
+                    Text(visibleTime)
+                        .font(.system(size: horizontal ? 22 : 15, weight: horizontal ? .regular : .medium))
+                        .monospacedDigit().multilineTextAlignment(.center)
+                        .lineLimit(horizontal ? 2 : 1).minimumScaleFactor(horizontal ? 0.9 : 0.8)
+                        .accessibilityLabel(formattedTime)
+                    if !horizontal { Spacer(minLength: 0) }
+                    if let id = host.configuration.clockTimeZoneID, let zone = TimeZone(identifier: id) {
+                        Text(LocalClock.time(tick.date, zone: zone)).font(.system(size: 12)).monospacedDigit()
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text(tick.date, format: .dateTime.month(.abbreviated).day()).font(.system(size: 12))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .foregroundStyle(.secondary)
+                    }
+                }.padding(.horizontal, horizontal ? 8 : 12).frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            }
+        }.buttonStyle(.plain).accessibilityLabel("时钟")
+            .accessibilityIdentifier("sidebar-clock").help("时钟与时区")
+    }
+
+    private func horizontalClockTime(_ date: Date) -> AttributedString {
+        var time = LocalClock.attributedTime(date)
+        // Allow wrapping without discarding the localized period or its order.
+        // Replace separators first so Foundation's field ranges stay authoritative.
+        for separator in ["\u{202F}", "\u{00A0}"] {
+            while let range = time.range(of: separator) {
+                time.replaceSubrange(range, with: AttributedString(" "))
+            }
+        }
+        for run in time.runs where run.attributes.foundation.dateField == .amPM {
+            time[run.range].font = .system(size: 12, weight: .regular)
+            time[run.range].foregroundColor = Color(nsColor: SidebarTextColor.secondary)
+        }
+        return time
     }
 
     private func enabled(_ id: String) -> Bool {
@@ -81,7 +208,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var voice: some View {
         #if canImport(NearpaneVoice)
         if let modules, host.registry.states[BuiltinCatalog.voice] == .resident {
-            VoiceSurface(modules.voice, pasteboard: modules.voicePasteboard, settings:settings)
+            VoiceSurface(modules.voice, pasteboard: modules.voicePasteboard, settings: settings)
         } else { unavailableVoice }
         #else
         unavailableVoice
@@ -96,7 +223,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: (settings.edge ?? host.configuration.edge) == .left, settings:settings)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings)
         } else { unavailableTray }
         #else
         unavailableTray
@@ -108,9 +235,12 @@ public struct EdgeSurfaceView: View {
             .font(.caption).foregroundStyle(Color(nsColor: SidebarTextColor.secondary)).padding(8)
     }
 
-    private var desktop: some View {
+    private func desktop(horizontal: Bool, cardSize: SurfaceRect) -> some View {
         DesktopSurface(host: host, displayID: display?.id ?? host.configuration.preferredDisplayID,
-                       enabled: enabled(BuiltinCatalog.desktop), display:display, settings:settings)
+                       enabled: enabled(BuiltinCatalog.desktop), display:display, settings:settings,
+                       openPermissions: (modules?.openManagementPage ?? openManagement).map { open in
+                           { open(BuiltinCatalog.desktop, "permissions") }
+                       }, horizontal: horizontal, cardSize: cardSize)
     }
 
     private func moduleRail(width:Double,height:Double) -> some View {
@@ -187,10 +317,16 @@ public struct EdgeSurfaceView: View {
     }
 }
 
+private struct SidebarScrollOffsetKey: PreferenceKey {
+    static let defaultValue = 0.0
+    static func reduce(value: inout Double, nextValue: () -> Double) { value = nextValue() }
+}
+
 private extension View {
     func place(in rect: SurfaceRect) -> some View {
         frame(width: rect.width, height: rect.height, alignment: .topLeading)
             .clipped().offset(x: rect.x, y: rect.y)
+            .accessibilitySortPriority(-rect.y - rect.x)
     }
 }
 
@@ -223,6 +359,7 @@ struct FoldedSurfaceButton: View {
             }
             #endif
         }
+        if !display.secondary, (modules?.lyricsHeight ?? 0) > 0 { result.append("music.note") }
         if display.content == .full || display.content == .spacesOnly { result.append("rectangle.3.group") }
         return result
     }

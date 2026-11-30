@@ -1,0 +1,304 @@
+{
+  "appKitWindows" : [
+    {
+      "frame" : "{{28, 106}, {1620, 916}}",
+      "number" : 86,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 106}, {802, 916}}",
+      "number" : 236,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{846, 106}, {802, 916}}",
+      "number" : 237,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 106}, {802, 916}}",
+      "number" : 238,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{846, 106}, {802, 916}}",
+      "number" : 239,
+      "onActiveSpace" : true,
+      "visible" : true
+    }
+  ],
+  "command" : {
+    "count" : 5,
+    "dark" : false,
+    "edge" : "right",
+    "groupSizes" : [
+      1,
+      2,
+      2
+    ],
+    "layout" : "group-halves"
+  },
+  "executable" : "\/Users\/runner\/work\/nearpane\/nearpane\/build\/sidebar-desktop.33fc9e94-99fd-413b-a431-06b3280d57eb\/Visual Documents.app\/Contents\/MacOS\/VisualDocuments",
+  "expectedWindowCount" : 5,
+  "geometryReadback" : [
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 23,
+      "geometryMatchesRequest" : true,
+      "number" : 86,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 13,
+      "geometryMatchesRequest" : true,
+      "number" : 236,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "contentSHA256" : "ad58e5f9ece169e1ea664e2add58ba18bfd0142d416f1503a43cb68ef9984c76",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 12,
+      "geometryMatchesRequest" : true,
+      "number" : 237,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 11,
+      "geometryMatchesRequest" : true,
+      "number" : 238,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "contentSHA256" : "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 10,
+      "geometryMatchesRequest" : true,
+      "number" : 239,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      }
+    }
+  ],
+  "pid" : 17469,
+  "ready" : true,
+  "windows" : [
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 23,
+      "geometryMatchesRequest" : true,
+      "number" : 86,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 13,
+      "geometryMatchesRequest" : true,
+      "number" : 236,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "contentSHA256" : "ad58e5f9ece169e1ea664e2add58ba18bfd0142d416f1503a43cb68ef9984c76",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 12,
+      "geometryMatchesRequest" : true,
+      "number" : 237,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "contentSHA256" : "784c14c89d57d63078e4fd62293db6381884bf493975a3cd6145e381d0543dab",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 11,
+      "geometryMatchesRequest" : true,
+      "number" : 238,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      }
+    },
+    {
+      "appKitFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "contentSHA256" : "7082ae2c858c0516607fb6c6b1bf6ee4a1ce6e82a3c146fc3afaefabb1458b8c",
+      "dark" : false,
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 10,
+      "geometryMatchesRequest" : true,
+      "number" : 239,
+      "requestedFrame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      }
+    }
+  ],
+  "windowServerOwnRowCount" : 10
+}

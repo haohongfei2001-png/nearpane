@@ -1,0 +1,370 @@
+{
+  "run": 46233702660,
+  "actualCheckout": "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "files": [
+    {
+      "file": "native/01-idle.png",
+      "sourcePath": "quick-notes-evidence/native/ui/01-idle.png",
+      "sha256": "4998e5357d55d0a8605b7135c4dbeb0f6f925f6e771d0a9f339fff15982ae516",
+      "bytes": 8480,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 108
+    },
+    {
+      "file": "native/02-editing.png",
+      "sourcePath": "quick-notes-evidence/native/ui/02-editing.png",
+      "sha256": "212bb917cc586fd7dc2d9e0df44973c54e43cbb36e065e71bd4fb6b17105793b",
+      "bytes": 13871,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 130
+    },
+    {
+      "file": "native/03-note-and-tasks.png",
+      "sourcePath": "quick-notes-evidence/native/ui/03-note-and-tasks.png",
+      "sha256": "e43f43bd88ce29d52797afe285911412715e57d83443899c1a9b2d1021a69022",
+      "bytes": 21089,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 253
+    },
+    {
+      "file": "native/03a-note-and-tasks-recollapsed.png",
+      "sourcePath": "quick-notes-evidence/native/ui/03a-note-and-tasks-recollapsed.png",
+      "sha256": "95b36070ee7103cad2b469c19dc7e30f1c1f3ac206ec08840db2bc16bf683818",
+      "bytes": 12453,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 130
+    },
+    {
+      "file": "native/04-many-tasks-narrow.png",
+      "sourcePath": "quick-notes-evidence/native/ui/04-many-tasks-narrow.png",
+      "sha256": "c3b227f89ccc4333567d67d827ad43924fe674c9c4cc9982feca703dfffbde44",
+      "bytes": 20876,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 220,
+      "pixelsHigh": 269
+    },
+    {
+      "file": "native/05-library.png",
+      "sourcePath": "quick-notes-evidence/native/ui/05-library.png",
+      "sha256": "e28da0e91a39ba6758d33489f12e97e85e9b0be7cef30abb7b6cb16232aad259",
+      "bytes": 73696,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 920,
+      "pixelsHigh": 678
+    },
+    {
+      "file": "native/07-dark.png",
+      "sourcePath": "quick-notes-evidence/native/ui/07-dark.png",
+      "sha256": "01e5918194417bcb31b5ea39414aa4900a9ac472a6ded7e4d421b12c5a20c294",
+      "bytes": 24618,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 420,
+      "pixelsHigh": 269
+    },
+    {
+      "file": "native/08a-temporary-tools-tasks-open.png",
+      "sourcePath": "quick-notes-evidence/native/ui/08a-temporary-tools-tasks-open.png",
+      "sha256": "2241c1ea185ef5640cdc02c6912fab0fa98448e8fc21e84c7fe029e215506d6b",
+      "bytes": 48340,
+      "method": "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)",
+      "pixelsWide": 240,
+      "pixelsHigh": 659
+    },
+    {
+      "file": "native/full-sidebar-light.png",
+      "sourcePath": "sidebar-desktop-evidence/native/04a-full-one-space-inline-tasks-sidebar.png",
+      "sha256": "71c95bac5ec2e9c710ee73af4ec16e90ddab38945cefba9a2240bbe289da6f42",
+      "bytes": 70453,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 903
+    },
+    {
+      "file": "native/full-desktop-light.png",
+      "sourcePath": "sidebar-desktop-evidence/native/04a-full-one-space-inline-tasks-desktop.png",
+      "sha256": "c3fda189975acfdfa66a21b7a6ef5c9dfea7debe80465910750d321672888481",
+      "bytes": 1392949,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080
+    },
+    {
+      "file": "native/full-sidebar-dark.png",
+      "sourcePath": "sidebar-desktop-evidence/native/08a-full-dark-inline-tasks-sidebar.png",
+      "sha256": "9628b84ad9395adef47e28a9d4a80c5fb182196bfd847d5fcc924b8a05a328d1",
+      "bytes": 65740,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 240,
+      "pixelsHigh": 940
+    },
+    {
+      "file": "native/full-desktop-dark.png",
+      "sourcePath": "sidebar-desktop-evidence/native/08a-full-dark-inline-tasks-desktop.png",
+      "sha256": "79164cd5520cbcd13662fc6485bd46e8ae3b46dfd86b886bb4515e79dc33e89a",
+      "bytes": 1384537,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 1920,
+      "pixelsHigh": 1080
+    },
+    {
+      "file": "native/horizontal-dark.png",
+      "sourcePath": "sidebar-desktop-evidence/native/11a-horizontal-full-dark-inline-tasks-sidebar.png",
+      "sha256": "f1f72b1ccdcd00b4482292592d7cc48348741071d3a7d0cdddbe449ea3ce1fcb",
+      "bytes": 88869,
+      "method": "WindowServer screencapture",
+      "pixelsWide": 1888,
+      "pixelsHigh": 192
+    },
+    {
+      "file": "receipts/quick-notes-evidence/legacy/migration/migrated-tasks-do-not-auto-expand-disclosure.json",
+      "sourcePath": "quick-notes-evidence/legacy/migration/migrated-tasks-do-not-auto-expand-disclosure.json",
+      "sha256": "f9d9b925902ebdfd5a16a95e45972bd572440cf04f6189b95c0e6bafda4955dc",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/legacy/migration/migration-explicit-task-disclosure-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/legacy/migration/migration-explicit-task-disclosure-inline-state-disclosure.json",
+      "sha256": "101ba39323cd446a68ba9012192f2ea3f5755943b0049d9f7ecf2e4cd62f4213",
+      "bytes": 1042
+    },
+    {
+      "file": "receipts/quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/legacy/migration/native-quick-notes-receipt.json",
+      "sha256": "6d7cbeb801b9fca59e37180d6b6749563282d4024086d95039cad23c81ef8a6b",
+      "bytes": 3733
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/crash-readback/native-quick-notes-receipt.json",
+      "sha256": "af4189848ce4324690dc0a9629717a3b8ba657fc9bbc562790e4fdfe92f3b573",
+      "bytes": 2525
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/crash-readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/crash-readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sha256": "9e42a1d3012f4e29f1bc6a7e72c939d6c244ed2688bdc020451b5894ffacc653",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/crash-write/native-quick-notes-receipt.json",
+      "sha256": "6c3c19b948acc63c5af6502d9d449a43b481c611f43b3c47d98f1b324d0edf69",
+      "bytes": 2216
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/normal-termination.json",
+      "sourcePath": "quick-notes-evidence/native/normal-termination.json",
+      "sha256": "d37f8dc39feeaac6646a504706dd954b3df5560f8b51ea0f056d8ee682af359c",
+      "bytes": 338
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/readback/native-quick-notes-receipt.json",
+      "sha256": "0c1f5f7c6f6bbd72313995a5db20daa39d30fc4b2f316072b09e3605b75d3b8b",
+      "bytes": 2511
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/readback/relaunch-keeps-task-list-closed-disclosure.json",
+      "sha256": "8ad6779d3227c5fdd6320b01441ef358757e040d98d16b5c29f88354520cb239",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/close-task-region-before-lifecycle-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/close-task-region-before-lifecycle-inline-state-disclosure.json",
+      "sha256": "42167b14d898897c677fe1c84819238ed52c07fcbdb2721de91e3e6c3ae7ef3b",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/combined-tasks-below-note-actions.json",
+      "sourcePath": "quick-notes-evidence/native/ui/combined-tasks-below-note-actions.json",
+      "sha256": "40522da09db8ce85e5c71d078a5dfab0e6efca43779d1800b3922f291313736e",
+      "bytes": 317
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/combined-text-visibility.json",
+      "sourcePath": "quick-notes-evidence/native/ui/combined-text-visibility.json",
+      "sha256": "f56d4a49c37f7d3ef1b38d286d97503a73b9cb65597da5e45bf21b225b128994",
+      "bytes": 1141
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/conversion-does-not-auto-expand-tasks-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/conversion-does-not-auto-expand-tasks-disclosure.json",
+      "sha256": "dc908405f07af2092244334d44a66bcd93f99aa6ec021004cdf8c1fc177c82c0",
+      "bytes": 1049
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/explicit-task-disclosure-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/explicit-task-disclosure-inline-state-disclosure.json",
+      "sha256": "4f01e15520965957a023bf14148305dc24017c3d5cebf445fa5c117ff39d12ea",
+      "bytes": 1045
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/fresh-profile-task-list-closed-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/fresh-profile-task-list-closed-disclosure.json",
+      "sha256": "dc908405f07af2092244334d44a66bcd93f99aa6ec021004cdf8c1fc177c82c0",
+      "bytes": 1049
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/full-sidebar-inline-controls.json",
+      "sourcePath": "quick-notes-evidence/native/ui/full-sidebar-inline-controls.json",
+      "sha256": "cd8773374251e43d87edc52c554e800cc05e0b811b30815792437f9bf2f2d288",
+      "bytes": 849
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/full-sidebar-keeps-direct-note-board-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/full-sidebar-keeps-direct-note-board-disclosure.json",
+      "sha256": "452f510bc905698932c6fbda055250a844033181948355d999ee611bbdcee455",
+      "bytes": 1319
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/full-sidebar-open-tasks-in-place-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/full-sidebar-open-tasks-in-place-inline-state-disclosure.json",
+      "sha256": "9c575941ebd90fc5f721f7b8e4d4d9d598865be74ca589c36fe23595f2970def",
+      "bytes": 1039
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/full-sidebar-recollapse-same-board-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/full-sidebar-recollapse-same-board-inline-state-disclosure.json",
+      "sha256": "acdb788f6205ff5df3bbc752a3c559e0a0932131b568baa417157e5cef5b3d5d",
+      "bytes": 1043
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/horizontal-bottom-controls.json",
+      "sourcePath": "quick-notes-evidence/native/ui/horizontal-bottom-controls.json",
+      "sha256": "eb7365c34cacd6c94c8f6b041976c87b36e37c11fce807f70d59ef82ef949fa4",
+      "bytes": 848
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/horizontal-top-controls.json",
+      "sourcePath": "quick-notes-evidence/native/ui/horizontal-top-controls.json",
+      "sha256": "0e484e8797f03bde53ecc248ce43f1d3e7867878dbecae5e653fabf1b24f7134",
+      "bytes": 850
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/hover-keeps-task-region-closed-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/hover-keeps-task-region-closed-disclosure.json",
+      "sha256": "acdb788f6205ff5df3bbc752a3c559e0a0932131b568baa417157e5cef5b3d5d",
+      "bytes": 1043
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "sourcePath": "quick-notes-evidence/native/ui/narrow-overflow-text-visibility.json",
+      "sha256": "d0214f22d3847e9929e5c4e731c4aec3c69409d35424d6b7cdcffb2674155762",
+      "bytes": 866
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "dc60107f97bf31beafc94df6eedac2e59180cf13fde3d336b24426889b202581",
+      "bytes": 37386
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/outside-click-keeps-inline-tasks-open-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/outside-click-keeps-inline-tasks-open-disclosure.json",
+      "sha256": "9c575941ebd90fc5f721f7b8e4d4d9d598865be74ca589c36fe23595f2970def",
+      "bytes": 1039
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/pre-lifecycle-retains-open-task-region-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/pre-lifecycle-retains-open-task-region-disclosure.json",
+      "sha256": "0db165eaf80741d512381b540538e9df3d3751ffe978cd78e9343669c0ab75b5",
+      "bytes": 1042
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/recollapse-keeps-current-note-and-tasks-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/recollapse-keeps-current-note-and-tasks-inline-state-disclosure.json",
+      "sha256": "6e0217f14119b72dee60e1fd10bbe3e9f2200253337724258c6709477506b844",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/reopen-same-inline-tasks-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/reopen-same-inline-tasks-inline-state-disclosure.json",
+      "sha256": "1e3e6959cf530be60927ae7766a999dc3511d800efceb37b5d1ea07f300e404f",
+      "bytes": 1042
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/sidebar-library-hover-control.json",
+      "sourcePath": "quick-notes-evidence/native/ui/sidebar-library-hover-control.json",
+      "sha256": "d01970300d8f2316487d8d9a06c64f3f2a8ff23bd9a7367d689607de2aafb3d5",
+      "bytes": 448
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-disclosure.json",
+      "sha256": "acae274d9179d61a85e487f137dd1f4c37dd2b8c186383435d6400bd2791b7bc",
+      "bytes": 1039
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-native-scroll.json",
+      "sourcePath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-native-scroll.json",
+      "sha256": "91a65c6554794283f54946db79aea68131ebf330f1483d89b19a6c4599a64c19",
+      "bytes": 975
+    },
+    {
+      "file": "receipts/quick-notes-evidence/native/ui/temporary-tools-task-region-closed-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/temporary-tools-task-region-closed-disclosure.json",
+      "sha256": "0518d1c8702d4adf422b382b27b3551874c1beb875de9690d3ca81baaa3de05c",
+      "bytes": 1046
+    },
+    {
+      "file": "receipts/quick-notes-evidence/runner-receipt.json",
+      "sourcePath": "quick-notes-evidence/runner-receipt.json",
+      "sha256": "2d5dbcb24b3e106004183f9b4a9d35ae27cb32ec7c7f9341fa8649366c795994",
+      "bytes": 2773
+    },
+    {
+      "file": "receipts/unified-workbench-evidence/native/native-workbench-receipt.json",
+      "sourcePath": "unified-workbench-evidence/native/native-workbench-receipt.json",
+      "sha256": "a4115a9895a2d0234dcb83b0845e2f9166d4f29f8870948036358a086e06fcbe",
+      "bytes": 27814
+    },
+    {
+      "file": "receipts/unified-workbench-evidence/runner-receipt.json",
+      "sourcePath": "unified-workbench-evidence/runner-receipt.json",
+      "sha256": "a64713a7d079d1fa1b961ebeeea8e7d6cd6fc5e034f747379811ce5c8da4f137",
+      "bytes": 486
+    },
+    {
+      "file": "receipts/sidebar-desktop-evidence/environment.json",
+      "sourcePath": "sidebar-desktop-evidence/environment.json",
+      "sha256": "93c3901a10acf2d8cd4abe524149fd4a5754f944551c64dccc4ce584a2979985",
+      "bytes": 34123
+    },
+    {
+      "file": "receipts/sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sourcePath": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+      "sha256": "dce9214e9f399e0d4c7c47a0f1f62f8023fa9eb0c401e9aa124ff831d52a402d",
+      "bytes": 55346
+    },
+    {
+      "file": "receipts/sidebar-desktop-evidence/runner-receipt.json",
+      "sourcePath": "sidebar-desktop-evidence/runner-receipt.json",
+      "sha256": "db328f38570b1bb345617921f6a705ebf862acffe4e1c69f3a9c300cba271d2a",
+      "bytes": 470
+    },
+    {
+      "file": "receipts/package-verification.log",
+      "sourcePath": "quick-notes-evidence/package-verification.log",
+      "sha256": "737b862b4576486c881850f0cb155a30be26524e4a6d04138281d3ca68f6128d",
+      "bytes": 227
+    },
+    {
+      "file": "receipts/candidate.sha256",
+      "sourcePath": "quick-notes-evidence/candidate.sha256",
+      "sha256": "15726277f2f15257caa3c228843f75a420d87e53aa909511e09d6827f3c8716d",
+      "bytes": 101
+    },
+    {
+      "file": "receipts/source-tests.log.gz",
+      "sourcePath": "quick-notes-evidence/swift-tests.log",
+      "sha256": "1037de93f4d01254192634406df8f37c013bb4816268b1d7555fe3330b0dee27",
+      "uncompressedSHA256": "9c12b2091da01c9fb4249183b44f2517d7ee3fed23948516564b955bff1fcc2b",
+      "bytes": 58321
+    }
+  ]
+}

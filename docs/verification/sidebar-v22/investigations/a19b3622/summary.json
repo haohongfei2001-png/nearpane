@@ -1,0 +1,23 @@
+{
+  "status": "FAIL — not acceptance",
+  "head": "a19b3622fae9673590f7129b8eeb0b3e09f62a98",
+  "checkout": "6beb4da951351317fb5220b1496c4032155acfcc",
+  "run": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46242238045",
+  "nativeArtifact": {
+    "id": 15302637171,
+    "sha256": "35cdea3bfc3ebd00e475fb0d066cff58c6ef4c35096a3ae2211f3c9fab6066c4"
+  },
+  "sourceArtifact": {
+    "id": 15301969455,
+    "sha256": "15e70db6b0eacba85148d6208d9e268cfbf72d95fce596a12a02e853258b1588"
+  },
+  "sourceTests": {
+    "passed": true,
+    "tests": 1059,
+    "suites": 169,
+    "seconds": 64.488
+  },
+  "nativeScenesCompleted": 19,
+  "failedScene": "15-focused-window-light",
+  "finding": "Final current-frame barrier timed out for real window88 after 0-Spaces. Ready native document is1620×916 at(28,58), light appearance. Existing failure record lacks current gallery counters/frame rejection branch and a failure PNG, so does not establish whether the stream or the verification stamp failed. No freshness gate is relaxed."
+}

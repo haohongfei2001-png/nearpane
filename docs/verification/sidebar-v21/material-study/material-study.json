@@ -1,0 +1,345 @@
+{
+  "backingScale" : 1,
+  "desktopImage" : "\/System\/Library\/CoreServices\/DefaultDesktop.heic",
+  "pixels" : "Raw WindowServer screencapture; no retouching",
+  "scenes" : [
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-popover-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "e1ff2056219e4bf9fbdd211d67200186053a91cc5e6d67fd6724e4d72a04a236",
+        "width" : 1920
+      },
+      "id" : "light-popover-current",
+      "material" : "popover",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-popover-current-panel.png",
+        "height" : 390,
+        "sha256" : "280ae7a9d6098e5892406ae6e08c11cf8526c7044ab0be298a38925c945fffd8",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.35999999999999999,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-popover-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "23936764c783d75af05bc48277ff648b68320788d3fcec6e38a95724e0dfb18b",
+        "width" : 1920
+      },
+      "id" : "light-popover-lower",
+      "material" : "popover",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-popover-lower-panel.png",
+        "height" : 390,
+        "sha256" : "70150d0dbb8769d76eaae0a5f869205d0f2730f92eceba384a11f6d207e45b72",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.17999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-sidebar-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "5f5549555426ae1c939dd81742270e15c64d681f82b962b75bca87536ceb754d",
+        "width" : 1920
+      },
+      "id" : "light-sidebar-current",
+      "material" : "sidebar",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-sidebar-current-panel.png",
+        "height" : 390,
+        "sha256" : "bb8253257298bd414a6d2d267bad357085dbbaaf393343af45dc808bd9a1df9b",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.35999999999999999,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-sidebar-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "dd3ad3ba9b019b960f8b6a41da663d8121b7834aeb099a56add60dac5714069e",
+        "width" : 1920
+      },
+      "id" : "light-sidebar-lower",
+      "material" : "sidebar",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-sidebar-lower-panel.png",
+        "height" : 390,
+        "sha256" : "93c20314d6490b70f670d2b025faac56287dbdf438394fa9dd98330006f349fd",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.17999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-underWindowBackground-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "51f5b11c5eb68bc8fdc3856c2ee4f58d486ef8e84d301be642df608b374edaa3",
+        "width" : 1920
+      },
+      "id" : "light-underWindowBackground-current",
+      "material" : "underWindowBackground",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-underWindowBackground-current-panel.png",
+        "height" : 390,
+        "sha256" : "104c6169aac36d23712dea7b415f4c165b4bfeda82b00e57b0e2a5663e6c9154",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.35999999999999999,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-underWindowBackground-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "bd3f2771b7c55e2338a628468b0eae3d4dd782120b4afee31284d62d6994c4fa",
+        "width" : 1920
+      },
+      "id" : "light-underWindowBackground-lower",
+      "material" : "underWindowBackground",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-underWindowBackground-lower-panel.png",
+        "height" : 390,
+        "sha256" : "9f5610635f02c0219ba6733693decb915d91169c00db7cc261fb63dbc4d8528f",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.17999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-hudWindow-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "72d98f2ee8679676d8d796cce602feeeb2457482437826188c63be5676d19729",
+        "width" : 1920
+      },
+      "id" : "light-hudWindow-current",
+      "material" : "hudWindow",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-hudWindow-current-panel.png",
+        "height" : 390,
+        "sha256" : "94e6d31a8b0f2fa738eb5378cb794d48c26d4be12a0b10e0b0f314d80cac40c6",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.35999999999999999,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : false,
+      "desktop" : {
+        "file" : "light-hudWindow-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "3d573fae596bc24288f1b4e6f10896169d1746272e25f8de72838f79560eb520",
+        "width" : 1920
+      },
+      "id" : "light-hudWindow-lower",
+      "material" : "hudWindow",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "light-hudWindow-lower-panel.png",
+        "height" : 390,
+        "sha256" : "77e480354fe4933bdbd75d9ea72fe32f09cbe0c4aa61ad3c4b6552c2da24ca13",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.17999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-popover-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "a77d7b25de3bb86bd5288cc3105de18c82d5317614c061324a5096861dbd70d6",
+        "width" : 1920
+      },
+      "id" : "dark-popover-current",
+      "material" : "popover",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-popover-current-panel.png",
+        "height" : 390,
+        "sha256" : "c1e7f24bc8c0adea8c8a1d0b37fad29b7380205fbf9cea211f8831b01e246793",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.44,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-popover-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "8e7f15c19c4d3af20fb8ca628acaa648d23a502f492e8cf1168fe056af3ea9c5",
+        "width" : 1920
+      },
+      "id" : "dark-popover-lower",
+      "material" : "popover",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-popover-lower-panel.png",
+        "height" : 390,
+        "sha256" : "d6ea3618511c416ac01e6845f8529da2d112bd9e803b44cffaf40b16a7f45f0e",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.23999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-sidebar-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "0e305fce81a71fcd7f1d42245bfa67d000a6474cd8aeb06023be01dcc8056968",
+        "width" : 1920
+      },
+      "id" : "dark-sidebar-current",
+      "material" : "sidebar",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-sidebar-current-panel.png",
+        "height" : 390,
+        "sha256" : "f089a7d4f8f90541549babcd0a60ba87912aa97b19878cc5866ad6dc1bfce4e3",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.44,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-sidebar-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "a02ff4c704ba61ff3a98be00c23942dc8289d0b71adf62c35d25558e7aeb66a2",
+        "width" : 1920
+      },
+      "id" : "dark-sidebar-lower",
+      "material" : "sidebar",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-sidebar-lower-panel.png",
+        "height" : 390,
+        "sha256" : "3aa3c1c2dfb2a5066f93a0e9c57feb298161d6358980b218fa32008ea4dbcbd4",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.23999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-underWindowBackground-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "b0af163488c4dd5fb12b911f8bef24c9ea76c7ee246c91f7e69cf6345916ac6f",
+        "width" : 1920
+      },
+      "id" : "dark-underWindowBackground-current",
+      "material" : "underWindowBackground",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-underWindowBackground-current-panel.png",
+        "height" : 390,
+        "sha256" : "7656c6daf7d1d1beea5fecfa1de2954d5c330413fe24dc72f14b450045584cfa",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.44,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-underWindowBackground-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "218ee1f606c87f0bc2e4dc162c2fc0830ebaee80398daa1a51ef6495477e3ae9",
+        "width" : 1920
+      },
+      "id" : "dark-underWindowBackground-lower",
+      "material" : "underWindowBackground",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-underWindowBackground-lower-panel.png",
+        "height" : 390,
+        "sha256" : "eae47cb67bd1edafff9ea57a96bb79bab4d8c7d3a8fa0e3bba02ee4fcde12ff7",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.23999999999999999,
+      "toolWash" : 0.57999999999999996
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-hudWindow-current-desktop.png",
+        "height" : 1080,
+        "sha256" : "e19cc9ce3567f1e1af2cdbdc649c68cfd7fe90121e704fe5832a33c396edb6a7",
+        "width" : 1920
+      },
+      "id" : "dark-hudWindow-current",
+      "material" : "hudWindow",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-hudWindow-current-panel.png",
+        "height" : 390,
+        "sha256" : "1e037ae3f914bc926cdb506747741e7699cad612e042347630b93ec4f0d9f400",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.44,
+      "toolWash" : 0.76000000000000001
+    },
+    {
+      "dark" : true,
+      "desktop" : {
+        "file" : "dark-hudWindow-lower-desktop.png",
+        "height" : 1080,
+        "sha256" : "a129478066e2539d6ee2ab8f7000f59bda7fb04d58779ed37324dc379ce59ee6",
+        "width" : 1920
+      },
+      "id" : "dark-hudWindow-lower",
+      "material" : "hudWindow",
+      "nativeMaterialAlpha" : 1,
+      "panel" : {
+        "file" : "dark-hudWindow-lower-panel.png",
+        "height" : 390,
+        "sha256" : "125c16472487dbe7d798cd4c94f78a71d818ada27bb84d2fdf2f3f124f36645d",
+        "width" : 240
+      },
+      "panelFrame" : "{{1664, 350}, {240, 390}}",
+      "spaceWash" : 0.23999999999999999,
+      "toolWash" : 0.57999999999999996
+    }
+  ],
+  "scope" : "Native material study only; not a product screenshot or dispatch qualification",
+  "status" : "PASS"
+}

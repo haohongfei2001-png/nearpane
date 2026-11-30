@@ -1,0 +1,1770 @@
+{
+  "content" : "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
+  "display" : {
+    "height" : 1080,
+    "scale" : 1,
+    "width" : 1920
+  },
+  "fullDesktopCaptured" : true,
+  "increasesContrast" : false,
+  "materials" : "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
+  "pixels" : "Raw WindowServer captures; no image retouching or cacheDisplay fallback",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "qualification" : "Visual composition only; playback snapshots are fixtures; no foreign-window Spaces dispatch qualification",
+  "reducesTransparency" : false,
+  "schema" : 1,
+  "screenshots" : [
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "01-daily-three-spaces-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "4db2f02bfd53217d1dd33d44d41fe9f9cf231d6551ed05d7adca7b9722b27d94"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "01-daily-three-spaces-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 30,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "01-daily-three-spaces-light",
+      "sha256" : "9e6d49f8eeca1698f29c41196121ed1bedd2be7e8d6cc18d0ecf3db600f95c23",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "02-daily-three-spaces-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "718941e02d025a2d45005fe5e19b3cd00462a8329161b3642cf9f6c19071463c"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "02-daily-three-spaces-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 61,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "02-daily-three-spaces-dark",
+      "sha256" : "45ede68097d7c426fec1b90ff4f41d1b618b604331d1634bdf88917d1f7a2f23",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "03-lightweight-tools-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "de071626991321b0269661df365af29259b0bbc3b800ae611e4532884043538e"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "file" : "03-lightweight-tools-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 73,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "pixelsHigh" : 496,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "scene" : "03-lightweight-tools",
+      "sha256" : "ec3b1cdad240d2f02526179552045d96f6086feda0c5329ffdebcbb5acae646d",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "04-full-one-space-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "71e2cb26a823220f7e757b96c2331fefed37f276a692cb6d9fdcbd2fb9387592"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "file" : "04-full-one-space-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 4,
+        "deliveredFrames" : 85,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "pixelsHigh" : 826,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "scene" : "04-full-one-space",
+      "sha256" : "fc5caea56fc812d04366b0474d367a594e52aa716b2550c5b58d5246b5bb43db",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 903,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "04a-full-one-space-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "c3fda189975acfdfa66a21b7a6ef5c9dfea7debe80465910750d321672888481"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 902.5,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131.5
+      },
+      "file" : "04a-full-one-space-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 4,
+        "deliveredFrames" : 90,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 903,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131
+      },
+      "pixelsHigh" : 903,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 902.5,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131.5
+      },
+      "scene" : "04a-full-one-space-inline-tasks",
+      "sha256" : "71c95bac5ec2e9c710ee73af4ec16e90ddab38945cefba9a2240bbe289da6f42",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "05-full-three-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "dd01f7e51fc68082cdc6226cdadee7effabc449949da7a10e1a24a567e022ccd"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "05-full-three-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 6,
+        "deliveredFrames" : 131,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "05-full-three-spaces",
+      "sha256" : "d181da187cf3032fcc03eacd2298f50b18d601ce452b7f36924dbdf6f6bbe5d9",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "06-full-five-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "cd1636177181d672674f6c5eab58bc30ed37a89dfd52a9dff47435e1e7632fd2"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "06-full-five-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 9,
+        "deliveredFrames" : 226,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 5,
+        "observedWindowCount" : 5,
+        "renderedImageCount" : 5,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 566,
+              "width" : 740,
+              "x" : 828,
+              "y" : 88
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 40,
+              "y" : 108
+            },
+            "number" : 116,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 566,
+              "width" : 740,
+              "x" : 840,
+              "y" : 58
+            },
+            "number" : 117,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "06-full-five-spaces",
+      "sha256" : "0c90a770f132a7605ba33200caeaf0ddedd1b158355e98950f32ba3d00881635",
+      "spaceCount" : 5,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "07-full-eight-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "615cffda509423222327aef3926c64faa5d1689f40e5e39dff0a40879a63daa3"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "07-full-eight-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 14,
+        "deliveredFrames" : 351,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 8,
+        "observedWindowCount" : 8,
+        "renderedImageCount" : 8,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 828,
+              "y" : 118
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 40,
+              "y" : 108
+            },
+            "number" : 116,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 840,
+              "y" : 88
+            },
+            "number" : 117,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 940,
+              "y" : 644
+            },
+            "number" : 124,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 52,
+              "y" : 78
+            },
+            "number" : 125,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 852,
+              "y" : 58
+            },
+            "number" : 126,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "07-full-eight-spaces",
+      "sha256" : "869f2ec80a9bba4b0a00bc04ed5dde782d1b90b2eb549d3681f07480763b5e46",
+      "spaceCount" : 8,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "08-full-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "c8828556b91a46c3a9b827ff80be05f282a3ad53f221458d23a21e0b32b7c6b6"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "08-full-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 402,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "08-full-dark",
+      "sha256" : "946505ab9226401ad5ff60df58f8fa0286ce4f8341cd9ce4d75595e062762eed",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "08a-full-dark-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "79164cd5520cbcd13662fc6485bd46e8ae3b46dfd86b886bb4515e79dc33e89a"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "08a-full-dark-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 480,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "08a-full-dark-inline-tasks",
+      "sha256" : "9628b84ad9395adef47e28a9d4a80c5fb182196bfd847d5fcc924b8a05a328d1",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1001,
+        "x" : 459,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09-horizontal-tools-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "be797b324aaaa97d78ddccf044cc0d59031fda5c921a0e8a67d7d3063729719a"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1000.0000000000001,
+        "x" : 459.99999999999994,
+        "y" : 94
+      },
+      "file" : "09-horizontal-tools-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 16,
+        "deliveredFrames" : 500,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1001,
+        "x" : 459,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1001,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1000.0000000000001,
+        "x" : 459.99999999999994,
+        "y" : 94
+      },
+      "scene" : "09-horizontal-tools",
+      "sha256" : "649a1784a22943a5c754399f2a4490bd3a08984d4f0860555075b5491e2a2821",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09a-horizontal-paused-voice-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "3afcbbb10fece34a3da6f15792f15ca46ef4ade856f9c2a2a84b8ba527063856"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "file" : "09a-horizontal-paused-voice-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 16,
+        "deliveredFrames" : 500,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 952,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "scene" : "09a-horizontal-paused-voice",
+      "sha256" : "54bd15a75e8d5f6e72db36b139b60947100d3e7700f5eeef7d11b61728d136a9",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "paused"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09b-horizontal-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "270cd2b24ef06f7891d26601b8144f9dbeb25162d09a152babdcaafb6b91cc2b"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "file" : "09b-horizontal-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 16,
+        "deliveredFrames" : 500,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1032,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "scene" : "09b-horizontal-inline-tasks",
+      "sha256" : "43437b7fe19dfb585b8a18fc06d84c3c24d24ad25166be64190fffe0ef99c919",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "10-horizontal-full-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "8223bf7b574856527b95e12c7b80f8037cdcb95bdf195da205798e060a4417da"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "10-horizontal-full-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 538,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "10-horizontal-full",
+      "sha256" : "e6ad8286bc50f72363ba8688661824538ad056818477bed0a29a9f7b3475b1cc",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "11-horizontal-full-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "52cf5391f0fa66bd434fa165ad0271a73b15eec019bf0cf942487e59e3f25021"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "11-horizontal-full-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 581,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "11-horizontal-full-dark",
+      "sha256" : "a99aa796d6d88fd85c97a7232666350c53ea3cf9acdc946d15a6dcb410043b40",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "11a-horizontal-full-dark-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "52a9b31a078e3f1d8a575b09af742e772c8a46a9d218921a96cf6f295c2ee71e"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "11a-horizontal-full-dark-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 593,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "number" : 89,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "number" : 90,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "11a-horizontal-full-dark-inline-tasks",
+      "sha256" : "f1f72b1ccdcd00b4482292592d7cc48348741071d3a7d0cdddbe449ea3ce1fcb",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "12-lyrics-paused-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "425a6c87e725f9a1ae15bd498830fdde064acee82004eb4dc6f81971a1967a36"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "file" : "12-lyrics-paused-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 602,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "pixelsHigh" : 496,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "scene" : "12-lyrics-paused",
+      "sha256" : "4285153cb5f342cb9888ce4e82f9cf3b74895d4fc9145ff52d8ba76224c090ae",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "13-lyrics-no-lyrics-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "2899994236862667bebae4f9df2c25a5e5d24cea3a2107bd172eb4c9527cbd31"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "file" : "13-lyrics-no-lyrics-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 602,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "pixelsHigh" : 408,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "scene" : "13-lyrics-no-lyrics",
+      "sha256" : "29b30b62fd748e26948d902c656546cdb7902ec97efc161f7006f8383ff8a2c1",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "14-lyrics-no-song-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "21a813d41b273ba098b9672577aaa2004e86ac06135121d7c62856f1d1b94d05"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "file" : "14-lyrics-no-song-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 602,
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "pixelsHigh" : 296,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "scene" : "14-lyrics-no-song",
+      "sha256" : "701c0a394739defadb7a1864942f07d8faa73337b81f15a09d2ca809cc459384",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "15-focused-window-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "cc2d268eb9cdc122ede7562ca80c97d85636f4040df6fe210d026509f627371e"
+      },
+      "documentLayout" : "focused",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "15-focused-window-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 20,
+        "deliveredFrames" : 624,
+        "documentLayout" : "focused",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "number" : 88,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "15-focused-window-light",
+      "sha256" : "e15a30ad0c42e6a7f359a2e3337206af7957578a8303641dff49fde03245891c",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "16-focused-window-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "721e52be57d5825dc4af47d63a68e35316e8be8d7ccf7537e994da35bda54d97"
+      },
+      "documentLayout" : "focused",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "16-focused-window-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 20,
+        "deliveredFrames" : 650,
+        "documentLayout" : "focused",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "number" : 88,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "16-focused-window-dark",
+      "sha256" : "46d804ee7000051f3f680dad423cff578022fd52b32c054b39859c0336d65fd0",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "17-paired-windows-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "447e01d774a27382cc3c2ec9e466b065a07ce3285c37b337001a5d58d99ca72f"
+      },
+      "documentLayout" : "paired",
+      "edge" : "right",
+      "expectedPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "file" : "17-paired-windows-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 22,
+        "deliveredFrames" : 684,
+        "documentLayout" : "paired",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 2,
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 2,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture and rendering; no dispatch qualification",
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "number" : 88,
+            "pid" : 23886
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "number" : 153,
+            "pid" : 23886
+          }
+        ]
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "pixelsHigh" : 800,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "scene" : "17-paired-windows-light",
+      "sha256" : "ce0e4e93b37706dd340853b32decd14ffc20f5c35dd40373fa795919936edd16",
+      "spaceCount" : 2,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    }
+  ],
+  "sourceCommit" : "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "status" : "PASS",
+  "systemSettingsChanged" : false,
+  "voice" : "Real VoiceModule\/store\/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
+  "voiceFixture" : {
+    "audioFrames" : 19200,
+    "audioState" : "available",
+    "ingress" : "AudioDiagnostics.exerciseCaptureFixture \/ VAD \/ PCMJournal \/ SQLite",
+    "microphoneUsed" : false,
+    "recognitionState" : "completed",
+    "recognizerUsed" : false,
+    "recordingID" : "3ECACC6B-A432-47F2-B1F0-6402A933ED13",
+    "recoveryVerified" : true,
+    "signal" : "Saytile LocalModelRoutingTests 120\/660 Hz test signal; 3200 input frames at 16000 Hz",
+    "synthetic" : true,
+    "transcript" : "Explicit sample text published through begin\/apply\/finishRecognition"
+  }
+}

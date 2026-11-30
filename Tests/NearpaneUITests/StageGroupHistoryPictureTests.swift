@@ -236,6 +236,73 @@ import Testing
         #expect(!panel.isVisible && !panel.isKeyWindow)
     }
 
+    @Test func fullDisplayHistoryCanvasKeepsReservedBlankAreaOutsideWindowHitTargets() throws {
+        let picture = try #require(departure())
+        let display = SurfaceRect(width: 240, height: 135)
+        let canvas = CGSize(width: 224, height: 126)
+        let scale = 224.0 / 240
+        let top = try #require(picture.members.last)
+        let selected = picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
+                                          displayFrame: display) { _ in true }
+        #expect(selected?.member == picture.stamp(for: top))
+        let blank = picture.selection(at: CGPoint(x: 225 * scale, y: 50 * scale), in: canvas,
+                                       displayFrame: display) { _ in true }
+        #expect(blank?.departure == picture.id && blank?.member == nil)
+        #expect(picture.selection(at: CGPoint(x: 100 * scale, y: 50 * scale), in: canvas,
+                                  displayFrame: display) { $0 != top.id } == nil)
+    }
+
+    @Test func cardGlassMarginSelectsGroupWithoutStealingHistoricalMemberHits() throws {
+        let picture = try #require(departure())
+        let backImage = try image(red: true, width: 120, height: 60)
+        let frontImage = try image(red: false, width: 100, height: 60)
+        var backgroundSelections = 0
+        var members = [StageGroupDeparture.Stamp?]()
+        func card(_ images: [UUID: CGImage]) -> some View {
+            SpacePreviewCard(size: CGSize(width: 216, height: 116),
+                             selectBackground: { backgroundSelections += 1 }) {
+                StageGroupHistoryPicture(departure: picture, images: images, select: { members.append($0) })
+            }
+        }
+        let view = NSHostingView(rootView: card([backMember: backImage, frontMember: frontImage]))
+        let panel = EdgePanel(contentRect: .init(x: 0, y: 0, width: 216, height: 116),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = view
+        defer { panel.close() }
+        func click(_ point: NSPoint, background: Bool, drag: Bool = false) throws {
+            view.layoutSubtreeIfNeeded()
+            view.displayIfNeeded()
+            let receiver = try #require(view.hitTest(point))
+            if background {
+                #expect(receiver is DesktopMapWindowSelection<Bool>.MapView)
+            } else {
+                #expect(receiver is DesktopMapWindowSelection<StageGroupDeparture.Selection>.MapView)
+            }
+            func event(_ type: NSEvent.EventType, point: NSPoint) throws -> NSEvent {
+                try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1))
+            }
+            receiver.mouseDown(with: try event(.leftMouseDown, point: point))
+            if drag {
+                receiver.mouseDragged(with: try event(.leftMouseDragged, point: NSPoint(x: point.x, y: point.y + 8)))
+            }
+            receiver.mouseUp(with: try event(.leftMouseUp, point: point))
+        }
+        try click(NSPoint(x: 4, y: 58), background: true)
+        try click(NSPoint(x: 108, y: 58), background: false)
+        let front = try #require(picture.members.last)
+        #expect(backgroundSelections == 1)
+        #expect(members == [picture.stamp(for: front)])
+        try click(NSPoint(x: 4, y: 58), background: true, drag: true)
+        #expect(backgroundSelections == 1)
+        view.rootView = card([backMember: backImage])
+        try click(NSPoint(x: 108, y: 58), background: false)
+        #expect(backgroundSelections == 1 && members.count == 1)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+    }
+
     @Test func alreadyDisplayedOrdinaryGroupCanKeepPixelsWithoutAnyWindowEngineOrNewCapture() throws {
         let opening = snapshot(1), closing = snapshot(2)
         let directory = StageGroupStore(profile:nil)

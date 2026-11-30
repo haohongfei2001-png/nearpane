@@ -5,12 +5,12 @@ import Testing
 import NearpaneCore
 
 @MainActor struct SurfaceGlassTests {
-    @Test func sidebarForegroundUsesOpaqueR4ColorsInBothAppearances() throws {
+    @Test func sidebarForegroundUsesOpaqueNeutralColorsInBothAppearances() throws {
         let cases: [(NSAppearance.Name, NSColor, [Int])] = [
-            (.aqua, SidebarTextColor.primary, [37, 39, 42]),
-            (.aqua, SidebarTextColor.secondary, [85, 89, 95]),
-            (.darkAqua, SidebarTextColor.primary, [241, 242, 244]),
-            (.darkAqua, SidebarTextColor.secondary, [204, 208, 212])
+            (.aqua, SidebarTextColor.primary, [36, 36, 36]),
+            (.aqua, SidebarTextColor.secondary, [98, 98, 98]),
+            (.darkAqua, SidebarTextColor.primary, [244, 244, 244]),
+            (.darkAqua, SidebarTextColor.secondary, [189, 189, 189])
         ]
         for (appearance, color, expected) in cases {
             let theme = try #require(NSAppearance(named: appearance))
@@ -25,45 +25,54 @@ import NearpaneCore
         }
     }
 
-    @Test func fourSidedInsetsKeepTheSavedOuterFrameAndModuleRatios() {
+    @Test func independentPanelsShareAnAxisWithoutTheRetiredOuterRim() {
         for width in [100.0, 180, 240, 480] {
-            let layout = LayoutComposer.compose(width: width, height: 960, pinnedCount: 0, expanded: false)
+            var settings = DisplaySettings()
+            settings.glass.rimWidth = Measure(12)
+            let layout = LayoutComposer.compose(width: width, height: 1200, pinnedCount: 0, expanded: false,
+                                                settings: settings, spaceCount: 1)
             for section in [layout.voice, layout.screenshots, layout.desktop] {
-                let frame = SurfaceCardGeometry.frame(in: section, width: width)
-                let inset = PanelSizeMetrics.cardInset(width: width)
-                #expect(abs(frame.minX - section.x - inset) < 0.00001)
-                #expect(abs(frame.minY - section.y) < 0.00001)
-                #expect(abs(section.x + section.width - frame.maxX - inset) < 0.00001)
-                #expect(abs(section.y + section.height - frame.maxY) < 0.00001)
+                let frame = SurfaceCardGeometry.frame(in: section, width: width, settings: settings)
+                #expect(frame == CGRect(x: section.x, y: section.y, width: section.width, height: section.height))
             }
             #expect(layout.voice.height == 144 && layout.screenshots.height == 76)
-            #expect(layout.desktop.y + layout.desktop.height == 948)
+            #expect(layout.screenshots.y - layout.voice.y - layout.voice.height == 8)
+            #expect(layout.desktop.y - layout.screenshots.y - layout.screenshots.height == 12)
         }
         let tiny = SurfaceCardGeometry.frame(in: .init(width: 2, height: 2), width: 2)
-        #expect(tiny.width == 0 && tiny.height == 2)
+        #expect(tiny.width == 2 && tiny.height == 2)
     }
 
-    @Test func widerFrameCannotHideTheLastVoiceLineInsideItsLargerUniformInset() {
+    @Test func eachMatureModuleKeepsItsDesignedCornerInsteadOfAnArbitraryOverride() {
         var settings = DisplaySettings()
-        settings.measures[.voiceHeight] = .init(68)
-        #expect(settings.sizeForm(width: 240, height: 960, content: .voiceOnly, voice: true, tray: false) == .compact)
-        settings.measures[.voiceHeight] = .init(79)
-        #expect(settings.sizeForm(width: 240, height: 960, content: .voiceOnly, voice: true, tray: false) == .full)
-        #expect(settings.measures[.voiceHeight] == .init(79))
+        settings.measures[.cornerRadius] = Measure(44)
+        for (id, expected) in [(BuiltinCatalog.voice, 20.0), (BuiltinCatalog.screenshots, 16),
+                               (BuiltinCatalog.lyrics, 18), (BuiltinCatalog.memo, 14), (BuiltinCatalog.clock, 12)] {
+            #expect(SurfaceCardGeometry.radius(settings: settings, width: 240, moduleID: id) == expected)
+        }
+        #expect(SurfaceCardGeometry.shellRadius(settings: settings, size: CGSize(width: 240, height: 960)) == 0)
     }
 
-    @Test func contentGlassIsLessTransparentAndAccessibilityCanRemoveTransparency() {
+    @Test func sharedTransparencyPreservesLighterSpacesAndOpaqueAccessibility() {
         for dark in [false, true] {
-            for contrast in [false, true] {
-                let transparent = SurfaceGlassPalette(dark: dark, increasedContrast: contrast, reduceTransparency: false)
-                #expect(transparent.outerOpacity < transparent.innerOpacity)
-                let opaque = SurfaceGlassPalette(dark: dark, increasedContrast: contrast, reduceTransparency: true)
-                #expect(opaque.outerOpacity == 1 && opaque.innerOpacity == 1)
+            let tool = SurfaceGlassAppearance(settings: .init(), role: .tool, dark: dark, opaque: false)
+            let space = SurfaceGlassAppearance(settings: .init(), role: .space, dark: dark, opaque: false)
+            #expect(abs(tool.opacity - 0.58) < 0.00001)
+            #expect(abs(space.opacity - (dark ? 0.24 : 0.18)) < 0.00001)
+            var settings = PanelGlassSettings()
+            settings.overallTransparency = 62
+            let lightTool = SurfaceGlassAppearance(settings: settings, role: .tool, dark: dark, opaque: false)
+            let lightSpace = SurfaceGlassAppearance(settings: settings, role: .space, dark: dark, opaque: false)
+            #expect(abs(lightTool.opacity / tool.opacity - 0.5) < 0.00001)
+            #expect(abs(lightSpace.opacity / space.opacity - 0.5) < 0.00001)
+            for role in [SurfaceGlassRole.tool, .space] {
+                let opaque = SurfaceGlassAppearance(settings: settings, role: role, dark: dark, opaque: true)
+                #expect(opaque.opacity == 1 && opaque.materialOpacity == 0)
             }
         }
     }
 
-    @Test func hiddenPanelMaterialTracksPresentedWidthAndCustomCardRadius() async throws {
+    @Test func hiddenPanelHasNoSharedBlurOrClippingWhileMigratedGeometryIsRetained() async throws {
         _ = NSApplication.shared
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()
@@ -73,115 +82,124 @@ import NearpaneCore
         let screen = ScreenGeometry(id: "geometry-fixture", frame: frame, visibleFrame: frame)
         var settings = DisplaySettings()
         let surface = try #require(panel.window?.contentView)
-        #expect(surface.subviews.first is PanelGlassMaterial)
+        let material = try #require(surface.subviews.first as? PanelGlassMaterial)
         let layer = try #require(surface.layer)
-        for (width, corner) in [(180.0, nil as Measure?), (240, nil), (240, Measure(8, .percent))] {
+        for (width, corner, expectedWidth) in [(180.0, nil as Measure?, 220.0), (240, nil, 240), (240, Measure(8, .percent), 240)] {
             settings.measures[.panelWidth] = Measure(width)
             settings.measures[.cornerRadius] = corner
             host.setDisplaySettings(settings, id: screen.id)
             panel.place(on: screen, primary: screen.id, content: .full)
-            let presented = Double(try #require(panel.window?.frame.width))
-            #expect(presented == width)
-            let expected = (corner?.points(in: presented) ?? 16) + PanelSizeMetrics.cardInset(width: presented)
-            #expect(abs(Double(layer.cornerRadius) - expected) < 0.00001)
-            #expect(layer.cornerCurve == .continuous && panel.window?.isVisible == false)
+            #expect(Double(try #require(panel.window?.frame.width)) == expectedWidth)
+            let committed = try #require(host.configuration.displays[screen.id])
+            #expect(committed.visualStyleRevision == WorkbenchVisualPolicy.revision && committed.measures[.panelWidth] == Measure(width))
+            #expect(committed.measures[.cornerRadius] == nil && committed.retiredVisualOverrides[.cornerRadius] == corner)
+            #expect(layer.cornerRadius == 0 && material.isHidden)
+            #expect(panel.window?.isVisible == false && panel.window?.alphaValue == 1)
         }
     }
 
-    @Test func renderedTopRimTracksBothRoundedToolCorners() throws {
-        let width = 240.0, height = 640.0, scale = 4
-        var settings = DisplaySettings()
-        for corner in [nil as Measure?, Measure(44), Measure(10, .percent)] {
-            settings.measures[.cornerRadius] = corner
-            let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0,
-                                                expanded: false, settings: settings)
-            let renderer = ImageRenderer(content: SurfaceShell(layout: layout, width: width, settings: settings)
-                .frame(width: width, height: height).environment(\.colorScheme, .light))
-            renderer.scale = CGFloat(scale)
-            let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-            let edgeThreshold = try #require(rep.colorAt(x: 3 * scale, y: 55 * scale)).alphaComponent / 2
-            for left in [false, true] {
-                    // Follow the diagonal from outside the rounded shell, across its rim,
-                    // and into the untouched card cutout. Measure thickness in points.
-                    let alpha = (0..<(55 * scale)).map { step in
-                        rep.colorAt(x: left ? step : rep.pixelsWide - 1 - step,
-                                    y: step)!.alphaComponent
-                    }
-                    let start = try #require(alpha.firstIndex(where: { $0 > edgeThreshold }))
-                    let end = try #require(alpha[start...].firstIndex(where: { $0 < edgeThreshold }))
-                    let thickness = Double(end - start) * 2.squareRoot() / Double(scale)
-                    #expect(start > 0)
-                    #expect(abs(thickness - PanelSizeMetrics.cardInset(width: width)) <= 1.5)
-            }
-        }
-    }
-
-    @Test func recommendedTintStabilizesTheInnerCardAcrossBackdrops() throws {
-        // Exercise the actual SwiftUI fills independently of WindowServer's adaptive blur.
-        let width = 144.0, height = 112.0
-        let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0, expanded: false,
-                                            content: .voiceOnly)
-        let card = SurfaceCardGeometry.frame(in: layout.voice, width: width)
-        let backgrounds: [(String, Color)] = [
-            ("graphite", Color(red: 0.14, green: 0.17, blue: 0.22)),
-            ("lavender", Color(red: 0.43, green: 0.55, blue: 0.86)),
-            ("sage", Color(red: 0.52, green: 0.66, blue: 0.58)),
-            ("paper", Color(red: 0.95, green: 0.94, blue: 0.91))
-        ]
+    @Test func opaquePanelsRenderRoundedCornersAndLeaveTheirGapClear() throws {
+        // The resolved Reduce Transparency policy removes NSVisualEffectView. Render
+        // that same production drawing view without changing the CI system preference.
         for scheme in [ColorScheme.light, .dark] {
-            var shellSamples = [CGFloat](), cardSamples = [CGFloat]()
-            for (name, background) in backgrounds {
-                let view = ZStack {
-                    background
-                    SurfaceShell(layout: layout, width: width, settings: .init())
-                    SurfaceGlass().frame(width: card.width, height: card.height)
-                }.frame(width: width, height: height).environment(\.colorScheme, scheme)
-                let renderer = ImageRenderer(content: view)
-                renderer.scale = 1
-                let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
-                func red(_ x: Int) throws -> CGFloat {
-                    try #require(rep.colorAt(x: x, y: 56)?.usingColorSpace(.sRGB)).redComponent
-                }
-                shellSamples.append(try red(3))
-                cardSamples.append(try red(72))
-                if let directory = ProcessInfo.processInfo.environment["NEARPANE_GLASS_SAMPLE_DIR"] {
-                    let url = URL(fileURLWithPath: directory).appendingPathComponent(
-                        (scheme == .dark ? "dark-" : "light-") + name + ".png")
-                    try #require(rep.representation(using: .png, properties: [:])).write(to: url)
-                }
-            }
-            #expect(shellSamples == shellSamples.sorted() && cardSamples == cardSamples.sorted())
-            let shellRange = try #require(shellSamples.last) - (try #require(shellSamples.first))
-            let cardRange = try #require(cardSamples.last) - (try #require(cardSamples.first))
-            #expect(shellRange > 0.15 && cardRange < shellRange * 0.7)
-        }
-    }
-
-    @Test func renderedShellHasEvenEdgesAndDoesNotTintUnderCards() throws {
-        // Real SwiftUI render with no window, no desktop capture and no fake blur.
-        // Test the actual alpha, not a second interpretation of the palette constants.
-        let width = 240.0, height = 480.0
-        let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0, expanded: false)
-        for scheme in [ColorScheme.light, .dark] {
-            let renderer = ImageRenderer(content: SurfaceShell(layout: layout, width: width, settings: .init())
-                .frame(width: width, height: height).environment(\.colorScheme, scheme))
-            renderer.scale = 1
-            let image = try #require(renderer.cgImage)
-            let rep = NSBitmapImageRep(cgImage: image)
-            let alpha = { (x: Int, y: Int) in rep.colorAt(x: x, y: y)!.alphaComponent }
-            // Both coordinate origins are covered by symmetric top/bottom sampling.
-            let edges = [alpha(3, 50), alpha(236, 50), alpha(120, 3), alpha(120, 476)]
-            #expect(edges.allSatisfy { abs($0 - edges[0]) < 0.01 })
-            #expect(abs(edges[0] - (scheme == .dark ? 0.2496 : 0.238)) < 0.01)
-            for section in [layout.voice, layout.screenshots] {
-                let y = Int(section.y + section.height / 2)
-                #expect(alpha(120, y) == 0)
-            }
-            let card = ImageRenderer(content: SurfaceGlass(radius: 18).frame(width: 100, height: 100)
+            let renderer = ImageRenderer(content:
+                VStack(spacing: 8) {
+                    SurfaceGlassRendering(radius: 20, dark: scheme == .dark, reduceTransparency: true)
+                        .frame(width: 240, height: 144)
+                    SurfaceGlassRendering(radius: 16, dark: scheme == .dark, reduceTransparency: true)
+                        .frame(width: 240, height: 76)
+                }.frame(width: 240, height: 228)
                 .environment(\.colorScheme, scheme))
-            let cardRep = NSBitmapImageRep(cgImage: try #require(card.cgImage))
-            let innerAlpha = try #require(cardRep.colorAt(x: 50, y: 50)).alphaComponent
-            #expect(innerAlpha > edges[0])
+            renderer.scale = 2
+            let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+            func sample(_ x: Int, _ y: Int) throws -> NSColor {
+                try #require(rep.colorAt(x: x * 2, y: y * 2)?.usingColorSpace(NSColorSpace.sRGB))
+            }
+            let corner = try sample(0, 0), voice = try sample(120, 72), tray = try sample(120, 190)
+            #expect(corner.alphaComponent < 0.08)
+            #expect(voice.alphaComponent > 0.99 && tray.alphaComponent > 0.99)
+            // A soft edge shadow may enter the 8pt gap; a continuous material may not.
+            #expect(try sample(120, 148).alphaComponent < 0.12)
+            #expect(abs(voice.redComponent - voice.greenComponent) < 0.005)
+            #expect(abs(voice.greenComponent - voice.blueComponent) < 0.005)
         }
+    }
+
+    @Test func backgroundWashHasOnlyNeutralComponentsAtBothMaterialDensities() throws {
+        // Native screenshots separately validate blur. These pixels check the real
+        // fill and alpha, without an unsupported NSViewRepresentable snapshot.
+        for scheme in [ColorScheme.light, .dark] {
+            for role in [SurfaceGlassRole.tool, .space] {
+                let appearance = SurfaceGlassAppearance(settings: .init(), role: role, dark: scheme == .dark, opaque: false)
+                let renderer = ImageRenderer(content: Rectangle().fill(appearance.tint.opacity(appearance.opacity))
+                    .frame(width: 80, height: 80).environment(\.colorScheme, scheme))
+                let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+                let sample = try #require(rep.colorAt(x: 40, y: 40)?.usingColorSpace(.sRGB))
+                #expect(abs(sample.alphaComponent - appearance.opacity) < 0.01)
+                #expect(abs(sample.redComponent - sample.greenComponent) < 0.005)
+                #expect(abs(sample.greenComponent - sample.blueComponent) < 0.005)
+            }
+        }
+    }
+
+    @Test func spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent() async throws {
+        let colorSpace = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(CGContext(data: nil, width: 120, height: 60, bitsPerComponent: 8,
+            bytesPerRow: 0, space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(try #require(CGColor(colorSpace: colorSpace, components: [1, 0, 0, 1])))
+        context.fill(CGRect(x: 0, y: 0, width: 120, height: 60))
+        let pixels = try #require(context.makeImage())
+        var settings = PanelGlassSettings()
+        settings.overallTransparency = 100
+        let rep = try await nativeWindowPixels(
+            SpacePreviewCard(size: CGSize(width: 160, height: 100), settings: settings) {
+                SpaceWindowPixels(image: pixels).frame(width: 120, height: 60)
+            }, size: CGSize(width: 160, height: 100), name: "space-transparency100-native")
+        // Compare the encoded native bitmap channels. Converting an NSColor
+        // through the runner's HDR-aware profile changes even an encoded red
+        // [255, 0, 0] sample to sRGB [1, 0.1491, 0]; it is not pixel attenuation.
+        // Both images go through the identical AppKit pipeline below.
+        let sample = try centerChannels(rep)
+        let referenceRep = try await nativeWindowPixels(SpaceWindowPixels(image: pixels),
+            size: CGSize(width: 120, height: 60), name: "space-window-pixels-reference-native")
+        let expected = try centerChannels(referenceRep)
+        #expect(expected == [255, 0, 0, 255], "Native reference RGBA: \(expected)")
+        #expect(sample == expected, "Transparent backing must preserve every window pixel channel")
+    }
+
+    private func centerChannels(_ bitmap: NSBitmapImageRep) throws -> [Int] {
+        try #require(bitmap.bitsPerSample == 8 && bitmap.samplesPerPixel == 4 && bitmap.hasAlpha)
+        var channels = [Int](repeating: 0, count: 4)
+        bitmap.getPixel(&channels, atX: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)
+        return bitmap.bitmapFormat.contains(.alphaFirst)
+            ? [channels[1], channels[2], channels[3], channels[0]] : channels
+    }
+
+    /// Validate captured CGImage content with the same AppKit hosting pipeline as
+    /// the product; a pure SwiftUI ImageRenderer snapshot did not include these pixels.
+    private func nativeWindowPixels<V: View>(_ content: V, size: CGSize, name: String) async throws -> NSBitmapImageRep {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        defer { panel.close() }
+        let hosting = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
+        panel.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(120))
+        hosting.layoutSubtreeIfNeeded()
+        hosting.displayIfNeeded()
+        let bitmap = try #require(hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds))
+        hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
+        #expect(!panel.isVisible && !panel.isKeyWindow)
+        if let folder = ProcessInfo.processInfo.environment["NEARPANE_VISUAL_V2_SAMPLE_DIR"] {
+            let root = URL(fileURLWithPath: folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            try #require(bitmap.representation(using: .png, properties: [:]))
+                .write(to: root.appendingPathComponent(name + ".png"))
+        }
+        return bitmap
     }
 }

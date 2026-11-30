@@ -1,0 +1,100 @@
+import Foundation
+
+/// The supported product controls are deliberately smaller than the internal
+/// design-token vocabulary. Legacy overrides are retained for recovery, while
+/// current surfaces use the same adaptive width, type and spacing rules.
+public enum WorkbenchVisualPolicy {
+    public static let revision = 2
+    public static let moduleGap = 8.0
+    public static let spacesSeparation = 12.0
+    public static let spaceCanvasInset = 8.0
+    public static let horizontalVoiceWidth = 240.0
+    public static let horizontalPausedVoiceWidth = 192.0
+
+    /// A horizontal bar has a shared height, so an idle note must relinquish
+    /// width instead of reserving an empty, full-sized sheet. The intrinsic
+    /// vertical request already accounts for the current draft, tasks and save
+    /// status; use that content signal to choose a comfortable reading measure.
+    public static func horizontalNotesWidth(intrinsicHeight: Double) -> Double {
+        guard intrinsicHeight.isFinite else { return 0 }
+        switch intrinsicHeight {
+        case ...112: return 176
+        case ...192: return 208
+        default: return 240
+        }
+    }
+
+    /// All cards on a display share one scale. Count affects the viewport, not
+    /// this geometry; portrait screens therefore remain portrait at every edge.
+    public static func spaceCardSize(thickness: Double, displayAspectRatio: Double, horizontal: Bool) -> SurfaceRect {
+        let t = thickness.isFinite ? max(0, thickness) : 0
+        guard t > 0 else { return .init(width: 0, height: 0) }
+        let ratio = displayAspectRatio.isFinite && displayAspectRatio > 0 ? displayAspectRatio : 16.0 / 9.0
+        let inset = min(spaceCanvasInset, t / 2)
+        let canvas = max(0, t - 2 * inset)
+        return horizontal ? .init(width: canvas * ratio + 2 * inset, height: t)
+            : .init(width: t, height: canvas / ratio + 2 * inset)
+    }
+    public static let voiceTextSizes = [12.0, 14.0, 16.0]
+    public static let windowLabelSizes = [10.0, 11.0, 12.0]
+
+    public static func widthRange(in available: Double) -> ClosedRange<Double> {
+        let upper = available.isFinite ? min(420, max(0, available)) : 0
+        return min(220, upper)...upper
+    }
+
+    public static func width(in available: Double, settings: DisplaySettings) -> Double {
+        let range = widthRange(in: available)
+        let saved = settings.measures[.panelWidth] ?? settings.measures[.reservedWidth]
+        let raw = saved?.points(in: max(0, available)) ?? DisplaySettings.recommendedPanelWidth(in: available)
+        let finite = raw.isFinite ? raw : range.lowerBound
+        return min(range.upperBound, max(range.lowerBound, finite))
+    }
+
+    public static func heightRange(in available: Double) -> ClosedRange<Double> {
+        let upper = available.isFinite ? min(280, max(0, available)) : 0
+        return min(160, upper)...upper
+    }
+
+    public static func height(in available: Double, settings: DisplaySettings) -> Double {
+        let range = heightRange(in: available)
+        let raw = settings.measures[.panelHeight]?.points(in: max(0, available)) ?? 192
+        return min(range.upperBound, max(range.lowerBound, raw.isFinite ? raw : 192))
+    }
+
+    public static func nearest(_ value: Double, in choices: [Double]) -> Double {
+        choices.min(by: { abs($0 - value) < abs($1 - value) }) ?? value
+    }
+}
+
+extension DisplaySettings {
+    public func applyingWorkbenchVisualPolicy() -> Self {
+        var next = self
+        var supported: Set<DisplayMetric> = [.panelWidth, .textSize, .labelSize]
+        if visualStyleRevision >= WorkbenchVisualPolicy.revision { supported.insert(.panelHeight) }
+        for (metric, value) in measures where !supported.contains(metric) {
+            if next.retiredVisualOverrides[metric] == nil { next.retiredVisualOverrides[metric] = value }
+        }
+        next.measures = measures.filter { supported.contains($0.key) }
+        if next.measures[.panelWidth] == nil, let oldReservation = measures[.reservedWidth] {
+            next.measures[.panelWidth] = oldReservation
+        }
+        for (metric, sizes) in [(DisplayMetric.textSize, WorkbenchVisualPolicy.voiceTextSizes),
+                                (.labelSize, WorkbenchVisualPolicy.windowLabelSizes)] {
+            guard let saved = next.measures[metric] else { continue }
+            let resolved = Measure(WorkbenchVisualPolicy.nearest(saved.points(in: 100), in: sizes))
+            if saved != resolved, next.retiredVisualOverrides[metric] == nil {
+                next.retiredVisualOverrides[metric] = saved
+            }
+            next.measures[metric] = resolved
+        }
+        if glass.outerTransparency != nil || glass.innerTransparency != nil || glass.rimWidth != nil {
+            if next.retiredGlassOverrides == nil { next.retiredGlassOverrides = glass }
+            next.glass.outerTransparency = nil
+            next.glass.innerTransparency = nil
+            next.glass.rimWidth = nil
+        }
+        next.visualStyleRevision = WorkbenchVisualPolicy.revision
+        return next
+    }
+}

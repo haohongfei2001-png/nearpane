@@ -205,13 +205,25 @@ struct NearpaneApp {
                         try JSONEncoder().encode(result).write(to: session.directory.appendingPathComponent("preview-readiness.json"), options: .withoutOverwriting)
                         return
                     }
+                    #if DEBUG && canImport(LyricPlayback) && canImport(LyricUI)
+                    if CandidateProfile.selected, args[1] == "--native-player-probe" {
+                        let session = try NativeAcceptanceSession(id: args[2], prepare: false)
+                        Task { @MainActor in await NativeLyricsPlayerProbe.run(session); exit(0) }
+                        RunLoop.main.run()
+                        return
+                    }
+                    #endif
                     if CandidateProfile.selected, args[1] == "--native-settings-readback" {
                         let session = try NativeAcceptanceSession(id: args[2], prepare: false)
+                        let application = NSApplication.shared
+                        application.setActivationPolicy(.regular)
                         Task { @MainActor in
                             do { try await HostAppDelegate().renderSettingsReadback(session); exit(0) }
                             catch { FileHandle.standardError.write(Data("Native product window readback failed: \(error)\n".utf8)); exit(3) }
                         }
-                        RunLoop.main.run()
+                        // Real window input needs AppKit's event dispatch, not
+                        // only a run loop that services async polling tasks.
+                        application.run()
                         return
                     }
                     if CandidateProfile.selected, args[1] == "--profile-acceptance-open" {
@@ -431,6 +443,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var passiveShutdownTimer: Timer?
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
+    private var terminationCommitted = false
     private var updater: ApplicationUpdater?
     private var updateMenuObservation: AnyCancellable?
     // A passive material observation must not create a menu, move the pointer, or fall back to the main display.
@@ -691,6 +704,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
                                       candidate: candidate, boundDraft: boundDraft)
         self.modules = modules
+        connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
         if let selectionService, testSession == nil, candidate, let id = UUID(uuidString: support.lastPathComponent) {
             modules.bindSelectionService(selectionService, generation: id)
@@ -743,6 +757,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return nil
         }
         self.updater = updater
+        updater.openManagement = { [weak self] in
+            self?.settingsNavigation.showApplicationServices()
+            self?.showSettings()
+        }
         updater.start()
         #if canImport(RiftletCore) && canImport(SaytileKit)
         let feedbackRoot = (profileLease?.root ?? testSession ?? support).appendingPathComponent("Feedback", isDirectory: true)
@@ -889,6 +907,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else { return .terminateLater }
+        guard modules?.prepareNotebookShutdown() != false else {
+            settingsNavigation.showNotebookLibrary()
+            showSettings()
+            return .terminateCancel
+        }
         terminationTask = Task {
             defer { DesktopOverviewShortcut.shared.refreshOwnership() }
             if let updater, !(await updater.permitsTermination()) {
@@ -911,18 +934,32 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 sender.reply(toApplicationShouldTerminate: false)
                 return
             }
+            #if canImport(SaytileKit)
+            if let profileSwitch { _ = await profileSwitch.result }
+            #endif
+            // Every awaited preparation above can yield back to an editor.
+            // Check after the last one, then retire all editing surfaces in the
+            // same MainActor turn before any remaining asynchronous cleanup.
+            guard modules?.prepareNotebookShutdown() != false else {
+                #if canImport(SaytileKit)
+                await feedback?.resumeAfterDeferredUpdate()
+                #endif
+                settingsNavigation.showNotebookLibrary()
+                showSettings()
+                terminationTask = nil
+                sender.reply(toApplicationShouldTerminate: false)
+                return
+            }
+            terminationCommitted = true
+            settings?.close()
+            settings?.window?.contentView = nil
+            settingsWindowOpen = false
+            panels?.withdrawForTermination()
             wakeReadback?.cancel()
             updater?.stop()
             passiveShutdownTimer?.invalidate()
             passiveShutdownTimer = nil
             settingsPreview.withdraw()
-            #if canImport(SaytileKit)
-            if let profileSwitch {
-                _ = await profileSwitch.result
-                sender.reply(toApplicationShouldTerminate: true)
-                return
-            }
-            #endif
             startupTask?.cancel()
             await modules?.prepareStageWindowShutdown()
             panels?.stop()
@@ -990,9 +1027,13 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.target = self
             return entry
         }
+        _ = action("打开 Nearpane", #selector(openMainWindow))
+        _ = action("模块…", #selector(showModules))
+        _ = action("仓库…", #selector(showLibrary))
+        _ = action("设置…", #selector(showGeneralSettings))
+        menu.addItem(.separator())
         _ = action("显示本屏窗口总览", #selector(showWindowOverview))
         _ = action("窗口管理…", #selector(showWindowManagement))
-        _ = action("打开 Nearpane", #selector(openMainWindow))
         _ = action("隐藏侧栏", #selector(toggleSurface))
         menu.addItem(.separator())
         let update = action("更新状态…", #selector(checkForUpdates))
@@ -1014,6 +1055,33 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openMainWindow() { requestMainWindow() }
+
+    private func connectManagementNavigation(_ modules: EmbeddedModules) {
+        modules.openManagementPage = { [weak self] id, page in
+            guard let self else { return }
+            if page == "permissions" {
+                settingsNavigation.showPermissions()
+            } else if (id == BuiltinCatalog.memo || id == BuiltinCatalog.tasks),
+                      page == "library" || page?.hasPrefix("record:") == true {
+                settingsNavigation.showNotebookLibrary(page == "library" ? "all" : (page ?? "all"))
+            } else if page == "library" {
+                switch id {
+                case BuiltinCatalog.voice: settingsNavigation.showVoiceArchive()
+                case BuiltinCatalog.screenshots: settingsNavigation.showScreenshotArchive()
+                default: settingsNavigation.showLibrary()
+                }
+            } else if id == BuiltinCatalog.lyrics {
+                settingsNavigation.showLyrics(page ?? "settings")
+            } else {
+                settingsNavigation.showModule(id)
+            }
+            showSettings()
+        }
+    }
+
+    @objc private func showModules() { settingsNavigation.showModules(); showSettings() }
+    @objc private func showLibrary() { settingsNavigation.showLibrary(); showSettings() }
+    @objc private func showGeneralSettings() { settingsNavigation.showGeneral(); showSettings() }
 
     @objc private func showWindowManagement() {
         settingsNavigation.showWindowManagement()
@@ -1057,9 +1125,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func checkForUpdates() {
-        if let updater, updater.canCheck { updater.check(); return }
         settingsNavigation.showApplicationServices()
         showSettings()
+        if let updater, updater.canCheck { updater.check() }
     }
 
     @objc private func lockChanged(_ note: Notification) {
@@ -1158,21 +1226,25 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func showSettings() {
+        guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
         if profileSwitch != nil { settings?.showWindow(nil); return }
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 752, height: 572),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 660),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
-            window.contentMinSize = NSSize(width: 640, height: 476)
+            window.contentMinSize = NSSize(width: 740, height: 520)
             window.title = "Nearpane"
             window.identifier = .init("nearpane-main-window")
+            window.tabbingMode = .disallowed
+            window.titlebarAppearsTransparent = true
             window.isReleasedWhenClosed = false
             if let screen = surface?.window?.screen {
                 let f = screen.visibleFrame
                 window.setFrameOrigin(NSPoint(x: f.midX - window.frame.width / 2, y: f.midY - window.frame.height / 2))
             } else { window.center() }
+            window.setFrameAutosaveName("NearpaneMainWindow")
             settings = NSWindowController(window: window)
             let center = NotificationCenter.default
             center.addObserver(self, selector: #selector(settingsClosing(_:)), name: NSWindow.willCloseNotification, object: window)
@@ -1241,54 +1313,106 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     #if canImport(SaytileKit)
-    /// Render the Finder candidate's Settings in an executable-bound fixture. Never order or activate a window.
+    /// Exercise the packaged product in an executable-bound, disposable cloud profile.
     func renderSettingsReadback(_ session: NativeAcceptanceSession) async throws {
+        #if DEBUG
         let app = NSApplication.shared
-        app.setActivationPolicy(.prohibited)
+        app.setActivationPolicy(.regular)
+        let desktopVisual = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] == session.directory.lastPathComponent
+        if desktopVisual { try await SidebarDesktopAcceptance.prepareAssets(session) }
         let embedded = EmbeddedModules(support: session.support.appendingPathComponent("Nearpane"),
                                        testSession: session.directory, candidate: true)
         modules = embedded
-        let host = embedded.makeHost(store: MemoryConfigurationStore())
+        connectManagementNavigation(embedded)
+        let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
+        let host = embedded.makeHost(store: store)
         self.host = host
         await host.start()
         await embedded.voice.waitForTransition()
         await embedded.tray.connect()
         updater = ApplicationUpdater(allowNetwork: false)
-        let size = SurfaceRect(width: 1470, height: 956)
-        settingsScreens.update([ScreenGeometry(id: "fixture", frame: size, visibleFrame: size)])
-        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 752, height: 572),
-                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
+        settingsScreens.update(SystemScreens.geometry())
+        settingsNavigation.showModules()
+        // Construct the window through the same path used by the menu and module
+        // deep links, including its retained controller and close notifications.
+        showSettings()
+        guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
-        settings = NSWindowController(window: window)
-        settingsNavigation.showAppearance()
-        updateSettingsContent()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-appearance.png"))
-        settingsNavigation.showDesktop()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-desktop.png"))
-        settingsNavigation.showWindowManagement()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-window-management.png"))
-        settingsNavigation.showGeneral()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-general.png"))
-        settingsNavigation.showVoiceArchive()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-voice-archive.png"))
-        settingsNavigation.showScreenshotArchive()
-        try await renderHiddenSettings(window, to: session.directory.appendingPathComponent("settings-screenshot-archive.png"))
-        let (menu, _) = makeStatusMenu()
-        let entries = menu.items.filter { !$0.isSeparatorItem }
-        guard entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
-            throw CocoaError(.featureUnsupported)
+        do {
+            if desktopVisual {
+                try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
+            } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {
+                try await QuickNotesAcceptance.run(mode: mode, session: session, host: host, modules: embedded,
+                    navigation: settingsNavigation, window: window, openMainWindow: { [self] in
+                        showSettings()
+                        return settings?.window
+                    })
+            } else {
+                try await UnifiedWorkbenchAcceptance.run(session: session, host: host, modules: embedded,
+                    navigation: settingsNavigation, window: window, menu: makeStatusMenu().0, openMainWindow: { [self] in
+                        showSettings()
+                        return settings?.window
+                    })
+            }
+            let (menu, _) = makeStatusMenu()
+            let entries = menu.items.filter { !$0.isSeparatorItem }
+            guard entries.allSatisfy({ $0.target === self && $0.action.map { self.responds(to: $0) } == true }) else {
+                throw CocoaError(.featureUnsupported)
+            }
+            try JSONEncoder().encode(entries.map(\.title)).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .atomic)
+        } catch {
+            window.close()
+            _ = await embedded.prepareStageWindowShutdown()
+            host.stop()
+            await embedded.finishStopping()
+            throw error
         }
-        let titles = entries.map(\.title)
-        hideStatusIcon()
-        guard !host.configuration.showsMenuBarIcon, host.setShowsMenuBarIcon(true) else {
-            throw CocoaError(.fileWriteUnknown)
+        if ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] == "ui" {
+            // A successful notes trial must exercise the actual asynchronous
+            // application delegate, not the acceptance helper's manual drain.
+            // The retained async call keeps this delegate alive until AppKit
+            // terminates the process or the bounded failure timeout expires.
+            let expected = embedded.quickNotesVerificationState
+            let directory = session.support.appendingPathComponent("Nearpane", isDirectory: true)
+            let target = session.directory.appendingPathComponent("quick-notes/normal-termination.json")
+            let observer = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification,
+                object: app, queue: .main) { [self, embedded, host] _ in
+                    MainActor.assumeIsolated {
+                        let unchanged = embedded.quickNotesVerificationState == expected
+                        let persisted = embedded.quickNotesVerificationReload(directory: directory) == expected
+                        let committed = terminationCommitted && !host.isRunning
+                        let result: [String: Any] = ["schema": 1,
+                            "status": unchanged && persisted && committed ? "PASS" : "FAIL",
+                            "willTerminateNotificationObserved": true,
+                            "productionTerminationCommitted": terminationCommitted,
+                            "hostStopped": !host.isRunning, "stateUnchanged": unchanged,
+                            "diskMatches": persisted, "pid": getpid(),
+                            "scope": "Real NSApp.terminate and production applicationShouldTerminate delegate on the isolated native profile"]
+                        if let data = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
+                            try? data.write(to: target, options: .atomic)
+                        }
+                    }
+                }
+            defer { NotificationCenter.default.removeObserver(observer) }
+            app.delegate = self
+            // AppKit's terminateLater flow may enter its own event loop. Start
+            // it from an AppKit run-loop callback, after this async caller has
+            // yielded its MainActor job, so the delegate's asynchronous drain
+            // can run just as it does after the user's Quit menu action.
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated { NSApplication.shared.terminate(nil) }
+            }
+            try await Task.sleep(for: .seconds(30))
+            throw CocoaError(.userCancelled, userInfo: [NSLocalizedDescriptionKey:
+                "The production termination delegate did not finish the isolated notes trial."])
         }
-        try JSONEncoder().encode(titles).write(to: session.directory.appendingPathComponent("status-menu.json"), options: .withoutOverwriting)
         window.close()
-        await embedded.prepareStageWindowShutdown()
+        _ = await embedded.prepareStageWindowShutdown()
         host.stop()
         await embedded.finishStopping()
+        #else
+        throw CocoaError(.featureUnsupported)
+        #endif
     }
 
     private func renderHiddenSettings(_ window: NSWindow, to url: URL) async throws {
@@ -1316,7 +1440,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     ProductFeedbackSettings(controller: feedback)
                 }
                 #endif
-            }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 28).padding(.bottom, 28)
         }
     }
 
@@ -1327,22 +1451,39 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])
         }
         guard profileSwitch == nil, let root = profileLease?.root, let host, let modules else { throw CancellationError() }
+        guard modules.prepareNotebookShutdown() else {
+            settingsNavigation.showNotebookLibrary()
+            showSettings()
+            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
+                          userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
+        }
         let operation = Task { @MainActor () throws -> ProfileReply in
-            // Retire every action surface before releasing the global writer lease.
-            guard await modules.prepareStageWindowShutdown() else { throw StageSwitchError.ownership }
+            // Validate the notebook before entering terminal window restoration.
+            // A failed save must leave the current profile fully usable.
+            guard modules.prepareNotebookShutdown() else {
+                profileSwitch = nil
+                settingsNavigation.showNotebookLibrary()
+                showSettings()
+                throw NSError(domain: "com.holdsnow.nearpane.profile", code: 2,
+                              userInfo: [NSLocalizedDescriptionKey: "随手记还有未保存的内容。请在仓库中重试保存后，再切换资料。"])
+            }
             settingsPreview.withdraw()
-            panels?.stop()
-            surface?.window?.orderOut(nil)
-            host.stop()
             replaceProfileContent(ProgressView("正在保存资料并停止模块…").padding())
-            await modules.finishStopping()
-            await host.waitForDesktopStop()
-            self.host = nil
-            self.modules = nil
-            self.panels = nil
-            self.surface = nil
-            profileLease = nil
+            panels?.withdrawForTermination()
+            surface?.window?.orderOut(nil)
             do {
+                // All editing is now withdrawn. Retain the current writer lease
+                // if restoration cannot finish; report the existing restart path.
+                guard await modules.prepareStageWindowShutdown() else { throw StageSwitchError.ownership }
+                panels?.stop()
+                host.stop()
+                await modules.finishStopping()
+                await host.waitForDesktopStop()
+                self.host = nil
+                self.modules = nil
+                self.panels = nil
+                self.surface = nil
+                profileLease = nil
                 if let source {
                     let name = source.lastPathComponent
                     guard name.hasPrefix("Nearpane Alpha ") else { throw CocoaError(.fileReadInvalidFileName) }
