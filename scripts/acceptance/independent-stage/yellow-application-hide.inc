@@ -124,7 +124,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
     NSMutableDictionary *r=[@{@"observed":@NO,@"outcome":@"sourceAdmissionUnknown",@"hideAttempts":@0,@"unhideAttempts":@0,
         @"independentOp14Attempts":@0,@"keyEvents":@0,@"keyboardIsolation":@"UNKNOWN",@"explicitExternalActivation":@NO,
         @"usedForRetirement":@NO,@"qualificationGranted":@NO} mutableCopy];
-    r[@"sameOwnerHeldPeer"]=@(held!=nil);r[@"visibleFixtureControl"]=@(naturalVisible);r[@"externalCalls"]=@(external);r[@"ownerCleanupAttempts"]=@0;
+    r[@"sameOwnerHeldPeer"]=[NSNumber numberWithBool:held!=nil];r[@"visibleFixtureControl"]=@(naturalVisible);r[@"externalCalls"]=@(external);r[@"ownerCleanupAttempts"]=@0;
     r[@"hideAPI"]=external?@"NSRunningApplication.hide":@"NSApplication.hide";
     r[@"unhideAPI"]=external?@"NSRunningApplication.unhide":@"NSApplication.unhideWithoutActivation";
     NSDictionary *other=targets[0];id visible=nil;
