@@ -56,7 +56,7 @@ def read(directory):
                     value = json.loads(line)
                 except ValueError:
                     continue
-                if isinstance(value, dict) and value.get("status") == "FRAME":
+                if isinstance(value, dict) and value.get("status") in ("FRAME", "FRAME_WITHOUT_TARGET_PANEL"):
                     frames.append(value)
     except OSError:
         return None
@@ -107,9 +107,18 @@ def feedback(evidence, nonce, press, admitted, stop):
     if (x != panel[0] or w != panel[2] or y < panel[1] or y+h > panel[1]+panel[3]
             or w < 96 or h < 40 or y != round(y) or h != round(h)):
         return None
+    # Both streams show the same physical display. The control omits exactly the original panel.
+    # Only an identical WindowServer display tick can establish what that panel contributed.
+    controls = {}
+    for frame in frames:
+        if frame.get("status") == "FRAME_WITHOUT_TARGET_PANEL" and type(frame.get("ticks")) is int:
+            ticks = frame["ticks"]
+            controls[ticks] = frame if ticks not in controls else None
     baseline = None
     last_ticks = 0
     for frame in frames:
+        if frame.get("status") == "FRAME_WITHOUT_TARGET_PANEL":
+            continue
         low, high, ticks = frame.get("low"), frame.get("high"), frame.get("ticks")
         if not all(finite(v) for v in (low, high)) or low > high or high-low > .001 or high < start-1:
             continue
@@ -132,13 +141,31 @@ def feedback(evidence, nonce, press, admitted, stop):
         bottom = any(pixel in frame["bottom"] for pixel in (y+h-1, y+h-2))
         light_top = any(pixel in frame["lightTop"] for pixel in (y, y+1))
         light_bottom = any(pixel in frame["lightBottom"] for pixel in (y+h-1, y+h-2))
+        if frame.get("requiresPanelExclusion", False) is True:
+            control = controls.get(ticks)
+            if not control or control.get("requiresPanelExclusion") is not True or not all(
+                    control.get(k) == frame.get(k) for k in ("pid", "birth", "number", "nonce", "panel", "strip", "hid")):
+                baseline = None
+                continue
+            # Missing/stale buffers and a dash already present without the panel cannot qualify.
+            if (not all(finite(control.get(k)) for k in ("low", "high", "callback")) or
+                    not control["low"] <= control["high"] <= control["low"] + .001 or
+                    not control["low"] <= control["callback"] < control["low"] + .15 or
+                    max(low, control["low"]) > min(high, control["high"]) or
+                    any(not isinstance(control.get(k), list) for k in ("top", "bottom", "lightTop", "lightBottom")) or
+                    any(v in control[k] for k in ("top", "lightTop") for v in (y, y+1)) or
+                    any(v in control[k] for k in ("bottom", "lightBottom") for v in (y+h-1, y+h-2))):
+                baseline = None
+                continue
         if high < start:
             baseline = frame if not any((top,bottom,light_top,light_bottom)) else None
         elif (baseline and low >= accepted and high < stop and ((top and bottom) or (light_top and light_bottom))
               and frame["hid"] == baseline["hid"]
-              and frame["strip"] == baseline["strip"]):
+              and frame["strip"] == baseline["strip"]
+              and frame.get("requiresPanelExclusion", False) == baseline.get("requiresPanelExclusion", False)):
             return {"status":"OBSERVED", "durationMS":(high-start)*1000, "startUptime":start, "endUptime":high,
                     "meaning":"Upper bound at the first sampled display frame matching both pending border edges",
-                    "source":"ScreenCaptureKit displayTime", "displayTicks":ticks, "baselineTicks":baseline["ticks"],
+                    "source":"ScreenCaptureKit displayTime", "matchedPanelExclusion":frame.get("requiresPanelExclusion", False),
+                    "displayTicks":ticks, "baselineTicks":baseline["ticks"],
                     "receipt":name, "button":key, "panelNumber":host["number"], "pid":host["pid"], "birth":host["birth"]}
     return None

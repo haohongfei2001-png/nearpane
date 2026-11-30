@@ -64,6 +64,18 @@ class SelectionTimingTests(unittest.TestCase):
             self.assertIsNone(measure(after=dict(later,**changed)))
         self.assertIsNone(measure(before=dict(base,top=[202],bottom=[385])))
         self.assertIsNone(measure(before=dict(base,high=100.11)))
+        with_panel = [dict(f, requiresPanelExclusion=True) for f in (base, later)]
+        without_panel = [dict(f, status="FRAME_WITHOUT_TARGET_PANEL", requiresPanelExclusion=True,
+                              top=[], bottom=[]) for f in (base, later)]
+        def observed(control):
+            evidence = ([*with_panel, *control], [(request,receipt,"press.json")])
+            return summarize(product, trace, evidence)["samples"][0]["metrics"]["feedbackPresented"]
+        self.assertTrue(observed(without_panel)["matchedPanelExclusion"])
+        self.assertIsNone(observed(without_panel[:1])["durationMS"])
+        for changed in (dict(top=[202]), dict(lightBottom=[385]), dict(ticks=3), dict(number=56),
+                        dict(low=100.09, high=100.09001), dict(hid=[1]*5)):
+            self.assertIsNone(observed([without_panel[0], dict(without_panel[1], **changed)])["durationMS"])
+        self.assertIsNone(observed(without_panel + [without_panel[1]])["durationMS"])
         product["events"].append(dict(press,inputUptime=100.02,selection="other",step="second"))
         self.assertIsNone(measure())
         product["events"].pop()

@@ -43,6 +43,11 @@ private func blockerClass(_ owner: pid_t?, panelPID: pid_t) -> String {
     }
 }
 
+private struct DockCover: Equatable {
+    let pid: pid_t, birth: UInt64, number: CGWindowID
+    let bounds: CGRect
+}
+
 private struct Panel {
     let pid: pid_t, generation: UInt64, number: CGWindowID
     func matchesGroupRequest(_ request: Row, nonce: String) -> Bool {
@@ -59,7 +64,8 @@ private struct Panel {
 
     // WindowServer order is front to back. A covering window or unreadable
     // geometry leaves the frame unavailable, including when it is our own app.
-    func unobscured(_ strip: CGRect?, panelScope: CGRect? = nil, displayScope: CGRect? = nil, rejected: ((String) -> Void)? = nil) -> CGRect? {
+    func unobscured(_ strip: CGRect?, panelScope: CGRect? = nil, displayScope: CGRect? = nil,
+                    comparing cover: DockCover? = nil, candidateCover: ((DockCover) -> Void)? = nil, rejected: ((String) -> Void)? = nil) -> CGRect? {
         func reject(_ reason: String) -> CGRect? { rejected?(reason); return nil }
         guard birth(pid) == generation,
               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row]
@@ -77,6 +83,16 @@ private struct Panel {
                 return bounds
             }
             if let strip, bounds.intersects(strip) {
+                // A known covering Dock surface may be sampled using two display filters.
+                // Its rectangle alone cannot tell whether a pending border was visible.
+                if cover != nil || candidateCover != nil, let owner = info[kCGWindowOwnerPID as String] as? pid_t,
+                   info[kCGWindowLayer as String] as? Int == 20, bounds.contains(strip),
+                   blockerClass(owner, panelPID: pid) == "Dock", let born = birth(owner),
+                   let id = info[kCGWindowNumber as String] as? CGWindowID {
+                    let actual = DockCover(pid: owner, birth: born, number: id, bounds: bounds)
+                    candidateCover?(actual)
+                    if actual == cover { continue }
+                }
                 // Keep unrelated window and application identities out of the receipt.
                 if let rejected {
                     let owner = blockerClass(info[kCGWindowOwnerPID as String] as? pid_t, panelPID: pid)
@@ -118,7 +134,9 @@ func dashPolarity(_ pixel: (Int) -> Int) -> Int {
 
 private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let panel: Panel, strip: CGRect, nonce: String, factor: Double, offsetLow: Double, offsetHigh: Double
-    let queue = DispatchQueue(label: "nearpane.acceptance.presented-frames")
+    let queue: DispatchQueue
+    let cover: DockCover?
+    let excludingPanel: Bool
     private var callbacks = 0, stablePanelSamples = 0, completeFrames = 0, emittedFrames = 0
     var lastTicks: UInt64 = 0
     func reportCounts() {
@@ -129,7 +147,8 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     }
     private var priorBounds: CGRect?
     private var priorScopeUptime = Double.infinity
-    init?(panel: Panel, strip: CGRect, nonce: String) {
+    init?(panel: Panel, strip: CGRect, nonce: String, queue: DispatchQueue, cover: DockCover?, excludingPanel: Bool) {
+        self.queue = queue; self.cover = cover; self.excludingPanel = excludingPanel
         let low = ProcessInfo.processInfo.systemUptime, ticks = mach_absolute_time()
         let high = ProcessInfo.processInfo.systemUptime
         var tb = mach_timebase_info_data_t()
@@ -145,7 +164,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         callbacks += 1
         let before = priorBounds, readStart = priorScopeUptime
-        priorBounds = panel.unobscured(strip)
+        priorBounds = panel.unobscured(strip, comparing: cover)
         priorScopeUptime = ProcessInfo.processInfo.systemUptime
         guard type == .screen, let frame = priorBounds, before == frame, sample.isValid else { return }
         stablePanelSamples += 1
@@ -179,12 +198,13 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 if sign > 0 { lightBottom.append(global) } else if sign < 0 { bottom.append(global) }
             }
         }
-        guard panel.unobscured(strip) == frame else { priorBounds = nil; return }
+        guard panel.unobscured(strip, comparing: cover) == frame else { priorBounds = nil; return }
         let hid = [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.keyDown,.scrollWheel].map {
             CGEventSource.counterForEventType(.hidSystemState, eventType:$0)
         }
         emittedFrames += 1
-        emit(["status":"FRAME", "nonce":nonce,"pid":panel.pid,"birth":panel.generation,"number":panel.number,
+        emit(["status":excludingPanel ? "FRAME_WITHOUT_TARGET_PANEL" : "FRAME",
+              "requiresPanelExclusion":cover != nil, "nonce":nonce,"pid":panel.pid,"birth":panel.generation,"number":panel.number,
               "panel":numbers(frame),"strip":numbers(strip),"top":top,"bottom":bottom,
               "lightTop":lightTop,"lightBottom":lightBottom,"hid":hid,
               "ticks":ticks,"pts":sample.presentationTimeStamp.seconds,
@@ -277,7 +297,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             }
             let available = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
             guard available.displays.count == 1, let display = available.displays.first,
-                  available.windows.contains(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
+                  let targetWindow = available.windows.first(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
                   display.frame.contains(bounds) else {
                 emit(["status":"UNAVAILABLE","reason":"singleDisplayPanelNotInCaptureInventory",
                       "displayCount":available.displays.count]); return
@@ -300,10 +320,12 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 return found
             }
             var selected: CGRect?
+            var selectedCover: DockCover?
             var attempts = 0, small = 0, obscured = 0, missing = 0
             var blockers: [String: Int] = [:]
             repeat {
                 attempts += 1
+                var comparison: (CGRect, DockCover)?
                 if let live = panel.unobscured(nil), live.width >= 96, display.frame.contains(live) {
                     let card = ceil(16 + (live.width - 16) * display.frame.height / display.frame.width)
                     let top = ceil(live.minY), bottom = floor(live.maxY)
@@ -316,11 +338,16 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                         for (start, end) in spans {
                             guard end - start >= 64, end - start <= 1024 else { small += 1; continue }
                             let candidate = CGRect(x: x, y: start, width: 60, height: end - start)
-                            let checked = panel.unobscured(candidate, panelScope: live, displayScope: display.frame) { reason in
+                            var dock: DockCover?
+                            let checked = panel.unobscured(candidate, panelScope: live, displayScope: display.frame,
+                                                          candidateCover: { dock = $0 }) { reason in
                                 blockers[reason, default: 0] += 1
                                 allCovered = reason.hasSuffix("-coversPanel") || reason.hasSuffix("-coversDisplay")
                             }
                             guard checked == live else {
+                                if comparison == nil, let dock, panel.unobscured(candidate, comparing: dock) == live {
+                                    comparison = (candidate, dock)
+                                }
                                 if checked != nil { blockers["originalPanelMoved", default: 0] += 1 }
                                 obscured += 1
                                 if allCovered { break }
@@ -332,6 +359,9 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                         if allCovered || selected != nil { break }
                     }
                 } else { missing += 1 }
+                if selected == nil, let comparison {
+                    selected = comparison.0; selectedCover = comparison.1
+                }
                 if selected != nil { break }
                 if clock.systemUptime >= windowDeadline {
                     // A transient opening overlay must not discard later genuine inputs.
@@ -354,7 +384,8 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                       "laterGroupInputWindows":laterInputs,"outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing,"blockers":blockers])
                 return
             }
-            guard let sink = Frames(panel:panel,strip:strip,nonce:nonce) else {
+            let queue = DispatchQueue(label: "nearpane.acceptance.presented-frames")
+            guard let sink = Frames(panel:panel,strip:strip,nonce:nonce,queue:queue,cover:selectedCover,excludingPanel:false) else {
                 emit(["status":"UNAVAILABLE","reason":"presentationClockCalibrationFailed"]); return
             }
             let config = SCStreamConfiguration()
@@ -364,15 +395,29 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             config.minimumFrameInterval = CMTime(value:1,timescale:30); config.queueDepth = 3
             let stream = SCStream(filter:SCContentFilter(display:display,excludingWindows:[]),configuration:config,delegate:sink)
             try stream.addStreamOutput(sink,type:.screen,sampleHandlerQueue:sink.queue)
-            try await stream.startCapture()
+            var exclusion: SCStream?
+            var exclusionSink: Frames?
+            if selectedCover != nil {
+                guard let without = Frames(panel:panel,strip:strip,nonce:nonce,queue:queue,cover:selectedCover,excludingPanel:true)
+                else { emit(["status":"UNAVAILABLE","reason":"panelExclusionClockUnavailable"]); return }
+                let other = SCStream(filter:SCContentFilter(display:display,excludingWindows:[targetWindow]),
+                                     configuration:config,delegate:without)
+                try other.addStreamOutput(without,type:.screen,sampleHandlerQueue:queue)
+                try await other.startCapture()
+                exclusion = other; exclusionSink = without
+            }
+            do { try await stream.startCapture() }
+            catch { try? await exclusion?.stopCapture(); throw error }
             emit(["status":"CAPTURE_STARTED","panel":panel.number,"laterGroupInputWindows":laterInputs,"openingBlockers":blockers])
             while birth(pid) == generation && !Task.isCancelled {
-                if panel.unobscured(strip) == nil {
+                if panel.unobscured(strip, comparing: selectedCover) == nil {
                     emit(["status":"CAPTURE_STOPPING","reason":"panelNoLongerProvenUnobscured"]); break
                 }
                 try await Task.sleep(for:.milliseconds(100))
             }
             try await stream.stopCapture()
+            try await exclusion?.stopCapture()
+            exclusionSink?.reportCounts()
             sink.reportCounts()
         } catch { emit(["status":"UNAVAILABLE","reason":"observerFailed","code":(error as NSError).code]) }
         #endif
