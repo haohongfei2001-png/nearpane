@@ -104,16 +104,20 @@ import Testing
         #expect(!permits(replacement))
         #expect(!permits(hidden, epoch: UUID()))
         #expect(!permits(hidden, home: 5))
-        #expect(!permits(hidden, source: .init(display: UUID(), nativeSpace: scope.nativeSpace)))
-        #expect(!permits(hidden, claim: .init(backend: .corner, frame: hidden.frame, member: 4)))
+        let otherScope = StageGroupScope(display: UUID(), nativeSpace: scope.nativeSpace)
+        #expect(permits(hidden, source: otherScope) == false)
+        let cornerClaim = StageWindowEngineWitness.VisibilityClaim(backend: .corner, frame: hidden.frame, member: 4)
+        #expect(permits(hidden, claim: cornerClaim) == false)
         var atHome = hidden; atHome.hiddenSpaceID = 4
-        #expect(!permits(atHome, claim: .init(backend: .spaces, frame: hidden.frame, member: 4)))
+        let homeClaim = StageWindowEngineWitness.VisibilityClaim(backend: .spaces, frame: hidden.frame, member: 4)
+        #expect(permits(atHome, claim: homeClaim) == false)
 
         // Preserve the historical Corner evidence rule without promoting it to
         // the production route or confusing a parked sliver with a hidden Space.
         var parked = member.before; parked.visibility = .parked; parked.frame.x = -100
         #expect(permits(parked, claim: .init(backend: .corner, frame: parked.frame, member: 4)))
-        #expect(!permits(parked, claim: .init(backend: .corner, frame: parked.frame, member: 5)))
+        let otherCorner = StageWindowEngineWitness.VisibilityClaim(backend: .corner, frame: parked.frame, member: 5)
+        #expect(permits(parked, claim: otherCorner) == false)
     }
 
     @Test func selectedHistoricalWindowMustStillBeTheSameParkedIncarnationOnTheSameDesktop() throws {

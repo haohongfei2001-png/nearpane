@@ -26,9 +26,11 @@ import Testing
         #expect(!allows(nil))
         var changedFrame = minimized; changedFrame.frame.x += 1
         #expect(!allows(changedFrame))
-        #expect(!allows(.init(window: visible.window, lifetime: UUID(), frame: visible.frame, visibility: .minimized)))
-        #expect(!allows(.init(window: .init(pid: 42, birth: 18, number: 100), lifetime: visible.lifetime,
-            frame: visible.frame, visibility: .minimized)))
+        let newLifetime = StageWindowState(window: visible.window, lifetime: UUID(), frame: visible.frame, visibility: .minimized)
+        let reusedNumber = StageWindowState(window: .init(pid: 42, birth: 18, number: 100), lifetime: visible.lifetime,
+            frame: visible.frame, visibility: .minimized)
+        #expect(allows(newLifetime) == false)
+        #expect(allows(reusedNumber) == false)
         var hidden = minimized; hidden.hiddenSpaceID = 99
         #expect(!allows(hidden))
         for other in [StageWindowState.Visibility.parked, .orderedOut, .stageSpace] {
@@ -61,8 +63,11 @@ import Testing
         #expect(!allows(sample(visible, focus: visible.window, foreign: .init(display: UUID(), nativeSpace: UUID()))))
         var hidden = visible; hidden.hiddenSpaceID = 99
         #expect(!allows(sample(hidden, focus: visible.window)))
-        #expect(!allows(original, .init(event: intent.event, window: visible.window, lifetime: UUID())))
-        #expect(!allows(original, .init(event: intent.event, window: visible.window, lifetime: visible.lifetime, source: .physicalTransition)))
+        let replaced = StageWindowMinimization(event: intent.event, window: visible.window, lifetime: UUID())
+        let physical = StageWindowMinimization(event: intent.event, window: visible.window, lifetime: visible.lifetime,
+                                              source: .physicalTransition)
+        #expect(allows(original, replaced) == false)
+        #expect(allows(original, physical) == false)
         #expect(!allows(sample(visible, focus: visible.window, work: .init(width: 0, height: 679))))
     }
 
