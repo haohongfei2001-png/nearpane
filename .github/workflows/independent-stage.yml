@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, mixed-selection, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
+        options: [all, full, product-lifecycle, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, mixed-selection, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -429,7 +429,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || (github.event_name == 'workflow_dispatch' && inputs.native_lane != 'all' && inputs.native_lane != '' && fromJSON(format('["{0}"]', inputs.native_lane))) || fromJSON('["full", "r4-fast", "diagnostics"]') }}
+        lane: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'product-lifecycle' && fromJSON('["product-lifecycle"]')) || inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || (github.event_name == 'workflow_dispatch' && inputs.native_lane != 'all' && inputs.native_lane != '' && fromJSON(format('["{0}"]', inputs.native_lane))) || fromJSON('["full", "r4-fast", "diagnostics"]') }}
     concurrency:
       group: independent-stage-${{ github.ref }}-${{ github.event_name }}-${{ matrix.lane }}-${{ matrix.lane != 'diagnostics' && github.run_id || 'sequential' }}
       cancel-in-progress: false
@@ -471,7 +471,9 @@ jobs:
           retention-days: 30
       - name: Build complete candidate with embedded tools
         id: candidate
-        if: ${{ !cancelled() && matrix.lane == 'full' }}
+        if: ${{ !cancelled() && (matrix.lane == 'full' || matrix.lane == 'product-lifecycle') }}
+        env:
+          NATIVE_LANE: ${{ matrix.lane }}
         run: |
           bash scripts/build-app.sh release
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app"
@@ -487,9 +489,12 @@ jobs:
           from pathlib import Path
           root = Path(os.environ['RUNNER_TEMP'])
           source_path = root / 'independent-source/summary.json'
-          source = json.loads(source_path.read_text()).get('source') if source_path.exists() else None
+          source_checks = 'NOT_RUN'
+          if os.environ['NATIVE_LANE'] == 'full':
+              source = json.loads(source_path.read_text()).get('source') if source_path.exists() else None
+              source_checks = source.get('status', 'UNKNOWN') if isinstance(source, dict) else 'UNKNOWN'
           receipt = {'schema': 1, 'revision': os.environ['GITHUB_SHA'],
-                     'sourceChecks': source.get('status', 'UNKNOWN') if isinstance(source, dict) else 'UNKNOWN',
+                     'sourceChecks': source_checks,
                      'fullBuild': 'PASS', 'bundleSignature': 'PASS', 'qualificationGranted': False}
           (root / 'Nearpane-independent-candidate.json').write_text(json.dumps(receipt, indent=2) + '\n')
           PY
@@ -505,7 +510,7 @@ jobs:
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/foundation/debug/Nearpane.app"
           printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
       - name: Foreign-window Spaces and production R4 receipts
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (matrix.lane != 'product-lifecycle' || steps.candidate.outcome == 'success') }}
         run: |
           # Keep FULL's complete repeated series. FAST reaches the still-open
           # minimize boundary sooner while retaining all three singleton routes
@@ -514,7 +519,10 @@ jobs:
           if [[ '${{ matrix.lane }}' == 'r4-fast' ]]; then iterations=1; fi
           arguments=("$RUNNER_TEMP/independent-runtime" --scope runtime --iterations "$iterations")
           if [[ '${{ steps.candidate.outcome }}' == success ]]; then
-            arguments+=(--product-host '${{ steps.candidate.outputs.app }}')
+            app='${{ steps.candidate.outputs.app }}'
+            test -n "$app"
+            test -x "$app/Contents/MacOS/NearpaneHost"
+            arguments+=(--product-host "$app" --product-scenario full)
             # Formal release acceptance runs without external stack sampling.
             # Native phase traces remain available without suspending the Host.
             arguments+=(--no-host-sampling)
@@ -528,6 +536,33 @@ jobs:
             fi
           fi
           python3 -B scripts/acceptance/independent-stage/run.py "${arguments[@]}"
+      - name: Confirm original worker return, same-profile restart and window lifecycle
+        if: ${{ success() && matrix.lane == 'product-lifecycle' }}
+        working-directory: scripts/acceptance/independent-stage
+        run: |
+          python3 -B - "$RUNNER_TEMP/independent-runtime/summary.json" <<'PYTHON'
+          import json, sys
+          from pathlib import Path
+          from evaluate import LIFECYCLE_CHECKS
+          summary = json.loads(Path(sys.argv[1]).read_text())
+          runtime = summary['runtime']
+          product = runtime.get('productReceipt') or {}
+          required = ('engine', 'R4ProductPath', 'hostCrashRecovery', *LIFECYCLE_CHECKS)
+          missing = [name for name in required if runtime.get(name) != 'PASS']
+          crash = product.get('hostCrashReceipt') or {}
+          if product.get('sameProfileRestart') != 'PASS' or crash.get('status') != 'PASS' or crash.get('cleanup') is not True:
+              missing.append('sameProfileRestart')
+          # The singly enrolled fixture already exited during original-PID lifecycle verification.
+          children = runtime.get('fixtureCleanup') or []
+          if (sorted(row.get('command', '') for row in children) != ['alreadyExited', 'ownedWindowQuit']
+                  or any(row.get('exit') != 0 for row in children)):
+              missing.append('fixtureCleanup')
+          workspace = runtime.get('ciWorkspaceCleanup') or runtime.get('ciWorkspaceCleanupBeforeFixtures') or {}
+          if workspace.get('status') != 'READY' or workspace.get('cleanup') is not True:
+              missing.append('ciWorkspaceCleanup')
+          if missing:
+              raise SystemExit('Incomplete lifecycle receipts: ' + ', '.join(missing))
+          PYTHON
       - name: Compile native rendering-decoupling diagnostic
         if: ${{ !cancelled() && matrix.lane == 'diagnostics' }}
         run: |
