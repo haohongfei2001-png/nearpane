@@ -10,6 +10,7 @@ final class NaturalYellowSibling: @unchecked Sendable {
     typealias Row = [String: Any]
     let pid: pid_t, birth: UInt64, first: UInt32, second: UInt32, home: UInt64
     private let ownerImage: OrdinaryProcessImage
+    private let ownerBundle: URL
     private let firstFrame, secondFrame: CGRect
     private let app: AXUIElement, a0: AXUIElement, a1: AXUIElement, stateFile: URL, nonce: UUID, expectedTitle: String
 
@@ -18,10 +19,10 @@ final class NaturalYellowSibling: @unchecked Sendable {
         self.firstFrame = firstFrame; self.secondFrame = secondFrame
         self.stateFile = URL(fileURLWithPath: directory).appendingPathComponent("state.json"); self.nonce = nonce
         guard let owner = NSRunningApplication(processIdentifier: pid),
-              owner.bundleIdentifier == "com.holdsnow.stage-engine-fixture-a",
+              owner.bundleIdentifier == "com.holdsnow.stage-engine-fixture-a", let ownerBundle = owner.bundleURL,
               let image = try? OrdinaryProcessImage.read(pid), image.launch == birth,
               image.executable.resolvingSymlinksInPath() == URL(fileURLWithPath: executable).resolvingSymlinksInPath() else { return nil }
-        ownerImage = image
+        ownerImage = image; self.ownerBundle = ownerBundle.resolvingSymlinksInPath()
         expectedTitle = "Nearpane Fixture \(nonce.uuidString.lowercased()) com.holdsnow.stage-engine-fixture-a \(index)"
         let application = AXUIElementCreateApplication(pid)
         guard AXUIElementSetMessagingTimeout(application, 0.05) == .success,
@@ -51,7 +52,17 @@ final class NaturalYellowSibling: @unchecked Sendable {
         if number == first && CFEqual(window, a0) || number == second && CFEqual(window, a1) { return number }
         return nil
     }
-    private func dockTiles() -> Int? {
+    private struct DockRead {
+        let standalone: Int, ownerApplicationItems: Int, dockBirth: UInt64, explicitApplicationMode: Bool
+    }
+    private func dockTiles() -> DockRead? {
+        func applicationMode() -> Bool {
+            guard let value = CFPreferencesCopyAppValue("minimize-to-application" as CFString, "com.apple.dock" as CFString),
+                  CFGetTypeID(value) == CFBooleanGetTypeID() else { return false }
+            return CFBooleanGetValue(value as! CFBoolean)
+        }
+        let configured = applicationMode()
+
         let apps = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock")
         guard apps.count == 1, let dock = apps.first, let signed = try? OrdinaryProcessImage.read(dock.processIdentifier),
               signed.executable.path == "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock" else { return nil }
@@ -64,7 +75,7 @@ final class NaturalYellowSibling: @unchecked Sendable {
         guard AXUIElementSetMessagingTimeout(root, 0.045) == .success,
               let children = Self.read(root, kAXChildrenAttribute) as? [AXUIElement], !children.isEmpty, children.count <= 64 else { return nil }
         let deadline = ProcessInfo.processInfo.systemUptime + 0.20
-        var lists = 0, appsSeen = 0, matches = 0
+        var lists = 0, appsSeen = 0, matches = 0, ownerItems = 0
         for element in children {
             guard ProcessInfo.processInfo.systemUptime < deadline, Self.owner(element) == dock.processIdentifier,
                   let role = Self.read(element, kAXRoleAttribute) as? String else { return nil }
@@ -74,14 +85,21 @@ final class NaturalYellowSibling: @unchecked Sendable {
             for item in items {
                 guard ProcessInfo.processInfo.systemUptime < deadline, Self.owner(item) == dock.processIdentifier,
                       let subrole = Self.read(item, kAXSubroleAttribute) as? String else { return nil }
-                if subrole == kAXApplicationDockItemSubrole { appsSeen += 1 }
+                if subrole == kAXApplicationDockItemSubrole {
+                    appsSeen += 1
+                    if configured, let url = Self.read(item, kAXURLAttribute) as? URL,
+                       url.isFileURL, url.resolvingSymlinksInPath() == ownerBundle { ownerItems += 1 }
+                }
                 if subrole == kAXMinimizedWindowDockItemSubrole {
                     guard let name = Self.read(item, kAXTitleAttribute) as? String else { return nil }
                     if name == expectedTitle { matches += 1 }
                 }
             }
         }
-        return lists == 1 && appsSeen > 0 && (try? OrdinaryProcessImage.read(dock.processIdentifier)) == signed ? matches : nil
+        guard lists == 1, appsSeen > 0, applicationMode() == configured,
+              (try? OrdinaryProcessImage.read(dock.processIdentifier)) == signed else { return nil }
+        return .init(standalone: matches, ownerApplicationItems: ownerItems,
+                     dockBirth: signed.launch, explicitApplicationMode: configured)
     }
     private func surface(_ number: UInt32, _ expected: CGRect, _ ax: AXUIElement, _ space: UInt64?, nativeMini: Bool = false) -> Row {
         var number = number
@@ -139,7 +157,7 @@ final class NaturalYellowSibling: @unchecked Sendable {
                     "a1Key": secondKey, "a1Main": secondMain, "a1Mini": secondMin, "command": command,
                     "appCount": appCount, "unassignedCount": loose, "a0Count": a0Count, "a1Count": a1Count, "marker": marker]
         }
-        let tile = dockTiles()
+        let dock = dockTiles(), tile = dock?.standalone
         let originalSpaces = NPReadWindowSpacesIncludingHidden(first) as? [UInt64]
         let receiverSpaces = NPReadWindowSpacesIncludingHidden(second) as? [UInt64]
         let homeMembers = NPReadCatalogSpaceWindowNumbers(home) as? [UInt32]
@@ -159,6 +177,8 @@ final class NaturalYellowSibling: @unchecked Sendable {
                 "fixture": fixture ?? [:], "pid": pid, "birth": birth, "a0Spaces": originalSpaces as Any? ?? NSNull(), "a1Spaces": receiverSpaces as Any? ?? NSNull(),
                 "a0HomeListed": homeMembers.map { $0.contains(first) } as Any? ?? NSNull(), "originalDockTileCount": tile as Any? ?? NSNull(),
                 "a0Surface": firstSurface, "a1Surface": otherSurface, "homeCurrent": sameHome,
+                "dockBirth": dock?.dockBirth as Any? ?? NSNull(), "dockApplicationMode": dock?.explicitApplicationMode as Any? ?? NSNull(),
+                "originalApplicationDockItems": dock?.ownerApplicationItems as Any? ?? NSNull(),
                 "siblingFocused": sibling, "naturalNative": sibling && firstSurface["onscreen"] as? Bool == false && minimized == true && fixture?["a0Mini"] as? Bool == true &&
                     originalSpaces == [home] && homeMembers?.filter { $0 == first }.count == 1,
                 "removedFromDock": sibling && firstSurface["onscreen"] as? Bool == false && minimized == false && fixture?["a0Mini"] as? Bool == false && tile == 0 &&

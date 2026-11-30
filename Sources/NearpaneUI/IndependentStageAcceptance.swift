@@ -793,9 +793,22 @@ import Security
                       ContinuousClock.now < publishedBy {
                     try await Task.sleep(for: .milliseconds(50))
                 }
+                // The standalone tile and the user's explicit application-icon mode are
+                // distinct observations. Only the first can prove a standalone tile disappeared.
+                let standalone = readings.contains { $0["originalDockTileCount"] as? Int == 1 && $0["a0AXMin"] as? Bool == true }
+                let dockBirth = before["dockBirth"] as? UInt64
+                func originalAppTile(_ row: [String: Any]) -> Bool {
+                    dockBirth != nil && row["dockBirth"] as? UInt64 == dockBirth &&
+                        row["dockApplicationMode"] as? Bool == true && row["originalApplicationDockItems"] as? Int == 1 &&
+                        row["originalDockTileCount"] as? Int == 0
+                }
+                let applicationMode = !readings.isEmpty && originalAppTile(before) && readings.allSatisfy(originalAppTile)
+                proof["nativeDockPresentation"] = standalone ? "standaloneWindowTile" :
+                    (applicationMode ? "originalApplicationIcon" : "unconfirmed")
+                persistProof()
                 guard acknowledged, let natural = readings.first(where: {
                           $0["naturalNative"] as? Bool == true && ($0["fixture"] as? [String: Any])?["command"] as? Int == startCommand + 1 }),
-                      readings.contains(where: { $0["originalDockTileCount"] as? Int == 1 && $0["a0AXMin"] as? Bool == true }),
+                      standalone || applicationMode,
                       readings.suffix(2).count == 2, readings.suffix(2).allSatisfy({ $0["removedFromDock"] as? Bool == true }),
                       let retired = feed.stageEngine.heldGroups.first(where: { $0.state.window == first.key && $0.member == originalMember.id }),
                       retired.count == 1, retired.id != combined.id, retired.scope == scope, retired.state.visibility == .stageSpace,
@@ -832,6 +845,7 @@ import Security
                                    requireSettlement: true)
                 proof["restoredByHeldGroupPress"] = true; proof["afterRestore"] = probe.sample(); persistProof()
                 guard let final = proof["afterRestore"] as? [String: Any], final["originalDockTileCount"] as? Int == 0,
+                      standalone || originalAppTile(final),
                       final["a0AXMin"] as? Bool == false, final["frontOpen"] as? UInt32 == first.window.number,
                       final["frontClose"] as? UInt32 == first.window.number else { throw Failure(reason: "naturalSiblingOriginalRestoreUnconfirmed") }
                 naturalSiblingReturned = true; report["foreignWindowReadback"] = true

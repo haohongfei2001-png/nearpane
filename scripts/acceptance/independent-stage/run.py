@@ -999,7 +999,15 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                          and product.get("actualR4Inputs") == 2 and product.get("qualificationGranted") is False
                          and product.get("cleanup") is True and product.get("originalWorkerReturned") is True and product.get("originalTicket", {}).get("confirmed") is True
                          and home.get("status") == "INDEPENDENT_READBACK_PASS" and home.get("cleanup") is True and clean)
-        result.update(engine="NOT_RUN", R4ProductPath="NATURAL_SIBLING_OBSERVED" if confirmed else "INCOMPLETE",
+        mode = ((product or {}).get("naturalSibling") or {}).get("nativeDockPresentation")
+        path = "INCOMPLETE"
+        if confirmed:
+            if mode == "standaloneWindowTile":
+                path = "NATURAL_SIBLING_OBSERVED"
+            elif mode == "originalApplicationIcon":
+                path = "NATURAL_SIBLING_APPLICATION_ICON_OBSERVED"
+        result.update(engine="NOT_RUN", R4ProductPath=path, nativeDockPresentation=mode,
+                      standaloneTileRemoval="OBSERVED" if path == "NATURAL_SIBLING_OBSERVED" else "NOT_OBSERVED",
                       overall="INCOMPLETE", qualificationGranted=False)
     if product_scenario == "mixedSelection":
         all_returned = (len(cleanup) == 2 and all(child.get("exit") == 0 and child.get("command") == "ownedWindowQuit" for child in cleanup)
