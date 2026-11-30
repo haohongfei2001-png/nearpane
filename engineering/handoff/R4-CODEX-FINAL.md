@@ -36,6 +36,8 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 原 worker 的归还义务在 `77b8300b` 落盘。原票、epoch、HID、原 worker/owner 身份和原始 inode 共同约束撤销和清账；可能已送达时，原可见性和原窗归还或原进程退出均须取得独立双读。未完成的义务阻止 live/cold terminal。进程级 hide/unhide 尚未接通。12 月 1 日，干净交互候选 `b21224e1` 从原进程实际返回 AX 与录屏均可用，后台验证正常退出。实体桌面准备随后读到观察器 AX 可用、已安装 101 运行实例为零，在创建桌面前停止，未改系统设置。[原权限及准备读回](../verification/independent-stage/r4-105-release-tracks/physical-preflight.json)。
 
+`d3a252a0` 独立工程候选在实体 Mac 以同一可执行文件、原生禁止激活 CLI 直接读得 Host AX 和录屏均为 true，宿主观察器 AX 也可用。原单屏双次清册已留存；两张操作者临时桌面尚未登记，已执行手势 0 次。[同包权限、文件指纹与现场状态](../verification/independent-stage/r4-105-release-tracks/workspace-d3a252a0-permissions.json)
+
 托管 Release `13c6672e` 的混合组实测 46506178237 完成 12 笔选择、整组/成员物理双确认及完整归还。三笔单窗组的首次变化、整组可用、双确认、事务结束、保留活动结束、入队等待中位数依次是 420.64 / 1212.37 / 1327.38 / 1516.71 / 1516.62 / 9.40 ms；双窗组为 330.01 / 1047.85 / 1129.69 / 1254.07 / 1253.96 / 6.58 ms。六笔成员精确选择可用/双确认为 451.25 / 560.70 ms。原开场加三次后续真实组输入的采样窗口均被 Dock layer 20 覆盖，96 次受阻，合格呈帧数为零。这是托管样本，不能推断实体版本改善或已达到目标。[逐笔时序、遮挡和原清理证据](../verification/independent-stage/mixed-selection-46506178237/manifest.json)。
 
 快速接管 46504433983 的 A、B 与下一笔重叠 87.248 / 295.838 ms，原 worker 仅创建 13、14、15，并分别成功销毁。C 原生全屏期间首次观察到额外 Space 20，终检类型 3，两名 occupant 均不是原三窗。原三窗均已归还，原 worker 已退出。未确认全屏接管中间读，Space 20 的创建者尚未证明，整体仍 FAIL。[原始轨迹](../verification/independent-stage/rapid-takeover-46504433983/manifest.json)。
