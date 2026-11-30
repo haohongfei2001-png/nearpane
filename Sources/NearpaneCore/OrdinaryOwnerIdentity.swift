@@ -55,7 +55,11 @@ package struct OrdinaryProcessImage: Equatable, Sendable {
     package static func read(_ pid: pid_t) throws -> Self {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))
-        try require(proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size, "系统未返回完整的窗口进程身份。")
+        let count = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size)
+        guard count == size else {
+            let code = errno
+            throw WindowIdentityFailure("系统未返回完整的窗口进程身份 (proc_pidinfo=\(count), errno=\(code))。")
+        }
         try require(info.pbi_pid == UInt32(pid) && info.pbi_uid == getuid(), "系统返回的窗口进程或用户身份不符。")
         guard let path = windowExecutablePath(pid)?.resolvingSymlinksInPath() else { throw WindowIdentityFailure("系统未返回窗口进程的可执行文件。") }
         var file = stat()

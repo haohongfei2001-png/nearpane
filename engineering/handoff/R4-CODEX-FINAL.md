@@ -8,6 +8,13 @@
 ## 12 月 1 日接续
 
 
+托管完整工程候选 `50d5f28f` 复验 46531804549 首次实际侧栏选择进入原任务。一次 Dock 进程登记或可执行身份核验返回未知，Host 随即停止，在 331 ms 后重新读到普通 Dock。此次没有进入窗口写事务。三窗原 frame 与 home 两次读回正确、两个 fixture 正常退出、临时桌面恢复。正常流程与同资料崩溃重启保留未通过。单独 ABI 夹具的 visible sibling 黄钮成功；末窗已有同应用 held peer 时，无 worker journal 的内联 engine 对 ticket 32 返回 RestoreFirst/detail 218，原始写前拒绝和清理均已留存。[46 份原始记录、包摘要和收尾](../verification/independent-stage/product-lifecycle-46531804549/manifest.json)
+
+已将 Dock 注册暂缺的处理限定在先前核验过 Apple 签名的原 Dock。原 AX 接收者、再次列出的唯一 PID 及内核的启动代次/文件身份必须相符，之后仍完整读取当前 Dock AX 树。单屏 Mac 上同份 `50d5f28f` 工程包自行回读辅助功能、录屏权限均可用，混合组与 A→B→C 工程入口的同包校验通过。实体手势待现场。[候选自己的权限读数](../verification/independent-stage/product-lifecycle-46531804549/target-permissions.json)
+
+106 的专用实体资格公钥已在目标 Mac 的 Secure Enclave 创建并第二次从同一 Keychain 项打开，两次证据编号一致。原三窗签名测量的 Host、worker、同资料恢复和外部观察器正在集成。正式实体资格及 GO 仍待实测。
+
+
 官网公开的 0.0.0（101）安装镜像已匿名取回，28,538,711 字节。实体 Mac 上只读挂载、核验 DMG 和应用的装订票据与 Gatekeeper 后，确认镜像内应用与现装 101 的完整目录摘要和 arm64 CDHash 均一致。这固定了保留资料升级的起点。实际升级待同一签名 106 成品。[101 安装基线与原件摘要](../verification/independent-stage/public-101-upgrade-baseline/readback.json)
 
 托管正常流程 46526952720 中，9 次 warm 单窗从输入到首次变化、整组可用、完整双确认、原事务结束、保留活动结束的中位数分别为 460.440、1355.480、1428.730、1716.832、1716.712 ms，输入实际排队为 11.910 ms。该轮未开启反馈呈帧采集，也没有同场对照。[17 笔总体与 9 笔 warm 分项](../verification/independent-stage/product-lifecycle-46526952720/timing.json)

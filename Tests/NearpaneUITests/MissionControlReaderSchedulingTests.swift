@@ -26,6 +26,14 @@ struct MissionControlReaderSchedulingTests {
         }
     }
 
+    @Test func aRegistrationRecheckIsRestrictedToTheOriginalDock() {
+        #expect(MissionControlVisibilityReader.mayRecheck([], original: 88))
+        #expect(MissionControlVisibilityReader.mayRecheck([88], original: 88))
+        #expect(!MissionControlVisibilityReader.mayRecheck([99], original: 88))
+        #expect(!MissionControlVisibilityReader.mayRecheck([88, 99], original: 88))
+        #expect(!MissionControlVisibilityReader.mayRecheck([], original: 0))
+    }
+
     @Test(.timeLimit(.minutes(1))) @MainActor
     func concurrentReadersRunFreshSerialSamplesOffMain() async {
         let probe = Probe(), reader = MissionControlVisibilityReader(sample: { probe.sample() })

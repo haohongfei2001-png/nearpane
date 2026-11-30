@@ -27,6 +27,7 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
     // All mutable state below is confined to this one serial queue.
     private let queue = DispatchQueue(label: "com.holdsnow.nearpane.dock-observation", qos: .userInitiated)
     private var verifiedDock: OrdinaryProcessImage?
+    private var verifiedRoot: AXUIElement?
     private let injectedSample: (@Sendable () -> (MissionControlVisibility, String))?
     private static let executable = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
     private static let identifier = "com.apple.dock"
@@ -81,18 +82,52 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
     private func sampleDock() -> (visibility: MissionControlVisibility, evidence: String) {
         dispatchPrecondition(condition: .onQueue(queue))
         guard AXIsProcessTrusted() else { return (.unknown, "accessibilityUnavailable") }
-        let matches = NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier)
-        guard matches.count == 1, let pid = matches.first?.processIdentifier,
-              let image = try? OrdinaryProcessImage.read(pid), image.executable.path == Self.executable else {
-            verifiedDock = nil
-            return (.unknown, "uniqueDockProcessOrExecutableUnconfirmed")
+        func registered() -> [pid_t] {
+            NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier).map(\.processIdentifier)
         }
+        let pids = registered()
+        var image: OrdinaryProcessImage?
+        var failure = "registration"
+        if pids.count == 1, pids[0] > 1 {
+            do { image = try OrdinaryProcessImage.read(pids[0]) }
+            catch { failure = error.localizedDescription }
+        }
+        if image == nil, let prior = verifiedDock, let receiver = verifiedRoot,
+           Self.mayRecheck(pids, original: prior.pid) {
+            var owner: pid_t = 0
+            let ax = AXUIElementGetPid(receiver, &owner)
+            let sameReceiver = ax == .success && owner == prior.pid && CFEqual(receiver, AXUIElementCreateApplication(prior.pid))
+            let fresh = sameReceiver ? registered() : []
+            if fresh == [prior.pid] {
+                do {
+                    let current = try OrdinaryProcessImage.read(prior.pid)
+                    if current == prior { image = current }
+                    else { failure = "originalDockImageChanged" }
+                } catch { failure = error.localizedDescription }
+            }
+            let reason = failure, recovered = image != nil, observedOwner = owner
+            Task { @MainActor in
+                IndependentStageTrace.record("dock-original-registration-recheck", [
+                    "originalPID": prior.pid, "originalBirth": prior.launch, "originalInode": prior.inode,
+                    "firstCount": pids.count, "freshCount": fresh.count, "receiverResult": ax.rawValue,
+                    "receiverPID": observedOwner, "sameReceiver": sameReceiver, "sameLiveImage": recovered,
+                    "firstPID": pids.first ?? 0, "freshPID": fresh.first ?? 0, "detail": reason])
+            }
+        }
+        guard let image, image.executable.path == Self.executable else {
+            verifiedDock = nil
+            verifiedRoot = nil
+            return (.unknown, "uniqueDockProcessOrExecutableUnconfirmed:count=\(pids.count),detail=\(failure)")
+        }
+        let pid = image.pid
         if verifiedDock != image {
+            verifiedRoot = nil
             guard Self.isAppleDock(pid) else { verifiedDock = nil; return (.unknown, "dockSignatureUnconfirmed") }
             verifiedDock = image
         }
         let root = AXUIElementCreateApplication(pid)
         guard AXUIElementSetMessagingTimeout(root, 0.12) == .success, Self.owned(root, by: pid) else { return (.unknown, "dockAXRootUnconfirmed") }
+        verifiedRoot = root
         let began = ContinuousClock.now
         let attribute = kAXChildrenAttribute as CFString
         var count = 0
@@ -140,6 +175,10 @@ final class MissionControlVisibilityReader: @unchecked Sendable {
         case .exposed: return (.exposed, "signedDockMCIdentifier")
         case .unknown: return (.unknown, "ambiguousOrUnrecognizedDockTree")
         }
+    }
+
+    static func mayRecheck(_ pids: [pid_t], original: pid_t) -> Bool {
+        original > 1 && (pids.isEmpty || pids == [original])
     }
 
     private static func owned(_ element: AXUIElement, by pid: pid_t) -> Bool {
