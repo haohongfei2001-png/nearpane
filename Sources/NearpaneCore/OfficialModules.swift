@@ -24,14 +24,17 @@ public struct OfficialModuleCatalog: Codable, Sendable {
     public let modules: [OfficialModuleArtifact]
 
     public func validated(for build: Int) throws -> Self {
-        guard format == 1, hostBuild == build, modules.count == 2,
-              Set(modules.map(\.id)) == PublicReleasePreset.moduleIDs else { throw OfficialModuleError.catalog }
+        let expected = PublicReleasePreset.moduleIDs(for: build)
+        guard [101, 102].contains(build), format == 1, hostBuild == build, modules.count == expected.count,
+              Set(modules.map(\.id)) == expected else { throw OfficialModuleError.catalog }
         for item in modules {
             let music = item.id == BuiltinCatalog.lyrics
+            let desktop = item.id == BuiltinCatalog.desktop
+            let slug = desktop ? "spaces" : (music ? "lyrics" : "riftlet")
             guard item.teamID == PublicReleasePreset.teamID,
-                  item.bundleIdentifier == "com.holdsnow.nearpane.module." + (music ? "lyrics" : "riftlet"),
-                  item.bundleName == (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule"),
-                  item.version == PublicReleasePreset.version,
+                  item.bundleIdentifier == "com.holdsnow.nearpane.module." + slug,
+                  item.bundleName == (desktop ? "Spaces.nearmodule" : (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule")),
+                  item.version == (build == 102 ? "0.1.0" : "0.0.0"),
                   item.minimumHostBuild <= build, item.maximumHostBuild >= build,
                   item.preinstalled == music,
                   item.byteCount > 0, item.byteCount <= 128 * 1024 * 1024,
@@ -119,7 +122,7 @@ public final class OfficialModuleStore {
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
         if self.catalog == nil { catalogIssue = OfficialModuleError.catalog.localizedDescription }
-        for id in PublicReleasePreset.moduleIDs { states[id] = .notInstalled }
+        for id in PublicReleasePreset.moduleIDs(for: hostBuild) { states[id] = .notInstalled }
     }
 
     public func artifact(_ id: String) -> OfficialModuleArtifact? { catalog?.modules.first { $0.id == id } }
@@ -131,6 +134,17 @@ public final class OfficialModuleStore {
     }
     public func resources(for id: String) -> URL? {
         artifact(id).map { installedURL($0).appendingPathComponent("Contents/Resources", isDirectory: true) }
+    }
+    /// The worker is supplied by the installed, signed Spaces module. Its
+    /// fingerprint must also agree with the enclosing Host before launch.
+    public func spacesWorker(in host: Bundle = .main) -> URL? {
+        guard host.object(forInfoDictionaryKey: "NearpaneStageEngineABI") as? Int == 1,
+              let expected = host.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
+              let item = artifact(BuiltinCatalog.desktop), permitsStart(item.id) else { return nil }
+        let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+        guard let bytes = try? Data(contentsOf: worker, options: .mappedIfSafe),
+              SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == expected else { return nil }
+        return worker
     }
     public func isInstalled(_ id: String) -> Bool { states[id]?.isInstalled == true }
 
@@ -144,6 +158,19 @@ public final class OfficialModuleStore {
                     do {
                         try validateInstalled(item)
                         states[item.id] = .installed(version: item.version)
+                    } catch OfficialModuleError.integrity where catalog.hostBuild == 102 &&
+                        item.id == BuiltinCatalog.screenshots && !FileManager.default.fileExists(atPath: tombstone(item).path) {
+                        // Upgrade only an existing, verified build-101 installation.
+                        // A fresh install or a deletion keeps its download-on-demand state.
+                        guard let bundledDirectory else { throw OfficialModuleError.unavailable }
+                        let old = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier,
+                            version: "0.0.0", bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
+                            sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+                            byteCount: 284533, url: item.url, teamID: item.teamID,
+                            minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
+                        try validateInstalled(old)
+                        let migration = bundledDirectory.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
+                        try await installBundledArchive(migration.appendingPathComponent(item.archiveName), item: item)
                     } catch OfficialModuleError.integrity where item.preinstalled &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         // A new Host seals a different module archive. Refresh the
@@ -317,6 +344,18 @@ public final class OfficialModuleStore {
         let prefix = bundle.resolvingSymlinksInPath().path + "/"
         for case let path as URL in files {
             guard path.resolvingSymlinksInPath().path.hasPrefix(prefix) else { throw OfficialModuleError.unsafePath }
+        }
+        if item.id == BuiltinCatalog.desktop {
+            let worker = bundle.appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
+            guard info["NearpaneStageEngineABI"] as? Int == 1,
+                  info["NearpaneMinimumHostBuild"] as? Int == item.minimumHostBuild,
+                  info["NearpaneMaximumHostBuild"] as? Int == item.maximumHostBuild,
+                  worker.path == worker.resolvingSymlinksInPath().path,
+                  FileManager.default.isExecutableFile(atPath: worker.path),
+                  let digest = info["NearpaneSpacesEngineSHA256"] as? String,
+                  SHA256.hash(data: try Data(contentsOf: worker)).map({ String(format: "%02x", $0) }).joined() == digest
+            else { throw OfficialModuleError.integrity }
+            return
         }
         let required = item.id == BuiltinCatalog.lyrics
             ? "MediaRemote/MediaRemoteAdapter.framework/MediaRemoteAdapter"

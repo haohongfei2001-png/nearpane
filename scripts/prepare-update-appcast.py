@@ -205,14 +205,16 @@ def validate_feed(path, expected=None):
 def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=None):
     require(sys.platform == 'darwin', 'Feed signing requires the authorized macOS Keychain')
     require(not output.exists(), 'Output already exists; preserve the previous signed feed')
+    if release.R4:
+        require(candidate is not None, 'R4 requires an accepted release before replacing the current feed')
     require((candidate is None) == (acceptance is None), 'Release feed needs both candidate and acceptance')
     channel = runtime.load_channel_config()
     report, public = None, None
     if candidate is not None:
         # This reruns the real gate, including all evidence hashes and the new
         # actual automatic-update cycle. Only website readback may remain NOT_RUN.
-        report = release.final_gate(candidate, acceptance, prepublish=True)
-        require(report['decision'] == 'READY_FOR_PUBLIC_READBACK', 'Candidate is not ready for public readback')
+        report = release.final_gate(candidate, acceptance, prepublish=not release.R4)
+        require(report['decision'] == ('GO' if release.R4 else 'READY_FOR_PUBLIC_READBACK'), 'Candidate is not ready for public readback')
         name = f'Nearpane-{release.VERSION}-{release.BUILD}-arm64.zip'
         expected = report['artifacts'].get(name)
         require(expected is not None, 'Final Host archive is absent')
@@ -245,7 +247,7 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
         if report is not None:
             run_tool(tools, 'sign_update', '--account', account, '--verify', archive, signature)
         receipt = {'format': 1, 'scope': 'signed_feed_preparation_not_publication',
-                   'decision': 'HOLD' if report is None else 'READY_FOR_PUBLIC_READBACK',
+                   'decision': 'HOLD' if report is None else report['decision'],
                    'feedURL': channel['feedURL'], 'feedSHA256': sha(feed), 'feedByteCount': feed.stat().st_size,
                    'itemCount': 0 if report is None else 1, 'signatureVerification': 'PASS',
                    'publicKey': channel['ed25519PublicKey'], 'sparkleVersion': runtime.PIN['version'],

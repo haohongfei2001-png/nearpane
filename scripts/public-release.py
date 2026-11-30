@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import posixpath
@@ -27,6 +28,12 @@ TEAM = signing.gate.PRODUCT_SIGNING_TEAM
 RELEASE_IDENTITY = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
 BUILD = int(RELEASE_IDENTITY["CFBundleVersion"])
+PRESET = os.environ.get("NEARPANE_PUBLIC_PRESET", "first-release")
+if PRESET not in ("first-release", "spaces-r4"):
+    raise ValueError("Unsupported Nearpane release preset")
+R4 = PRESET == "spaces-r4"
+if R4:
+    VERSION, BUILD = "0.1.0", 102
 TAG = "nearpane-v" + VERSION
 MODULE_TAG = f"nearpane-modules-{VERSION}-{BUILD}"
 HOST_ID = "com.holdsnow.nearpane.alpha"
@@ -47,6 +54,31 @@ REQUIRED_CHECKS = (
 )
 FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneSpaceAction", "NearpaneCornerGuardian",
                      "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
+if R4:
+    MODULES += (("spaces", "com.holdsnow.nearpane.desktop", "Spaces.nearmodule", False),)
+    FORBIDDEN_HELPERS = ("NearpaneSpacesEngine", "NearpaneFrameController.app", "NearpaneFixtureWindows.app")
+R4_HOST_HELPERS = (("NearpaneSpaceAction", "NearpaneSpaceAction"),
+                   ("NearpaneCornerGuardian", "com.holdsnow.nearpane.alpha.corner-guardian"))
+R4_FIXTURE_KEYS = {
+    "NearpaneIndependentStageAcceptance", "NearpaneIndependentStageWorkspace", "NearpaneReadOnlyGuardianProtocol",
+    "NearpaneVisibleFixtureRecoveryProtocol", "NearpaneAbruptFixtureExitProtocol", "NearpaneFixtureVisualWitnessProtocol",
+}
+WORKER_ID = "com.holdsnow.nearpane.spaces-engine"
+R4_QUALIFICATION = {
+    "r4_last_window_yellow_and_safe_input": ("nativeYellow", "hiddenInputIsolated", "sameMemberRestored", "windowsReturned"),
+    "r4_exact_focus_and_native_groups": ("singleton", "paired", "exactMemberFocus", "geometryAndOrder", "nativeMutualExclusion"),
+    "r4_selection_timing_and_rapid_inputs": ("feedbackFrame", "targetGroupAvailable", "physicalConfirmation", "finalC",
+        "supersededTask", "olderCompletionKeptNewPending", "queuedInput", "takeoverCleanup"),
+    "r4_same_profile_crash_recovery_and_lifecycle": ("originalHostExited", "originalWorkerReturned", "sameLedgerRestart",
+        "arrivalBeforeNextClick", "newWindowClosed", "fixtureExited", "walLeasesGuardian", "createdSpaceCleanup"),
+    "r4_sidebar_pressure_and_native_gestures": ("fourEdges", "twoAndThreeGroups", "visibleHeldDisjoint", "zeroThreeEightZero",
+        "voiceSession", "fileOnlyTrayAndOverflow", "notesEnd", "nativeThreeFingerGesture"),
+    "r4_module_install_delete_and_101_upgrade": ("signed101Baseline", "sameProfile", "moduleOrderAndEnablement",
+        "deletedStaysDeleted", "realDownloadAndDelete", "appAndWorkerHashes", "signedSparkleUpgrade"),
+}
+if R4:
+    REQUIRED_CHECKS += tuple(R4_QUALIFICATION)
+
 PUBLIC_ENTITLEMENTS = {"com.apple.security.automation.apple-events": True}
 # Public resource release 462167680. These bytes have already been downloaded
 # anonymously and verified; a rebuild at the same URL must reuse this exact seal.
@@ -123,6 +155,9 @@ def info(path):
 
 def source_state():
     revision = cmd("git", "-C", ROOT, "rev-parse", "HEAD").strip()
+    if R4:
+        dirty = cmd("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all").strip()
+        return revision, "modified" if dirty else "clean"
     dirty = cmd("git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all", "--",
                 "Package.swift", "Sources", "Products/LyricTile", "Engine", "Resources",
                 "Dependencies", "scripts", "docs/release").strip()
@@ -472,6 +507,28 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
             write_json(target / "players.json", {"format": 1, "verification": "not_an_acceptance_receipt",
                 "players": ["com.apple.Music", "com.spotify.client", "com.tencent.QQMusic", "com.netease.163music"]})
             seal(target / "MediaRemote/MediaRemoteAdapter.framework", "com.holdsnow.lyrictile.MediaRemoteAdapter")
+        elif slug == "spaces":
+            # The downloadable module owns the executable which manages hidden Spaces.
+            # The Host pins its post-signature bytes and keeps its own safety helpers.
+            worker = bundle / "Contents/Helpers/NearpaneSpacesEngine"
+            worker.parent.mkdir()
+            original = app / "Contents/Helpers" / worker.name
+            metadata = info(app)
+            require(type(metadata.get("NearpaneStageEngineABI")) is int and metadata["NearpaneStageEngineABI"] == 1
+                    and original.is_file() and not original.is_symlink() and
+                    sha(original) == metadata.get("NearpaneSpacesEngineSHA256"), "Missing exact ABI-1 Spaces worker")
+            bundle_signature(original, WORKER_ID, distribution=False)
+            shutil.move(original, worker)
+            seal(worker, WORKER_ID)
+            bundle_signature(worker, WORKER_ID, distribution=distribution)
+            cmd(worker, "--protocol-selftest")
+            digest = sha(worker)
+            manifest = info(bundle)
+            manifest.update(NearpaneStageEngineABI=1, NearpaneSpacesEngineSHA256=digest)
+            write_plist(bundle / "Contents/Info.plist", manifest)
+            metadata["NearpaneSpacesEngineSHA256"] = digest
+            write_plist(app / "Contents/Info.plist", metadata)
+            shutil.move(resources / "NativeSpaceActions", target / "NativeSpaceActions")
         else:
             shutil.move(resources / "Riftlet_RiftletAdapters.bundle", target / "Riftlet_RiftletAdapters.bundle")
             shutil.copytree(resources / "Upstream/riftlet", target / "Upstream/riftlet")
@@ -494,6 +551,13 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
     for item in catalog["modules"]:
         if item["preinstalled"]:
             shutil.copyfile(output / item["archiveName"], resources / "BundledModules" / item["archiveName"])
+    if R4:
+        # Used exclusively to upgrade an already-installed, verified 101 Riftlet
+        # offline. Fresh optional installations still use the signed download.
+        migration = resources / "UpgradeModules"
+        migration.mkdir()
+        name = next(i["archiveName"] for i in catalog["modules"] if i["id"] == "com.holdsnow.nearpane.riftlet")
+        shutil.copyfile(output / name, migration / name)
     return catalog
 
 
@@ -520,6 +584,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     original = info(app)
     require(original.get("NearpaneStageEngineSourceRevision") == revision and
             original.get("NearpaneStageEngineSourceState") == state, "Native input was built from a different source state")
+    if R4:
+        require(not R4_FIXTURE_KEYS.intersection(original), "R4 packaging refuses fixture or diagnostic workspaces")
     resources, helpers = app / "Contents/Resources", app / "Contents/Helpers"
     # These are host-owned migration and basic boundary helpers, not a downloadable Riftlet dependency.
     (resources / "Profile").mkdir()
@@ -539,6 +605,9 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         elif path.exists(): path.unlink()
     metadata = info(app)
     for key in list(metadata):
+        if R4 and key in ("NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
+                          "NearpaneCornerGuardianSHA256"):
+            continue
         if key in ("NSMicrophoneUsageDescription", "NSSpeechRecognitionUsageDescription",
             "NSServices", "NearpaneStageEngineABI", "NearpaneSpacesEngineSHA256", "NearpaneSpaceActionSHA256",
             "NearpaneCornerGuardianSHA256", "NearpaneNativeAcceptanceSchema", "NearpaneP0DiagnosticPublicKey"):
@@ -554,7 +623,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
     for name in ("PRIVACY.md", "INSTALL.md"):
-        shutil.copyfile(ROOT / "docs/release/0.0.0" / name, resources / "Release" / name)
+        shutil.copyfile(ROOT / "docs/release" / VERSION / name, resources / "Release" / name)
     shutil.copyfile(ROOT / "THIRD-PARTY-NOTICES.md", resources / "Release/THIRD-PARTY-NOTICES.md")
     for name, identifier in (("NearpaneDesktopReader", "NearpaneDesktopReader"),
                               ("NearpaneOrdinaryWindowController", "NearpaneOrdinaryWindowController"),
@@ -563,6 +632,15 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
         if name == "NearpaneAutomation": metadata["NearpaneAutomationSHA256"]["Helpers/" + name] = sha(helpers / name)
         else: metadata[name + "SHA256"] = sha(helpers / name)
     write_plist(app / "Contents/Info.plist", metadata)
+    if R4:
+        for name, identifier in R4_HOST_HELPERS:
+            path = helpers / name
+            require(path.is_file() and not path.is_symlink() and sha(path) == metadata.get(name + "SHA256"),
+                    "R4 helper differs from the source bundle: " + name)
+            bundle_signature(path, identifier, distribution=False)
+            seal(path, identifier)
+            metadata[name + "SHA256"] = sha(path)
+        write_plist(app / "Contents/Info.plist", metadata)
     # Seal the pinned updater services before the enclosing automatic-update Host.
     for relative, identifier in signing.gate.update_runtime.COMPONENTS:
         seal(app / relative, identifier)
@@ -581,6 +659,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     write_json(output / "package-verification.json", report)
     write_json(output / "acceptance-template.json", {"format": 1, "sourceRevision": revision,
         "executableSHA256": verification["executableSHA256"],
+        **({"bundleTreeSHA256": None, "spacesWorkerSHA256": verification["spacesWorkerSHA256"],
+            "r4Environment": {}} if R4 else {}),
         "checks": {name: {"status": "NOT_RUN", "evidence": []} for name in REQUIRED_CHECKS}})
     checksum_files(output)
     return report
@@ -611,6 +691,25 @@ def verify_app(app, *, distribution):
         if item["preinstalled"]:
             path = resources / "BundledModules" / item["archiveName"]
             require(sha(path) == item["sha256"] and path.stat().st_size == item["byteCount"], "Bundled module differs from the signed catalog")
+    stage = {}
+    if R4:
+        require(not R4_FIXTURE_KEYS.intersection(metadata), "R4 public package contains diagnostic-only modes")
+        require(type(metadata.get("NearpaneStageEngineABI")) is int and metadata["NearpaneStageEngineABI"] == 1
+                and re.fullmatch(r"[a-f0-9]{64}", metadata.get("NearpaneSpacesEngineSHA256", "")),
+                "Missing ABI-1 R4 worker fingerprint")
+        require(metadata.get("NearpaneStageEngineSourceRevision") == metadata.get("NearpaneSourceRevision") and
+                metadata.get("NearpaneStageEngineSourceState") == metadata.get("NearpaneSourceState"),
+                "R4 engine provenance differs from the Host")
+        for name, identifier in R4_HOST_HELPERS:
+            path = app / "Contents/Helpers" / name
+            require(path.is_file() and not path.is_symlink() and sha(path) == metadata.get(name + "SHA256"),
+                    "R4 helper fingerprint differs: " + name)
+            bundle_signature(path, identifier, distribution=distribution)
+        old = next(i for i in catalog["modules"] if i["id"] == "com.holdsnow.nearpane.riftlet")
+        migration = resources / "UpgradeModules"
+        require({p.name for p in migration.iterdir()} == {old["archiveName"]} and
+                sha(migration / old["archiveName"]) == old["sha256"], "Offline 101 migration payload differs")
+        stage = {"stageEngineABI": 1, "spacesWorkerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
@@ -618,13 +717,13 @@ def verify_app(app, *, distribution):
     signing.gate.app_icon.verify(app)
     return {"bundleIdentifier": HOST_ID, "version": VERSION, "build": BUILD,
             "executableSHA256": sha(app / "Contents/MacOS/NearpaneHost"), "bundleTreeSHA256": inventory_digest(app),
-            "binaries": binaries, "scope": "package_integrity_not_product_acceptance"}
+            "binaries": binaries, **stage, "scope": "package_integrity_not_product_acceptance"}
 
 
 def validate_catalog(catalog):
     require(catalog.get("format") == 1 and catalog.get("hostBuild") == BUILD, "Incorrect official catalog format/build")
     entries = catalog.get("modules", [])
-    require(len(entries) == 2 and {e.get("id") for e in entries} == {m[1] for m in MODULES}, "Incorrect official module scope")
+    require(len(entries) == len(MODULES) and {e.get("id") for e in entries} == {m[1] for m in MODULES}, "Incorrect official module scope")
     for slug, module_id, bundle_name, preinstalled in MODULES:
         e = next(item for item in entries if item["id"] == module_id)
         archive = f"Nearpane-{VERSION}-{BUILD}-{slug}.zip"
@@ -689,6 +788,8 @@ def notarize(output, profile, identity):
     pre_staple = output / (app_archive.name + ".pre-staple")
     submissions = [(output / f"Nearpane-{VERSION}-{BUILD}-lyrics.zip", "lyrics"),
                    (pre_staple if pre_staple.exists() else app_archive, "app")]
+    if R4:
+        submissions.insert(1, (output / f"Nearpane-{VERSION}-{BUILD}-spaces.zip", "spaces"))
     for archive, receipt_name in submissions:
         record = receipts / (receipt_name + ".json")
         if receipt_name == "lyrics" and not record.exists() and report.get("moduleReuse", {}).get("format") == 2:
@@ -777,9 +878,45 @@ def inspect_installer(dmg, expected_app):
             cmd("/usr/bin/hdiutil", "detach", mount)
 
 
+def verify_r4_proof(name, check, root, package):
+    # The qualifier writes one indexed observation per scenario. Each result
+    # refers to retained raw data; an unrelated file or a package-only PASS
+    # cannot stand in for a measured product outcome.
+    paths = {entry["path"] for entry in check["evidence"]}
+    proof = check.get("observation")
+    require(isinstance(proof, str) and proof in paths, "Missing R4 observation packet: " + name)
+    data = json.loads((root / proof).read_bytes())
+    require(data.get("schema") == 1 and data.get("scenario") == name and
+            data.get("sourceRevision") == package["sourceRevision"] and
+            data.get("executableSHA256") == package["app"]["executableSHA256"] and
+            data.get("spacesWorkerSHA256") == package["app"]["spacesWorkerSHA256"] and
+            data.get("physicalConsole") is True and data.get("cleanup") is True,
+            "R4 observation belongs to another candidate or lacks clean physical completion: " + name)
+    facts = data.get("observations", {})
+    require(set(facts) == set(R4_QUALIFICATION[name]), "Incomplete R4 observations: " + name)
+    for fact, observation in facts.items():
+        trace = observation.get("raw")
+        require(observation.get("status") == "PASS" and isinstance(trace, str) and trace != proof and trace in paths,
+                "Missing bound raw R4 evidence: " + fact)
+    if name == "r4_selection_timing_and_rapid_inputs":
+        for field in ("feedbackPresentedMS", "firstWindowChangeMS", "wholeGroupUsableMS", "physicalConfirmationMS",
+                      "transactionEndedMS", "retainedActivityEndedMS", "actualInputQueueMS"):
+            values = data.get("measurements", {}).get(field)
+            require(isinstance(values, list) and values and all(type(v) in (int, float) and math.isfinite(v) and v >= 0
+                    for v in values), "Missing measured R4 timing: " + field)
+
+
 def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
     require(receipt.get("format") == 1 and receipt.get("sourceRevision") == package["sourceRevision"] and
             receipt.get("executableSHA256") == package["app"]["executableSHA256"], "Acceptance belongs to different candidate code")
+    if R4:
+        require(receipt.get("bundleTreeSHA256") == package["app"]["bundleTreeSHA256"] and
+                receipt.get("spacesWorkerSHA256") == package["app"]["spacesWorkerSHA256"],
+                "R4 qualification must bind the stapled Host and its exact installed worker")
+        target = receipt.get("r4Environment", {})
+        require(target.get("model") == "Mac17,3" and target.get("kernelBuild") == "26A428" and
+                target.get("sipEnabled") is True and target.get("physicalConsole") is True,
+                "R4 target Mac, kernel, SIP and physical console qualification are required")
     checks = receipt.get("checks", {})
     require(set(checks) == set(REQUIRED_CHECKS), "Acceptance checklist is incomplete or contains unknown gates")
     for name in REQUIRED_CHECKS:
@@ -795,19 +932,53 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
                     and sha(path) == evidence.get("sha256"), "Evidence missing or changed: " + str(relative))
 
 
+        if R4 and name in R4_QUALIFICATION:
+            verify_r4_proof(name, check, evidence_root, package)
+
+
 def final_gate(output, acceptance, *, prepublish=False):
     report = json.loads((output / "package-verification.json").read_bytes())
+    if R4:
+        require((report.get("version"), report.get("build"), report.get("tag"), report.get("moduleTag")) ==
+                (VERSION, BUILD, TAG, MODULE_TAG), "R4 candidate report has the wrong release identity")
+        require(info(output / "Nearpane.app").get("NearpaneSourceRevision") == report.get("sourceRevision"),
+                "R4 candidate source revision differs from its signed Host")
     require(report.get("signing") == "DEVELOPER_ID" and report.get("sourceState") == "clean" and
             report.get("notarization") == "ACCEPTED_APP_MODULE_AND_DMG" and report.get("gatekeeper") == "PASS",
             "Signing, notarization and Gatekeeper must pass before a public GO")
     verified = verify_app(output / "Nearpane.app", distribution=True)
     require(verified == report["app"], "Packaged App differs from the verified candidate")
+    if R4:
+        allowed = {f"Nearpane-{VERSION}-{BUILD}-arm64.{ext}" for ext in ("dmg", "zip")}
+        allowed.update(f"Nearpane-{VERSION}-{BUILD}-{slug}.zip" for slug, *_ in MODULES)
+        require(set(report["artifacts"]) == allowed, "R4 public asset inventory differs from the five named artifacts")
     for name, expected in report["artifacts"].items():
         path = output / name
         require(path.is_file() and sha(path) == expected["sha256"] and path.stat().st_size == expected["byteCount"],
                 "A final downloadable artifact changed: " + name)
     receipt = json.loads(acceptance.read_bytes())
     validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
+    if R4:
+        catalog = json.loads((output / "OfficialModules.json").read_bytes())
+        validate_catalog(catalog)
+        require(catalog == json.loads((output / "Nearpane.app/Contents/Resources/OfficialModules.json").read_bytes()),
+                "R4 public module catalog differs from the Host")
+        for module in catalog["modules"]:
+            archive = output / module["archiveName"]
+            require(archive.is_file() and sha(archive) == module["sha256"] and archive.stat().st_size == module["byteCount"],
+                    "R4 public module archive differs from Host catalog")
+            if module["id"] == "com.holdsnow.nearpane.desktop":
+                verify_module_archive_paths(archive, module["bundleName"])
+                with tempfile.TemporaryDirectory(prefix="nearpane-r4-worker-") as directory:
+                    cmd("/usr/bin/ditto", "-x", "-k", archive, directory)
+                    bundle = Path(directory) / module["bundleName"]
+                    worker = bundle / "Contents/Helpers/NearpaneSpacesEngine"
+                    bundle_signature(bundle, module["bundleIdentifier"], distribution=True)
+                    bundle_signature(worker, WORKER_ID, distribution=True)
+                    require(info(bundle).get("NearpaneStageEngineABI") == 1 and
+                            sha(worker) == info(bundle).get("NearpaneSpacesEngineSHA256") == verified["spacesWorkerSHA256"],
+                            "Published Spaces worker disagrees with its signed module or Host")
+                    cmd(worker, "--protocol-selftest")
     report.update(decision="READY_FOR_PUBLIC_READBACK" if prepublish else "GO",
                   realProductAcceptance="PASS", acceptanceSHA256=sha(acceptance))
     write_json(output / ("release-readiness.json" if prepublish else "release-verification.json"), report)

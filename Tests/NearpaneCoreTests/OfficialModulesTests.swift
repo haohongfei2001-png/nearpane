@@ -471,6 +471,52 @@ struct OfficialModulesTests {
         #expect(try Data(contentsOf: destination.appendingPathComponent(entry)) == payload)
     }
 
+    @Test(arguments: [true, false])
+    func r4UpgradeReplacesOnlyAnExistingVerified101Riftlet(previouslyInstalled: Bool) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let old = fixture.store()
+        await old.prepare()
+        if previouslyInstalled {
+            try await old.install(BuiltinCatalog.screenshots)
+            // A synthetic signed-bundle verifier stands in for Developer ID here.
+            // Bind the old receipt to the actual published build-101 digest.
+            let path = fixture.receipt(fixture.riftlet)
+            var receipt = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: path)) as? [String: Any])
+            receipt["archiveSHA256"] = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
+            try JSONSerialization.data(withJSONObject: receipt).write(to: path)
+        } else {
+            try old.remove(BuiltinCatalog.screenshots)
+        }
+
+        let definitions = [(BuiltinCatalog.lyrics, "lyrics", "LyricTile"), (BuiltinCatalog.screenshots, "riftlet", "Riftlet"),
+                           (BuiltinCatalog.desktop, "spaces", "Spaces")]
+        let items = definitions.map { id, slug, name in
+            let archive = "Nearpane-0.1.0-102-" + slug + ".zip"
+            return OfficialModuleArtifact(id: id, bundleIdentifier: "com.holdsnow.nearpane.module." + slug,
+                version: "0.1.0", bundleName: name + ".nearmodule", archiveName: archive,
+                sha256: fixture.music.sha256, byteCount: fixture.music.byteCount,
+                url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.1.0-102/" + archive)!,
+                teamID: PublicReleasePreset.teamID, minimumHostBuild: 102, maximumHostBuild: 102,
+                preinstalled: id == BuiltinCatalog.lyrics)
+        }
+        let catalog = OfficialModuleCatalog(format: 1, hostBuild: 102, modules: items)
+        #expect(throws: OfficialModuleError.catalog) { try catalog.validated(for: 101) }
+        let upgrade = fixture.bundled.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
+        try FileManager.default.createDirectory(at: upgrade, withIntermediateDirectories: true)
+        try fixture.archiveBytes.write(to: upgrade.appendingPathComponent(items[1].archiveName))
+        try fixture.archiveBytes.write(to: fixture.seed(items[0]))
+        let store = OfficialModuleStore(root: fixture.root, catalog: catalog, hostBuild: 102,
+            bundledDirectory: fixture.bundled, verifySignature: { _, _ in },
+            fetch: { _ in throw OfficialModuleError.unavailable }, extract: ModuleInstallFixture.extractValidBundle)
+        await store.prepare()
+        #expect(store.state(BuiltinCatalog.lyrics) == .installed(version: "0.1.0"))
+        #expect(store.state(BuiltinCatalog.screenshots) == (previouslyInstalled ? .installed(version: "0.1.0") : .notInstalled))
+        #expect(store.state(BuiltinCatalog.desktop) == .notInstalled)
+        #expect(!store.hasBundledArchive(BuiltinCatalog.screenshots))
+        #expect(store.spacesWorker() == nil)
+    }
+
     @Test(arguments: [404, 410])
     func missingPublishedPackageIsNotReportedAsTheUsersNetwork(status: Int) throws {
         let response = try #require(HTTPURLResponse(url: URL(string: "https://github.com/package.zip")!,

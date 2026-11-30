@@ -1,0 +1,52 @@
+#!/usr/bin/env python3
+"""Checks the successor's packaging policy without signing or publishing."""
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
+    spec = importlib.util.spec_from_file_location("r4_release", Path(__file__).with_name("public-release.py"))
+    release = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(release)
+
+
+class SuccessorTests(unittest.TestCase):
+    def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 102, "nearpane-v0.1.0"))
+        self.assertEqual(len(release.MODULES), 3)
+        self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
+        self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
+        self.assertEqual({name for name, _ in release.R4_HOST_HELPERS}, {"NearpaneSpaceAction", "NearpaneCornerGuardian"})
+        self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES["moduleTag"])
+        self.assertFalse(release.requires_published_riftlet())
+
+    def test_r4_observation_requires_bound_raw_and_clean_physical_endpoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source, host, worker = "a" * 40, "b" * 64, "c" * 64
+            name = "r4_last_window_yellow_and_safe_input"
+            package = {"sourceRevision": source, "app": {"executableSHA256": host, "spacesWorkerSHA256": worker}}
+            proof = {"schema": 1, "scenario": name, "sourceRevision": source, "executableSHA256": host,
+                     "spacesWorkerSHA256": worker, "physicalConsole": True, "cleanup": True,
+                     "observations": {k: {"status": "PASS", "raw": "trace"} for k in release.R4_QUALIFICATION[name]}}
+            check = {"evidence": [{"path": "proof"}, {"path": "trace"}], "observation": "proof"}
+            def verify():
+                (root / "proof").write_text(json.dumps(proof))
+                release.verify_r4_proof(name, check, root, package)
+            verify()
+            for field, value in (("cleanup", False), ("physicalConsole", False), ("sourceRevision", "d" * 40),
+                                 ("spacesWorkerSHA256", "e" * 64)):
+                with patch.dict(proof, {field: value}), self.assertRaises(ValueError):
+                    verify()
+            with patch.dict(proof["observations"]["nativeYellow"], {"raw": "proof"}), self.assertRaises(ValueError):
+                verify()
+
+
+if __name__ == "__main__":
+    unittest.main()
