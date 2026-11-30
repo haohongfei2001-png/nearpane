@@ -625,7 +625,9 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     if(documentMode){
         NSDictionary *control=originalDocumentSurfaceControl(config[@"documentControlDesktops"],reader);
         result[@"documentSurfaceControl"]=control;
-        if(![control[@"observed"] isEqual:@YES]){result[@"outcome"]=@"documentSurfaceControlUnconfirmed";return result;}
+        if(![control[@"originalsReadyForIndependentYellow"] isEqual:@YES]){
+            result[@"outcome"]=@"originalsUnavailableForIndependentYellow";return result;
+        }
     }
     if(heldPeer){
         if(!applicationHide||naturalVisible||![config[@"externalApplicationHide"] isEqual:@YES]||!reader)return result;

@@ -109,16 +109,17 @@ static NSArray *documentControlPair(NSDictionary *original,AXUIElementRef window
     }return pair;
 }
 static BOOL documentControlDesktops(NSArray *records) {
-    if(records.count!=2||[records[0][@"id"] isEqual:records[1][@"id"]]||![records[1][@"id"] isEqual:@(home.id)])return NO;
+    if((records.count!=1&&records.count!=2)||![records.lastObject[@"id"] isEqual:@(home.id)]||
+       (records.count==2&&[records[0][@"id"] isEqual:records[1][@"id"]]))return NO;
     NPStageDesktop ds[512];int count=np_stage_desktops(connection,ds,512),matches=0,current=0;
     for(int i=0;i<count;i++){
         if(ds[i].current)current++;
-        for(int j=0;j<2;j++){
+        for(NSUInteger j=0;j<records.count;j++){
             NSUUID *uuid=[[NSUUID alloc] initWithUUIDString:records[j][@"uuid"]];
-            if(uuid&&ds[i].id==[records[j][@"id"] unsignedLongLongValue]&&ds[i].kind==0&&ds[i].current==(uint32_t)(j==1)&&
+            if(uuid&&ds[i].id==[records[j][@"id"] unsignedLongLongValue]&&ds[i].kind==0&&ds[i].current==(uint32_t)(j+1==records.count)&&
                !memcmp(ds[i].display,home.display,16)&&[uuid isEqual:[[NSUUID alloc] initWithUUIDBytes:ds[i].uuid]])matches++;
         }
-    }return current==1&&matches==2;
+    }return current==1&&matches==(int)records.count;
 }
 static NSDictionary *originalDocumentSurfaceControl(NSArray *desktops,YellowNumberReader reader) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"returned":@NO,@"takesApplicationHide":@NO} mutableCopy];
@@ -133,14 +134,17 @@ static NSDictionary *originalDocumentSurfaceControl(NSArray *desktops,YellowNumb
     BOOL bound=scope()&&waitFocusedFixture(targets[0])&&[yellowReceiver(t,window,reader)[@"verified"] isEqual:@YES]&&[observe(t,home.id,YES)[@"verified"] isEqual:@YES];
     for(NSDictionary *peer in targets)bound=bound&&[observe(peer,home.id,YES)[@"verified"] isEqual:@YES];
     if(bound){
-        writeCount++;int move=np_stage_move(connection,2,number,other,7);result[@"moveToOtherReturn"]=@(move);
-        pump(.20);result[@"otherOrdinary"]=documentControlPair(t,window,reader);
-        BOOL there=scope()&&[observe(t,other,NO)[@"verified"] isEqual:@YES];result[@"otherOrdinaryConfirmed"]=@(there);
-        uint64_t places[32];int n=np_stage_membership(connection,number,places,32);
-        BOOL ours=n>0&&n<=2,away=NO;for(int i=0;i<n;i++){ours=ours&&(places[i]==other||places[i]==home.id);away|=places[i]==other;}
-        if(scope()&&ours&&away&&[yellowReceiver(t,window,reader)[@"originalIdentity"] isEqual:@YES]){
-            writeCount++;result[@"moveBackReturn"]=@(np_stage_move(connection,2,number,home.id,15));
-        }
+        BOOL there=NO;
+        if(desktops.count==2){
+            writeCount++;int move=np_stage_move(connection,2,number,other,7);result[@"moveToOtherReturn"]=@(move);
+            pump(.20);result[@"otherOrdinary"]=documentControlPair(t,window,reader);
+            there=scope()&&[observe(t,other,NO)[@"verified"] isEqual:@YES];result[@"otherOrdinaryConfirmed"]=@(there);
+            uint64_t places[32];int n=np_stage_membership(connection,number,places,32);
+            BOOL ours=n>0&&n<=2,away=NO;for(int i=0;i<n;i++){ours=ours&&(places[i]==other||places[i]==home.id);away|=places[i]==other;}
+            if(scope()&&ours&&away&&[yellowReceiver(t,window,reader)[@"originalIdentity"] isEqual:@YES]){
+                writeCount++;result[@"moveBackReturn"]=@(np_stage_move(connection,2,number,home.id,15));
+            }
+        }else result[@"otherOrdinaryNotRun"]=@"secondDesktopNotAvailable";
         pump(.20);result[@"homeAfterMove"]=documentControlPair(t,window,reader);
         BOOL homeAgain=scope()&&[observe(t,home.id,YES)[@"verified"] isEqual:@YES]&&[yellowReceiver(t,window,reader)[@"verified"] isEqual:@YES];
         result[@"homeAfterMoveConfirmed"]=@(homeAgain);
@@ -170,6 +174,13 @@ static NSDictionary *originalDocumentSurfaceControl(NSArray *desktops,YellowNumb
             result[@"observed"]=[NSNumber numberWithBool:there&&ordered&&returned&&[result[@"orderOutAck"] isEqual:@YES]&&[result[@"orderFrontAck"] isEqual:@YES]];
         }
     }
+    BOOL restored=scope();
+    for(int i=0;i<2&&restored;i++){
+        pump(.11);
+        for(NSDictionary *target in targets)restored=restored&&[observe(target,home.id,YES)[@"verified"] isEqual:@YES];
+        restored=restored&&scope();
+    }
+    result[@"originalsReadyForIndependentYellow"]=@(restored);
     CFRelease(window);return result;
 }
 

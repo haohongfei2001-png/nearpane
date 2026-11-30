@@ -17,6 +17,8 @@ static NSDictionary *surfaceCatalog(pid_t pid, BOOL internal) {
     if(list)CFRelease(list);
     CFArrayRef screen=CGWindowListCreate(kCGWindowListOptionOnScreenOnly,kCGNullWindowID);
     NSSet *onScreen=surfaceIDs(screen);if(screen)CFRelease(screen);
+    NSArray<NSNumber *> *acrossSpaces=[NSWindow windowNumbersWithOptions:NSWindowNumberListAllApplications|NSWindowNumberListAllSpaces];
+    NSSet *appKitVisible=acrossSpaces?[NSSet setWithArray:acrossSpaces]:nil;
     NSMutableSet *described=[NSMutableSet set];
     NSMutableArray *rows=[NSMutableArray array];
     BOOL valid=pid>1&&descriptions.count==opened.count;
@@ -31,6 +33,7 @@ static NSDictionary *surfaceCatalog(pid_t pid, BOOL internal) {
             &&isfinite(frame.origin.x)&&isfinite(frame.origin.y)&&isfinite(frame.size.width)&&isfinite(frame.size.height);
         NSMutableDictionary *row=[@{@"number":number,@"layer":item[(id)kCGWindowLayer]?:NSNull.null,
             @"frame":hasFrame?@[@(frame.origin.x),@(frame.origin.y),@(frame.size.width),@(frame.size.height)]:NSNull.null,
+            @"listedVisibleAcrossAllSpaces":appKitVisible?[NSNumber numberWithBool:[appKitVisible containsObject:number]]:NSNull.null,
             @"listedOnscreen":onScreen?[NSNumber numberWithBool:[onScreen containsObject:number]]:NSNull.null,
             @"alpha":item[(id)kCGWindowAlpha]?:NSNull.null,@"onscreenAttribute":item[(id)kCGWindowIsOnscreen]?:NSNull.null,
             @"sharing":item[(id)kCGWindowSharingState]?:NSNull.null,@"store":item[(id)kCGWindowStoreType]?:NSNull.null} mutableCopy];

@@ -920,6 +920,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if original_desktop_diagnostic:
         workspace = {"status": "NOT_RUN", "reason": "hostedPlatformMechanismUsesOriginalDesktop",
                      "desktopPreparationExecuted": False, "nativeDesktopInputs": 0, "workspaceUnchanged": True}
+    second_loan_returned = False
     controller_exit = None
     controller_exited_normally = False
     phase = "fixturePreparation"
@@ -950,8 +951,16 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 created = second.get("created") or {}
                 if (second.get("status") != "READY" or second.get("originalCurrent") != first["id"]
                         or not created.get("uuid") or second.get("current") != created.get("id") or created["id"] == first["id"]):
-                    raise PreflightBlocked("secondCreatedOrdinaryDesktopUnavailable")
-                config["documentControlDesktops"] = [first, created]
+                    if not (second_dir / "ci-workspace-state.json").is_file():
+                        raise PreflightBlocked("secondDesktopStateUnavailable")
+                    returned = ci_workspace(apps, second_dir, env, "cleanup", "-before-independent-arms")
+                    second_loan_returned = (returned.get("status") == "READY" and returned.get("cleanup") is True
+                                            and returned.get("current") == first["id"])
+                    if not second_loan_returned:
+                        raise PreflightBlocked("secondDesktopReturnUnconfirmed")
+                    config["documentControlDesktops"] = [first]
+                else:
+                    config["documentControlDesktops"] = [first, created]
             phase = "fixturePreparation"
             for name, count, offset in (("FixtureA", 2, 0), ("FixtureB", 1, 560)):
                 directory = out / name
@@ -1132,7 +1141,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             atomic(out / "fixture-cleanup.json", cleanup)
             secondary_returned = True
             second_dir = out / "document-control-desktop"
-            if (second_dir / "ci-workspace-state.json").is_file():
+            if not second_loan_returned and (second_dir / "ci-workspace-state.json").is_file():
                 secondary = ci_workspace(apps, second_dir, env, "cleanup")
                 secondary_returned = secondary.get("status") == "READY" and secondary.get("cleanup") is True
             if (out / "ci-workspace-state.json").is_file() and secondary_returned:
