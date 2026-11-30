@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "sourceRevision": "6a071f0508daa27f9b3adbf54bce47a9f31ba0e6",
+  "signing": "Developer ID Application: hongfei hao (ZB9D4T66QB)",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "releaseQualification": "HOLD",
+  "hostExecutableSHA256": "df97c07681d7b88e15f4705f67c8d7fd651b5e250ae2dcfb06658517d8b4b71b",
+  "engineeringReleaseID": 463793565,
+  "engineeringDraft": true,
+  "artifacts": {
+    "Nearpane-0.0.1-103-arm64.dmg": {
+      "bytes": 29298358,
+      "sha256": "a2d41f4bea25a71401306e4634f7fc2bbf2eca4981e3136c432822f33f6d6051",
+      "assetID": 813989076
+    },
+    "Nearpane-0.0.1-103-arm64.zip": {
+      "bytes": 25387507,
+      "sha256": "6879fd3524c63959a41b5621b9932ec613ac72a042bdf5cfbb1a68a5f00fc5d1",
+      "assetID": 813989095
+    }
+  },
+  "notarySubmissions": {
+    "lyrics": "56625283-bc84-4159-b0f8-ebd12a1c39b8",
+    "app": "859e062e-9781-4424-986d-dda41780d811",
+    "installer": "50dde8d0-9a9c-4701-aa89-015f36642ad5"
+  },
+  "nativeEvidence": {
+    "coreChecks": 61,
+    "visualChecks": 23,
+    "scale": 2,
+    "coreReceiptSHA256": "cc701d36a14abdb89a17c876398ca6d63e8db65e1b52561a5a006e5f7269c689",
+    "visualReceiptSHA256": "e8f6db515eb34b59f6bb5466f7e2d27a39598257e0d32e6e05e867cf6ce9d374",
+    "archiveAssetID": 813958639,
+    "archiveSHA256": "cfea6fcd7a907af45b1997f1fcb015dea6f9c1455152da3ef29864ae0116dae9",
+    "fullDesktopImagesPublished": false
+  },
+  "limits": [
+    "Final signed-App business acceptance remains separate.",
+    "Browser host policy refused chatgpt.com authority; no real attachment acceptance performed.",
+    "1x CI core passed; Reduce Transparency visual observer failed; DEBUG collector correction awaits validation.",
+    "Animation midpoint is carried from unchanged cdd code; external high-frame-rate recorder has compiled but not yet recorded.",
+    "No formal Host release, website replacement or production update published."
+  ]
+}

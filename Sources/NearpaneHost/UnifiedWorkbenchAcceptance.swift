@@ -541,6 +541,19 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    /// Read module/container frames through the same bounded native AX discovery
+    /// used for controls. SwiftUI can omit these nodes from its children arrays;
+    /// hit tests and semantic parents discover them without performing an action.
+    /// The caller must still prove visibility with the actual WindowServer image.
+    static func nativeSemanticFrames(in window: NSWindow) -> [(identifier: String, role: String, frame: NSRect?)] {
+        guard window.isVisible else { return [] }
+        return accessibilityNodes(in: window, includeHitTests: true).compactMap { row in
+            guard !row.identifier.isEmpty else { return nil }
+            if let view = row.object as? NSView, view.isHiddenOrHasHiddenAncestor { return nil }
+            return (row.identifier, row.role, accessibilityFrame(row.object))
+        }
+    }
+
     /// Read the frame of the actual semantic control reached from this window's
     /// accessibility tree. No layout, scroll or model state is changed here.
     static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {

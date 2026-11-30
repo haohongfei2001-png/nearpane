@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "scope": "Authorized Mac full Swift suite and exact debug build; native product interaction is recorded separately",
+  "sourceRevision": "6a071f0508daa27f9b3adbf54bce47a9f31ba0e6",
+  "sourceTree": "6576f9f96a21c3ae46c51831d95274257e68d2ab",
+  "sourceState": "clean",
+  "observedCompletionUTC": "2026-11-30T18:27:08.245508+00:00",
+  "status": "PASS",
+  "environment": {
+    "operatingSystemMajor": 27,
+    "sdk": "MacOSX26.5.sdk",
+    "nice": 10,
+    "jobs": 2,
+    "manifestCache": "none",
+    "buildManifestCaching": false
+  },
+  "debugBuild": {
+    "exitCode": 0,
+    "version": "0.0.1",
+    "build": "103",
+    "hostSHA256": "f693f26578315bb4076b077c90ff0b4c4317b616926cf716824a99cb6a937182",
+    "actualDomainInputGate": "PASS",
+    "captureAggregate": "0446ea90029d1709be8ab68f4ce50afb969dc40c6e7e0216c6f1696df2b85d6a",
+    "controllerSourceSHA256": "f9cf7424b1ac33693b00dae4188df895d94f217102b488be2bb4524fb3f83727",
+    "controllerObjectSHA256": "8f6a4917aa00d47affcd81caafe824296e517a873e89e7072e2880ddea91aaf9",
+    "unchangedAfterFullTests": true
+  },
+  "swiftTests": {
+    "command": ["bash", "scripts/test.sh", "--no-parallel", "-j", "2"],
+    "filter": null,
+    "exitCode": 0,
+    "reportedTests": 1190,
+    "reportedSuites": 187,
+    "reportedIssues": 0,
+    "testExecutionSeconds": 62.414,
+    "incrementalBuildAndTestSeconds": 92.963300417,
+    "reportedSummary": "Test run with 1190 tests in 187 suites passed after 62.414 seconds.",
+    "existingExplicitSkips": [
+      "offscreenDictionaryTermUsesProductionContentAndReopensFixtureWord",
+      "observeSignedInactiveSiblingAcrossItsOwnMinimizeAndRestore",
+      "twoRealWindowSurfacesKeepTheirPixelsWhileCaptureIsStopped",
+      "coldFileJournalAndIndependentReopen",
+      "recordLocalModelAvailabilityAndReplayThreeSyntheticFilesWhenInstalled"
+    ],
+    "logSHA256": "e48a5fc931d84895721414745827f15e960bfb800a65f4b7c38b6a78cb21b13d"
+  },
+  "carriedPythonRejectionTests": {
+    "sourceRevision": "74757d5bfb68b13510d18427a7a2ace64a9ac53d",
+    "rerun": false,
+    "inputsComparedUnchanged": ["scripts", "Dependencies", "Resources/Info.plist"],
+    "total": 32,
+    "status": "PASS",
+    "receiptSHA256": "2cd256c284f7d9d198bad21b8f9dcbf63d4016675799b9de64d85dbe702d5be8",
+    "scripts": [
+      {"name": "test-public-release.py", "count": 12, "exitCode": 0, "logSHA256": "ca18cc8e8cf94f56e58232f50620b1e8cacd8cccd6a6b7690d4968cc5d62d3ac"},
+      {"name": "test-public-install-smoke.py", "count": 4, "exitCode": 0, "logSHA256": "feabb4add9e2ca3374e538560634d1ec97dc4f4ce89aab12f3d726e36ea9b2f6"},
+      {"name": "test-update-appcast.py", "count": 9, "exitCode": 0, "logSHA256": "6bbebe1ad96eb5f292fac5606d8de50501b1719be4d19fd361a70738944d7e7c"},
+      {"name": "test-update-runtime.py", "count": 7, "exitCode": 0, "logSHA256": "cedb82dc56386349028ceffb44102c4710aeaac8c7851a279af282486d8d23a8"}
+    ]
+  },
+  "artifacts": {
+    "privateMacRunner": "/private/tmp/nearpane-v001-private/sdk26.5-6a071f0-1cqt9pi0",
+    "buildSentinel": "build.exit",
+    "testSentinel": "full-tests.exit",
+    "testLog": "full-tests.log",
+    "fullSummary": "full-tests.summary.json",
+    "fullSummarySHA256": "afe64af2e970460d8710aedae7219f463885f5e3692b8ca90ff84060172cda83",
+    "priorFailureAndPythonEvidence": "previous-747"
+  },
+  "releaseQualification": "Native acceptance, optimized candidate, signing/notarization and update qualification are separate"
+}

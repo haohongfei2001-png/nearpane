@@ -106,11 +106,29 @@ import NearpaneUI
                                 }
                             } else { warehouse = nil }
                             let frame = panel.frame, safe = native.visibleFrame
+                            let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let materials = materialFrames(panel, horizontal: side.isHorizontal)
                             let reduced = materials.isEmpty && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
                             let cards: [CGRect]
                             if reduced {
-                                cards = try reducedTransparencyFrames(panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
+                                do {
+                                    cards = try reducedTransparencyFrames(panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
+                                } catch {
+                                    let frameError = error
+                                    var captureErrors: [String] = []
+                                    // Keep qualified original pixels even when AX discovery fails;
+                                    // this is diagnostic evidence, never a replacement pass.
+                                    for window in [panel as NSWindow?, nil] {
+                                        do {
+                                            pictures.append(try capture(name + (window == nil ? "-unresolved-desktop" : "-unresolved-panel"),
+                                                window: window, screen: native, backdrop: backdrops[displayIndex],
+                                                externalPID: externalPID, output: output, observing: panel))
+                                        } catch { captureErrors.append(error.localizedDescription) }
+                                    }
+                                    checks.append(["name": name + "-native-module-frame-observation", "passed": false,
+                                        "detail": ["error": frameError.localizedDescription, "diagnosticCaptureErrors": captureErrors]])
+                                    throw frameError
+                                }
                             } else { cards = materials }
                             let clearance: CGFloat
                             switch side {
@@ -134,7 +152,6 @@ import NearpaneUI
                                 if side == .bottom { return abs(card.minY - frame.minY) < 0.75 }
                                 return abs(card.minX - frame.minX) < 0.75 && abs(card.maxX - frame.maxX) < 0.75
                             }
-                            let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let detail: [String: Any] = ["panel": NSStringFromRect(frame), "safeFrame": NSStringFromRect(safe), "edgeInset": clearance,
                                 "topInset": safe.maxY - frame.maxY, "moduleFrames": cards.map(NSStringFromRect), "moduleGap": gap as Any? ?? NSNull(),
                                 "commonOuterEdge": side.rawValue, "trayCardIndices": trayCards,
@@ -203,38 +220,25 @@ import NearpaneUI
     private static func reducedTransparencyFrames(_ panel: NSWindow, enabled: Set<String>,
         warehouse: WarehouseViewport?, horizontal: Bool) throws -> [CGRect] {
         let expected = [BuiltinCatalog.screenshots: "tray-content", BuiltinCatalog.lyrics: "lyric-panel"]
-        var queue: [NSObject] = [panel], seen = Set<ObjectIdentifier>(), found: [String: CGRect] = [:]
-        if let view = panel.contentView { queue.append(view) }
-        func value(_ object: NSObject, _ name: String) -> Any? {
-            let selector = NSSelectorFromString(name)
-            return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
-        }
-        while let object = queue.popLast(), seen.count < 900 {
-            guard seen.insert(ObjectIdentifier(object)).inserted, !(object is NSApplication) else { continue }
-            if let window = object as? NSWindow, window !== panel { continue }
-            if let view = object as? NSView {
-                guard view.window === panel, !view.isHiddenOrHasHiddenAncestor else { continue }
-                queue.append(contentsOf: view.subviews)
+        let observations = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel)
+        var found: [String: CGRect] = [:]
+        for observation in observations where expected.values.contains(observation.identifier) {
+            guard let rect = observation.frame, !rect.isNull,
+                  rect.origin.x.isFinite, rect.origin.y.isFinite, rect.width.isFinite, rect.height.isFinite,
+                  rect.width > 20, rect.height > 20,
+                  panel.frame.insetBy(dx: -0.75, dy: -0.75).contains(rect) else { continue }
+            if let previous = found[observation.identifier], previous != rect {
+                throw Failure("Ambiguous native module frame: " + observation.identifier)
             }
-            if let owner = value(object, "accessibilityWindow") as? NSWindow, owner !== panel { continue }
-            if let identifier = value(object, "accessibilityIdentifier") as? String,
-               expected.values.contains(identifier), object.responds(to: NSSelectorFromString("accessibilityFrame")) {
-                let selector = NSSelectorFromString("accessibilityFrame")
-                typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
-                let rect = unsafeBitCast(object.method(for: selector), to: Frame.self)(object, selector)
-                guard !rect.isNull, rect.width > 20, rect.height > 20,
-                      panel.frame.insetBy(dx: -0.75, dy: -0.75).contains(rect) else { continue }
-                if let previous = found[identifier], previous != rect { throw Failure("Ambiguous native module frame: " + identifier) }
-                found[identifier] = rect
-            }
-            for key in ["accessibilityChildren", "accessibilityContents", "accessibilityChildrenInNavigationOrder"] {
-                queue.append(contentsOf: value(object, key) as? [NSObject] ?? [])
-            }
+            found[observation.identifier] = rect
         }
         var frames: [CGRect] = []
         for id in enabled {
             guard let identifier = expected[id], let rect = found[identifier] else {
-                throw Failure("Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted())")
+                let sample = observations.prefix(16).map { node in
+                    "\(node.identifier) [\(node.role)] \(node.frame.map { NSStringFromRect($0) } ?? "frame unavailable")"
+                }
+                throw Failure("Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted()); bounded native AX sample \(sample)")
             }
             if id == BuiltinCatalog.screenshots {
                 guard let warehouse, abs(rect.minX - warehouse.screenFrame.minX) < 0.75,
