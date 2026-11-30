@@ -1111,7 +1111,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 rows.extend(row.get("heldPeer", {}) for row in trial.get("hiddenReadbacks", []))
                 returned_peer = focus.get("heldPeerReturn", {})
                 rows.extend(returned_peer.get(k, {}) for k in ("stillOwnedBeforeReturn", "first", "second"))
-                observed = (observed and returned_peer.get("confirmed") is True and trial.get("sameOwnerHeldPeer") is True
+                hidden = trial.get("afterHide", [])
+                full = trial.get("before", []) + trial.get("afterExternalUnhide", [])
+                exact_rosters = (len(full) == 4 and len(hidden) == 2
+                                 and all(s.get("owner", {}).get("allOriginalAXWindows") is True for s in full)
+                                 and all(s.get("exactOriginalOwnerScope") is True
+                                         and (s.get("owner", {}).get("allOriginalAXWindows") is True
+                                              or s.get("onlyRetainedPeerOmittedWhileAppHidden") is True
+                                              and s["owner"].get("primaryAXOccurrences") == 1
+                                              and s["owner"].get("ownerAXCount") == 1
+                                              and s["owner"].get("peerAXOccurrences") == 0) for s in hidden))
+                observed = (observed and exact_rosters and returned_peer.get("confirmed") is True and trial.get("sameOwnerHeldPeer") is True
                             and focus.get("originalPeerBeforeParking", {}).get("number") == peer.get("number")
                             and len(rows) == 10 + len(trial.get("hiddenReadbacks", []))
                             and all(row.get("verified") is True and row.get("number") == peer.get("number")

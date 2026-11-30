@@ -24,7 +24,7 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
     }
     BOOL complete=originalMatches==1&&peerMatches==(held?1u:0u)&&windows.count==(held?2u:1u);
     NSDictionary *result=@{@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
-        @"allOriginalAXWindows":@(complete),@"allFixtureDocuments":@(fixture),@"peerAXOccurrences":@(peerMatches),
+        @"allOriginalAXWindows":@(complete),@"allFixtureDocuments":@(fixture),@"primaryAXOccurrences":@(originalMatches),@"peerAXOccurrences":@(peerMatches),
         @"singletonAXWindow":@(complete&&!held),@"singletonFixture":@(fixture&&!held),@"appKitDocumentCount":@(docs.count),
         @"otherInteractiveWindows":s[@"otherInteractiveWindowCount"]?:NSNull.null,@"fixtureUptime":s[@"uptime"]?:NSNull.null,
         @"fixtureHidden":fixture?s[@"applicationHidden"]?:NSNull.null:NSNull.null,@"workspaceHidden":bound?@(app.hidden):NSNull.null,
@@ -80,22 +80,32 @@ static NSDictionary *applicationHideNaturalFront(NSDictionary *target,YellowNumb
     if(parent)CFRelease(parent);if(containing)CFRelease(containing);if(roster)CFRelease(roster);
     if(app)CFRelease(app);return r;
 }
-static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory,NSDictionary *held) {
+static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory,NSDictionary *held,BOOL duringExternalHide) {
     NSMutableArray *samples=[NSMutableArray array];
     for(int i=0;i<2;i++){
         pump(.10);
         NSDictionary *s=yellowVisibilitySample(t,w,reader),*o=applicationHideOwner(t,w,reader,held);
         BOOL bystanders=[s[@"bystanders"] count]==2;
         for(NSDictionary *other in s[@"bystanders"])bystanders=bystanders&&[other[@"verified"] isEqual:@YES];
+        NSDictionary *peer=held?applicationHidePeer(held,reader,NO,@"application-hide/held-peer-read"):nil;
+        // AXWindows can omit the parked nonminimized peer while its application
+        // is hidden. The one remaining entry must be the very same source.
+        // The absent peer must independently prove its original live AX, CG,
+        // exact lease, input state and both directions of Space membership.
+        BOOL projection=duringExternalHide&&held&&[peer[@"verified"] isEqual:@YES]&&
+            [o[@"axWindowsRead"] isEqual:@(kAXErrorSuccess)]&&[o[@"ownerAXCount"] isEqual:@1]&&
+            [o[@"primaryAXOccurrences"] isEqual:@1]&&[o[@"peerAXOccurrences"] isEqual:@0]&&
+            [o[@"fixtureHidden"] isEqual:@YES]&&[o[@"workspaceHidden"] isEqual:@YES]&&[o[@"fixtureActive"] isEqual:@NO]&&
+            [o[@"allFixtureDocuments"] isEqual:@YES]&&[o[@"otherInteractiveWindows"] isEqual:@0];
+        BOOL roster=[o[@"allOriginalAXWindows"] isEqual:@YES]||projection;
         BOOL mini=[s[@"originalAX"][@"originalIdentity"] isEqual:@YES]&&[s[@"originalAX"][@"frameMatches"] isEqual:@YES]&&
             [s[@"originalAX"][@"minimized"] isEqual:@YES]&&[s[@"fixture"][@"miniaturized"] isEqual:@YES]&&
             [s[@"space"] isEqual:@(home.id)]&&[s[@"homeMatches"] isEqual:@1]&&[s[@"originalDesktopCurrent"] isEqual:@YES]&&
             ([s[@"cgRead"] isEqual:@0]||([s[@"cgRead"] isEqual:@1]&&[s[@"cgOnScreen"] isEqual:@NO]))&&
             [s[@"epoch"] isEqual:@(epoch)]&&bystanders&&[inventory isEqual:allSpaces()]&&[o[@"allFixtureDocuments"] isEqual:@YES]&&
-            ([o[@"allOriginalAXWindows"] isEqual:@YES]||(!held&&[o[@"ownerAXCount"] isEqual:@0]));
-        NSDictionary *peer=held?applicationHidePeer(held,reader,NO,@"application-hide/held-peer-read"):nil;
+            (roster||(!held&&[o[@"ownerAXCount"] isEqual:@0]));
         [samples addObject:@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),
-            @"heldPeer":peer?:NSNull.null,@"originalMinimizedAtHome":@(mini&&(!held||[peer[@"verified"] isEqual:@YES]))}];
+            @"heldPeer":peer?:NSNull.null,@"onlyRetainedPeerOmittedWhileAppHidden":@(projection),@"exactOriginalOwnerScope":@(roster),@"originalMinimizedAtHome":@(mini&&(!held||[peer[@"verified"] isEqual:@YES]))}];
     }
     return samples;
 }
@@ -124,7 +134,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         if(!visible||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)visible,.10)!=kAXErrorSuccess)return r;
     }
     NSArray *inventory=allSpaces();if(!inventory)return r;
-    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory,held);r[@"before"]=before;
+    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory,held,NO);r[@"before"]=before;
     r[@"beforeHandoffOp14Attempts"]=@0;r[@"start"]=@(start);r[@"outcome"]=@"originalApplicationScopeUnconfirmed";
     if(!applicationHidePhase(before,start,deadline,NO)||!fixtureConsoleAvailable())return r;
     for(NSDictionary *row in before){
@@ -142,7 +152,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
     if(external)r[@"externalHideBoolResult"]=@([app hide]);
     else r[@"ownerHideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeHideSingletonOwner",deadline));
     double sent=yellowNow();
-    NSArray *hidden=applicationHidePair(t,w,reader,inventory,held);r[@"afterHide"]=hidden;
+    NSArray *hidden=applicationHidePair(t,w,reader,inventory,held,external);r[@"afterHide"]=hidden;
     BOOL hiddenConfirmed=applicationHidePhase(hidden,sent,deadline,YES);r[@"appHideConfirmed"]=@(hiddenConfirmed);
     r[@"outcome"]=@"originalApplicationUnhideUnconfirmed";
     if(!ownerMatches(t)||!fixtureConsoleAvailable())return r;
@@ -151,7 +161,8 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         // bound singleton document. A raw hide result never authorizes unhide.
         BOOL bound=hiddenConfirmed&&[inventory isEqual:allSpaces()]&&!app.terminated&&app.hidden;
         for(NSDictionary *row in hidden)bound=bound&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
-            [row[@"owner"][@"allOriginalAXWindows"] isEqual:@YES]&&[row[@"owner"][@"allFixtureDocuments"] isEqual:@YES];
+            [row[@"exactOriginalOwnerScope"] isEqual:@YES]&&[row[@"owner"][@"allFixtureDocuments"] isEqual:@YES];
+        if(held)bound=bound&&[held[@"hid"] isEqual:applicationHideHIDCounters()];
         if(!bound){
             r[@"outcome"]=@"externalUnhideSourceUnconfirmed";
             if(app.hidden){r[@"ownerCleanupAttempts"]=@1;
@@ -163,7 +174,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         // Undo the owner-only diagnostic even after a delayed acknowledgment.
         r[@"unhideAttempts"]=@1;r[@"unhideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));
     }
-    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory,held);
+    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory,held,NO);
     r[external?@"afterExternalUnhide":@"afterUnhideWithoutActivation"]=after;
     BOOL unhideConfirmed=applicationHidePhase(after,unhidden,unhidden+3,NO);r[@"appUnhideConfirmed"]=@(unhideConfirmed);
     if(!unhideConfirmed){
@@ -224,7 +235,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         }
     }
     if(!authorized){r[@"outcome"]=@"originalRemainsMinimizedWithoutNativeFocusAuthority";r[@"observed"]=@YES;return r;}
-    if(!ownerMatches(t)||!fixtureConsoleAvailable()||![inventory isEqual:allSpaces()])return r;
+    if(!ownerMatches(t)||!fixtureConsoleAvailable()||![inventory isEqual:allSpaces()]||(held&&![held[@"hid"] isEqual:applicationHideHIDCounters()]))return r;
     r[@"independentOp14Attempts"]=@1;NPRequest request=windowRequest(t);NPReceipt receipt={0};
     request.timeout_ms=3000;double began=yellowNow(),end=began+3;t[@"attempted"]=@YES;writeCount++;
     BOOL accepted=requestBefore(&request,NP_HIDE_MINIMIZED,@"application-hide/independent-op14",&receipt,end)&&
