@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source scripts/build-paths.sh
-engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/build-app.sh scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
+engine_inputs=(Package.swift Engine/nearpane-window-engine Sources Products/LyricTile Resources Dependencies scripts/build-app.sh scripts/r4_release_versions.py scripts/build-window-engine.sh scripts/acceptance/window-engine/corner/build-guardian.sh)
 engine_revision="$(git rev-parse HEAD 2>/dev/null || echo unversioned)"
 engine_source_state=modified
 if [[ "$engine_revision" != unversioned && -z "$(git status --porcelain --untracked-files=all -- "${engine_inputs[@]}")" ]]; then

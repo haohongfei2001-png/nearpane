@@ -28,6 +28,23 @@ class SuccessorTests(unittest.TestCase):
         self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES["moduleTag"])
         self.assertFalse(release.requires_published_riftlet())
 
+    def test_tied_worker_must_verify_the_reviewed_release_host(self):
+        import subprocess
+        worker = Path("/tmp/test-worker")
+        args = [worker, "--protocol-selftest", release.VERSION, str(release.BUILD)]
+        line = f"Release host: {release.VERSION} ({release.BUILD})"
+        for outcome, valid in ((subprocess.CompletedProcess(args, 0, f"Spaces worker protocol: PASS\n{line}\n"), True),
+                               (subprocess.CompletedProcess(args, 13, ""), False),
+                               (subprocess.CompletedProcess(args, 0, "Spaces worker protocol: PASS\n"), False),
+                               (subprocess.CompletedProcess(args, 0, "Spaces worker protocol: PASS\nRelease host: prior\n"), False)):
+            with patch.object(release.subprocess, "run", return_value=outcome) as run:
+                if valid:
+                    self.assertEqual(release.verify_r4_worker_protocol(worker).splitlines()[-1], line)
+                else:
+                    with self.assertRaisesRegex(ValueError, "exact R4 Host"):
+                        release.verify_r4_worker_protocol(worker)
+                run.assert_called_once_with(args, capture_output=True, text=True, timeout=10)
+
     def test_qualification_accepts_only_canonical_p256_public_key(self):
         # SEC 2's public P-256 curve generator. No release key or physical evidence is involved.
         point = bytes.fromhex("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"

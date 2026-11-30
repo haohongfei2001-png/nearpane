@@ -140,6 +140,17 @@ def cmd(*args):
     return signing.gate.cmd(*(str(arg) for arg in args))
 
 
+def verify_r4_worker_protocol(worker):
+    # The exact binary exercises its installed-parent predicate with the release
+    # tool's expected Host identity. This entry never opens a worker session.
+    protocol = subprocess.run([worker, "--protocol-selftest", VERSION, str(BUILD)], capture_output=True,
+                              text=True, timeout=10)
+    lines = protocol.stdout.splitlines()
+    require(protocol.returncode == 0 and len(lines) == 2 and lines[0].startswith("Spaces worker protocol: PASS")
+            and lines[1] == f"Release host: {VERSION} ({BUILD})", "Spaces worker refused the exact R4 Host preset")
+    return protocol.stdout.strip()
+
+
 def sha(path):
     h = hashlib.sha256()
     with path.open("rb") as stream:
@@ -529,7 +540,7 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
             shutil.move(original, worker)
             seal(worker, WORKER_ID)
             bundle_signature(worker, WORKER_ID, distribution=distribution)
-            cmd(worker, "--protocol-selftest")
+            verify_r4_worker_protocol(worker)
             digest = sha(worker)
             manifest = info(bundle)
             manifest.update(NearpaneStageEngineABI=1, NearpaneSpacesEngineSHA256=digest)
@@ -645,12 +656,11 @@ def stage_qualification_fixture(output, profile):
     worker = profile / "Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"
     require(sha(worker) == result["workerSHA256"], "Staged worker differs from the sealed Host")
     bundle_signature(worker, "com.holdsnow.nearpane.spaces-engine", distribution=True)
-    protocol = subprocess.run([worker, "--protocol-selftest"], check=True, capture_output=True, text=True, timeout=10)
-    require(protocol.stdout.startswith("Spaces worker protocol: PASS"), "Staged worker protocol was not confirmed")
+    protocol = verify_r4_worker_protocol(worker)
     host_probe = verify_r4_host_abi(app)
     result.update(status="FIXTURE_STAGED", qualificationGranted=False, hostWorkerSession="NOT_RUN",
                   candidateProfile=str(profile), moduleArchiveSHA256=sha(archive), workerCDHash=arm64_cdhash(worker),
-                  signedHostABIProbe=host_probe, installedWorkerProtocol=protocol.stdout.strip())
+                  signedHostABIProbe=host_probe, installedWorkerProtocol=protocol)
     write_json(profile / "qualification-stage.json", result)
     return result
 
@@ -1195,7 +1205,7 @@ def final_gate(output, acceptance, *, prepublish=False):
                     require(info(bundle).get("NearpaneStageEngineABI") == 1 and
                             sha(worker) == info(bundle).get("NearpaneSpacesEngineSHA256") == verified["spacesWorkerSHA256"],
                             "Published Spaces worker disagrees with its signed module or Host")
-                    cmd(worker, "--protocol-selftest")
+                    verify_r4_worker_protocol(worker)
         report["r4Qualification"] = qualification_gate(output, prepublish=prepublish)
         require(receipt["r4Environment"].get("hostCDHash") == report["r4Qualification"]["hostCDHash"] and
                 receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],

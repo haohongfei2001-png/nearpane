@@ -64,6 +64,15 @@ static BOOL profileOwnsWorker(NSString *own,NSString *log,NSString *nonce) {
         [own isEqual:[log.stringByDeletingLastPathComponent stringByAppendingPathComponent:relative]];
 }
 
+static BOOL releaseParentMatches(NSDictionary *metadata) {
+    id abi=metadata[@"NearpaneStageEngineABI"];
+    return abi && CFGetTypeID((__bridge CFTypeRef)abi)==CFNumberGetTypeID() && [metadata[@"CFBundleIdentifier"] isEqual:@"com.holdsnow.nearpane.alpha"] &&
+        [metadata[@"NearpaneReleasePreset"] isEqual:@NP_R4_RELEASE_VERSION] &&
+        [metadata[@"CFBundleShortVersionString"] isEqual:@NP_R4_RELEASE_VERSION] &&
+        [metadata[@"CFBundleVersion"] isEqual:@NP_R4_RELEASE_BUILD] &&
+        [abi isEqual:@(NP_ENGINE_ABI)];
+}
+
 static BOOL workerLocationMatches(NSString *own,NSString *host) {
     if(![own.lastPathComponent isEqual:@"NearpaneSpacesEngine"] ||
        ![own.stringByDeletingLastPathComponent.lastPathComponent isEqual:@"Helpers"])return NO;
@@ -82,11 +91,7 @@ static BOOL workerLocationMatches(NSString *own,NSString *host) {
        info.st_nlink!=1 || (info.st_mode&077) || fcntl(STDERR_FILENO,F_GETPATH,diagnostic)<0)return NO;
     if(!profileOwnsWorker(own,[NSString stringWithUTF8String:diagnostic],lifecycleNonce))return NO;
     NSBundle *app=[NSBundle bundleWithPath:@"/Applications/Nearpane.app"];
-    return [app.bundleIdentifier isEqual:@"com.holdsnow.nearpane.alpha"] &&
-        [[app objectForInfoDictionaryKey:@"NearpaneReleasePreset"] isEqual:@"0.1.0"] &&
-        [[app objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"0.1.0"] &&
-        [[app objectForInfoDictionaryKey:@"CFBundleVersion"] isEqual:@"102"] &&
-        [[app objectForInfoDictionaryKey:@"NearpaneStageEngineABI"] isEqual:@(NP_ENGINE_ABI)];
+    return releaseParentMatches(app.infoDictionary);
 }
 
 static BOOL privatePipesAndParent(void) {
@@ -219,7 +224,8 @@ static int serve(void) {
         return 0;
     }
 }
-static int protocolSelfTest(void) {
+static int protocolSelfTest(NSString *expectedVersion,NSString *expectedBuild) {
+    if(!expectedVersion.length || !expectedBuild.length)return 13;
     NPSpacesWorkerRequest p={.magic=NP_SW_MAGIC,.version=NP_SW_VERSION,.size=sizeof(p),.operation=NP_SW_SUBMIT,.serial=1,
         .request={.size=sizeof(NPRequest),.version=NP_ENGINE_ABI,.backend=NP_SPACES}};
     if(!np_spaces_worker_packet_valid(&p))return 1;
@@ -239,10 +245,27 @@ static int protocolSelfTest(void) {
     if(!profileOwnsWorker(path,log,@"test") || profileOwnsWorker(path,log,@"other") ||
        profileOwnsWorker(path,@"/other/Nearpane/spaces-worker-test.jsonl",@"test") ||
        profileOwnsWorker([path stringByAppendingString:@".copy"],log,@"test"))return 8;
-    puts("Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)");return 0;
+    NSDictionary *release=@{@"CFBundleIdentifier":@"com.holdsnow.nearpane.alpha",
+        @"NearpaneReleasePreset":expectedVersion,@"CFBundleShortVersionString":expectedVersion,
+        @"CFBundleVersion":expectedBuild,@"NearpaneStageEngineABI":@(NP_ENGINE_ABI)};
+    if(!releaseParentMatches(release))return 13;
+    for(NSString *key in release) {
+        NSMutableDictionary *changed=[release mutableCopy];
+        changed[key]=[key isEqual:@"NearpaneStageEngineABI"] ? @0 : @"other";
+        if(releaseParentMatches(changed))return 14;
+        [changed removeObjectForKey:key];if(releaseParentMatches(changed))return 15;
+    }
+    puts("Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)");
+    printf("Release host: %s (%s)\n",expectedVersion.UTF8String,expectedBuild.UTF8String);
+    return 0;
 }
 int main(int argc,const char **argv) {
-    if(argc==2 && !strcmp(argv[1],"--protocol-selftest"))return protocolSelfTest();
+    if((argc==2 || argc==4) && !strcmp(argv[1],"--protocol-selftest")) {
+        @autoreleasepool {
+            return protocolSelfTest(argc==4 ? @(argv[2]) : @NP_R4_RELEASE_VERSION,
+                                    argc==4 ? @(argv[3]) : @NP_R4_RELEASE_BUILD);
+        }
+    }
     if(argc!=3 || strcmp(argv[1],"--stdio"))return 2;
     signal(SIGPIPE,SIG_IGN);
     @autoreleasepool {
