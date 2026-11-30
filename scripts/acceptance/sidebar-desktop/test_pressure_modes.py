@@ -1,6 +1,7 @@
 """Exercise display borrowing and failure propagation without an AppKit session."""
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -62,6 +63,59 @@ class DisplayLoanTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertFalse(report["restored"])
         self.assertIn("restoreError", report)
+
+
+class WorkspaceLoanTests(unittest.TestCase):
+    def trial(self, *, has_uuid=True, prepare_timeout=False, cleanup_proven=True, controls_pass=True):
+        calls = []
+
+        def helper(command, **kwargs):
+            operation = command[1]
+            if operation == "-B":
+                return subprocess.CompletedProcess(command, 0)
+            calls.append(operation)
+            if operation == "prepare":
+                Path(command[2]).touch()
+                if prepare_timeout:
+                    raise subprocess.TimeoutExpired(command, 90)
+                record = {"status": "READY", "currentHasSystemUUID": has_uuid}
+            else:
+                record = {"status": "READY", "cleanup": cleanup_proven}
+            return subprocess.CompletedProcess(command, 0, json.dumps(record), "")
+
+        def controls(root, candidate):
+            calls.append("controls")
+            (root / "build/sidebar-pressure-evidence/runner-receipt.json").write_text(
+                json.dumps({"status": "PASS" if controls_pass else "FAIL", "directions": {}}))
+            return 0 if controls_pass else 1
+
+        with tempfile.TemporaryDirectory() as directory, patch.object(run.subprocess, "run", side_effect=helper), \
+                patch.object(run, "pressure_modes", side_effect=controls):
+            root = Path(directory)
+            code = run.pressure_workspace(root, root / "donor.app")
+            receipt = json.loads((root / "build/sidebar-pressure-evidence/runner-receipt.json").read_text())
+            with self.assertRaisesRegex(ValueError, "earlier desktop loan"):
+                run.pressure_workspace(root, root / "donor.app")
+        return code, receipt, calls
+
+    def test_confirmed_original_desktop_restored_after_controls(self):
+        code, report, calls = self.trial()
+        self.assertEqual((code, calls), (0, ["prepare", "controls", "cleanup"]))
+        self.assertTrue(report["workspace"]["restored"])
+
+    def test_refused_identity_and_interrupted_prepare_restore_before_controls(self):
+        for kwargs in ({"has_uuid": False}, {"prepare_timeout": True}):
+            with self.subTest(kwargs=kwargs):
+                code, report, calls = self.trial(**kwargs)
+                self.assertEqual((code, calls), (1, ["prepare", "cleanup"]))
+                self.assertEqual(report["displayAndControlsStatus"], "NOT_RUN")
+                self.assertTrue(report["workspace"]["restored"])
+
+    def test_unproven_cleanup_overrides_pass_and_failed_controls_require_cleanup(self):
+        code, report, _ = self.trial(cleanup_proven=False)
+        self.assertEqual((code, report["status"], report["displayAndControlsStatus"]), (1, "FAIL", "PASS"))
+        code, report, calls = self.trial(controls_pass=False)
+        self.assertEqual((code, calls[-1], report["status"]), (1, "cleanup", "FAIL"))
 
 
 if __name__ == "__main__":

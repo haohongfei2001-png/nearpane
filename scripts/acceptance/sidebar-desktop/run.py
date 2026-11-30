@@ -62,8 +62,52 @@ def main() -> int:
         donor = plistlib.loads((candidate / "Contents/Info.plist").read_bytes())
         if donor.get("NearpaneStageEngineSourceRevision") != checkout or donor.get("NearpaneStageEngineSourceState") != "clean":
             raise SystemExit("Pressure measurement requires the exact checkout's complete Debug donor.")
-        return pressure_modes(repo, candidate)
+        return pressure_workspace(repo, candidate)
     return run_candidate(repo, candidate, repo / "build/sidebar-desktop-evidence")
+
+
+def pressure_workspace(repo: Path, candidate: Path) -> int:
+    output = repo / "build/sidebar-pressure-evidence"
+    output.mkdir(parents=True, exist_ok=True)
+    state = output / "ci-workspace-state.json"
+    summary = output / "runner-receipt.json"
+    if state.exists() or summary.exists():
+        raise ValueError("An earlier desktop loan or measurement is present in this output")
+    helper = repo / "build/sidebar-pressure-tools/CIWorkspace"
+    receipt = {"status": "FAIL", "controlsRun": False, "restored": False}
+
+    def workspace(operation):
+        process = subprocess.run([str(helper), operation, str(state)],
+                                 text=True, capture_output=True, timeout=90)
+        (output / ("workspace-" + operation + ".log")).write_text(process.stdout + process.stderr)
+        evidence = json.loads(process.stdout)
+        receipt[operation] = evidence
+        return process.returncode == 0 and evidence.get("status") == "READY"
+
+    try:
+        subprocess.run([sys.executable, "-B", str(Path(__file__).resolve().parents[1] / "independent-stage/build.py"),
+                        "--workspace-only", str(helper.parent)], check=True, timeout=90, stdout=subprocess.DEVNULL)
+        if (not workspace("prepare") or not state.is_file()
+                or receipt["prepare"].get("currentHasSystemUUID") is not True):
+            raise RuntimeError("The hosted ordinary desktop identity could not be verified")
+        receipt["controlsRun"] = True
+        receipt["status"] = "PASS" if pressure_modes(repo, candidate) == 0 else "FAIL"
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+        receipt.update(status="FAIL", error=str(error))
+    finally:
+        if state.exists():
+            try:
+                receipt["restored"] = workspace("cleanup") and receipt["cleanup"].get("cleanup") is True
+            except (OSError, ValueError, subprocess.SubprocessError) as error:
+                receipt["restoreError"] = str(error)
+        if not receipt["restored"]:
+            receipt["status"] = "FAIL"
+        modes = json.loads(summary.read_text()) if summary.exists() else {"directions": {}}
+        modes["displayAndControlsStatus"] = modes.get("status", "NOT_RUN")
+        modes["workspace"] = receipt
+        modes["status"] = receipt["status"]
+        summary.write_text(json.dumps(modes, indent=2) + "\n")
+    return 0 if receipt["status"] == "PASS" else 1
 
 
 def pressure_modes(repo: Path, candidate: Path) -> int:

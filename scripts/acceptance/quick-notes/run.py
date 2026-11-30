@@ -32,6 +32,15 @@ def write_json(path: Path, value: object) -> None:
     temporary.replace(path)
 
 
+def usage_checks(native, revision):
+    required = {"single-screen-empty-board", "closed-tasks-end-menu", "closed-tasks-end-priority",
+                "open-tasks-end-menu", "open-tasks-end-priority", "closing-last-task-list-idles-board",
+                "closed-tasks-durable", "open-tasks-durable"}
+    observed = {row["check"] for row in native.get("checks", []) if row.get("passed") is True}
+    return {"modeAndStatus": native.get("mode") == "usage" and native.get("status") == "PASS",
+            "sourceMatches": native.get("sourceCommit") == revision, "missing": sorted(required - observed)}
+
+
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -136,12 +145,9 @@ def main() -> int:
             identifier, session = prepare("usage")
             passed = launch("usage", identifier, "usage-ui")
             native = json.loads((session / "quick-notes/usage/native-quick-notes-receipt.json").read_bytes())
-            required = {"single-screen-empty-board", "closed-tasks-end-menu", "closed-tasks-end-priority",
-                        "open-tasks-end-menu", "open-tasks-end-priority", "closing-last-open-task-list-idles-board",
-                        "closed-tasks-durable", "open-tasks-durable"}
-            passed = (passed and native.get("mode") == "usage" and native.get("status") == "PASS"
-                      and native.get("sourceCommit") == receipt["sourceCommit"]
-                      and required <= {row["check"] for row in native["checks"] if row.get("passed") is True})
+            checked = usage_checks(native, receipt["sourceCommit"])
+            receipt["usageReadback"] = checked
+            passed = passed and checked["modeAndStatus"] and checked["sourceMatches"] and not checked["missing"]
             receipt["status"] = "PASS" if passed else "FAIL"
             return 0 if passed else 1
 

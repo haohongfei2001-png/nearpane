@@ -71,6 +71,28 @@ import NearpaneCore
         private(set) var documentHandshake: [String: Any] = [:]
         private(set) var requestedCommand: Documents.Command?
 
+        var pressureReader: [String: Any] = [:]
+        func observedPressureRead(_ snapshot: DesktopSnapshot) {
+            let current = snapshot.scopes.filter { $0.displayID == screen.id }.flatMap(\.records).filter(\.isCurrent)
+            pressureReader = ["reply": true, "revision": snapshot.revision, "screenPresent": snapshot.displays.contains { $0.id == screen.id },
+                "currentRecords": current.count, "currentOrdinaryUUIDs": current.compactMap(\.ordinaryUUID).map(\.uuidString),
+                "windowCount": snapshot.windows.count, "originalOwnerWindowCount": snapshot.windows.filter { $0.metadata?.pid == pid }.count]
+            if let native = snapshot.native {
+                pressureReader["population"] = native.population.rawValue
+                pressureReader["accessibility"] = native.accessibility.rawValue
+                pressureReader["spaces"] = native.spaces.rawValue
+                pressureReader["beganUptime"] = native.beganUptime
+                pressureReader["endedUptime"] = native.endedUptime
+                pressureReader["windowLimitReached"] = native.windowLimitReached
+                pressureReader["catalogComplete"] = native.catalogComplete.map { $0 as Any } ?? NSNull()
+                pressureReader["catalogIssueCount"] = native.catalogIssues?.count ?? 0
+                pressureReader["stageManagerEnabled"] = native.stageManagerEnabled.map { $0 as Any } ?? NSNull()
+            }
+        }
+        func failedPressureRead(_ error: Error) {
+            pressureReader = ["reply": false, "domain": (error as NSError).domain, "code": (error as NSError).code]
+        }
+
         init(url: URL, screen: ScreenGeometry) throws {
             self.url = url; self.screen = screen
             let documents = try JSONDecoder().decode(Documents.self, from: Data(contentsOf: url))
@@ -282,6 +304,7 @@ import NearpaneCore
         }
     }
 
+    private var pressureFeedReadback: [String: Any] = [:]
     public private(set) var pressureWindowReadback: [String: Any] = [:]
     public private(set) var pressureLayout: SurfaceLayout?
     public let controller: EdgeWindowController
@@ -317,7 +340,16 @@ import NearpaneCore
         if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_DESKTOP_VISUAL"] {
             guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
                   let packaged = NativeDesktopProvider.packagedReader(overview: true) else { throw CocoaError(.featureUnsupported) }
-            read = packaged
+            read = { request in
+                do {
+                    let snapshot = try await packaged(request)
+                    await source.observedPressureRead(snapshot)
+                    return snapshot
+                } catch {
+                    await source.failedPressureRead(error)
+                    throw error
+                }
+            }
         } else { read = { request in try await source.read(request) } }
         previews = WindowContentPreview(readOverview: read,
             stageGroupProfile: support, permitsGalleryWindow: { key in key.pid == source.pid && key.birth == source.birth })
@@ -351,7 +383,12 @@ import NearpaneCore
         let start = ProcessInfo.processInfo.systemUptime, deadline = ContinuousClock.now.advanced(by: .seconds(12))
         var last = "no fresh ordinary desktop"
         repeat {
-            if let snapshot = await feed.readAfterAction(), let native = snapshot.native,
+            let next = await feed.readAfterAction()
+            pressureFeedReadback = ["afterActionReply": next != nil, "minimumBeganUptime": start,
+                "panelGroupCount": controller.renderedGroupCount.map { $0 as Any } ?? NSNull(),
+                "renderedLayout": pressureLayout != nil, "heldGroups": feed.stageEngine.heldGroups.count,
+                "departure": feed.departingPictures != nil, "requestedCount": count]
+            if let snapshot = next, let native = snapshot.native,
                native.beganUptime >= start, native.catalogComplete == true, !native.windowLimitReached,
                native.stageManagerEnabled == false, let display = snapshot.displays.first(where: { $0.id == screen.id }),
                snapshot.scopes.filter({ $0.displayID == screen.id }).flatMap(\.records).filter({ $0.isCurrent && $0.ordinaryUUID != nil }).count == 1 {
@@ -359,6 +396,9 @@ import NearpaneCore
                 let groups = feed.visibleGroups(in: snapshot, on: display)
                 let own = groups.filter { $0.key.pid == source.pid && $0.key.birth == source.birth }
                 let numbers = Set(exact.windows.map(\.number))
+                pressureFeedReadback["groupMembers"] = groups.count
+                pressureFeedReadback["originalOwnerGroupMembers"] = own.count
+                pressureFeedReadback["originalWindowCount"] = numbers.count
                 last = "observed \(groups.count) group members, owned \(own.count), rendered \(controller.renderedGroupCount.map(String.init) ?? "unknown"), requested \(count)"
                 if controller.renderedGroupCount == count, pressureLayout?.isHorizontal == edge.isHorizontal,
                    own.count == count, groups.count == own.count, Set(own.keys.map(\.number)) == numbers,
@@ -380,6 +420,7 @@ import NearpaneCore
         throw NSError(domain: "Nearpane.SidebarPressure", code: 1, userInfo: [NSLocalizedDescriptionKey: last])
     }
 
+    public var pressureReaderEvidence: [String: Any] { ["packagedReader": source.pressureReader, "sidebarFeed": pressureFeedReadback] }
     public var pressureFixturePID: Int32 { source.pid }
     public var pressureNotesIdle: Bool { !modules.notebook.isUsingBoard && !modules.notebook.hasUnsavedChanges }
 

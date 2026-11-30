@@ -31,7 +31,7 @@ import SaytileKit
         var step = "setup"
         func save(_ status: String, _ detail: String? = nil) throws {
             var report: [String: Any] = ["schema": 1, "status": status, "step": step, "scenes": scenes,
-                "checks": checks, "fullDesktopCaptured": false, "systemHID": false,
+                "checks": checks, "reader": native.pressureReaderEvidence, "fullDesktopCaptured": false, "systemHID": false,
                 "scope": "Debug unified host, sealed inventory reader, actual owned document singleton groups, AppKit controls and local wheel events",
                 "remainingPhysicalChecks": ["held groups and member focus", "native three-finger gesture", "final signed configuration"]]
             if let detail { report["error"] = detail }
