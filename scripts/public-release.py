@@ -1101,6 +1101,48 @@ def inspect_installer(dmg, expected_app):
             cmd("/usr/bin/hdiutil", "detach", mount)
 
 
+def verify_physical_gestures(raw, package):
+    host = raw.get("host", {})
+    platform = raw.get("platform", {})
+    permissions = raw.get("hostCurrentPermissions", {})
+    returned = raw.get("return", {})
+    workers = returned.get("ledgerAndWorkers", {}).get("workers")
+    require(isinstance(workers, list) and workers and all(isinstance(w, dict)
+            and type(w.get("hostPID")) is int and w["hostPID"] > 1 and w["hostPID"] == raw.get("hostPID")
+            and type(w.get("hostBirth")) is int and w["hostBirth"] > 0 and w["hostBirth"] == raw.get("hostBirth")
+            and w.get("ownerVisibilityReturned") is True for w in workers), "Missing original worker visibility return")
+    require(raw.get("status") == "PASS" and raw.get("physicalContactSource") == "operatorAfterEachRoundTrip"
+            and type(raw.get("syntheticInputs")) is int and raw["syntheticInputs"] == 0
+            and type(raw.get("systemPreferenceWrites")) is int and raw["systemPreferenceWrites"] == 0
+            and raw.get("preferencesUnchanged") is True and permissions.get("screenCapture") is True
+            and permissions.get("accessibility") is True and returned.get("physicalTwice") is True
+            and host.get("bundle") == HOST_ID and host.get("team") == TEAM
+            and host.get("source") == package["sourceRevision"] and host.get("sha256") == package["app"]["executableSHA256"]
+            and (host.get("version"), host.get("build")) == (VERSION, str(BUILD))
+            and (platform.get("model"), platform.get("os"), platform.get("build")) == ("Mac17,3", "27.0", "26A428")
+            and platform.get("SIP") == "System Integrity Protection status: enabled.",
+            "A signed candidate needs physical trackpad, original permissions and actual worker return receipts")
+    actions = ("desktopSwitch", "missionControl", "appExpose")
+    cases, plan, operator = raw.get("cases", {}), raw.get("plan", {}), raw.get("operatorSettings", {})
+    require(set(cases) == {f"{origin}/{action}" for origin in ("desktop", "sidebar") for action in actions}
+            and set(plan) == set(operator) == set(actions) and "three" in operator.values(),
+            "Missing original three-finger trackpad settings or required start regions")
+    for key, case in cases.items():
+        action = key.split("/")[1]
+        if plan[action] == "DISABLED_BY_OPERATOR":
+            require(operator[action] == "off" and case.get("status") == "DISABLED_BY_OPERATOR",
+                    "Disabled gesture differs from the original operator setting")
+            continue
+        require(operator[action] in ("three", "four") and plan[action] == operator[action].upper()
+                and case.get("status") == "PASS" and case.get("operatorConfirmed") is True,
+                "Missing physical operator confirmation: " + key)
+        witness = case.get("witness", {})
+        times = [witness.get(k) for k in ("origin", "systemTransition", "windowsReturned", "selectionAndFocusRestored")]
+        require(all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in times)
+                and times[0] < times[1] <= times[2] < times[3],
+                "Incomplete native transition, window return or selected focus: " + key)
+
+
 def verify_r4_proof(name, check, root, package):
     # The qualifier writes one indexed observation per scenario. Each result
     # refers to retained raw data; an unrelated file or a package-only PASS
@@ -1121,6 +1163,9 @@ def verify_r4_proof(name, check, root, package):
         trace = observation.get("raw")
         require(observation.get("status") == "PASS" and isinstance(trace, str) and trace != proof and trace in paths,
                 "Missing bound raw R4 evidence: " + fact)
+    if name == "r4_sidebar_pressure_and_native_gestures":
+        gesture_path = root / facts["nativeThreeFingerGesture"]["raw"]
+        verify_physical_gestures(json.loads(gesture_path.read_bytes()), package)
     if name == "r4_selection_timing_and_rapid_inputs":
         for field in ("feedbackPresentedMS", "firstWindowChangeMS", "wholeGroupUsableMS", "physicalConfirmationMS",
                       "transactionEndedMS", "retainedActivityEndedMS", "actualInputQueueMS"):

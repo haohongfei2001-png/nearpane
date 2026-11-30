@@ -28,6 +28,33 @@ class SuccessorTests(unittest.TestCase):
         self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES["moduleTag"])
         self.assertFalse(release.requires_published_riftlet())
 
+    def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
+        import copy
+        package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64}}
+        actions = ("desktopSwitch", "missionControl", "appExpose")
+        witness = dict(origin=10, systemTransition=11, windowsReturned=12, selectionAndFocusRestored=13)
+        raw = dict(status="PASS", hostPID=801, hostBirth=123456, physicalContactSource="operatorAfterEachRoundTrip", syntheticInputs=0,
+                   systemPreferenceWrites=0, preferencesUnchanged=True,
+                   hostCurrentPermissions=dict(screenCapture=True, accessibility=True),
+                   host=dict(bundle=release.HOST_ID, team=release.TEAM, version=release.VERSION, build=str(release.BUILD),
+                             sha256="b" * 64, source="a" * 40),
+                   platform=dict(model="Mac17,3", os="27.0", build="26A428", SIP="System Integrity Protection status: enabled."),
+                   plan=dict.fromkeys(actions, "THREE"), operatorSettings=dict.fromkeys(actions, "three"),
+                   cases={f"{origin}/{action}": dict(status="PASS", operatorConfirmed=True, witness=dict(witness))
+                          for origin in ("desktop", "sidebar") for action in actions})
+        raw["return"] = {"physicalTwice": True, "ledgerAndWorkers": {"workers": [{"pid": 42, "hostPID": 801, "hostBirth": 123456, "ownerVisibilityReturned": True}]}}
+        release.verify_physical_gestures(raw, package)
+        for field, value in (("status", "INCOMPLETE"), ("syntheticInputs", 1), ("preferencesUnchanged", False),
+                             ("return", {"physicalTwice": True, "ledgerAndWorkers": {"neverStarted": True}}),
+                             ("host", dict(raw["host"], team="not set"))):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                release.verify_physical_gestures(dict(raw, **{field: value}), package)
+        for changes in (dict(operatorConfirmed=False), dict(witness=dict(witness, windowsReturned=10))):
+            broken = copy.deepcopy(raw)
+            broken["cases"]["sidebar/appExpose"].update(changes)
+            with self.assertRaises(ValueError):
+                release.verify_physical_gestures(broken, package)
+
     def test_tied_worker_must_verify_the_reviewed_release_host(self):
         import subprocess
         worker = Path("/tmp/test-worker")

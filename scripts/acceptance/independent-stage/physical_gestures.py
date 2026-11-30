@@ -88,6 +88,8 @@ def yielded(row, before, action, cutoff):
 
 def wal_returned(profile):
     try:
+        if next(profile.rglob("spaces-owner-visibility-*.jsonl"), None) is not None:
+            return False
         records = list(profile.rglob("stage-visibility-v1.json"))
         if len(records) != 1 or records[0].is_symlink():
             return None
@@ -114,7 +116,7 @@ def quiet_authority(profile):
         files, lifecycles, diagnostics = {}, [], set()
         for path in root.iterdir():
             name = path.name
-            if name.startswith((".spaces-lifecycle-", ".corner-guardians")):
+            if name.startswith((".spaces-lifecycle-", "spaces-owner-visibility-", ".corner-guardians")):
                 if name == ".corner-guardians" and not path.is_symlink() and path.is_dir() and not list(path.iterdir()):
                     continue
                 return None

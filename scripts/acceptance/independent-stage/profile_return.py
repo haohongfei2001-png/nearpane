@@ -47,11 +47,22 @@ def worker_returns(directory, lifecycles, required=True):
                     or type(terminal.get("flags")) is not int or terminal["flags"] & 128
                     or terminal.get("engineDestroyed") is not True or terminal.get("pendingDrained") is not True):
                 raise ValueError("workerTerminalNotReleased")
+            # ENOENT is independent evidence that this exact worker no longer
+            # owes its original application's visibility. A dangling symlink,
+            # unreadable marker or terminal from a different nonce cannot repay it.
+            marker = path.parent / ("spaces-owner-visibility-" + nonce + ".jsonl")
+            try:
+                marker.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                failures.append("originalOwnerVisibilityNotReturned:" + str(marker.relative_to(directory)))
+                continue
             workers.append({"path": str(path.relative_to(directory)), "sha256": digest(path),
                             "diagnostic": str(diagnostic.relative_to(directory)), "diagnosticSHA256": digest(diagnostic),
                             "nonce": nonce, "pid": worker["pid"], "birth": worker["birth"],
                             "hostPID": host["pid"], "hostBirth": host["birth"], "hostExecutable": host.get("executable"),
-                            "workerExecutable": worker.get("executable")})
+                            "workerExecutable": worker.get("executable"), "ownerVisibilityReturned": True})
         except (OSError, ValueError, TypeError, KeyError, IndexError):
             failures.append("workerTerminalUnconfirmed:" + str(path.relative_to(directory)))
     return failures, workers
@@ -71,6 +82,9 @@ def profile_return(directory, profiles, required=True):
                 failures.append("persistedLedgerNotReleased:" + str(path.relative_to(directory)))
         except (OSError, ValueError):
             failures.append("persistedLedgerUnreadable:" + str(path.relative_to(directory)))
+    for profile in profiles:
+        for marker in profile.rglob("spaces-owner-visibility-*.jsonl"):
+            failures.append("outstandingOwnerVisibility:" + str(marker.relative_to(directory)))
     lifecycles = [p for profile in profiles for p in profile.rglob("spaces-lifecycle-*.json")]
     worker_failures, workers = worker_returns(directory, lifecycles, required)
     failures.extend(worker_failures)
