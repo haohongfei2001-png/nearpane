@@ -591,6 +591,7 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 
 #include "yellow-owner-visibility.inc"
 #include "yellow-home-hide.inc"
+#include "yellow-raise.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
@@ -598,7 +599,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
     BOOL homeThenHide=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
-    if(positive||ownerVisibility||homeThenHide) {
+    BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
+    if(positive||ownerVisibility||homeThenHide||raise) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
@@ -638,6 +640,10 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
+    } else if(prepared&&raise){
+        NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
+        NSDictionary *trial=yellowRaiseOriginal(target,receiver,reader,ticket);result[@"originalRaise"]=trial;
+        result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&homeThenHide){
         NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader) mutableCopy];
         if([target[@"hidden"] boolValue]){

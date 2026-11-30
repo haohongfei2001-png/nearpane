@@ -504,6 +504,56 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
+def original_raise_observed(trial):
+    actions = trial.get("originalActionNames", {})
+    pair = trial.get("after", [])
+    clocks = [trial.get(k) for k in ("originalDeadline", "start", "actionBoundaryEnded", "ended", "deadline")]
+    if not (trial.get("observed") is True and trial.get("usedForRetirement") is False and trial.get("inputEvents") == 0
+            and trial.get("action") == "AXRaise" and actions.get("valid") is True and actions.get("code") == 0
+            and isinstance(actions.get("names"), list) and len(pair) == 2
+            and all(number(t) for t in clocks) and clocks == sorted(clocks)
+            and math.isclose(clocks[-1] - clocks[1], 3, abs_tol=.000001)
+            and isinstance(trial.get("startingSpaces"), list) and trial["startingSpaces"] == trial.get("endingSpaces")):
+        return False
+    for sample in pair:
+        if not (sample.get("known") is True and type(sample.get("exactDockTileCount")) is int
+                and sample["exactDockTileCount"] in (0, 1)):
+            return False
+    beats = [sample.get("fixture", {}).get("uptime") for sample in pair]
+    if not all(number(t) for t in beats) or not clocks[2] <= beats[0] < beats[1] <= clocks[3]:
+        return False
+    outcome, endpoint = trial.get("outcome"), trial.get("endpoint")
+    zero = "originalRemainedMinimized"
+    states = {zero: (True, False, False), "originalClearedOffscreenWithoutFocus": (False, False, False),
+              "originalClearedVisibleWithFocus": (False, True, True), "originalClearedVisibleWithoutFocus": (False, True, False),
+              "originalClearedOffscreenWithFocus": (False, False, True)}
+    if endpoint not in states or pair[0]["exactDockTileCount"] != pair[1]["exactDockTileCount"]:
+        return False
+    mini, visible, focused = states[endpoint]
+    for sample in pair:
+        cg = sample.get("cgRead")
+        if not (sample.get("originalAX", {}).get("minimized") is mini
+                and sample.get("originalFocus" if focused else "noFocus") is True
+                and ((cg == 0 and not visible) or (cg == 1 and sample.get("cgOnScreen") in (0, 1)
+                     and bool(sample["cgOnScreen"]) == visible))):
+            return False
+    advertised = "AXRaise" in actions["names"]
+    if actions.get("advertised") is not advertised:
+        return False
+    if not advertised:
+        final = trial.get("finalActionNames", {})
+        return (trial.get("attempts") == 0 and "actionCode" not in trial and endpoint == zero
+                and final.get("valid") is True and final.get("advertised") is False
+                and outcome == "originalWindowDidNotAdvertiseRaise")
+    if trial.get("attempts") != 1:
+        return False
+    if outcome == "advertisedRaiseRejected":
+        return trial.get("actionCode") in (-25206, -25208) and endpoint == zero
+    return (outcome == "advertisedRaiseReturnedSuccess" and trial.get("actionCode") == 0
+            and endpoint in (zero, "originalClearedOffscreenWithoutFocus", "originalClearedVisibleWithFocus",
+                             "originalClearedVisibleWithoutFocus", "originalClearedOffscreenWithFocus"))
+
+
 def home_hide_observed(trial):
     parked = trial.get("expectedParking")
     if not (type(parked) is int and parked > 0 and trial.get("hideParking") == parked
@@ -539,7 +589,7 @@ def home_hide_observed(trial):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -554,6 +604,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if original_raise and (not yellow_focus or home_then_hide or owner_visibility or visible_receiver):
+        raise ValueError("AXRaise requires its own hosted diagnostic")
     if home_then_hide and (not yellow_focus or visible_receiver or owner_visibility):
         raise ValueError("home then hide requires its own hosted diagnostic")
     if owner_visibility and (not yellow_focus or visible_receiver):
@@ -596,6 +648,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["hostedKeyboardProbe"] = True
         config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+        if original_raise:
+            config["yellowHandoffExperiment"] = "originalRaise"
         if home_then_hide:
             config["yellowHandoffExperiment"] = "homeThenHide"
         if owner_visibility:
@@ -810,10 +864,12 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and control.get("outcome") in ("clearWithOriginalAppNoFocusedWindow", "clearWithOriginalDocumentFocused",
                                                         "clearAcknowledgedOriginalStillMinimized", "ownerSetterRemovedOriginalHomeMembership",
                                                         "originalMinimizedSetterReturnedError"))
+        if original_raise:
+            observed = observed and original_raise_observed(engine.get("yellowFocus", {}).get("originalRaise", {}))
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -833,6 +889,7 @@ def main():
     p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "mixedSelection"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
+    p.add_argument("--original-raise", action="store_true", help="measure one original minimized window action only if AXRaise is advertised")
     p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
     p.add_argument("--owner-visibility", action="store_true", help="measure only the original disposable NSWindow visibility setter after guarded refusal")
     p.add_argument("--visible-receiver", action="store_true", help="select the other scoped visible fixture before one guarded yellow retirement")
@@ -842,6 +899,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.original_raise and (not a.yellow_focus or a.home_then_hide or a.owner_visibility or a.visible_receiver):
+        p.error("--original-raise requires its own --yellow-focus run")
     if a.home_then_hide and (not a.yellow_focus or a.visible_receiver or a.owner_visibility):
         p.error("--home-then-hide requires its own --yellow-focus run")
     if a.owner_visibility and (not a.yellow_focus or a.visible_receiver):
@@ -886,7 +945,8 @@ def main():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
-                                                  visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide)
+                                                  visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide,
+                                                  original_raise=a.original_raise)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

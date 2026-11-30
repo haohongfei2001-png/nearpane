@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
@@ -24,7 +24,30 @@ class LifecycleRunnerTests(unittest.TestCase):
                                             yellow_focus=True, visible_receiver=visible, owner_visibility=owner, home_then_hide=reordered)
                     self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                     self.assertFalse(result["qualificationGranted"])
+                result = runtime_checks(Path(root) / "raise", env, None, host, 1, "revision", yellow_focus=True, original_raise=True)
+                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                 build.assert_not_called()
+
+    def test_original_raise_needs_advertisement_original_window_and_two_fresh_reads(self):
+        row = dict(known=True, exactDockTileCount=1, originalAX={"minimized": True},
+                   noFocus=True, originalFocus=False, cgRead=0, cgOnScreen=None)
+        rows = [dict(row, fixture={"uptime": n}) for n in (12, 12.1)]
+        catalog = dict(valid=True, code=0, advertised=True, names=["AXRaise"])
+        trial = dict(action="AXRaise", observed=True, usedForRetirement=False, inputEvents=0, attempts=1,
+                     originalActionNames=catalog, after=rows, originalDeadline=9, start=10, actionBoundaryEnded=11,
+                     ended=12.2, deadline=13, startingSpaces=[1, 2], endingSpaces=[1, 2], actionCode=0,
+                     outcome="advertisedRaiseReturnedSuccess", endpoint="originalRemainedMinimized")
+        self.assertTrue(original_raise_observed(trial))
+        no = dict(valid=True, code=0, advertised=False, names=[])
+        missing = dict(trial, originalActionNames=no, finalActionNames=no, attempts=0, outcome="originalWindowDidNotAdvertiseRaise")
+        del missing["actionCode"]
+        self.assertTrue(original_raise_observed(missing))
+        for change in (dict(attempts=1), dict(finalActionNames=catalog), dict(actionCode=0)):
+            self.assertFalse(original_raise_observed(dict(missing, **change)))
+        for change in (dict(attempts=2), dict(originalActionNames=no), dict(inputEvents=1), dict(after=rows[:1]),
+                       dict(after=[rows[0], rows[0]]), dict(after=[dict(rows[0], cgRead=-1), rows[1]]),
+                       dict(endpoint="originalClearedVisibleWithFocus"), dict(originalDeadline=10.5), dict(endingSpaces=[2])):
+            self.assertFalse(original_raise_observed(dict(trial, **change)))
 
     def test_home_hide_requires_real_visible_reappearance_and_post_deadline_keyboard(self):
         trial = dict(observed=True, target=13, originalHome=1, expectedParking=5, hideParking=5,

@@ -449,3 +449,5 @@ system installation for that phase, preserving the daily installation. The old
 fixture identities. Its measurements exercise the Host-linked engine. An
 observed 102 Host/module session and the required physical checks must precede
 signing the measurement with the authority pinned in the candidate.
+
+The hosted `yellow-original-raise` arm starts after a verified guarded refusal and the original ticket deadline. On the same minimized fixture window with no focused document it copies the advertised AX actions, performs `AXRaise` once only if present, and records the return code. Two later independent reads preserve both directions of home membership, the original AX object and frame, CG onscreen status, foreground PID/birth, AppKit key/main, exact Dock tile count and bystander readbacks. It sends no input. The run records an engineering observation only after the fixture and original desktop have been restored.

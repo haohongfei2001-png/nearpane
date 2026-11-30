@@ -642,6 +642,7 @@ static int runScenario(NSString *configuration) {
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
         if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
