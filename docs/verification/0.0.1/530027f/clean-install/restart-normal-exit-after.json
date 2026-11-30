@@ -1,0 +1,31 @@
+{
+  "accessibilityGranted": true,
+  "applicationSupport": "/Users/runner/Library/Application Support",
+  "checkedAt": "2026-11-30T22:38:36Z",
+  "command": "state",
+  "console": {
+    "available": true,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "format": 1,
+  "home": "/Users/runner",
+  "matchingPIDs": [],
+  "osMajor": 26,
+  "productProcesses": [],
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "uid": 501,
+  "visibleFrames": [
+    {
+      "height": 674,
+      "width": 1024,
+      "x": 0,
+      "y": 63
+    }
+  ],
+  "windowServerReadable": true,
+  "windows": []
+}

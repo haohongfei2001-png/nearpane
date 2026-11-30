@@ -1,0 +1,44 @@
+{
+  "command": "inspect",
+  "console": {
+    "available": true,
+    "idleSeconds": 166.069582292,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 361,
+  "finishedAt": "2026-11-30T22:38:27Z",
+  "finishedUptime": 174.13305866666667,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 880722,
+    "birthSeconds": 1796078149,
+    "bundleID": "com.apple.finder",
+    "bundlePath": "/System/Library/CoreServices/Finder.app",
+    "executablePath": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+    "liveCDHash": "b25992b82794f50109d126d6eab9b7066014feff",
+    "liveSignatureValid": true,
+    "pid": 361,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "issued": false,
+  "ok": true,
+  "schema": 1,
+  "startedAt": "2026-11-30T22:38:27Z",
+  "startedUptime": 174.08513470833336,
+  "target": {
+    "birthMicros": 550866,
+    "birthSeconds": 1796078272,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "liveSignatureValid": true,
+    "pid": 1610,
+    "uid": 501
+  }
+}

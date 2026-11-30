@@ -1,26 +1,30 @@
 <!doctype html>
 <html lang="zh-CN">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="从音乐板与截图与文件板开始，让两件每天都会用到的小事，留在桌面一侧。"><title>Nearpane 0.0.0 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/styles.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#fbfbfd"><meta name="description" content="截图更准确，连续取用更顺手。音乐板与截图和文件板，继续留在桌面一侧。"><title>Nearpane 0.0.1 — Nearpane</title><link rel="canonical" href="https://nearpane.com/release-notes.html"><link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="assets/styles.css"></head>
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页">nearpane<span class="pipe" aria-hidden="true"></span></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
-<main class="document-main" id="main"><p class="kicker">NEARPANE / 首次公开发行</p><h1>Nearpane 0.0.0</h1><p class="document-lead">从音乐板与截图与文件板开始，让两件每天都会用到的小事，留在桌面一侧。</p><div class="document-body">
-<div class="document-notice"><p><strong data-release-status>HOLD · 正在准备，尚未正式发行</strong></p><p data-hold-only>本轮候选使用构建号 101，真实功能、安装、权限和发行包验收仍在推进。目前没有可供普通用户下载的 Nearpane 0.0.0 正式安装包。</p><p data-release-only hidden>正式安装包已完成本页所列的签名、公证与发行验收。发布日期：<span data-release-date></span>。</p></div>
+<main class="document-main" id="main"><p class="kicker">NEARPANE / 体验精修</p><h1>Nearpane 0.0.1</h1><p class="document-lead">截图更准确，连续取用更顺手。音乐板与截图和文件板，继续留在桌面一侧。</p><div class="document-body">
+<div class="document-notice"><p><strong data-release-status>HOLD · 正在准备，尚未正式发行</strong></p><p data-hold-only>本轮候选为 0.0.1（105），正在完成发行验收。0.0.0（101）的历史正式下载继续保留，见本页下方。</p><p data-release-only hidden>正式安装包已完成本页所列的签名、公证与发行验收。发布日期：<span data-release-date></span>。</p></div>
 <div class="release-download"><a class="button button-dark" href="https://github.com/haohongfei2001-png/nearpane" data-download-link><span data-download-label>查看开发进展</span><span aria-hidden="true">↗</span></a><a href="help.html">安装与首次使用帮助</a></div>
 <div class="release-integrity" data-release-only hidden><p><strong data-release-filename></strong> · <span data-release-bytes></span></p><p>SHA-256 <code data-release-sha256></code></p><p>构建号 <span data-release-build></span> · 源码 <code data-release-source></code></p><p><a href="https://github.com/haohongfei2001-png/nearpane" data-release-url>打开本产品的正式 GitHub Release ↗</a></p></div>
-<h2 id="included">首版只交付两个模块</h2>
+<h2 id="included">本版仍只交付两个模块</h2>
 <table><thead><tr><th>模块</th><th>首装状态</th><th>获取方式</th></tr></thead><tbody><tr><td>音乐板 LyricTile</td><td>预装、默认启用</td><td>随 Nearpane 安装</td></tr><tr><td>截图与文件板 Riftlet</td><td>未安装、未启用</td><td>在主窗口按需下载安装</td></tr><tr><td>Spaces、Saytile、随手记与其他模块</td><td>不交付</td><td>尚未开放下载</td></tr></tbody></table>
-<p>Nearpane 主窗口、模块管理、通用设置和侧栏随应用交付。未公开模块不会出现在首版下载目录，也不应启动业务服务或触发无关权限。</p>
-<h2>音乐，在手边</h2><ul><li>音乐板随 Nearpane 预装；无有效歌曲会话时不出现空白卡片。</li><li>播放时显示歌曲、封面与歌词；暂停后保留，播放器退出后撤下。</li><li>移入指针即可控制播放。歌词设置、导入、来源与时间校准都进入 Nearpane 的同一个主窗口。</li><li>在线歌词可关闭，也可以导入自己的歌词文件。歌词覆盖和同步效果取决于歌曲版本与来源。</li></ul>
-<h2>截图，随时取用</h2><ul><li>使用 macOS 系统截图，在侧栏取用图片；支持截图历史与完整截图仓库。</li><li><span data-hold-only>点击图片附加到网页草稿仍在进行真实集成验收，支持范围暂未公布。</span><span data-release-only hidden>点击图片，附加到本页实测范围中的网页对话草稿。消息由你发送。</span></li><li>连续取用多张图片；拖拽保留为另一条操作路径。</li><li>停用后停止监听；删除模块默认保留个人资料，之后可重新下载。</li></ul>
-<h2 id="compatibility">正式包的实测兼容范围</h2>
-<p data-hold-only>兼容范围将在最终候选的真实验收完成后公布。目前不把独立 LyricTile、独立 Riftlet 或历史集成候选的结果视为 0.0.0 已通过。</p>
+<p>Nearpane 主窗口、模块管理、通用设置和侧栏随应用交付。未公开模块不会出现在本版下载目录，也不应启动业务服务或触发无关权限。</p>
+<h2>音乐，在手边</h2><ul><li>音乐板随 Nearpane 预装；无有效歌曲会话时不出现空白卡片。</li><li>播放时显示歌曲、封面与歌词；暂停后保留，播放器退出后撤下。</li><li>移入指针即可控制播放。歌词设置、导入、来源与时间校准都进入 Nearpane 的同一个主窗口。</li><li>修正已确认的歌词内容错配，加强曲目与缓存核对。发现歌词不匹配时，可在歌曲菜单中停用这份歌词，选择其他来源或导入本地歌词。</li><li>普通句间停顿继续显示歌词，暂停后保留。在线歌词可关闭；覆盖和同步效果仍取决于歌曲版本与来源。</li></ul>
+<h2>截图，随时取用</h2><ul><li>点击截图入口，立即开始默认的窗口截图；默认方式可在设置中修改。窗口、区域、全屏三个模式按钮直接切换，“×”随之滑到当前模式，点击即可退出；完成一张后仍可连续截图。</li><li>改进同应用多窗口和重叠窗口的选择，成图对应所选窗口。</li><li>每张截图默认在最新端显示 120 秒，可在设置修改。到期只从默认可见区域收起，原图和记录保留；向下连续查看更早截图，向上回到最新端。</li><li>文件有独立的显示期限，默认为 10 分钟，也可在设置修改；到期不删除原文件。</li><li><span data-hold-only>网页附加按下方历史实测范围做增量核对，当前候选资格尚未完成。</span><span data-release-only hidden>点击图片可附加到下方兼容范围中的网页草稿，消息由你发送；也可拖拽图片到接受图片的应用。</span></li><li>改进附加失败提示，保留截图入口和重试操作。停用后停止收录；删除模块默认保留个人资料，之后可重新下载。</li></ul>
+<h2>桌面操作更顺手</h2><ul><li>收紧两块板与屏幕边缘的留距，统一对齐；空截图板更紧凑，图片保持原比例，按钮保持正常大小。</li><li>使用 Nearpane 专属菜单栏图标，适配系统浅色与深色外观。</li></ul>
+<h2 id="compatibility">兼容范围与验收说明</h2>
+<p data-hold-only>兼容范围将在最终候选的真实验收完成后公布。独立模块或历史候选的结果不等于本版已通过。</p>
 <table data-release-only hidden><thead><tr><th>项目</th><th>实测范围</th></tr></thead><tbody><tr><td>系统</td><td data-release-compatibility></td></tr><tr><td>播放器</td><td data-release-players></td></tr><tr><td>草稿附加浏览器</td><td data-release-browsers></td></tr><tr><td>AI 网页</td><td data-release-aiDestinations></td></tr></tbody></table>
+<p>网页附加沿用 0.0.0（101）在 Microsoft Edge 158.0.4370.45 与 ChatGPT 的历史实测范围，本版适配资源字节相同，并按改动补充增量验收。旧记录覆盖临时空草稿中的两图追加、不发送和一次拖拽；本版未重新进行浏览器现场测试，也未验证非空草稿的文字保留。</p>
 <p>Safari、其他 AI 平台和未列出的播放器不作为已验证支持范围宣传。普通截图文件仍可拖放到接受图片的应用，实际接收行为由目标应用决定。</p>
 <h2>正式版、内部版与更新</h2>
-<p>公开版本从 <strong>0.0.0</strong> 开始，构建号继续递增，避免与旧内部构建混淆。Nearpane 使用 <code>nearpane-v0.0.0</code> 产品发行标签及专用下载地址，不以仓库的通用 latest Release 选择更新。独立 LyricTile 既有版本与更新服务继续保留。</p>
-<p><span data-hold-only>首版采用自动更新方案，正式下载将在其余发行验收完成后开放。</span><span data-release-only hidden>默认每天自动检查、后台下载，正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动更新。</span>升级保留模块选择和个人资料。未启用更新器的旧开发版需按<a href="help.html#updates">首次迁移步骤</a>换入新版。</p>
+<p>公开版本从 <strong>0.0.0</strong> 开始，构建号继续递增，避免与旧内部构建混淆。本版使用 <code>nearpane-v0.0.1</code> 产品发行标签及专用下载地址，不以仓库的通用 latest Release 选择更新。独立 LyricTile 既有版本与更新服务继续保留。</p>
+<p><span data-hold-only>沿用签名自动更新，0.0.1 将在发行验收完成后提供下载与更新。</span><span data-release-only hidden>默认每天自动检查、后台下载，正常退出时安装；也可在主窗口立即安装并重新打开，或关闭自动更新。</span>升级保留模块选择和个人资料。未启用更新器的旧开发版需按<a href="help.html#updates">首次迁移步骤</a>换入新版。</p>
+<h2>历史正式版本</h2>
+<p><a href="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg">下载 Nearpane 0.0.0（101）</a> · <a href="https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0">查看原始发行记录与校验信息</a>。历史成品保持原字节。</p>
 <h2>官网画面说明</h2>
-<p>首页音乐板使用真实 Apple Music 播放下的原生开发画面，歌曲为 Josh Woodward 的 <i>Good To Go</i>，封面为原专辑 <i>The Simple Life</i>，歌词为本地导入。它展示实际原生界面的使用状态；拍摄使用了隔离的开发宿主，不能作为最终 0.0.0 安装包的验收证明。<a href="credits.html#music">来源和许可</a>完整保留。</p>
+<p>首页音乐板使用真实 Apple Music 播放下的原生开发画面，歌曲为 Josh Woodward 的 <i>Good To Go</i>，封面为原专辑 <i>The Simple Life</i>，歌词为本地导入。它展示实际原生界面的使用状态；拍摄使用了隔离的开发宿主，不能作为本版最终安装包的验收证明。<a href="credits.html#music">来源和许可</a>完整保留。</p>
 <p>首页已有的空间、语音及其他未来模块演示继续用于展示完整产品方向，均明确标注尚未公开。</p>
 </div></main>
 <footer class="document-footer"><span>© Nearpane · HOLDSNOW</span><nav class="footer-links" aria-label="帮助与法律信息"><a href="help.html">使用帮助</a><a href="release-notes.html">发行说明</a><a href="privacy.html">隐私</a><a href="credits.html">许可与致谢</a></nav><a href="./">返回首页 ↗</a></footer><script type="module" src="assets/release.js"></script></body></html>

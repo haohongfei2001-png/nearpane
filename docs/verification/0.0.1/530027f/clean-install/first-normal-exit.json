@@ -1,0 +1,58 @@
+{
+  "accepted": true,
+  "actionAt": "2026-11-30T22:38:33Z",
+  "actionUptime": 180.4583905,
+  "command": "terminate",
+  "console": {
+    "available": true,
+    "idleSeconds": 172.403306958,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "consoleBeforeAction": {
+    "available": true,
+    "idleSeconds": 172.439229292,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 1610,
+  "currentAppPIDImmediatelyAfter": 1610,
+  "finishedAt": "2026-11-30T22:38:33Z",
+  "finishedUptime": 180.46842416666667,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 550866,
+    "birthSeconds": 1796078272,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "liveSignatureValid": true,
+    "pid": 1610,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "issued": true,
+  "ok": true,
+  "outcome": "requestAcceptedObserveResultSeparately",
+  "schema": 1,
+  "startedAt": "2026-11-30T22:38:33Z",
+  "startedUptime": 180.41857595833335,
+  "target": {
+    "birthMicros": 550866,
+    "birthSeconds": 1796078272,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "liveSignatureValid": true,
+    "pid": 1610,
+    "uid": 501
+  }
+}

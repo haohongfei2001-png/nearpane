@@ -4,16 +4,17 @@
 <body class="document-page"><a class="skip" href="#main">跳转至主要内容</a>
 <header class="document-header"><div class="header-inner"><a class="wordmark" href="./" aria-label="Nearpane 首页">nearpane<span class="pipe" aria-hidden="true"></span></a><nav class="document-nav" aria-label="网站导航"><a href="./#music">音乐板</a><a href="help.html">帮助</a><a href="release-notes.html">发行状态</a></nav></div></header>
 <main class="document-main" id="main"><p class="kicker">NEARPANE / 使用帮助</p><h1>从第一首歌开始。</h1><p class="document-lead">音乐板随 Nearpane 预装。想留下屏幕上的内容，再安装截图与文件板。所有管理和设置，都在同一个主窗口。</p><div class="document-body">
-<div class="document-notice" data-hold-only><p><strong>0.0.0 正在准备，尚未开放下载。</strong></p><p>以下是首版的安装与使用说明。最终兼容范围、实测播放器和安装包会在<a href="release-notes.html">发行说明</a>公布。</p></div>
+<div class="document-notice" data-hold-only><p><strong>0.0.1 正在完成发行验收。</strong></p><p>以下是本版的安装与使用说明；0.0.0（101）的历史下载见发行说明。最终兼容范围、实测播放器和安装包会在<a href="release-notes.html">发行说明</a>公布。</p></div>
 <h2 id="install">安装 Nearpane</h2>
 <ol><li>从<a href="./#download">nearpane.com 的下载入口</a>获取 Nearpane 安装包。确认文件名以 <strong>Nearpane</strong> 开头；独立 LyricTile 的安装包是另一个产品。</li><li>打开 DMG，将 Nearpane 拖入“应用程序”。从“应用程序”打开 Nearpane，然后推出安装磁盘。</li><li>首次打开后，音乐板已经安装并启用。没有正在播放或暂停的有效歌曲时，桌面上没有音乐卡片，这是正常状态。</li><li>点击菜单栏中的 Nearpane，可重新打开主窗口，管理模块、资料和设置。</li></ol>
 <p><span data-release-compatibility>系统兼容范围随正式包公布。</span>不需要先安装独立 LyricTile 或 Riftlet，也不需要开发工具。</p>
 <h2 id="music">播放第一首歌</h2>
 <ol><li>在已支持的播放器中选一首歌并播放。播放器支持范围见<a href="release-notes.html#compatibility">实测兼容列表</a>。</li><li>如果 macOS 询问是否允许 Nearpane 控制该播放器，选择允许，音乐板才能读取当前歌曲并提供播放控制。</li><li>音乐板有歌词时跟随播放；把指针移入面板可查看封面和控制播放。暂停后面板保留，播放器退出后自动撤下。</li></ol>
-<p>找不到歌词时，音乐板保留紧凑的歌曲信息和控制。到主窗口的音乐板设置检查“在线查找歌词”；也可为当前歌曲导入本地歌词。没有时间标记的纯文本不会自动同步。在线查找会把歌曲名、歌手、专辑和时长发送给 LRCLIB，可随时关闭。</p>
+<p>找不到歌词时，音乐板保留紧凑的歌曲信息和控制。到主窗口的音乐板设置检查“在线查找歌词”；也可为当前歌曲导入本地歌词。没有时间标记的纯文本不会自动同步。歌词不匹配时，可在歌曲菜单中停用这份歌词，再选择其他来源或导入本地歌词。在线查找会把歌曲名、歌手、专辑和时长发送给 LRCLIB，可随时关闭。</p>
 <h2 id="riftlet">需要截图时，再安装 Riftlet</h2>
-<ol><li>打开 Nearpane 主窗口，进入模块页，选择截图与文件板 Riftlet 并下载。下载失败可以重试。</li><li>启用模块，按提示确认 macOS 系统截图保存的文件夹。仍然使用你熟悉的系统截图方式。</li><li>截一张图，确认缩略图出现在侧栏。打开一个受支持的 AI 网页，并准备可编辑的对话草稿。</li><li>在截图与文件板设置中选择“允许附加到浏览器草稿…”，再选择 Microsoft Edge。按提示允许 macOS 自动化，并在 Edge 的“查看 → 开发者”中勾选“允许 Apple 事件中的 JavaScript”。回到 ChatGPT 草稿后，依次点击侧栏缩略图即可追加图片，消息由你发送。</li></ol>
-<p>浏览器不支持、草稿未就绪或权限未允许时，可以将原图拖入目标应用。附加状态不确定时，先查看草稿已有附件；需要重试时，从最近截图或完整截图仓库找回原图，避免重复附加。</p>
+<ol><li>打开 Nearpane 主窗口，进入模块页，选择截图与文件板 Riftlet 并下载。下载失败可以重试。</li><li>启用模块后，点击截图入口立即开始默认的窗口截图。三个按钮可切换窗口、区域、全屏，“×”随之滑到当前模式，点击即可退出。完成一张后仍可连续截图，默认方式可在设置修改。</li><li>每张截图默认显示 120 秒，文件默认显示 10 分钟，两种期限可分别设置；到期只收起可见内容，不删除原图、记录或原文件。向下连续查看更早截图，向上回到最新端。</li><li>使用<a href="release-notes.html#compatibility">兼容范围内的网页附加</a>时，先打开可编辑的草稿。在截图与文件板设置中选择“允许附加到浏览器草稿…”，再选择 Microsoft Edge。按提示允许 macOS 自动化，并在 Edge 的“查看 → 开发者”中勾选“允许 Apple 事件中的 JavaScript”。回到 ChatGPT 草稿后，依次点击侧栏缩略图即可追加图片，消息由你发送。</li></ol>
+<p>也可收录 macOS 系统截图：在截图与文件板设置选择系统截图保存文件夹，并确认它与 ⌘⇧5 的“选项 → 存储到”位置相同。授权完成后，系统截图会自动加入。</p>
+<p>浏览器不支持、草稿未就绪或权限未允许时，可以将原图拖入目标应用。附加状态不确定时，先查看草稿已有附件；需要重试时，向下滚动找回原图，避免重复附加。失败提示显示在入口下方，仍可继续截图。</p>
 <h2 id="permissions">每项权限，都有对应的用途</h2>
 <p>权限按使用触发，无须在第一次打开时全部授权。可以暂时拒绝；返回 Nearpane 主窗口处理对应提示后，再试一次。</p>
 <table><thead><tr><th>权限</th><th>何时需要</th><th>暂时不允许时</th></tr></thead><tbody>
@@ -25,15 +26,15 @@
 </tbody></table>
 <p>系统权限位于苹果菜单 → 系统设置 → 隐私与安全。根据功能进入“自动化”“文件与文件夹”“辅助功能”或“录屏与系统录音”（名称可能随 macOS 版本略有不同）。在列表中找到 <strong>Nearpane</strong>，以及系统提示中对应的浏览器或播放器。给独立 LyricTile、Riftlet 的授权不会自动等于给 Nearpane 授权。</p>
 <p>授权后回到 Nearpane 再次尝试。若 macOS 提示退出并重新打开，按系统提示重启 Nearpane；无需删除资料，也无需关闭系统安全保护。浏览器可能另要求允许来自 Apple 事件的 JavaScript，Nearpane 会在实际连接浏览器时提示。</p>
-<p>0.0.0 不提供语音板或 Spaces 模块，不需要为它们开放麦克风、语音识别或窗口调度权限。窗口避让属于宿主独立能力，不会因此启用 Spaces。</p>
+<p>0.0.1 不提供语音板或 Spaces 模块，不需要为它们开放麦克风、语音识别或窗口调度权限。窗口避让属于宿主独立能力，不会因此启用 Spaces。</p>
 <p class="document-meta">系统说明：<a href="https://support.apple.com/zh-cn/guide/mac-help/mchl07817563/mac" target="_blank" rel="noopener">Apple · 自动化权限</a> · <a href="https://support.apple.com/zh-cn/guide/mac-help/mchld6aa7d23/mac" target="_blank" rel="noopener">Apple · 录屏权限</a> · <a href="https://support.apple.com/zh-cn/guide/mac-help/mchl211c911f/mac" target="_blank" rel="noopener">Apple · 隐私与安全设置</a></p>
 <h2 id="modules">停用、删除和重新下载</h2>
 <p>在主窗口模块页操作。停用后，模块停止业务运行并离开侧栏；重新启用会恢复。删除模块能力默认保留你的截图、歌词绑定和其他个人资料，重新下载后仍可继续使用。清除个人资料是另外的操作。</p>
-<p>新安装使用本版预设；升级保留已有模块选择、排序、设置和资料。0.0.0 的可下载目录只有音乐板与 Riftlet，其他模块会在成熟后开放。</p>
+<p>新安装使用本版预设；升级保留已有模块选择、排序、设置和资料。0.0.1 的可下载目录只有音乐板与 Riftlet，其他模块会在成熟后开放。</p>
 <h2 id="updates">以后如何升级？</h2>
-<p data-hold-only>首版采用自动更新：默认每天检查、后台下载，正常退出时安装；也可在主窗口立即安装并重新打开。正式下载将在其余发行验收完成后开放。</p>
+<p data-hold-only>0.0.1 沿用签名自动更新，将在发行验收完成后提供下载与更新。</p>
 <p data-release-only hidden>Nearpane 默认每天自动检查并在后台下载更新，正常退出时安装。你也可以在主窗口的“应用更新”中立即安装并重新打开，或关闭自动检查、自动下载安装。升级保留模块选择、设置和个人资料。</p>
 <p>旧开发版若尚未启用更新器，需要先退出 Nearpane，用官网新 DMG 中的 Nearpane 替换“应用程序”里的旧版，再重新打开。个人资料会保留，无需先卸载。</p>
-<p>首次公开版的版本号为 0.0.0；早期内部候选中的 0.2.0、5.22 及独立 LyricTile 版本号属于不同发行阶段。升级时以 Nearpane 发行说明和构建号为准，勿从共享仓库的通用“latest”地址猜测安装包。</p>
+<p>0.0.0（101）是此前正式版，0.0.1（105）沿用同一更新通道。早期内部候选中的 0.2.0、5.22 及独立 LyricTile 版本号属于不同发行阶段。升级时以 Nearpane 发行说明和构建号为准，勿从共享仓库的通用“latest”地址猜测安装包。</p>
 </div></main>
 <footer class="document-footer"><span>© Nearpane · HOLDSNOW</span><nav class="footer-links" aria-label="帮助与法律信息"><a href="help.html">使用帮助</a><a href="release-notes.html">发行说明</a><a href="privacy.html">隐私</a><a href="credits.html">许可与致谢</a></nav><a href="./">返回首页 ↗</a></footer><script type="module" src="assets/release.js"></script></body></html>

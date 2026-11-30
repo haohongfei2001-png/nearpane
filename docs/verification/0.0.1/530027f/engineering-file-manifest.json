@@ -1,0 +1,36 @@
+{
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "scope": "Exact original signed-package and asset-readback receipts, reconstructed from retained Mac files",
+  "files": [
+    {
+      "file": "engineering-archive-attempt1.json",
+      "byteCount": 1447,
+      "sha256": "21f895d20e337cd86b9a6355397b7c9495d9f7b695c2e513c5c1f6310c639cf9"
+    },
+    {
+      "file": "engineering-archive.json",
+      "byteCount": 2142,
+      "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
+    },
+    {
+      "file": "module-release-readback.json",
+      "byteCount": 2008,
+      "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
+    },
+    {
+      "file": "final-package-verification.json",
+      "byteCount": 4910,
+      "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
+    },
+    {
+      "file": "final-SHA256SUMS",
+      "byteCount": 383,
+      "sha256": "dc5e492e759f077a7915eb69773addddd840cb6033a6394fcd228fef3ed1eb10"
+    },
+    {
+      "file": "final-release-driver.json",
+      "byteCount": 4052,
+      "sha256": "7e9a01e3586f823fe9c82768f50f39c8080a35d7eddae6bbf7c0193e39c8c7d2"
+    }
+  ]
+}

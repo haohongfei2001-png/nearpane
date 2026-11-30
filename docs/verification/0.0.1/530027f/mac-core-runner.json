@@ -1,0 +1,13 @@
+{
+  "schema": 1,
+  "exitCode": 3,
+  "error": null,
+  "sourceCommit": "530027fb992a1f756993a199c39c6441d1095805",
+  "fixtureSession": "a62a8f0b-1db0-4486-8354-1e8da3f44277",
+  "sourceBinarySHA256": "46b9341ce744281863a1e42063e4d320b8bbf5e33dbb33ada8238ea0f3dd3412",
+  "binarySHA256": "28c5bea908c364f489ac504d030cb22aa270944da4be823019bfb46e4ad9144c",
+  "signingIdentity": "authorized Developer ID",
+  "sourceAppModified": false,
+  "publicReleaseModified": false,
+  "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
+}

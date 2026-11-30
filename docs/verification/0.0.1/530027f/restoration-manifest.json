@@ -1,0 +1,726 @@
+{
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "reconstruction": "Exact original Mac/GitHub bytes, newly serialized summaries",
+  "productSourceUnchanged": true,
+  "trackedDocumentationChangesOwnedByOtherAgents": [
+    "website/help.html",
+    "website/release-notes.html"
+  ],
+  "files": [
+    {
+      "file": "README.md",
+      "byteCount": 1892,
+      "sha256": "baa107818bfa79447e4e46698cc2837cf8e87e861889a1f7a96f13aeba00b004"
+    },
+    {
+      "file": "ci-native/01-empty-two-modules.png",
+      "byteCount": 23458,
+      "sha256": "48ff851919e7b41b3b948557cc668f8e94a7fdbcebd6aad93e6bb729cafc4766"
+    },
+    {
+      "file": "ci-native/02-empty-feedback-separated.png",
+      "byteCount": 26806,
+      "sha256": "df4f506da52a118316a7e024add553a4e3e6dd63b86c0d6566e79e6edf07dd15"
+    },
+    {
+      "file": "ci-native/02-feedback-default-window-cancel.png",
+      "byteCount": 24153,
+      "sha256": "46554ba61d435ed6debf5245453fbe25ac967e77b1d66a79002250a1c3cba98e"
+    },
+    {
+      "file": "ci-native/02-paused-retained.png",
+      "byteCount": 23458,
+      "sha256": "48ff851919e7b41b3b948557cc668f8e94a7fdbcebd6aad93e6bb729cafc4766"
+    },
+    {
+      "file": "ci-native/03-default-window-cancel.png",
+      "byteCount": 24153,
+      "sha256": "46554ba61d435ed6debf5245453fbe25ac967e77b1d66a79002250a1c3cba98e"
+    },
+    {
+      "file": "ci-native/03-highlight-after-window-move.png",
+      "byteCount": 19691,
+      "sha256": "b99de2eea49f74bbfec7986aec930db058e1780c55823c71122d7f0ef39ba771"
+    },
+    {
+      "file": "ci-native/03-highlight-before-window-move.png",
+      "byteCount": 19455,
+      "sha256": "28de00e40ff91b12d0a2d016dd8cdf728861618a4a8e2f9c92c87a435bff0546"
+    },
+    {
+      "file": "ci-native/03-highlight-window-1.png",
+      "byteCount": 19455,
+      "sha256": "28de00e40ff91b12d0a2d016dd8cdf728861618a4a8e2f9c92c87a435bff0546"
+    },
+    {
+      "file": "ci-native/03-highlight-window-3.png",
+      "byteCount": 19495,
+      "sha256": "8f6f0fffb8e7e4f69dfda2420f6112763a9059bbbc2b9efaca175fbb64523f4d"
+    },
+    {
+      "file": "ci-native/03-highlight-window-4.png",
+      "byteCount": 18868,
+      "sha256": "8c84733e38b5b7f81715d7a8deed459bf1bf4ab73c707325b3501a860cac1c91"
+    },
+    {
+      "file": "ci-native/04-shot-1-natural-layout.png",
+      "byteCount": 31293,
+      "sha256": "e7c226968e91007d2caa99959ec5fece07268ef20c78e4f5f89d5d861f5204cb"
+    },
+    {
+      "file": "ci-native/04-shot-2-natural-layout.png",
+      "byteCount": 36203,
+      "sha256": "b02d179218953facd403b4f624312aeb6fef02cdb8916e9a45ec592df0699cfd"
+    },
+    {
+      "file": "ci-native/04-shot-3-natural-layout.png",
+      "byteCount": 39673,
+      "sha256": "90e056963380d667922dcd03bb9449364224fe3020b4dfe5e0e2f3705c04d771"
+    },
+    {
+      "file": "ci-native/04-shot-4-natural-layout.png",
+      "byteCount": 38251,
+      "sha256": "895a07019cbbc2641e9ac52c581055e0e775c8b1820a77ec3880a16bb27990c7"
+    },
+    {
+      "file": "ci-native/04-shot-5-natural-layout.png",
+      "byteCount": 38662,
+      "sha256": "c9c82f1b736012a7b20c5ace8ad9d9b79273e68270079dcdc6d47bd9d934917a"
+    },
+    {
+      "file": "ci-native/04-single-expired-history-no-camera.png",
+      "byteCount": 29205,
+      "sha256": "0b29057d633602d200ad56f418761f6addac3062c1b57b8f315a54b2f6aaa397"
+    },
+    {
+      "file": "ci-native/04-single-expired-latest-empty.png",
+      "byteCount": 23547,
+      "sha256": "a512276ae0b590651a6f538b5266ed23298dc95d985d0d7d36ad04a3af2b2806"
+    },
+    {
+      "file": "ci-native/04-single-expired-latest-restored.png",
+      "byteCount": 23741,
+      "sha256": "426d78992eb0edf1ba69be030aca90ef4cdf7fae02ac6e10481df4828164e3c1"
+    },
+    {
+      "file": "ci-native/05-region-cancel.png",
+      "byteCount": 38547,
+      "sha256": "202f584a9095bad41e0b16fb3cef3379cd8f6b86c6197885c44b26c471b73fe9"
+    },
+    {
+      "file": "ci-native/06-populated-dark.png",
+      "byteCount": 34738,
+      "sha256": "0b883bd26657c42d4990ca40aef9ce9cc59782442b139dcb682be9d95907d3de"
+    },
+    {
+      "file": "ci-native/07-history-no-camera.png",
+      "byteCount": 32701,
+      "sha256": "fa4aa4e4142b2de9683ea383ca2bceacc159a5929dda0f0e0a00015f2a55a4f8"
+    },
+    {
+      "file": "ci-native/08-expired-history-retained.png",
+      "byteCount": 32662,
+      "sha256": "21b38b369e8cb9b1d0723c8109d296614b9d064409c17f9b6c8e6824f52f4b5d"
+    },
+    {
+      "file": "ci-native/09-history-feedback-separated.png",
+      "byteCount": 36109,
+      "sha256": "97eb658932a2ccc705ec945ee356fe47e5fd38e677beaf244f8bd330b82f45e9"
+    },
+    {
+      "file": "ci-native/animation-0.png",
+      "byteCount": 38261,
+      "sha256": "ce0c9287f509e2bff0ea49823f351df7fbaa34269f59c298db83548adfd226a9"
+    },
+    {
+      "file": "ci-native/animation-1.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-2.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-3.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-4.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-5.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-6.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/animation-7.png",
+      "byteCount": 38035,
+      "sha256": "d472aac30a25ec98fc8f60f51c30faf0fc9f24b51c37862a985b8d50d34de4c9"
+    },
+    {
+      "file": "ci-native/file-manifest.json",
+      "byteCount": 12941,
+      "sha256": "a048f210c6531e6c6d7308d6243189415602fcd10821664e24c3f0410f96a0f2"
+    },
+    {
+      "file": "ci-native/full-screen-1-product.png",
+      "byteCount": 45063,
+      "sha256": "c3f4deb3cedf9feacd3192440531a6a1e97d9206bcb3b4c8298af00dccab8d3a"
+    },
+    {
+      "file": "ci-native/full-screen-1-system-reference.png",
+      "byteCount": 48322,
+      "sha256": "ae28c142116c86cfd668712c07d0fb23daabca85aadb1b3548d66a5ba42e7031"
+    },
+    {
+      "file": "ci-native/native.log",
+      "byteCount": 196,
+      "sha256": "b2173bfbde86c6a1f5f226742e1b69acbb0fa330a6ae0125659dc11ae944846c"
+    },
+    {
+      "file": "ci-native/receipt.json",
+      "byteCount": 75277,
+      "sha256": "a8bec244689676d6a71330e0ccf4e5c95d4f20d6997439f5a4cba99802a40d66"
+    },
+    {
+      "file": "ci-native/region-product.png",
+      "byteCount": 3172,
+      "sha256": "5fd096b4be15b626260e5b0c118908e12ffc954550d2bcf92f46e3d3cb15b5ee"
+    },
+    {
+      "file": "ci-native/region-system-reference.png",
+      "byteCount": 6343,
+      "sha256": "667044ab67c22346e2078cb03204a5f231b2b262397d23d9842b4d2be7a26517"
+    },
+    {
+      "file": "ci-native/runner.json",
+      "byteCount": 544,
+      "sha256": "b859812c9d0de0204ee18082a18accf4e671bae39a9ae09cf71ee1ad773047b7"
+    },
+    {
+      "file": "ci-native/visual-0-both-bottom-dark-desktop.png",
+      "byteCount": 58645,
+      "sha256": "9f0b7b52d79f3852303cc1fcdf544e7c8be772602883a2ab418c3698bc3fe422"
+    },
+    {
+      "file": "ci-native/visual-0-both-bottom-dark-panel.png",
+      "byteCount": 24982,
+      "sha256": "ce40b449fdd66e3ed8c85f77133e9e15e298483559d34e75f7d5b762c7378ffd"
+    },
+    {
+      "file": "ci-native/visual-0-both-bottom-light-desktop.png",
+      "byteCount": 69955,
+      "sha256": "e475e7f5987bd977564e398b1fe88cbbeca87501e8b0d8ccf8a4900d534a6fb3"
+    },
+    {
+      "file": "ci-native/visual-0-both-bottom-light-panel.png",
+      "byteCount": 25456,
+      "sha256": "747437defc37951717e1bb37ca264805260ba8086a9f18913c9684d3dc418e47"
+    },
+    {
+      "file": "ci-native/visual-0-both-left-dark-desktop.png",
+      "byteCount": 58276,
+      "sha256": "c4a9726d73a48b4646ea5c10ae13c7d052f3a6c09977dc8f7f49b513f596b782"
+    },
+    {
+      "file": "ci-native/visual-0-both-left-dark-panel.png",
+      "byteCount": 22745,
+      "sha256": "b24e12a953daef878f23511f3c9c1b06edf9bbe72d405e992a7acfa8cd48052e"
+    },
+    {
+      "file": "ci-native/visual-0-both-left-light-desktop.png",
+      "byteCount": 68002,
+      "sha256": "84d792f53dee85404d247ccb74f6151ba7767aa8f15325dd92aa98660ee1d65e"
+    },
+    {
+      "file": "ci-native/visual-0-both-left-light-panel.png",
+      "byteCount": 23435,
+      "sha256": "cfed9e8c3576415b7ac72f29053cf10cd7ca039f3d009ba3de8b467dfb9a62cf"
+    },
+    {
+      "file": "ci-native/visual-0-both-right-dark-desktop.png",
+      "byteCount": 57591,
+      "sha256": "ce316e0cfb47b423980f84ef4bbfecbfcd21a6a88097bb49dcacd0f2758fd998"
+    },
+    {
+      "file": "ci-native/visual-0-both-right-dark-panel.png",
+      "byteCount": 22745,
+      "sha256": "b24e12a953daef878f23511f3c9c1b06edf9bbe72d405e992a7acfa8cd48052e"
+    },
+    {
+      "file": "ci-native/visual-0-both-right-light-desktop.png",
+      "byteCount": 67196,
+      "sha256": "0b5dba4d7d099234c1bfeb38219caa97e5f59f161e8605271c7ba998b847cda4"
+    },
+    {
+      "file": "ci-native/visual-0-both-right-light-panel.png",
+      "byteCount": 23435,
+      "sha256": "cfed9e8c3576415b7ac72f29053cf10cd7ca039f3d009ba3de8b467dfb9a62cf"
+    },
+    {
+      "file": "ci-native/visual-0-both-top-dark-desktop.png",
+      "byteCount": 50859,
+      "sha256": "5e7fd89123504d970a59f3a95748511e387e97db9788db4214e68937523557b6"
+    },
+    {
+      "file": "ci-native/visual-0-both-top-dark-panel.png",
+      "byteCount": 24927,
+      "sha256": "dd52f4eee55a2385dd4bb6e8e96b1bc267ef4d7c620d917a101ee8cd795803fe"
+    },
+    {
+      "file": "ci-native/visual-0-both-top-light-desktop.png",
+      "byteCount": 61320,
+      "sha256": "d9c63b6e184f45eaed17c7d9da5ca662846c3b6dd9e54797e6692b40c5d03bc9"
+    },
+    {
+      "file": "ci-native/visual-0-both-top-light-panel.png",
+      "byteCount": 25565,
+      "sha256": "214c2cd13fc5fbc1822c356f3180cdd51caf79e648e3099cbd257ca8aa888ecf"
+    },
+    {
+      "file": "ci-native/visual-0-music-right-dark-desktop.png",
+      "byteCount": 54766,
+      "sha256": "3bf3f12b881c8e689d1b680f36e3711ae180abb54a510a5347db6ff89ea55428"
+    },
+    {
+      "file": "ci-native/visual-0-music-right-dark-panel.png",
+      "byteCount": 19548,
+      "sha256": "799b36373e5cdf888477a78ba57926c5c2b0c71ca7f57ff0f40c8c7b8d2ab25e"
+    },
+    {
+      "file": "ci-native/visual-0-music-right-light-desktop.png",
+      "byteCount": 65068,
+      "sha256": "306632b659cc4cd0074c03e510c0efd5f5f0ed86c19fee20a55761da66e0854c"
+    },
+    {
+      "file": "ci-native/visual-0-music-right-light-panel.png",
+      "byteCount": 20230,
+      "sha256": "d480715b5db98fa86fc8634bc50dd94505fee30b5137c49676c1fb74ab1e4c0b"
+    },
+    {
+      "file": "ci-native/visual-0-tray-right-dark-desktop.png",
+      "byteCount": 40050,
+      "sha256": "6156e06e79c4aca9a8f9e4985320da6b1e65f1f91e6d0f1b798892897cfa6adb"
+    },
+    {
+      "file": "ci-native/visual-0-tray-right-dark-panel.png",
+      "byteCount": 6509,
+      "sha256": "afded0b0333add4ee2669364dfa495f397bfcd41c88a4df1559cbd4350c30713"
+    },
+    {
+      "file": "ci-native/visual-0-tray-right-light-desktop.png",
+      "byteCount": 50774,
+      "sha256": "cc9547a14b09666791b05e767025b70ca3e7810c58eb9b208d01de9ecbf49629"
+    },
+    {
+      "file": "ci-native/visual-0-tray-right-light-panel.png",
+      "byteCount": 6500,
+      "sha256": "5bbcb8e0b4842573550e683a9362c6d4c26ff740a7d4f699cecf976e9cf2477c"
+    },
+    {
+      "file": "ci-native/visual-menu-icon.png",
+      "byteCount": 3663,
+      "sha256": "7099fbb3833d158eb28e7a162482f2e1ea9da0ef3afac4325254af60966de1dc"
+    },
+    {
+      "file": "ci-native/visual-menu-normal-desktop.png",
+      "byteCount": 40050,
+      "sha256": "6156e06e79c4aca9a8f9e4985320da6b1e65f1f91e6d0f1b798892897cfa6adb"
+    },
+    {
+      "file": "ci-native/visual-menu-open-desktop.png",
+      "byteCount": 67337,
+      "sha256": "bdbcb4e726460156f190377166dce63e27aa7050bac3f1ad6784ed0e426522db"
+    },
+    {
+      "file": "ci-native/visual-receipt.json",
+      "byteCount": 479445,
+      "sha256": "73dd4702bbd940088980614179acfdfc4aef90f9615c3976ed9ba812fe71d9cd"
+    },
+    {
+      "file": "ci-native/window-1-product.png",
+      "byteCount": 45942,
+      "sha256": "b5ef898d83a82bb2064da9819b68a3b0dabc5d2c3ba9b548f37e39efd9524cfb"
+    },
+    {
+      "file": "ci-native/window-1-system-reference.png",
+      "byteCount": 45784,
+      "sha256": "f93d10797792d1a5bf5b06ff56000ab40ecb70084cfa74c7d0bf751b60eea606"
+    },
+    {
+      "file": "ci-native/window-2-product.png",
+      "byteCount": 46056,
+      "sha256": "03c226a16c4a7c499b9cfbaf33d3d49da7657b203d0b1d5f7d750e42d14548b5"
+    },
+    {
+      "file": "ci-native/window-2-system-reference.png",
+      "byteCount": 46056,
+      "sha256": "03c226a16c4a7c499b9cfbaf33d3d49da7657b203d0b1d5f7d750e42d14548b5"
+    },
+    {
+      "file": "ci-native/window-3-product.png",
+      "byteCount": 23388,
+      "sha256": "b703dd1e0399d0bb755985480792d75e75f3fcdfb1e4a0b4baa630b4ec77f3d7"
+    },
+    {
+      "file": "ci-native/window-3-system-reference.png",
+      "byteCount": 23377,
+      "sha256": "299fe3d39a551f844cdcf45b4547b73be541d28047df9afbb7a0d354fe4f3a87"
+    },
+    {
+      "file": "ci-native/window-4-product.png",
+      "byteCount": 23384,
+      "sha256": "35d96b9b959e40aca2e09ec7c77076861c6291b35562dd573668a12ae7a39e87"
+    },
+    {
+      "file": "ci-native/window-4-system-reference.png",
+      "byteCount": 23384,
+      "sha256": "35d96b9b959e40aca2e09ec7c77076861c6291b35562dd573668a12ae7a39e87"
+    },
+    {
+      "file": "ci-native/window-5-product.png",
+      "byteCount": 45799,
+      "sha256": "e164a00fc1f12cda6566190f5fbb767f167ae24dd09899d093ef3bc181cfb477"
+    },
+    {
+      "file": "ci-native/window-5-system-reference.png",
+      "byteCount": 45799,
+      "sha256": "e164a00fc1f12cda6566190f5fbb767f167ae24dd09899d093ef3bc181cfb477"
+    },
+    {
+      "file": "ci-native-input.json",
+      "byteCount": 332,
+      "sha256": "9d0bb49a9df363672c63a1cc715c5c0a2c9e0410d8e540b6b234d88652ab6bc0"
+    },
+    {
+      "file": "clean-install/commands.log",
+      "byteCount": 10479,
+      "sha256": "c20a93ac1d0574ff713ce8454a61e2797877eb3222441de37fc93c46b94730ba"
+    },
+    {
+      "file": "clean-install/file-manifest.json",
+      "byteCount": 7517,
+      "sha256": "15ca2a9ab2847536c3ebaa430a28333523422034555a28b2228c92ef57b5e009"
+    },
+    {
+      "file": "clean-install/first-launch-after-standard-confirmation.json",
+      "byteCount": 956,
+      "sha256": "ea445f37b4de93cd295dcf5dae63a016dcf40613dc112902ce429313e4022e98"
+    },
+    {
+      "file": "clean-install/first-launch-after-standard-confirmation.png",
+      "byteCount": 82705,
+      "sha256": "fca0b82284c9c018aa54324b9cb2da0e652b6d88503d245ad7dd84230ac7d16f"
+    },
+    {
+      "file": "clean-install/first-launch-before-standard-confirmation.json",
+      "byteCount": 944,
+      "sha256": "f39b4b0db55c9c11f000242a8175b0522a56a549f2697cf1f35bc233be01fe04"
+    },
+    {
+      "file": "clean-install/first-launch-before-standard-confirmation.png",
+      "byteCount": 109912,
+      "sha256": "00a0bdec10a53a33502ebc4406c5f46f3ed2dc137df4df78db33e10f8ecf1d4a"
+    },
+    {
+      "file": "clean-install/first-launch-before.json",
+      "byteCount": 660,
+      "sha256": "bec4cda6e9700e7e5a188c3b05d40876089df671da210ce83555a18bd4ebbba6"
+    },
+    {
+      "file": "clean-install/first-launch-desktop.png",
+      "byteCount": 109864,
+      "sha256": "d4dd92b06995c70a32152afebe866d7344297bc97ed0231c6415d3bbdf052aee"
+    },
+    {
+      "file": "clean-install/first-launch-desktop.stderr",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-desktop.stdout",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-failure-state.json",
+      "byteCount": 944,
+      "sha256": "85513d152d4674d64b9c4db93d4d1666bac476c2d7b6992986e38c9a01d9b0b2"
+    },
+    {
+      "file": "clean-install/first-launch-identity.json",
+      "byteCount": 1639,
+      "sha256": "42e2efd09dde1d44ba4c722e9bd7d931f9d138764545a30a6cb27bd809124882"
+    },
+    {
+      "file": "clean-install/first-launch-launch-diagnostics.json",
+      "byteCount": 2207,
+      "sha256": "bc318465d9a3831a16a0c5608bb9a136bfbb4c5919a39f93acc86908213568b3"
+    },
+    {
+      "file": "clean-install/first-launch-launch-system-log.stderr",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-launch-system-log.stdout",
+      "byteCount": 36057,
+      "sha256": "9de47ebb758e204494a0dda1fc854c0bb7062266b33542f5e0a1751e1cb45e4a"
+    },
+    {
+      "file": "clean-install/first-launch-observation.json",
+      "byteCount": 1151,
+      "sha256": "aff40183a749225f92a4a3b683f3f46032573d915fb874b30beb79aeda8ef226"
+    },
+    {
+      "file": "clean-install/first-launch-open-initial-timeout.json",
+      "byteCount": 420,
+      "sha256": "7f4c7b8ccb5fd10c93e755e194ac8073c17929b70730697e88a93ff28d3668d9"
+    },
+    {
+      "file": "clean-install/first-launch-open-request.json",
+      "byteCount": 529,
+      "sha256": "120af803f81b9bcbdb60f123770dd0c8738ca11016fbe32ab49a8107ad927ddf"
+    },
+    {
+      "file": "clean-install/first-launch-open.stderr",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-open.stdout",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-pending-copy.json",
+      "byteCount": 2130,
+      "sha256": "042a2547be148477402516b43edcdd550097f4c88e667445e954e19f762b63a7"
+    },
+    {
+      "file": "clean-install/first-launch-pending-identity.json",
+      "byteCount": 1464,
+      "sha256": "ad480da92c1c1a7b3c7a565dc38c0a66f67f9d2b77b70ae4b678bfb38f1104ae"
+    },
+    {
+      "file": "clean-install/first-launch-processes.stderr",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/first-launch-processes.stdout",
+      "byteCount": 64156,
+      "sha256": "fd0391af09276c2e6ca3280c980acefcb96a2ccfaad2ffbbb0f2eb41f3cd4ff8"
+    },
+    {
+      "file": "clean-install/first-launch-profile.json",
+      "byteCount": 581,
+      "sha256": "36832ad6fadc6d64e14537ecc276e8dbd51e6735d3a6e942105c23d1e63a1fe6"
+    },
+    {
+      "file": "clean-install/first-launch-standard-confirmation.json",
+      "byteCount": 3931,
+      "sha256": "407baaaa32cc65329d35444091531abda3a1df1ebd9f8a194c86cfa3236a0fa4"
+    },
+    {
+      "file": "clean-install/first-normal-exit-after.json",
+      "byteCount": 660,
+      "sha256": "580e1c40922b1be5b5a944d9f78d33dd65a3da95b0d8458bd7bd89a1f06f0159"
+    },
+    {
+      "file": "clean-install/first-normal-exit-kernel.json",
+      "byteCount": 147,
+      "sha256": "e4da1ad01a031d72e3dac2cc73c85c3243fc0d45af9da3ec9e12046ca0d4f258"
+    },
+    {
+      "file": "clean-install/first-normal-exit.json",
+      "byteCount": 2036,
+      "sha256": "8052622a5baa4e26e28f53b8f2a41692331047972987cfede22b0af4d0d94db3"
+    },
+    {
+      "file": "clean-install/fresh-product-processes.json",
+      "byteCount": 20,
+      "sha256": "755d442cf44919879856407fe199e916c770d206e3f6b050d6eb286b7af73782"
+    },
+    {
+      "file": "clean-install/fresh-runner.json",
+      "byteCount": 712,
+      "sha256": "52b67343b58df3a2700860687789129d0684c8c1603957a88abe7f4d2e8317c9"
+    },
+    {
+      "file": "clean-install/installation-smoke.json",
+      "byteCount": 4375,
+      "sha256": "d51a2ea0f09536ace9780686cc6859ccf2fff91f0dbcbd14ba347a7b32ef07e8"
+    },
+    {
+      "file": "clean-install/restart-before.json",
+      "byteCount": 660,
+      "sha256": "580e1c40922b1be5b5a944d9f78d33dd65a3da95b0d8458bd7bd89a1f06f0159"
+    },
+    {
+      "file": "clean-install/restart-bound-observation.json",
+      "byteCount": 1151,
+      "sha256": "c20a1c24b9d2d088d4b74d2d9479891360755825394f48327fc6c87eb0ea56ab"
+    },
+    {
+      "file": "clean-install/restart-identity.json",
+      "byteCount": 1639,
+      "sha256": "d8b3c875b5e32e0758dbb164701c818423a0baadd8d49c31b1861bb9b698ebeb"
+    },
+    {
+      "file": "clean-install/restart-normal-exit-after.json",
+      "byteCount": 660,
+      "sha256": "ff8299295ded9363b30b0f600707930d82210f8991b954d85e9d00d8c56bf6a9"
+    },
+    {
+      "file": "clean-install/restart-normal-exit-kernel.json",
+      "byteCount": 147,
+      "sha256": "d44e29550b3db2817f57e125506f894e2532624a58fbb53a7c059e29b8b15219"
+    },
+    {
+      "file": "clean-install/restart-normal-exit.json",
+      "byteCount": 2037,
+      "sha256": "088acbf87257e7e82d7d53e22071084908751d08ea5e9bb3f38ffe1868c95b32"
+    },
+    {
+      "file": "clean-install/restart-observation.json",
+      "byteCount": 943,
+      "sha256": "b0ee49f105b22c571458ab5e7e8646fecefc75d64f34e3cb4eabd2546167a87f"
+    },
+    {
+      "file": "clean-install/restart-open-request.json",
+      "byteCount": 449,
+      "sha256": "be8948603d2e70fbaa417cd58faefd8361ef36cfb4934c331252fbe9299fa3da"
+    },
+    {
+      "file": "clean-install/restart-open.stderr",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/restart-open.stdout",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "file": "clean-install/restart-profile.json",
+      "byteCount": 581,
+      "sha256": "36832ad6fadc6d64e14537ecc276e8dbd51e6735d3a6e942105c23d1e63a1fe6"
+    },
+    {
+      "file": "clean-install/restart-runtime-copy.json",
+      "byteCount": 2130,
+      "sha256": "f7ee778090ddc7ee92e6211ff7dc60bc4dcc7b84e734b880fcd7dacf073568ac"
+    },
+    {
+      "file": "clean-install/restart-runtime-identity.json",
+      "byteCount": 1462,
+      "sha256": "1b2defac11358bcf2df9a36f0fb27961dc171d5d81d546d1205bf1002d21d00d"
+    },
+    {
+      "file": "clean-install-ci.json",
+      "byteCount": 1390,
+      "sha256": "370bb5dba46f1cf9068733cf7f1b696fca6474049d3ff6a8902df497b669c00c"
+    },
+    {
+      "file": "engineering-archive-attempt1.json",
+      "byteCount": 1447,
+      "sha256": "21f895d20e337cd86b9a6355397b7c9495d9f7b695c2e513c5c1f6310c639cf9"
+    },
+    {
+      "file": "engineering-archive.json",
+      "byteCount": 2142,
+      "sha256": "f068527e62f505628539931b7fafdfbc8f717441f1d1580c43964569310c3ede"
+    },
+    {
+      "file": "engineering-file-manifest.json",
+      "byteCount": 1185,
+      "sha256": "9fb7d83dfeeb9ef098534f515c63a4fe85f06629b325997327a16d71708c817f"
+    },
+    {
+      "file": "final-SHA256SUMS",
+      "byteCount": 383,
+      "sha256": "dc5e492e759f077a7915eb69773addddd840cb6033a6394fcd228fef3ed1eb10"
+    },
+    {
+      "file": "final-package-verification.json",
+      "byteCount": 4910,
+      "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9"
+    },
+    {
+      "file": "final-release-driver.json",
+      "byteCount": 4052,
+      "sha256": "7e9a01e3586f823fe9c82768f50f39c8080a35d7eddae6bbf7c0193e39c8c7d2"
+    },
+    {
+      "file": "focused-ci.json",
+      "byteCount": 1654,
+      "sha256": "32311bccc547645040c97568d6fa2cbbeecad9080457e36775bbc156c95a8ca5"
+    },
+    {
+      "file": "full-ci.json",
+      "byteCount": 1838,
+      "sha256": "a10cd1ce5801805dfe81e7f4ef90d95bf66bf3e813bece34ad25b12ffae0dc49"
+    },
+    {
+      "file": "full-job.log.gz",
+      "byteCount": 147866,
+      "sha256": "88dedd9b5b7933f10163a4b74d1ee7fc94cd680bf8f0a22fc2e7b6d99f44d945"
+    },
+    {
+      "file": "incremental-qualification.json",
+      "byteCount": 33715,
+      "sha256": "eba6bfb06e9cb874fba1adb1bc724feb446a0acee3e42ec93a1400f4c68a6b72"
+    },
+    {
+      "file": "mac-core/02-empty-feedback-separated.png",
+      "byteCount": 65008,
+      "sha256": "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077"
+    },
+    {
+      "file": "mac-core/02-feedback-default-window-cancel.png",
+      "byteCount": 56951,
+      "sha256": "b58ca535ce8f90738a71b549cdd707e3fa1bfd5a9f8e9d4003a035531a0cc0d1"
+    },
+    {
+      "file": "mac-core/09-history-feedback-separated.png",
+      "byteCount": 99180,
+      "sha256": "1bf1a2eb354fdad2d24089f3a21b5588b909b1de3acd1541dab9a93b4e839d5d"
+    },
+    {
+      "file": "mac-core-receipt.json",
+      "byteCount": 77085,
+      "sha256": "97e53130eac8014e03f7d2d4b21c1ab004578b79c158abc1843b8ef7706d2491"
+    },
+    {
+      "file": "mac-core-runner.json",
+      "byteCount": 561,
+      "sha256": "2584c50af8da5060c1baa8ce9af6824c780581c3e0a9ed748eebcd591edef89f"
+    },
+    {
+      "file": "mac-native-manifest.json",
+      "byteCount": 1204,
+      "sha256": "a4320aeee148144330559f8dde5ae083615b6c5ffff9826243a523f9fff63513"
+    },
+    {
+      "file": "mac-visual-receipt.json",
+      "byteCount": 180971,
+      "sha256": "fefc0d81dbfa2047d76a743eef14706aded01eb1dac9ca68e67cf62885a5b924"
+    },
+    {
+      "file": "module-release-readback.json",
+      "byteCount": 2008,
+      "sha256": "115a0e3486ada949d3c435a6ce3b6e93e6bdc4b96c520f21a60b98ce26eb7fd6"
+    }
+  ]
+}

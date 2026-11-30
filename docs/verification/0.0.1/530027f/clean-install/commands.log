@@ -1,0 +1,134 @@
+{"at": "2026-11-30T22:37:25.185122+00:00", "step": "compile_install-observe", "arguments": ["xcrun", "swiftc", "-parse-as-library", "/Users/runner/work/nearpane/nearpane/scripts/acceptance/public-000-install-observe.swift", "-o", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/install-observe"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:27.211213+00:00", "step": "compile_session", "arguments": ["xcrun", "swiftc", "-parse-as-library", "/Users/runner/work/nearpane/nearpane/scripts/acceptance/public-000-session.swift", "-o", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/session"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:29.241163+00:00", "step": "add_test_download_quarantine", "arguments": ["/usr/bin/xattr", "-w", "com.apple.quarantine", "0083;6b0dfaa9;NearpaneCI;20ED6E25-614A-4A10-9CCD-A4CA3F42C4EC", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:29.254357+00:00", "step": "Gatekeeper_status", "arguments": ["/usr/sbin/spctl", "--status"], "exitCode": 0}
+assessments enabled
+
+
+{"at": "2026-11-30T22:37:33.073307+00:00", "step": "disk_image_integrity", "arguments": ["/usr/bin/hdiutil", "verify", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+Checksumming Protective Master Boot Record（MBR：0）…
+Protective Master Boot Record（MBR：0）: verified   CRC32 $065C2FD3
+Checksumming GPT Header（Primary GPT Header：1）…
+    GPT Header（Primary GPT Header：1）: verified   CRC32 $B8704EFB
+Checksumming GPT Partition Data（Primary GPT Table：2）…
+GPT Partition Data（Primary GPT Table: verified   CRC32 $8C22F88E
+Checksumming （Apple_Free：3）…
+                      （Apple_Free：3）: verified   CRC32 $00000000
+Checksumming disk image（Apple_APFS：4）…
+            disk image（Apple_APFS：4）: verified   CRC32 $94AC26AE
+Checksumming （Apple_Free：5）…
+                      （Apple_Free：5）: verified   CRC32 $00000000
+Checksumming GPT Partition Data（Backup GPT Table：6）…
+GPT Partition Data（Backup GPT Table：: verified   CRC32 $8C22F88E
+Checksumming GPT Header（Backup GPT Header：7）…
+     GPT Header（Backup GPT Header：7）: verified   CRC32 $88D07C58
+verified   CRC32 $E6A40E6D
+
+hdiutil: verify: checksum of "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg" is VALID
+
+{"at": "2026-11-30T22:37:33.196856+00:00", "step": "strict_Developer_ID", "arguments": ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=anchor apple generic and identifier \"com.holdsnow.nearpane.alpha.installer\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:34.936262+00:00", "step": "disk_image_staple", "arguments": ["xcrun", "stapler", "validate", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+Processing: /Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg
+The validate action worked!
+
+
+{"at": "2026-11-30T22:37:35.579715+00:00", "step": "disk_image_Gatekeeper", "arguments": ["/usr/sbin/spctl", "--assess", "--type", "open", "--context", "context:primary-signature", "-vvv", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+
+/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: hongfei hao (ZB9D4T66QB)
+
+{"at": "2026-11-30T22:37:37.016679+00:00", "step": "mount_read_only", "arguments": ["/usr/bin/hdiutil", "attach", "-readonly", "-nobrowse", "-noautoopen", "-mountpoint", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Nearpane-0.0.1-105-arm64.dmg"], "exitCode": 0}
+expected   CRC32 $E6A40E6D
+/dev/disk7          	GUID_partition_scheme          	
+/dev/disk7s1        	Apple_APFS                     	
+/dev/disk8          	EF57347C-0000-11AA-AA11-0030654	
+/dev/disk8s1        	41504653-0000-11AA-AA11-0030654	/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount
+
+
+{"at": "2026-11-30T22:37:37.477377+00:00", "step": "strict_Developer_ID", "arguments": ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount/Nearpane.app"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:37.812062+00:00", "step": "enclosed_app_staple", "arguments": ["xcrun", "stapler", "validate", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount/Nearpane.app"], "exitCode": 0}
+Processing: /Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount/Nearpane.app
+The validate action worked!
+
+
+{"at": "2026-11-30T22:37:38.423192+00:00", "step": "copy_to_task_owned_Applications", "arguments": ["/usr/bin/ditto", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount/Nearpane.app", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:49.274234+00:00", "step": "detach_read_only_image", "arguments": ["/usr/bin/hdiutil", "detach", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount"], "exitCode": 0}
+"disk7" ejected.
+
+
+{"at": "2026-11-30T22:37:49.649834+00:00", "step": "strict_Developer_ID", "arguments": ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:37:50.807119+00:00", "step": "installed_architectures", "arguments": ["/usr/bin/lipo", "-archs", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"], "exitCode": 0}
+arm64
+
+
+{"at": "2026-11-30T22:37:50.859762+00:00", "step": "installed_signature_identity", "arguments": ["/usr/bin/codesign", "-dv", "--verbose=4", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+
+Executable=/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app/Contents/MacOS/NearpaneHost
+Identifier=com.holdsnow.nearpane.alpha
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=97927 flags=0x10000(runtime) hashes=3049+7 location=embedded
+VersionPlatform=1
+VersionMin=1703936
+VersionSDK=1705216
+Hash type=sha256 size=32
+CandidateCDHash sha256=8018ff174642713a0049398d5541efe1e75c41e7
+CandidateCDHashFull sha256=8018ff174642713a0049398d5541efe1e75c41e7bca8c3f79856fc0dc104d498
+Hash choices=sha256
+CMSDigest=8018ff174642713a0049398d5541efe1e75c41e7bca8c3f79856fc0dc104d498
+CMSDigestType=2
+Executable Segment base=0
+Executable Segment limit=24084480
+Executable Segment flags=0x1
+Page size=16384
+CDHash=8018ff174642713a0049398d5541efe1e75c41e7
+Signature size=9042
+Authority=Developer ID Application: hongfei hao (ZB9D4T66QB)
+Authority=Developer ID Certification Authority
+Authority=Apple Root CA
+Timestamp=Nov 30, 2026 at 10:29:49 PM
+Notarization Ticket=stapled
+Info.plist entries=38
+TeamIdentifier=ZB9D4T66QB
+Runtime Version=26.5.0
+Sealed Resources version=2 rules=13 files=41
+Internal requirements count=1 size=188
+
+{"at": "2026-11-30T22:37:51.333091+00:00", "step": "installed_app_staple", "arguments": ["xcrun", "stapler", "validate", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+Processing: /Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app
+The validate action worked!
+
+
+{"at": "2026-11-30T22:37:52.010324+00:00", "step": "installed_app_Gatekeeper", "arguments": ["/usr/sbin/spctl", "--assess", "--type", "execute", "-vvv", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+
+/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: hongfei hao (ZB9D4T66QB)
+
+{"at": "2026-11-30T22:37:52.042250+00:00", "step": "read_installed_quarantine", "arguments": ["/usr/bin/xattr", "-p", "com.apple.quarantine", "/Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/Applications/Nearpane.app"], "exitCode": 0}
+0083;6b0dfaa9;NearpaneCI;20ED6E25-614A-4A10-9CCD-A4CA3F42C4EC
+
+
+{"at": "2026-11-30T22:38:28.956483+00:00", "step": "first-launch-before-standard-confirmation-screen", "arguments": ["/usr/sbin/screencapture", "-x", "/Users/runner/work/nearpane/nearpane/build/public-000-install-evidence/first-launch-before-standard-confirmation.png"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:38:31.013385+00:00", "step": "first-launch-after-standard-confirmation-screen", "arguments": ["/usr/sbin/screencapture", "-x", "/Users/runner/work/nearpane/nearpane/build/public-000-install-evidence/first-launch-after-standard-confirmation.png"], "exitCode": 0}
+
+
+{"at": "2026-11-30T22:38:33.728669+00:00", "step": "strict_Developer_ID", "arguments": ["/usr/bin/codesign", "--verify", "--strict", "--deep", "-R=anchor apple generic and identifier \"com.holdsnow.nearpane.module.lyrics\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists", "/Users/runner/Library/Application Support/Nearpane Alpha Profiles/generations/6953ce55-44bb-4a7a-9c38-3b86df8da9bd/Nearpane/Modules/Installed/com.holdsnow.nearpane.lyrictile/LyricTile.nearmodule"], "exitCode": 0}
+
+
