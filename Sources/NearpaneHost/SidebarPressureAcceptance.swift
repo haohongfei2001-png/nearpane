@@ -48,24 +48,24 @@ import SaytileKit
             }
             _ = modules.installLyricsVerificationState("playing")
             guard await modules.setDesktopVisualVoice(active: true) else { throw Rejected("Owned voice fixture was unavailable") }
+            step = "file-import"
+            guard let fileRoot = modules.tray.savedFilesDirectory,
+                  fileRoot.standardizedFileURL.path.hasPrefix(session.support.standardizedFileURL.path + "/") else {
+                throw Rejected("Tray storage is outside the original fixture profile")
+            }
+            var urls = [URL]()
+            for index in 1...3 {
+                let path = session.directory.appendingPathComponent("pressure-\(index).txt")
+                try Data("owned fixture \(index)".utf8).write(to: path, options: .atomic)
+                urls.append(path)
+            }
+            let fileIDs = try await importAndConfirm(urls, in: fileRoot, modules: modules)
             for edge in edges {
-                step = edge.rawValue + "-file-import"
-                guard let fileRoot = modules.tray.savedFilesDirectory,
-                      fileRoot.standardizedFileURL.path.hasPrefix(session.support.standardizedFileURL.path + "/") else {
-                    throw Rejected("Tray storage is outside the original fixture profile")
-                }
-                var urls = [URL]()
-                for index in 1...3 {
-                    let path = session.directory.appendingPathComponent("pressure-\(edge.rawValue)-\(index).txt")
-                    try Data("owned fixture \(index)".utf8).write(to: path, options: .atomic)
-                    urls.append(path)
-                }
-                let fileIDs = try await importAndConfirm(urls, in: fileRoot, modules: modules)
                 checks["\(edge.rawValue)-groupOverflow"] = false
                 checks["\(edge.rawValue)-recoveredPanelAndTray"] = false
                 var firstFont: NSFont?, firstLayout: SurfaceLayout?, maximumLength: CGFloat = 0
                 var idleYieldObserved = false
-                var baseline: [String: NSRect]?, initialPanel: NSRect?, retained = [UInt32: UUID]()
+                var baseline: [String: NSRect]?, initialPanel: NSRect?, initialTray: NSRect?, retained = [UInt32: UUID]()
                 var observedRows = [Int](), lastFullCards = 0
                 for count in [0, 3, 8, 0] {
                     step = "\(edge.rawValue)-\(count)-\(scenes.count)"
@@ -80,34 +80,52 @@ import SaytileKit
                         }
                         await modules.voice.waitForTransition()
                         _ = pasteboard.clearContents()
-                        guard !modules.voice.capture.isRunning, !modules.voice.transcript.isEmpty,
-                              try await UnifiedWorkbenchAcceptance.press("voice-copy", in: panel, diagnostics: output),
-                              pasteboard.string(forType: .string) == modules.voice.transcript,
-                              modules.voice.sidebarInUse else { throw Rejected("Paused voice copy or active readback failed") }
+                        guard !modules.voice.capture.isRunning else { throw Rejected("Capture is still running after pause") }
+                        guard !modules.voice.transcript.isEmpty else { throw Rejected("Paused transcript is empty") }
+                        guard try await UnifiedWorkbenchAcceptance.press("voice-copy", in: panel, diagnostics: output) else {
+                            throw Rejected("The panel copy button did not accept its AX press")
+                        }
+                        guard pasteboard.string(forType: .string) == modules.voice.transcript else {
+                            throw Rejected("Session pasteboard differs from the paused transcript")
+                        }
+                        guard modules.voice.sidebarInUse else { throw Rejected("Paused voice reading lost its in-use state") }
                         checks["pausedVoiceCopiedToSessionPasteboard"] = true
                     }
                     let ids = Set(groups.keys.map { "current-desktop-window:\(native.pressureFixturePID):\($0)" })
-                    let frames = try await stableFrames(panel, expecting: ids)
-                    guard let layout = native.pressureLayout, layout.isHorizontal == edge.isHorizontal,
-                          let idleNotes = layout.additionalTools[BuiltinCatalog.memo], frames["quick-notes-start"] != nil,
-                          native.pressureNotesIdle else { throw Rejected("Idle notes and the native layout did not settle") }
+                    let reading = try await stableFrames(panel, files: fileIDs, cards: ids)
+                    let frames = reading.frames
+                    guard let layout = native.pressureLayout else { throw Rejected("Sidebar allocation is missing") }
+                    guard layout.isHorizontal == edge.isHorizontal else { throw Rejected("Allocation axis differs from the observed edge") }
+                    guard let idleNotes = layout.additionalTools[BuiltinCatalog.memo] else { throw Rejected("Idle note allocation is missing") }
+                    let notes = ["quick-notes-start", "quick-notes-new", "quick-notes-toggle-tasks"].filter { frames[$0] != nil }
+                    guard native.pressureNotesIdle, notes.contains("quick-notes-start") ||
+                            (notes.contains("quick-notes-new") && notes.contains("quick-notes-toggle-tasks")) else {
+                        throw Rejected("Idle note state=\(native.pressureNotesIdle), observed note controls=\(notes)")
+                    }
                     if firstLayout == nil { firstLayout = layout }
                     func length(_ rect: SurfaceRect) -> Double { edge.isHorizontal ? rect.width : rect.height }
                     let initialNotesLength = firstLayout?.additionalTools[BuiltinCatalog.memo].map(length) ?? 0
                     idleYieldObserved = idleYieldObserved || length(idleNotes) < initialNotesLength - 1
-                    guard let copy = frames["voice-copy"], let toggle = frames["voice-capture-toggle"],
-                          let tray = frames["tray-content"], !modules.voice.capture.isRunning, modules.voice.sidebarInUse else {
-                        throw Rejected("A retained voice control or the file tray disappeared")
+                    guard let copy = frames["voice-copy"], let toggle = frames["voice-capture-toggle"] else {
+                        throw Rejected("Voice AX buttons: copy=\(frames["voice-copy"] != nil), capture=\(frames["voice-capture-toggle"] != nil)")
                     }
+                    guard let trayClip = reading.tray else { throw Rejected("No native file clip: \(reading.predicates)") }
+                    guard !modules.voice.capture.isRunning, modules.voice.sidebarInUse else {
+                        throw Rejected("Voice running=\(modules.voice.capture.isRunning), inUse=\(modules.voice.sidebarInUse)")
+                    }
+                    let tray = trayClip.frame
                     let files = frames.filter { fileIDs.contains($0.key) }
-                    guard !files.isEmpty, let cell = files.values.first,
-                          modules.tray.visibleIDs.isEmpty, modules.tray.sidebarHasContent, modules.tray.rowCount == 2,
-                          let font = readableVoiceFont(in: panel, transcript: modules.voice.transcript) else {
-                        throw Rejected("The file-only tray or readable paused voice text could not be attributed")
+                    guard let cell = files.values.first else { throw Rejected("No confirmed fixture file has an AX frame") }
+                    guard modules.tray.visibleIDs.isEmpty, modules.tray.sidebarHasContent, modules.tray.rowCount == 2 else {
+                        throw Rejected("Tray screenshot count=\(modules.tray.visibleIDs.count), hasContent=\(modules.tray.sidebarHasContent), preferredRows=\(modules.tray.rowCount)")
+                    }
+                    guard let font = readableVoiceFont(in: panel, transcript: modules.voice.transcript) else {
+                        throw Rejected("No visible selectable paused transcript in this panel supplied an NSFont")
                     }
                     if firstFont == nil { firstFont = font }
                     let firstFrame = baseline ?? frames, firstPanel = initialPanel ?? panel.frame
                     baseline = firstFrame; initialPanel = firstPanel
+                    if initialTray == nil { initialTray = tray }
                     let oldCell = firstFrame.first { fileIDs.contains($0.key) }?.value
                     let fixed = firstLayout.map { abs(length($0.voice) - length(layout.voice)) <= 1 } == true
                         && sizeMatches(copy, firstFrame["voice-copy"]) && sizeMatches(toggle, firstFrame["voice-capture-toggle"])
@@ -116,7 +134,7 @@ import SaytileKit
                     maximumLength = max(maximumLength, panelLength)
                     let visibleFiles = files.values.filter { tray.contains(NSPoint(x: $0.midX, y: $0.midY)) }
                     let rows = Set(visibleFiles.map { Int($0.midY.rounded()) }).count
-                    let visibleCards = frames.filter { ids.contains($0.key) && fullyContains(frames["desktop-reserved-region"], $0.value) }
+                    let visibleCards = frames.filter { ids.contains($0.key) && fullyContains(reading.spaces?.frame, $0.value) }
                     var sample: [String: Any] = ["edge": edge.rawValue, "groupCount": count,
                         "groups": groups.map { ["window": $0.key, "group": $0.value.uuidString] as [String: Any] },
                         "nativeWindows": native.pressureWindowReadback, "panel": NSStringFromRect(panel.frame), "tray": NSStringFromRect(tray), "visibleFileRows": rows,
@@ -124,13 +142,17 @@ import SaytileKit
                         "voiceToggle": NSStringFromSize(toggle.size), "transcriptFontPoints": font.pointSize,
                         "transcriptFontName": font.fontName, "fixedControlAndCellSizes": fixed,
                         "expectedFiles": fileIDs.sorted(), "fileCells": files.mapValues(NSStringFromRect),
+                        "viewportPredicates": reading.predicates, "trayAnchors": trayClip.anchors.sorted(),
+                        "groupViewport": reading.spaces.map { NSStringFromRect($0.frame) } ?? "",
+                        "groupAnchors": reading.spaces?.anchors.sorted() ?? [], "observedNoteControls": notes,
                         "cardFrames": visibleCards.mapValues(NSStringFromRect),
                         "nativeLayoutVoiceLength": length(layout.voice), "nativeLayoutIdleNotesLength": length(idleNotes),
                         "idleNotesYielded": idleYieldObserved, "nativeLayoutTrayLength": length(layout.screenshots),
                         "fullCardsVisibleBeforeScroll": visibleCards.count, "heldCount": 0]
                     scenes.append(sample)
                     try save("RUNNING")
-                    if count == 8, let region = frames["desktop-reserved-region"] {
+                    if count == 8, let groupClip = reading.spaces {
+                        let region = groupClip.frame
                         func reachable(in frames: [String: NSRect]) -> [String: NSRect] {
                             frames.filter { id, frame in
                                 ids.contains(id) && region.contains(NSPoint(x: frame.midX, y: frame.midY))
@@ -139,9 +161,12 @@ import SaytileKit
                         var cards = reachable(in: frames), seen = Set(cards.keys), turns: [[String: Any]] = []
                         for _ in 0..<16 where seen != ids {
                             let item = try required(cards.values.first)
-                            let moved = try await scroll(panel: panel, at: item, region: region, horizontal: edge.isHorizontal)
-                            let after = UnifiedWorkbenchAcceptance.sidebarFrames(in: panel)
-                            cards = reachable(in: after)
+                            let moved = try await scroll(panel: panel, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
+                            let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
+                            guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
+                                throw Rejected("Wheel readback lost the original group clip")
+                            }
+                            cards = reachable(in: after.frames)
                             seen.formUnion(cards.keys)
                             turns.append(["wheel": moved, "cardFrames": cards.mapValues(NSStringFromRect)])
                             scenes[scenes.count - 1]["groupWheel"] = turns
@@ -153,9 +178,12 @@ import SaytileKit
                     }
                     if !edge.isHorizontal && rows == 1 && count > 0 {
                         let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
-                        let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), region: tray, horizontal: false)
-                        let after = UnifiedWorkbenchAcceptance.sidebarFrames(in: panel)
-                        let shown = Set(after.filter { fileIDs.contains($0.key) && tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
+                        let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
+                        let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
+                        guard after.tray?.scroll === trayClip.scroll, after.tray?.frame == tray else {
+                            throw Rejected("Wheel readback lost the original file clip")
+                        }
+                        let shown = Set(after.frames.filter { fileIDs.contains($0.key) && tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
                         sample["fileWheel"] = moved
                         checks["fileOverflowReached"] = checks["fileOverflowReached"] == true || !shown.subtracting(visible).isEmpty
                     }
@@ -165,7 +193,7 @@ import SaytileKit
                     if count == 0 && observedRows.count == 4 {
                         checks["\(edge.rawValue)-recoveredPanelAndTray"] = sizeMatches(panel.frame, firstPanel)
                             && abs(panel.frame.minX - firstPanel.minX) <= 1 && abs(panel.frame.minY - firstPanel.minY) <= 1
-                            && sizeMatches(tray, firstFrame["tray-content"]) && maximumLength > panelLength + 1
+                            && sizeMatches(tray, initialTray) && maximumLength > panelLength + 1
                     }
                     scenes[scenes.count - 1] = sample
                     try save("RUNNING")
@@ -174,8 +202,9 @@ import SaytileKit
                 if edge.isHorizontal { checks["\(edge.rawValue)-twoOrThreeVisible"] = (2...3).contains(lastFullCards) }
                 else { checks["\(edge.rawValue)-twoOneTwoFileRows"] = [[2, 1, 1, 2], [2, 2, 1, 2]].contains(observedRows) }
             }
-            guard (edges[0].isHorizontal || checks["fileOverflowReached"] == true),
-                  checks.values.allSatisfy({ $0 }) else { throw Rejected("One or more native pressure transitions were not observed") }
+            if !edges[0].isHorizontal, checks["fileOverflowReached"] == nil { checks["fileOverflowReached"] = false }
+            let missing = checks.filter { !$0.value }.keys.sorted()
+            guard missing.isEmpty else { throw Rejected("Unobserved native pressure transitions: \(missing)") }
             try save("PASS")
         } catch {
             try save("FAIL", error.localizedDescription)
@@ -227,23 +256,29 @@ import SaytileKit
         return rect
     }
 
-    private static func stableFrames(_ panel: NSWindow, expecting ids: Set<String>) async throws -> [String: NSRect] {
+    private static func stableFrames(_ panel: NSWindow, files: Set<String>, cards: Set<String>) async throws
+        -> UnifiedWorkbenchAcceptance.SidebarReading {
         let deadline = ContinuousClock.now.advanced(by: .seconds(4))
-        var previous: [String: NSRect] = [:]
+        var previous: UnifiedWorkbenchAcceptance.SidebarReading?, detail = "no sample"
         repeat {
             panel.contentView?.layoutSubtreeIfNeeded()
-            let frames = UnifiedWorkbenchAcceptance.sidebarFrames(in: panel)
-            let rendered = Set(frames.keys.filter { $0.hasPrefix("current-desktop-window:") })
-            if !frames.isEmpty, frames == previous, frames["tray-content"] != nil,
-               rendered.isSubset(of: ids), (ids.isEmpty || !rendered.isEmpty),
-               !frames.keys.contains(where: { $0.hasPrefix("native-held-group:") }) { return frames }
-            previous = frames
+            let sample = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: files, cards: cards)
+            let rendered = Set(sample.frames.keys.filter { $0.hasPrefix("current-desktop-window:") })
+            let held = sample.frames.keys.filter { $0.hasPrefix("native-held-group:") }
+            let matched = rendered.isSubset(of: cards) && (cards.isEmpty || !rendered.isEmpty)
+            let stable = previous?.frames == sample.frames && previous?.tray?.frame == sample.tray?.frame &&
+                previous?.spaces?.frame == sample.spaces?.frame && previous?.tray?.scroll === sample.tray?.scroll &&
+                previous?.spaces?.scroll === sample.spaces?.scroll
+            if stable, sample.tray != nil, (cards.isEmpty || sample.spaces != nil), matched, held.isEmpty { return sample }
+            detail = "stable=\(stable), clips=\(sample.predicates), expectedGroups=\(cards.count), observedGroups=\(rendered.sorted()), held=\(held), confirmedFiles=\(files.intersection(sample.frames.keys).count)/\(files.count)"
+            previous = sample
             try await Task.sleep(for: .milliseconds(80))
         } while ContinuousClock.now < deadline
-        throw Rejected("Owned sidebar controls and group frames did not settle")
+        throw Rejected("Native sidebar frames did not settle: " + detail)
     }
 
-    private static func scroll(panel: NSWindow, at item: NSRect, region: NSRect, horizontal: Bool) async throws -> [String: Any] {
+    private static func scroll(panel: NSWindow, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool) async throws -> [String: Any] {
+        let region = expected.frame
         guard let content = panel.contentView else { throw Rejected("Missing native panel content") }
         let point = NSPoint(x: item.midX, y: item.midY)
         guard region.contains(point), panel.frame.contains(point),
@@ -252,12 +287,15 @@ import SaytileKit
         }
         var ancestor: NSView? = view
         while ancestor != nil && !(ancestor is NSScrollView) { ancestor = ancestor?.superview }
-        guard let scroll = ancestor as? NSScrollView, let document = scroll.documentView else { throw Rejected("No scroll view for the target") }
-        let clip = scroll.contentView, viewport = panel.convertToScreen(clip.convert(clip.bounds, to: nil))
-        guard region.insetBy(dx: -3, dy: -3).contains(viewport),
-              (horizontal ? document.bounds.width - clip.bounds.width : document.bounds.height - clip.bounds.height) > 1 else {
-            throw Rejected("The hit target is outside the intended overflowing viewport")
+        guard let scroll = ancestor as? NSScrollView, scroll === expected.scroll, let document = scroll.documentView else { throw Rejected("Wheel did not hit the original inner scroll view") }
+        let clip = scroll.contentView
+        let visible = clip.visibleRect.intersection(clip.bounds)
+        let viewport = panel.convertToScreen(clip.convert(visible, to: nil))
+        guard region.insetBy(dx: -3, dy: -3).contains(viewport) else {
+            throw Rejected("Wheel hit clip \(viewport) outside original region \(region)")
         }
+        let overflow = horizontal ? document.bounds.width - clip.bounds.width : document.bounds.height - clip.bounds.height
+        guard overflow > 1 else { throw Rejected("Original inner scroll overflow is \(overflow) points") }
         let origin = clip.bounds.origin
         let distance = Int32(max(30, min(horizontal ? viewport.width : viewport.height,
                                           horizontal ? item.width : item.height) * 0.85))

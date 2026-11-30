@@ -541,17 +541,68 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
-    static func sidebarFrames(in window: NSWindow) -> [String: NSRect] {
-        let admitted = ["voice-copy", "voice-capture-toggle", "tray-content", "tray-camera-entry",
-                        "desktop-reserved-region", "quick-notes-start", "tray-saved-file-", "current-desktop-window:", "native-held-group:"]
+    struct SidebarClip {
+        let scroll: NSScrollView
+        let frame: NSRect
+        let anchors: Set<String>
+    }
+
+    struct SidebarReading {
+        let frames: [String: NSRect]
+        let tray, spaces: SidebarClip?
+        let predicates: [String: String]
+    }
+
+    static func sidebarReading(in window: NSWindow, files: Set<String>, cards: Set<String>) -> SidebarReading {
+        let nodes = accessibilityNodes(in: window, includeHitTests: true)
+        let controls: Set<String> = ["voice-copy", "voice-capture-toggle",
+                                     "quick-notes-start", "quick-notes-new", "quick-notes-toggle-tasks"]
         var frames: [String: NSRect] = [:]
-        for node in accessibilityNodes(in: window, includeHitTests: true) {
+        for node in nodes {
             let id = node.identifier
-            guard admitted.contains(where: { id.hasPrefix($0) }),
-                  let frame = accessibilityFrame(node.object), !frame.isEmpty, !frame.isInfinite else { continue }
-            frames[id] = frame
+            guard (controls.contains(id) && node.role == "AXButton" && node.enabled) ||
+                    files.contains(id) || id.hasPrefix("current-desktop-window:")
+                    || id.hasPrefix("native-held-group:"),
+                  let f = accessibilityFrame(node.object), f.origin.x.isFinite, f.origin.y.isFinite,
+                  f.width.isFinite, f.height.isFinite, !f.isEmpty else { continue }
+            frames[id] = f
         }
-        return frames
+
+        // A semantic file or card may be vended by SwiftUI's lazy provider. Its
+        // nearest native scroll ancestor owns the clip. The outer sidebar scroll
+        // can also contain the anchor's center and cannot identify the module.
+        func viewport(for ids: Set<String>) -> (SidebarClip?, String) {
+            var bound: NSScrollView?, anchors = Set<String>()
+            for node in nodes where ids.contains(node.identifier) && frames[node.identifier] != nil {
+                var parent = node.parent, seen = Set<Int>(), nearest: NSScrollView?
+                while let index = parent, seen.insert(index).inserted {
+                    let ancestor = nodes[index]
+                    if ancestor.role == "AXScrollArea" {
+                        nearest = ancestor.object as? NSScrollView
+                        break
+                    }
+                    parent = ancestor.parent
+                }
+                guard let nearest, nearest.window === window else { return (nil, "anchorHasNoPanelScroll") }
+                guard let outer = nearest.superview?.enclosingScrollView,
+                      outer !== nearest, outer.window === window, nearest.isDescendant(of: outer)
+                else { return (nil, "anchorReachedOnlyOuterScroll") }
+                if let bound, bound !== nearest { return (nil, "anchorsBelongToDifferentScrollViews") }
+                bound = nearest
+                anchors.insert(node.identifier)
+            }
+            guard let bound else { return (nil, "noBoundAnchor") }
+            let clip = bound.contentView
+            let visible = clip.bounds.intersection(clip.visibleRect)
+            guard clip.window === window, !clip.isHiddenOrHasHiddenAncestor, !visible.isEmpty,
+                  !visible.isInfinite else { return (nil, "nativeClipIsNotVisible") }
+            let frame = window.convertToScreen(clip.convert(visible, to: nil))
+            guard window.frame.insetBy(dx: -1, dy: -1).contains(frame) else { return (nil, "clipOutsidePanel") }
+            return (SidebarClip(scroll: bound, frame: frame, anchors: anchors), "boundInnerNativeClip")
+        }
+
+        let tray = viewport(for: files), spaces = viewport(for: cards)
+        return .init(frames: frames, tray: tray.0, spaces: spaces.0, predicates: ["tray": tray.1, "spaces": spaces.1])
     }
 
     /// Read the frame of the actual semantic control reached from this window's
