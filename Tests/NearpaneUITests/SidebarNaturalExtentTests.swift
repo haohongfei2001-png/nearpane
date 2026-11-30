@@ -57,27 +57,31 @@ struct SidebarNaturalExtentTests {
         let window = try #require(controller.window)
         let content = try #require(window.contentView)
         let identity = window.windowNumber
+        var frameFailure = ""
         func waitForFrame(_ expected: SurfaceRect) async throws -> Bool {
-            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            let started = ContinuousClock.now, deadline = started.advanced(by: .seconds(3))
+            var lastSample = window.frame, samples = 0
             repeat {
                 content.layoutSubtreeIfNeeded()
                 content.displayIfNeeded()
+                lastSample = window.frame; samples += 1
                 if abs(window.frame.width - expected.width) <= 1,
                    abs(window.frame.minX - expected.x) <= 1 { return true }
                 try await Task.sleep(for: .milliseconds(20))
             } while ContinuousClock.now < deadline
+            frameFailure = "expected=\(expected); lastSample=\(lastSample); atDeadline=\(window.frame); content=\(content.bounds); samples=\(samples); elapsed=\(started.duration(to: .now))"
             return false
         }
         let tools = try expected(0), three = try expected(3)
-        try #require(try await waitForFrame(tools))
+        try #require(try await waitForFrame(tools), "\(frameFailure)")
         let saved = host.configuration
         try publish(count: 3, revision: 2)
         #expect(three.width > tools.width + 900)
-        #expect(try await waitForFrame(three))
+        #expect(try await waitForFrame(three), "\(frameFailure)")
         #expect(abs(content.bounds.width - three.width) <= 1)
         #expect(window.windowNumber == identity)
         try publish(count: 0, revision: 3)
-        #expect(try await waitForFrame(tools))
+        #expect(try await waitForFrame(tools), "\(frameFailure)")
         #expect(window.windowNumber == identity && host.configuration == saved)
     }
 }
