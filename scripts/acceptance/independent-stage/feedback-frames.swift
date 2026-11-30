@@ -56,7 +56,7 @@ private struct Panel {
 
     // WindowServer order is front to back. A covering window or unreadable
     // geometry leaves the frame unavailable, including when it is our own app.
-    func unobscured(_ strip: CGRect?, rejected: ((String) -> Void)? = nil) -> CGRect? {
+    func unobscured(_ strip: CGRect?, panelScope: CGRect? = nil, displayScope: CGRect? = nil, rejected: ((String) -> Void)? = nil) -> CGRect? {
         func reject(_ reason: String) -> CGRect? { rejected?(reason); return nil }
         guard birth(pid) == generation,
               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row]
@@ -79,7 +79,12 @@ private struct Panel {
                     let owner = blockerClass(info[kCGWindowOwnerPID as String] as? pid_t, panelPID: pid)
                     let layer = info[kCGWindowLayer as String] as? Int
                     let level = layer.map { "layer" + String($0) } ?? "unknownLayer"
-                    rejected(owner + "-" + level + (bounds.contains(strip) ? "-full" : "-partial"))
+                    let coverage: String
+                    if let displayScope, bounds.contains(displayScope) { coverage = "coversDisplay" }
+                    else if let panelScope, bounds.contains(panelScope) { coverage = "coversPanel" }
+                    else if bounds.contains(strip) { coverage = "coversStrip" }
+                    else { coverage = "partial" }
+                    rejected(owner + "-" + level + "-" + coverage)
                 }
                 return nil
             }
@@ -276,21 +281,29 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 if let live = panel.unobscured(nil), live.width >= 96, display.frame.contains(live) {
                     let card = ceil(16 + (live.width - 16) * display.frame.height / display.frame.width)
                     let top = ceil(live.minY), bottom = floor(live.maxY)
-                    let x = floor(live.midX) - 30
                     let spans = [(top, min(bottom, top + 2 * card + 8)),
                                  (top, min(bottom, top + card)),
                                  (top + card + 8, min(bottom, top + 2 * card + 8))]
-                    for (start, end) in spans {
-                        guard end - start >= 64, end - start <= 1024 else { small += 1; continue }
-                        let candidate = CGRect(x: x, y: start, width: 60, height: end - start)
-                        let checked = panel.unobscured(candidate, rejected: { blockers[$0, default: 0] += 1 })
-                        guard checked == live else {
-                            if checked != nil { blockers["originalPanelMoved", default: 0] += 1 }
-                            obscured += 1
-                            continue
+                    let positions = [floor(live.midX) - 30, ceil(live.minX) + 12, floor(live.maxX) - 72]
+                    var allCovered = false
+                    for x in positions {
+                        for (start, end) in spans {
+                            guard end - start >= 64, end - start <= 1024 else { small += 1; continue }
+                            let candidate = CGRect(x: x, y: start, width: 60, height: end - start)
+                            let checked = panel.unobscured(candidate, panelScope: live, displayScope: display.frame) { reason in
+                                blockers[reason, default: 0] += 1
+                                allCovered = reason.hasSuffix("-coversPanel") || reason.hasSuffix("-coversDisplay")
+                            }
+                            guard checked == live else {
+                                if checked != nil { blockers["originalPanelMoved", default: 0] += 1 }
+                                obscured += 1
+                                if allCovered { break }
+                                continue
+                            }
+                            selected = candidate
+                            break
                         }
-                        selected = candidate
-                        break
+                        if allCovered || selected != nil { break }
                     }
                 } else { missing += 1 }
                 if selected != nil { break }
