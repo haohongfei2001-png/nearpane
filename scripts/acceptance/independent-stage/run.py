@@ -845,7 +845,7 @@ def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None):
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -860,6 +860,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if operator_workspace is not None and (hosted or product_scenario != "mixedSelection" or not host or yellow_focus):
+        raise ValueError("operatorWorkspaceRequiresPhysicalMixedRelease")
     native_control = product_scenario == "nativeFullscreenControl"
     if native_control and (host or yellow_focus or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
         result = {"status": "BLOCKED", "reason": "isolatedHostedNativeFullscreenRequired",
@@ -1011,6 +1013,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 else:
                     config["documentControlDesktops"] = [first, created]
             phase = "fixturePreparation"
+            if operator_workspace is not None:
+                operator_workspace.before_fixtures(nonce)
             for name, count, offset in (("FixtureA", 2, 0), ("FixtureB", 1, 560)):
                 directory = out / name
                 directory.mkdir(mode=0o700)
@@ -1066,6 +1070,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 executable = candidate_copy(host, product_dir, revision)
                 product_env = dict(env, NEARPANE_SPACES_CANDIDATE_PIDS=",".join(str(p.pid) for _, p in children))
                 feedback_observer = feedback_capture.prepare(product_dir, product_env)
+                if operator_workspace is not None:
+                    operator_workspace.before_host(engine, executable)
                 product_process = execute([executable, "--independent-spaces-candidate", "--independent-stage-acceptance",
                                            product_dir / "config.json"], out, "product", product_env, 240 + iterations * 20,
                                           sample_host=product_dir if host_sampling else None, feedback_observer=feedback_observer)
@@ -1145,6 +1151,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     home = independent_readback(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
                                                 product_dir, "mixed-original-home", product_env)
                     product["independentHomeAfterHost"] = home
+                    if operator_workspace is not None:
+                        workers = profile_return(product_dir, [product_dir / "profile"])
+                        workers["matchingHostWorkers"] = [w for w in workers["workers"] if
+                            (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
+                            (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]
+                        product["operatorProfileReturn"] = workers
+                        product["operatorOriginalWorkersReturned"] = (len(workers["ledgers"]) == 1
+                            and len(workers["workers"]) == len(workers["matchingHostWorkers"]) > 0
+                            and confirm_home_and_workers(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
+                                workers, product_dir, "operator-home-and-worker", product_env))
+                        product["operatorHostExit"] = product_process.get("exit")
                     product["mixedTiming"] = summarize_mixed(product, timing, engine, iterations)
                     if (product.get("status") == "MIXED_SELECTION_HOST_RETURNED" and
                             (product_process.get("exit") != 0 or product.get("purpose") != "product"

@@ -530,3 +530,18 @@ The result binds the original AX notice, HIDE_MINIMIZED and READBACK, two physic
 samples, the original held card press, the worker's terminal and all three original
 home windows. A missing operation is preserved with the Host's rejection. The
 application-icon Dock setting and an observed standalone tile have separate receipts.
+
+For one physical console interval, `operator_mixed.py check` verifies the exact
+Release donor, independently sealed acceptance copy, archive and observer before
+launch. `measure` enrolls the operator's same empty pair. It checks the ordinary
+desktop and HID counters after kit preparation and again before the isolated Host
+starts. The normal mixed runner records three cycles and correlated display
+feedback. Its harness signs an engineering copy, even when the donor has a
+Developer ID signature. The receipts record both hashes and signatures. A formal
+same-signed-Host upgrade or qualification has its own gates.
+
+The same two operator desktops stay in place for the subsequent physical-gesture
+session. A prior measurement attachment must have its original profile/worker
+terminal, independent three-window and Space return, both fixture exits and a
+second empty-pair reading before gesture enrollment or release. The daily
+installed Host is not required. Neither stage creates the operator desktops.

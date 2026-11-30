@@ -461,6 +461,8 @@ def run(args):
             if not (workspace and args.generation and args.fixture_kit and args.observer):
                 raise ValueError("operatorDesktopsNeedPinnedWorkspaceOriginalGenerationAndOwnedFixtureKit")
             from operator_desktops import enroll, receipt
+            from operator_mixed import prior_mixed_returns
+            report["priorMixedReturns"] = prior_mixed_returns(args.operator_desktops, require_quiet=True)
             operator_plan = enroll(args.operator_desktops, tool)
             report["operatorWorkspace"] = operator_plan
         report["observerSHA256"] = hashlib.sha256(tool.read_bytes()).hexdigest()

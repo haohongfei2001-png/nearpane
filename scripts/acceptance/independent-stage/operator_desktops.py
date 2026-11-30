@@ -144,6 +144,8 @@ def main(args):
         receipt(folder, "pair", {"subject": baseline["subject"], "opening": opening, "cohort": pair,
                                 "emptyReads": reads, "ownership": "operator", "spaceWrites": 0})
     elif args.phase == "release":
+        from operator_mixed import prior_mixed_returns
+        prior_mixed_returns(folder)
         plan = enroll(folder, tool)
         nonce = measured_return(folder, args.measurement, plan)
         # An earlier attachment must also have independently returned its original cohort.
