@@ -282,7 +282,8 @@ def returned_session(profile, initial_lifecycles, witnessed, ready, executable):
 
 
 class Cycle:
-    def __init__(self, action, origin, initial):
+    def __init__(self, action, origin, initial, neighbor=None):
+        self.neighbor = neighbor
         self.action, self.origin, self.initial = action, origin, initial
         self.state, self.anchor, self.selection = "initial", None, None
         self.last_end, self.count = None, 0
@@ -323,6 +324,8 @@ class Cycle:
             # Capture the actual desktop/overview edge close to the last proven origin;
             # a later window return can settle after this transition.
             desktop, state = row.get("desktop"), row.get("metrics") or {}
+            if self.action == "desktopSwitch" and self.neighbor is not None and desktop and desktop["current"] not in (home, self.neighbor):
+                raise ValueError("desktopSwitchLeftTheOperatorPair")
             if original and row["end"] - self.anchor <= 2 and (
                 (self.action == "desktopSwitch" and desktop["current"] != home) or
                 (self.action != "desktopSwitch" and state.get("overview") == 1 and state["start"] >= self.anchor)):
@@ -368,8 +371,12 @@ def build_observer(target):
     with tempfile.TemporaryDirectory(dir=target.parent) as directory:
         obj = Path(directory) / "reader.o"
         shell("xcrun", "clang", "-I", str(reader / "include"), "-c", str(reader / "ReadOnlySpaces.c"), "-o", str(obj))
-        shell("xcrun", "swiftc", "-swift-version", "5", "-import-objc-header", str(reader / "include/ReadOnlySpaces.h"),
-              str(HERE / "physical-gesture.swift"), str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(obj), "-framework", "ColorSync", "-o", str(target))
+        census = Path(directory) / "members.o"
+        shell("xcrun", "clang", "-fobjc-arc", "-DNEARPANE_CONTRACT_MEMBERS", "-I", str(reader / "include"),
+              "-c", str(ROOT / "scripts/acceptance/secondary-occupancy.m"), "-o", str(census))
+        shell("xcrun", "swiftc", "-swift-version", "5", "-Xcc", "-I", "-Xcc", str(reader / "include"),
+              "-import-objc-header", str(HERE.parent / "native-spaces/contract_members.h"),
+              str(HERE / "physical-gesture.swift"), str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(obj), str(census), "-framework", "ColorSync", "-o", str(target))
     shell("codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", "com.holdsnow.nearpane.physical-gesture-observer", str(target))
     shell("codesign", "--verify", "--strict", str(target))
     return target
@@ -449,6 +456,13 @@ def run(args):
         initial_lifecycles = set(profile.rglob("spaces-lifecycle-*.json"))
         tool = args.observer.resolve(strict=True) if args.observer else build_observer(args.output / "observer")
         shell("codesign", "--verify", "--strict", "-R", '=identifier "com.holdsnow.nearpane.physical-gesture-observer"', str(tool))
+        operator_plan = None
+        if args.operator_desktops:
+            if not (workspace and args.generation and args.fixture_kit and args.observer):
+                raise ValueError("operatorDesktopsNeedPinnedWorkspaceOriginalGenerationAndOwnedFixtureKit")
+            from operator_desktops import enroll, receipt
+            operator_plan = enroll(args.operator_desktops, tool)
+            report["operatorWorkspace"] = operator_plan
         report["observerSHA256"] = hashlib.sha256(tool.read_bytes()).hexdigest()
         if args.fixture_kit:
             from run import wait_fixture
@@ -463,6 +477,10 @@ def run(args):
                 shell("codesign", "--verify", "--strict", "--deep", str(child_app))
                 rendezvous = args.output.resolve() / name
                 rendezvous.mkdir(mode=0o700)
+                if operator_plan and not children:
+                    receipt(args.operator_desktops, "measurement-" + nonce, {
+                        "subject": operator_plan["subject"], "fixtureNonce": nonce, "hostPID": args.pid,
+                        "generation": generation.name, "hostSHA256": sha, "result": str(args.output.resolve() / "result.json")})
                 child = subprocess.Popen([binary, rendezvous, nonce, str(count), str(offset), "physical-gesture"],
                                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                          start_new_session=True)
@@ -506,6 +524,13 @@ def run(args):
         report["cases"] = {o + "/" + a: {"status": "NOT_RUN"} for o in ("desktop", "sidebar") for a in ACTIONS}
         write(args.output / "result.json", report)
         opening = ready["initial"]
+        if operator_plan:
+            expected = operator_plan["cohort"]
+            if original != operator_plan["opening"] or home != expected["home"]:
+                raise ValueError("operatorOpeningChangedAfterFixtureStart")
+            binding = sample("bind-neighbor " + str(expected["neighbor"]))
+            if binding.get("bound") != expected["neighbor"]:
+                raise ValueError("operatorNeighborBindingRefused")
         if not home_released(opening, home, True):
             raise ValueError("originalWindowsNotAllAtHome")
         permissions = current_permissions(args.pid, sample("permissions")["request"])
@@ -549,6 +574,10 @@ def run(args):
                 not home_released(final_opening, home, True) or final_opening.get("onlyEnrolledOrdinaryVisible") is not True or
                 idle_authority() != initial_authority):
             raise ValueError("normalOpeningChangedBeforeSelection")
+        if operator_plan:
+            mode = final_opening.get("metrics") or {}
+            if mode.get("stageManager") is not False or mode.get("eligible") is not True or mode.get("overview") != 0:
+                raise ValueError("operatorWorkspaceNotInOrdinaryNearpaneDispatch")
         report["opening"]["selectableFixtureGroups"] = controls
         report["operatorPhase"] = "normalOpeningReady"
         write(args.output / "result.json", report)
@@ -582,13 +611,22 @@ def run(args):
                     continue
                 if sample("preferences") != ready["preferences"]:
                     raise ValueError("gesturePreferencesChanged")
-                cycle = Cycle(action, origin, original)
+                neighbor = operator_plan["cohort"]["neighbor"] if operator_plan else None
+                if action == "desktopSwitch" and neighbor is not None:
+                    from operator_desktops import empty_pair, twice
+                    record["neighborEmptyReads"] = twice(lambda: sample("neighbor " + str(neighbor)),
+                        lambda row: empty_pair(row, original, [neighbor]))
+                    direction = "右侧" if operator_plan["cohort"]["direction"] == "right" else "左侧"
+                    print("本次只切换至" + direction + "相邻的操作者空桌面，然后回到当前夹具桌面。", flush=True)
+                cycle = Cycle(action, origin, original, neighbor=neighbor)
                 record["status"] = "NOT_RUN"
                 print("\n" + origin + " / " + NAMES[action] + "：请先移动指针并等待起点确认。", flush=True)
                 limit = time.monotonic() + 70
                 while cycle.state != "done" and time.monotonic() < limit:
                     prior = cycle.state
                     row = sample("observe")
+                    if row.get("status") == "OUTSIDE_OPERATOR_PAIR":
+                        raise ValueError("returnManuallyToOriginalControlledDesktop")
                     # Ownership can start before the pointer reaches its requested origin.
                     # Retain it for cleanup even if this physical case never starts.
                     if not witnessed_generations and active(row, home):
@@ -692,6 +730,7 @@ if __name__ == "__main__":
     enrollment.add_argument("--fixture-kit", type=Path, help="Signed independent-stage build kit supporting physical-gesture")
     parser.add_argument("--test-profile", type=Path, help="Actual Nearpane profile of the dedicated signed-release test account")
     parser.add_argument("--observer", type=Path, help="Previously built physical-gesture observer under its verified AX identity")
+    parser.add_argument("--operator-desktops", type=Path, help="Verified private directory created by operator_desktops.py begin/pair")
     parser.add_argument("--generation", type=Path, help="Active generation of the independent workspace or signed Host on the dedicated test account")
     parser.add_argument("--trackpad", choices=DOMAINS, required=True)
     parser.add_argument("--acceptance-identity", action="store_true", help="Allow the explicitly pinned ad-hoc acceptance copy")

@@ -64,9 +64,10 @@ private func desktop() -> Row? {
           UUID(uuidString: CFUUIDCreateString(nil, uuid) as String) == displayUUID,
           let active = raw[0]["Current Space"] as? Row, let current = active["id64"] as? UInt64,
           let rows = raw[0]["Spaces"] as? [Row], rows.count <= 64 else { return nil }
-    var ordinary = [[String: Any]]()
+    var ordinary = [[String: Any]](), navigationOrder = [UInt64]()
     for row in rows {
         guard let id = row["id64"] as? UInt64, id > 0, let type = row["type"] as? Int else { return nil }
+        if type == 0 || type == 4 { navigationOrder.append(id) }
         if type == 0 {
             guard let uuid = row["uuid"] as? String, let valid = UUID(uuidString: uuid) else { return nil }
             ordinary.append(["id": id, "uuid": valid.uuidString])
@@ -75,7 +76,7 @@ private func desktop() -> Row? {
     guard Set(ordinary.compactMap { $0["id"] as? UInt64 }).count == ordinary.count,
           let activeUUID = active["uuid"] as? String, let valid = UUID(uuidString: activeUUID), active["type"] as? Int == 0,
           ordinary.contains(where: { $0["id"] as? UInt64 == current && $0["uuid"] as? String == valid.uuidString }) else { return nil }
-    return ["display": displayUUID.uuidString, "ordinary": ordinary, "current": current]
+    return ["display": displayUUID.uuidString, "ordinary": ordinary, "current": current, "navigationOrder": navigationOrder]
 }
 // A third-party ordinary surface would make this an uncontrolled user desktop.
 // Preserve the exact visibility rejection without collecting window titles or content.
@@ -260,8 +261,47 @@ private func enroll(_ config: Config) -> [Member]? {
     }
     return Set(result.map(\.number)).count == 3 && Set(result.map(\.pid)).count == 2 ? result : nil
 }
+// Read the existing project census only for the operator's declared test desktops.
+// Publish counts and signed system classifications, never third-party window numbers or titles.
+private func operatorInventory(_ ids: [UInt64], host: pid_t = 0) -> Row {
+    guard AXIsProcessTrusted(), NPReadOnlySpacesOpen() == 1, let first = desktop(),
+          ids.count <= 2, Set(ids).count == ids.count else { return ["status": "UNAVAILABLE"] }
+    var occupancy = Row()
+    if !ids.isEmpty {
+        guard let census = NPContractMemberReport(ids.map { NSNumber(value: $0) } as CFArray, host) as? [String: Row] else {
+            return ["status": "UNAVAILABLE"]
+        }
+        for id in ids {
+            guard let report = census[String(id)], let ordinary = report["ordinary"] as? [Row],
+                  let unknown = report["unresolved"] as? Int, let others = report["otherMembers"] as? Int,
+                  let rows = report["otherDetails"] as? [Row], rows.count == others else { return ["status": "UNAVAILABLE"] }
+            let verified = rows.allSatisfy { detail in
+                guard let code = detail["code"] as? Row, code["apple"] as? Bool == true,
+                      let identifier = code["identifier"] as? String, let layer = detail["layer"] as? Int,
+                      let reverse = detail["reverse"] as? [UInt64], let forward = detail["forward"] as? [UInt64],
+                      reverse == [id], forward == [id] else { return false }
+                return (identifier == "com.apple.dock" && layer == -1) ||
+                       (identifier == "com.apple.WindowServer" && layer == 24)
+            }
+            occupancy[String(id)] = ["ordinaryCount": ordinary.count, "unresolved": unknown,
+                "otherCount": others, "otherVerifiedSystem": verified,
+                "empty": ordinary.isEmpty && unknown == 0 && verified]
+        }
+    }
+    guard let last = desktop(), NSDictionary(dictionary: first).isEqual(to: last) else { return ["status": "UNAVAILABLE"] }
+    let stage = CFPreferencesCopyAppValue("GloballyEnabled" as CFString, "com.apple.WindowManager" as CFString) as? NSNumber
+    return ["status": "OBSERVED", "desktop": last, "occupancy": occupancy,
+            "stageManagerPreference": stage as Any? ?? NSNull(), "uptime": ProcessInfo.processInfo.systemUptime]
+}
+
 private func observe() {
     let args = CommandLine.arguments
+    if args.dropFirst().first == "--operator-inventory" {
+        let values = args.dropFirst(2).compactMap(UInt64.init)
+        guard values.count == args.count - 2 else { emit(["status": "UNAVAILABLE"]); return }
+        emit(operatorInventory(values))
+        return
+    }
     guard args.count == 6, let pid = pid_t(args[1]), let stamp = birth(pid),
           appPath(pid) == args[2], let code = cdhash(pid), code == args[3],
           let fixtureBytes = FileManager.default.contents(atPath: args[4]),
@@ -274,10 +314,15 @@ private func observe() {
     let ids = Set(members.map { "current-desktop-window:\($0.pid):\($0.number)" })
     let groupPrefixes = ["stage-group-select:", "native-held-group:"]
     var scopedCards = ids
+    var operatorNeighbor: UInt64?
     func sample() -> Row {
         let began = ProcessInfo.processInfo.systemUptime
         guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else { return ["status": "BLOCKED", "reason": "hostIdentityChanged"] }
-        let first = desktop(), front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let first = desktop()
+        if let operatorNeighbor, let first, let current = first["current"] as? UInt64, current != home && current != operatorNeighbor {
+            return ["status": "OUTSIDE_OPERATOR_PAIR", "desktop": first]
+        }
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let hit = origin(pid, cards: scopedCards), observed = members.map { $0.read(home, front: front) }
         let state = metrics(pid), extras = ordinaryCohort(Set(members.map(\.number)), host: pid), last = desktop()
         let stable = first != nil && last != nil && NSDictionary(dictionary: first!).isEqual(to: last!)
@@ -298,6 +343,18 @@ private func observe() {
         }
         if command == "preferences" { emit(preferences(args[5])) }
         else if command == "observe" { emit(sample()) }
+        else if command.hasPrefix("bind-neighbor "), let id = UInt64(command.dropFirst(14)) {
+            let order = start["navigationOrder"] as? [UInt64], candidates = start["ordinary"] as? [Row]
+            guard operatorNeighbor == nil, let order, let a = order.firstIndex(of: home), let b = order.firstIndex(of: id),
+                  abs(a - b) == 1, candidates?.contains(where: { $0["id"] as? UInt64 == id }) == true else {
+                emit(["bound": NSNull()]); continue
+            }
+            operatorNeighbor = id
+            emit(["bound": id])
+        }
+        else if command.hasPrefix("neighbor "), let dest = UInt64(command.dropFirst(9)), dest == operatorNeighbor {
+            emit(operatorInventory([dest], host: pid))
+        }
         else if command == "permissions" {
             let nonce = UUID().uuidString
             DistributedNotificationCenter.default().postNotificationName(.init("com.holdsnow.nearpane.preview-metrics.request"),
