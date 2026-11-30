@@ -11,6 +11,10 @@
 
 第一轮[黄色专项 run 46405376149](https://github.com/haohongfei2001-png/nearpane/actions/runs/46405376149)（`be6ba971`）在最后可见原窗 53 发出 op14。原生完成阶段五次 AXMinimized 读取返回 -25204，1 秒子预算结束时没有完整样本，返回 UNKNOWN/detail 230，未进入 post-HIDE 分类或键盘实验。原三窗、Space 清单、两个 fixture 和 CI 桌面完成归还。该次不能判断 f722 已成功 HIDE 后的焦点去向。[原始收据和逐文件摘要](../verification/independent-stage/yellow-focus-46405376149/manifest.json)。
 
+第二轮[专项 run 46406584892](https://github.com/haohongfei2001-png/nearpane/actions/runs/46406584892)（`2eb572a6`）在同一原票内取得成功 HIDE 和 READBACK。32 个完整的期限内样本中，原前台、原 AX 对象、hidden membership、原 frame、应用 active、窗口 key/main 和文本输入 first responder 均保留。最后一次期限内样本距截止约 80.60 ms，另一次完成时已越界 0.15 ms。原探针的取样阈值使独立按键试验未开始，故这一轮仍未证明输入接收端。窗口、Space 和 fixture 全部归还。[原始时序](../verification/independent-stage/yellow-focus-46406584892/manifest.json)。
+
+实体 Mac 断开副屏后实测只剩一个普通 current。台前调度开启时独立控制器在窗口写入前拒绝，正式 Host 无选择输入。临时关闭并回读后，f722 独立引擎 `FOREIGN_ENGINE_PASS`（含黄色按钮）；正式 Host 的第一次 AXPress 已受理，但在启动 worker 前拒绝 profile：Foundation 将验收用 `/private/tmp/…` 规范为 `/tmp/…`。71 轮未见切换，原三窗已双确认归还，14 个原 Space 与原台前调度开关已恢复。无可报告的成功选择耗时。此项归因与云端黄色焦点不同。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
