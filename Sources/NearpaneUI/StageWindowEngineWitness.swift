@@ -1721,8 +1721,27 @@ import NearpaneOrdinaryWindowRuntime
                 focuses.append(observed.focus)
                 continue
             }
-            let state = try Self.classify(observed,claim:claims[key],home:native,display:opening.display,displays:first.displays,
+            let state: StageWindowState.Visibility
+            do {
+                state = try Self.classify(observed,claim:claims[key],home:native,display:opening.display,displays:first.displays,
                                           listedAtHome: keys.contains(key))
+            } catch {
+                if tracing {
+                    // Preserve only this completed original observation. Native
+                    // clear-min can finish before the Host classifies its result;
+                    // a later re-query cannot distinguish that first rejection.
+                    let claim = claims[key]
+                    guardRejection = ["reason": "physical-window-classification",
+                        "onscreen": observed.onscreen, "minimized": observed.minimized,
+                        "membership": observed.membership, "home": native, "listedAtHome": keys.contains(key),
+                        "claimBackend": claim?.backend.rawValue ?? "none", "claimMembership": claim?.member ?? 0,
+                        "claimFrameMatches": claim.map { $0.frame == observed.frame } as Any? ?? NSNull(),
+                        "frontFocusPresent": observed.focus != nil, "frontFocusPID": observed.focus?.pid ?? 0,
+                        "frontFocusBirth": observed.focus?.birth ?? 0, "frontFocusWindow": observed.focus?.number ?? 0,
+                        "frontFocusMatchesOriginal": observed.focus == key]
+                }
+                throw error
+            }
             // A user-minimized original can have no CG description row. Its
             // retained AX receiver still supplied the full independent physical
             // proof above, including actual minimization and bidirectional home
