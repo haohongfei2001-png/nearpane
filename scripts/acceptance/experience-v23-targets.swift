@@ -128,10 +128,14 @@ import Foundation
         }
     }
 }
-let args = CommandLine.arguments
-guard args.count == 3, UUID(uuidString: args[2]) != nil else { exit(2) }
-let delegate = TargetDelegate(manifest: URL(fileURLWithPath: args[1]), nonce: args[2])
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
-app.delegate = delegate
-app.run()
+// A command-line AppKit executable starts on the main thread; enter its actor
+// explicitly before constructing the delegate and running the native event loop.
+MainActor.assumeIsolated {
+    let args = CommandLine.arguments
+    guard args.count == 3, UUID(uuidString: args[2]) != nil else { exit(2) }
+    let delegate = TargetDelegate(manifest: URL(fileURLWithPath: args[1]), nonce: args[2])
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    app.delegate = delegate
+    withExtendedLifetime(delegate) { app.run() }
+}

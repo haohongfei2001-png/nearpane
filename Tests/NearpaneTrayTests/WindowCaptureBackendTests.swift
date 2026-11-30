@@ -128,13 +128,17 @@ struct WindowCaptureBackendTests {
             terminationDeliveryDelayNanoseconds: 500_000_000)
         let capture = Task { try await backend.capture(request(), outputDirectory: f.captures) }
         let deadline = ContinuousClock.now.advanced(by: .seconds(3))
-        var observed = false
-        while ContinuousClock.now < deadline, !observed {
+        func nativeWriteIsPresent() -> Bool {
             if let files = FileManager.default.enumerator(at: f.captures, includingPropertiesForKeys: nil) {
                 for case let url as URL in files where url.pathExtension == "png" {
-                    if (try? Data(contentsOf: url)) == f.png { observed = true; break }
+                    if (try? Data(contentsOf: url)) == f.png { return true }
                 }
             }
+            return false
+        }
+        var observed = false
+        while ContinuousClock.now < deadline, !observed {
+            observed = nativeWriteIsPresent()
             if !observed { try await Task.sleep(for: .milliseconds(10)) }
         }
         try #require(observed, "Fixture must finish writing before cancellation")

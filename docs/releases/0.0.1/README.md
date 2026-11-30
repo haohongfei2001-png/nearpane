@@ -113,3 +113,21 @@ python3 scripts/prepare-update-appcast.py \
 [`prepare-update-appcast.py`](../../../scripts/prepare-update-appcast.py) 重新执行门禁、校验 App / ZIP 完全一致、检查正式 Release 与 tag 指向，并匿名下载核对已公开的 ZIP，才会使用既有 Keychain 签新 feed。它不上传文件。成功后只将生成的 `appcast.xml` 原字节替换到 `website/updates/nearpane/appcast.xml`，把已取得 GO 的官网清单一并交给现有 Pages 发布；回读线上 feed 的 SHA / 签名及 103 enclosure。不能手工修改签名 XML、撤换公钥或清空 101 feed 来提前发布。
 
 最后保留 101→103 的实际用户更新结果、启动后身份、资料及设置对照；如果预发布升级证据只覆盖工程前驱，须明确记录其范围，不能据此冒称正式 101 的生产通道已验证。
+
+## 复用既有私有升级夹具
+
+已只读核对原 Mac 脚本：旧 build 100 的编译成果可以复用，但其已签名 `seal-*` App 内绑定的是会到期的 GitHub Draft 重定向 URL。旧 URL 失效后，原流程要求 `--seal-only` 为新的 URL 重签、公证并贴票；不重新编译。不能修改已签名 App 的 Info.plist 后沿用旧公证结论。正式 101 的生产 feed 始终不改。
+
+[`stage-private-upgrade-103.py`](../../../scripts/acceptance/stage-private-upgrade-103.py) 默认只读检查冻结 103 ZIP 和原脚本固定摘要；加 `--stage` 仅生成两个目标改为 103 的私有 feed 工具副本及 `commands.json`，不会执行其命令、签名、上传、启动或访问个人 profile：
+
+```bash
+python3 -B scripts/acceptance/stage-private-upgrade-103.py \
+  --legacy-acceptance "$HOME/Library/Caches/NearpanePublicAcceptance/automatic101-51e81b8/acceptance" \
+  --candidate "$candidate" --release-id EXACT_103_PRIVATE_DRAFT_ID \
+  --target-asset-id EXACT_103_ZIP_ASSET_ID \
+  --output /private/tmp/nearpane-auto-update-20261129/acceptance/upgrade103-tools-UNIQUE
+```
+
+`--stage` 后仍由发行负责人逐条执行计划：准备新私有 feed，再复用原 `build100-update-baseline.py --seal-only --run upgrade-001`。该脚本继续验证原 51e 源码、原 101 冻结输出及 `prepared` 摘要，依赖原临时目录仍存在；每次生成新的 `seal-*`，同时更新原 run 的 current 指针。旧 `seal-*` 与其原始收据保留。原 notary profile 为 `Riftlet-Notary`，工具目录为 `/private/tmp/nearpane-auto-update-20261129/sparkle-tools-2.10.1/bin`。这些是已读脚本的配置，不代表本轮已执行成功。
+
+原 `prepare-personal-upgrade.py` 硬编码旧 7f 的运行身份，原 `seal-and-launch-upgrade.py` 硬编码 101 资产并会启动 App；不得直接重跑。root 需先核验当前正式 101 的 PID／世代／路径／签名并正常退出，确认无 Host 和 writer 锁可独占后，沿原流程复制整个 profile 并核对复制前后清单，另存偏好快照。只在新工程运行副本中安装 103，保留 `/Applications/Nearpane.app` 原 101。资料比较记录模块更新、访问时间等真实差异；失败时保留证据，不强制退出、不无条件覆盖用户 profile。偏好恢复使用 `public-000-preferences.swift` 的按键比较恢复，正式 101→103 留待生产发布后补验。
