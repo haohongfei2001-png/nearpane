@@ -376,6 +376,7 @@ static BOOL yellowRetainedEndpoint(NSArray *rows,double deadline,NSMutableDictio
     return retainedRun>=2;
 }
 static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
+    NSArray *beforeInventory=allSpaces();
     NPRequest r=windowRequest(target);NPReceipt receipt={0};
     r.timeout_ms=3000;target[@"attempted"]=@YES;writeCount++;
     NSMutableArray *heartbeats=[NSMutableArray array];__block double next=0;
@@ -393,6 +394,30 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
         @"originalHome":@(home.id),@"inFlightOwnerHeartbeats":heartbeats,@"hideStatus":@(receipt.status),@"hideDetail":@(receipt.detail),@"naturalConvergence":@NO,@"retainedAtObservedEndpoint":@NO} mutableCopy];
     if(!hidden){
         record[@"outcome"]=@"originalHideUnconfirmed";
+        if(lastRequestFinished && receipt.status==NP_UNKNOWN && receipt.detail==231) {
+            NSDictionary *first=yellowAtHomeMinimized(target,receiver,reader);
+            pump(.100);
+            NSDictionary *second=yellowAtHomeMinimized(target,receiver,reader);
+            NSArray *afterInventory=allSpaces();
+            BOOL protected=receipt.owned==targets.count-1 && [beforeInventory isEqual:afterInventory] &&
+                [first[@"verified"] boolValue] && [second[@"verified"] boolValue] &&
+                yellowKeyFront(first[@"front"],target,YES) && yellowKeyFront(second[@"front"],target,YES) &&
+                [second[@"fixture"][@"uptime"] doubleValue]>[first[@"fixture"][@"uptime"] doubleValue];
+            for(NSDictionary *sample in @[first,second]) {
+                NSDictionary *fixture=sample[@"fixture"];
+                protected=protected && [fixture[@"active"] isEqual:@YES] &&
+                    [fixture[@"key"] isEqual:@NO] && [fixture[@"main"] isEqual:@NO];
+            }
+            NSMutableArray *bystanders=[NSMutableArray array];
+            for(NSDictionary *other in targets)if(other!=target) {
+                NSDictionary *row=observe(other,[other[@"parking"] unsignedLongLongValue],NO);
+                [bystanders addObject:row];protected=protected && [row[@"verified"] boolValue];
+            }
+            record[@"guardedReturn"]=@{@"first":first,@"second":second,@"otherWindows":bystanders,
+                @"beforeInventory":beforeInventory?:NSNull.null,@"afterInventory":afterInventory?:NSNull.null,
+                @"nativeOwnedCount":@(receipt.owned),@"retired":@NO,@"verified":@(protected)};
+            record[@"outcome"]=protected?@"nativeMinimizationPreservedWithoutHandoff":@"guardRefusalUnconfirmed";
+        }
         // Diagnose the observed original AX transport failure once, only while
         // its process identity and original budget are still verifiable. A
         // failed native receipt is terminal irrespective of this observation.
@@ -487,7 +512,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     if(prepared){
         NSDictionary *record=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=record;result[@"outcome"]=record[@"outcome"];
-        result[@"observed"]=record[@"naturalConvergence"];
+        result[@"observed"]=@([record[@"naturalConvergence"] boolValue] || [record[@"guardedReturn"][@"verified"] boolValue]);
         if([record[@"retainedAtObservedEndpoint"] boolValue]){
             double remaining=[record[@"deadline"] doubleValue]-yellowNow();
             if(remaining>0)pump(remaining);

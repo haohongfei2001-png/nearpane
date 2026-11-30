@@ -771,8 +771,14 @@ import Security
                 let until = ContinuousClock.now.advanced(by: .seconds(5))
                 var retired = false
                 while ContinuousClock.now < until {
-                    if let spaces = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64], spaces.count == 1,
-                       spaces[0] != first.home, cg(first.window.number)?.visible == false { retired = true; break }
+                    if let group = groupIDs[first.window.number],
+                       let held = feed.stageEngine.heldGroups.first(where: { $0.id == group && $0.state.window == first.key }),
+                       held.state.visibility == .stageSpace, let hidden = held.state.hiddenSpaceID, hidden != first.home,
+                       let spaces = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64],
+                       spaces == [hidden], cg(first.window.number)?.visible == false {
+                        retired = true
+                        break
+                    }
                     feed.changed(); try await Task.sleep(for: .milliseconds(80))
                 }
                 if retired, let group = groupIDs[first.window.number] {
@@ -781,6 +787,9 @@ import Security
                     record("yellowButtonRouting", ["retiredIntoHiddenSpace": true, "restored": true])
                 } else { report["yellowButtonRouting"] = "FAIL" }
             } else { report["yellowButtonRouting"] = "BLOCKED" }
+            guard report["yellowButtonRouting"] as? String == "PASS" else {
+                throw Failure(reason: "yellowRetirementOrRestoreUnconfirmed")
+            }
             productPassed = true
             report["status"] = "PRODUCT_R4_PASS"
             report["reason"] = "realR4ButtonsDispatchedAndReadBack"

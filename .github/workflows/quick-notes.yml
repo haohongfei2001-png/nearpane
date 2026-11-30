@@ -83,6 +83,9 @@ jobs:
       - name: Exercise Quick Notes native input, screenshots and process recovery
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app
+      - name: Verify note completion and disclosure on the packaged sidebar
+        if: ${{ !cancelled() && github.head_ref == 'pro/independent-stage-engine-20261126' && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
       - name: Archive build candidate without publishing
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: |
@@ -113,6 +116,7 @@ jobs:
           name: Nearpane-quick-notes-evidence
           path: |
             build/quick-notes-evidence
+            build/quick-notes-usage-evidence
             build/unified-workbench-evidence
             build/sidebar-visual-v2-evidence
             build/sidebar-desktop-evidence
