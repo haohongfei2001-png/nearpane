@@ -1,0 +1,496 @@
+{
+  "format": 1,
+  "scope": "Original UI/import/source/lyric-sample/artwork/harness receipts and existing reference-media hash index; raw private contents remain local.",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T09:04:38.160403+00:00",
+  "rawContentsIncluded": false,
+  "profileBackupContentsRepresentedByOriginalManifest": true,
+  "receipts": [
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "artwork-current-windows.json",
+      "bytes": 484,
+      "sha256": "f69460b68fad3091d4a7c219aad1ea8582b55405982da75394e49abb9462cba6"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "artwork-data-readback.json",
+      "bytes": 968,
+      "sha256": "63bc1de7718f0cce4c510bf9bcc90d4b2cfa570c6ef798d72247815c553d50f6"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "artwork-hover-tree.json",
+      "bytes": 3186,
+      "sha256": "16c7b26e1afd45d4505ad1df2e5be4bc7716f0033e726a632c43e958ba2cf2f8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "artwork-settled-hover.json",
+      "bytes": 424,
+      "sha256": "7543fe457f8531e7ca58fe5d95a6af29fce87c90fcf6727df7a54928bd720fb7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "artwork-visual-result.json",
+      "bytes": 1770,
+      "sha256": "0aa2a15e5d022cab68a42bad444cff287d9822d34aa851dfa70a2a88d2686cbc"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-after-main-tree.json",
+      "bytes": 9956,
+      "sha256": "378ffd0bda360bed546ad10c9bc66e4750e9b3c3aa34f8525e8034b6a9920c1b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-after-sidebar-tree.json",
+      "bytes": 1383,
+      "sha256": "fce89ba381019bb429652d4719e4200cbe2f6dd08665daaf26295cb2fa24b407"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-after-windows.json",
+      "bytes": 594,
+      "sha256": "40c8bb51adedda3743797849ce8f6df14283f509e29d98ee68625bcff38d18f9"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-before-confirm-tree.json",
+      "bytes": 16312,
+      "sha256": "dbc5a4bd2090d33928e3809db90958336e9991ca856c7ef4b6a45dbbf0a4db33"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-before-tree.json",
+      "bytes": 9956,
+      "sha256": "babbb08154864df5021809cea3e27c80765b676121b633cbd7ad29dca576d8ee"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-bound-document.json",
+      "bytes": 2027,
+      "sha256": "e34566ca13747fada815f188284d0aa454dc6f83c4e5bdae0deb02090e946dfc"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-confirm-action.json",
+      "bytes": 395,
+      "sha256": "513448cfe89f782b70cb81fa7a3707e34c145fadd1e4d7936915262927616a1c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-confirm-focus-field.json",
+      "bytes": 1008,
+      "sha256": "1adb9e18511538ba7869278380ebf987cbc6b343a06d38ba3cff29e96aaf71c8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-confirm-path.json",
+      "bytes": 771,
+      "sha256": "40439fe40a8603f6f3c785ce298df9c566d8eebfc68303c3a99ff3e2416a9cbc"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-confirm-raise-sheet.json",
+      "bytes": 553,
+      "sha256": "ef0509c178b555df4325cbd30dcf951634c15625450ee08924db807ce638713c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-diagnostic-before-focus.json",
+      "bytes": 570,
+      "sha256": "4064f69cb74d383ca7bf064eff38afc155f706547a01677ea5a8080e402f91f8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-dialog-tree.json",
+      "bytes": 10090,
+      "sha256": "0f043be7f09085c52807a3db4b202702339991684e9e4e6a3bd90f4bf3397fe7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-dialog-windows.json",
+      "bytes": 593,
+      "sha256": "e7a3847745cc34e29c366edc54de58eb8e10b0c986446e4320955b86a9184f3b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-file-selected-tree.json",
+      "bytes": 16309,
+      "sha256": "df9f2be656563a87a3774c00087055753e12f712517299010b6a5747849f4845"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-file-selected.png",
+      "bytes": 307785,
+      "sha256": "063379f43afb263157441cfa5217f09df053578684d47b4a164d7bff12510de7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-foreground-after-open.json",
+      "bytes": 1073,
+      "sha256": "7929bbc9bc657f47f6cd47238c7322265f0ff9d0171a1fb240ff0f01d1d9beed"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-foreground-before.json",
+      "bytes": 1073,
+      "sha256": "3a7a1047425fa7b09a0ede97f376ba0c4ad3de6414f8a7a3bf9e7c26bd2e0098"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-fresh-windows.json",
+      "bytes": 681,
+      "sha256": "a649c607e0378472f04ee0887438ee1382223998dbbaaef818f6ecea80143de2"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-go-folder.json",
+      "bytes": 486,
+      "sha256": "dbcee81be5c80834814fe525eb323e8bc56fbc9d221ddaa6e559f042d3364685"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-goto-tree.json",
+      "bytes": 20484,
+      "sha256": "9f892a68f133c6bfa174151b07c60ed3725471c117af0eab1325bc1f93693669"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-goto-windows.json",
+      "bytes": 675,
+      "sha256": "744d54865ef31756f84c58812e81e212a62dd979d3da367adedd23193a8661c0"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-index-after.json",
+      "bytes": 454,
+      "sha256": "0b125f2e16165bc67a972d631abcda84447125e5af65239f77c1199e0fd2f6c0"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-open-dialog.json",
+      "bytes": 415,
+      "sha256": "cf5064c91def26f84a71dadc1e0ddb8b7817fd57a29e7a91142aaef7795c4b05"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-openpanel-tree.json",
+      "bytes": 16519,
+      "sha256": "3280d9dca1eeebf25a2f7f6002dd7db105a393edc6a3e7cddab9342a2873a1b7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-raise-sheet.json",
+      "bytes": 384,
+      "sha256": "a9ee5f4d700cc36f500ba1a15f9850b77bd823ebcb8fe22d4cafda118ed93e20"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-ready-observations.json",
+      "bytes": 166,
+      "sha256": "08eaf1d71187c44a765d619392b31a7f6bf983fe1bd2fdf89e2c257e514e021f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-ready-tree.json",
+      "bytes": 16311,
+      "sha256": "f3b8993477ddd003f67db1d72add4c70647cbbd476ba12e772d25c7c8daeee80"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-set-folder.json",
+      "bytes": 383,
+      "sha256": "4d771f1d604e86df3abfcaf11b2c81bd5faef0d5511242cce1d126570b54cb8a"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-settled-set-folder.json",
+      "bytes": 383,
+      "sha256": "c4c6eae8891d1ef6d17617fc92447eae74c37b57c5f236b1e4b13ab943cad5f0"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-stable-field-tree.json",
+      "bytes": 20540,
+      "sha256": "545f365552ae9f52981c1589a0771feaaa5a8532f61201dfa06ec33a9209b837"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-stable-raise-sheet.json",
+      "bytes": 553,
+      "sha256": "4d870bb1f22ef1ca1e2d1da8fe1df79377be7a5170d22d5d814964eae8a4c225"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-stable-set-folder.json",
+      "bytes": 745,
+      "sha256": "83c2a700f601a2bfb36008731f6990e7a9a58cd222565c42862a76d537da0b43"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-import-window-settle.json",
+      "bytes": 655,
+      "sha256": "61b6c98225b572045b104ef7e930bdcef9313729e13c9bb002436bd823dd417c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-source-main-tree.json",
+      "bytes": 6302,
+      "sha256": "559359d4dbbec23bfeeeeffa64d16d8bcc69814be0e5918a310b2ede9996d791"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-source-open-settled.json",
+      "bytes": 394,
+      "sha256": "7a10cc0bc568a241e2e0a00ae9733c5a852b6cca84213a556e3c05b371e8c351"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-source-open.json",
+      "bytes": 76,
+      "sha256": "5ae6218341e16d9d6a8c0d960692cceb6161efd43b32edd732852b963b51ebd1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyric-source-windows.json",
+      "bytes": 484,
+      "sha256": "9c0f098195f68fc5b717550a6de8d744da1d4903b0de1ebe5ebe5690d16c4d14"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-live-result.json",
+      "bytes": 1553,
+      "sha256": "e63b99ece589c03e20b6e2f8e0e9420b6934d67ad57e5d4a0206efebf0bd88a7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-playback-hover.json",
+      "bytes": 533,
+      "sha256": "532f73986613078641e3d3bc87cb0ce8ba9b6846120bfc12edb0cd35a73dbcc1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-playback-original.json",
+      "bytes": 135,
+      "sha256": "b667039c7090757e5a820544f3c8ae538e0cbab42c0c3c4a7e801459779bc3eb"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-playback-play.json",
+      "bytes": 110,
+      "sha256": "7b62310308f76706252c855e4ec25cb47b89dbd5534e22ce3f87d6dd57e4c31b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-playback-restored.json",
+      "bytes": 135,
+      "sha256": "41dcefa49e7d8e3d90b59ef6f85b86d5991301eead5b1ebca16e8a9cf1af2f55"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "music-cover-current-sidebar.png",
+      "bytes": 43161,
+      "sha256": "91ae6a9946574430b83d070815892d7744058708c39b37a021de8dd0aadcb1a4"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "music-cover-hover-sidebar.png",
+      "bytes": 53287,
+      "sha256": "a90e5eaf74be32d7999d8de046e47fac282fdd661256824724a1a2de672019e1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "music-current-artwork.jpg",
+      "bytes": 486932,
+      "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "profile-before-lyric-import-manifest.json",
+      "bytes": 46451,
+      "sha256": "e70208ecfae1f94d7b51c5b111fbadefd9b1ed7a4abb77808b15ae21bb5de176"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "sample-real-lyrics.py",
+      "bytes": 6307,
+      "sha256": "d6b76767c4a4542c135d5907b2c632436f3ceb6ed6a6bc4a531292324cf58444"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-hover-observation-00.json",
+      "bytes": 5602,
+      "sha256": "a02053592b00df6f9fcbeca4c575a45f67389654203554b456e5126bec291638"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-live-progress.json",
+      "bytes": 4422,
+      "sha256": "c4857c70b4a1a718e01a37c1da8bbd4574178e036b38e3ee0a98ff676e670d25"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-live-result.json",
+      "bytes": 5245,
+      "sha256": "4e913bf589b598d0d0d8861191f0b14bba125a85f7ccbe104ba202ba43ecb446"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-pause-initial-tree.json",
+      "bytes": 5582,
+      "sha256": "6693e1f24e18098b1f6d86ae65f99adc16b5856ad8efe76179ae46972e09e494"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-pause-initial.json",
+      "bytes": 136,
+      "sha256": "2e44a796d898fa37aba54412a00b14de293689964b735ebd1603c9808c7c8976"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-pause-retained-tree.json",
+      "bytes": 5582,
+      "sha256": "0614e14eecfa6204ad2a5a697f45a8f2042310bc9b087d120e776831bf1bf86c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-pause-retained.json",
+      "bytes": 136,
+      "sha256": "00dd4b0e25afab6b60ea19be05d37f25446a84a13195ca3c82c8b4cbe4568c75"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-pause-retained.png",
+      "bytes": 50327,
+      "sha256": "318250e026008a361fb432857c3001950b4c9c201ab624650164ca2c89abb155"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-hover.json",
+      "bytes": 525,
+      "sha256": "30b034f38bcac3bdb8d98c16b683ec9df70a668227abc53e7e70db4a05de28c5"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-original.json",
+      "bytes": 135,
+      "sha256": "71963ef4fede91a723c79be67cbf038eaf05da196ae3ba49785d24919c8d0cf2"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-pause-hover.json",
+      "bytes": 517,
+      "sha256": "dd03cfc7e9c1acb03d5a5018ec1ae39b69f13a2718f91e87a3bdab35449ff7ca"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-pause.json",
+      "bytes": 525,
+      "sha256": "872b401851808d2df44960379b42c2af3885583da669dde2b5211c1d7613ad9f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-play.json",
+      "bytes": 524,
+      "sha256": "f9b9949a99f56b9d0370aebc96032cf48e32de66894563707cb819e54dd76b7f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-playback-restored.json",
+      "bytes": 135,
+      "sha256": "879bebf95f26a099736823254b16519ac1b304c6146c7df8bbc7a509bf20680f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-00-music.json",
+      "bytes": 137,
+      "sha256": "a8eb1004d5af679b43770bb50845a8848a7f7add6023258205df795f37910685"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-00-tree.json",
+      "bytes": 5575,
+      "sha256": "ca09ea66aa407c770b150d0bd3ea0c8a80e31b7efc0c586d97f99db94549b54d"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-01-music.json",
+      "bytes": 137,
+      "sha256": "17c56f1b3a1362b1a411804ea0f9f300cb9c56c934dcb25a50382136b846501e"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-01-tree.json",
+      "bytes": 5582,
+      "sha256": "377adb1ad59c9af92a969d1fd6c9ea53450558ceba2282506c616b04c5a94ea9"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-02-music.json",
+      "bytes": 136,
+      "sha256": "5bc4ccf9e2b2952351cefa2a207fc49ea21220f261924e9a9877eefe430fde36"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-02-tree.json",
+      "bytes": 5584,
+      "sha256": "35b632144b4c050e65a7609809ffd4e41dfcf39ae1d8c0380b5ebcdb5043a155"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-03-music.json",
+      "bytes": 137,
+      "sha256": "67695021b639aa2942ae826e61f23e09d2221da7d4e130f79dd4e114b402e833"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-03-tree.json",
+      "bytes": 5584,
+      "sha256": "75466d96a905ba39c912681f35ccab32d3d96622899b619b0dcb40530b4973f1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-04-music.json",
+      "bytes": 137,
+      "sha256": "1c5d2c8d93bff389c43a21f9a028e7a35572057412651ae2a2bb4fe485da12c3"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-04-tree.json",
+      "bytes": 5582,
+      "sha256": "fee9a0c748da170a6f790f67c0f69cd51272d15a22c0b9d81f437405d2089b41"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-05-music.json",
+      "bytes": 137,
+      "sha256": "d49c506770b41f27a89df5d3cca11dd221d7a40a505e111c3a3da42e217e75fe"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/lyrics-sample-05-tree.json",
+      "bytes": 5584,
+      "sha256": "954ba2e33164b1e320be12dd0160278e9be06c20f53c3e7a07078a3a4cac1a79"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "lyrics-attempt-02/sample-real-lyrics.py",
+      "bytes": 6826,
+      "sha256": "5f3d9a13dff93567cec544a84c0f7805994e8cc43352c46de30fd5ad1d0d7708"
+    },
+    {
+      "rootAlias": "existing-licensed-media",
+      "name": "good-to-go-selected-sourceclock.lrc",
+      "bytes": 345,
+      "sha256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d"
+    },
+    {
+      "rootAlias": "existing-licensed-media",
+      "name": "simple-life-cover.jpg",
+      "bytes": 486932,
+      "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682"
+    }
+  ]
+}

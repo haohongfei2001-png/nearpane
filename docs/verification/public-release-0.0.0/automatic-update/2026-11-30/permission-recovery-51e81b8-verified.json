@@ -1,0 +1,124 @@
+{
+  "format": 1,
+  "gate": "permission_deny_reauthorize_recover",
+  "status": "PASS_SCOPED_EXISTING_AUTOMATION_PERMISSION_REVOKE_REGRANT_RECOVER",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T08:31:18.490891+00:00",
+  "scope": "Independent read-only review of the recorded existing Nearpane-to-Music Automation grant withdrawal, explicit product denial guidance, normal reauthorization and recovered native playback controls. No new UI or playback operation was performed by this verifier.",
+  "candidate": {
+    "version": "0.0.0",
+    "build": "101",
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "executableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "installedSignatureCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "teamIdentifier": "ZB9D4T66QB",
+    "installedStrictDeepSignatureVerification": "PASS",
+    "recordedHostPID": 48517,
+    "recordedHostBirthMicros": 1795965747008950,
+    "allRecordedHostActionPathsMatchVerifiedInstalledApp": true,
+    "freshRunningCodeSignatureInspectionPerformed": false
+  },
+  "rawEvidenceReview": {
+    "originalResultHashMatched": true,
+    "all24ReferencedReceiptHashesMatched": true,
+    "hostReceiptsWithConsistentIdentity": 14,
+    "systemSettingsReceiptsWithConsistentIdentity": 6,
+    "allReadbackTreesUntruncated": true,
+    "actionAndReadbackUptimeOrderVerified": true,
+    "nativeActionSuccessIsCorroboratedByFollowingStateReadback": true
+  },
+  "systemAuthorization": {
+    "service": "AppleEvents Automation",
+    "clientBundleID": "com.holdsnow.nearpane.alpha",
+    "targetBundleID": "com.apple.Music",
+    "method": "normal System Settings permission switch",
+    "targetOwnershipEvidence": "The sole Music checkbox is in the immediately following row beneath the expanded Nearpane entry of the same AXOutline; its control bounds match the action receipt. AXOutline presents these rows as siblings, not as a nested heading ancestor.",
+    "observedSwitchValues": [
+      1,
+      0,
+      0,
+      1
+    ],
+    "originalAuthorizationRestored": true,
+    "firstConsentDialogTested": false
+  },
+  "productGuidance": {
+    "checkControlIdentifier": "nearpane-lyrics-authorize-apple-music",
+    "feedbackIdentifier": "nearpane-lyrics-authorization-apple-music",
+    "observedSequence": [
+      "allowed",
+      "denied_with_System_Settings_Automation_guidance",
+      "allowed"
+    ],
+    "rawAXTextIncluded": false,
+    "numericAppleEventsDenialErrorCaptured": false,
+    "errorCodeBoundary": "The runtime evidence is the explicit product feedback; no numeric AppleEvents denial result was captured or inferred as an independently observed code."
+  },
+  "businessRecovery": {
+    "nativePlayAndPauseActionReceiptsVerified": true,
+    "controlIdentifier": "lyric-playback-toggle",
+    "separateRecordedMusicReadbacks": [
+      {
+        "stage": "before",
+        "state": "paused",
+        "positionSeconds": 68.321998596191,
+        "observedAtUTC": "2026-11-30T08:26:01.018377+00:00"
+      },
+      {
+        "stage": "playing",
+        "state": "playing",
+        "positionSeconds": 69.388000488281,
+        "observedAtUTC": "2026-11-30T08:26:03.063131+00:00"
+      },
+      {
+        "stage": "paused",
+        "state": "paused",
+        "positionSeconds": 69.761001586914,
+        "observedAtUTC": "2026-11-30T08:26:04.209401+00:00"
+      },
+      {
+        "stage": "restored",
+        "state": "paused",
+        "positionSeconds": 68.321998596191,
+        "observedAtUTC": "2026-11-30T08:26:04.857213+00:00"
+      }
+    ],
+    "sameRecordingAcrossAllFourReadbacks": true,
+    "sidebarToggleMatchesPlayingAndPausedStates": true,
+    "originalPlaybackStateAndPositionRestored": true,
+    "MusicWasNotPolledAgainByThisVerifier": true,
+    "recordingIdentityIncluded": false
+  },
+  "securityBoundary": {
+    "observedTestRoute": "Normal macOS System Settings switch changes and normal product controls; no security-policy relaxation is part of the observed sequence.",
+    "operatorReportedNoTCCDatabaseEditingOrSecurityBypass": true,
+    "verifierPerformedNoUIPlayerTCCOrSystemPolicyChanges": true,
+    "existingInstallAndUpdateNotRepeated": true
+  },
+  "notClaimed": [
+    "First-ever Automation consent dialog or a clean-account initial denial",
+    "Direct observation of the numeric AppleEvents denial error",
+    "Every permission domain or every player",
+    "A new live-process code-signature observation by this verifier",
+    "Correctness of the current track artwork or lyrics",
+    "Product screenshot, browser attachment, drag or overall release qualification"
+  ],
+  "releaseDecision": "HOLD_OTHER_REQUIRED_BUSINESS_GATES_REMAIN",
+  "publicSafety": {
+    "privateAbsolutePathsIncluded": false,
+    "rawAXTreesIncluded": false,
+    "lyricsIncluded": false,
+    "trackIDsIncluded": false,
+    "privatePreferencesIncluded": false,
+    "credentialsOrTokensIncluded": false
+  },
+  "evidenceIndex": {
+    "path": "permission-recovery-51e81b8-evidence-index.json",
+    "sha256": "ad1138ab88da26f5990388e0d16e3d76cc3448dc35926b80b43ae60b2dc493fc",
+    "receiptCount": 25
+  },
+  "originalResult": {
+    "name": "permission-recovery-result.json",
+    "sha256": "0c77f5835380c7594901595bc542413fb0c05aa1b8ce9a2595e97a6f1e95115e"
+  }
+}
