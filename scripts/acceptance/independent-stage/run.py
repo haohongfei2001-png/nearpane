@@ -505,7 +505,7 @@ def ci_workspace(apps, out, env, operation, suffix=""):
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
                    trace_policy="diagnostic", yellow_focus=False):
-    if product_scenario not in ("full", "switching"):
+    if product_scenario not in ("full", "switching", "rapidSelection"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
         raise ValueError("unknownTracePolicy")
@@ -637,7 +637,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 product["hostCrashRecovery"] = "NOT_RUN"
                 product.update({key: "NOT_RUN" for key in LIFECYCLE_CHECKS})
                 product["lifecycleReceipt"] = {"status": "NOT_RUN", "reason":
-                    "switchingMeasurementOnly" if product_scenario == "switching" else "mainR4AndCrashRestartCleanupRequired"}
+                    {"switching": "switchingMeasurementOnly", "rapidSelection": "rapidSelectionMeasurementOnly"}.get(
+                        product_scenario, "mainR4AndCrashRestartCleanupRequired")}
                 if product_scenario == "switching":
                     # Preserve actual failures. A claimed completion must belong
                     # to this explicit measurement; a full-pass receipt cannot
@@ -649,6 +650,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                              or product.get("foreignWindowReadback") is not True or product.get("cleanup") is not True)):
                         product = dict(product, originalStatus=product.get("status"), originalReason=product.get("reason"),
                                        status="UNKNOWN", reason="switchingMeasurementReceiptUnconfirmed")
+                if product_scenario == "rapidSelection" and product.get("status") in (
+                        "PRODUCT_R4_PASS", "MEASUREMENT_COMPLETE", "RAPID_SELECTION_COMPLETE"):
+                    handoff = product.get("rapidSelection") or {}
+                    valid = (product_process.get("exit") == 0 and product.get("status") == "RAPID_SELECTION_COMPLETE"
+                             and product.get("productScenario") == product_scenario and product.get("purpose") == "product"
+                             and product.get("nonce") == nonce and product.get("actualR4Inputs") == 3
+                             and product.get("qualificationGranted") is False and product.get("cleanup") is True
+                             and product.get("foreignWindowReadback") is True and handoff.get("complete") is True)
+                    if not valid:
+                        product = dict(product, originalStatus=product.get("status"), status="UNKNOWN",
+                                       reason="rapidSelectionHandoffReceiptUnconfirmed")
                 if product_scenario == "full" and product.get("status") == "PRODUCT_R4_PASS" and product.get("cleanup") is True:
                     phase = "productCrash"
                     crash = run_host_crash(executable, apps["Controller"]["executable"], config, engine,
@@ -719,7 +731,7 @@ def main():
     p.add_argument("--scope", choices=("source", "runtime", "all"), default="all")
     p.add_argument("--archive", type=Path, help="existing production Rust static archive; built if omitted")
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
-    p.add_argument("--product-scenario", choices=("full", "switching"), default="full",
+    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
@@ -778,8 +790,14 @@ def main():
     runtime = summary["runtime"] if isinstance(summary["runtime"], dict) else {}
     runtime_failed = any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                          ("status", "engine", "R4ProductPath", "platformForeignMechanism", *SYSTEM_CHECKS))
-    if a.scope in ("runtime", "all") and product_host is not None and runtime.get("R4ProductPath") != "PASS":
-        runtime_failed = True
+    if a.scope in ("runtime", "all") and product_host is not None:
+        if a.product_scenario == "rapidSelection":
+            children = runtime.get("fixtureCleanup", [])
+            runtime_failed |= (runtime.get("R4ProductPath") != "RAPID_SELECTION_COMPLETE"
+                               or runtime.get("engine") != "PASS" or len(children) != 2
+                               or any(child.get("exit") != 0 for child in children))
+        elif runtime.get("R4ProductPath") != "PASS":
+            runtime_failed = True
     if a.yellow_focus and runtime.get("status") != "OBSERVED":
         runtime_failed = True
     return 1 if source_failed or candidate_failed or runtime_failed else 0

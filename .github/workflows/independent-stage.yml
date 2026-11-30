@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, rapid-selection]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -57,6 +57,36 @@ jobs:
             ${{ runner.temp }}/yellow-focus/**/*.jsonl
             ${{ runner.temp }}/yellow-focus/**/*.log
           if-no-files-found: error
+          retention-days: 30
+  rapid-selection:
+    name: Three overlapping Release sidebar selections
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'rapid-selection') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[rapid-selection]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NEARPANE_RUN_ID: rapid-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        run: bash scripts/build-app.sh release
+      - name: Verify final focus and return after three real inputs
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/rapid-selection" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario rapidSelection --iterations 1 --no-host-sampling
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-rapid-selection-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/rapid-selection/**/*.json
+            ${{ runner.temp }}/rapid-selection/**/*.jsonl
+            ${{ runner.temp }}/rapid-selection/**/*.log
+            !${{ runner.temp }}/rapid-selection/**/*.app/**
+          if-no-files-found: warn
           retention-days: 30
   performance-comparison:
     name: Controlled R4 latency (ABBA)
@@ -182,7 +212,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || inputs.native_lane == 'yellow-focus')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'rapid-selection'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:
