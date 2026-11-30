@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 
 import feedback_capture
 from build import build, ROOT
-from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
+from evaluate import lifecycle_baseline_verified, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
@@ -861,7 +861,9 @@ def record_cursor_occupants(product, engine, matched, worker_read, product_dir, 
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False):
+    if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
+        raise ValueError("the read-only lifecycle baseline requires the full product Host")
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -949,13 +951,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace_cleanup = None
     product_launch_attempted = False
     workspace_before_fixtures = None
-    short_baseline = product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl")
+    short_baseline = product_lifecycle_baseline or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl")
     if native_control:
         config["nativeFullscreenControl"] = True
     if product_scenario in ("naturalSibling", "lastVisibleYellow") or native_control:
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if short_baseline:
-        config["engineScenario"] = "mixedSelectionBaseline"
+        config["engineScenario"] = "productLifecycleBaseline" if product_lifecycle_baseline else "mixedSelectionBaseline"
     if yellow_focus:
         config["engineScenario"] = "yellow-focus"
         config["hostedKeyboardProbe"] = True
@@ -1061,6 +1063,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                            and engine.get("nonce") == nonce
                            and all(type(engine.get(k)) is int and engine[k] == 0 for k in ("windowWrites", "setupAXWrites", "fixtureFocusCommands"))
                            and engine.get("cleanup") is True and engine.get("qualificationGranted") is False)
+            if product_lifecycle_baseline:
+                baseline_ok = baseline_ok and lifecycle_baseline_verified(engine,config)
             if (not short_baseline and not yellow_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
                     and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0
                     and engine.get("cleanup") is True):
@@ -1282,6 +1286,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   tracePolicy=trace_policy, traceEnvironment=trace_environment,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
+    if product_lifecycle_baseline:
+        result.update(engine="NOT_RUN",productLifecycleBaseline="OBSERVED" if controller_exited_normally
+                      and lifecycle_baseline_verified(engine,config) else "INCOMPLETE")
     if native_control:
         observation = engine.get("nativeFullscreenControl") or {}
         returned = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
@@ -1519,6 +1526,8 @@ def main():
     p.add_argument("--scope", choices=("source", "runtime", "all"), default="all")
     p.add_argument("--archive", type=Path, help="existing production Rust static archive; built if omitted")
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
+    p.add_argument("--product-lifecycle-baseline", action="store_true",
+                   help="observe the original three windows without running a separate mechanism test before full Host lifecycle")
     p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
@@ -1606,7 +1615,8 @@ def main():
                                                   original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock,
                                                   fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide, application_hide_visible=a.application_hide_visible,
                                                   external_application_hide=a.external_application_hide,
-                                                  application_hide_held_peer=a.application_hide_held_peer, owner_census=a.owner_census)
+                                                  application_hide_held_peer=a.application_hide_held_peer, owner_census=a.owner_census,
+                                                  product_lifecycle_baseline=a.product_lifecycle_baseline)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
@@ -1619,6 +1629,8 @@ def main():
     runtime = summary["runtime"] if isinstance(summary["runtime"], dict) else {}
     runtime_failed = any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                          ("status", "engine", "R4ProductPath", "platformForeignMechanism", *SYSTEM_CHECKS))
+    if a.product_lifecycle_baseline and runtime.get("productLifecycleBaseline") != "OBSERVED":
+        runtime_failed = True
     if a.scope in ("runtime", "all") and product_host is not None:
         if a.product_scenario == "rapidTakeover":
             runtime_failed |= runtime.get("R4ProductPath") != "RAPID_TAKEOVER_OBSERVED"

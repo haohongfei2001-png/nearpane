@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Keep platform, candidate engine, product UI and exact-target claims separate."""
+import math
 ENGINE_CHECKS = frozenset(("launchCanary", "initialVisibleBindings", "initialYellowButton", "foreignRoundTrip", "sameAppIndependent", "crossAppGroup",
                            "repeatedSwitch", "yellowButton", "focusRestore", "cleanup"))
 LIFECYCLE_CHECKS = ("newWindowLifecycle", "windowCloseLifecycle", "applicationExitLifecycle", "coldHiddenPreview")
@@ -28,6 +29,56 @@ def attach_lifecycle(product, lifecycle, process):
             value = "UNKNOWN"
         result[key] = value
     return result
+
+
+def lifecycle_baseline_verified(engine, config):
+    """Bind two read-only snapshots to the original three documents and exact Space inventory."""
+    try:
+        if (config["engineScenario"] != engine["engineScenario"] or engine["engineScenario"] != "productLifecycleBaseline"
+                or engine["status"] != "FOREIGN_BASELINE_OBSERVED" or engine["nonce"] != config["nonce"]
+                or engine["engineCreated"] is not False or engine["cleanup"] is not True or engine["qualificationGranted"] is not False
+                or engine["foreignProcesses"] is not True or engine["R4ProductPath"] != "NOT_RUN"
+                or any(type(engine[k]) is not int or engine[k] != 0 for k in ("windowWrites","setupAXWrites","fixtureFocusCommands"))):
+            return False
+        inventory, home = engine["originalSpaceInventory"], engine["ordinaryHome"]
+        if (not isinstance(inventory,list) or home not in inventory or len(set(inventory)) != len(inventory)
+                or any(type(i) is not int or i <= 0 for i in inventory)):
+            return False
+        owners = config["fixtures"]
+        if len(owners) != 2 or [len(f["windows"]) for f in owners] != [2,1] or owners[0]["pid"] == owners[1]["pid"]:
+            return False
+        expected = {(f["pid"],f["birth"],f["executable"],f["directory"],idx,w["number"]) for f in owners
+                    for idx,w in enumerate(f["windows"]) if w["index"] == idx}
+        enrolled = engine["enrolledWindows"]
+        identities = {(w["pid"],w["birth"],w["executable"],w["directory"],w["index"],w["number"]) for w in enrolled}
+        if (len(enrolled) != 3 or len(expected) != 3 or identities != expected
+                or any(any(type(v) is not int or v <= 0 for v in (pid,born,window)) or not exe or not folder
+                       for pid,born,exe,folder,idx,window in identities)):
+            return False
+        frames = {(r["pid"],r["birth"],r["number"]):r["frame"] for r in enrolled}
+        if (len({key[2] for key in frames}) != 3 or any(len(f)!=4 or f[2]<=0 or f[3]<=0 or
+                not all(type(v) in (int,float) and math.isfinite(v) for v in f) for f in frames.values())):
+            return False
+        samples = engine["baselineFinalObservations"]
+        if len(samples) != 2:
+            return False
+        for sample in samples:
+            rows = sample["windows"]
+            if (sample["verified"] is not True or sample["originalInventoryRestored"] is not True or
+                    sample["inventoryBefore"] != inventory or sample["inventoryAfter"] != inventory or
+                    len(rows) != 3 or {(r["pid"],r["birth"],r["number"]) for r in rows} != frames.keys()):
+                return False
+            for r in rows:
+                expected_frame = frames[(r["pid"],r["birth"],r["number"])]
+                if (any(r[k] is not True for k in ("verified","identityMatches","foreignProcess","geometryPreserved","spaceContainsWindow"))
+                        or r["windowSpaceCount"] != 1 or r["onScreen"] != 1 or r["expectedOnScreen"] is not True
+                        or r["expectedSpace"] != home or r["windowSpace"] != home or r["expectedFrame"] != expected_frame
+                        or len(r["observedFrame"]) != 4 or any(not math.isfinite(value) or abs(value-original)>1
+                                for value,original in zip(r["observedFrame"],expected_frame))):
+                    return False
+        return True
+    except (KeyError,TypeError,ValueError,IndexError):
+        return False
 
 
 def evaluate(engine, product=None, platform_diagnostic=None):

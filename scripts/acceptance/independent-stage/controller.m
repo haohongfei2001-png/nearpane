@@ -519,7 +519,8 @@ static int runScenario(NSString *configuration) {
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
         NSArray *originalSpaces=nil;NPReceipt receipt={0};
         BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
-        BOOL baselineOnly=[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
+        BOOL lifecycleBaseline=[config[@"engineScenario"] isEqual:@"productLifecycleBaseline"];
+        BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
         NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
@@ -729,6 +730,11 @@ static int runScenario(NSString *configuration) {
                 @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1]},
             @"R4ProductPath":@"NOT_RUN",@"missionControl":@"NOT_RUN",@"desktopGestures":@"NOT_RUN",@"fullScreenSplitView":@"NOT_RUN",
             @"qualificationGranted":@NO} mutableCopy];
+        if(lifecycleBaseline){
+            report[@"engineScenario"]=@"productLifecycleBaseline";
+            report[@"engineCreated"]=@(hadEngine);
+            report[@"baselineFinalObservations"]=finalObservations;
+        }
         if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
         if(nativeControl){
             report[@"nativeFullscreenControl"]=nativeFullscreen?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
