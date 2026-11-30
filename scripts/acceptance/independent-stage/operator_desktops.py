@@ -122,11 +122,18 @@ def measured_return(folder, path, plan):
     nonce = str(uuid.UUID(report["fixtureNonce"]))
     run = receipt(folder, "measurement-" + nonce)
     observed = report.get("operatorWorkspace", {})
+    if "signedCohort" in run:
+        original = run["signedCohort"]
+        profile_returned = (report.get("signedCohort") == original and original["nonce"] == nonce
+                            and original["hostPID"] == run["hostPID"] and original["hostBirth"] == report.get("hostBirth")
+                            and report.get("profileIdentityUnchanged") is True)
+    else:
+        profile_returned = report.get("generationUnchanged") is True and "signedCohort" not in report
     if (run["result"] != str(result) or run["hostSHA256"] != report.get("host", {}).get("sha256") or
             run["hostPID"] != report.get("hostPID") or run["subject"] != plan["subject"] or
             observed.get("subject") != plan["subject"] or observed.get("cohort") != plan["cohort"] or
             report.get("return", {}).get("physicalTwice") is not True or
-            not report["return"].get("ledgerAndWorkers") or not report.get("generationUnchanged") or
+            not report["return"].get("ledgerAndWorkers") or not profile_returned or
             not report.get("preferencesUnchanged") or len(report.get("fixtureExit", [])) != 2 or
             not all(x.get("command") == "ownedWindowQuit" and x.get("exit") == 0 for x in report["fixtureExit"])):
         raise ValueError("fixtureAndWorkerReturnUnconfirmed")

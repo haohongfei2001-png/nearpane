@@ -386,7 +386,7 @@ def build_observer(target):
     return target
 
 
-def run(args):
+def run(args, signed_session=None):
     os.umask(0o077)
     args.output.mkdir(mode=0o700, parents=True, exist_ok=False)
     report = {"status": "INCOMPLETE", "physicalContactSource": "operatorAfterEachRoundTrip",
@@ -423,7 +423,9 @@ def run(args):
         if signature.get("TeamIdentifier") != "ZB9D4T66QB" and not (args.acceptance_identity and signature.get("Signature") == "adhoc"):
             raise ValueError("candidateSigningIdentityUnconfirmed")
         config_file = args.fixture_config.resolve(strict=True) if args.fixture_config else args.output.resolve() / "fixture-config.json"
-        if args.generation:
+        if signed_session:
+            profile = signed_session.profile
+        elif args.generation:
             generation = args.generation.resolve(strict=True)
             support = Path.home() / "Library/Application Support"
             container = (support / "Nearpane Independent Stage/Nearpane Independent Stage Profiles" if workspace
@@ -461,7 +463,11 @@ def run(args):
         tool = args.observer.resolve(strict=True) if args.observer else build_observer(args.output / "observer")
         shell("codesign", "--verify", "--strict", "-R", '=identifier "com.holdsnow.nearpane.physical-gesture-observer"', str(tool))
         operator_plan = None
-        if args.operator_desktops:
+        if signed_session:
+            operator_plan = signed_session.plan
+            report["operatorWorkspace"] = operator_plan
+            report["signedCohort"] = signed_session.binding
+        elif args.operator_desktops:
             if not (workspace and args.generation and args.fixture_kit and args.observer):
                 raise ValueError("operatorDesktopsNeedPinnedWorkspaceOriginalGenerationAndOwnedFixtureKit")
             from operator_desktops import enroll, receipt
@@ -524,6 +530,8 @@ def run(args):
         ready = sample(None)
         if ready.get("status") != "ENROLLED":
             raise ValueError("observerEnrollmentMissing")
+        if signed_session:
+            signed_session.confirm_enrolled(ready)
         original, home = ready["initial"]["desktop"], ready["home"]
         report.update(hostPID=args.pid, hostBirth=ready["birth"], fixtureNonce=ready["nonce"],
                       trackpad=args.trackpad, initial=original, preferences=ready["preferences"])
@@ -667,13 +675,18 @@ def run(args):
         report["reason"] = str(exc) or type(exc).__name__
     finally:
         if observer and raw and "ready" in locals() and ready.get("status") == "ENROLLED":
-            print("请手动回到原桌面并使用原宿主的正常功能归还三个验收窗。观察结束前保持原 Host 和 fixtures 存活。", flush=True)
+            if signed_session:
+                print("请保持或回到原夹具桌面，等待原 Host 归还三窗。", flush=True)
+            else:
+                print("请手动回到原桌面并使用原宿主的正常功能归还三个验收窗。观察结束前保持原 Host 和 fixtures 存活。", flush=True)
             limit = time.monotonic() + 75
             consecutive = 0
             previous_proof = None
             try:
                 while time.monotonic() < limit:
                     row = sample("observe")
+                    if signed_session and (row.get("desktop") or {}).get("current") == home:
+                        signed_session.request_release()
                     valid = (same_inventory(row, original) and row["desktop"]["current"] == home and home_released(row, home, True))
                     proof = None
                     if valid:
@@ -687,6 +700,8 @@ def run(args):
                         break
                     time.sleep(0.2)
                 report["preferencesUnchanged"] = sample("preferences") == ready["preferences"]
+                if signed_session:
+                    report["profileIdentityUnchanged"] = signed_session.profile_matches()
                 if args.generation:
                     report["generationUnchanged"] = (not (container / "transaction.json").exists() and
                         json.loads((container / "profile-index.json").read_bytes()).get("active") == generation.name)
@@ -712,10 +727,11 @@ def run(args):
         cases = list(report["cases"].values())
         if (report["status"] == "OBSERVED" and report.get("return") and report.get("preferencesUnchanged")
                 and (not args.generation or report.get("generationUnchanged") is True)
+                and (not signed_session or report.get("profileIdentityUnchanged") is True)
                 and (not children or all(c.get("command") == "ownedWindowQuit" and c.get("exit") == 0 for c in report.get("fixtureExit", [])))
                 and len(cases) == 6 and any(c["status"] == "PASS" for c in cases)
                 and all(c["status"] in ("PASS", "DISABLED_BY_OPERATOR") for c in cases)):
-            report["status"] = "PASS"
+            report["status"] = "GESTURES_OBSERVED" if signed_session else "PASS"
         else:
             report["status"] = "INCOMPLETE"
         write(args.output / "result.json", report)

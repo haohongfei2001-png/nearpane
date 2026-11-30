@@ -80,6 +80,31 @@ class OperatorDesktopTests(unittest.TestCase):
             finally:
                 os.umask(old)
 
+    def test_signed_attachment_needs_return_of_the_same_private_profile_and_host(self):
+        nonce = "d7041ee4-6ee4-4629-ae7a-d25747840ee2"
+        grant = {"nonce": nonce, "challenge": "71203ebe-fac2-48ec-bbb5-f20a1154ecd4", "hostPID": 10, "hostBirth": 55}
+        plan = {"subject": {"boot": "initial"}, "cohort": identify_pair(self.original, self.opening)}
+        with tempfile.TemporaryDirectory() as name:
+            folder = Path(name).resolve()
+            result = folder / "result.json"
+            old = os.umask(0o077)
+            try:
+                receipt(folder, "measurement-" + nonce, {"result": str(result), "subject": plan["subject"],
+                        "hostPID": 10, "hostSHA256": "hash", "signedCohort": grant})
+                report = {"fixtureNonce": nonce, "host": {"sha256": "hash"}, "hostPID": 10, "hostBirth": 55,
+                          "signedCohort": grant, "operatorWorkspace": plan, "profileIdentityUnchanged": True,
+                          "preferencesUnchanged": True, "return": {"physicalTwice": True, "ledgerAndWorkers": {"workers": [5]}},
+                          "fixtureExit": [{"exit": 0, "command": "ownedWindowQuit"}] * 2}
+                result.write_text(json.dumps(report))
+                self.assertEqual(measured_return(folder, result, plan), nonce)
+                for dirty in ({"profileIdentityUnchanged": False, "generationUnchanged": True},
+                              {"hostBirth": 56}, {"signedCohort": dict(grant, challenge=nonce)}):
+                    result.write_text(json.dumps(dict(report, **dirty)))
+                    with self.assertRaises(ValueError):
+                        measured_return(folder, result, plan)
+            finally:
+                os.umask(old)
+
     def test_original_receipts_cannot_be_overwritten_or_read_through_alias(self):
         with tempfile.TemporaryDirectory() as name:
             root = Path(name).resolve()

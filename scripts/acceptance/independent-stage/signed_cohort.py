@@ -555,6 +555,7 @@ def run(args):
                     gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
                                                                          dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
                 result = child.wait(timeout=240)
+                report["hostExit"] = result
             frame_stack.close()
             product = json.loads(raw_file(folder/"product-result.json",limit=16*1024*1024))
             require(product.get("hostPID") == child.pid and product.get("hostBirth") == launcher.history[0]["hostBirth"],

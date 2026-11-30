@@ -1134,6 +1134,10 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
         if worker["workerExecutable"].startswith("/private/tmp/nearpane-r4-product."):
             from r4_lifecycle_gate import verify_worker_archive
             require(root is not None and paths, "Signed gesture session lacks indexed original worker and cohort")
+            require(raw.get("hostExit") == 0 and raw.get("profileIdentityUnchanged") is True
+                    and len(raw.get("returnedDesktops", [])) == 2 and len(raw.get("fixtureExit", [])) == 2
+                    and all(x.get("exit") == 0 and x.get("command") == "ownedWindowQuit" for x in raw["fixtureExit"]),
+                    "Signed gesture observation lacks the original Host, fixture and desktop returns")
             verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
     require(host.get("cdhash") == package["app"]["hostCDHash"], "Gesture observer did not measure the signed Host CDHash")
     require(raw.get("status") == "PASS" and raw.get("physicalContactSource") == "operatorAfterEachRoundTrip"
