@@ -1159,6 +1159,50 @@ import Testing
         #expect(try readJournal(profile).pending?.entries.last?.after == nil)
     }
 
+    @Test func supersededSpacesMemberFocusCanHandItsActiveFlagChangeToTheExactNextClick() async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        func live(_ index: Int) throws -> StageGroupWindow {
+            let state = try #require(fixture.windows[groups[index].members[0].windowHint])
+            return .init(display: fixture.scope.display, identity: state.window, lifetime: state.lifetime, nativeSpace: fixture.scope.nativeSpace)
+        }
+        try store.join(live(2), to: live(0))
+        let pair = try #require(store.groups(in: fixture.scope).first { $0.members.count == 2 })
+        let first = pair.members[0], second = pair.members[1]
+        try await controller.activate(pair.id, member: first.id, in: fixture.scope, consent: true, current: { true })
+        let clicked = try #require(store.groups(in: fixture.scope).first { $0.id == pair.id })
+        let held = try readJournal(profile).owned
+        #expect(clicked.verifiedActive == true && clicked.selectedMember == first.id && held.count == 1)
+        let windows = fixture.windows
+        fixture.effects.removeAll()
+        fixture.ordinaryCommands.removeAll()
+        var queued = false, retired = [StageGroupDirectory.Group]()
+        fixture.beforeRead = {
+            if let last = try? readJournal(profile).pending?.entries.last, last.action == .focus,
+               last.after != nil, fixture.focus == second.windowHint { queued = true }
+        }
+        await #expect(throws: StageSwitchError.superseded) {
+            try await controller.activate(pair.id, member: second.id, in: fixture.scope, consent: true,
+                onRetiredMemberFocus: { retired.append($0) }, current: { !queued }, newerChoice: { queued })
+        }
+        let after = try #require(store.groups(in: fixture.scope).first { $0.id == pair.id })
+        var expected = clicked
+        expected.verifiedActive = nil
+        #expect(queued && retired == [clicked] && after == expected && after != clicked)
+        let journal = try readJournal(profile)
+        #expect(journal.pending == nil && journal.owned == held && fixture.focus == second.windowHint)
+        fixture.beforeRead = nil
+        try await controller.activate(pair.id, member: first.id, in: fixture.scope, consent: true, current: { true })
+        #expect(fixture.effects.isEmpty && fixture.ordinaryCommands.map(\.action) == [.focus, .focus])
+        #expect(fixture.ordinaryCommands.map(\.before.window) == [second.windowHint, first.windowHint])
+        #expect(fixture.windows == windows && fixture.focus == first.windowHint && store.activeGroup(in: fixture.scope) == pair.id)
+        try await controller.release()
+        let returned = try readJournal(profile)
+        #expect(!controller.coordinator.requiresRecovery && returned.owned.isEmpty && returned.pending == nil)
+    }
+
     @Test func aNewerSpacesChoiceStillSettlesBothPhysicalConfirmationsBeforeYielding() async throws {
         let (profile, store, _, fixture, groups) = try setup()
         defer { try? FileManager.default.removeItem(at: profile) }

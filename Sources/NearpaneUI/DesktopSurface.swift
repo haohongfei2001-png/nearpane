@@ -504,13 +504,16 @@ struct DesktopSurface: View {
         let feedback = selectionFeedback.begin(group: group)
         navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
                           outcome: { _ in selectionFeedback.finish(feedback) }) { token in
+            let intended: StageGroupDirectory.Group
+            if intent == .member, let refreshed = feed.stageEngine.takeRetiredFocusGroup(for: token, original: requested,
+                member: member, appearance: lifetime, in: feed) { intended = refreshed } else { intended = requested }
             var prepared = false
             @MainActor func rejection() -> String? {
                 guard canNavigate else { return "navigationUnavailable" }
                 guard navigation.isCurrent(token) else { return "superseded" }
                 if prepared {
                     guard feed.stillGroups(member, in: group, appearance: lifetime) else { return "preparedBindingChanged" }
-                } else if !feed.stillIntendsGroup(member, group: requested, appearance: lifetime) {
+                } else if !feed.stillIntendsGroup(member, group: intended, appearance: lifetime) {
                     return "originalGroupIntentChanged"
                 }
                 guard NativeSelectionPermit.inputCounters() == input else { return "newHardwareInput" }
@@ -523,7 +526,7 @@ struct DesktopSurface: View {
                 "entryDisposition": entryRejection ?? "current"])
             guard currentAtEntry else { throw StageSwitchError.interrupted }
             guard feed.stageEngine.routesGroupChoice else { throw StageSwitchError.unavailable }
-            let fresh = try await feed.prepareGroupSelection(member, group: requested, appearance: lifetime, current: valid)
+            let fresh = try await feed.prepareGroupSelection(member, group: intended, appearance: lifetime, current: valid)
             guard valid() else { throw StageSwitchError.interrupted }
             if fresh.native?.catalogComplete == true {
                 navigation.completeInitialObservation(for: token, in: epoch)

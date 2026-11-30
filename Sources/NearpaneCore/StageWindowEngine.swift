@@ -1098,6 +1098,7 @@ struct PreparedStageActivation {
 
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope, consent: Bool,
                          resumingFrom: StageWindowSample? = nil,
+                         onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool,
                          newerChoice: @escaping @MainActor () -> Bool = { false }) async throws {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
@@ -1107,7 +1108,7 @@ struct PreparedStageActivation {
         defer { busy = false; session.intentIsCurrent = { false }; session.newerSelectionWaiting = { false } }
         do {
             try await coordinator.activate(group, member: member, in: scope, consent: consent, session: session, resumingFrom: resumingFrom,
-                                          current: { token == self.revision && current() }, newerChoice: session.newerSelectionWaiting)
+                                          onRetiredMemberFocus: onRetiredMemberFocus, current: { token == self.revision && current() }, newerChoice: session.newerSelectionWaiting)
             guard token == revision, current() else { throw StageSwitchError.interrupted }
         } catch {
             if session.qualifiedHiddenState == nil || coordinator.requiresRecovery { invalidate() }

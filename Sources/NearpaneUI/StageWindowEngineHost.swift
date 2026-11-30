@@ -68,6 +68,21 @@ import NearpaneOrdinaryWindowRuntime
     }
     private(set) var heldGroups = [HeldGroup]()
     private var heldSuccessor: (token: UUID, card: HeldGroup)?
+    struct RetiredFocusSuccessor {
+        let token: UUID, revision: UInt64, session: ObjectIdentifier
+        let owner: StageEngineOwner, scope: StageGroupScope, previous: StageGroupDirectory.Group
+
+        func matches(request: UUID, original: StageGroupDirectory.Group, now: StageGroupDirectory.Group,
+                     scope: StageGroupScope, window: NativeSpaceWindow) -> Bool {
+            guard token == request, self.scope == scope, previous == original, previous.nativeSpace == scope.nativeSpace,
+                  original.verifiedActive == true, original.needsReorganization != true,
+                  original.members.contains(where: { $0.windowHint == window }) else { return false }
+            var expected = original
+            expected.verifiedActive = nil
+            return now == expected
+        }
+    }
+    @ObservationIgnored private var retiredFocusSuccessor: RetiredFocusSuccessor?
     @ObservationIgnored private var heldRefresh: Task<Void,Never>?
     private var lastVerifiedAt: TimeInterval = 0
     @ObservationIgnored private var watchers = [(NotificationCenter,NSObjectProtocol)]()
@@ -672,6 +687,7 @@ import NearpaneOrdinaryWindowRuntime
     func freeze(source: String = #function, file: StaticString = #fileID, line: UInt = #line) {
         coldOpeningRevision = UUID()
         traceLifecycle("host-freeze", source: source, file: file, line: line)
+        retiredFocusSuccessor = nil
         if wallpaperPaused {
             groupProjection = nil
             minimizeObserver.stop()
@@ -957,6 +973,24 @@ import NearpaneOrdinaryWindowRuntime
         completed = true
     }
 
+    /// Refresh only the active flag cleared by this token's predecessor. All
+    /// original appearance, member binding, input and fresh selection checks remain.
+    func takeRetiredFocusGroup(for token: UUID, original: StageGroupDirectory.Group, member: NativeSidebarMember,
+                               appearance: UUID, in feed: CurrentDesktopWindows) -> StageGroupDirectory.Group? {
+        guard let proof = retiredFocusSuccessor, proof.token == token else { return nil }
+        retiredFocusSuccessor = nil
+        guard !releasing, !terminationOwnsLane, !wallpaperPaused, !unreadableLedger,
+              proof.revision == revision, let engine, !engine.coordinator.requiresRecovery, let session = engine.session,
+              session.qualifiedHiddenState == .stageSpace, session.owner == proof.owner, ObjectIdentifier(session) == proof.session,
+              let location = member.location, let current = feed.groups.groups(in: proof.scope).first(where: { $0.id == original.id }),
+              proof.matches(request: token, original: original, now: current,
+                            scope: .init(display: location.display, nativeSpace: location.spaceUUID), window: location.window),
+              feed.stillGroups(member, in: original.id, appearance: appearance) else { return nil }
+        IndependentStageTrace.record("group-retired-focus-successor-admitted", ["job": token.uuidString, "window": member.key.number,
+            "group": current.id.uuidString, "hostRevision": revision])
+        return current
+    }
+
     func groupChoice(_ group: UUID, member: NativeSidebarMember, selection: StageSidebarSelection, in feed: CurrentDesktopWindows,
                      snapshot raw: DesktopSnapshot, current: @escaping @MainActor () -> Bool,
                      successor: @escaping @MainActor () -> UUID? = { nil }) async throws -> Bool {
@@ -971,6 +1005,7 @@ import NearpaneOrdinaryWindowRuntime
             SpacesWorkerLifecycle.trace("group-choice-exit", facts)
         }
         heldSuccessor = nil
+        retiredFocusSuccessor = nil
         guard !PublicReleasePreset.isR4 || officialModuleActive else { throw StageSwitchError.unavailable }
         guard !wallpaperPaused else { throw StageSwitchError.busy }
         guard routesGroupChoice else { return false }
@@ -1193,8 +1228,14 @@ import NearpaneOrdinaryWindowRuntime
             phase = "activate"
             witness?.preparePictures(leavingFor:group)
             defer { witness?.endPicturePreparation() }
-            try await engine.activate(group,member:selection == .member ? saved.id : nil,in:scope,consent:true,current:permitted,
-                                      newerChoice: { environmentCurrent() && successor() != nil })
+            let activatedSession = engine.session
+            try await engine.activate(group, member: selection == .member ? saved.id : nil, in: scope, consent: true,
+                onRetiredMemberFocus: { previous in
+                    guard let next = successor(), self.revision == token, self.engine === engine, let session = activatedSession,
+                          engine.session === session, session.qualifiedHiddenState == .stageSpace else { return }
+                    self.retiredFocusSuccessor = .init(token: next, revision: token, session: ObjectIdentifier(session),
+                        owner: session.owner, scope: scope, previous: previous)
+                }, current: permitted, newerChoice: { environmentCurrent() && successor() != nil })
             projectHeld(feed.groups,in:scope)
             await armArrivals(in: feed, revision: token)
             resumeScopes.remove(scope)

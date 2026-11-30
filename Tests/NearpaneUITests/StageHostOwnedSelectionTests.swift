@@ -51,6 +51,40 @@ import NearpaneCore
 }
 
 @MainActor struct StageHostOwnedSelectionTests {
+    @Test func currentMemberAfterSealedFocusRequiresTheExactOriginalDirectoryDelta() throws {
+        let f = OwnedSelectionFixture(), store = StageGroupStore(profile: nil)
+        let pair = [f.window, f.other].map { StageGroupWindow(display: f.scope.display, identity: $0, lifetime: UUID(), nativeSpace: f.scope.nativeSpace) }
+        try store.observe(pair)
+        try store.join(pair[1], to: pair[0])
+        var clicked = try #require(store.groups(in: f.scope).first)
+        clicked.verifiedActive = true
+        clicked.selectedMember = clicked.members[0].id
+        let request = UUID()
+        let receipt = StageWindowEngineHost.RetiredFocusSuccessor(token: request, revision: 9,
+            session: ObjectIdentifier(f.engine), owner: f.owner, scope: f.scope, previous: clicked)
+        var cleared = clicked
+        cleared.verifiedActive = nil
+        for target in [f.window, f.other] {
+            #expect(receipt.matches(request: request, original: clicked, now: cleared, scope: f.scope, window: target))
+        }
+        func rejects(_ change: (inout StageGroupDirectory.Group) -> Void) -> Bool {
+            var altered = cleared
+            change(&altered)
+            return !receipt.matches(request: request, original: clicked, now: altered, scope: f.scope, window: f.window)
+        }
+        #expect(rejects { $0.selectedMember = clicked.members[1].id })
+        #expect(rejects { $0.members.reverse() })
+        #expect(rejects { $0.members.removeLast() })
+        #expect(rejects { $0.needsReorganization = true })
+        #expect(rejects { $0.members[0].layout = f.frame })
+        #expect(rejects { $0.name = "Changed" })
+        #expect(!receipt.matches(request: UUID(), original: clicked, now: cleared, scope: f.scope, window: f.window))
+        #expect(!receipt.matches(request: request, original: clicked, now: cleared, scope: .init(display: f.scope.display, nativeSpace: UUID()), window: f.window))
+        #expect(!receipt.matches(request: request, original: cleared, now: cleared, scope: f.scope, window: f.window))
+        #expect(!receipt.matches(request: request, original: clicked, now: cleared, scope: f.scope,
+                                 window: .init(pid: f.window.pid, birth: f.window.birth + 1, number: f.window.number)))
+    }
+
     @Test(arguments: ["allHidden", "minimizedSibling", "visibleSibling", "missingSibling", "unclaimedHidden", "claimedMinimized", "clickedMinimized"])
     func onlyAnEntireOriginallyBoundHiddenGroupCanCrossTheCardHandoff(_ change: String) {
         let f = OwnedSelectionFixture(), stamp = f.stamp()

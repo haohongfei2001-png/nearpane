@@ -694,6 +694,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
     public func activate(_ group: UUID, member: UUID?, in scope: StageGroupScope,
                          consent: Bool, session: StageWindowSession,
                          resumingFrom: StageWindowSample? = nil,
+                         onRetiredMemberFocus: (@MainActor (StageGroupDirectory.Group) -> Void)? = nil,
                          current: @escaping @MainActor () -> Bool = { true },
                          newerChoice: @MainActor () -> Bool = { false }) async throws {
         var entryStep = "entry", reachedBackend = false
@@ -898,8 +899,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
                           $0.original == entry.before && $0.hidden == entry.after }) else { throw StageSwitchError.recoveryRequired }
                 layouts[member] = frame
             }
+            let activeBefore = onRetiredMemberFocus == nil ? nil : store.groups(in: scope).first { $0.id == group && $0.verifiedActive == true }
             try store.saveObservedActivity(nil, in: scope, expected: directory, verifiedLayouts: layouts)
             try update { $0.pending = nil }
+            // A queued click on this same two-or-more-member card can arrive after
+            // its focus write but before this verified prefix clears active status.
+            // Notify only after the original receipt has settled and its WAL closed.
+            if let onRetiredMemberFocus, let activeBefore, activeBefore.members.count > 1,
+               pending.entries.count == 1, let entry = pending.entries.first, entry.action == .focus,
+               entry.group == group, entry.after != nil, last.focus == entry.before.window,
+               activeBefore.members.contains(where: { $0.id == entry.member && $0.windowHint == entry.before.window }) {
+                var expected = activeBefore
+                expected.verifiedActive = nil
+                if store.groups(in: scope).contains(expected) { onRetiredMemberFocus(activeBefore) }
+            }
             let resumed = resumingFrom == nil ? nil : previous
             let shown = Set(pending.entries.filter { $0.action == .show && $0.group == group }.compactMap(\.member))
                 .union(resumed?.shown ?? [])
