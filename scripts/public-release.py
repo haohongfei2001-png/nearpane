@@ -850,7 +850,7 @@ def make_dmg(output, identity):
         stage = Path(work)
         cmd("/usr/bin/ditto", app, stage / "Nearpane.app")
         os.symlink("/Applications", stage / "Applications")
-        shutil.copyfile(ROOT / "docs/release/0.0.0/INSTALL.md", stage / "安装说明.txt")
+        shutil.copyfile(ROOT / "docs/release" / VERSION / "INSTALL.md", stage / "安装说明.txt")
         cmd("/usr/bin/hdiutil", "create", "-volname", "Nearpane " + VERSION, "-srcfolder", stage,
             "-format", "UDZO", "-ov", dmg)
     seal, _ = signer(identity)
@@ -963,6 +963,9 @@ def inspect_installer(dmg, expected_app):
                     "Installer lacks the Applications drag target")
             require(file_inventory(installed) == file_inventory(expected_app),
                     "Installer app differs from the final signed and stapled candidate")
+            if R4:
+                require((mount / "安装说明.txt").read_bytes() == (installed / "Contents/Resources/Release/INSTALL.md").read_bytes(),
+                        "Installer instructions differ from the signed R4 release")
             verify_app(installed, distribution=True)
             cmd("/usr/bin/xcrun", "stapler", "validate", installed)
         finally:
