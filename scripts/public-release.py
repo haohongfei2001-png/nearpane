@@ -26,6 +26,7 @@ import uuid
 
 import candidate_signing as signing
 import r4_release_versions as release_versions
+import r4_measurement_tools
 from r4_lifecycle_gate import verify_lifecycle
 from domain_resources import source_receipt, verify_resources
 
@@ -626,9 +627,10 @@ def qualification_subject(output):
 def qualification_operation(output, operation, *args):
     subject = qualification_subject(output)
     app = output / "Nearpane.app"
-    subprocess.run(["/usr/bin/swift", "run", "--disable-sandbox", "--build-system", "native",
-                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", subject["hostCDHash"], *args],
-                   check=True, cwd=ROOT, env={**os.environ, "NEARPANE_FOUNDATION_ONLY": "1"})
+    with tempfile.TemporaryDirectory(prefix="nearpane-r4-verifier-") as directory:
+        verifier = Path(directory) / "NearpaneQualificationTool"
+        r4_measurement_tools.build(ROOT, verifier.name, verifier)
+        subprocess.run([verifier, operation, app / "Contents/Info.plist", subject["hostCDHash"], *args], check=True, cwd=ROOT)
     return subject
 
 

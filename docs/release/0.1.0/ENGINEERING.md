@@ -63,3 +63,26 @@ python3 scripts/acceptance/window-engine/host/review-r4-fixture.py "$candidate" 
 三窗测量使用独立实体验收签发方为本次会话核对的 P-256 授权。监督器和 Host 将真实读数交换到 `/private/tmp/nearpane-r4-product.<nonce>/host.<challenge>/`。请逐项核查本次 `r4-cohort-request.json` 的阶段、当前标准安装 Host 的 PID、出生时间与 CDHash、worker 摘要、源码、可信控制器、资料目录设备/inode，以及两个一次性夹具进程的出生时间、已签可执行文件、三个原窗的编号与 frame、实际显示器和 home Space。独立签发方对请求文件原字节进行 ECDSA P-256 / SHA-256 签名，在同目录以 0600 权限原子交回 `r4-cohort-signature.der`。工程文档只指定签发角色，尚无已核实的签发服务地址。签发方须持有与候选中预先封存的公钥对应的独立验收密钥。
 
 `product`、`hostCrash` 和 `restartLifecycle` 共用原 nonce、两夹具与资料，各自使用新 Host 身份和一次性 challenge。Host 仅接纳 A0、A1、B0 的原接收者。重启阶段的一次 A2 到达须由原 A 夹具通过内核可辨认的本地 socket 对新挑战、原两窗、精确新增编号和命令序号独立作证，并经 Host 原 AX/CG 接收者前后复核。过程沿用产品的 ticket、窗口证据、双确认与原 worker 归还；停止或失配时保留已取得的原始收据。普通用户的阶段资格继续依据完整的已签设备收据。此前 A0 单窗授权中的旁观窗仍只作观察。
+
+### 独立实体验收签发器
+
+在原 PR 的干净源码根目录，由签发操作方首次运行以下命令。它在当前设备的 Secure Enclave 建立当前受审版本/build 专用的 P-256 私钥，login Keychain 保存仅该设备能重开的封装句柄，导出文件只含 SPKI 公钥和 evidence ID。相同版本和 build 可从原钥匙重新取得同一 pin。签发器本身留在独立用户目录，成品和监督器只获得公开 pin。输出目录须归当前用户所有、权限为 0700。
+
+```sh
+issuer_dir="$HOME/Library/Application Support/NearpanePhysicalIssuer"
+mkdir -p -m 700 "$issuer_dir"
+python3 scripts/r4_measurement_tools.py build-issuer "$issuer_dir/NearpanePhysicalIssuer-106"
+"$issuer_dir/NearpanePhysicalIssuer-106" init "$issuer_dir/106-pin.json"
+```
+
+重复使用既有签发二进制时直接执行最后一行。将同一 `106-pin.json` 交给 `build-public-release.sh --qualification-pin`。签发进程由实际操作者独立启动，在正式成品已装订、候选与标准安装已核为同一份、三扇受控窗口及本阶段请求已就绪时，从精确干净的候选源码运行：
+
+```sh
+"$issuer_dir/NearpanePhysicalIssuer-106" approve \
+  "$phase_directory" "$candidate" "$signed_fixture_kit" "$reviewed_kit_manifest_sha256" \
+  "$operator_directory" "$physical_observer" "$reviewed_observer_sha256"
+```
+
+两个摘要输入分别取自此前独立审定的夹具清单和物理观察器。签发器另启只读控制器复核真实桌面、原窗与两个方向的 Space membership，核查 Host、模块、worker、相关进程出生时间、代码身份及本阶段原始请求，才将 DER 独占写入 `r4-cohort-signature.pending`。监督器以成品内封存的公钥复核再交付 Host。原窗变化、不同签发密钥、过期/已消费的请求均须重取真实授权。
+
+此命令授予限定的一次性夹具会话。完整设备资格 payload 需要另外审核涵盖所有适用 StageEngineCheck 与性能对照的实体原件；本签发器没有任意文件或 PASS 表签名命令。

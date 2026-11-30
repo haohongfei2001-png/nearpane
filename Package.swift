@@ -50,6 +50,8 @@ var targets: [Target] = [
     .testTarget(name: "NearpaneSpaceActionTests", dependencies: ["NearpaneSpaceAction", "NearpaneCore", "CNativeSpaceActions"]),
     .target(name: "NearpaneCore", dependencies: ["WindowGeometryCore"]),
     .executableTarget(name: "NearpaneQualificationTool", dependencies: ["NearpaneCore"]),
+    .executableTarget(name: "NearpanePhysicalIssuer", dependencies: ["NearpaneCore"]),
+    .testTarget(name: "NearpanePhysicalIssuerTests", dependencies: ["NearpanePhysicalIssuer"]),
     .target(name: "NearpaneOrdinaryWindowRuntime", dependencies: ["NearpaneCore", "CReadOnlySpaces"],
             path: ordinarySources, exclude: ["main.swift"], sources: ordinaryRuntimeSources),
     .executableTarget(name: "NearpaneOrdinaryWindowController", dependencies: ["NearpaneCore", "NearpaneOrdinaryWindowRuntime"],
