@@ -1,7 +1,7 @@
 # R4 空间调度：统一最终接续入口
 
-> 本轮开发进行中的持久断点。最终交付前更新为已停止，并填写确切代码与验收 SHA。
-> 只使用本文件作为本轮接续入口；历史证据保持其原版本范围。
+> 最终交付文档正在收取最后一轮原生结果；终态见第 4 节。
+> 只使用本文件作为本轮接续入口；原始证据与源码结论分别绑定精确版本。
 
 ## 1. 范围与基线
 
@@ -10,6 +10,9 @@
 - 本轮起点：`0c4ec763e1d537075d372c6035814865dcc5f12e`，原 PR OPEN/DRAFT。
 - 本轮吸收的统一宿主主线：`b17c1fd27de0cecf340ce79f0a51baa565dacffd`。
 - main 已通过增量合并进入原开发分支；保留统一主窗口、模块、V2.2 侧栏和当前产品宪章。
+- 最终已验证源码候选：`f722655d08c3a3710e122a76267f0a4a1bbdd3a4`。最后生产调度修复为 `98f2bce1`，横向正式卡片容器修复为 `31cae367`。其后的提交仅保存资料、证据及分析脚本，没有未经验证的新产品代码。
+- `b17c1fd2` 已是开发分支祖先，统一宿主集成不再停留于隔离冲突草稿；现有修改全部进入原 PR，不存在等 Codex 回填的生产源码补丁。`test/r4-control-20261130` 只用于测量，不能当作开发或集成分支。
+- 提交交付说明自身的 SHA 无法自引用：接续时以 GitHub PR HEAD 和 `git rev-parse HEAD` 核对最后资料提交；产品与测试基线以上述确切 SHA 为准。
 - PR #27 的 `release/0.0.0-public-20261129`、0.0.0（101）候选、签名、公证、官网及更新源独立；本轮不更新这些入口。
 - 开发状态、源码回归、原生运行和正式发行资格分别记录；当前整体 R4 资格仍为 FAIL。
 
@@ -19,7 +22,7 @@
 
 ### 性能关键路径
 
-本轮已有受控数据证实目录重读和事务串行成本是主要优化对象。不能将日志开销、UI 发布耗时、外部双确认和全部事务耗时混为一谈。
+本轮受控 trace 证实目录重读占有实质成本，并实测减少了工作量。完整候选的耗时改善不能全部归因于某一项优化。不能将日志开销、UI 发布耗时、外部双确认和全部事务耗时混为一谈。
 
 已实现 warm activation 重排：已成功启动的同一 Spaces owner 在初始完整观察之前执行新的 native HEALTH，然后只取一次新的完整 witness。只在同一 scope/nativeID/generation 的单次 receipt 被同步消费时，省去重复的启动后 witness。初次启动、恢复、换 scope、失效 owner 保留原路径；每个写入的原生前置检查和物理确认保持。任何另一次读取的开始或结束、冻结、权限和输入失效均作废 receipt。
 
@@ -34,6 +37,11 @@
 - `Sources/NearpaneUI/StageWindowEngineWitness.swift`：目录、原接收方物理证明和完整窗口组状态。
 - `Sources/NearpaneUI/CurrentDesktopWindows.swift`：管理观察与显示发布隔离、metadata scope。
 - `Sources/NearpaneUI/NativeSidebarNavigation.swift`：连续选择、队列和任务收尾。
+- `Sources/NearpaneWindowEngine/LinkedSpacesEngineTransport.swift`：在原 native submit 之前捕获最小化 ticket 期限。
+- `Sources/NearpaneOrdinaryWindowController/StageWindowPhysicalReader.swift`：原进程/receiver、CG/AX、全局真实前台焦点和最小化归还。
+- `Sources/NearpaneUI/SpacePreviewStyle.swift`、`DesktopSurface.swift`：正式卡片容器、横向自然宽、真实成员投影。
+- `Sources/NearpaneCore/SidebarUsageState.swift`：基于实际当前使用状态的分配优先级。
+- `Sources/NearpaneUI/IndependentStageAcceptance.swift`：六阶段产品事件和精确成员入口；`Sources/NearpaneHost/IndependentStageAcceptance.swift` 为 Host 桥接，`scripts/acceptance/independent-stage/selection_timing.py` 生成分段报告。
 
 ### 最小化和工作区
 
@@ -45,7 +53,7 @@
 
 复核补齐了已确认 AX notice 没有可见 baseline 的正常退休：仅在完整显示器拓扑与 separateSpaces 完全不变时允许，整次退休保持该限制，不能申请 usable-area 反转权限。仍要求新完整 minimized 样本、两次 post-HIDE 确认、native HEALTH、WAL 和布局提交。
 
-新原生首因收敛后，`98f2bce1` 为原 retirement HIDE 增加了最多一次完整只读重采样：只有 HIDE/READBACK 已成功、原事件/owner/metadata/baseline sequence/window/lifetime/member/frame 全一致，而第一次分类仅因目标仍 onscreen 或全局焦点仍是自身尚未收敛时才进入。失败样本不计入两次成功确认；通用 incomplete、身份、权限、所有权、布局及其他窗口异常不重试。期限沿用原 HIDE_MINIMIZED ticket 的 3000ms，Swift 在原 submit 之前保守捕获起点，读前读后均检查原 current 与期限，不能续期。没有 sleep、新写入或删除最终 global visible-focus 守卫。`850db1e2` 仅把该次已读事实加入原 rejection，方便一次重读后仍失败时直接定位；此修复的 Mac/原生结果在最终回执填写。
+新原生首因收敛后，`98f2bce1` 为原 retirement HIDE 增加了最多一次完整只读重采样：只有 HIDE/READBACK 已成功、原事件/owner/metadata/baseline sequence/window/lifetime/member/frame 全一致，而第一次分类仅因目标仍 onscreen 或全局焦点仍是自身尚未收敛时才进入。失败样本不计入两次成功确认；通用 incomplete、身份、权限、所有权、布局及其他窗口异常不重试。期限沿用原 HIDE_MINIMIZED ticket 的 3000ms，Swift 在原 submit 之前保守捕获起点，读前读后均检查原 current 与期限，不能续期。没有 sleep、新写入或删除最终 global visible-focus 守卫。`850db1e2` 仅把该次已读事实加入原 rejection，方便一次重读后仍失败时直接定位；此修复已在实体 Mac 的 307 项完整配置定向回归中通过；原生效果按第 4 节最终 full 结果判定。
 
 ### 产品集成
 
@@ -77,7 +85,7 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 
 ### 本轮新代码的受控结果
 
-[ABBA run 46390436701](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701) 已成功。A 为 `37efb713`（原 0c4 加相同测量/精确成员入口），B 为 `f6a0493e`；同一 VirtualMac2,1、同次 boot、macOS 26A434、SIP disabled、Release、diagnostic trace、无外部堆栈采样，四轮各 10/10，全部严格清理通过。每组 18 warm、2 cold，comparison=COMPARABLE，不授予正式产品资格。这是本轮完整代码变化的净效果，不能分别给 warm 重排、目录共享及宿主集成分配因果百分比。
+[ABBA run 46390436701](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701) 已成功。A 为 `37efb713`（原 0c4 加相同测量/精确成员入口），B 为 `f6a0493e`；同一 VirtualMac2,1、同次 boot、macOS 26A434、SIP disabled、Release、diagnostic trace、无外部堆栈采样，四轮各 10/10，全部严格清理通过。每组 18 warm、2 cold，comparison=COMPARABLE，不授予正式产品资格。这是截至 f6a0493e 的候选整批变化的净效果，不能分别给 warm 重排、目录共享及宿主集成分配因果百分比。f6 到最终 f722 还有横向布局与最小化重采样等变化，最终 SHA 没有重跑 ABBA，不能把此数值直接贴到 f722。
 
 | 暖切换指标 | A 中位数 | B 中位数 | A p95 | B p95 |
 | --- | ---: | ---: | ---: | ---: |
@@ -92,7 +100,7 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 
 ## 4. 验收断点
 
-本节由本轮最终回执补齐。源码与原生结论必须绑定确切 SHA；禁止把旧 475 项或旧 15/15 写成新增代码的 PASS。
+源码与原生结论绑定确切 SHA；不把旧 475 项或旧 15/15 写成新增代码的 PASS。所有日志、XML、失败及清理原始收据已无损保存，入口为 [`pro-final-20261130`](../verification/independent-stage/pro-final-20261130/README.md)。不同测试批次互有重叠，不累计为独立测试数。
 
 - `c219dd34` 加精确 `69e6967d` package 访问级别修复：Mac 定向 115 项通过，覆盖 warm 准备与首两批最小化修复。
 - `80ad3ed2` 集成编译失败于上述缺失 SwiftUIMacros，未执行测试；`26797d09` 修复后编译通过并运行 179 项／13 suites，其中两项参数化测试产生 25 条问题：浮点精确相等，以及并发测试调度导致测试时钟越过生产 100ms。测试修复为 `18a169a7` 和 `fb70968e`，没有放松生产几何或有效期。
@@ -100,19 +108,151 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 - 同次 full：native engine 全部检查（包括初始及循环后黄色最小化）通过；R4 前 15/15 真实切换、组合、拆分及指定成员焦点通过，第 16 次 yellowButtonRestore 失败。三扇窗口最终两次独立归还确认通过，worker/创建桌面清理通过。整体 FAIL，后续生命周期没有执行，不得算通过。
 - 新失败首因早于 restore 点击：原 AX notice→679/680 拓扑提升已完成；原 retirement HIDE/READBACK 成功，native clear-min 两次完成约 612ms；首次 Host post-HIDE 的目标窗口 physical classification 抛 incomplete。约 871.046s 的失败导致安全接管，871.428s 才发出 restore。它不是旧 d903 的无条件 680→679 提前撤权；当前原始成功物理日志缺少 onscreen/focus 值，须按精确上下文处理，不能删除 hidden/global-focus 守卫。
 - `f6a0493e` 本机 full 模块编译通过，277 项/27 suites 中仅原生窗口尺寸等待测试有一次超时；`e0e34a0c` 的最终 UI 定向回归 15 项/4 suites 全通过，包含该窗口尺寸重排、四边生产卡片容器、浮点几何和目录边界全部参数。原失败仍保留。
+- `f722655d` 实体 Mac 完整配置：307 项、33 suites 全通过（执行 14.537 秒，含构建 229.793 秒）。包含声音/托盘模块、歌词/笔记/面板重排、最终横向生产容器、目录边界、完整最小化状态及单次有界重采样。
+- 最后一次 full：[`46395982999`](https://github.com/haohongfei2001-png/nearpane/actions/runs/46395982999)，精确 `f722655d`；源码步骤已通过：Rust198、Swift501通过/1跳过、FFI/worker及证据检查均通过；最终运行终态待补齐。
 - Python：分段计时 8、受控比较 14、生命周期 runner 18 项通过；旧证据重放核实 40 个间隔和每版本 18 个 warm 样本。
 - 测量专用 control：`test/r4-control-20261130` / `37efb713b2935ae16ada042007b4a77f0d72cf09`，为原 `0c4ec763` 加相同精确成员选择修复和测量代码，不是新产品开发分支。与本轮候选的 `IndependentStageAcceptance.swift` blob 均为 `c3999823348a4e4e8f502e746106850161420683`。
 
 已修复的验收入口缺陷：`IndependentStageAcceptance.selectR4` 在物理组已恢复但显示尚未发布时，曾只生成 singleton 按钮 ID，永久遗漏组内精确成员按钮。现在从原已验证 R4 display/native home 和 PID/window 构造精确成员 ID；仍不允许以整个组按钮替代指定成员，外部原进程与物理双确认门槛不变。
 
-## 5. Codex 最终接续顺序
+## 5. 现场条件与停止依据
 
-1. 读取本文件与最新 `PRODUCT_CONSTITUTION.md`、`design/NEARPANE-VISUAL-AUTHORITY.md`；核对 PR #16 HEAD。不要重开主开发分支，不覆盖 main 或 PR #27，不启动新的技术路线研究。
-2. 复用本轮确切源码/构建证据，只重跑最终代码影响的项目。原始失败先按首因分析，不能用后发错误替换首因。
-3. 在授权实体 Mac 与隔离资料中取得分段性能，确认实际 GUI 反馈及第一帧；执行最终未通过的黄色最小化/恢复、连续选择、窗口组合与生命周期。已有同 SHA 的有效通过结果不无条件重复。
-4. 完成窗口最终归还、正常退出、异常退出与重启恢复；证明原窗口可访问、WAL 空、leases 释放、原 worker 终态和 Guardian 一致。清理未确认时停止后续原生操作。
-5. 检查正式统一侧栏的真实工作组、单/双/多成员、层级、四边与受压滚动；模块使用状态和收起不缩放须依据当前实现与实际操作，不拿历史设计图代替原生结果。
-6. 全部必要门槛满足后将原 PR 增量合并到当时最新 main；如果 main 又变动，只增量解决冲突并做受影响回归。使用后续正式版本号/递增 build，不覆盖 0.0.0（101）的冻结或已发行成品。
-7. 按仓库既有完整构建、签名、公证、staple、安装/升级保留资料、官网与自动更新流程发行。只有相同签名成品及真实更新验证通过才公开推送；不通过修改 qualification 常量伪造通过。
+本轮实际使用了连接的 Mac，没有把可以远程完成的编译工作留给 Codex。目标机为 Mac17,3 / macOS 27.0 (26A428) / arm64 / Swift 6.4，`csrutil status` 实读 SIP enabled，Developer Directory 为 `/Library/Developer/CommandLineTools`。隔离工作树是 `/tmp/nearpane-pr16-final-20261130`；日常 `/Applications/Nearpane.app` 未被替换、停止或用于验收。工作树中仅有 SwiftPM 生成的未跟踪 `Package.resolved`，不将其混入产品提交；Package.swift 的原确切依赖 revision 未变。
 
-剩余问题、确切执行命令、最终源码 SHA 和本轮停止原因在最终提交补齐。
+经审核后，只执行签名、manifest 哈希验证及 `Controller --inspect-context` 只读路径。收据显示 `windowWrites=0`、`qualificationGranted=false`、onConsole/loginDone/NSApplication 均为 true；两个活动显示器为 1920×1080 与 800×1280，managed Space 目录可读，当前普通桌面 **2 个**（native ID 4、7103）。所以现场不是无桌面或不可访问的机器。
+
+现成 `controller.m/runScenario` 明确要求 `ordinaryCurrentDesktopCount == 1`，当前布局会命中 `ordinaryCurrentDesktopCountNotOne`。这表明自动验收入口的单当前普通桌面前提不符合现场；不证明引擎的多显示器能力失败，也不能删除 guard、把两个显示器算成一个或更改用户显示器设置来伪造 PASS。该只读模式不查询 AX/录屏授权，它们均记为 **UNKNOWN**；Controller 权限也不能代替实际候选 Host 身份的权限。
+
+后续需要在受控验收桌面准备合适的显示器/Space 场景，核对实际候选 Host 自己的 AX、录屏和输入条件，再观察物理呈帧、键盘可用性、系统最小化、手势及生命周期。不能把云端 SIP-disabled VirtualMac 的结果直接授予实体桌面的正式资格。当前证据也不足以裁决 200～300ms 目标受到不可突破的 macOS 下限。
+
+已知可确定的普通代码、统一宿主集成和编译问题已处理，最后一轮受影响验证完成后停止本轮开发。后续只在新增实体证据指向具体问题时继续修改，不再重复全局架构研究或同类失败云端矩阵。
+
+## 6. Codex 剩余任务，按依赖顺序
+
+### R0：核对版本与准备受控桌面
+
+**问题/证据：** 当前机有两个当前普通桌面，现成自动入口不适用；候选 Host 的权限未核实。生产候选已通过实体 Mac 完整配置编译与定向回归。
+
+**做法：** 核对原 PR #16 最新 HEAD、main 和本文件；保留当前统一宿主。复用隔离工作树/缓存并确认不存在并发运行的验收候选。准备明确的验收显示器、普通 desktop 和 fixture 作用域；必要的系统权限由实际候选身份获取，不替换日常 App，不继承或绕过另一签名身份的授权。只有系统权限界面或确实需要调整用户环境时请用户参与。
+
+**验收：** 保存硬件/系统/build/boot/SIP/显示器拓扑、精确候选 SHA、bundle/signature、原窗口与 Space inventory、Host 自身权限及场景前提。一个入口被阻断时保留其真实原因，不把 BLOCKED 改为 PASS。
+
+### R1：最终黄色最小化与精确暂态处理
+
+**代码：** `StageWindowEngine.swift`、`StageWindowEngineWitness.swift`、`StageWindowPhysicalReader.swift`、`LinkedSpacesEngineTransport.swift`；对应 `StageWindowMinimizationTransitionTests`、`StageHostMinimizedPhysicalReadTests`。
+
+**已有证据：** d903 的 680→679 无条件撤权已有精确返回处理；f6 的原 native HIDE/READBACK 成功后，第一次 Host 隐藏分类未收敛导致先行安全归还。98f 的单次重采样只处理已证明身份/成员/布局的 onscreen 或自身全局焦点暂态，不放松权限或期限。最后 full 的新诊断和结论见第 4 节及其原始 packet。
+
+**做法：** 优先使用最后一次 full 的首因；在实际桌面只复验受影响的初始 yellow、已调度后 yellow、held-card 恢复和 679→680→679。若仍失败，比较同一次 rejection 中 `onscreen`、`frontFocusMatchesOriginal`、原 membership/AXMini/frame 与 native 完成时间，结合真实键盘接收窗口确定是原生动画未收敛还是窗口身份/焦点确有冲突。不能把空 owner、nil focus、泛化 AX timeout 或任意 incomplete 当作可恢复成功；不能删除全局可见焦点校验或无限重采样。只有实际证据证明同一活 owner 的合法短暂读取故障，才扩展有界状态转换并补针对测试。
+
+**验收：** 黄钮不丢失窗口，不额外反复切换权限；恢复到正确普通 desktop、原几何与准确焦点；两次完整成功证明、WAL/leases/ownership 一致。显示器拔插、scale/rotation、真实 Space/owner 变化仍撤销旧授权。无变化的正常窗口切换不新增等待。
+
+### R2：实体性能和连续选择
+
+**代码/证据：** warm preparation、相邻目录边界、`NativeSidebarNavigation`；本轮 A/B 原始记录与可重放脚本位于 `cloud-f6a0493e`。不要重新测日志开销作为主要方向。
+
+**做法：** 使用 Release、相同工具链/签名/场景、同一会话中有限 ABBA 或等价受控对照；最终 f722 比 f6 还包含横向生产布局及最小化重采样，不能声称此前 f6 ABBA 已直接测过最终 SHA。真实屏幕呈帧与原输入关联，分别报告六阶段，明确样本数、中位数、p95/最大值及冷暖。先测当前候选的普通/双窗/多窗组；再做一次 A→B→C 连续选择，确认新选择等待、旧事务取消和最终 C 的精确焦点。
+
+**下一步裁决：** 优先查看剩余目录、原 receiver 读取、write/readback 与队列的实际关键路径，以及共享边界命中/失效原因。现有数据证明 13→12 witness、26→21 目录中位数，worker 写命令数相同；不能无证据移除剩余 witness。外部确认到同一 job 结束中位数已 218.788→104.291ms，其中尾部 Host witness 149.416→65.006ms；最终验证批次到 job 结束约 19.064→10.798ms。没有发现可以直接删除的固定长 cleanup sleep。`heldRefresh` 可能仍持有生命周期与 leases，不能因名字就取消；最终 WAL commit 仍是恢复必要条件。可将不持有写权限、也不证明一致性的工作移出关键路径，但须以真实生命周期证据裁决。
+
+**验收：** 反馈尽量<100ms，普通组可用尽量200～300ms、复杂组尽量<500ms；均是体验目标。若未达标，给出真正阻塞阶段与证据并做明确产品裁决，不用首个窗口变化、模型接受时间或异步后台尾部替代目标组可用。连续点击最终选择正确，旧 completion 不清新 pending，失败/系统接管清 pending；不能有不必要的长排队或遗漏归还。
+
+### R3：窗口生命周期、退出与恢复
+
+**代码：** `StageGroupCoordinator`、`StageGroupStore`、原 Spaces worker/Guardian；`scripts/acceptance/independent-stage/host_crash.py`、`run.py`。
+
+**已有证据：** f6 的前15次产品真实调度/组合/拆分和最终三窗双重归还已通过；worker/创建Space清理通过。引擎级初始与循环后最小化通过不等于正式 R4 最小化通过。后续正常退出、同资料异常重启、新窗口、关闭、应用退出只有实际执行才计入资格。
+
+**做法：** 最终产品前置通过并确认 cleanup 后，沿已有 runner 依次完成 normal product → 原 direct Host child crash → 原 worker 归还 → 相同 profile/原 ledger 重启 → 自动新窗到达 → 关闭新窗 → 原应用退出。只终止验收创建的明确 PID/birth 子进程，不结束用户日常应用。保留原 ledger 和原失败，不以新空资料代替恢复。
+
+**验收：** 原窗口与 frame/成员关系可访问；新窗在下一次点击之前被自动正确接入且有真实缩略图；关闭/退出使用积极身份消失与完整排除证明，不能把 AX error 当消失。最终 WAL 无未完成条目、leases 释放、worker 终态和 Guardian 归还相符，创建的 hidden Spaces 清理，原 Space inventory 保持。清理未确认时停止后续写入验收。
+
+### R4：统一侧栏最后视觉及系统交互
+
+以 `PRODUCT_CONSTITUTION.md` 和 **`design/NEARPANE-VISUAL-AUTHORITY.md`** 为准；`docs/design/...` 是历史指向，不另立设计。权威文件文末“尚未同步布局代码”的句子记录的是11月29日状态；本轮已经完成使用态/离散收纳实现与定向回归，仍缺相应实体操作验收，不要据旧句重复开发。
+
+1. 原生 Stage Manager 开启时，Nearpane 自有 Spaces 卡退出，待处理调度撤销、持有窗口归还；关闭后取得新桌面证明并由明确选择重新开始，不能同时存在两套缩略栏。
+2. 一张卡对应一个真实组：单窗→双窗→单窗及一次不等比例/重叠双窗往返，检查相对几何、层级、空白区域、指定成员焦点和用户手动布局保留。已充分通过的旧15次组合矩阵不无条件重做。
+3. 顶/底边先显示2～3组、溢出滚到末卡并点击，再检查 visible 与 held 同存；不可叠卡、缩短滚动范围、缩放按钮/字体/窗口比例。左/右边检查单卡宽与正常收缩。
+4. 语音捕获/编辑→暂停阅读/复制仍保留使用态；截图→仅文件→空操作托盘，笔记显式展开受压后恢复/结束，历史文本重启不常驻最高优先级；歌词成熟控件不得裁断。另做一次0→3→8→0组的压力/恢复差分：当前语音保持正常尺寸、idle先收纳、Spaces减可见数、托盘2行→1行→2行且溢出仍可访问，无Spaces的横向布局也保护当前语音。旧图册不替代这一新优先级检查。
+5. 保持用户原系统手势偏好，在桌面与侧栏上实测原生三指切换、Mission Control/App Exposé（仅用户已启用的动作）。不接管这些手势；Mission Control 时调度暂停。系统合成按键验收不能冒充物理三指手势证据。
+6. 快速 A→B→C：中性 pending 即时呈现；旧请求回调不能清除 C；只有真实确认后才显示 active，失败/取消/系统接管均清除 pending。
+
+**验收：** 保存有意义的屏幕图/录屏与输入关联，明确实机人工结论。音乐/截图/文件等模块只修本轮集成缺陷，不重新设计功能。
+
+### R5：合并、正式构建与发行
+
+完成上述未通过门槛后，核对当时最新 main 和 PR #27 状态，把原 PR #16 的后续功能增量合并；只处理新冲突及受影响回归。不得覆盖更新的宿主或回退为旧R4产品。PR #27 的 0.0.0（101）候选/签名成品、官网与更新源保持独立，不以本功能资格阻塞首发；后续使用明确的新版本及递增 build，不替换101的冻结或已发布字节。
+
+这是尚有依赖的后续发行开发，不能直接沿用当前旧 Alpha 工具。只读核实的 PR #27 文档 HEAD 为 `9dc2636c4b8c63febbc00200941bcfdbdacf1d4a`，其冻结产品源码仍是 `51e81b81f07c683ff26b2f68cb7abdf07932e38e` / 0.0.0（101）；该分支本轮自行前进，没有受到本任务修改。后续必须核对届时最新状态，不能把文档 HEAD 当成品 SHA，也不能把101签名/安装收据用于R4新包。
+
+先从已完成首发的主线增量吸收以下机制，不能用 PR #16 的旧文件覆盖它们：
+
+| 机制 | PR #27 当前权威入口 |
+| --- | --- |
+| 发行状态、唯一候选、当前18项门禁 | `docs/releases/0.0.0/README.md`、`FINAL_CANDIDATE.md`、`CODEX_REMAINDER.md` 第0节 |
+| 正式版本、源码绑定、隔离构建与打包 | `Resources/Info.plist`、`scripts/build-public-release.sh`、`scripts/public-release.py` |
+| 显式发行预设、默认与模块兼容 | `PublicReleasePreset.swift`、`OfficialModules.swift`、正式打包器的模块/catalog校验 |
+| 更新公钥、固定通道、正常退出安装 | `Dependencies/nearpane-update-channel.json`、`Dependencies/update-runtime.json`、`ApplicationUpdatePolicy.swift`、`ApplicationUpdater.swift`、`EmbeddedUpdateUserDriver.swift` |
+| 同包安装、签名、公证及最终门禁 | `.github/workflows/public-release-000.yml`、`scripts/acceptance/public-000-install-smoke.py`、`scripts/public-release.py` |
+| 正式签名 appcast 与官网 | `scripts/prepare-update-appcast.py`、`website/release.json`、`website/updates/nearpane/appcast.xml`、`.github/workflows/publish-nearpane-website.yml` |
+
+本轮 PR #16 当前树的 `scripts/build-candidate.sh` 仍硬编码5.22/90、默认可能写 `/Applications`，`scripts/private_notary.py` 也校验这个旧版本；它们不是后续R4正式命令。此树 README 指向的 `docs/releases/0.0.0/README.md` 尚在 PR #27 中，当前树没有，不能据此丢失发行依据。PR #27 的旧 `docs/release/0.0.0/ENGINEERING.md` 中17门禁/手动更新段落也已被上述最新文件和实际脚本取代。
+
+**R4 后续打包必须显式开发的差异：**
+
+- PR #27 的 `public-release.py/FORBIDDEN_HELPERS` 为首发主动剔除 `NearpaneSpacesEngine`、`NearpaneSpaceAction`、`NearpaneCornerGuardian` 和 StageEngine ABI/指纹，`verify_app` 同样拒绝它们。后续R4预设必须按实际已验收运行组件增量调整打包、嵌套签名、ABI/哈希及校验；不能原样运行后宣称包含R4，也不能恢复已排除的Corner调度路线。
+- `PublicReleasePreset.isActive` 只匹配0.0.0，catalog和打包器强制首发两个模块。新版本应明确发行预设、R4可用条件和模块范围，避免仅改版本便意外回到开发目录逻辑。
+- 首发模块兼容/复用绑定101。后续按实际兼容性扩展或建立新模块tag，不修改已公开100/101归档、签名、URL和catalog原字节。
+- 保留仍适用的宿主、模块、资料、升级门禁，并加入本轮R4真实调度、最小化和退出恢复证据；原18项清单没有R4不代表它已通过。
+
+正式身份延续 `com.holdsnow.nearpane.alpha`、Developer ID团队 `ZB9D4T66QB` 和已有Nearpane更新Ed25519公钥/Keychain账户 `com.holdsnow.nearpane.updates`。固定通道为 `https://nearpane.com/updates/nearpane/appcast.xml`，不回退为 GitHub `/releases/latest/download/appcast.xml`，不重新生成替代签名密钥。build严格增加、营销版本不得倒退，允许相同营销版本的更高build；签名feed、解压前验签及 `SUSignedFeedFailureExpirationInterval=0` 保持。默认每日检查/后台下载/正常退出安装需保留用户既有偏好。
+
+执行顺序：
+
+1. 首发机制已可安全吸收后，完成上述后续发行预设和R4打包差异，设置新版本/更高build，冻结干净源码。针对改动执行 `test-public-release.py`、`test-update-runtime.py`、`test-update-appcast.py` 和相关Swift/原生门槛，不继承旧成品的整个PASS。
+2. 按**适配后的** `build-public-release.sh` 参数生成新的隔离输出，正式签名可用现有 `NEARPANE_PUBLIC_SIGNING_IDENTITY=installed-product`。不复用101输出目录。`public-release.py notarize OUTPUT --keychain-profile EXISTING_PROFILE --identity installed-product` 是现有公证入口，复用现有凭据/请求ID，记录新App/ZIP/DMG最终哈希。
+3. 对同一新成品做嵌套Developer ID、notarization、staple/Gatekeeper、DMG安装器回读、干净安装与保留资料升级、正常退出和真实更新链路。R4异常归还与更新退出必须兼容。
+4. `public-release.py gate … --prepublish` 只允许官网最终下载回读暂为NOT_RUN，其余适用门禁须有证据；结果是 `READY_FOR_PUBLIC_READBACK`。受测代码进入main历史后建立后续正式tag/Release，开放READY官网，从公开网址匿名下载同一成品核对，再执行完整gate取得GO。
+5. 最后由 `prepare-update-appcast.py` 验证固定Sparkle工具、正式非draft/non-prerelease Release、精确tag/source、公开ZIP原字节与发行门禁，并签名/验签feed与归档。其参数包括 `--tools-dir`、`--tools-archive`、`--output`、`--candidate`、`--acceptance`，以适配后的脚本帮助为准。随后发布正式appcast与GO官网并回读；生成签名文件不等于完成网站发布。
+
+PR #27 工程 Draft `462419585` 含私有升级夹具，不得改为公开或整批复制资产；101按它自己的白名单独立发行。本任务不执行其最后浏览器发布流程。后续R4创建自己的源码与成品证据，不修改 qualification 常量伪造PASS，不把开发签名实验包作为正式版本。
+
+精确只读参考：[PR #27发行入口](https://github.com/haohongfei2001-png/nearpane/blob/9dc2636c4b8c63febbc00200941bcfdbdacf1d4a/docs/releases/0.0.0/README.md)、[正式打包器](https://github.com/haohongfei2001-png/nearpane/blob/9dc2636c4b8c63febbc00200941bcfdbdacf1d4a/scripts/public-release.py)、[自动更新契约](https://github.com/haohongfei2001-png/nearpane/blob/9dc2636c4b8c63febbc00200941bcfdbdacf1d4a/docs/APPLICATION-UPDATES.md)。
+
+## 7. 可直接复用的命令与证据
+
+以下命令都是入口，不表示其前提已满足。`run.py` 的 OUTPUT 必须是新的不存在路径；先阅读 `scripts/acceptance/independent-stage/README.md`，按 R0 准备桌面/权限后才执行 runtime。
+
+```sh
+git fetch origin
+git switch pro/independent-stage-engine-20261126
+git pull --ff-only origin pro/independent-stage-engine-20261126
+git rev-parse HEAD
+git merge-base --is-ancestor b17c1fd27de0cecf340ce79f0a51baa565dacffd HEAD
+```
+
+现有 Mac 隔离树 `/tmp/nearpane-pr16-final-20261130` 可复用，但接续前检查 HEAD、工作区和活跃进程，不能因为目录存在就假定正确版本或无人使用。便携 Rust 在 `/Users/hhf/Documents/GitHub/nearpane/build/window-engine/toolchain/portable/bin`；本轮隔离 `CARGO_HOME` 为工作树内 `build/r4-cargo-home`，`NEARPANE_RUN_ID=r4-final-20261130`。完整配置不要设置 `NEARPANE_FOUNDATION_ONLY=1`。缓存已重新生成桥接链接，不要再复制旧层级的相对链接。
+
+实际已通过的完整配置定向命令记录于 `pro-final-20261130/mac/nearpane-r4-final-regression.json`。受影响时可在上述编译环境复用：
+
+```sh
+bash scripts/test.sh --jobs 4   --filter 'VoiceTests|TrayTests|PlaybackSessionLifetimeTests|SidebarUsageAllocationTests|SidebarVisualV2LayoutTests|LyricsLayoutTests|PanelSizingTests|QuickNotesPresentationTests|WorkspacePanelTests|SidebarNaturalExtentTests|PanelSizeDraftTests|StageWindowMinimizationTransitionTests|StageWindowEngineTests|StageHostDirectoryBoundaryTests|SpacePreviewGeometryTests|SpacePreviewCardStripTests|StageHostMinimizedPhysicalReadTests|StageSidebarSelectionFeedbackTests|IndependentStageConfigurationTests'   --xunit-output /tmp/nearpane-r4-codex-regression.xml
+```
+
+源码或完整自动验收入口（不需要无条件重跑本轮已通过范围）：
+
+```sh
+python3 -B scripts/acceptance/independent-stage/run.py /private/tmp/nearpane-r4-codex-source --scope source
+python3 -B scripts/acceptance/independent-stage/run.py /private/tmp/nearpane-r4-codex-native --scope all --iterations 3
+```
+
+最后一次云端 run 是 `46395982999`；正常受控 ABBA 是 `46390436701`。只在代码改变且需要该 gate 时使用原 workflow 的 `native_lane=full`，不要重复全部三条矩阵；`comparison_only=true` 是独立比较入口。`compare.py` 当前设计为可丢弃 CI runner 使用，不要伪造 GitHub 环境变量绕过保护后在日常桌面运行。
+
+原始证据已进入 Git，不依赖30天 Actions artifact 保留期：
+
+- [`cloud-f6a0493e`](../verification/independent-stage/cloud-f6a0493e/README.md)：4轮 ABBA、第一轮 full、原始失败、计数/耗时重放。
+- [`pro-final-20261130`](../verification/independent-stage/pro-final-20261130/README.md)：实体 Mac 各次回归、最终候选、现场条件、原字节/保存字节 SHA-256 manifest。
+- [`cloud-0c4ec763`](../verification/independent-stage/cloud-0c4ec763/README.md)：上一轮已完成证据，仅用于历史范围，禁止重新计为本轮提升。
+
+`.gz` 是原日志无损压缩，不是摘要替代。最终 UI/签名成品仍由相应 Actions artifact 提供；Git 不保存编译App或私有fixture副本。Codex 完成剩余工作后直接继续上述产品交付，无需返回 Pro 进行常规技术裁决。
