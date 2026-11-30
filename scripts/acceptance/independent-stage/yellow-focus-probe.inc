@@ -598,6 +598,7 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 #include "yellow-dock-restore.inc"
 #include "yellow-application-hide.inc"
 #include "yellow-never-ordered.inc"
+#include "yellow-retained-responder.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
@@ -610,6 +611,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
     BOOL freshVisible=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
     BOOL parkedOwner=freshVisible||[config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"];
+    BOOL testResponder=[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
+        [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_RETAINED_RESPONDER"] isEqual:@"1"];
     BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
     BOOL dock=[config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"];
@@ -672,7 +675,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             CFRelease(receiver);result[@"outcome"]=held?@"originalTwoDocumentOwnerUnconfirmed":@"originalSingletonOwnerUnconfirmed";return result;
         }
     }
-    if(scopeOnly)result[@"focusAttributeBeforeYellow"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,YES);
+    if(scopeOnly||testResponder)result[@"focusAttributeBeforeYellow"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,YES);
     BOOL minimized=!freshVisible&&ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
     BOOL prepared=freshVisible;
     if(minimized){
@@ -729,7 +732,10 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     } else if(prepared&&homeThenHide){
         NSMutableDictionary *test=[yellowHomeThenHide(target,receiver,reader,freshVisible) mutableCopy];
         NSMutableDictionary *ownerTrial=nil;
-        if(freshVisible&&[test[@"observed"] boolValue]&&[test[@"outcome"] isEqual:@"sameFrontOwnerNoKeyAfterOrdinaryHide"]){
+        if(testResponder){
+            ownerTrial=[yellowClearRetainedResponder(target,receiver,reader,documentResponder,test) mutableCopy];
+            result[@"retainedResponder"]=ownerTrial;
+        } else if(freshVisible&&[test[@"observed"] boolValue]&&[test[@"outcome"] isEqual:@"sameFrontOwnerNoKeyAfterOrdinaryHide"]){
             result[@"parkedOwner"]=@{@"ownerWrites":@0,@"reason":@"freshOrdinaryHideAlreadyReleasedOriginalKey"};
         } else if(parkedOwner){
             ownerTrial=[yellowParkedOwner(target,receiver,reader,test) mutableCopy];

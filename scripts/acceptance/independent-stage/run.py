@@ -1332,7 +1332,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             observed = observed and original_dock_observed(engine.get("yellowFocus", {}).get("originalDockRestore", {}))
         if original_raise:
             observed = observed and original_raise_observed(engine.get("yellowFocus", {}).get("originalRaise", {}))
-        if home_then_hide:
+        if home_then_hide and env.get("NEARPANE_YELLOW_RETAINED_RESPONDER") == "1":
+            arm = engine.get("yellowFocus", {}).get("retainedResponder", {})
+            observed = (observed and arm.get("observed") is True and arm.get("setAttempts") == 1
+                        and arm.get("originalReturnConfirmed") is True and arm.get("usedForRetirement") is False
+                        and arm.get("afterWriteRouting", {}).get("verified") is True)
+            result["retainedResponderOutcome"] = arm.get("outcome")
+        elif home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
                       diagnostic={"ownerSurfaceCensus": "yellow-owner-census", "applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
