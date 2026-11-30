@@ -636,6 +636,7 @@ static int runScenario(NSString *configuration) {
         int32_t front=frontmostApplication().processIdentifier;
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
         if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
         if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=baselineOnly?@"FOREIGN_BASELINE_OBSERVED":(yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS");

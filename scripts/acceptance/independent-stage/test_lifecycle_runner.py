@@ -19,9 +19,9 @@ class LifecycleRunnerTests(unittest.TestCase):
                           (dict(hosted, NEARPANE_HOSTED_PLATFORM_ONLY="1"), None),
                           (dict(hosted, GITHUB_REPOSITORY="other/project"), None), (hosted, "product")):
             with self.subTest(env=env, host=host), tempfile.TemporaryDirectory() as root, patch("run.build") as build:
-                for visible in (False, True):
-                    result = runtime_checks(Path(root) / str(visible), env, None, host, 1, "revision",
-                                            yellow_focus=True, visible_receiver=visible)
+                for visible, owner in ((False, False), (True, False), (False, True)):
+                    result = runtime_checks(Path(root) / f"{visible}-{owner}", env, None, host, 1, "revision",
+                                            yellow_focus=True, visible_receiver=visible, owner_visibility=owner)
                     self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
                     self.assertFalse(result["qualificationGranted"])
                 build.assert_not_called()

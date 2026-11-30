@@ -385,3 +385,25 @@ both fixture processes to exit on their quit commands, and hosted desktop cleanu
 The three available windows support a two-window group and an independent
 singleton. The native yellow, lifecycle and larger-group cases retain their
 own evidence requirements.
+
+
+### Original-window visibility after native yellow
+
+The disposable hosted `yellow-owner-visibility` arm runs the original guarded
+ticket. After its refusal, the original window must still be minimized on its
+home desktop, the same process must remain frontmost with a confirmed AX
+no-value, and its own AppKit key and main windows must be nil. Both independent
+observations precede a single call to the original window’s public
+`NSWindow(NSScripting).setIsVisible(false)` in the owner fixture. If both new
+reads prove the same state, the controller may clear AXMinimized once on the
+retained, freshly rechecked original AX element. The engineering deadline is
+three seconds and starts after the guarded ticket expires.
+
+The arm records exact Dock tile counts when the Dock exposes the nonce-bearing
+document title, alongside AX return codes, sender and receiver identity, current
+desktop, bidirectional window membership, CG surface, original frame and
+fixture key/main state. The fixture returns the retained original window and
+the controller independently verifies all three original windows and the Space
+inventory. No keys are posted. This measures the owner’s Standard Suite
+setter on its own ordinary desktop. An application must separately implement
+window scripting and grant automation access to expose this setter remotely.

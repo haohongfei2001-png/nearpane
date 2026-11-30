@@ -588,11 +588,14 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
     return result;
 }
 
+#include "yellow-owner-visibility.inc"
+
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     NSMutableDictionary *target=targets[0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
-    if(positive) {
+    BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
+    if(positive||ownerVisibility) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
@@ -632,6 +635,19 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
+    } else if(prepared&&ownerVisibility){
+        NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);
+        result[@"originalTicket"]=ticket;
+        NSMutableDictionary *test=[yellowOwnerVisibility(target,receiver,reader,ticket) mutableCopy];
+        if([test[@"orderRequested"] boolValue]){
+            // An acknowledged write and a timed-out write both need return.
+            // Revalidate the original owner; restore only this addressable fixture.
+            BOOL returned=yellowVisibilityCommand(target,@"probeReturnOriginal",yellowNow()+3)&&
+                verify(target,home.id,YES,@"yellow-owner-visibility/original-return");
+            test[@"originalOwnerReturnConfirmed"]=@(returned);
+            if(!returned){test[@"observed"]=@NO;test[@"outcome"]=@"originalOwnerReturnUnconfirmed";}
+        }
+        result[@"ownerVisibility"]=test;result[@"observed"]=test[@"observed"];result[@"outcome"]=test[@"outcome"];
     } else if(prepared){
         NSDictionary *record=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=record;result[@"outcome"]=record[@"outcome"];

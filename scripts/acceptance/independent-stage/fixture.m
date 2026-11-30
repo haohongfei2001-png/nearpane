@@ -2,6 +2,7 @@
 // The command channel can address only these newly created windows.
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
+#import <AppKit/NSWindowScripting.h>
 #import <libproc.h>
 #import <stdio.h>
 #import <unistd.h>
@@ -17,6 +18,8 @@ static BOOL lastActivationRequested;
 static NSArray *lastAuxiliaryWindowFacts;
 static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
 static BOOL yellowFocusProbe;
+static NSWindow *visibilityProbeOriginal;
+static NSInteger visibilityProbeNumber;
 static int64_t probeEventMarker;
 static NSUInteger probeAppKeyDownCount, probeUnassignedKeyDownCount;
 
@@ -164,6 +167,31 @@ static void command(void) {
     } else if ([action isEqual:@"minimize"]) {
         // This is the actual AppKit action of the yellow title-bar button, not orderOut.
         [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
+    } else if ([action isEqual:@"probeSetOriginalInvisible"] || [action isEqual:@"probeReturnOriginal"]) {
+        // Public Cocoa Standard Suite window setter, executed inside its own
+        // disposable fixture. Never expose a general remote-window command.
+        NSDictionary *env=NSProcessInfo.processInfo.environment;
+        double now=NSProcessInfo.processInfo.systemUptime;
+        double deadline=[request[@"deadline"] doubleValue];
+        BOOL returning=[action isEqual:@"probeReturnOriginal"];
+        NSInteger expectedNumber=returning&&visibilityProbeOriginal==w?visibilityProbeNumber:w.windowNumber;
+        BOOL scope=yellowFocusProbe && [env[@"NEARPANE_YELLOW_OWNER_VISIBILITY"] isEqual:@"1"] &&
+            [env[@"GITHUB_ACTIONS"] isEqual:@"true"] && [env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
+            [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
+            [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"] &&
+            index==0 && documents.count==2 && [request[@"pid"] isEqual:@(getpid())] &&
+            [request[@"birth"] isEqual:@(birth())] && [request[@"number"] isEqual:@(expectedNumber)] &&
+            isfinite(deadline) && now < deadline && deadline-now <= 3;
+        if(!scope)return;
+        if([action isEqual:@"probeSetOriginalInvisible"]) {
+            if(visibilityProbeOriginal || !NSApp.isActive || !w.isMiniaturized || NSApp.keyWindow || NSApp.mainWindow)return;
+            visibilityProbeOriginal=w;visibilityProbeNumber=w.windowNumber;
+            [w setIsVisible:NO];
+        } else {
+            if(w.isMiniaturized)[w deminiaturize:nil];
+            [w orderFront:nil];
+        }
+        [CATransaction flush];
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
     } else if ([action isEqual:@"fullscreen"]) {
