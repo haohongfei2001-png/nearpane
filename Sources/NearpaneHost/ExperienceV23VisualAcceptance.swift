@@ -234,10 +234,17 @@ import NearpaneUI
     }
     private static func reducedTransparencyFrames(_ panel: NSWindow, enabled: Set<String>,
         warehouse: WarehouseViewport?, horizontal: Bool) throws -> [CGRect] {
-        let expected = [BuiltinCatalog.screenshots: "tray-content", BuiltinCatalog.lyrics: "lyric-panel"]
         let observations = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel)
+        // The Host's existing scroll area is the whole music card. The older
+        // inner lyric-panel group is only a compatibility observation source;
+        // it is no longer manufactured around the lyric/control children.
+        let musicCard = "nearpane-lyrics-card"
+        let hasMusicCard = observations.contains { $0.identifier == musicCard && $0.role == "AXScrollArea" }
+        let expected = [BuiltinCatalog.screenshots: "tray-content",
+                        BuiltinCatalog.lyrics: hasMusicCard ? musicCard : "lyric-panel"]
         var found: [String: CGRect] = [:]
         for observation in observations where expected.values.contains(observation.identifier) {
+            if observation.identifier == musicCard && observation.role != "AXScrollArea" { continue }
             guard let rect = observation.frame, !rect.isNull,
                   rect.origin.x.isFinite, rect.origin.y.isFinite, rect.width.isFinite, rect.height.isFinite,
                   rect.width > 20, rect.height > 20,

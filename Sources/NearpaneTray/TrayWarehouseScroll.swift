@@ -208,8 +208,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             for index in collection.indexPathsForVisibleItems() where index.item < slots.count {
                 (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], next.size(at: index.item)))
             }
-            let requested = value.captureActive ? next.captureOffset(viewport: value.viewport.height)
-                : (endedCapture && anchor == nil ? 0 : (next.offset(for: anchor) ?? (oldOffset <= 0.5 ? 0 : oldOffset)))
+            // At the latest end a constrained viewport gives the entry its
+            // normal hit area before older thumbnail content. This physical
+            // offset is not a user history anchor, including when feedback
+            // temporarily takes a separate row from a horizontal board.
+            let requested = value.captureActive || anchor == nil
+                ? next.captureOffset(viewport: value.viewport.height) : (next.offset(for: anchor) ?? oldOffset)
             let offset = min(max(0, requested), max(0, height - value.viewport.height))
             (scroll.contentView as? CaptureAwareClipView)?.captureOffset = value.captureActive ? offset : nil
             scroll.contentView.scroll(to: CGPoint(x: 0, y: offset))
@@ -218,7 +222,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // transient AppKit clamp notifications while applying the snapshot.
             DispatchQueue.main.async { [weak self, weak scroll] in
                 guard let self, self.updateGeneration == generation, let scroll else { return }
-                self.module?.recordScrollOffset(scroll.contentView.bounds.minY)
+                self.module?.recordScrollOffset(self.browsingAnchor == nil ? 0 : scroll.contentView.bounds.minY)
             }
         }
         func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { slots.count }

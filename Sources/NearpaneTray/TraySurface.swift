@@ -20,20 +20,33 @@ public struct TraySurface: View {
 
     public var body: some View {
         GeometryReader { outer in
+            let message = module.boardFeedback
+            let feedbackHeight = CGFloat(module.feedbackHeight)
+            let viewport = CGSize(width: outer.size.width, height: max(0, outer.size.height - feedbackHeight))
             let pad = settings.points(.trayPadding, in: outer.size.width)
             let gap = settings.points(.columnGap, in: outer.size.width)
-            let rowGap = settings.points(.rowGap, in: outer.size.height)
+            let rowGap = settings.points(.rowGap, in: viewport.height)
             let slots = module.slots
             let width = max(1, (outer.size.width - 2 * pad - gap) / 2)
             // Pressure clips/reduces visible rows; it never scales the actual
             // thumbnail or the mode/cancel hit targets down to fit the viewport.
             let cell = CGSize(width: width, height: 63)
             let entryHeight: CGFloat? = module.hasCompactLatestRow ? (width < 80 ? 57 : 40) : nil
-            TrayWarehouseScroll(module: module, slots: slots, viewport: outer.size, cell: cell,
-                                columnGap: gap, rowGap: rowGap, padding: pad,
-                                compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                captureActive: module.captureSelection != nil) { slot, itemSize in
-                AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
+            VStack(spacing: 0) {
+                TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
+                                    columnGap: gap, rowGap: rowGap, padding: pad,
+                                    compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
+                                    captureActive: module.captureSelection != nil) { slot, itemSize in
+                    AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
+                }
+                .frame(width: viewport.width, height: viewport.height)
+                if let message {
+                    Text(message).font(.caption2).lineLimit(2, reservesSpace: true).help(message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, pad).padding(.vertical, 6)
+                        .frame(width: outer.size.width, height: feedbackHeight, alignment: .topLeading)
+                        .accessibilityIdentifier("tray-action-feedback")
+                }
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
@@ -55,12 +68,6 @@ public struct TraySurface: View {
             }
             .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
-            .overlay(alignment: .bottomLeading) {
-                if let message = module.boardFeedback {
-                    Text(message).font(.caption2).lineLimit(2).help(message)
-                        .padding(3).background(.background, in: RoundedRectangle(cornerRadius: 4)).allowsHitTesting(false)
-                }
-            }
         }
     }
 

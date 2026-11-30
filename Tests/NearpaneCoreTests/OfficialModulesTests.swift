@@ -73,7 +73,7 @@ struct OfficialModulesTests {
                 #expect(item.version == (previousBuild == 101 ? "0.0.0" : "0.0.1"))
                 #expect(item.sha256 == (previousBuild == 101 ? ModuleInstallFixture.published101SHA : ModuleInstallFixture.published103SHA))
                 #expect(item.bundleIdentifier == "com.holdsnow.nearpane.module.riftlet")
-                #expect(item.maximumHostBuild == 104)
+                #expect(item.maximumHostBuild == 105)
             }
         }, fetch: { _ in
             probe.fetched(); throw OfficialModuleError.unavailable

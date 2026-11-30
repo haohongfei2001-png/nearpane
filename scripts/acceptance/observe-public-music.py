@@ -101,15 +101,29 @@ def music():
 def panel_observation(tree, pid, window, birth):
     need(tree.get('ok') and not tree.get('truncated') and tree.get('pid') == pid
          and tree.get('windowID') == window and tree.get('processBirth') == birth, 'Host/window identity changed')
-    panels = [node for node in tree['nodes'] if node.get('identifier') == 'lyric-panel']
+    # The existing Host scroll area owns the actual whole-card frame. Older
+    # builds also expose the inner lyric-panel group; retain that fallback.
+    cards = [node for node in tree['nodes'] if node.get('identifier') == 'nearpane-lyrics-card'
+             and node.get('role') == 'AXScrollArea']
+    panels = cards or [node for node in tree['nodes'] if node.get('identifier') == 'lyric-panel']
     need(len(panels) == 1, 'Expected one actual lyric panel in the specified window')
+    window_bounds, panel_bounds = tree.get('bounds'), panels[0].get('bounds')
+    for bounds in (window_bounds, panel_bounds):
+        need(isinstance(bounds, list) and len(bounds) == 4
+             and all(isinstance(value, (int, float)) and math.isfinite(value) for value in bounds)
+             and bounds[2] > 0 and bounds[3] > 0, 'Actual lyric/window bounds unavailable')
+    need(panel_bounds[0] >= window_bounds[0] - 0.75 and panel_bounds[1] >= window_bounds[1] - 0.75
+         and panel_bounds[0] + panel_bounds[2] <= window_bounds[0] + window_bounds[2] + 0.75
+         and panel_bounds[1] + panel_bounds[3] <= window_bounds[1] + window_bounds[3] + 0.75,
+         'Actual lyric card lies outside the specified Host window')
     included, labels = {panels[0]['index']}, []
     for node in tree['nodes']:
         if node.get('parent') in included:
             included.add(node['index'])
         if node['index'] in included and node.get('role') == 'AXStaticText' and node.get('description'):
             labels.append(node['description'])
-    return dict(windowID=window, bounds=tree['bounds'], panelBounds=panels[0].get('bounds'),
+    return dict(windowID=window, bounds=window_bounds, panelBounds=panel_bounds,
+                panelIdentifier=panels[0]['identifier'], panelRole=panels[0].get('role'),
                 axTextSHA256=[sha(label.encode()) for label in labels],
                 possibleAXTextTruncation=any(len(label) >= 256 for label in labels),
                 interludeLabelPresent=any(label.strip() in ('间奏', 'Interlude', 'Instrumental') for label in labels),
@@ -186,11 +200,12 @@ def main():
     for name in ('app', 'ui', 'capture-helper', 'profile-root', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--revision', required=True, help='Expected 40-character public NearpaneSourceRevision')
-    parser.add_argument('--build', type=int, choices=(103, 104), default=103,
-                        help='Expected public 0.0.1 build; specify 104 for the successor candidate')
+    parser.add_argument('--build', type=int, choices=(103, 104, 105), default=103,
+                        help='Expected public 0.0.1 build; specify 105 for the current successor candidate')
     parser.add_argument('--generation', required=True, help='Active UUID from the launch profile-index.json')
     parser.add_argument('--pid', type=int, required=True, help='Already running public Host PID')
-    parser.add_argument('--window', type=int, required=True, help='Observed WindowServer window ID containing lyric-panel')
+    parser.add_argument('--window', type=int, required=True,
+                        help='Observed WindowServer window ID containing nearpane-lyrics-card (legacy lyric-panel supported)')
     args = parser.parse_args()
     app, profile, out = args.app.resolve(), args.profile_root.resolve(), args.out.resolve()
     need(re.fullmatch(r'[0-9a-f]{40}', args.revision), 'Expected full source revision')
@@ -244,6 +259,8 @@ def main():
         run([str(args.capture_helper.resolve()), str(args.pid), str(args.window), str(executable), str(image_path)])
         last = panel_observation(json.loads(run(ui + ['tree', str(args.window)])), args.pid, args.window, result['processBirth'])
         need(first['bounds'] == last['bounds'] and first['panelBounds'] == last['panelBounds'], 'Selected panel moved during capture')
+        need(first['panelIdentifier'] == last['panelIdentifier'] and first['panelRole'] == last['panelRole'],
+             'Actual lyric card identity changed during capture')
         result.update(displayAfter=last, windowPNG_SHA256=file_sha(image_path))
         artwork = out / 'music-artwork.bin'
         artwork_status = run(['/usr/bin/osascript', '-e', ARTWORK, before['persistentID'], str(artwork)]).strip()

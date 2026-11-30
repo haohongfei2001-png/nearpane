@@ -10,6 +10,8 @@ public enum WorkbenchVisualPolicy {
     public static let outerEdgeInset = 6.0
     public static let menuBarGap = 4.0
     public static let emptyTrayHeight = 52.0
+    /// Two readable feedback lines, with their own space below the warehouse.
+    public static let trayFeedbackHeight = 40.0
     public static let spacesSeparation = 12.0
     public static let spaceCanvasInset = 8.0
     public static let horizontalVoiceWidth = 240.0

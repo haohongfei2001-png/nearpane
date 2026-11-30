@@ -75,6 +75,13 @@ public final class EmbeddedModules {
         1
         #endif
     }
+    var trayFeedbackHeight: Double {
+        #if canImport(NearpaneTray)
+        tray.feedbackHeight
+        #else
+        0
+        #endif
+    }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
         guard IndependentStagePolicy.candidateHasScope else { return }

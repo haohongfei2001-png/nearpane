@@ -66,6 +66,7 @@ import RiftletCapture
                 "capturePermission": CGPreflightScreenCaptureAccess(), "moduleScope": ["screenshots", "lyrics"],
                 "nativeUI": "Production EdgeWindowController/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
                 "playbackScope": "Authored lyric fixture, not real-player or online-content qualification",
+                "feedbackScope": "Real default-setting persistence failure in the nonce-owned profile produces generalIssue; native geometry/pixels and physical entry/cancel input are checked. This is not the signed-app attachment-error qualification.",
                 "countdownScope": "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
                 "fullScreenPrivacy": "Independent-process opaque covers; foreign visible surfaces rejected; bounded authenticated menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay are the only system exceptions; screen captures checked before and after",
                 "visualReview": "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion",
@@ -91,6 +92,7 @@ import RiftletCapture
             var detail: [String: Any] = ["phase": phase, "sourceLine": line,
                 "captureMode": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
                 "visibleScreenshotCount": modules.tray.visibleIDs.count, "rowCount": modules.tray.rowCount,
+                "feedbackHeight": modules.tray.feedbackHeight,
                 "productIssue": modules.tray.issue ?? "none"]
             if let panel = edge.window {
                 detail["panelFrame"] = NSStringFromRect(panel.frame)
@@ -199,6 +201,99 @@ import RiftletCapture
             }
             targets.append(result); result.orderFront(nil); return result
         }
+        func settingsFeedback(_ phase: String) throws {
+            // Synchronous, confined to this nonce's own profile. Exercise the
+            // real public settings error path, then restore the original file
+            // before yielding; no attachment result or production state is set.
+            let settings = library.appendingPathComponent("capture-entry-settings.json")
+            let values = try settings.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw Failure("Owned capture settings are not a regular file")
+            }
+            let original = try Data(contentsOf: settings)
+            let backup = library.appendingPathComponent("feedback-settings-" + UUID().uuidString + ".json")
+            let manager = FileManager.default
+            try manager.moveItem(at: settings, to: backup)
+            var blocked = false, restored = false
+            defer {
+                if !restored {
+                    if blocked { try? manager.removeItem(at: settings) }
+                    try? manager.moveItem(at: backup, to: settings)
+                }
+            }
+            try manager.createDirectory(at: settings, withIntermediateDirectories: false)
+            blocked = true
+            modules.tray.setDefaultCapture(.region)
+            let issue = modules.tray.issue
+            try manager.removeItem(at: settings); blocked = false
+            try manager.moveItem(at: backup, to: settings); restored = true
+            try require(phase + "-real-settings-failure",
+                issue == "未能保存默认截图方式，原设置保持不变。" && modules.tray.defaultCapture == .window &&
+                    modules.tray.feedbackHeight == WorkbenchVisualPolicy.trayFeedbackHeight &&
+                    (try Data(contentsOf: settings)) == original,
+                detail: ["producer": "setDefaultCapture(.region) with nonce-owned settings path temporarily occupied by a directory",
+                         "errorKind": "generalIssue, not an attachment result", "settingsRestoredByteForByte": true])
+        }
+        func clipFrame(_ scroll: NSScrollView, in panel: NSWindow) -> CGRect {
+            panel.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
+        }
+        func feedbackFrame(in panel: NSWindow) -> CGRect? {
+            UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: panel).first {
+                $0.identifier == "tray-action-feedback" && $0.frame.map {
+                    !$0.isEmpty && $0.width.isFinite && $0.height.isFinite && panel.frame.contains($0)
+                } == true
+            }?.frame
+        }
+        func observeFeedback(_ phase: String, in panel: NSWindow, scroll: NSScrollView,
+                             originalPanelHeight: CGFloat, latest: Bool,
+                             anchor: WarehouseViewport.Item? = nil) async throws {
+            let expectedViewport: CGFloat = latest ? 52 : 144
+            try await settle(phase + "-layout") {
+                modules.tray.feedbackHeight == WorkbenchVisualPolicy.trayFeedbackHeight &&
+                    abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.75 &&
+                    abs(clipFrame(scroll, in: panel).height - expectedViewport) < 0.75 && feedbackFrame(in: panel) != nil
+            }
+            guard let feedback = feedbackFrame(in: panel) else { throw Failure("Visible feedback text frame missing") }
+            let frame = panel.frame, clip = clipFrame(scroll, in: panel), viewport = try warehouseViewport(scroll)
+            let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel)
+            let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
+            let controlsContained = [camera, file].allSatisfy { value in
+                value.map { $0.width >= 20 && $0.height >= 20 && clip.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
+            }
+            try await picture(phase, panel, detail: ["feedbackFrame": NSStringFromRect(feedback),
+                "clipFrame": NSStringFromRect(clip), "producer": "generalIssue from real settings failure"])
+            try require(phase + "-separate-native-layout", panel.frame == frame && !feedback.intersects(clip) &&
+                (latest ? viewport.twoColumnEntries && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
+                detail: ["feedbackFrame": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
+                         "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "fileFrame": file.map(NSStringFromRect) ?? "not visible",
+                         "naturalTrayHeight": expectedViewport + WorkbenchVisualPolicy.trayFeedbackHeight,
+                         "warehouse": viewport.receipt])
+            // Inspect the original native pixels at the observed text frame.
+            // Contrast establishes visible ink, not semantic correctness; retain
+            // the complete PNG for review of the actual message and full buttons.
+            guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: output.appendingPathComponent(phase + ".png"))) else {
+                throw Failure("Original feedback PNG missing")
+            }
+            let scale = panel.backingScaleFactor
+            guard abs(CGFloat(bitmap.pixelsWide) - frame.width * scale) <= 1,
+                  abs(CGFloat(bitmap.pixelsHigh) - frame.height * scale) <= 1 else { throw Failure("Feedback PNG geometry changed") }
+            let x0 = max(0, Int(ceil((feedback.minX - frame.minX) * scale)))
+            let x1 = min(bitmap.pixelsWide, Int(floor((feedback.maxX - frame.minX) * scale)))
+            let y0 = max(0, Int(ceil((frame.maxY - feedback.maxY) * scale)))
+            let y1 = min(bitmap.pixelsHigh, Int(floor((frame.maxY - feedback.minY) * scale)))
+            guard x1 > x0, y1 > y0 else { throw Failure("Feedback text has no native pixel area") }
+            var minimum = 1.0, maximum = 0.0, samples = 0
+            for y in stride(from: y0, to: y1, by: 2) {
+                for x in stride(from: x0, to: x1, by: 2) {
+                    guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB), color.alphaComponent > 0.5 else { continue }
+                    let value = Double(0.2126 * color.redComponent + 0.7152 * color.greenComponent + 0.0722 * color.blueComponent)
+                    minimum = min(minimum, value); maximum = max(maximum, value); samples += 1
+                }
+            }
+            try require(phase + "-native-feedback-pixels", samples >= 12 && maximum - minimum > 0.15,
+                detail: ["sampledVisiblePixels": samples, "luminanceRange": maximum - minimum,
+                         "pixelBounds": [x0, y0, x1 - x0, y1 - y0], "visualReviewRequired": true])
+        }
         do {
             for pref in host.registry.preferences { host.handle(.setEnabled(pref.id, [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(pref.id))) }
             await modules.tray.connect()
@@ -226,6 +321,25 @@ import RiftletCapture
             _ = modules.installLyricsVerificationState("playing")
             guard CGPreflightScreenCaptureAccess() else { throw Failure("Screen capture permission unavailable; no synthetic PASS or permission bypass") }
             guard CGPreflightPostEventAccess() else { throw Failure("Desktop input permission unavailable; no direct window dispatch substituted") }
+            let emptyPanelHeight = panel.frame.height
+            try settingsFeedback("empty-feedback")
+            try await observeFeedback("02-empty-feedback-separated", in: panel, scroll: emptyScroll,
+                                      originalPanelHeight: emptyPanelHeight, latest: true)
+            try await click("tray-camera-entry", in: panel)
+            try await settle("feedback-physical-default-entry") {
+                modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 &&
+                    abs(panel.frame.height - emptyPanelHeight) < 0.75 &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-cancel", in: panel) != nil
+            }
+            try await picture("02-feedback-default-window-cancel", panel)
+            try await click("tray-capture-cancel", in: panel)
+            try await settle("feedback-physical-cancel-ended-session") {
+                modules.tray.captureSelection == nil && modules.tray.feedbackHeight == 0 &&
+                    !NSApp.windows.contains { $0.isVisible && String(describing: type(of: $0)).contains("Selection") }
+            }
+            let feedbackCaptures = try await store.assets(includeUsed: true).count
+            try require("feedback-entry-cancel-no-capture", feedbackCaptures == 0 &&
+                (try warehouseViewport(emptyScroll)).twoColumnEntries && abs(clipFrame(emptyScroll, in: panel).height - 52) < 0.75)
             try await targetCommand("front")
             let external = try readTargets()
             panel.orderFrontRegardless()
@@ -506,6 +620,21 @@ import RiftletCapture
             try require("expiry-keeps-data-and-history", retained == expectedCaptures + 13 && !expired.cameraVisible && expired.retains(anchor),
                 detail: expired.receipt)
             try await picture("08-expired-history-retained", panel)
+            let historyPanelHeight = panel.frame.height
+            try settingsFeedback("history-feedback")
+            try await observeFeedback("09-history-feedback-separated", in: panel, scroll: scroll,
+                                      originalPanelHeight: historyPanelHeight, latest: false, anchor: anchor)
+            // Return through real scrolling/input so this scoped error cannot
+            // leak into the separately executed visual-layout fixture.
+            try await scrollWarehouse(scroll, in: panel, towardHistory: false) {
+                (try? warehouseViewport(scroll).twoColumnEntries) == true
+            }
+            try await click("tray-camera-entry", in: panel)
+            try await settle("history-feedback-default-entry") { modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 }
+            try await click("tray-capture-cancel", in: panel)
+            try await settle("history-feedback-cancelled") { modules.tray.captureSelection == nil && modules.tray.feedbackHeight == 0 }
+            let afterFeedback = try await store.assets(includeUsed: true).count
+            try require("history-feedback-keeps-original-assets", afterFeedback == retained)
             receipt("PASS")
         } catch {
             if let evidence = ExperienceV23DesktopPrivacy.failureMetadata(error) {

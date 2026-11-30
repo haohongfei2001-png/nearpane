@@ -257,6 +257,38 @@ struct SidebarVisualV2LayoutTests {
         }
     }
 
+    @Test func trayFeedbackOwnsItsHeightWithoutChangingMusicOrEntryGeometry() throws {
+        for edge in [SurfaceEdge.left, .right, .top, .bottom] {
+            for rows in [1, 2] {
+                for withMusic in [false, true] {
+                    let horizontal = edge.isHorizontal
+                    let value = LayoutComposer.compose(width: horizontal ? 900 : 240, height: horizontal ? 192 : 900,
+                        pinnedCount: 0, expanded: false, content: .toolsOnly, voiceEnabled: false,
+                        trayRows: rows, trayFeedbackHeight: 40, lyricsHeight: withMusic ? 192 : 0,
+                        toolOrder: [BuiltinCatalog.screenshots] + (withMusic ? [BuiltinCatalog.lyrics] : []),
+                        edge: edge, spaceCount: 0)
+                    let tray = value.screenshots
+                    #expect(tray.height == (rows == 1 ? 92 : 184))
+                    #expect(tray.width == (horizontal ? 216 : 240))
+                    #expect(edge == .bottom ? tray.y + tray.height == 192 : tray.y == 0)
+                    if withMusic {
+                        let music = try #require(value.frame(for: BuiltinCatalog.lyrics))
+                        #expect(music.height == 192 && music.width == (horizontal ? 224 : 240))
+                        #expect(horizontal ? music.x - tray.x - tray.width == 8 : music.y - tray.y - tray.height == 8)
+                    }
+                }
+            }
+        }
+        let pressured = LayoutComposer.compose(width: 240, height: 300, pinnedCount: 0, expanded: false,
+            voiceEnabled: false, trayRows: 2, trayFeedbackHeight: 40, lyricsHeight: 192,
+            toolOrder: [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.desktop])
+        #expect(pressured.screenshots.height == 116) // Existing 76pt content minimum plus the separate footer.
+        let horizontal = LayoutComposer.compose(width: 900, height: 160, pinnedCount: 0, expanded: false,
+            content: .trayOnly, voiceEnabled: false, trayRows: 2, trayFeedbackHeight: 40,
+            toolOrder: [BuiltinCatalog.screenshots], edge: .top, spaceCount: 0)
+        #expect(horizontal.screenshots.height == 160 && horizontal.screenshots.width == 216)
+    }
+
     @Test func portraitSecondaryUsesPortraitCanvasesAndScrollsAlongItsEdge() {
         let value = LayoutComposer.compose(width: 1048, height: 192, pinnedCount: 0, expanded: false,
             content: .spacesOnly, voiceEnabled: false, trayEnabled: false,

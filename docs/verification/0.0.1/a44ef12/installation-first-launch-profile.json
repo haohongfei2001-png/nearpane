@@ -1,0 +1,19 @@
+{
+  "active": "b99b737a-10ed-46f8-9b53-ce398828748e",
+  "generationCount": 1,
+  "moduleChoices": [
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "pinned": true
+    },
+    {
+      "enabled": false,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "pinned": true
+    }
+  ],
+  "musicArchiveSHA256": "9ec8a38d35eebbe03df8675fe4c1065fe9e808b25b149252f3ba4e1b07b818f4",
+  "musicInstallReceiptSHA256": "1c379bc5a8f5f7773735a9dddbb31ea1064906c50d33f8db0a833decd956d159",
+  "root": "/Users/runner/Library/Application Support/Nearpane Alpha Profiles"
+}

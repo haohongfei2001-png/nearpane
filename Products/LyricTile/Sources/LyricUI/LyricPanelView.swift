@@ -78,8 +78,6 @@ public struct LyricPanelView: View {
                     }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("lyric-panel")
                 .onHover(perform: pointerChanged)
                 .onChange(of: motionPosition, initial: true) { _, position in
                     previousMotionPosition = position

@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "scope": "Own native fixture using the original a44 LyricGlyphView and a small SwiftUI scene; not final signed product acceptance",
+  "sourceBaseline": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+  "eventCount": 0,
+  "durationSecondsPerFixture": 3,
+  "toolchain": {
+    "sdk": "MacOSX26.5.sdk",
+    "swiftLanguageMode": 6,
+    "target": "arm64-apple-macos26.0",
+    "optimization": "-O"
+  },
+  "files": {
+    "before.jsonl": {
+      "sha256": "f56dd7a56b685f4b99155c1bce08eab227cdb8fe86938b33acb047f50d188128"
+    },
+    "before.swift": {
+      "sha256": "c64c1786a468be48599530863ce9727cae2fcb476eb84c5cb2dc61691b9b97d1"
+    },
+    "after.jsonl": {
+      "sha256": "e9d1045adee9cabc3984fc41dc0b0dfc8af63996d24011e0837a490d02124317"
+    },
+    "after.swift": {
+      "sha256": "f2625d81eab8d562985804f1f0888c8c459f31e9b6610619efe0ad70c9d7195b"
+    }
+  },
+  "currentCueSHA256": "f7c6242a65d24806d0931a2a1d72cadc591809e8c4087165af9f2f4f26cfd3ab",
+  "stages": {
+    "before": [
+      {
+        "cueCount": 1,
+        "cueBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "anchorCount": 1,
+        "anchorRoles": [
+          "AXScrollArea"
+        ],
+        "anchorBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "controlIdentifiers": [],
+        "controlCenterHitMatches": []
+      },
+      {
+        "cueCount": 1,
+        "cueBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "anchorCount": 1,
+        "anchorRoles": [
+          "AXScrollArea"
+        ],
+        "anchorBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "controlIdentifiers": [
+          "owned-previous",
+          "owned-play",
+          "owned-next"
+        ],
+        "controlCenterHitMatches": [
+          false,
+          false,
+          false
+        ]
+      }
+    ],
+    "after": [
+      {
+        "cueCount": 1,
+        "cueBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "anchorCount": 1,
+        "anchorRoles": [
+          "AXScrollArea"
+        ],
+        "anchorBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "controlIdentifiers": [],
+        "controlCenterHitMatches": []
+      },
+      {
+        "cueCount": 1,
+        "cueBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "anchorCount": 1,
+        "anchorRoles": [
+          "AXScrollArea"
+        ],
+        "anchorBounds": [
+          [
+            80,
+            808,
+            240,
+            192
+          ]
+        ],
+        "controlIdentifiers": [
+          "owned-previous",
+          "owned-play",
+          "owned-next"
+        ],
+        "controlCenterHitMatches": [
+          true,
+          true,
+          true
+        ]
+      }
+    ]
+  },
+  "limitations": [
+    "This fixture mirrors the relevant SwiftUI containment and hover-state lifecycle; it does not run the production LyricAppModel or transport commands.",
+    "The current cue still has an expanded AX frame after lazy bridging; removal of the extra container restores correct sibling hit testing and keeps the cue readable.",
+    "Final signed 105 application physical previous/play-next verification remains pending."
+  ]
+}

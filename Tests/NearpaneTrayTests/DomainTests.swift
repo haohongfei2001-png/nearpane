@@ -1040,6 +1040,7 @@ extension TrayDomainTests {
             }
             #expect(tray.attachmentFeedback?.contains(expected) == true)
             #expect(tray.boardFeedback == tray.attachmentFeedback)
+            #expect(tray.feedbackHeight == 40)
             #expect(await transport.appends == 1)
             #expect(captures == 1)
             tray.stop()
@@ -1051,6 +1052,7 @@ extension TrayDomainTests {
             await next.connect()
             #expect(next.mayAttach && next.attachmentFeedback?.contains(expected) == true)
             #expect(next.boardFeedback == nil)
+            #expect(next.feedbackHeight == 0)
             #expect(try await reopened.asset(id: image.id)?.activeOperationID == operation)
             #expect(checks == beforeChecks && captures == 1)
             #expect(await transport.observations == beforeObservations)
@@ -1102,6 +1104,7 @@ extension TrayDomainTests {
         }
         tray.toggleMenu()
         #expect(controller.isActive && tray.captureSelection == .region && tray.boardFeedback == nil)
+        #expect(tray.feedbackHeight == 0)
         tray.capture(.fullScreen)
         #expect(tray.captureSelection == .fullScreen && tray.boardFeedback == nil)
         // Finish the newer capture BEFORE the older target/receipt returns.

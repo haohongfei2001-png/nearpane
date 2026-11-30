@@ -217,7 +217,8 @@ private struct ToolPresentation: Equatable {
         return FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: host.registry.preferences.filter(\.enabled).map(\.id),
             pinnedCount: host.registry.pinnedModules.count, expandedSample: host.registry.expandedID != nil,
-            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
+            voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
+            trayFeedbackHeight: domains.trayFeedbackHeight, lyricsHeight: domains.lyricsHeight,
             notesHeight: showsNotebook
                 ? domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,

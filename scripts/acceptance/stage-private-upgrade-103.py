@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage reviewed private-feed helpers for an explicit 103/104 candidate. Never sign, upload, launch or touch profiles.
+"""Stage reviewed private-feed helpers for an explicit 103/104/105 candidate. Never sign, upload, launch or touch profiles.
 
 Default is read-only. --stage writes only a new private helper directory and its
 command plan. The operator separately runs the reviewed commands on the Mac.
@@ -39,7 +39,7 @@ def sha(path):
 
 
 def adapt(name, raw, target_build=103):
-    require(target_build in (103, 104), "Unreviewed target build")
+    require(target_build in (103, 104, 105), "Unreviewed target build")
     require(hashlib.sha256(raw).hexdigest() == PINS[name], "Legacy helper differs: " + name)
     if name == "build100-update-baseline.py":
         return None  # The original enrolled, compiled predecessor stays unchanged.
@@ -116,8 +116,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--legacy-acceptance", type=Path, required=True)
     parser.add_argument("--candidate", type=Path, required=True)
-    parser.add_argument("--target-build", type=int, choices=(103, 104), default=103,
-                        help="Expected frozen candidate build; specify 104 for the successor candidate")
+    parser.add_argument("--target-build", type=int, choices=(103, 104, 105), default=103,
+                        help="Expected frozen candidate build; specify 105 for the current successor candidate")
     parser.add_argument("--release-id", type=int, required=True)
     parser.add_argument("--target-asset-id", type=int, required=True)
     parser.add_argument("--output", type=Path, required=True)

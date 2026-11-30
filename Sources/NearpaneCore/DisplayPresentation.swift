@@ -370,7 +370,8 @@ extension DisplaySettings {
     /// Fit ordinary module controls at their configured sizes. Condensing the panel never changes their stored metrics.
     public func sizeForm(width: Double, height: Double, content: PanelContent, voice: Bool, tray: Bool,
                          referenceHeight: Double? = nil, temporarilyExpanded: Bool = false,
-                         voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                         voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0,
+                         lyricsHeight: Double = 0, notesHeight: Double = 128,
                          notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                          pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
@@ -383,7 +384,8 @@ extension DisplaySettings {
         if content == .full, (voice || tray), (horizontal ? height : width) < 128, !temporarilyExpanded { return .compact }
         let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount, expanded: false,
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+            voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight,
             notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
         if visualStyleRevision >= 2 || horizontal {

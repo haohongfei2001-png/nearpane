@@ -155,10 +155,12 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var presentedFeedbackAsset: UUID?
     private var presentedAttachmentFeedback: String?
     /// The durable last-result explanation remains in settings/history. Only
-    /// the current user action may present it over the board's resting state.
+    /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
         captureSelection == nil ? captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback : nil
     }
+    /// Feedback occupies its own row; it must never cover an entry or an image.
+    public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
     /// During capture the same cancel control presents this warning without a
     /// text banner covering its modes or changing the board's normal height.
     var activeCaptureFeedback: String? { captureSelection == nil ? nil : captureIssue }

@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "scope": "Two owned overlapping window captures from the frozen signed 0.0.1 (104) candidate; original image identity only",
+  "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+  "build": 104,
+  "status": "EXACT_ORIGINAL_WINDOW_IMAGES_MATCH",
+  "observedAt": "2026-11-30T21:02:06.949585+00:00",
+  "privateObservationSHA256": "f4dbb2b2958936681f744e3c9aa0c711f4b140abe415151ac44fcd600405d3b0",
+  "signedHostSHA256": "8646feeb7c1aef8b086bb9e83a5969ea0c10ad32ec046c5755338081cd82e02d",
+  "releaseQualification": "NOT_EVALUATED",
+  "sameObservedClickPoint": [
+    959.5,
+    571.5
+  ],
+  "sameSelectionWindow": 130682,
+  "capturedTargetWindows": [
+    130678,
+    130679
+  ],
+  "currentManifestSHA256": "6e02a9b85a7ef610f0392fba4f940aba6725d09fd8d7f7aa001b4fc68a5734ac",
+  "currentManifestSequence": 2,
+  "historicalManifestLimitation": "The alpha request and successful input receipt pin the earlier manifest digest; the retained manifest is beta sequence 2. No earlier manifest bytes are fabricated or retrospectively substituted.",
+  "pairs": [
+    {
+      "target": "alpha",
+      "actualSHA256": "5e163f6d65ce4b3cdb28ccf57c35703031390f4112fa0c03377d190575dae545",
+      "referenceSHA256": "5e163f6d65ce4b3cdb28ccf57c35703031390f4112fa0c03377d190575dae545",
+      "actualByteCount": 39800,
+      "referenceByteCount": 39800,
+      "actualPNG": {
+        "width": 802,
+        "height": 586,
+        "bitDepth": 8,
+        "colorType": 6,
+        "compression": 0,
+        "filterMethod": 0,
+        "interlace": 0
+      },
+      "referencePNG": {
+        "width": 802,
+        "height": 586,
+        "bitDepth": 8,
+        "colorType": 6,
+        "compression": 0,
+        "filterMethod": 0,
+        "interlace": 0
+      },
+      "windowID": 130678,
+      "fixturePID": 42008,
+      "windowBoundsQuartzPoints": [
+        759,
+        409,
+        401,
+        293
+      ],
+      "contentBoundsQuartzPoints": [
+        759,
+        441,
+        401,
+        261
+      ],
+      "backingScale": 2,
+      "measuredTitleBarRows": 64,
+      "assetID": "EA7F2107-94F5-4177-A4EF-43F52B27B5BF",
+      "assetSequence": 12,
+      "assetRecordMatchesOriginalPNG": true,
+      "inputReceiptSHA256": "0ea592c25796dc44df47fe9e1ee23f673bbe85e712f95435755db22c54a62eb0",
+      "requestSHA256": "d11ce49af884ac201e86016439e0c0dcd5fc68b8db9804ac7b59954100df865d",
+      "inputManifestSHA256": "b18f6f640cbba2280afc8d43c061f07ec9ce2f6d178f21546e2981bfbccb992c",
+      "currentManifestMatchesInput": false,
+      "inputBinding": "Request digest, Host PID/birth/CDHash, fixture PID/window, actual top/below-selector hits, same selector and one down/up verified against recorded receipts",
+      "pointFromObservedContent": [
+        959.5,
+        571.5
+      ],
+      "comparison": {
+        "method": "Byte-identical original PNGs; identical encoded pixels and metadata",
+        "exactPNGBytesEqual": true,
+        "differentPixels": 0,
+        "totalPixels": 469972,
+        "differentPixelFraction": 0,
+        "maxChannelDifference8Bit": 0,
+        "meanAbsoluteChannelDifference8Bit": 0,
+        "differenceBoundsPixels": null,
+        "differentPixelsInMeasuredTitleBar": 0,
+        "differentPixelsBelowMeasuredTitleBar": 0
+      }
+    },
+    {
+      "target": "beta",
+      "actualSHA256": "a7aba3923f270996e6bd43f90327b04b06e392b208ac5c29ceb422010340f59f",
+      "referenceSHA256": "a7aba3923f270996e6bd43f90327b04b06e392b208ac5c29ceb422010340f59f",
+      "actualByteCount": 42318,
+      "referenceByteCount": 42318,
+      "actualPNG": {
+        "width": 882,
+        "height": 646,
+        "bitDepth": 8,
+        "colorType": 6,
+        "compression": 0,
+        "filterMethod": 0,
+        "interlace": 0
+      },
+      "referencePNG": {
+        "width": 882,
+        "height": 646,
+        "bitDepth": 8,
+        "colorType": 6,
+        "compression": 0,
+        "filterMethod": 0,
+        "interlace": 0
+      },
+      "windowID": 130679,
+      "fixturePID": 42008,
+      "windowBoundsQuartzPoints": [
+        739,
+        394,
+        441,
+        323
+      ],
+      "contentBoundsQuartzPoints": [
+        739,
+        426,
+        441,
+        291
+      ],
+      "backingScale": 2,
+      "measuredTitleBarRows": 64,
+      "assetID": "4706581F-8CB9-4FB9-92A4-99C7E578E4B4",
+      "assetSequence": 13,
+      "assetRecordMatchesOriginalPNG": true,
+      "inputReceiptSHA256": "5ede5ddeb2eeda358e944799963b21558074e38551222e158bc8fa33786fd116",
+      "requestSHA256": "ad4a9a44654dbbc117cdc7a4d566d1624eaabb9655f4acd37b653dcdb08fa67e",
+      "inputManifestSHA256": "6e02a9b85a7ef610f0392fba4f940aba6725d09fd8d7f7aa001b4fc68a5734ac",
+      "currentManifestMatchesInput": true,
+      "inputBinding": "Request digest, Host PID/birth/CDHash, fixture PID/window, actual top/below-selector hits, same selector and one down/up verified against recorded receipts",
+      "pointFromObservedContent": [
+        959.5,
+        571.5
+      ],
+      "comparison": {
+        "method": "Byte-identical original PNGs; identical encoded pixels and metadata",
+        "exactPNGBytesEqual": true,
+        "differentPixels": 0,
+        "totalPixels": 569772,
+        "differentPixelFraction": 0,
+        "maxChannelDifference8Bit": 0,
+        "meanAbsoluteChannelDifference8Bit": 0,
+        "differenceBoundsPixels": null,
+        "differentPixelsInMeasuredTitleBar": 0,
+        "differentPixelsBelowMeasuredTitleBar": 0
+      }
+    }
+  ],
+  "originalsUnmodified": true,
+  "excludedScope": [
+    "Browser attachment behavior",
+    "Region/full-screen capture",
+    "Old asset retention outside these two recorded asset rows",
+    "Music",
+    "Whole release qualification"
+  ],
+  "guiEventsPostedByObserver": false,
+  "profileModifiedByObserver": false,
+  "privacy": "Personal filesystem paths and profile rows omitted; original observations and images retained privately. This public summary contains only the two owned fixture results."
+}
