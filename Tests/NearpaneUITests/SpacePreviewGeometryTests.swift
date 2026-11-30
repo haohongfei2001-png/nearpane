@@ -86,8 +86,10 @@ import Testing
         let viewport = CGRect(x: 0, y: 0, width: 200, height: 150)
         #expect(viewport.contains(projected.visibleFrame))
         #expect(projected.visibleFrame == projected.frame.intersection(viewport))
-        #expect(projected.frame.width == frame.width / 2)
-        #expect(projected.frame.height == frame.height / 2)
+        // Observed logical bounds can round-trip through normalized metadata;
+        // compare the unchanged half-scale image with the projection tolerance.
+        #expect(abs(projected.frame.width - frame.width / 2) < 0.0001)
+        #expect(abs(projected.frame.height - frame.height / 2) < 0.0001)
         #expect(projected.pictureOrigin.x == projected.frame.minX - projected.visibleFrame.minX)
         #expect(projected.pictureOrigin.y == projected.frame.minY - projected.visibleFrame.minY)
         #expect(projected.pictureOrigin.x <= 0 && projected.pictureOrigin.y <= 0)
