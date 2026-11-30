@@ -106,7 +106,8 @@ public enum LayoutComposer {
                                displayAspectRatio: Double = 16.0 / 9.0) -> SurfaceLayout {
         let w = width.isFinite ? max(0, width) : 0
         let h = height.isFinite ? max(0, height) : 0
-        let horizontal = (edge ?? settings.edge ?? .right).isHorizontal
+        let selectedEdge = edge ?? settings.edge ?? .right
+        let horizontal = selectedEdge.isHorizontal
         let thickness = horizontal ? h : w
         let available = horizontal ? w : h
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
@@ -192,8 +193,14 @@ public enum LayoutComposer {
         var frames: [String: SurfaceRect] = [:]
         for (index, id) in ids.enumerated() {
             let length = lengths[id] ?? 0
+            // The warehouse's latest end must end before its historical rows.
+            // Giving it the horizontal bar's full thickness exposes expired
+            // images below a compact entry row without any user scrolling.
+            let cardHeight = horizontal && id == BuiltinCatalog.screenshots
+                ? min(h, trayRows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight) : h
             frames[id] = horizontal
-                ? .init(x: position, width: length, height: h)
+                ? .init(x: position, y: selectedEdge == .bottom ? h - cardHeight : 0,
+                        width: length, height: cardHeight)
                 : .init(y: position, width: w, height: length)
             position += length
             if index + 1 < ids.count { position += gap(id, ids[index + 1]) }

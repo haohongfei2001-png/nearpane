@@ -219,9 +219,41 @@ struct SidebarVisualV2LayoutTests {
             for (first, second) in zip(frames, frames.dropFirst()) {
                 #expect(horizontal ? first.x + first.width < second.x : first.y + first.height < second.y)
             }
-            #expect(frames.allSatisfy { horizontal ? $0.height == 192 : $0.width == 240 })
+            for (id, frame) in zip(order, frames) {
+                #expect(horizontal ? frame.height == (id == BuiltinCatalog.screenshots ? 144 : 192) : frame.width == 240)
+            }
             #expect(value.isHorizontal == horizontal)
             #expect(value.spaceCardSize.height == (horizontal ? 192 : 142))
+        }
+    }
+
+    @Test func horizontalWarehouseFitsItsLatestRowsAtEitherEdgeWithoutStretchingIntoHistory() throws {
+        for edge in [SurfaceEdge.top, .bottom] {
+            for thickness in [36.0, 96, 192, 280] {
+                for rows in [1, 2] {
+                    for withMusic in [false, true] {
+                        let order = [BuiltinCatalog.screenshots] + (withMusic ? [BuiltinCatalog.lyrics] : [])
+                        let value = LayoutComposer.compose(width: 900, height: thickness, pinnedCount: 0, expanded: false,
+                            content: .toolsOnly, voiceEnabled: false, trayRows: rows,
+                            lyricsHeight: withMusic ? 192 : 0, toolOrder: order, edge: edge, spaceCount: 0)
+                        let tray = value.screenshots
+                        let expectedHeight = min(thickness, rows == 1 ? 52 : 144)
+                        #expect(tray.width == 216 && tray.height == expectedHeight)
+                        #expect(edge == .top ? tray.y == 0 : tray.y + tray.height == thickness)
+                        #expect(tray.y >= 0 && tray.y + tray.height <= thickness)
+                        // Only the card viewport changes; panel thickness and
+                        // its persistent desktop reservation are independent.
+                        #expect(value.contentHeight == thickness)
+                        if withMusic {
+                            let music = try #require(value.frame(for: BuiltinCatalog.lyrics))
+                            #expect(music.height == thickness && music.width == 224 && music.y == 0)
+                            #expect(music.x - (tray.x + tray.width) == WorkbenchVisualPolicy.moduleGap)
+                        } else {
+                            #expect(value.additionalTools.isEmpty && value.contentWidth == 216 && tray.x == 0)
+                        }
+                    }
+                }
+            }
         }
     }
 

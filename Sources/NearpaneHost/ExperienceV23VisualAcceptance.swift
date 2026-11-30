@@ -98,7 +98,20 @@ import NearpaneUI
                             edge.place(on: screen, primary: screen.id, content: .toolsOnly); edge.presentIfNeeded(); panel.orderFront(nil)
                             try await Task.sleep(for: .milliseconds(350))
                             panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
-                            let frame = panel.frame, safe = native.visibleFrame, cards = materialFrames(panel, horizontal: side.isHorizontal)
+                            let warehouse: WarehouseViewport?
+                            if enabled.contains(BuiltinCatalog.screenshots) {
+                                warehouse = try await settledWarehouse(panel) {
+                                    modules.tray.visibleIDs.isEmpty && modules.tray.hasRecentHistory &&
+                                    modules.tray.rowCount == 1 && modules.tray.captureSelection == nil
+                                }
+                            } else { warehouse = nil }
+                            let frame = panel.frame, safe = native.visibleFrame
+                            let materials = materialFrames(panel, horizontal: side.isHorizontal)
+                            let reduced = materials.isEmpty && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                            let cards: [CGRect]
+                            if reduced {
+                                cards = try reducedTransparencyFrames(panel, enabled: enabled, warehouse: warehouse, horizontal: side.isHorizontal)
+                            } else { cards = materials }
                             let clearance: CGFloat
                             switch side {
                             case .left: clearance = frame.minX - safe.minX
@@ -107,12 +120,29 @@ import NearpaneUI
                             case .bottom: clearance = frame.minY - safe.minY
                             }
                             let gap = cards.count == 2 ? (side.isHorizontal ? cards[1].minX - cards[0].maxX : cards[0].minY - cards[1].maxY) : nil
-                            let aligned = cards.count < 2 || (side.isHorizontal ? abs(cards[0].minY - cards[1].minY) < 0.75 : abs(cards[0].maxX - cards[1].maxX) < 0.75)
+                            let trayCards = warehouse.map { viewport in
+                                cards.indices.filter { cards[$0].insetBy(dx: -0.75, dy: -0.75).contains(viewport.screenFrame) }
+                            } ?? []
+                            let expectedTrayHeight = min(frame.height, CGFloat(modules.tray.rowCount > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight))
+                            let dimensions = cards.indices.allSatisfy { index in
+                                side.isHorizontal
+                                    ? abs(cards[index].height - (trayCards.contains(index) ? expectedTrayHeight : frame.height)) < 0.75
+                                    : abs(cards[index].width - frame.width) < 0.75
+                            }
+                            let aligned = cards.allSatisfy { card in
+                                if side == .top { return abs(card.maxY - frame.maxY) < 0.75 }
+                                if side == .bottom { return abs(card.minY - frame.minY) < 0.75 }
+                                return abs(card.minX - frame.minX) < 0.75 && abs(card.maxX - frame.maxX) < 0.75
+                            }
                             let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let detail: [String: Any] = ["panel": NSStringFromRect(frame), "safeFrame": NSStringFromRect(safe), "edgeInset": clearance,
                                 "topInset": safe.maxY - frame.maxY, "moduleFrames": cards.map(NSStringFromRect), "moduleGap": gap as Any? ?? NSNull(),
+                                "commonOuterEdge": side.rawValue, "trayCardIndices": trayCards,
+                                "expectedHorizontalTrayHeight": expectedTrayHeight,
+                                "frameSource": reduced ? "Bounded real module AX frames plus native warehouse clip and original WindowServer alpha/content verification" : "Actual NSVisualEffectView material frames",
                                 "backingScale": panel.backingScaleFactor, "panelLevel": panel.level.rawValue]
-                            try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && cards.count == enabled.count && aligned &&
+                            try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && cards.count == enabled.count && aligned && dimensions &&
+                                (warehouse == nil || trayCards.count == 1) &&
                                 abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 0.75 &&
                                 (side.isHorizontal || abs(safe.maxY - frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 0.75) &&
                                 (gap == nil || abs(gap! - WorkbenchVisualPolicy.moduleGap) <= 0.75), detail)
@@ -120,6 +150,20 @@ import NearpaneUI
                                 var shot = try capture(name + (window == nil ? "-desktop" : "-panel"), window: window, screen: native,
                                     backdrop: backdrops[displayIndex], externalPID: externalPID, output: output, observing: panel)
                                 shot["geometry"] = detail; pictures.append(shot)
+                            }
+                            if reduced {
+                                let proof = try reducedTransparencyPixels(output.appendingPathComponent(name + "-panel.png"),
+                                    panel: frame, cards: cards, horizontal: side.isHorizontal, scale: panel.backingScaleFactor)
+                                try require(name + "-reduced-transparency-pixels", proof.passed, proof.detail)
+                            }
+                            if let warehouse {
+                                var state = warehouse.receipt
+                                state["visibleScreenshotIDs"] = modules.tray.visibleIDs.map(\.uuidString)
+                                state["retainedWarehouse"] = modules.tray.hasRecentHistory
+                                state["rowCount"] = modules.tray.rowCount
+                                try require(name + "-expired-latest-viewport", modules.tray.visibleIDs.isEmpty &&
+                                    modules.tray.hasRecentHistory && modules.tray.rowCount == 1 &&
+                                    modules.tray.captureSelection == nil && warehouse.onlyLatestEntriesVisible, state)
                             }
                         }
                     }
@@ -129,10 +173,15 @@ import NearpaneUI
                   let index = NSScreen.screens.firstIndex(of: screen), button.image?.isTemplate == true else { throw Failure("Installed template menu-bar item is not visible") }
             menuScope = ["input": "NSStatusBarButton.performClick(nil), actual installed menu; not a physical pointer test",
                 "appearanceObserved": button.effectiveAppearance.name.rawValue, "scaleObserved": window.backingScaleFactor,
+                "appKitProxyWindowNumber": window.windowNumber,
                 "unobservedRequestedMenuScales": [1.0, 2.0].filter { abs($0 - window.backingScaleFactor) > 0.01 },
                 "appearanceScope": "Current real system menu-bar appearance only; no forced OS theme or resampled 1x/2x image"]
-            pictures.append(try capture("visual-menu-normal-desktop", window: nil, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output, observing: window))
-            pictures.append(try capture("visual-menu-icon", window: window, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
+            let menuBefore = try statusSurface(statusItem, screen: screen, backdrop: backdrops[index])
+            pictures.append(try capture("visual-menu-normal-desktop", window: nil, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
+            let menuAfter = try statusSurface(statusItem, screen: screen, backdrop: backdrops[index])
+            try require("menu-normal-native-visibility", menuBefore == menuAfter, menuAfter.receipt)
+            menuScope["nativeSurface"] = menuAfter.receipt
+            pictures.append(try captureStatusItem(statusItem, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
             pictures.append(try await menuPicture(statusItem, screen: screen, backdrop: backdrops[index], externalPID: externalPID, output: output))
             try receipt("PASS")
         } catch { try? receipt("FAIL", error: error); throw error }
@@ -144,9 +193,174 @@ import NearpaneUI
             guard let material = view as? NSVisualEffectView, material.material == .underWindowBackground,
                   !material.isHiddenOrHasHiddenAncestor, material.alphaValue > 0.01 else { continue }
             let rect = panel.convertToScreen(material.convert(material.bounds, to: nil))
-            if horizontal ? abs(rect.height - panel.frame.height) < 0.75 : abs(rect.width - panel.frame.width) < 0.75 { frames.append(rect) }
+            // Horizontal tray cards have their own natural height. Their
+            // dimensions and common outer edge are checked against the actual
+            // collection viewport above, not inferred from the full panel.
+            if rect.width > 0, rect.height > 0 { frames.append(rect) }
         }
         return frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY }
+    }
+    private static func reducedTransparencyFrames(_ panel: NSWindow, enabled: Set<String>,
+        warehouse: WarehouseViewport?, horizontal: Bool) throws -> [CGRect] {
+        let expected = [BuiltinCatalog.screenshots: "tray-content", BuiltinCatalog.lyrics: "lyric-panel"]
+        var queue: [NSObject] = [panel], seen = Set<ObjectIdentifier>(), found: [String: CGRect] = [:]
+        if let view = panel.contentView { queue.append(view) }
+        func value(_ object: NSObject, _ name: String) -> Any? {
+            let selector = NSSelectorFromString(name)
+            return object.responds(to: selector) ? object.perform(selector)?.takeUnretainedValue() : nil
+        }
+        while let object = queue.popLast(), seen.count < 900 {
+            guard seen.insert(ObjectIdentifier(object)).inserted, !(object is NSApplication) else { continue }
+            if let window = object as? NSWindow, window !== panel { continue }
+            if let view = object as? NSView {
+                guard view.window === panel, !view.isHiddenOrHasHiddenAncestor else { continue }
+                queue.append(contentsOf: view.subviews)
+            }
+            if let owner = value(object, "accessibilityWindow") as? NSWindow, owner !== panel { continue }
+            if let identifier = value(object, "accessibilityIdentifier") as? String,
+               expected.values.contains(identifier), object.responds(to: NSSelectorFromString("accessibilityFrame")) {
+                let selector = NSSelectorFromString("accessibilityFrame")
+                typealias Frame = @convention(c) (AnyObject, Selector) -> CGRect
+                let rect = unsafeBitCast(object.method(for: selector), to: Frame.self)(object, selector)
+                guard !rect.isNull, rect.width > 20, rect.height > 20,
+                      panel.frame.insetBy(dx: -0.75, dy: -0.75).contains(rect) else { continue }
+                if let previous = found[identifier], previous != rect { throw Failure("Ambiguous native module frame: " + identifier) }
+                found[identifier] = rect
+            }
+            for key in ["accessibilityChildren", "accessibilityContents", "accessibilityChildrenInNavigationOrder"] {
+                queue.append(contentsOf: value(object, key) as? [NSObject] ?? [])
+            }
+        }
+        var frames: [CGRect] = []
+        for id in enabled {
+            guard let identifier = expected[id], let rect = found[identifier] else {
+                throw Failure("Visible native module frame missing under Reduce Transparency: \(expected[id] ?? id); observed \(found.keys.sorted())")
+            }
+            if id == BuiltinCatalog.screenshots {
+                guard let warehouse, abs(rect.minX - warehouse.screenFrame.minX) < 0.75,
+                      abs(rect.minY - warehouse.screenFrame.minY) < 0.75,
+                      abs(rect.width - warehouse.screenFrame.width) < 0.75,
+                      abs(rect.height - warehouse.screenFrame.height) < 0.75 else { throw Failure("Tray semantic frame differs from its actual native clip") }
+            }
+            frames.append(rect)
+        }
+        return frames.sorted { horizontal ? $0.minX < $1.minX : $0.maxY > $1.maxY }
+    }
+    private static func reducedTransparencyPixels(_ url: URL, panel: CGRect, cards: [CGRect], horizontal: Bool,
+        scale: CGFloat) throws -> (passed: Bool, detail: [String: Any]) {
+        guard let bitmap = NSBitmapImageRep(data: try Data(contentsOf: url)), bitmap.hasAlpha,
+              bitmap.pixelsWide == Int((panel.width * scale).rounded()),
+              bitmap.pixelsHigh == Int((panel.height * scale).rounded()) else { throw Failure("Original panel PNG cannot prove its alpha/geometry") }
+        func color(_ point: CGPoint) throws -> NSColor {
+            let x = Int(((point.x - panel.minX) * scale).rounded(.down))
+            let y = Int(((panel.maxY - point.y) * scale).rounded(.down))
+            guard x >= 0, y >= 0, x < bitmap.pixelsWide, y < bitmap.pixelsHigh,
+                  let value = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { throw Failure("Native PNG sample is outside the measured panel") }
+            return value
+        }
+        let fractions: [CGFloat] = [0.25, 0.5, 0.75]
+        var cardProofs: [[String: Any]] = [], opaque = true, content = true, outside: [CGFloat] = []
+        for card in cards {
+            var samples: [CGFloat] = []
+            for x in fractions { for y in fractions {
+                samples.append(try color(.init(x: card.minX + card.width * x, y: card.minY + card.height * y)).alphaComponent)
+            } }
+            for point in [CGPoint(x: card.midX, y: card.minY + 2), .init(x: card.midX, y: card.maxY - 2),
+                          .init(x: card.minX + 2, y: card.midY), .init(x: card.maxX - 2, y: card.midY)] {
+                samples.append(try color(point).alphaComponent)
+            }
+            var minimum: CGFloat = 1, maximum: CGFloat = 0
+            for x in stride(from: card.minX + 10, to: card.maxX - 10, by: 3) {
+                for y in stride(from: card.minY + 10, to: card.maxY - 10, by: 3) {
+                    let c = try color(.init(x: x, y: y)), light = (c.redComponent + c.greenComponent + c.blueComponent) / 3
+                    minimum = min(minimum, light); maximum = max(maximum, light)
+                }
+            }
+            opaque = opaque && samples.allSatisfy { $0 >= 0.85 }
+            content = content && maximum - minimum >= 0.10
+            cardProofs.append(["frame": NSStringFromRect(card), "interiorAndMidEdgeAlpha": samples,
+                               "contentLuminanceRange": maximum - minimum])
+        }
+        if cards.count == 2 {
+            for fraction in fractions {
+                let point = horizontal
+                    ? CGPoint(x: (cards[0].maxX + cards[1].minX) / 2,
+                        y: max(cards[0].minY, cards[1].minY) + min(cards[0].height, cards[1].height) * fraction)
+                    : CGPoint(x: panel.minX + panel.width * fraction, y: (cards[0].minY + cards[1].maxY) / 2)
+                outside.append(try color(point).alphaComponent)
+            }
+        }
+        // A short horizontal tray must not leave an opaque full-height shell.
+        for card in cards where horizontal && card.height < panel.height - 2 {
+            let point = CGPoint(x: card.midX, y: card.minY > panel.minY + 1
+                ? (panel.minY + card.minY) / 2 : (card.maxY + panel.maxY) / 2)
+            if !cards.contains(where: { $0.contains(point) }) { outside.append(try color(point).alphaComponent) }
+        }
+        return (opaque && content && outside.allSatisfy { $0 <= 0.35 },
+            ["file": url.lastPathComponent, "cards": cardProofs, "gapAndUnusedSpaceAlpha": outside,
+             "minimumInteriorAlpha": 0.85, "maximumGapAlphaIncludingShadows": 0.35,
+             "minimumContentLuminanceRange": 0.10, "scope": "Original WindowServer PNG; native AX bounds corroborated by opaque card interiors/edges, visible content and transparent inter-card gaps"])
+    }
+    private struct WarehouseViewport: Equatable {
+        struct Item: Equatable { let identity: String; let frame: CGRect; let visible: CGRect }
+        let viewport: CGRect
+        let screenFrame: CGRect
+        let scrollOffset: CGFloat
+        let storedItemCount: Int
+        let items: [Item]
+        var onlyLatestEntriesVisible: Bool {
+            guard abs(scrollOffset) <= 0.5, storedItemCount > 2, items.count == 2,
+                  let camera = items.first(where: { $0.identity == "camera" }),
+                  let folder = items.first(where: { $0.identity == "folder" }) else { return false }
+            return viewport.contains(camera.frame) && viewport.contains(folder.frame) &&
+                camera.frame.width >= 26 && camera.frame.height >= 26 &&
+                folder.frame.width >= 26 && folder.frame.height >= 26 &&
+                abs(camera.frame.minY - folder.frame.minY) <= 0.5 && camera.frame.maxX < folder.frame.minX
+        }
+        var receipt: [String: Any] {
+            ["viewport": NSStringFromRect(viewport), "screenFrame": NSStringFromRect(screenFrame),
+             "scrollOffset": scrollOffset, "storedItemCount": storedItemCount,
+             "scope": "Actual NSCollectionView item identities and native clip intersections; no AX visibility substitute",
+             "visibleItems": items.map { ["identity": $0.identity, "frame": NSStringFromRect($0.frame),
+                                           "intersection": NSStringFromRect($0.visible)] }]
+        }
+    }
+    private static func warehouseViewport(_ panel: NSWindow) throws -> WarehouseViewport {
+        var pending = panel.contentView.map { [$0] } ?? [], scrolls: [NSScrollView] = []
+        while let view = pending.popLast() {
+            pending.append(contentsOf: view.subviews)
+            if let scroll = view as? NSScrollView, scroll.documentView is NSCollectionView,
+               !scroll.isHiddenOrHasHiddenAncestor, scroll.alphaValue > 0 { scrolls.append(scroll) }
+        }
+        guard panel.isVisible, scrolls.count == 1, let scroll = scrolls.first,
+              let collection = scroll.documentView as? NSCollectionView else { throw Failure("One visible native warehouse is required") }
+        let viewport = collection.convert(scroll.contentView.bounds, from: scroll.contentView).intersection(collection.visibleRect)
+        let items = collection.indexPathsForVisibleItems().compactMap { index -> WarehouseViewport.Item? in
+            guard let item = collection.item(at: index), !item.view.isHiddenOrHasHiddenAncestor,
+                  item.view.alphaValue > 0, let identity = item.representedObject as? String else { return nil }
+            let frame = collection.convert(item.view.bounds, from: item.view), visible = frame.intersection(viewport)
+            guard !visible.isNull, visible.width > 0.5, visible.height > 0.5 else { return nil }
+            return .init(identity: identity, frame: frame, visible: visible)
+        }.sorted { $0.frame.minY == $1.frame.minY ? $0.frame.minX < $1.frame.minX : $0.frame.minY < $1.frame.minY }
+        guard !viewport.isNull, viewport.width > 0, viewport.height > 0 else { throw Failure("Warehouse native clip is empty") }
+        return .init(viewport: viewport, screenFrame: panel.convertToScreen(collection.convert(viewport, to: nil)),
+            scrollOffset: scroll.contentView.bounds.minY, storedItemCount: collection.numberOfItems(inSection: 0), items: items)
+    }
+    private static func settledWarehouse(_ panel: NSWindow, latest: () -> Bool) async throws -> WarehouseViewport {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        var previous: WarehouseViewport?
+        while ContinuousClock.now < deadline {
+            panel.contentView?.layoutSubtreeIfNeeded(); panel.displayIfNeeded()
+            if let current = try? warehouseViewport(panel) {
+                if latest(), abs(current.scrollOffset) <= 0.5, previous == current { return current }
+                previous = current
+            }
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        // Return the observed state so the named assertion and its original
+        // pixels explain a real failure; never reset the user's scroll position.
+        guard let previous else { throw Failure("Native warehouse did not appear") }
+        return previous
     }
     private static func bounds(_ row: [String: Any]) -> CGRect? {
         guard let value = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
@@ -193,8 +407,87 @@ import NearpaneUI
             "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh, "displayScale": screen.backingScaleFactor,
             "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), "renderFallback": false, "composited": false]
     }
+    private struct StatusSurface: Equatable {
+        let button: ObjectIdentifier
+        let proxyNumber: Int
+        let buttonFrame: CGRect
+        let captureRect: CGRect
+        let menuWindow: Int
+        let menuPID: Int32
+        let menuBounds: CGRect
+        var receipt: [String: Any] {
+            ["appKitProxyWindowNumber": proxyNumber, "buttonScreenFrame": NSStringFromRect(buttonFrame),
+             "quartzCaptureRect": NSStringFromRect(captureRect), "menuWindowID": menuWindow,
+             "menuOwnerPID": menuPID, "menuQuartzBounds": NSStringFromRect(menuBounds),
+             "qualification": "Same visible NSStatusItem/button and stable native geometry; live authenticated menu-strip WindowServer coverage above the privacy backdrop"]
+        }
+    }
+    private static func statusSurface(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow) throws -> StatusSurface {
+        guard item.isVisible, let button = item.button, let window = button.window,
+              window.isVisible, window.alphaValue > 0.99, window.screen == screen,
+              !button.isHiddenOrHasHiddenAncestor, button.alphaValue > 0.99, button.image?.isTemplate == true,
+              let primary = NSScreen.screens.first,
+              let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
+              let back = rows.firstIndex(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == backdrop.windowNumber &&
+                  ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }) else { throw Failure("Visible installed status button/backdrop missing") }
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        guard rect.width >= 18, rect.height >= 18, rect.width <= 2 * NSStatusBar.system.thickness,
+              rect.height <= 2 * NSStatusBar.system.thickness, screen.frame.contains(rect),
+              button.visibleRect.contains(button.bounds) else { throw Failure("Status button has no complete bounded native frame") }
+        let quartz = CGRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height).integral
+        guard let row = rows.prefix(back).first(where: { row in
+            guard let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue,
+                  [NSWindow.Level.mainMenu.rawValue, NSWindow.Level.statusBar.rawValue].contains(layer),
+                  (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
+                  ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) >= 0.999,
+                  bounds(row)?.contains(quartz) == true else { return false }
+            return ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row)
+        }), let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
+           let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let menuBounds = bounds(row) else {
+            throw Failure("Actual status-button rectangle is not covered by an authenticated visible menu strip")
+        }
+        // macOS may expose 2^32 as NSStatusBarWindow.windowNumber. It is an
+        // AppKit proxy, not a CGWindowID; never truncate it or capture it with -l.
+        return .init(button: ObjectIdentifier(button), proxyNumber: window.windowNumber, buttonFrame: rect,
+            captureRect: quartz, menuWindow: id, menuPID: pid, menuBounds: menuBounds)
+    }
+    private static func captureStatusItem(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow,
+        externalPID: Int32?, output: URL) throws -> [String: Any] {
+        _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID)
+        let before = try statusSurface(item, screen: screen, backdrop: backdrop), rect = before.captureRect
+        let url = output.appendingPathComponent("visual-menu-icon.png")
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+        let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+        process.arguments = ["-x", "-t", "png", "-R", "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))", url.path]
+        process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
+        try process.run(); process.waitUntilExit()
+        var qualified = false
+        do {
+            _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID)
+            guard before == (try statusSurface(item, screen: screen, backdrop: backdrop)), process.terminationStatus == 0,
+                  let data = try? Data(contentsOf: url), let bitmap = NSBitmapImageRep(data: data),
+                  bitmap.pixelsWide == Int((rect.width * screen.backingScaleFactor).rounded()),
+                  bitmap.pixelsHigh == Int((rect.height * screen.backingScaleFactor).rounded()) else { throw Failure("Native status-button capture identity or dimensions changed") }
+            qualified = true
+            var minimum: CGFloat = 1, maximum: CGFloat = 0
+            for x in 0..<bitmap.pixelsWide { for y in 0..<bitmap.pixelsHigh {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { throw Failure("Status-button PNG pixel could not be read") }
+                let light = (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                minimum = min(minimum, light); maximum = max(maximum, light)
+            } }
+            guard maximum - minimum >= 0.10 else { throw Failure("Native status-button rectangle contains no visible contrasting mark") }
+            return ["file": url.lastPathComponent, "method": "WindowServer screencapture -R of measured status button",
+                "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh, "displayScale": screen.backingScaleFactor,
+                "nativeLuminanceRange": maximum - minimum, "nativeSurface": before.receipt,
+                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), "renderFallback": false, "composited": false]
+        } catch {
+            if !qualified { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+    }
     private static func menuPicture(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow, externalPID: Int32?, output: URL) async throws -> [String: Any] {
         guard let menu = item.menu, let button = item.button else { throw Failure("Installed native status menu missing") }
+        let anchor = try statusSurface(item, screen: screen, backdrop: backdrop).captureRect
         let probe = MenuProbe(menu), deadline = ProcessInfo.processInfo.systemUptime + 4
         let before = Set((CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] ?? []).compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue })
         NotificationCenter.default.addObserver(probe, selector: #selector(MenuProbe.began(_:)), name: NSMenu.didBeginTrackingNotification, object: menu)
@@ -208,11 +501,19 @@ import NearpaneUI
                     let menus = rows.filter { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() &&
                         !before.contains(($0[kCGWindowNumber as String] as? NSNumber)?.intValue ?? 0) &&
                         (($0[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0) >= NSWindow.Level.popUpMenu.rawValue &&
+                        (($0[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0.001 &&
                         (bounds($0)?.height ?? 0) > 30 && bounds($0)?.intersects(display) == true }
                     guard !menus.isEmpty else { throw Failure("Tracking began but no actual menu window appeared") }
+                    guard menus.contains(where: { row in
+                        guard let frame = bounds(row) else { return false }
+                        let horizontalGap = max(0, max(frame.minX - anchor.maxX, anchor.minX - frame.maxX))
+                        return horizontalGap <= NSStatusBar.system.thickness && abs(frame.minY - anchor.maxY) <= 2 * NSStatusBar.system.thickness
+                    }) else { throw Failure("The actual menu window is not anchored near the installed status button") }
                     probe.picture = try capture("visual-menu-open-desktop", window: nil, screen: screen, backdrop: backdrop, externalPID: externalPID, output: output)
                     probe.picture?["menuTrackingObserved"] = true
                     probe.picture?["menuWindowIDs"] = menus.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
+                    probe.picture?["statusButtonQuartzAnchor"] = NSStringFromRect(anchor)
+                    probe.picture?["menuQuartzFrames"] = menus.compactMap(bounds).map(NSStringFromRect)
                 } catch { probe.error = error }
                 probe.finished = true; menu.cancelTrackingWithoutAnimation()
             } else if ProcessInfo.processInfo.systemUptime >= deadline {
