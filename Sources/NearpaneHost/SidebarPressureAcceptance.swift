@@ -20,8 +20,11 @@ import SaytileKit
               ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent,
               NSScreen.screens.count == 1, let panel = native.controller.window else { throw Rejected("Isolated panel required") }
         let edges: [SurfaceEdge]
-        switch ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE_DIRECTION"] {
+        let cohort = ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE_DIRECTION"]
+        let crowded = cohort == "crowded"
+        switch cohort {
         case "vertical": edges = [.right, .left]
+        case "crowded": edges = [.right]
         case "horizontal": edges = [.top, .bottom]
         default: throw Rejected("Missing pressure display cohort")
         }
@@ -39,14 +42,18 @@ import SaytileKit
         }
         try save("RUNNING")
         do {
-            let enabled = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
-                               BuiltinCatalog.lyrics, BuiltinCatalog.clock, BuiltinCatalog.desktop])
+            // On the 720p desktop the additional music board already stows the
+            // tray before any group arrives. Keep that six-board arrangement
+            // separately to exercise nested scrolling at the original geometry.
+            var enabled = Set([BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.memo,
+                               BuiltinCatalog.clock, BuiltinCatalog.desktop])
+            if crowded || edges[0].isHorizontal { enabled.insert(BuiltinCatalog.lyrics) }
             for pref in host.registry.preferences where pref.enabled != enabled.contains(pref.id) {
                 guard host.handle(.setEnabled(pref.id, enabled.contains(pref.id))) == .accepted else {
                     throw Rejected("Host declined module configuration")
                 }
             }
-            _ = modules.installLyricsVerificationState("playing")
+            if enabled.contains(BuiltinCatalog.lyrics) { _ = modules.installLyricsVerificationState("playing") }
             guard await modules.setDesktopVisualVoice(active: true) else { throw Rejected("Owned voice fixture was unavailable") }
             step = "file-import"
             guard let fileRoot = modules.tray.savedFilesDirectory,
@@ -137,6 +144,7 @@ import SaytileKit
                     let visibleCards = frames.filter { ids.contains($0.key) && fullyContains(reading.spaces?.frame, $0.value) }
                     var sample: [String: Any] = ["edge": edge.rawValue, "groupCount": count,
                         "groups": groups.map { ["window": $0.key, "group": $0.value.uuidString] as [String: Any] },
+                        "enabledModules": host.registry.preferences.filter(\.enabled).map(\.id),
                         "nativeWindows": native.pressureWindowReadback, "panel": NSStringFromRect(panel.frame), "tray": NSStringFromRect(tray), "visibleFileRows": rows,
                         "fileCell": NSStringFromSize(cell.size), "voiceCopy": NSStringFromSize(copy.size),
                         "voiceToggle": NSStringFromSize(toggle.size), "transcriptFontPoints": font.pointSize,
@@ -151,21 +159,47 @@ import SaytileKit
                         "fullCardsVisibleBeforeScroll": visibleCards.count, "heldCount": 0]
                     scenes.append(sample)
                     try save("RUNNING")
-                    if count == 8, let groupClip = reading.spaces {
+                    if count == 8, var groupClip = reading.spaces {
+                        var groupFrames = frames
+                        var outerScroll: NSScrollView?, outerOrigin: NSPoint?
+                        if crowded {
+                            let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids) { turns in
+                                scenes[scenes.count - 1]["outerWheel"] = turns
+                                try save("RUNNING")
+                            }
+                            guard let revealedClip = revealed.reading.spaces else { throw Rejected("The original Spaces clip disappeared") }
+                            groupClip = revealedClip
+                            groupFrames = revealed.reading.frames
+                            outerScroll = revealed.outer
+                            outerOrigin = revealed.outer.contentView.bounds.origin
+                            sample["outerWheel"] = revealed.turns
+                            sample["groupViewportAfterOuterWheel"] = NSStringFromRect(groupClip.frame)
+                            checks["crowded-outerWheelRevealedWholeCard"] = !revealed.turns.isEmpty
+                            scenes[scenes.count - 1] = sample
+                            try save("RUNNING")
+                        }
                         let region = groupClip.frame
                         func reachable(in frames: [String: NSRect]) -> [String: NSRect] {
                             frames.filter { id, frame in
                                 ids.contains(id) && region.contains(NSPoint(x: frame.midX, y: frame.midY))
                             }
                         }
-                        var cards = reachable(in: frames), seen = Set(cards.keys), turns: [[String: Any]] = []
+                        var cards = reachable(in: groupFrames), seen = Set(cards.keys), turns: [[String: Any]] = []
                         for _ in 0..<16 where seen != ids {
-                            let item = try required(cards.values.first)
+                            // A gap can briefly cross the viewport center. Hit
+                            // the same clip in the exposed part of a real card.
+                            let partial = groupFrames.filter { ids.contains($0.key) }.values
+                                .map { $0.intersection(region) }.first { !$0.isEmpty }
+                            let item = try required(cards.values.first ?? partial)
                             let moved = try await scroll(panel: panel, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
                             let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
                             guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
                                 throw Rejected("Wheel readback lost the original group clip")
                             }
+                            guard outerScroll?.contentView.bounds.origin == outerOrigin else {
+                                throw Rejected("The card wheel also moved the outer sidebar")
+                            }
+                            groupFrames = after.frames
                             cards = reachable(in: after.frames)
                             seen.formUnion(cards.keys)
                             turns.append(["wheel": moved, "cardFrames": cards.mapValues(NSStringFromRect)])
@@ -176,7 +210,7 @@ import SaytileKit
                         sample["groupsReached"] = seen.sorted()
                         checks["\(edge.rawValue)-groupOverflow"] = seen == ids && !turns.isEmpty
                     }
-                    if !edge.isHorizontal && rows == 1 && count > 0 {
+                    if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
                         let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
                         let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
                         let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
@@ -198,8 +232,10 @@ import SaytileKit
                     scenes[scenes.count - 1] = sample
                     try save("RUNNING")
                 }
-                checks["\(edge.rawValue)-idleNotesYielded"] = idleYieldObserved
-                if edge.isHorizontal { checks["\(edge.rawValue)-twoOrThreeVisible"] = (2...3).contains(lastFullCards) }
+                if !crowded { checks["\(edge.rawValue)-idleNotesYielded"] = idleYieldObserved }
+                if crowded {
+                    checks["crowded-initiallyStowedFileRow"] = observedRows.first == 1 && observedRows.last == 1
+                } else if edge.isHorizontal { checks["\(edge.rawValue)-twoOrThreeVisible"] = (2...3).contains(lastFullCards) }
                 else { checks["\(edge.rawValue)-twoOneTwoFileRows"] = [[2, 1, 1, 2], [2, 2, 1, 2]].contains(observedRows) }
             }
             if !edges[0].isHorizontal, checks["fileOverflowReached"] == nil { checks["fileOverflowReached"] = false }
@@ -277,6 +313,48 @@ import SaytileKit
         throw Rejected("Native sidebar frames did not settle: " + detail)
     }
 
+    /// A wheel on a gap or non-scrolling tool must travel through the real
+    /// common outer scroll before the separately anchored group clip can be used.
+    private static func revealGroupViewport(in panel: NSWindow, reading: UnifiedWorkbenchAcceptance.SidebarReading,
+        files: Set<String>, cards: Set<String>, record: ([[String: Any]]) throws -> Void) async throws
+        -> (reading: UnifiedWorkbenchAcceptance.SidebarReading, outer: NSScrollView, turns: [[String: Any]]) {
+        guard let groups = reading.spaces, let tray = reading.tray, let content = panel.contentView,
+              let outer = groups.scroll.superview?.enclosingScrollView, outer !== groups.scroll,
+              outer === tray.scroll.superview?.enclosingScrollView, outer.window === panel else {
+            throw Rejected("No common native outer sidebar scroll")
+        }
+        let clip = outer.contentView
+        let bounds = panel.convertToScreen(clip.convert(clip.visibleRect.intersection(clip.bounds), to: nil))
+        let originalInner = groups.scroll.contentView.bounds.origin
+        var sample = reading, turns = [[String: Any]]()
+        for _ in 0..<24 {
+            guard let groupClip = sample.spaces, groupClip.scroll === groups.scroll,
+                  groups.scroll.contentView.bounds.origin == originalInner else {
+                throw Rejected("Outer scroll lost or moved the original group viewport")
+            }
+            if sample.frames.contains(where: { cards.contains($0.key) && fullyContains(groupClip.frame, $0.value) }) {
+                return (sample, outer, turns)
+            }
+            var hit: NSRect?
+            for y in stride(from: bounds.maxY - 4, through: bounds.minY + 4, by: -4) where hit == nil {
+                for x in [bounds.midX, bounds.minX + 8, bounds.maxX - 8] {
+                    let point = NSPoint(x: x, y: y)
+                    let view = content.hitTest(content.convert(panel.convertPoint(fromScreen: point), from: nil))
+                    if (view as? NSScrollView ?? view?.enclosingScrollView) === outer {
+                        hit = NSRect(x: x - 0.5, y: y - 0.5, width: 1, height: 1)
+                        break
+                    }
+                }
+            }
+            let movement = try await scroll(panel: panel, at: try required(hit),
+                viewport: .init(scroll: outer, frame: bounds, anchors: []), horizontal: false)
+            sample = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: files, cards: cards)
+            turns.append(["wheel": movement, "visibleGroupRegion": sample.spaces.map { NSStringFromRect($0.frame) } ?? ""])
+            try record(turns)
+        }
+        throw Rejected("Outer sidebar wheel could not expose a whole original group card")
+    }
+
     private static func scroll(panel: NSWindow, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool) async throws -> [String: Any] {
         let region = expected.frame
         guard let content = panel.contentView else { throw Rejected("Missing native panel content") }
@@ -287,7 +365,7 @@ import SaytileKit
         }
         var ancestor: NSView? = view
         while ancestor != nil && !(ancestor is NSScrollView) { ancestor = ancestor?.superview }
-        guard let scroll = ancestor as? NSScrollView, scroll === expected.scroll, let document = scroll.documentView else { throw Rejected("Wheel did not hit the original inner scroll view") }
+        guard let scroll = ancestor as? NSScrollView, scroll === expected.scroll, let document = scroll.documentView else { throw Rejected("Wheel did not hit the intended native scroll view") }
         let clip = scroll.contentView
         let visible = clip.visibleRect.intersection(clip.bounds)
         let viewport = panel.convertToScreen(clip.convert(visible, to: nil))
@@ -295,7 +373,7 @@ import SaytileKit
             throw Rejected("Wheel hit clip \(viewport) outside original region \(region)")
         }
         let overflow = horizontal ? document.bounds.width - clip.bounds.width : document.bounds.height - clip.bounds.height
-        guard overflow > 1 else { throw Rejected("Original inner scroll overflow is \(overflow) points") }
+        guard overflow > 1 else { throw Rejected("Native scroll overflow is \(overflow) points") }
         let origin = clip.bounds.origin
         let distance = Int32(max(30, min(horizontal ? viewport.width : viewport.height,
                                           horizontal ? item.width : item.height) * 0.85))

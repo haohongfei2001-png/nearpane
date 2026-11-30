@@ -372,8 +372,6 @@ import NearpaneCore
         guard previews.desktopVisualGroups == nil, let feed = previews.currentDesktop else { throw CocoaError(.coderInvalidValue) }
         var settings = DisplaySettings()
         settings.edge = edge
-        // A supported fixed width on the real screen gives a reproducible
-        // minimum card length across the vertical pressure phases.
         settings.measures[.panelWidth] = .init(360, .points)
         host.setDisplaySettings(settings, id: screen.id)
         host.setWindowThumbnails(true)
@@ -381,15 +379,23 @@ import NearpaneCore
         controller.place(on: screen, primary: screen.id, content: .full)
         controller.presentIfNeeded()
         let start = ProcessInfo.processInfo.systemUptime, deadline = ContinuousClock.now.advanced(by: .seconds(12))
-        var last = "no fresh ordinary desktop"
+        var last = "no newly published ordinary desktop"
+        // The panel consumes the observer's publication. A competing management
+        // read can advance its revision before that observer publishes the UI.
+        feed.changed()
         repeat {
-            let next = await feed.readAfterAction()
-            pressureFeedReadback = ["afterActionReply": next != nil, "minimumBeganUptime": start,
+            let next = feed.snapshot
+            pressureFeedReadback = ["displaySnapshotPresent": next != nil,
+                "displayRevision": next.map { $0.revision as Any } ?? NSNull(),
+                "displayFresh": next?.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) ?? false,
+                "minimumBeganUptime": start,
                 "panelGroupCount": controller.renderedGroupCount.map { $0 as Any } ?? NSNull(),
                 "renderedLayout": pressureLayout != nil, "heldGroups": feed.stageEngine.heldGroups.count,
                 "departure": feed.departingPictures != nil, "requestedCount": count]
             if let snapshot = next, let native = snapshot.native,
-               native.beganUptime >= start, native.catalogComplete == true, !native.windowLimitReached,
+               native.beganUptime >= start, snapshot.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime),
+               native.accessibility == .available, native.spaces == .observed, native.catalogComplete == true,
+               native.catalogIssues?.isEmpty != false, !native.windowLimitReached,
                native.stageManagerEnabled == false, let display = snapshot.displays.first(where: { $0.id == screen.id }),
                snapshot.scopes.filter({ $0.displayID == screen.id }).flatMap(\.records).filter({ $0.isCurrent && $0.ordinaryUUID != nil }).count == 1 {
                 let exact = try source.physicalCohort()

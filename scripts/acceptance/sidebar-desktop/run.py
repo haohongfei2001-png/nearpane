@@ -143,7 +143,7 @@ def pressure_modes(repo: Path, candidate: Path) -> int:
         receipt.write_text(json.dumps(result, indent=2) + "\n")
     save()
     try:
-        for direction, desired in (("vertical", (1280, 720)), ("horizontal", (1920, 1080))):
+        for direction, desired in (("vertical", (1280, 720)), ("crowded", (1280, 720)), ("horizontal", (1920, 1080))):
             directory = direction + "-" + str(uuid.uuid4())
             entry = {"directory": directory, "requested": desired, "status": "RUNNING"}
             result["directions"][direction] = entry

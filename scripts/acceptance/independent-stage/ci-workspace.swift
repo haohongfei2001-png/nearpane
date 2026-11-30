@@ -155,6 +155,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
 @MainActor private final class WorkspacePreparation {
     let file: URL
     var state: CIState?
+    private var refusedCleanupMember: [String: Any]?
     init(file: URL) { self.file = file }
     func save(_ phase: String? = nil) throws {
         if let phase { state?.phase = phase }
@@ -404,13 +405,27 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         for number in ids {
             guard let values = CFArrayCreateMutable(nil, 1, nil), let pointer = UnsafeRawPointer(bitPattern: UInt(number)) else { throw Refusal("memberIDUnavailable") }
             CFArrayAppendValue(values, pointer)
-            guard let rows = CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]], rows.count == 1,
-                  rows[0][kCGWindowNumber as String] as? UInt32 == number,
-                  let pid = rows[0][kCGWindowOwnerPID as String] as? pid_t, let layer = rows[0][kCGWindowLayer as String] as? Int,
-                  let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], memberships.contains(desktop),
-                  let service = signedSystemService(pid),
+            let rows = CGWindowListCreateDescriptionFromArray(values) as? [[String: Any]]
+            let row = rows?.only
+            let exact = row?[kCGWindowNumber as String] as? UInt32 == number
+            let pid = row?[kCGWindowOwnerPID as String] as? pid_t
+            let layer = row?[kCGWindowLayer as String] as? Int
+            let memberships = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
+            let service = pid.flatMap(signedSystemService)
+            guard exact, pid != nil, let layer, memberships?.contains(desktop) == true, let service,
                   layer != 0 || (service == "com.apple.WindowManager" && beforeOverview?.contains(number) == false && (try? overview()) != nil)
-            else { throw Refusal("createdDesktopIsNotConfirmedEmptyOfOrdinaryWindows") }
+            else {
+                var info = proc_bsdinfo()
+                let size = Int32(MemoryLayout.size(ofValue: info))
+                let birth = pid.flatMap { proc_pidinfo($0, PROC_PIDTBSDINFO, 0, &info, size) == size
+                    ? info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec : nil }
+                refusedCleanupMember = ["number": number, "pid": pid.map { $0 as Any } ?? NSNull(),
+                    "processBirth": birth.map { $0 as Any } ?? NSNull(), "exactCGRow": exact,
+                    "layer": layer.map { $0 as Any } ?? NSNull(), "signedSystemService": service.map { $0 as Any } ?? NSNull(),
+                    "containsCreatedDesktop": memberships.map { $0.contains(desktop) as Any } ?? NSNull(),
+                    "beforeOverview": beforeOverview?.contains(number) as Any? ?? NSNull()]
+                throw Refusal("createdDesktopIsNotConfirmedEmptyOfOrdinaryWindows")
+            }
         }
         return Set(ids)
     }
@@ -485,6 +500,7 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         var result: [String: Any] = ["schema": 1, "status": status, "cleanup": cleanup,
                                     "qualificationGranted": false, "directWindowOperations": 0, "physicalGestureClaimed": false]
         if let reason { result["reason"] = reason }
+        if status != "READY", let refusedCleanupMember { result["lastRefusedCleanupMember"] = refusedCleanupMember }
         if let state {
             result["phase"] = state.phase; result["originalCurrent"] = state.original.current
             if let created = state.created { result["created"] = ["id": created.id, "type": created.type, "uuid": created.uuid] as [String: Any] }

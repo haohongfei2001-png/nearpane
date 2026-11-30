@@ -42,7 +42,7 @@ class DisplayLoanTests(unittest.TestCase):
         code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)])
         self.assertEqual(code, 0)
         self.assertTrue(report["restored"])
-        self.assertEqual(visited, [("vertical", 1280, 720), ("horizontal", 1920, 1080)])
+        self.assertEqual(visited, [("vertical", 1280, 720), ("crowded", 1280, 720), ("horizontal", 1920, 1080)])
 
     def test_missing_vertical_mode_keeps_horizontal_result(self):
         code, report, visited = self.trial([(1024, 768), (1920, 1080)])
@@ -55,7 +55,8 @@ class DisplayLoanTests(unittest.TestCase):
         code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)], "vertical")
         self.assertEqual(code, 1)
         self.assertTrue(report["restored"])
-        self.assertEqual(len(visited), 2)
+        self.assertEqual(len(visited), 3)
+        self.assertEqual(report["directions"]["crowded"]["status"], "PASS")
         self.assertEqual(report["directions"]["horizontal"]["status"], "PASS")
 
     def test_unverified_restoration_fails_even_if_both_samples_pass(self):
