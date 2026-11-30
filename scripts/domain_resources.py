@@ -4,8 +4,17 @@ import hashlib
 
 def source_receipt(pin):
     fields = ("repository", "commit", "treeSHA256", "notices", "releaseTag", "upstreamBuild", "latestStableRelease",
-              "captureReadiness", "draftWitness")
+              "captureReadiness", "draftWitness", "resourceRouting")
     return {key: pin[key] for key in fields if key in pin}
+
+
+
+def host_capture_receipt(pin):
+    """Host-only capture provenance; the published resource module stays immutable."""
+    if "filteredCapture" not in pin:
+        return None
+    return {"format": 1, "scope": "host-static-capture", "repository": pin["repository"],
+            "commit": pin["commit"], "treeSHA256": pin["treeSHA256"], "filteredCapture": pin["filteredCapture"]}
 
 
 def verify_resources(root, name, pin):

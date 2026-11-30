@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "scope": "isolated_production_geometry_function_and_SwiftTesting_tests_not_GUI_or_full_application_acceptance",
+  "result": "PASS",
+  "sourceRevisionContainingFix": "c2715c8276286b70157228354c96c50e640836c6",
+  "tests": 6,
+  "suites": 1,
+  "swift": "6.4",
+  "sdk": "26.5",
+  "hostOS": "27",
+  "source": {
+    "path": "Sources/NearpaneHost/MainWindowGeometry.swift",
+    "sha256": "8ea1332690cac6f912a87fc098bd799dac766fb44c2fecaf8fde008c5cf8c05c"
+  },
+  "testsSource": {
+    "path": "Tests/NearpaneHostTests/MainWindowGeometryTests.swift",
+    "sha256": "7cb6312ba30ab93c872b47cad50c910ab583ca79baec0b82e3af47c3b56e21c3"
+  },
+  "isolatedImportChange": "Only @testable import NearpaneHost becomes @testable import MainWindowGeometryProbe",
+  "rawLog": {
+    "path": "/tmp/nearpane-public-000-20261129/main-window-geometry-probe/test-fixed.log",
+    "sha256": "5ab018a3b167cff78974248d6f0cbd410e8cf2f91caee4501dab3efec2c63ad8",
+    "byteCount": 1787
+  },
+  "observedAt": "2026-11-29T11:37:28.122488+00:00",
+  "checks": [
+    "valid restored placement unchanged",
+    "actual negative-coordinate portrait overflow",
+    "outer frame with titlebar and Dock/menu work area",
+    "display removal and idempotence",
+    "small work area",
+    "invalid/null/infinite geometry rejected"
+  ],
+  "historicalProbeFailures": [
+    "Missing explicit CoreGraphics import fixed before final probe",
+    "CGRect.infinite uses finite sentinel coordinates; explicit isInfinite/isNull guard added without changing test assertions"
+  ],
+  "guiEventsIssued": false
+}

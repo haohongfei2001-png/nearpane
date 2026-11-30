@@ -11,6 +11,9 @@ import AppKit
 @MainActor
 public final class EmbeddedModules {
     let moduleSwitches = ModuleSwitchCoordinator()
+    public let installation: OfficialModuleStore?
+    public let boundary: PublicBoundaryAvoidance?
+    private let supportDirectory: URL
     #if canImport(NearpaneVoice)
     public let voice: VoiceModule
     public let tray: TrayModule
@@ -45,7 +48,7 @@ public final class EmbeddedModules {
         0
         #endif
     }
-    let notebook: SidebarNotebook
+    lazy var notebook = SidebarNotebook(directory: supportDirectory)
     private weak var translation: SelectionTranslation?
     public func bindSelectionService(_ service: SelectionTranslation, generation: UUID) {
         translation = service
@@ -98,6 +101,7 @@ public final class EmbeddedModules {
     /// A healthy notebook needs no extra work or confirmation. A failed automatic
     /// save must succeed before its in-memory draft can be released by the Host.
     @discardableResult public func prepareNotebookShutdown() -> Bool {
+        if installation != nil { return true }
         NotebookTextEditor.finishMarkedText()
         return !notebook.hasUnsavedChanges || notebook.retrySave()
     }
@@ -121,23 +125,29 @@ public final class EmbeddedModules {
 
     public let workRect: CandidateWorkRect?
     public let candidate: Bool
-    public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false) {
+    public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
+                installation: OfficialModuleStore? = nil) {
+        self.installation = installation
+        boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
+        self.supportDirectory = support
         #if canImport(NearpaneLyricsModule)
         #if DEBUG
-        lyrics = HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true), verificationOnly: testSession != nil)
+        lyrics = HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true), verificationOnly: testSession != nil,
+                            helperDirectory: installation?.resources(for: BuiltinCatalog.lyrics)?.appendingPathComponent("MediaRemote"))
         #else
-        lyrics = testSession == nil ? HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true)) : nil
+        lyrics = testSession == nil ? HostLyrics(directory: support.appendingPathComponent("Lyrics", isDirectory: true),
+                            helperDirectory: installation?.resources(for: BuiltinCatalog.lyrics)?.appendingPathComponent("MediaRemote")) : nil
         #endif
         #endif
-        notebook = SidebarNotebook(directory: support)
-        windowPreviews = WindowContentPreview(readOverview: testSession == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
-            stageGroupProfile: support, permitsGalleryWindow: { _ in testSession == nil })
+        windowPreviews = WindowContentPreview(readOverview: testSession == nil && installation == nil ? NativeDesktopProvider.packagedReader(overview: true) : nil,
+            stageGroupProfile: installation == nil ? support : nil, permitsGalleryWindow: { _ in testSession == nil && installation == nil })
         self.candidate = candidate
-        workRect = candidate ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
+        workRect = candidate && installation == nil ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
         #if canImport(NearpaneVoice)
         voicePasteboard = testSession.map { NSPasteboard(name: .init("com.holdsnow.nearpane.acceptance." + $0.lastPathComponent)) } ?? .general
         tray = TrayModule(existingRoot: support.deletingLastPathComponent().appendingPathComponent("Riftlet", isDirectory: true), testSession: testSession, localOnly: testSession != nil && candidate && !boundDraft,
-                         productAttachments: candidate && testSession == nil)
+                         productAttachments: candidate && testSession == nil,
+                         moduleResources: installation?.resources(for: BuiltinCatalog.screenshots))
         #if DEBUG
         let visualSession = testSession.flatMap { UUID(uuidString: $0.lastPathComponent) }
         let visualVoice = candidate && visualSession != nil
@@ -148,13 +158,13 @@ public final class EmbeddedModules {
             voice = visualVoice.module
         } else {
             voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
-                                requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
-                                allowManualInsertion: candidate && testSession == nil)
+                                requireExistingPermissions: testSession != nil, allowAPISettings: candidate && installation == nil,
+                                allowManualInsertion: candidate && testSession == nil && installation == nil)
         }
         #else
         voice = VoiceModule(directory: support.appendingPathComponent("Voice", isDirectory: true),
-                            requireExistingPermissions: testSession != nil, allowAPISettings: candidate,
-                            allowManualInsertion: candidate && testSession == nil)
+                            requireExistingPermissions: testSession != nil, allowAPISettings: candidate && installation == nil,
+                            allowManualInsertion: candidate && testSession == nil && installation == nil)
         #endif
         #endif
     }
@@ -170,7 +180,7 @@ public final class EmbeddedModules {
         #if canImport(NearpaneLyricsModule)
         if let lyrics { result[BuiltinCatalog.lyrics] = { lyrics } }
         #endif
-        return result
+        return installation == nil ? result : result.filter { PublicReleasePreset.moduleIDs.contains($0.key) }
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {
@@ -178,6 +188,8 @@ public final class EmbeddedModules {
         // debug/release packages. Lifecycle samples belong to explicit core-test
         // sessions, never to a different bundle identity's sidebar.
         let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
+                               publicRelease: installation != nil,
+                               moduleMayStart: { [weak installation] id in installation?.permitsStart(id) ?? !PublicReleasePreset.isActive },
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {
@@ -222,6 +234,7 @@ public final class EmbeddedModules {
     }
 
     @discardableResult public func prepareStageWindowShutdown() async -> Bool {
+        if let boundary, !(await boundary.finish()) { return false }
         guard let engine = windowPreviews.currentDesktop?.stageEngine else { return true }
         return await engine.prepareForShutdown()
     }

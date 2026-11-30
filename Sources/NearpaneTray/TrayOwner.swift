@@ -5,8 +5,8 @@ import RiftletUI
 import RiftletAdapters
 import RiftletCapture
 
-/// The data plane: exactly one existing store plus its original importer and transfer coordinator.
-/// A test may supply an isolated store and transport; the ordinary factory never creates a library.
+/// One host-owned store with the upstream importer and transfer coordinator.
+/// A new product profile creates its own library; standalone data is never required.
 @MainActor
 final class TrayOwner {
     let store: QueueStore
@@ -22,8 +22,16 @@ final class TrayOwner {
     let receiptPolicy: ReceiptPolicy
     var checkAsset: (ImportedAsset) throws -> Void = { _ in }
     let pinTarget: () throws -> Task<TargetLease, Error>
+    var pinAtEvent: ((TimeInterval) throws -> Task<TargetLease, Error>)?
+    var webAdapter: WebAttachmentAdapter?
     let checkPermission: (Bool, String?) async -> AutomationPermissionState
-    private var captureController: InteractiveScreenshotController?
+    private var captureController: (any TrayInteractiveCapture)?
+    private let makeInteractiveCapture: @MainActor (URL) -> any TrayInteractiveCapture
+    private var selectedCapture: TrayCapture?
+    private(set) var activeCapture: TrayCapture? {
+        didSet { if oldValue != activeCapture { captureSessionChanged(activeCapture) } }
+    }
+    var captureSessionChanged: (TrayCapture?) -> Void = { _ in }
     let magnetEnabled: Bool
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
@@ -41,38 +49,50 @@ final class TrayOwner {
     // Other objects/tasks that continue domain work retain this same lock, even after UI disable.
     private let ownership: ApplicationInstanceOwnership?
 
-    static func existing(root: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false, notify: @escaping @MainActor () async -> Void,
+    static func existing(root: URL, testSession: URL? = nil, localOnly: Bool = false, productAttachments: Bool = false,
+                         moduleResources: URL? = nil, recoverImports: Bool = true, notify: @escaping @MainActor () async -> Void,
                          report: @escaping @MainActor (String) -> Void) async throws -> TrayOwner {
-        let library = try await Task.detached(priority: .userInitiated) { try ExistingLibrary.open(root) }.value
+        let library = try await Task.detached(priority: .userInitiated) {
+            try ExistingLibrary.open(root, createIfMissing: productAttachments)
+        }.value
         let prefs = try ScreenshotEntryPreferences.load(from: root.appendingPathComponent("capture-entry-settings.json"))
         let policy = OrdinaryCaptureConfiguration.admission
         guard policy.usesUnifiedProduct, policy.allowsInput else { throw LibraryError.incompatible }
         var bound: BoundTestExecutor?
-        var product: ProductDraftExecutor?
+        var native: ChromeAppleEventsExecutor?
+        // Official downloads supply the executable page program. Missing or
+        // deleted module resources never fall back to the host's build inputs.
+        if !localOnly { RiftletModuleResources.configure(directory: moduleResources) }
+        if productAttachments && !localOnly {
+            native = ChromeAppleEventsExecutor(preparationOwner: library.lock.preparationOwner)
+        }
         if !localOnly, let url = Bundle.main.url(forResource: "AcceptanceTargetGuard", withExtension: "js"),
            let data = try? Data(contentsOf: url),
            let expected = Bundle.main.object(forInfoDictionaryKey: "NearpaneDraftGuardSHA256") as? String,
            SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expected,
-           let source = String(data: data, encoding: .utf8), !source.isEmpty {
+           let source = String(data: data, encoding: .utf8), !source.isEmpty, testSession != nil {
             let browser = ChromeAppleEventsExecutor()
             if let testSession {
                 bound = BoundTestExecutor(directory: testSession, base: browser, guardSource: source)
-            } else {
-                product = ProductDraftExecutor(root: root, base: browser, guardSource: source)
             }
-        } else if !localOnly && (productAttachments || testSession != nil) {
+        } else if !localOnly && testSession != nil {
             report("草稿保护程序不可用。截图仍可收录。")
         }
-        let executor: (any WebClickTargetPinning)?
-        if let bound { executor = bound } else { executor = product }
+        let executor: (any WebBridgeExecutor)?
+        if let bound { executor = bound } else { executor = native }
         let adapter: any AttachmentAdapter
         let pin: () throws -> Task<TargetLease, Error>
+        var liveWeb: WebAttachmentAdapter?
         if let executor {
             let web = WebAttachmentAdapter(mediaDirectory: root.appendingPathComponent("media"),
                 executor: executor, program: try ChatGPTWebPageProgram.load(), mode: .ordinaryProduct,
                 profile: policy.observationProfile, productStore: library.store, productOrigins: policy.productOrigins)
             adapter = web
-            pin = { try web.targetForClick() }
+            if let bound { pin = { try bound.targetForClick(program: ChatGPTWebPageProgram.load()) } }
+            else {
+                liveWeb = web
+                pin = { let target = try web.targetForClick(eventUptime: ProcessInfo.processInfo.systemUptime); return Task { target } }
+            }
         } else {
             adapter = UnavailableAdapter()
             pin = { throw WebAdapterError.invalidTarget }
@@ -81,7 +101,7 @@ final class TrayOwner {
                          captureEntry: prefs.builtInScreenshotEnabled, defaultMode: prefs.defaultMode,
                          ownership: library.lock, magnetEnabled: ArrivalMotionPreferences(url: root.appendingPathComponent("arrival-motion-settings.json")).mode == .magnet, pin: pin,
                          permission: attachmentPermission(executorAvailable: executor != nil, mayPrompt: testSession == nil,
-                            checker: NativeAutomationPermissionChecker(browsers: product == nil ? [.chrome] : AttachmentBrowser.allCases)),
+                            checker: NativeAutomationPermissionChecker(browsers: productAttachments ? AttachmentBrowser.allCases : [.chrome])),
                          notify: notify, report: report)
         if let bound {
             owner.mayObserveTestClaim = { bound.hasClaim }
@@ -90,15 +110,20 @@ final class TrayOwner {
         if testSession != nil {
             owner.hasCapturePermission = { CGPreflightScreenCaptureAccess() }
         }
-        if let product {
-            owner.checkAsset = { try product.checkAsset($0) }
-            owner.cancelDraftSelections = { product.cancelSelections() }
+        if let liveWeb {
+            owner.webAdapter = liveWeb
+            owner.pinAtEvent = { uptime in
+                let target = try liveWeb.targetForClick(eventUptime: uptime)
+                return Task { target }
+            }
         }
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
-        let recovered = try await owner.importer.recover()
-        if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
-            report("部分截图缺失或无法校验，已保留原记录。")
+        if recoverImports {
+            let recovered = try await owner.importer.recover()
+            if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
+                report("部分截图缺失或无法校验，已保留原记录。")
+            }
         }
         return owner
     }
@@ -119,12 +144,14 @@ final class TrayOwner {
     init(store: QueueStore, root: URL, adapter: any AttachmentAdapter, policy: ReceiptPolicy,
          captureEntry: Bool, defaultMode: ScreenshotMode = .window, ownership: ApplicationInstanceOwnership? = nil, magnetEnabled: Bool = false,
          makeSystemCapture: @escaping @MainActor () -> any SystemCaptureProcess = { MacSystemCaptureProcess() },
+         makeInteractiveCapture: @escaping @MainActor (URL) -> any TrayInteractiveCapture = { InteractiveScreenshotController(outputDirectory: $0) },
          pin: @escaping () throws -> Task<TargetLease, Error>, permission: @escaping (Bool, String?) async -> AutomationPermissionState,
          notify: @escaping @MainActor () async -> Void, report: @escaping @MainActor (String) -> Void) {
         self.receiptPolicy = policy
         self.store = store; self.root = root; self.ownership = ownership; self.captureEntry = captureEntry
         self.defaultMode = defaultMode; self.pinTarget = pin; self.checkPermission = permission
         self.makeSystemCapture = makeSystemCapture
+        self.makeInteractiveCapture = makeInteractiveCapture
         self.magnetEnabled = magnetEnabled
         self.notify = notify; self.report = report
         let authority = SelectionAuthority()
@@ -177,13 +204,27 @@ final class TrayOwner {
         while await transfer.hasInFlightAttachmentWork {
             try? await Task.sleep(for: .milliseconds(100))
         }
+        await webAdapter?.finishRetirementForExit()
     }
     func close() {
         guard !cancelled else { return }
         cancelled = true; cancelPresses()
+        webAdapter?.stopPreparingForExit()
+        cancelCapture()
         captureController?.setEnabled(false); captureController = nil
-        if let job = systemCapture, !job.completing { job.process.terminate() }
         exposureChanged(false); thumbnails.clear()
+    }
+
+    /// Cancels only capture work. Completed queue items and already admitted
+    /// attachment work retain their own identities and lifecycle.
+    func cancelCapture() {
+        selectedCapture = nil
+        captureController?.cancel()
+        if let job = systemCapture, !job.completing, !job.cancelRequested {
+            job.cancelRequested = true
+            job.process.terminate()
+        }
+        activeCapture = nil
     }
 
     func capture(_ action: TrayCapture) {
@@ -207,15 +248,20 @@ final class TrayOwner {
                     try job.process.start(output: target) { [weak self, weak job] status in
                         guard let self, let job, self.systemCapture === job, !job.completing else { return }
                         job.completing = true
-                        defer { self.systemCapture = nil; job.owner = nil; self.endWork() }
+                        defer {
+                            self.systemCapture = nil; job.owner = nil; self.endWork()
+                            self.activeCapture = nil
+                        }
                         guard !self.cancelled else { return }
                         self.exposureChanged(false)
+                        guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
                             self.report("未取得截图，队列保持不变。")
                             return
                         }
                         await self.importCapture(target, directory: output)
                     }
+                    activeCapture = .system
                     exposureChanged(true)
                 } catch {
                     job.owner = nil
@@ -225,8 +271,9 @@ final class TrayOwner {
                 }
             } catch { exposureChanged(false); report("无法启动系统截图。") }
         } else {
-            let controller = captureController ?? InteractiveScreenshotController(outputDirectory: output)
+            let controller = captureController ?? makeInteractiveCapture(output)
             captureController = controller
+            selectedCapture = action
             controller.onCapture = { [weak self] capture in
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
@@ -234,8 +281,19 @@ final class TrayOwner {
                 Task { await self?.importCapture(capture.sourceURL, directory: output, source: source) }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
+            controller.onStateChange = { [weak self] state in
+                guard let self else { return }
+                activeCapture = state == .idle ? nil : selectedCapture
+            }
+            controller.onCancel = { [weak self] in
+                self?.selectedCapture = nil
+                self?.activeCapture = nil
+            }
             controller.onError = { [weak self] error in self?.report(error.localizedDescription) }
-            controller.start(mode: action.mode ?? defaultMode)
+            controller.start(mode: action.mode ?? defaultMode, options: .init())
+            // Updating the next mode during a pending shot deliberately emits
+            // no state event upstream. The cover still follows that new slot.
+            activeCapture = controller.isActive ? action : nil
         }
     }
 
@@ -254,14 +312,15 @@ final class TrayOwner {
 }
 
 public enum TrayCapture: CaseIterable, Hashable {
-    case region, window, fullScreen, system
+    case region, window, fullScreen, defaultMode, system
+    static var menuCases: [Self] { [.region, .window, .fullScreen, .defaultMode] }
     var mode: ScreenshotMode? {
-        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .system: nil }
+        switch self { case .region: .region; case .window: .window; case .fullScreen: .fullScreen; case .defaultMode, .system: nil }
     }
     var label: String {
-        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .system: "系统截图" }
+        switch self { case .region: "区域截图"; case .window: "窗口截图"; case .fullScreen: "全屏截图"; case .defaultMode: "默认截图"; case .system: "系统截图" }
     }
     var symbol: String {
-        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .system: "camera" }
+        switch self { case .region: "viewfinder"; case .window: "macwindow"; case .fullScreen: "display"; case .defaultMode, .system: "camera" }
     }
 }

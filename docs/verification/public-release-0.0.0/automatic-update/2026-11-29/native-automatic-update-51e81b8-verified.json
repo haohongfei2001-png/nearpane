@@ -1,0 +1,353 @@
+{
+  "format": 1,
+  "scope": "engineering_build100_to_frozen_build101_automatic_background_download_normal_quit_install_and_normal_reopen",
+  "status": "PASS_WITH_DECLARED_ENGINEERING_SCOPE",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "version": "0.0.0",
+  "targetBuild": 101,
+  "verifiedAt": "2026-11-29T15:30:43.015086+00:00",
+  "verificationMethod": {
+    "receiptCrossChecks": "PASS",
+    "rawAXReadyHashAndControls": "PASS",
+    "freshReadOnlyAppExecutableAndFullTreeHashComparison": "PASS",
+    "frozenTargetZIPReadback": "PASS",
+    "preparedBaselineAndExistingCompiledBinaryBinding": "PASS",
+    "restoredProductSourceByteComparison": "PASS",
+    "profileEvidence": "Recorded private file comparison and metadata-diff receipts; no live personal-file scan during concurrent installation"
+  },
+  "target": {
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "executableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "bundleTreeSHA256": "706c2c15f737eae0de5073751014ee5aa672c4c47ead509c4cc9de1a8472c036",
+    "zipSHA256": "f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd",
+    "zipBytes": 24727418,
+    "productionFeed": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "productionChannelRestoredAfterReplacement": true,
+    "developerIDSignatureReadback": "PASS_FROM_BOUND_NATIVE_RECEIPTS",
+    "notarizationTicket": "VALID_FROM_BOUND_STAPLER_RECEIPT",
+    "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID_FROM_BOUND_RECEIPT"
+  },
+  "engineeringBaseline": {
+    "parentSourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "build": 100,
+    "notAReleaseCandidate": true,
+    "scopeDifference": "A genuinely compiled engineering Host uses build 100 and reads its private HTTPS feed only from its own signed Info.plist when marked as the engineering fixture. Final build101 retains the production channel fixed in code.",
+    "fixturePolicySHA256": "e2dae90cc49b09781715bc0df704e7e30caeb2355854f40ea49a15d8195c6221",
+    "compiledHostSHA256": "3c0ce199b1f0e82a587eeddc6e11aec068318661b55db479ec3816d8055d6dce",
+    "signedHostSHA256": "ae7c3428631bd126a909a02b8e2ffb005f32b4d5dcb3c4b9d2b2d67849ec6533",
+    "sealedArchiveSHA256": "32d2a33b7102d3b36d5e41744bb7700129080dd4913a18aa28bf92f0c08f7aa7",
+    "originalModuleCatalogSHA256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+    "notarization": "Accepted",
+    "notarySubmissionID": "18cf00be-fd4d-4f50-9ac9-45b4bd66ad02",
+    "sourceRestoredByteForByte": true,
+    "preparedAppUnchanged": true,
+    "existingCompilationReusedWithoutRebuild": true,
+    "publicReleaseClaimed": false
+  },
+  "automaticStage": {
+    "status": "PASS",
+    "manualCheckRequested": false,
+    "installNowButtonPressed": false,
+    "automaticChecksObserved": true,
+    "automaticDownloadsObserved": true,
+    "readyStatusObserved": "Nearpane 0.0.0（101） 已准备好，将在正常退出时自动安装。也可选择现在安装并重新打开。",
+    "readyAXIdentifiers": [
+      "np.update.status",
+      "np.update.install-now"
+    ],
+    "readyAXReceiptSHA256": "6148322fbbd0dcbb4a7e575ebb766342b837f602b20c196039fc545c1c2f51ae",
+    "observedAt": "2026-11-29T15:15:02.864812+00:00"
+  },
+  "normalQuitAndReplacement": {
+    "status": "PASS",
+    "baselinePID": 48010,
+    "baselineLiveCDHash": "2535c78849b8aecf96ed4792acaf0ce9bd851cc8",
+    "baselineIdentityMatchedAtQuit": true,
+    "normalTerminationRequestAccepted": true,
+    "oldProcessObservedAbsent": true,
+    "kernelExitStatus": null,
+    "kernelExitStatusClaimed": false,
+    "trigger": "normal_application_termination",
+    "replacementMatchesFinalExecutableAndFullTree": true,
+    "sameFilesystemObjectAcrossTmpAliases": true,
+    "quitRequestedAt": "2026-11-29T15:15:03Z",
+    "replacementVerifiedAt": "2026-11-29T15:15:23.304637+00:00"
+  },
+  "reopen": {
+    "status": "PASS_NORMAL_USER_OPEN",
+    "automaticRelaunchClaimed": false,
+    "openCommandExitCode": 0,
+    "openCommandExitCodeIsApplicationExitCode": false,
+    "homeOverrideReported": false,
+    "pid": 48224,
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "liveSignatureValid": true,
+    "sameEngineeringAppLocation": true,
+    "visibleWindowCount": 2,
+    "ordinaryLayerZeroWindowCount": 1,
+    "openedAt": "2026-11-29T15:16:45.303495+00:00",
+    "liveInspectedAt": "2026-11-29T15:16:47Z"
+  },
+  "personalDataPreservation": {
+    "status": "PASS_WITH_EXPLICIT_METADATA_DIFFERENCES",
+    "existingDefaultPersonalProfile": true,
+    "activeGenerationUnchanged": true,
+    "modulePreferencesUnchanged": true,
+    "beforeFiles": 169,
+    "afterFiles": 169,
+    "byteIdenticalFiles": 167,
+    "missingFiles": 0,
+    "addedFiles": 0,
+    "changedFiles": 2,
+    "observedMetadataDifferences": [
+      {
+        "fileClass": "Lyrics index metadata",
+        "changedProperty": "accessedAt",
+        "changedRecords": 1,
+        "oldValueType": "float",
+        "newValueType": "float",
+        "personalContentDisclosed": false
+      },
+      {
+        "fileClass": "Boundary recovery metadata",
+        "changedProperty": "windows array length",
+        "beforeCount": 0,
+        "afterCount": 1,
+        "windowIdentitiesDisclosed": false
+      }
+    ]
+  },
+  "preservedHarnessBoundaries": [
+    {
+      "event": "Post-build --show-bin-path output contained a Swift warning and was rejected by the helper path parser.",
+      "scope": "Engineering helper after an already successful compilation",
+      "originalFailureReceipt": "build100-update-baseline-upgrade-001/failure.private.json",
+      "recoveryReceipt": "build100-update-baseline-upgrade-001/recovery-4016544c903a/compile-reuse.json",
+      "originalFailureOverwritten": false,
+      "recoveryRebuiltHost": false,
+      "productCodeChangedByRecovery": false
+    },
+    {
+      "event": "Literal /tmp and /private/tmp path comparison rejected equivalent aliases.",
+      "scope": "Acceptance helper assertion",
+      "resolution": "Bound samefile receipt plus fresh same-filesystem-object cross-check of launch, quit, replacement and reopen paths.",
+      "evidenceReceipt": "live-upgrade-51e81b8/baseline-path-equivalence.json",
+      "originalAssertionNotRewrittenAsPass": true
+    },
+    {
+      "event": "Post-install verification initially raised ModuleNotFoundError: candidate_signing.",
+      "scope": "operatorReportedHarnessEvent",
+      "independentlyObservedByThisAudit": false,
+      "rawStandaloneLogAvailable": false,
+      "operatorReportedProcessID": 48114,
+      "operatorReportedTimeWindow": "2026-11-29T15:15:02Z/2026-11-29T15:15:03Z",
+      "includedAsPassEvidence": false,
+      "resolutionEvidence": "Subsequent read-only verification: automatic-installed.json, bound Gatekeeper/stapler receipts and independently recomputed exact target file hashes.",
+      "operatorReportsNoRepeatedQuitOrInstallation": true,
+      "productCodeChangedByRecovery": false
+    }
+  ],
+  "notClaimed": [
+    "Upgrade from either retired public build100 candidate",
+    "Self-update capability in the retired manual 7f build101",
+    "Sparkle automatic relaunch after ordinary quit",
+    "Native execution of the Install Now branch",
+    "Application kernel exit status 0",
+    "All 169 files being byte-identical",
+    "Permission grant persistence across every TCC domain",
+    "The ongoing /Applications installation and its later launch",
+    "Completion of unrelated product acceptance or permission/browser business gates"
+  ],
+  "releaseQualification": "HOLD_NOT_GRANTED_BY_THIS_UPDATE_RECEIPT",
+  "publicSafety": {
+    "containsPrivateFeedOrAssetURLs": false,
+    "containsTokensOrPrivateKeys": false,
+    "containsRealProfilePathsOrGenerationIDs": false,
+    "containsTrackIDsLyricsOrPersonalFileContents": false,
+    "originalPrivateReceiptsUploaded": false
+  },
+  "evidence": [
+    {
+      "receipt": "live-upgrade-51e81b8/automatic-ready.json",
+      "sha256": "8b6940a9c2f0b94eeb01108b80c08adfc4339e27ea51390abf1928cbe21f3710",
+      "byteCount": 534,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/automatic-install-normal-quit.json",
+      "sha256": "bd39ad03286f98d51dab61b6c4200062a932bcd007b4adb7647cdb76ccb6d91f",
+      "byteCount": 1778,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/automatic-installed.json",
+      "sha256": "94a5327deb80b5d2c3a3cfc53a9251221cf8b31188a03dcf81019bce021b7509",
+      "byteCount": 3034,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/updated-normal-reopen.json",
+      "sha256": "c59d727e6a501bf86060712fa1f1d41d7eace0189af23c933d56b6c6981036e1",
+      "byteCount": 261,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/updated-live-session.json",
+      "sha256": "6819b75c86c2221b4591b8efbe045fea55b5a5671e735603e3165b874c2ac75e",
+      "byteCount": 1620,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/updated-windows.json",
+      "sha256": "745d54d89bf30f58a625c9ccd9fce4a9d960128e3bbbf3ae24ab6246415457df",
+      "byteCount": 490,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/profile-after-upgrade-difference-private.json",
+      "sha256": "6536c97a732681e87f398fd503166b5a41a0f058a51d581b38c5c7661fe23c05",
+      "byteCount": 375,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/profile-metadata-diff-private.json",
+      "sha256": "28df04a4a456eed8ab93de272b1e11d48c342bf9b86bb150efb92fe63302f4d5",
+      "byteCount": 611,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/baseline-live-session.json",
+      "sha256": "135349c01c659962feaaf8fbcf98e6611d88990d8bbe66260cb7076973f799c5",
+      "byteCount": 1625,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/baseline-path-equivalence.json",
+      "sha256": "5aa42180fffe8577de7c93911048a6422bac5e1c3c7f0b09c1cfc2583e10c329",
+      "byteCount": 534,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/normal-open.json",
+      "sha256": "edd52f68f0cc168a2ea6be1849ec4bb07606e89a51942dcabe2ad3111293a415",
+      "byteCount": 308,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/preferences-before-launch.json",
+      "sha256": "42da680e23aa8e34c392ee6cd1ac29a4709771fecc9cf3d52502f89c3bb8d606",
+      "byteCount": 97,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/baseline-update-tree-private.json",
+      "sha256": "6148322fbbd0dcbb4a7e575ebb766342b837f602b20c196039fc545c1c2f51ae",
+      "byteCount": 7243,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/baseline-open-settings.json",
+      "sha256": "c0fca43aa422ffa5b504735b94f04a4d42d2b12e699eefc1206ecd10eb371f03",
+      "byteCount": 501,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/baseline-open-update-settings.json",
+      "sha256": "b8b27530913fb5671e3212c3e0bf65f69e6aea61662f1107052b282d95707fb4",
+      "byteCount": 509,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/updated-gatekeeper.txt",
+      "sha256": "87d5fca124af62bea57e8f6d33a742985c391a314059327b1fe73065b2cfac8f",
+      "byteCount": 162,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "live-upgrade-51e81b8/updated-staple.txt",
+      "sha256": "3256df49744871a2bcf91ac23f25924ae43e362fbe7edfe45a71666d1ba1018e",
+      "byteCount": 162,
+      "role": "Native observation or private data comparison",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/engineering-baseline.json",
+      "sha256": "9cc71fa3638736421fbd07040ef671ea1bb2e54f08cf534510d8a3b1d2e7642b",
+      "byteCount": 1543,
+      "role": "Engineering preparation, sealing, restoration, or preserved helper failure",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/source-restoration.json",
+      "sha256": "d6180a09c5dfeb0fd317716764b4a775684c9ba0ea1dd7f5aeb8b7d030402abd",
+      "byteCount": 458,
+      "role": "Engineering preparation, sealing, restoration, or preserved helper failure",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/prepared-baseline.json",
+      "sha256": "ca2dbb72899e10f9f2e11faa23cb2ae94610f6c8050a5dfdc0259fb4bb47c25f",
+      "byteCount": 4197,
+      "role": "Engineering preparation, sealing, restoration, or preserved helper failure",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/engineering-source.json",
+      "sha256": "f5266776c86d489f66008b394d69247fe599e31286a8fc32c33f13aa793270d0",
+      "byteCount": 4146,
+      "role": "Engineering preparation, sealing, restoration, or preserved helper failure",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/failure.private.json",
+      "sha256": "8570ed13cf93f097576c1453a649ae2a9b526523fb49c8ac787004e91c678bc4",
+      "byteCount": 76,
+      "role": "Engineering preparation, sealing, restoration, or preserved helper failure",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/recovery-4016544c903a/compile-reuse.json",
+      "sha256": "3b7bd3fe9d6df075583c44c3a7c31836f75ce73d890a07c296cc12f992bc0950",
+      "byteCount": 849,
+      "role": "Reused the already successful compilation; no second build",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/recovery-4016544c903a/recovery-result.json",
+      "sha256": "ef1eff490f9e046d80dd775e357d2b1d297ef4e93cdf72fd14891cf3b604606e",
+      "byteCount": 249,
+      "role": "Reused the already successful compilation; no second build",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "build100-update-baseline-upgrade-001/seal-c9a393c8c9d8/app-notary.json",
+      "sha256": "cc7f52e8479fc144433bae8a0846493096e73bcf0a05393ed150d1971f773f5a",
+      "byteCount": 198,
+      "role": "Engineering baseline notarization receipt",
+      "rawEvidencePrivate": true
+    },
+    {
+      "receipt": "public-0.0.0-101-51e81b8/package-verification.json",
+      "sha256": "7976d3d19477968eeb90f9a4c7804d76eead89ee188cbc0ca742276126a299df",
+      "byteCount": 6843,
+      "role": "Frozen final target package identity",
+      "rawEvidencePrivate": true
+    }
+  ]
+}

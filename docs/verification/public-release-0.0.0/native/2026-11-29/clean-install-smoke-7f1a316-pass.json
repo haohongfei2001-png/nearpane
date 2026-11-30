@@ -1,0 +1,256 @@
+{
+  "format": 1,
+  "scope": "actual_fresh_macos26_installation_first_open_normal_exit_restart_only",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "driverRevision": "11694c141d928d20c432e46406a363829c5651d3",
+  "status": "PASS_CLEAN_INSTALL_START_RESTART",
+  "decision": "HOLD",
+  "workflowRun": 46266578227,
+  "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46266578227",
+  "jobID": 141357783014,
+  "workflowConclusion": "success",
+  "artifact": {
+    "id": 15311658588,
+    "path": "/private/tmp/nearpane-public-000-20261129/install-smoke-7f1a316-46266578227/installation-smoke-46266578227.zip",
+    "size": 302735,
+    "sha256": "a423aff997ed3daffe25f989bc62982e7a37442d7408464b54c9d79a41de9805",
+    "CRC": "PASS"
+  },
+  "originalReceipt": {
+    "activeOwnedProcessAtFinish": null,
+    "applicationSupport": "/Users/runner/Library/Application Support",
+    "automaticCleanupOfApplicationOrData": false,
+    "browserDownloadTested": false,
+    "businessAcceptanceTested": false,
+    "checks": {
+      "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+      "GatekeeperEnabledOnRunner": "PASS",
+      "authenticatedFixedAssetBytes": "PASS",
+      "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+      "firstNormalExitAndWriterRelease": "PASS",
+      "noPriorProductState": "PASS",
+      "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+      "restartNormalExitAndWriterRelease": "PASS",
+      "restartProfileAndModulePersistence": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "decision": "HOLD",
+    "download": {
+      "assetID": 808295704,
+      "byteCount": 28689560,
+      "draft": true,
+      "name": "Nearpane-0.0.0-101-arm64.dmg",
+      "releaseID": 462329518,
+      "serverDigest": "sha256:0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df",
+      "sha256": "0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df",
+      "tag": "nearpane-engineering-0.0.0-101-7f1a316"
+    },
+    "driverRevision": "11694c141d928d20c432e46406a363829c5651d3",
+    "driverSHA256": "8c8f0fcf0fcf7750e12961bc5f7b36a0f1f9da977e3b3b26647f8657ee5e69fa",
+    "executableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+    "finishedAt": "2026-11-29T13:18:16.102174+00:00",
+    "fixtureFlagsUsed": false,
+    "forceTerminationUsed": false,
+    "format": 1,
+    "home": "/Users/runner",
+    "homeOverrideUsed": false,
+    "installedApp": "/Users/runner/work/_temp/nearpane-install-5c76de183d3140b5bd79f3bff8e8dee6/Applications/Nearpane.app",
+    "installedCDHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+    "notTested": [
+      "real_music",
+      "screenshots",
+      "browser_attachment",
+      "permission_denial_and_reauthorization",
+      "website_download"
+    ],
+    "quarantine": {
+      "downloadValue": "0083;6b0c25d8;NearpaneCI;194D7142-F02B-4D90-9443-64C2108CAC78",
+      "installedAppValue": "0083;6b0c25d8;NearpaneCI;194D7142-F02B-4D90-9443-64C2108CAC78",
+      "source": "explicit_test_attribute_on_task_download_not_a_browser_download"
+    },
+    "quarantineRemoved": false,
+    "repository": "haohongfei2001-png/nearpane",
+    "runnerImage": "20261123.0526.1",
+    "runtimeCopies": [
+      {
+        "at": "2026-11-29T13:18:09.882344+00:00",
+        "birthMicros": 535386,
+        "birthSeconds": 1795958255,
+        "cdHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+        "fullResourceSealValidated": true,
+        "hostSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+        "installedPath": "/Users/runner/work/_temp/nearpane-install-5c76de183d3140b5bd79f3bff8e8dee6/Applications/Nearpane.app",
+        "pid": 2809,
+        "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/7EE3D949-C0F8-4ECB-97F1-D36139618D0B/d/Nearpane.app",
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "teamID": "ZB9D4T66QB",
+        "translocated": true
+      },
+      {
+        "at": "2026-11-29T13:18:15.639389+00:00",
+        "birthMicros": 648216,
+        "birthSeconds": 1795958294,
+        "cdHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+        "fullResourceSealValidated": true,
+        "hostSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+        "installedPath": "/Users/runner/work/_temp/nearpane-install-5c76de183d3140b5bd79f3bff8e8dee6/Applications/Nearpane.app",
+        "pid": 3727,
+        "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/7EE3D949-C0F8-4ECB-97F1-D36139618D0B/d/Nearpane.app",
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "teamID": "ZB9D4T66QB",
+        "translocated": true
+      }
+    ],
+    "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
+    "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "standardFirstOpenConfirmationAttempted": true,
+    "startedAt": "2026-11-29T13:16:47.119961+00:00",
+    "status": "PASS_CLEAN_INSTALL_START_RESTART",
+    "systemVersion": "Version 26.7.2 (Build 25G332)",
+    "tccModified": false,
+    "workflowRun": "46266578227"
+  },
+  "standardOpenConfirmation": {
+    "issued": true,
+    "accepted": true,
+    "axError": 0,
+    "actionAt": "2026-11-29T13:18:10Z",
+    "systemAgent": {
+      "birthMicros": 627873,
+      "birthSeconds": 1795958045,
+      "bundleID": "com.apple.coreservices.uiagent",
+      "bundlePath": "/System/Library/CoreServices/CoreServicesUIAgent.app",
+      "executablePath": "/System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent",
+      "liveCDHash": "4b81847536a768850656b0c46def561a15af8b17",
+      "liveSignatureValid": true,
+      "pid": 324,
+      "uid": 501
+    },
+    "window": {
+      "x": 382,
+      "y": 131,
+      "width": 260,
+      "height": 274
+    },
+    "buttons": [
+      "Help",
+      "Cancel",
+      "Open"
+    ],
+    "exactDialogTextMatched": true,
+    "samePendingOpenProcessContinued": true,
+    "openPID": 2807,
+    "initialTimeoutPreserved": true
+  },
+  "kernelExitReceipts": {
+    "first": {
+      "fflags": 2214592512,
+      "filter": -5,
+      "flags": 32817,
+      "observedAt": "2026-11-29T13:18:14.408871+00:00",
+      "pid": 2809,
+      "waitStatus": 0
+    },
+    "restart": {
+      "fflags": 2214592512,
+      "filter": -5,
+      "flags": 32817,
+      "observedAt": "2026-11-29T13:18:16.025438+00:00",
+      "pid": 3727,
+      "waitStatus": 0
+    }
+  },
+  "profilePersistence": {
+    "first": {
+      "active": "d753723a-da37-4196-afb4-f4c50267fe25",
+      "generationCount": 1,
+      "moduleChoices": [
+        {
+          "enabled": true,
+          "id": "com.holdsnow.nearpane.lyrictile",
+          "pinned": true
+        },
+        {
+          "enabled": false,
+          "id": "com.holdsnow.nearpane.riftlet",
+          "pinned": true
+        }
+      ],
+      "musicArchiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+      "musicInstallReceiptSHA256": "0d7b45b67eece9313a90c3cbc1bf5f290f864299069fb5b532af905887f07415",
+      "root": "/Users/runner/Library/Application Support/Nearpane Alpha Profiles"
+    },
+    "restart": {
+      "active": "d753723a-da37-4196-afb4-f4c50267fe25",
+      "generationCount": 1,
+      "moduleChoices": [
+        {
+          "enabled": true,
+          "id": "com.holdsnow.nearpane.lyrictile",
+          "pinned": true
+        },
+        {
+          "enabled": false,
+          "id": "com.holdsnow.nearpane.riftlet",
+          "pinned": true
+        }
+      ],
+      "musicArchiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+      "musicInstallReceiptSHA256": "0d7b45b67eece9313a90c3cbc1bf5f290f864299069fb5b532af905887f07415",
+      "root": "/Users/runner/Library/Application Support/Nearpane Alpha Profiles"
+    },
+    "actualStructuresEqual": true
+  },
+  "nativeWindowEvidence": {
+    "checkedAt": "2026-11-29T13:18:13Z",
+    "pid": 2809,
+    "finishedLaunching": true,
+    "id": 35,
+    "layer": 0,
+    "onScreen": true,
+    "bounds": {
+      "x": 52,
+      "y": 31,
+      "width": 920,
+      "height": 674
+    },
+    "scope": "WindowServer owned visible window proof; not its content or complete visual/product acceptance"
+  },
+  "images": [
+    {
+      "name": "first-launch-desktop.png",
+      "size": 109578,
+      "sha256": "732767e5f5e5edfb25608adfdbeee8ecdd370a486952537b3babf4bb713d92e9"
+    },
+    {
+      "name": "first-launch-after-standard-confirmation.png",
+      "size": 82464,
+      "sha256": "4c2146810e8018cff2560b0855c682173ddf8e5c8b8c382133d5ab5c73867beb"
+    },
+    {
+      "name": "first-launch-before-standard-confirmation.png",
+      "size": 109621,
+      "sha256": "51a1770190e633b3cdbe9177977cfe7cfd197b7b4f1f0265b8711649d30b508e"
+    }
+  ],
+  "imageReview": {
+    "before": "Actual standard Apple Internet-download Open/Cancel prompt for Nearpane; Apple checked text.",
+    "after": "Prompt dismissed; image was taken immediately before the app window appeared. Later WindowServer/native startup receipt proves its actual 920x674 window. This image is not evidence of product window content.",
+    "reviewedActualBeforeAndAfterImages": true
+  },
+  "remainingUnverifiedByThisRun": [
+    "real_music_business",
+    "screenshots",
+    "browser_attachment",
+    "permission_denial_reauthorization",
+    "website_download",
+    "complete_visual_content"
+  ],
+  "securityChanges": {
+    "tcc": false,
+    "Gatekeeper": false,
+    "quarantineRemoved": false,
+    "forceTermination": false
+  },
+  "readbackReviewedAt": "2026-11-29T13:19:16.911786+00:00"
+}

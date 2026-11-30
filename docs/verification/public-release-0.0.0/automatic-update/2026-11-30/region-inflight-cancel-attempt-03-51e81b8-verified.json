@@ -1,0 +1,177 @@
+{
+  "format": "nearpane-native-scoped-verification-v1",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T09:48:25.138047+00:00",
+  "status": "PASS_SCOPED_REAL_INFLIGHT_CANCEL",
+  "gate": "system_screenshot_collection",
+  "gateStatus": "PASS_SCOPED_WITH_EXISTING_COLLECTION_EVIDENCE",
+  "scope": "One actual normal product region capture was cancelled by the enabled native cancel control while the selection windows remained transparent; readbacks show session exit and no newly imported asset in this observed attempt.",
+  "candidate": {
+    "version": "0.0.0",
+    "build": "101",
+    "executableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "executableIndependentlyRehashedDuringAudit": true,
+    "observedHostPID": 48517,
+    "observedHostBirthMicros": 1795965747008950,
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "verifierPerformedNoUIOrPlayerOperation": true
+  },
+  "nativeAction": {
+    "watchMaximumSeconds": 15,
+    "pollCount": 21,
+    "controlIdentifier": "tray-capture-cancel",
+    "controlBounds": [
+      1787,
+      121,
+      27,
+      63
+    ],
+    "delivery": "oneOrdinaryAXPressOnly",
+    "actionIssued": true,
+    "nativeAXError": 0,
+    "actionUptime": 996337.5276537917,
+    "actionReturnedUptime": 996337.5371231667,
+    "selectionWindowIDs": [
+      126444,
+      126445
+    ],
+    "selectionAlphasAtTrigger": [
+      0,
+      0
+    ],
+    "selectionAlphasImmediatelyBeforeAction": [
+      0,
+      0
+    ],
+    "selectionAlphasImmediatelyAfterAction": [
+      0,
+      0
+    ],
+    "sidebarAlphaAtTriggerBeforeAndAfter": 1,
+    "sidebarLayerAtTriggerBeforeAndAfter": 26,
+    "fullPreActionRevalidationMilliseconds": 27.826166711747646,
+    "watchHelperBusinessResultRemained": "NOT_DETERMINED",
+    "businessPASSDerivedFromSeparateProductAndAssetReadbacks": true,
+    "helperExitStatus": 0,
+    "helperExitStatusIsNotHostExitStatus": true
+  },
+  "helperSourceReview": {
+    "reviewedActualSourceDiffs": true,
+    "originalAttemptHelperSourceSHA256": "4d523160c1e431ed06ba6d55bf949d883bcdfdc765d3f7c62412092d8618231f",
+    "attempt02SourceSHA256": "08229e1162a04c439aa429bfe84ba0fd08dbf91942201056bd05773a3290a704",
+    "attempt03SourceSHA256": "3bdb3e298b857f19b88e535a138ceeebbf0980df2f003d499814ce5a62a384d8",
+    "attempt03BinarySHA256": "59bded670a7001ecea721db80b5602d38d9a5d982a825dd5ba62aaf02fa531a9",
+    "attempt02Change": "Consolidated two repeated complete pre-action identity/console/input/foreground/control traversals into one immediately before the action; added timing fields and fresh session window pins. Original-to-fresh AX identity comparison, pointer stability and final pinned alpha/deadline checks remain.",
+    "attempt03Change": "Only observed selection window pins 126411/126412 were replaced with 126444/126445, including the watch-ready output; normalized source is byte-identical.",
+    "byteIdenticalToOriginalHelperClaimed": false,
+    "retainedRequiredGuardsVerifiedInOnlyActionPath": [
+      "Process PID, birth and current-user ownership",
+      "Canonical bundle and executable paths and bundle identifier",
+      "Apple Developer ID Team requirement and actual live signature/CDHash",
+      "Logged-in same-user unlocked console",
+      "Existing Accessibility, Screen Capture and Post Event permissions",
+      "No held mouse buttons or modifier keys",
+      "Exact Host remains foreground",
+      "Unique owned enabled cancel AX button with exact identifier, description, bounds and AXPress action",
+      "Pinned board remains topmost at the control point and AX hit owner is the Host",
+      "Original AX control identity equals freshly resolved control",
+      "Pointer remains unchanged through full pre-action checks",
+      "Pinned window owner, bounds, layers and visible board",
+      "Both selection alpha values remain zero immediately before the one action and deadline not expired"
+    ],
+    "rawGuardValuesNotSeparatelyDumped": true,
+    "executionReachedTheSoleActionAfterTheseRequiredChecks": true,
+    "productRuntimeOrSafetyPolicyChanged": false
+  },
+  "controlledTrigger": {
+    "mode": "region",
+    "logicalROI": [
+      1600,
+      40,
+      300,
+      400
+    ],
+    "dragEventsIssued": 10,
+    "dragOnlyIsNotTreatedAsBusinessPASS": true,
+    "fixtureOrdinaryLayer": 0,
+    "fixtureBounds": [
+      0,
+      0,
+      1920,
+      1080
+    ],
+    "fixtureIdentityMatchedPreparationAndNormalTermination": true,
+    "usesExistingNormalProductCaptureRoute": true
+  },
+  "productReadback": {
+    "selectionWindowsGone": true,
+    "normalSidebarLayer": 3,
+    "normalCameraEntryRestored": true,
+    "cancelControlAbsent": true,
+    "remainingCaptureOverlay": false,
+    "afterWatchWindowsUptime": 996338.4595804584,
+    "afterWatchSidebarUptime": 996338.618343875
+  },
+  "assetReadback": {
+    "beforeAtUTC": "2026-11-30T09:43:11.328571+00:00",
+    "afterAtUTC": "2026-11-30T09:43:23.720711+00:00",
+    "laterAtUTC": "2026-11-30T09:43:25.117006+00:00",
+    "counts": [
+      8,
+      8,
+      8
+    ],
+    "allAssetIDsAndRecordedActualPayloadHashesUnchanged": true,
+    "recordedBytesDimensionsStatusAndVisibilityUnchanged": true,
+    "eachRawSnapshotReportsActualSHAAndDimensionsMatchMetadata": true,
+    "noNewImportedAssetInThisObservedAttempt": true,
+    "comparisonReadOnlyFromExistingRawSnapshots": true,
+    "noImagePayloadOpenedReadOrDecodedByThisAudit": true,
+    "unknownPriorAssetContentsOrCausalityNotAssessed": true,
+    "noClaimBeyondTheRecordedObservationWindow": true
+  },
+  "cleanup": {
+    "fixtureNormalTerminateAccepted": true,
+    "fixturePID": 79768,
+    "fixtureBirthMicros": 1796031791508325,
+    "aggregateResultReportedProcessAbsent": true,
+    "independentReadOnlyProcessListAlsoConfirmedAbsent": true,
+    "kernelExitStatus": "NOT_OBSERVED",
+    "captureOverlayRemaining": false
+  },
+  "previousAttemptsPreserved": {
+    "originalAttempt": "Issued no cancellation; INCOMPLETE_CAPTURE_PHASE_ENDED_BEFORE_ACTION remains unchanged.",
+    "attempt02": "NOT_EXECUTED_PREFLIGHT_HOST_NOT_FRONTMOST; no watch, drag or in-flight cancel was started. Cleanup-only inputs are not acceptance success.",
+    "originalCancellationSummaryAndIndexByteIdentical": true,
+    "twoSuccessfulContinuousCaptureSummaryAndIndexByteIdentical": true,
+    "unknownSixthAssetBoundary": "Previous unattributed sixth-asset metadata remains unattributed; this successful later attempt does not retroactively establish its cause or contents."
+  },
+  "qualificationDecision": {
+    "outstandingInFlightCancelSubcase": "PASS_SCOPED",
+    "canCloseScreenshotGateWhenCombinedWithExistingValidatedSystemCollectionContinuousCaptureAndSelfExclusionEvidence": true,
+    "existingContinuousCaptureEvidence": "region-continuous-capture-51e81b8-verified.json",
+    "scopeLimitedToObservedNativeConfiguration": true,
+    "browserAttachmentOrMultipleAttachmentDragGranted": false,
+    "allReleaseGatesGranted": false,
+    "requiresNoProductRebuildFromThisVerification": true
+  },
+  "notClaimed": [
+    "All display, capture mode, player or browser combinations",
+    "Browser attachment or automatic-send behavior",
+    "A guarantee of cancellation at every timing boundary",
+    "Contents or causal ownership of any earlier unknown screenshot",
+    "A Host kernel exit code of zero",
+    "All release gates passed"
+  ],
+  "publicSafety": {
+    "rawAXOrLyricsIncluded": false,
+    "personalProfilePathsOrGenerationIDsIncluded": false,
+    "imagePayloadPathsOrUnknownAssetIDsIncluded": false,
+    "privateFeedOrCredentialsIncluded": false
+  },
+  "evidenceIndex": {
+    "path": "region-inflight-cancel-attempt-03-51e81b8-evidence-index.json",
+    "sha256": "209544ff831321da85499052acaf6c2e6d5e6a384ade4c146cc8ac9d90e6480d",
+    "count": 36
+  }
+}

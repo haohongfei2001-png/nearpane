@@ -1,0 +1,183 @@
+{
+  "format": 1,
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "verifiedAtUTC": "2026-11-30T09:22:27.403175+00:00",
+  "scope": "Original region gestures, windows, metadata snapshots, tray UI, visual review, two owned payloads and reviewed source hash index only; private raw contents stay local.",
+  "rawContentsIncluded": false,
+  "evidence": [
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-01-visual-review.json",
+      "bytes": 716,
+      "sha256": "0d8a3a81440c93c647313c48b7f5549b37684d3bf0d9f6be3e462a6ab681b6b7"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-02-drag-perform.json",
+      "bytes": 960,
+      "sha256": "b12de79610fdf0f00f0d07ad0e89dad82a0ead5517ec79dd158b12eb4af1a824"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-02-drag-preflight.json",
+      "bytes": 447,
+      "sha256": "658a96a63588138de4d30766d41de69459d021e9082dcb0f34369b30d50fd24c"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-02-pre-drag-windows.json",
+      "bytes": 647,
+      "sha256": "27761c0b9c3a5d2214498134730c8121c65e939970eaa629cfcc2fb01f7ba1a3"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-02-sidebar-tree.json",
+      "bytes": 3426,
+      "sha256": "f96eb62723e87f9132b78c5cc9d2c719d929f393759c695730c0c29ba674e7c0"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-after-drag-windows.json",
+      "bytes": 646,
+      "sha256": "70b42441b577789e8c1fc8bdbd320b5e67339e541b8777193e41d4e31a00ac8b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-camera-entry-press.json",
+      "bytes": 423,
+      "sha256": "067b3fac9950ab3fdfffedfbe45d0d9a7df604825dd941c6f747df1f515335d1"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-camera-menu-tree.json",
+      "bytes": 3445,
+      "sha256": "a7a04ff2f4589ad1ad1d154638972c0bedd06aa951f579f19c3f8504ed5c4635"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-drag-perform.json",
+      "bytes": 956,
+      "sha256": "0d0b8bb5c43d8ec7cde02c5bf0274fcad52982d83b8dde3e723b5e4e29db5df8"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-drag-preflight.json",
+      "bytes": 447,
+      "sha256": "e3e3b4aa2ff6b89ccb94cff3f42219aad070a3ba9f53a36b7bf4d3f57cd18e2a"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-fixture-screens.json",
+      "bytes": 293,
+      "sha256": "c1bfafc5134e6e8841f23761fc04d6896c9ddd1f3c54905f46b7e1f7be65da3e"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-fixture-session.json",
+      "bytes": 1206,
+      "sha256": "ea83e4f440a1da1a3f187cca740e9677550d35ff684310da04814628b75411be"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-fixture-windows.json",
+      "bytes": 418,
+      "sha256": "8deb78214a24fba126ddc17c3c21e5d124f1c2394337c32adb90d196f5ca993f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-mode-press.json",
+      "bytes": 423,
+      "sha256": "00ac5f7312aaed21bf6507c8c13c0c584ac0bebe8ce2ba4577b76ad0e7410e05"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-nearpane-windows-before-selection.json",
+      "bytes": 484,
+      "sha256": "8454861d0fb62e96598165207b6c4790b99ba450365b521236b35f6032324ffe"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-pre-drag-fixture-windows.json",
+      "bytes": 418,
+      "sha256": "3ec7f463db0154f4640e65eb138c34b3da7d001e070de32b6b443644bf057c37"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-pre-drag-windows.json",
+      "bytes": 647,
+      "sha256": "142124dcce5699531143ceabd06250700d7cd2fd1ceac4b69fdb77ad273ef32b"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-selection-sidebar-tree.json",
+      "bytes": 3440,
+      "sha256": "44cad0887492faa75f69c745f005c303eed916dd37afbbd61ca0d352dbb5b93f"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-selection-windows.json",
+      "bytes": 647,
+      "sha256": "c06e99cc21c97dd015844e66b3faf78c65938482ff81859a7f9abb92e09b69e2"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "region-sidebar-before-camera.json",
+      "bytes": 4428,
+      "sha256": "c7db49a6cb97df8638f4551b0316d01ce4ddfde488a78bb3549472c218127502"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-before-baseline.json",
+      "bytes": 2754,
+      "sha256": "b230638446547d498c914a320c4ccea3ef13629f01abeee5d46ff2d2a4be7cc2"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-after-region.json",
+      "bytes": 3673,
+      "sha256": "f70d43e081a68ff777359d3bf3592736b1f9aff9cba75d753a83c2fe8e1b7c24"
+    },
+    {
+      "rootAlias": "native-resume-20261130",
+      "name": "screenshots-after-region-02.json",
+      "bytes": 4590,
+      "sha256": "9afdbd8d626924ed88acbd1b25885130141fd53cbc791c1af236f2c6b5ae66f7"
+    },
+    {
+      "rootAlias": "owned-captured-payload",
+      "name": "e5eb6679-b523-48db-a7a7-35e3417f0f6b.png",
+      "bytes": 13108,
+      "sha256": "beb8db58f31ad991219979cb6fe40c4939af1b8d3822ff73a5b681abb3638dff"
+    },
+    {
+      "rootAlias": "owned-captured-payload",
+      "name": "37047fd1-13c1-405f-8f39-b02ff6142b32.png",
+      "bytes": 13108,
+      "sha256": "beb8db58f31ad991219979cb6fe40c4939af1b8d3822ff73a5b681abb3638dff"
+    },
+    {
+      "rootAlias": "reviewed-production-source",
+      "name": "Sources/NearpaneTray/TrayOwner.swift",
+      "bytes": 17809,
+      "sha256": "4b45cb13c1c807343d89f011b3a1b05284646949468c6a04cd8553a201f45989"
+    },
+    {
+      "rootAlias": "reviewed-production-source",
+      "name": "Sources/NearpaneTray/TraySurface.swift",
+      "bytes": 28427,
+      "sha256": "ec6008127cdcbbcce33044f4e42a1d915a7233fbe6875d100a0d771a0950fbce"
+    },
+    {
+      "rootAlias": "reviewed-production-source",
+      "name": "CaptureDomain/InteractiveScreenshotController.swift",
+      "bytes": 29860,
+      "sha256": "cdc94943f0fc948e4b449c525365566d63181b60d16048768217cf180d06dca0"
+    },
+    {
+      "rootAlias": "reviewed-production-source",
+      "name": "CaptureDomain/InteractiveScreenshotFilteredCapture.swift",
+      "bytes": 25779,
+      "sha256": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516"
+    }
+  ]
+}

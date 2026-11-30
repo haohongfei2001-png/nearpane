@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "scope": "HTTP_status_privacy_and_subprocess_token_isolation_tooling_only_no_launch_diagnostics_or_product_execution",
+  "candidateSourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "status": "PASS",
+  "checks": {
+    "pythonSyntax": "PASS",
+    "yamlSyntaxAndJobScopedPermissions": "PASS",
+    "httpStatusExtractionAndUnknownStatus": {
+      "status": "PASS",
+      "cases": 3
+    },
+    "noGitHubResponseBodyOrCredentialLogged": "PASS",
+    "tokensPresentOnlyForGhChild": "PASS"
+  },
+  "driverSHA256": "8c8f0fcf0fcf7750e12961bc5f7b36a0f1f9da977e3b3b26647f8657ee5e69fa",
+  "workflowSHA256": "d5013e9bc43b512daa2e983e012f0d3603f223adef8e8c9a45afe7fb2d4fec4a",
+  "networkRequestsExecutedByTheseChecks": false,
+  "applicationStarted": false,
+  "fixtureDataScope": "mocked_gh_errors_and_fake_token_values_only_not_music_or_app_acceptance",
+  "checkedAt": "2026-11-29T13:11:48.103960+00:00",
+  "workflowMetadataCommit": "84e29dfd6be46186f9615d61900c6c0696edf943",
+  "workflowChangeSource": "external_84e29dfd_existing_job_permission_patch_no_additional_YAML_change",
+  "driverBaseMetadataCommit": "ad33bf350a6a65abe78880ff52d942269c4bf673",
+  "nativeLaunchDiagnosticsTestedByTheseChecks": false
+}

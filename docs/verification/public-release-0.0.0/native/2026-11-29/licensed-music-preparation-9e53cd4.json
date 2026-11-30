@@ -1,0 +1,161 @@
+{
+  "format": 1,
+  "scope": "licensed_real_music_asset_preparation_only_not_player_or_Nearpane_business_acceptance",
+  "status": "PASS_FILE_PREPARATION",
+  "preparedAt": "2026-11-29T08:48:30.580695+00:00",
+  "referenceSourceRevision": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "outputPath": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/Good-To-Go-Josh-Woodward.m4a",
+  "sourceAssets": [
+    {
+      "name": "good-to-go.ogg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Josh_Woodward_-_The_Simple_Life%2C_Part_2_-_07_-_Good_To_Go.ogg",
+      "sha256": "b11ff878042e2da9788590bbf71f73e4ed748e67456a393b7d9f5f9e8143cc64",
+      "byteCount": 10870303,
+      "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/source-assets/good-to-go.ogg"
+    },
+    {
+      "name": "simple-life-cover.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Josh_Wooward_-_The_Simple_Life.jpg",
+      "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+      "byteCount": 486932,
+      "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/source-assets/simple-life-cover.jpg"
+    }
+  ],
+  "rights": {
+    "author": "Josh Woodward",
+    "selectedLicense": "CC BY 3.0 US",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0/us/",
+    "audioDescriptionURL": "https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg",
+    "coverDescriptionURL": "https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg",
+    "audioDescriptionRevision": 901354590,
+    "coverDescriptionRevision": 561158508,
+    "coverVRTTicket": "2013022010009149",
+    "artistURL": "https://www.joshwoodward.com/",
+    "changes": "Full recording decoded from the licensed Vorbis OGG to ALAC using system afconvert; unchanged original JPEG embedded with real song metadata and the repository lyric transcript using AVFoundation passthrough. No excerpt, speed or pitch manipulation; the OGG is not described as a lossless studio master.",
+    "endorsementClaimed": false
+  },
+  "commands": {
+    "audioConversion": [
+      "/usr/bin/afconvert",
+      "-f",
+      "m4af",
+      "-d",
+      "alac",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/source-assets/good-to-go.ogg",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/good-to-go-converted-alac.m4a"
+    ],
+    "taggerCompile": [
+      "/usr/bin/xcrun",
+      "swiftc",
+      "-swift-version",
+      "5",
+      "-parse-as-library",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/tag-good-to-go.swift",
+      "-o",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/tag-good-to-go"
+    ],
+    "taggerAndVerification": [
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/tag-good-to-go",
+      "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media"
+    ]
+  },
+  "environment": {
+    "systemVersion": "27.0",
+    "sdkVersion": "27.0",
+    "converter": "System /usr/bin/afconvert",
+    "metadataTool": "Apple AVFoundation, AVAssetExportPresetPassthrough"
+  },
+  "nativeReadback": {
+    "audio": {
+      "channels": 2,
+      "codec": "alac",
+      "decodedFloat32PCMBlockSHA256": "ba13e47ca489750eca838f1ac0c2ebab70ae11fdd83af7fb80d9875009b7dc49",
+      "decodedFrames": 8266611,
+      "durationSeconds": 187.45149659863947,
+      "metadataExportPreservesDecodedAudio": true,
+      "sampleRate": 44100
+    },
+    "format": 1,
+    "metadata": {
+      "album": "The Simple Life",
+      "albumArtist": "Josh Woodward",
+      "artist": "Josh Woodward",
+      "embeddedCoverMatchesOriginal": true,
+      "embeddedCoverSHA256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+      "embeddedLyricsMatchesReference": true,
+      "embeddedLyricsSHA256": "f541176b859db17aa9a5df0fd4c00e74fabecdfe61aa3fcbd60ca6c025bae2cb",
+      "title": "Good To Go"
+    },
+    "musicLibraryModified": false,
+    "nativeConversion": "afconvert Vorbis to ALAC; AVFoundation passthrough export to M4A",
+    "output": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/Good-To-Go-Josh-Woodward.m4a",
+    "outputByteCount": 53045000,
+    "outputSHA256": "94127c1fd32590335b38aa905b9f8ad83fdffe82d8a8993d91f8f8e45d668ffc",
+    "playbackPerformed": false,
+    "playerLaunched": false,
+    "scope": "Local real audio file preparation and metadata/decode verification; no Music import, playback or UI",
+    "status": "PASS_FILE_PREPARATION",
+    "TCCRequested": false
+  },
+  "lrc": {
+    "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/good-to-go-selected-sourceclock.lrc",
+    "timing": "absolute full-track time; offset 0; selected section only",
+    "timedLineCount": 8,
+    "firstTimedSecond": 138.2,
+    "lastTimedSecond": 177.74,
+    "resetToExcerptZero": false
+  },
+  "supportingFiles": [
+    {
+      "name": "build_good_to_go.original.py",
+      "byteCount": 3095,
+      "sha256": "5c7dcce7de2fabebe972689630d13c23a7d6c63678d826caeb1a9ecaccc0c4c5",
+      "sourceURL": "https://github.com/haohongfei2001-png/nearpane/blob/53081b605a402a9e2f5db3c7bf3ab476fabb35d8/Marketing/FirstFilmV5/capture/build_good_to_go.py"
+    },
+    {
+      "name": "good-to-go-selected-sourceclock.lrc",
+      "byteCount": 345,
+      "sha256": "5a3476b4e917b567ec57ab6533ffa8eca384ed1ec13af89c5dc865239802c96d",
+      "sourceURL": "https://github.com/haohongfei2001-png/nearpane/blob/53081b605a402a9e2f5db3c7bf3ab476fabb35d8/Marketing/FirstFilmV5/capture/good-to-go-selected-sourceclock.lrc"
+    },
+    {
+      "name": "good-to-go-lyrics.txt",
+      "byteCount": 955,
+      "sha256": "f541176b859db17aa9a5df0fd4c00e74fabecdfe61aa3fcbd60ca6c025bae2cb",
+      "sourceURL": "https://github.com/haohongfei2001-png/nearpane/blob/53081b605a402a9e2f5db3c7bf3ab476fabb35d8/Marketing/FirstFilmV5/capture/good-to-go-lyrics.txt"
+    },
+    {
+      "name": "prepare-media.py",
+      "byteCount": 7328,
+      "sha256": "ecf98f34baafe87a6d91080f86c0e056d882545ee506ceb9f40caf94b678070c"
+    },
+    {
+      "name": "tag-good-to-go.swift",
+      "byteCount": 7059,
+      "sha256": "9fb81dafcc858dd3efb60ac43e07726da5b356dbae729387e4eed0abab21a6b6"
+    },
+    {
+      "name": "tag-good-to-go",
+      "byteCount": 170448,
+      "sha256": "ebb1613c832ee6b5c15e29595bc02bc9c483f5a1a63be17d01eb612c2dd28d28"
+    },
+    {
+      "name": "media-native-verification.json",
+      "byteCount": 1381,
+      "sha256": "91a9d9b1e22c9121669a2208a6dd628a4fcf72aaaca1581961506e9a6685c324"
+    }
+  ],
+  "musicLibraryModified": false,
+  "playerLaunched": false,
+  "playbackPerformed": false,
+  "TCCRequested": false,
+  "GUIUsed": false,
+  "realPlaybackAcceptance": "NOT_RUN_BY_THIS_PREPARATION",
+  "privateMediaRead": false,
+  "remoteReceipt": {
+    "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/media-provenance.json",
+    "sha256": "1b64311ffd8af9bf45e1e2e156846d945f084890b62b2f46f98bd6f1a4c746c6"
+  },
+  "hostCandidateSourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "publicReleaseDecision": "HOLD"
+}

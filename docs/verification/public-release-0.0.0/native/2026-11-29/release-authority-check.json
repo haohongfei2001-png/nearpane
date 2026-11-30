@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "scope": "release_authority_availability_not_product_acceptance",
+  "observedAt": "2026-11-29T08:41:15.812603+00:00",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "notaryProfile": {
+    "profile": "Riftlet-Notary",
+    "status": "PROFILE_AVAILABLE",
+    "exitCode": 0,
+    "historyCount": 100,
+    "teamVerification": "SUBMITTED_PAYLOAD_DEVELOPER_ID_TEAM_ZB9D4T66QB_AND_APPLE_ACCEPTED"
+  },
+  "repositorySecrets": {
+    "haohongfei2001-png/nearpane": {
+      "status": "PASS",
+      "secrets": []
+    },
+    "haohongfei2001-png/Riftlet": {
+      "status": "PASS",
+      "secrets": []
+    }
+  },
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "secretValuesExported": false,
+  "configuredNotaryEntrypoints": {
+    "observedAt": "2026-11-29T06:38:38.069092+00:00",
+    "scope": "only_credentials_entrypoints_referenced_by_existing_Riftlet_release_scripts_and_docs",
+    "files": [
+      {
+        "file": "scripts/release-macos.py",
+        "environmentVariableNames": [],
+        "credentialArgumentNames": [
+          {
+            "flag": "--profile",
+            "defaultProfile": "Riftlet-Notary"
+          }
+        ],
+        "referencedAPIKeyPaths": []
+      },
+      {
+        "file": "scripts/configure-notary-profile.py",
+        "environmentVariableNames": [],
+        "credentialArgumentNames": [
+          {
+            "flag": "--profile",
+            "defaultProfile": "Riftlet-Notary"
+          }
+        ],
+        "referencedAPIKeyPaths": []
+      },
+      {
+        "file": "scripts/release-tool.py",
+        "environmentVariableNames": [],
+        "credentialArgumentNames": [
+          {
+            "flag": "--profile"
+          }
+        ],
+        "referencedAPIKeyPaths": []
+      },
+      {
+        "file": "scripts/release-dmg.py",
+        "environmentVariableNames": [],
+        "credentialArgumentNames": [
+          {
+            "flag": "--profile"
+          }
+        ],
+        "referencedAPIKeyPaths": []
+      },
+      {
+        "file": "docs/release/DIRECT_DOWNLOAD.md",
+        "credentialEnvironmentVariableNames": []
+      },
+      {
+        "file": "docs/release/PERSONAL_BETA_PACKAGING.md",
+        "credentialEnvironmentVariableNames": []
+      }
+    ],
+    "additionalCredentialValuesRead": false,
+    "notaryCallsRepeated": false
+  },
+  "repositorySecretsObservedAt": "2026-11-29T06:10:32.621445+00:00",
+  "profileObservations": [
+    {
+      "observedAt": "2026-11-29T06:10:32.621445+00:00",
+      "sourceRevision": "5f1b57f77ffeed2fdc15f5e94510a8bd2c9acdcd",
+      "profile": "Riftlet-Notary",
+      "status": "KEYCHAIN_PROFILE_UNAVAILABLE",
+      "supersededByUnlockedSessionRecheck": true
+    },
+    {
+      "format": 1,
+      "scope": "read_only_recheck_of_the_single_previously_configured_notary_profile",
+      "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+      "observedAt": "2026-11-29T08:20:10.079950+00:00",
+      "profile": "Riftlet-Notary",
+      "exitCode": 0,
+      "reason": "Recheck after the console became unlocked; no other credential locations searched",
+      "secretValuesExported": false,
+      "submissionAttempted": false,
+      "status": "PROFILE_AVAILABLE",
+      "historyCount": 100,
+      "teamVerification": "NOT_YET_VERIFIED",
+      "notarization": "AWAITING_TEAM_AND_CANDIDATE_ACCEPTANCE"
+    }
+  ],
+  "submissionAttempted": true,
+  "gatekeeper": "PASS",
+  "submissions": {
+    "lyrics": {
+      "id": "7286dc1e-a1f7-4154-a3d3-d884a699a58d",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a",
+      "appleLogSHA256": "dbaee1a274c115eca4b531daf9cb161828a2cb6ab33f84a77c3b7337cd9099b0",
+      "issueCount": 0
+    },
+    "app": {
+      "id": "4287833d-b9c6-48a2-89ce-ed54f67d3413",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "85d99ea145340396d0c640b58316b504800673a07b46d00b090ca4b6ca7b99f2",
+      "appleLogSHA256": "04252396d92b0ceee5f33d722a884169703c9c04df2995fc033c7990357b8598",
+      "issueCount": 0
+    },
+    "installer": {
+      "id": "c8ecba19-c6a7-478b-8e04-aca5427bb901",
+      "status": "Accepted",
+      "submittedArchiveSHA256": "d4ea3e944115d018c98404d1e40a6a1554682eb4ce4a3984c6e04b01b6f41266",
+      "appleLogSHA256": "485a7011ec7bee21f3b74008c0bac523601f7cf2322775ae62ee879b3cc853af",
+      "issueCount": 0
+    }
+  },
+  "evidence": "native-notarization-9e53cd4.json",
+  "credentialProfileTeamValueRead": false
+}

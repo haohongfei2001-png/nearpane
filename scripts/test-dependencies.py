@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Network-free regression checks for the locked source boundary."""
 import hashlib
+import difflib
 import importlib.util
 import io
 import json
@@ -174,6 +175,85 @@ class DependencyTests(unittest.TestCase):
         replacement.symlink_to(self.cache / resolver.key(updates) / "Sources/two.swift")
         with self.assertRaisesRegex(resolver.DependencyError, "Invalid binding for one.swift"):
             resolver.voice_bindings(self.cache, self.pin, updates)
+
+    def capture_fixture(self):
+        root = self.cache / "capture-repository"
+        dependencies = root / "Dependencies"
+        dependencies.mkdir(parents=True)
+        pin = fixture()
+        upstream = self.cache / resolver.key(pin) / "Sources/RiftletCapture"
+        upstream.mkdir(parents=True)
+        adaptation = {"addedSource": "riftlet-filtered-capture.swift", "addedSHA256": "", "files": {}}
+        for name in ("InteractiveScreenshotController.swift", "InteractiveScreenshotSystemCapture.swift"):
+            before = "let original = true\n"
+            after = "let reviewed = true\n"
+            (upstream / name).write_text(before)
+            patch_name = name + ".patch"
+            patch_file = dependencies / patch_name
+            patch_file.write_text("".join(difflib.unified_diff(before.splitlines(keepends=True),
+                after.splitlines(keepends=True), fromfile=name, tofile=name)))
+            adaptation["files"][name] = {"patch": patch_name,
+                "patchSHA256": hashlib.sha256(patch_file.read_bytes()).hexdigest(),
+                "compiledSHA256": hashlib.sha256(after.encode()).hexdigest()}
+        (upstream / "Unchanged.swift").write_text("let untouched = true\n")
+        addition = dependencies / adaptation["addedSource"]
+        addition.write_text("let filtered = true\n")
+        adaptation["addedSHA256"] = hashlib.sha256(addition.read_bytes()).hexdigest()
+        adaptation["compiledSHA256"] = hashlib.sha256(json.dumps(adaptation,
+            sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        pin["filteredCapture"] = adaptation
+        return root, pin, upstream
+
+    def test_filtered_capture_uses_derived_inputs_and_refuses_changed_cache(self):
+        root, pin, upstream = self.capture_fixture()
+        originals = {p.name: p.read_bytes() for p in upstream.iterdir()}
+        with patch.object(resolver, "ROOT", root):
+            resolver.capture_bindings(self.cache, pin)
+            bound = self.cache / ("capture-" + resolver.key(pin) + "-" + pin["filteredCapture"]["compiledSHA256"])
+            self.assertEqual({p.name: p.read_bytes() for p in upstream.iterdir()}, originals)
+            self.assertEqual((bound / "InteractiveScreenshotController.swift").read_text(), "let reviewed = true\n")
+            self.assertEqual((bound / "InteractiveScreenshotFilteredCapture.swift").read_text(), "let filtered = true\n")
+            self.assertEqual((bound / "Unchanged.swift").resolve(), upstream / "Unchanged.swift")
+            resolver.capture_bindings(self.cache, pin)
+            compiled = bound / "InteractiveScreenshotController.swift"
+            data = compiled.read_bytes()
+            compiled.write_bytes(b"tampered")
+            with self.assertRaisesRegex(resolver.DependencyError, "Modified Riftlet filtered capture"):
+                resolver.capture_bindings(self.cache, pin)
+            compiled.write_bytes(data)
+            link = bound / "Unchanged.swift"
+            link.unlink()
+            link.symlink_to(upstream / "InteractiveScreenshotController.swift")
+            with self.assertRaisesRegex(resolver.DependencyError, "Invalid Riftlet filtered capture link"):
+                resolver.capture_bindings(self.cache, pin)
+            self.assertEqual({p.name: p.read_bytes() for p in upstream.iterdir()}, originals)
+
+    def test_filtered_capture_rejects_changed_patch_or_added_source(self):
+        root, pin, upstream = self.capture_fixture()
+        addition = root / "Dependencies" / pin["filteredCapture"]["addedSource"]
+        patch_file = root / "Dependencies" / pin["filteredCapture"]["files"]["InteractiveScreenshotController.swift"]["patch"]
+        with patch.object(resolver, "ROOT", root):
+            for path in (addition, patch_file):
+                original = path.read_bytes()
+                path.write_bytes(original + b"changed")
+                with self.subTest(path=path.name), self.assertRaises(resolver.DependencyError):
+                    resolver.capture_bindings(self.cache, pin)
+                path.write_bytes(original)
+            altered = dict(pin["filteredCapture"], compiledSHA256="0" * 64)
+            with self.assertRaisesRegex(resolver.DependencyError, "Invalid Riftlet filtered capture receipt"):
+                resolver.capture_bindings(self.cache, dict(pin, filteredCapture=altered))
+        self.assertFalse(any(p.name.startswith("capture-") and p.name != "capture-repository" for p in self.cache.iterdir()))
+
+    def test_host_capture_provenance_preserves_published_resource_metadata(self):
+        pin = json.loads(resolver.LOCK.read_text())["domains"]["riftlet"]
+        upstream_resource_pin = {k: v for k, v in pin.items() if k != "filteredCapture"}
+        self.assertEqual(resolver.source_receipt(pin), resolver.source_receipt(upstream_resource_pin))
+        receipt = resolver.host_capture_receipt(pin)
+        self.assertIsNotNone(receipt)
+        self.assertEqual(receipt["scope"], "host-static-capture")
+        self.assertEqual(receipt["commit"], pin["commit"])
+        self.assertEqual(receipt["filteredCapture"], pin["filteredCapture"])
+        self.assertIsNone(resolver.host_capture_receipt(upstream_resource_pin))
 
     def test_voice_bridge_refuses_redirected_upstream_inputs(self):
         domain = self.cache / resolver.key(self.pin) / "Sources/SaytileKit"

@@ -5,6 +5,48 @@ import Testing
 @testable import NearpaneHost
 
 @MainActor @Suite struct EmbeddedUpdateUserDriverTests {
+    @Test func automaticDownloadStatesStayQuietAndNeverChooseInstallForTheUser() {
+        let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
+        let driver = EmbeddedUpdateUserDriver()
+        var choices: [SPUUserUpdateChoice] = []
+        var navigations = 0
+        var status = ""
+        var offered: String?
+        driver.requestManagement = { navigations += 1 }
+        driver.reportStatus = { status = $0 }
+        driver.reportOffer = { offered = $0 }
+
+        driver.present(.init(version: "0.0.0", build: "102", stage: .notDownloaded, userInitiated: false)) { choices.append($0) }
+        #expect(choices == [.dismiss] && driver.phase == .idle && navigations == 0)
+        #expect(offered == "0.0.0（102）")
+        choices.removeAll()
+        driver.present(.init(version: "0.0.0", build: "102", stage: .downloaded, userInitiated: false)) { choices.append($0) }
+        #expect(choices.isEmpty && driver.phase == .available && navigations == 0)
+        #expect(driver.primaryTitle == "继续安装…" && driver.secondaryTitle == "稍后")
+        driver.performSecondary()
+        #expect(choices == [.dismiss] && status.contains("尚未安排退出时安装"))
+
+        choices.removeAll()
+        driver.present(.init(version: "0.0.0", build: "102", stage: .installing, userInitiated: false)) { choices.append($0) }
+        #expect(choices.isEmpty && driver.phase == .ready && navigations == 0)
+        #expect(driver.secondaryTitle == "退出时安装")
+        driver.performPrimary(); driver.performPrimary()
+        #expect(choices == [.install])
+        #expect(Set(NSApplication.shared.windows.map(\.windowNumber)) == existing)
+    }
+
+    @Test func informationOnlyAndUnsafeLinksCannotStartInstallation() {
+        let driver = EmbeddedUpdateUserDriver()
+        var choices: [SPUUserUpdateChoice] = []
+        driver.present(.init(version: "0.0.0", build: "102", stage: .notDownloaded,
+            userInitiated: true, informationOnly: true, informationURL: URL(string: "http://nearpane.com/help"))) { choices.append($0) }
+        #expect(driver.primaryTitle == nil && driver.informationURL == nil && choices.isEmpty)
+        driver.performPrimary()
+        #expect(choices.isEmpty)
+        driver.performSecondary()
+        #expect(choices == [.dismiss])
+    }
+
     @Test func checkingCancellationAndInstallConfirmationStayInExistingWindow() {
         let existing = Set(NSApplication.shared.windows.map(\.windowNumber))
         let driver = EmbeddedUpdateUserDriver()

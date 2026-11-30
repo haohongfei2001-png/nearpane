@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "scope": "read_only_final_7f_draft_asset_and_source_metadata_before_installation",
+  "status": "PASS",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "hostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "release": {
+    "id": 462329518,
+    "tag_name": "nearpane-engineering-0.0.0-101-7f1a316",
+    "target_commitish": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "draft": true,
+    "prerelease": true,
+    "published_at": null,
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-a22eaf4eb7f539488cb1"
+  },
+  "asset": {
+    "id": 808295704,
+    "name": "Nearpane-0.0.0-101-arm64.dmg",
+    "size": 28689560,
+    "digest": "sha256:0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df",
+    "state": "uploaded"
+  },
+  "packageReceipt": {
+    "id": 808295818,
+    "sha256": "9eb66a2934e3596dd7871ab5376e2741a397d0805fb7584e51051e1ac1bb6d3b",
+    "byteCount": 4910,
+    "authenticatedJSONBytesVerified": true
+  },
+  "candidateBytesModified": false,
+  "applicationStarted": false,
+  "notarizationSubmitted": false,
+  "checkedAt": "2026-11-29T12:33:27.229147+00:00"
+}

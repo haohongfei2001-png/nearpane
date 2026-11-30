@@ -1,0 +1,433 @@
+{
+  "format": 1,
+  "observedAtUTC": "2026-11-29T10:50:40Z",
+  "repository": "https://github.com/haohongfei2001-png/nearpane",
+  "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/27",
+  "requestedAppSource": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+  "currentCIHead": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+  "currentCIHeadTree": "5ab33829f264e1087ea0a161495caec0e5af57fe",
+  "result": "PUBLIC_CI_PASS_AND_QUICK_NOTES_CI_FAIL",
+  "scope": "GitHub source compilation/tests, ad-hoc engineering packaging and isolated native fixtures. This receipt does not qualify a signed release package, ordinary first-use permissions, real Music/browser actions or public release.",
+  "sourceEquivalence": {
+    "method": "SHA-256 of `git ls-tree -rz --full-tree COMMIT` records, retaining recursive NUL-separated mode/type/object/path records except exactly the two listed release documents",
+    "excludedPaths": [
+      "docs/releases/0.0.0/CODEX_REMAINDER.md",
+      "docs/releases/0.0.0/README.md"
+    ],
+    "trackedEntriesPerCommit": 5784,
+    "includedEntriesPerCommit": 5782,
+    "requestedAppSource": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+    "currentCIHead": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+    "requestedTree": "67197232a249c26ac37079109224c45129bf8668",
+    "currentHeadTree": "5ab33829f264e1087ea0a161495caec0e5af57fe",
+    "requestedFilteredRecordsSHA256": "fa4ba8ae24ca06abf95f69ec3be74b0279ba550c7d337dd4421937dd501ae91a",
+    "currentFilteredRecordsSHA256": "fa4ba8ae24ca06abf95f69ec3be74b0279ba550c7d337dd4421937dd501ae91a",
+    "equivalent": true,
+    "gitDiffExcludingThoseTwoDocumentsExitCode": 0,
+    "githubCompare": "https://github.com/haohongfei2001-png/nearpane/compare/88d623b0176aa87e29d0d401d295e7b12362fe95...5c4723fe92066b2e2c7b539abf726e0e2d0be20d"
+  },
+  "replacedRuns": [
+    {
+      "name": "Nearpane 0.0.0 public candidate",
+      "runID": 46252598180,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252598180",
+      "jobID": 141314027982,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252598180/job/141314027982",
+      "reportedHead": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+      "actualCheckout": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+      "actualCheckoutTree": "67197232a249c26ac37079109224c45129bf8668",
+      "actualCheckoutParents": [
+        "edd0d0cb3c75ea5c245d4a57579ddf0e8888f8cb",
+        "6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2"
+      ],
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runAttempt": 1,
+      "startedAtUTC": "2026-11-29T10:30:02Z",
+      "completedAtUTC": "2026-11-29T10:32:22Z",
+      "cancelledStep": [
+        {
+          "number": 6,
+          "name": "Verify optimized application compilation before the full suite"
+        }
+      ],
+      "fullTestSuiteResult": "NOT_COMPLETED",
+      "packagingRejectionTests": {
+        "status": "PASS",
+        "tests": 6,
+        "seconds": 0.034
+      },
+      "selectedRawLogEvidence": [
+        "2026-11-29T10:30:13.7561360Z HEAD is now at 88d623b Merge current main and fix first-profile initialization and fatal startup exit",
+        "2026-11-29T10:30:42.5175360Z Ran 6 tests in 0.034s",
+        "2026-11-29T10:32:12.7448520Z ##[error]The operation was canceled."
+      ]
+    },
+    {
+      "name": "Quick Notes native acceptance",
+      "runID": 46252598228,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252598228",
+      "jobID": 141314028226,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252598228/job/141314028226",
+      "reportedHead": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+      "actualCheckout": "bf1ce8684935195bb59a3cff5d3a2de8db82a2d0",
+      "actualCheckoutTree": "67197232a249c26ac37079109224c45129bf8668",
+      "actualCheckoutParents": [
+        "6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2",
+        "88d623b0176aa87e29d0d401d295e7b12362fe95"
+      ],
+      "status": "completed",
+      "conclusion": "cancelled",
+      "runAttempt": 1,
+      "startedAtUTC": "2026-11-29T10:30:02Z",
+      "completedAtUTC": "2026-11-29T10:32:23Z",
+      "cancelledStep": [
+        {
+          "number": 5,
+          "name": "Run complete product test suite"
+        }
+      ],
+      "fullTestSuiteResult": "NOT_COMPLETED",
+      "packagingRejectionTests": null,
+      "selectedRawLogEvidence": [
+        "2026-11-29T10:30:15.0102870Z HEAD is now at bf1ce86 Merge 88d623b0176aa87e29d0d401d295e7b12362fe95 into 6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2",
+        "2026-11-29T10:32:12.7722500Z ##[error]The operation was canceled."
+      ]
+    }
+  ],
+  "environment": {
+    "runnerImage": "macos-26-arm64",
+    "imageVersion": "20261123.0526.1",
+    "operatingSystem": "macOS 26.7.2",
+    "operatingSystemBuild": "25G332",
+    "scope": "Values read from the completed GitHub job logs; not the independently connected acceptance Mac."
+  },
+  "workflows": [
+    {
+      "name": "Nearpane 0.0.0 public candidate",
+      "runID": 46252779815,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779815",
+      "jobID": 141314658961,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779815/job/141314658961",
+      "event": "pull_request",
+      "runAttempt": 1,
+      "reportedHead": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+      "actualCheckout": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+      "actualCheckoutTree": "5ab33829f264e1087ea0a161495caec0e5af57fe",
+      "actualCheckoutParents": [
+        "88d623b0176aa87e29d0d401d295e7b12362fe95"
+      ],
+      "status": "completed",
+      "conclusion": "success",
+      "startedAtUTC": "2026-11-29T10:32:25Z",
+      "completedAtUTC": "2026-11-29T10:44:15Z",
+      "sourceTests": {
+        "status": "PASS",
+        "tests": 1132,
+        "suites": 179,
+        "seconds": 48.271,
+        "scope": "Full Swift source suite, including tests using isolated fixtures; not ordinary release-package business acceptance."
+      },
+      "selectedRawLogEvidence": [
+        "2026-11-29T10:32:35.9851720Z HEAD is now at 5c4723f docs(release): distinguish first-start failure from the next integrated candidate",
+        "2026-11-29T10:32:55.8965870Z Ran 6 tests in 0.096s",
+        "2026-11-29T10:42:56.8361420Z ✔ Test run with 1132 tests in 179 suites passed after 48.271 seconds."
+      ],
+      "actionsErrorAnnotationCount": 0,
+      "artifacts": [
+        {
+          "id": 15307141024,
+          "name": "Nearpane-0.0.0-100-native-build-input",
+          "bytes": 24725400,
+          "digest": "sha256:b0d2aa413aca14d250733aea6e54de0ba0788f7995d22a3280954b9723aaf62b",
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779815/artifacts/15307141024"
+        },
+        {
+          "id": 15306319520,
+          "name": "Nearpane-0.0.0-100-engineering-only",
+          "bytes": 52744230,
+          "digest": "sha256:d1d7853aaeebe03d725ad86d31ba0d80e9672f37188c71b375673442a63867ee",
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779815/artifacts/15306319520"
+        }
+      ],
+      "packagingRejectionTests": {
+        "status": "PASS",
+        "tests": 6,
+        "seconds": 0.096
+      },
+      "engineeringPackage": {
+        "decision": "HOLD",
+        "sourceRevision": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+        "sourceState": "clean",
+        "signing": "ADHOC_ENGINEERING_ONLY",
+        "notarization": "NOT_RUN",
+        "gatekeeper": "NOT_RUN",
+        "realProductAcceptance": "NOT_RUN",
+        "executableSHA256": "1ad60998131978f7554c9cbd3b11630e56b81f9a84b5a5770053a5cdf4fdce31",
+        "bundleTreeSHA256": "9433845ac18e1af25a5849694270f27814ce8709c4a6f764b4b51112fad7810f",
+        "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+        "version": "0.0.0",
+        "build": 100,
+        "scope": "package_integrity_not_product_acceptance"
+      },
+      "stepResults": {
+        "1": "success",
+        "2": "success",
+        "3": "success",
+        "4": "success",
+        "5": "success",
+        "6": "success",
+        "7": "success",
+        "8": "success",
+        "9": "success",
+        "10": "success",
+        "11": "success",
+        "12": "success",
+        "13": "success",
+        "14": "success",
+        "28": "success",
+        "29": "success"
+      },
+      "keyStepNames": {
+        "5": "Verify public release rejection gates",
+        "6": "Verify optimized application compilation before the full suite",
+        "7": "Test integrated source",
+        "8": "Build the complete native application",
+        "9": "Preserve the exact native input for authorized Mac signing",
+        "10": "Package both modules and the public Host preset",
+        "11": "Inspect the actual packaged application"
+      },
+      "stepCount": 16
+    },
+    {
+      "name": "Quick Notes native acceptance",
+      "runID": 46252779713,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779713",
+      "jobID": 141314662571,
+      "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779713/job/141314662571",
+      "event": "pull_request",
+      "runAttempt": 1,
+      "reportedHead": "5c4723fe92066b2e2c7b539abf726e0e2d0be20d",
+      "actualCheckout": "6d30327aa9d7c767922ead9bb4b04735d4e269db",
+      "actualCheckoutTree": "5ab33829f264e1087ea0a161495caec0e5af57fe",
+      "actualCheckoutParents": [
+        "6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2",
+        "5c4723fe92066b2e2c7b539abf726e0e2d0be20d"
+      ],
+      "status": "completed",
+      "conclusion": "failure",
+      "startedAtUTC": "2026-11-29T10:32:26Z",
+      "completedAtUTC": "2026-11-29T10:46:36Z",
+      "sourceTests": {
+        "status": "PASS",
+        "tests": 1132,
+        "suites": 179,
+        "seconds": 53.803,
+        "scope": "Full Swift source suite, including tests using isolated fixtures; not ordinary release-package business acceptance."
+      },
+      "selectedRawLogEvidence": [
+        "2026-11-29T10:32:45.2317580Z HEAD is now at 6d30327 Merge 5c4723fe92066b2e2c7b539abf726e0e2d0be20d into 6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2",
+        "2026-11-29T10:39:31.2243130Z ✔ Test run with 1132 tests in 179 suites passed after 53.803 seconds.",
+        "2026-11-29T10:44:44.2155820Z ##[error]Process completed with exit code 1."
+      ],
+      "actionsErrorAnnotationCount": 1,
+      "artifacts": [
+        {
+          "id": 15307087270,
+          "name": "Nearpane-quick-notes-candidate",
+          "bytes": 36611712,
+          "digest": "sha256:08049daa6edd1cdcfc49f5aa581473b4f4c4aa393aef5f8636287524201c80d7",
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779713/artifacts/15307087270"
+        },
+        {
+          "id": 15306809332,
+          "name": "Nearpane-quick-notes-evidence",
+          "bytes": 41059222,
+          "digest": "sha256:e5dafd21c3eac1de2f8c4f7ae818fa0d96ac04c802bcd8ede17fb926489c2d4b",
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779713/artifacts/15306809332"
+        },
+        {
+          "id": 15306494673,
+          "name": "Nearpane-quick-notes-source-diagnostics",
+          "bytes": 431117,
+          "digest": "sha256:914a40ced834280e481cc58db923f504c332eed66e5f19a729f2584c69f2c678",
+          "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46252779713/artifacts/15306494673"
+        }
+      ],
+      "nativeWorkbenchFixture": {
+        "status": "PASS",
+        "scope": "Packaged native UI / isolated fixture data / no real Spaces qualification",
+        "sourceCommit": "6d30327aa9d7c767922ead9bb4b04735d4e269db",
+        "candidateSHA256": "8148debf7e32a1f8d9d8825d6ed08bb86c286abd3cbd74ea6c75604bc2ec63e7",
+        "fixtureExecutableSHA256": "6f851f91306c984fa6ecd7d73c9cee0362c98dc6604fdf4017e4166115a16ce7"
+      },
+      "quickNotesFixture": {
+        "status": "PASS",
+        "scope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification",
+        "sourceCommit": "6d30327aa9d7c767922ead9bb4b04735d4e269db",
+        "processCount": 6,
+        "checks": 3,
+        "allChecksPassed": true,
+        "candidateExecutableSHA256": "8148debf7e32a1f8d9d8825d6ed08bb86c286abd3cbd74ea6c75604bc2ec63e7",
+        "fixtureExecutableSHA256": "586db985b29e61b4236aac25a03dab9033ea3524ef7b8dd447df03a5cb8d7c03"
+      },
+      "sidebarDesktopFailure": {
+        "status": "FAIL",
+        "failedStep": 9,
+        "failedCommand": "NearpaneHost --verify-bundled-resources --native-settings-readback <isolated-session>",
+        "commandExitCode": 3,
+        "stepExitCode": 1,
+        "sourceCommit": "6d30327aa9d7c767922ead9bb4b04735d4e269db",
+        "fixtureExecutableSHA256": "5e111c60eea25fdcc1df1305609cfb0ed782b55c9a0abb63c4e83db23948de70",
+        "actualError": "The in-board capture choices are not all visible and operable.",
+        "nativeLog": [
+          "Native product window readback failed: Failure(errorDescription: Optional(\"The in-board capture choices are not all visible and operable.\"))",
+          "Packaged Saytile and Riftlet resources verified."
+        ],
+        "evidenceArchive": {
+          "artifactID": 15306809332,
+          "bytes": 41059222,
+          "sha256": "e5dafd21c3eac1de2f8c4f7ae818fa0d96ac04c802bcd8ede17fb926489c2d4b",
+          "downloadedBytesMatchGitHubDigest": true
+        },
+        "selectedRawReceiptHashes": [
+          {
+            "member": "sidebar-desktop-evidence/environment.json",
+            "bytes": 30864,
+            "sha256": "68ead4374fb5f32a7c4f1ac655bb4276301ef1a75e31f41dc7956661aab430fd"
+          },
+          {
+            "member": "sidebar-desktop-evidence/runner-receipt.json",
+            "bytes": 3609,
+            "sha256": "5397e58b8d95dc698b841a848e1021f1224b9f47821cb61aeb641d7eaba3aea7"
+          },
+          {
+            "member": "sidebar-desktop-evidence/native-desktop.log",
+            "bytes": 190,
+            "sha256": "55786059e45ac9555b678ec5bf2d729ff33be333a78d0594f7334323af6b1a7c"
+          },
+          {
+            "member": "sidebar-desktop-evidence/native/native-desktop-visual-receipt.json",
+            "bytes": 496765,
+            "sha256": "5f457658af1b09b172a0481b2cf1926d18cb5302be5ac22c1552e77153ef2ad5"
+          },
+          {
+            "member": "sidebar-desktop-evidence/native/21-group-horizontal-dark-capture-menu-controls.json",
+            "bytes": 975,
+            "sha256": "d92e0e16f668a02841d0652bdb6b40944e4c2ff48b74f68e6001da17132ab97a"
+          }
+        ],
+        "controls": [
+          {
+            "enabled": true,
+            "identifier": "tray-capture-mode-region",
+            "passed": true,
+            "present": true,
+            "role": "AXButton",
+            "screenFrame": "{{312, 144}, {41, 43}}"
+          },
+          {
+            "enabled": true,
+            "identifier": "tray-capture-mode-window",
+            "passed": true,
+            "present": true,
+            "role": "AXButton",
+            "screenFrame": "{{354, 144}, {41, 43}}"
+          },
+          {
+            "enabled": true,
+            "identifier": "tray-capture-mode-fullScreen",
+            "passed": true,
+            "present": true,
+            "role": "AXButton",
+            "screenFrame": "{{312, 100}, {41, 43}}"
+          },
+          {
+            "identifier": "tray-capture-mode-system",
+            "passed": false,
+            "present": false
+          }
+        ],
+        "frameOverride": false,
+        "evidenceKind": "Public native accessibility control frames within the visible production window",
+        "diagnosis": {
+          "classification": "STALE_NATIVE_ACCEPTANCE_IDENTIFIER",
+          "sourceFile": "Sources/NearpaneHost/SidebarDesktopAcceptance.swift",
+          "sourceLine": 381,
+          "recordedExpectedIdentifiers": [
+            "region",
+            "window",
+            "fullScreen",
+            "system"
+          ],
+          "currentProductMenuCases": [
+            "region",
+            "window",
+            "fullScreen",
+            "defaultMode"
+          ],
+          "menuDefinition": "Sources/NearpaneTray/TrayOwner.swift:315-316",
+          "reasoning": "The native receipt observes region/window/fullScreen as present, enabled and passing, but system absent. The monitored source verifier still expects legacy system; the production menu is defined with defaultMode as its fourth fixed slot. No four-button product PASS is inferred because defaultMode was not queried in this failed run.",
+          "followupChange": "Changed only the fourth verification identifier from system to defaultMode in the working tree after this CI completed.",
+          "followupDiff": {
+            "insertions": 1,
+            "deletions": 1,
+            "gitDiffCheck": "PASS"
+          },
+          "productMenuChanged": false,
+          "legacyEnumChanged": false,
+          "geometryAndHitAssertionsChanged": false,
+          "followupSourceRevision": "UNCOMMITTED_AT_RECEIPT_TIME",
+          "followupNativeValidation": "NOT_RUN",
+          "originalRunConclusionPreserved": "failure"
+        }
+      },
+      "stepResults": {
+        "1": "success",
+        "2": "success",
+        "3": "success",
+        "4": "success",
+        "5": "success",
+        "6": "success",
+        "7": "success",
+        "8": "success",
+        "9": "failure",
+        "10": "success",
+        "11": "success",
+        "12": "success",
+        "13": "success",
+        "14": "success",
+        "28": "success",
+        "29": "success"
+      },
+      "keyStepNames": {
+        "5": "Run complete product test suite",
+        "6": "Preserve complete source diagnostics",
+        "7": "Compile and verify complete packaged Host",
+        "8": "Exercise existing native workbench regression suite",
+        "9": "Capture complete native desktop and actual window thumbnails",
+        "10": "Exercise Quick Notes native input, screenshots and process recovery"
+      },
+      "stepCount": 16
+    }
+  ],
+  "mainReadback": {
+    "sha": "6a3a7ec1c856d7178fdfde5de62e8d0e5e6078c2",
+    "includedInRequestedAppSource": true
+  },
+  "artifactDigestScope": "All artifact digests were read from the GitHub artifact API. Only the Quick Notes evidence ZIP was also downloaded and independently SHA-256 checked. Selected JSON/log entries were inspected; screenshots were not rendered. These engineering/fixture artifacts are not publicly released installers.",
+  "productAcceptance": {
+    "releaseDecision": "HOLD",
+    "ordinaryStartup": "NOT_QUALIFIED_BY_THIS_CI",
+    "realMusicPlayback": "NOT_RUN_BY_THIS_CI",
+    "realRiftletScreenshotAndBrowserDraft": "NOT_RUN_BY_THIS_CI",
+    "DeveloperIDNotarizationGatekeeper": "NOT_RUN_BY_THIS_CI",
+    "cleanOSInstallAndTCC": "NOT_RUN_BY_THIS_CI"
+  },
+  "publicationPerformed": false,
+  "GUIActions": false,
+  "sourceChangesByMonitor": [
+    "Sources/NearpaneHost/SidebarDesktopAcceptance.swift: single authorized identifier correction after the observed CI failure; not committed or validated by these runs."
+  ],
+  "replacedRunsInterpretation": "Both original 88d runs were cancelled after the documentation-only 5c update. This cause is confirmed by the release operator; cancellation and checkout identities are directly verified from Actions metadata/logs. Neither cancelled run completed the full source suite, and neither is counted as a source PASS or FAIL."
+}

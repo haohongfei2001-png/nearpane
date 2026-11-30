@@ -1,0 +1,413 @@
+{
+  "format": 1,
+  "checkedAt": "2026-11-29T12:54:43.181707+00:00",
+  "scope": "private_engineering_draft_metadata_retirement_and_repair_only_not_host_release_or_asset_modification",
+  "status": "PASS_RETIRED_B0_AND_RESTORED_ENGINEERING_DRAFT_TAGS",
+  "publicApplicationDecision": "HOLD",
+  "retiredDraft": {
+    "id": 462328011,
+    "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "tagName": "nearpane-engineering-0.0.0-101-b0f2deb",
+    "titleBefore": "HOLD · Nearpane 0.0.0 (101) engineering b0f2deb",
+    "titleAfter": "RETIRED / 已退役 · Nearpane 0.0.0 (101) engineering b0f2deb",
+    "htmlURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-2095e779feeec2a28887",
+    "draft": true,
+    "prerelease": true,
+    "publishedAt": null,
+    "originalBodySHA256": "b2a0bd683b58be7c7beba13099e089427eeb6c518b15089c37dec6745d93d936",
+    "finalBodySHA256": "a7411fe23b318f6f05ea9d613a744d03a02f1241192bedc410fbebdb664cf186",
+    "originalBodyPreservedVerbatimAfterHistoricalSeparator": true,
+    "current7fLinkMatchesFreshAPIURL": true,
+    "assetCount": 14,
+    "assetIdentityMatchesOriginalBeforeRetirement": true,
+    "assets": [
+      {
+        "id": 808288374,
+        "name": "Nearpane-0.0.0-101-riftlet.zip",
+        "size": 284540,
+        "digest": "sha256:d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161"
+      },
+      {
+        "id": 808288375,
+        "name": "Nearpane-0.0.0-101-arm64.zip",
+        "size": 24704042,
+        "digest": "sha256:1eeff1f80cf095a0eadc465f78ed4cb312a921008cdd46e9e3004c994a357859"
+      },
+      {
+        "id": 808288392,
+        "name": "Nearpane-0.0.0-101-arm64.dmg",
+        "size": 28681492,
+        "digest": "sha256:8d98d452d08cc6292437d8142eee8e5b23b8a4e39e19a020279adf870d83cb79"
+      },
+      {
+        "id": 808288394,
+        "name": "OfficialModules.json",
+        "size": 1290,
+        "digest": "sha256:23f302687e76645707f968ae2d59d105e5a8bcb59e82188b385740131815448c"
+      },
+      {
+        "id": 808288396,
+        "name": "Nearpane-0.0.0-101-lyrics.zip",
+        "size": 66060,
+        "digest": "sha256:ea8af261f73973f4e6275661af1aaec7462b1d25dcebbfd9e5ed85fe1e883594"
+      },
+      {
+        "id": 808288474,
+        "name": "package-verification.json",
+        "size": 4910,
+        "digest": "sha256:d2c7a887eaec7c060b6d28325d9573af68e3fb85466167d03036dc4ee2d548ab"
+      },
+      {
+        "id": 808288496,
+        "name": "native-notarization.json",
+        "size": 3110,
+        "digest": "sha256:99188d95219ba0d9afb877d93ebc34767caec4af20304a483a290a6db97f4fcb"
+      },
+      {
+        "id": 808288535,
+        "name": "final-artifact-readback.json",
+        "size": 3409,
+        "digest": "sha256:ce2b772af22e8bc764b6493acedc3ceb6f10e0e830376564c785e2fd7fbedd91"
+      },
+      {
+        "id": 808288593,
+        "name": "native-package-readback.json",
+        "size": 3561,
+        "digest": "sha256:3a4908b1c633135c85289f91fe149210f69e67fd644735ed2fd5ec3500c8e45a"
+      },
+      {
+        "id": 808288600,
+        "name": "riftlet-resource-only-verification.json",
+        "size": 3213,
+        "digest": "sha256:4616b7a3c684e10f30ed283b73ea464cd24ab0f6cfc8305326dc4eb3a4d8c032"
+      },
+      {
+        "id": 808288614,
+        "name": "acceptance-template.json",
+        "size": 1769,
+        "digest": "sha256:cecfe995cf0a139976b2eb49501659084175a4cd011b25b1f2cb4cda1b28ac71"
+      },
+      {
+        "id": 808288640,
+        "name": "SHA256SUMS",
+        "size": 383,
+        "digest": "sha256:f28a35143057358883a6c4db02ebdd7b4d7288e1bb787e7c8a0ae57bf2c4c887"
+      },
+      {
+        "id": 808288663,
+        "name": "verification-evidence.zip",
+        "size": 690151,
+        "digest": "sha256:645f7f4fd805cb8009fba98f6cc18d85a3d2cb7d27f0a88dd5edfa807d1a1b23"
+      },
+      {
+        "id": 808288677,
+        "name": "notarization-evidence.zip",
+        "size": 40022,
+        "digest": "sha256:bc977fde45dfb8e32e045864263288636cf1a0afbb50aa7cf11534a234f1d29f"
+      }
+    ]
+  },
+  "currentDraft": {
+    "id": 462329518,
+    "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "tagName": "nearpane-engineering-0.0.0-101-7f1a316",
+    "htmlURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-57a2ddd1db30bb4ec5cf",
+    "draft": true,
+    "prerelease": true,
+    "publishedAt": null,
+    "nameAndLatestBodyPreserved": true,
+    "assetCount": 21,
+    "authorityURL": "https://github.com/haohongfei2001-png/nearpane/blob/0b591db262b95e44d41dd38542e36802d7b4db4a/docs/releases/0.0.0/FINAL_CANDIDATE.md"
+  },
+  "metadataSideEffectsAndRecovery": {
+    "initialB0PatchFields": [
+      "name",
+      "body"
+    ],
+    "initialB0TagBefore": "nearpane-engineering-0.0.0-101-b0f2deb",
+    "initialB0TagAfter": "untagged-ec1115bb6a6ba76bc89a",
+    "unexpectedTagResetObservedAndNotHidden": true,
+    "firstB0TagRestoration": {
+      "before": "untagged-ec1115bb6a6ba76bc89a",
+      "after": "nearpane-engineering-0.0.0-101-b0f2deb",
+      "htmlURLBefore": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-ec1115bb6a6ba76bc89a",
+      "htmlURLAfter": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-aef63322879e7b06640c",
+      "onlyAssetDifference": "browser_download_url derived from regenerated private draft placeholder"
+    },
+    "current7fGeneratedTagObservedBeforeOurB0Patch": true,
+    "current7fEarlierMutationNotByThisAgent": true,
+    "ownerAuthorizedExactTagRestorationAndFreshDerivedDraftURLs": true,
+    "derivedURLsAreNotClaimedToBePreserved": true,
+    "initialRequestSHA256": "b964e6f3b32d4b16031fd0f89e1d73cb4f02e0c054c5f4dfb35e89838f9712cc"
+  },
+  "finalRestorationSteps": [
+    {
+      "releaseID": 462329518,
+      "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "tagBefore": "untagged-a22eaf4eb7f539488cb1",
+      "tagAfter": "nearpane-engineering-0.0.0-101-7f1a316",
+      "draft": true,
+      "prerelease": true,
+      "publishedAt": null,
+      "patchPerformed": true,
+      "requestFields": [
+        "body",
+        "draft",
+        "name",
+        "prerelease",
+        "tag_name",
+        "target_commitish"
+      ],
+      "makeLatestFieldSent": false,
+      "namePreserved": true,
+      "bodyBeforeSHA256": "e924a14e1c01bb497ff86683c29411b87627fb2f68a4aee8f94453297d7bf95c",
+      "bodyAfterSHA256": "e924a14e1c01bb497ff86683c29411b87627fb2f68a4aee8f94453297d7bf95c",
+      "bodyPreserved": true,
+      "htmlURLBefore": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-a22eaf4eb7f539488cb1",
+      "htmlURLAfter": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-57a2ddd1db30bb4ec5cf",
+      "derivedDraftURLChanged": true,
+      "assetCount": 21,
+      "assetIDs": [
+        808295704,
+        808295705,
+        808295707,
+        808295720,
+        808295728,
+        808295791,
+        808295818,
+        808295823,
+        808295853,
+        808295882,
+        808295887,
+        808306723,
+        808306724,
+        808311829,
+        808311831,
+        808332614,
+        808332615,
+        808332617,
+        808358876,
+        808358878,
+        808358879
+      ],
+      "assetIdentityBeforeSHA256": "14a18b98bcfeccecd8b0781f1a348eb2f94cd26c7e1ed4cbbac96a9c6ee2db0e",
+      "assetIdentityAfterSHA256": "14a18b98bcfeccecd8b0781f1a348eb2f94cd26c7e1ed4cbbac96a9c6ee2db0e",
+      "assetIdentityUnchanged": true,
+      "assetFieldDifferences": {
+        "808295823": [
+          "browser_download_url"
+        ],
+        "808311831": [
+          "browser_download_url"
+        ],
+        "808311829": [
+          "browser_download_url"
+        ],
+        "808332614": [
+          "browser_download_url"
+        ],
+        "808358878": [
+          "browser_download_url"
+        ],
+        "808332617": [
+          "browser_download_url"
+        ],
+        "808358879": [
+          "browser_download_url"
+        ],
+        "808306723": [
+          "browser_download_url"
+        ],
+        "808332615": [
+          "browser_download_url"
+        ],
+        "808358876": [
+          "browser_download_url"
+        ],
+        "808306724": [
+          "browser_download_url"
+        ],
+        "808295853": [
+          "browser_download_url"
+        ],
+        "808295704": [
+          "browser_download_url"
+        ],
+        "808295720": [
+          "browser_download_url"
+        ],
+        "808295728": [
+          "browser_download_url"
+        ],
+        "808295705": [
+          "browser_download_url"
+        ],
+        "808295707": [
+          "browser_download_url"
+        ],
+        "808295818": [
+          "browser_download_url"
+        ],
+        "808295882": [
+          "browser_download_url"
+        ],
+        "808295887": [
+          "browser_download_url"
+        ],
+        "808295791": [
+          "browser_download_url"
+        ]
+      },
+      "allOtherReleaseFieldsUnchanged": true
+    },
+    {
+      "releaseID": 462328011,
+      "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+      "tagBefore": "nearpane-engineering-0.0.0-101-b0f2deb",
+      "tagAfter": "nearpane-engineering-0.0.0-101-b0f2deb",
+      "draft": true,
+      "prerelease": true,
+      "publishedAt": null,
+      "patchPerformed": true,
+      "requestFields": [
+        "body",
+        "draft",
+        "name",
+        "prerelease",
+        "tag_name",
+        "target_commitish"
+      ],
+      "makeLatestFieldSent": false,
+      "namePreserved": true,
+      "bodyBeforeSHA256": "f459e03b48900fc7bb634c9b1a88c3a7a88aaf72eba6656c7886008dde5b65b0",
+      "bodyAfterSHA256": "a7411fe23b318f6f05ea9d613a744d03a02f1241192bedc410fbebdb664cf186",
+      "bodyPreserved": false,
+      "htmlURLBefore": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-aef63322879e7b06640c",
+      "htmlURLAfter": "https://github.com/haohongfei2001-png/nearpane/releases/tag/untagged-2095e779feeec2a28887",
+      "derivedDraftURLChanged": true,
+      "assetCount": 14,
+      "assetIDs": [
+        808288374,
+        808288375,
+        808288392,
+        808288394,
+        808288396,
+        808288474,
+        808288496,
+        808288535,
+        808288593,
+        808288600,
+        808288614,
+        808288640,
+        808288663,
+        808288677
+      ],
+      "assetIdentityBeforeSHA256": "99f347fbe65cce9d4b157234962e79209e2f659e4e74ca425998998c6ad98591",
+      "assetIdentityAfterSHA256": "99f347fbe65cce9d4b157234962e79209e2f659e4e74ca425998998c6ad98591",
+      "assetIdentityUnchanged": true,
+      "assetFieldDifferences": {
+        "808288614": [
+          "browser_download_url"
+        ],
+        "808288535": [
+          "browser_download_url"
+        ],
+        "808288496": [
+          "browser_download_url"
+        ],
+        "808288593": [
+          "browser_download_url"
+        ],
+        "808288392": [
+          "browser_download_url"
+        ],
+        "808288375": [
+          "browser_download_url"
+        ],
+        "808288396": [
+          "browser_download_url"
+        ],
+        "808288374": [
+          "browser_download_url"
+        ],
+        "808288677": [
+          "browser_download_url"
+        ],
+        "808288394": [
+          "browser_download_url"
+        ],
+        "808288474": [
+          "browser_download_url"
+        ],
+        "808288600": [
+          "browser_download_url"
+        ],
+        "808288640": [
+          "browser_download_url"
+        ],
+        "808288663": [
+          "browser_download_url"
+        ]
+      },
+      "allOtherReleaseFieldsUnchanged": true
+    }
+  ],
+  "latestBefore": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49"
+  },
+  "latestAfter": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49"
+  },
+  "latestUnchanged": true,
+  "actions": {
+    "publicReleaseCreated": false,
+    "assetsUploadedReplacedOrDeleted": false,
+    "makeLatestFieldSent": false,
+    "targetCommitsChanged": false,
+    "draftOrPrereleaseStateChanged": false,
+    "oldBuild100RecordsTouched": false,
+    "candidatePackagesModified": false,
+    "sourceCheckoutChanged": false,
+    "GUIActions": false
+  },
+  "evidenceDirectories": {
+    "original": "/private/tmp/nearpane-public-000-20261129/retire-b0-draft-metadata-suikdb25",
+    "firstRestoration": "/private/tmp/nearpane-public-000-20261129/draft-tag-restoration-nbsiwkce",
+    "finalRestoration": "/private/tmp/nearpane-public-000-20261129/finalize-draft-retirement-h1nidu77"
+  },
+  "rawEvidence": [
+    {
+      "name": "462328011-after.json",
+      "byteCount": 32288,
+      "sha256": "910dc873d825f48677a861ab6e861156c2aed12650e9936e008b7da345bae913"
+    },
+    {
+      "name": "462328011-before.json",
+      "byteCount": 32288,
+      "sha256": "aae81fb34cedbfbe972107b25570cc2e5cfcacb19421c34a706b6913bd00a93e"
+    },
+    {
+      "name": "462328011-request.json",
+      "byteCount": 3108,
+      "sha256": "bf834417faf916a5ac74ee4688c79d4ee6c7c87fd1acf509146adbd29f40bdce"
+    },
+    {
+      "name": "462329518-after.json",
+      "byteCount": 47490,
+      "sha256": "1111ddf072fa5001d57b147d68cb072d7b7a625fb0fef7f23a604a40cb16fdba"
+    },
+    {
+      "name": "462329518-before.json",
+      "byteCount": 47481,
+      "sha256": "cc67994ab9a8fb44c2fdfaca3daba22df13a608484967eb68055b9037805c703"
+    },
+    {
+      "name": "462329518-request.json",
+      "byteCount": 4415,
+      "sha256": "d4bbd0dfcba72348fe5db8e2ab03de9b13291657b69c215aa96e73a9e35b9960"
+    }
+  ],
+  "verificationProcedureSHA256": "6bf4606e0960ac75e33897e61ae70866e6ff894d8ba5dd8d223bb3ec11e41114"
+}

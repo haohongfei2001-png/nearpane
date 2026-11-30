@@ -1,0 +1,40 @@
+{
+  "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "phase": "read_only_notarization_recovery_validation",
+  "exitCode": 0,
+  "exitCodeScope": "this_recovery_verifier_not_the_unobserved_original_driver_exit",
+  "originalSupervisorPID": 36599,
+  "originalSupervisorTerminationSignal": "SIGTERM",
+  "originalNotaryDriverExitStatus": "NOT_OBSERVED",
+  "verificationCheckout": "/private/tmp/nearpane-public-000-20261129/source-b0f2deb-engineering-readback",
+  "originalCheckoutObservedAtRecovery": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "originalCheckoutWasNotReset": true,
+  "originalNotaryPipelinePassEventObserved": true,
+  "originalNativeReceiptSHA256": "99188d95219ba0d9afb877d93ebc34767caec4af20304a483a290a6db97f4fcb",
+  "originalLog": "/private/tmp/nearpane-public-000-20261129/notarize-b0f2deb.log",
+  "originalLogSHA256": "f30ef11e24f1db0ae4ee9f2cc517b7db7d781eb026871c33e9324a8447499a5d",
+  "existingAppleRequestIDsConfirmed": {
+    "lyrics": "4877f275-0350-4950-83d7-b189e16fce0e",
+    "app": "3ff4b198-5743-44de-a901-941807db595a",
+    "installer": "ee36edab-696b-47c3-a046-f0b575e28265"
+  },
+  "checks": {
+    "app": {
+      "signature": "PASS",
+      "staple": "PASS",
+      "gatekeeper": "PASS",
+      "gatekeeperOutput": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane.app: accepted\nsource=Notarized Developer ID"
+    },
+    "dmg": {
+      "signature": "PASS",
+      "staple": "PASS",
+      "gatekeeper": "PASS",
+      "gatekeeperOutput": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-arm64.dmg: accepted\nsource=Notarized Developer ID"
+    }
+  },
+  "resubmittedAnyArchive": false,
+  "modifiedCandidateBytes": false,
+  "recoveryProcedure": "/tmp/nearpane-public-000-20261129/resume-postpackage-b0f2deb-isolated.py",
+  "recoveryProcedureSHA256": "51eca69dd18a7557c9ee2e5024a014bc478586b128aa94a630a612e9e4a2efb8",
+  "finishedAt": "2026-11-29T12:17:10.510640+00:00"
+}

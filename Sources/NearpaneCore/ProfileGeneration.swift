@@ -34,6 +34,44 @@ public final class ProfileLease {
         guard url.standardizedFileURL.path == url.resolvingSymlinksInPath().path else { throw CocoaError(.fileReadNoPermission) }
     }
 
+    /// A fresh user library may not have Application Support yet. Establish the
+    /// parent before staging the atomic profile, without following symbolic links.
+    public static func ensureProfileParent(_ parent: URL) throws {
+        let fm = FileManager.default
+        var current = parent
+        var missing: [URL] = []
+        // Inspect the missing chain before writing anything. A dangling link is
+        // an existing non-directory, not permission to create its destination.
+        while true {
+            try checkPath(current)
+            var info = stat()
+            if lstat(current.path, &info) == 0 {
+                guard info.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileWriteNoPermission) }
+                break
+            }
+            guard errno == ENOENT else { throw CocoaError(.fileWriteNoPermission) }
+            missing.append(current)
+            let next = current.deletingLastPathComponent()
+            guard next.path != current.path else { throw CocoaError(.fileWriteNoPermission) }
+            current = next
+        }
+        for directory in missing.reversed() {
+            try checkPath(directory)
+            do { try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700]) }
+            catch {
+                // Another normal first launch may have created the same parent.
+                // Accept only a real directory, then reapply the path check.
+                var info = stat()
+                guard lstat(directory.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { throw error }
+            }
+            try checkPath(directory)
+        }
+        try checkPath(parent)
+        var info = stat()
+        guard lstat(parent.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+              info.st_uid == getuid() else { throw CocoaError(.fileWriteNoPermission) }
+    }
+
     package static func syncDirectory(_ url: URL) throws {
         let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         guard fd >= 0 else { throw CocoaError(.fileWriteUnknown) }
@@ -44,6 +82,10 @@ public final class ProfileLease {
     }
 
     public func activeGeneration() throws -> URL {
+        try activeGeneration(publicRelease: PublicReleasePreset.isActive)
+    }
+
+    func activeGeneration(publicRelease: Bool) throws -> URL {
         guard !FileManager.default.fileExists(atPath: root.appendingPathComponent("transaction.json").path) else {
             throw CocoaError(.fileReadCorruptFile)
         }
@@ -63,12 +105,38 @@ public final class ProfileLease {
             throw CocoaError(.fileReadCorruptFile)
         }
         let generation = root.appendingPathComponent("generations/").appendingPathComponent(index.active)
+        // The public preset does not initialize unshipped voice storage or the
+        // optional screenshot database. Existing stores still require safe files.
+        let deferredFiles: Set<String> = publicRelease
+            ? ["Nearpane/Voice/Saytile.sqlite", "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite"] : []
         for path in ["profile.version", "Nearpane/host-configuration.json", "Nearpane/Voice/Saytile.sqlite",
                      "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite", "Riftlet/instance.lock"] {
             let file = generation.appendingPathComponent(path)
             try Self.checkPath(file)
             var info = stat()
-            guard lstat(file.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
+            if lstat(file.path, &info) != 0 {
+                guard deferredFiles.contains(path), errno == ENOENT else { throw CocoaError(.fileReadCorruptFile) }
+                // A missing child below a dangling/symbolic directory is not an
+                // uninitialized store. Foundation can leave such paths unresolved.
+                var parent = file.deletingLastPathComponent()
+                while parent.path != generation.path {
+                    var directory = stat()
+                    if lstat(parent.path, &directory) == 0 {
+                        guard directory.st_mode & S_IFMT == S_IFDIR else { throw CocoaError(.fileReadCorruptFile) }
+                    } else if errno != ENOENT { throw CocoaError(.fileReadCorruptFile) }
+                    parent.deleteLastPathComponent()
+                }
+                if path.hasSuffix(".sqlite") {
+                    for suffix in ["-wal", "-shm", "-journal"] {
+                        var companion = stat()
+                        guard lstat(file.path + suffix, &companion) != 0, errno == ENOENT else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                    }
+                }
+                continue
+            }
+            guard info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1 else {
                 throw CocoaError(.fileReadCorruptFile)
             }
         }

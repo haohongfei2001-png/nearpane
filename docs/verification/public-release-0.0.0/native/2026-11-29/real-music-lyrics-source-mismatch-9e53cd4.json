@@ -1,0 +1,188 @@
+{
+  "format": 1,
+  "scope": "read_only_diagnosis_of_one_real_track_automatic_lyrics_and_live_provider_payload",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "recordedAt": "2026-11-29T09:11:59.441Z",
+  "releaseDecision": "HOLD",
+  "result": "FAIL_SAME_TRACK_AUTOMATIC_LYRICS_CORRECTNESS",
+  "track": {
+    "title": "Good To Go",
+    "artist": "Josh Woodward",
+    "album": "The Simple Life",
+    "durationMS": 187451,
+    "player": "Apple Music",
+    "playerBundleID": "com.apple.Music",
+    "persistentID": "C15C802CB78DE1D0",
+    "recordingFingerprint": "com.apple.Music:id:C15C802CB78DE1D0"
+  },
+  "environment": {
+    "generation": "d9001482-9dc7-4679-abc2-409ac85aa4fc",
+    "profileRoot": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/home/Library/Application Support/Nearpane Alpha Profiles/generations/d9001482-9dc7-4679-abc2-409ac85aa4fc",
+    "appLaunch": "Root observed the ordinary production candidate launch without fixture arguments.",
+    "isolation": "CFFIXED_USER_HOME isolated application support, but UserDefaults and TCC were not isolated."
+  },
+  "realUIObservation": {
+    "observer": "root",
+    "selectedPlayer": "Apple Music",
+    "visibleTrackMetadataMatched": true,
+    "visibleDuration": "3:07",
+    "visiblePositionDuringReportedMismatchSeconds": 46,
+    "displayedLyricsAgreedWithAuthorReference": false,
+    "authorReferenceURL": "https://www.youtube.com/watch?v=lqzEFoG2XUE",
+    "authorReferenceVerification": "Author-reference comparison was provided by root. This diagnostic verified source provenance and hashes, and did not independently transcribe or reproduce the author's lyrics."
+  },
+  "cache": {
+    "relativeIndexPath": "Nearpane/Lyrics/index-v1.json",
+    "relativeDocumentPath": "Nearpane/Lyrics/Automatic/223b33776473f8ff6e58310090cb8d04491b4f3d9fc97850cd8e937c48ad99bb.json",
+    "fileSHA256": "17b16eb21e84b0d0fcd640b7661847a3e29d43137e15d1d231e557176ec1ea49",
+    "documentID": "7360DB2B-2CF1-4A57-9F9E-093BBAA59754",
+    "providerID": "lrclib",
+    "providerRecordID": "10481852",
+    "sourceURL": "https://lrclib.net/api/get/10481852",
+    "fetchedAt": "2026-11-29T08:48:36.103628Z",
+    "fileModifiedAt": "2026-11-29T08:48:36.110921Z",
+    "format": "lyricsfileV1Draft",
+    "timingLevel": "line",
+    "laneCount": 1,
+    "cueCount": 30,
+    "rawBytes": 3849,
+    "contentSHA256": "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319",
+    "rawSHA256": "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319",
+    "contentHashMatchesRaw": true,
+    "recordingIdentityMatchesRequestedTrack": true,
+    "bindingsCount": 0,
+    "rawAndParsedContainBothObservedMismatchMarkers": true,
+    "rawAndParsedContainAuthorReferenceOpeningMarker": false
+  },
+  "liveExactRequest": {
+    "checkedAt": "2026-11-29T09:07:50.322938Z",
+    "url": "https://lrclib.net/api/get?track_name=Good+To+Go&artist_name=Josh+Woodward&album_name=The+Simple+Life&duration=187.451",
+    "method": "GET",
+    "status": 200,
+    "userAgent": "LyricTile/1.0 (https://github.com/haohongfei2001-png/nearpane)",
+    "responseSHA256": "e9cd00cf0d18d79abc30af63060288d46b64b4c291899fb4dcad6b88a0a9ff34",
+    "record": {
+      "id": 10481852,
+      "trackName": "Good to Go",
+      "artistName": "Josh Woodward",
+      "albumName": "The Simple Life",
+      "durationSeconds": 189,
+      "instrumental": false
+    },
+    "lyricsfile": {
+      "bytes": 3849,
+      "sha256": "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319"
+    },
+    "syncedLyrics": {
+      "bytes": 1514,
+      "sha256": "b5bc861edfa25dcebdea463326fdfbe127d15f4434848c6158e1ae57e981f8d3"
+    },
+    "plainLyrics": {
+      "bytes": 1191,
+      "sha256": "c5a65bf3dc43d732f6ab870a0d7f1ed31f4d649c761c98f7c877c701ac08a177"
+    },
+    "lyricsfileMatchesCachedRawBytesBySHA256": true
+  },
+  "liveSearchRequest": {
+    "url": "https://lrclib.net/api/search?track_name=Good+To+Go&artist_name=Josh+Woodward",
+    "status": 200,
+    "checkedAt": "2026-11-29; immediately before the timed exact GET",
+    "responseSHA256": "3b1ffff3dfcb209ce99e7a186860eadd9d2ae85ff6de91e25af1125edda32dd1",
+    "recordCount": 3,
+    "records": [
+      {
+        "id": 10481852,
+        "trackName": "Good to Go",
+        "albumName": "The Simple Life",
+        "durationSeconds": 189,
+        "lyricsfileSHA256": "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319",
+        "containsObservedMismatchMarkers": true,
+        "containsAuthorReferenceOpeningMarker": false
+      },
+      {
+        "id": 28965523,
+        "trackName": "Good to Go",
+        "albumName": "The Simple Life, Part 2",
+        "durationSeconds": 189,
+        "lyricsfileSHA256": "9ca43c667e20d9eb9a65ae5d3b7b71e5f90b944b7ec4b6e03f2e4a9a8b616b2f",
+        "syncedLyricsSHA256": "b5bc861edfa25dcebdea463326fdfbe127d15f4434848c6158e1ae57e981f8d3",
+        "containsObservedMismatchMarkers": true,
+        "containsAuthorReferenceOpeningMarker": false
+      },
+      {
+        "id": 38985016,
+        "trackName": "Good to Go (Instrumental)",
+        "albumName": "The Simple Life (Part 2)",
+        "durationSeconds": 187,
+        "instrumental": false,
+        "lyricsfileSHA256": "7df973b468a2f888d126d6c85a96ecfe4a0ad5e45fbd9f18c0163a4a7556c57d",
+        "syncedLyricsPresent": false,
+        "containsObservedMismatchMarkers": false,
+        "containsAuthorReferenceOpeningMarker": true,
+        "limitation": "Conflicting version metadata and no synchronized lyrics; cannot be treated as a verified replacement."
+      }
+    ]
+  },
+  "codeAssessment": {
+    "automaticAcceptanceEvidence": {
+      "normalizedTitleExact": true,
+      "mainArtistExact": true,
+      "albumExact": true,
+      "versionConflict": false,
+      "durationDeltaMS": 1549,
+      "permittedAutomaticDeltaMS": 2000,
+      "accepted": true,
+      "evidenceOrigin": "Inferred by applying the unchanged LyricMatcher predicates to the observed request and provider metadata; not a persisted runtime score."
+    },
+    "exactFlow": "LyricRepository accepts a qualifying exact API result before search-candidate ranking.",
+    "conclusion": "The selected provider record itself contains the wrong content. The exact production metadata reproduces the same source ID and payload. No evidence of cross-track cache identity leakage, fixture injection, or parser-generated lyrics was found.",
+    "productionFixtureBoundary": "HostLyrics verificationOnly is false outside DEBUG. installVerificationSnapshot is compiled only in DEBUG.",
+    "sourceFiles": [
+      "Products/LyricTile/Sources/LyricServices/LRCLIBProvider.swift",
+      "Products/LyricTile/Sources/LyricServices/LyricRepository.swift",
+      "Products/LyricTile/Sources/LyricCore/LyricMatcher.swift",
+      "Products/LyricTile/Sources/LyricPlayback/PlaybackSelection.swift",
+      "Products/LyricTile/Sources/LyricUI/LyricAppModel.swift",
+      "Sources/NearpaneUI/HostLyrics.swift"
+    ],
+    "providerDocumentation": "https://lrclib.net/docs.txt"
+  },
+  "recovery": {
+    "currentEntryPoints": [
+      "歌词来源",
+      "选择其他歌词版本",
+      "重新查找",
+      "为当前歌曲导入歌词…"
+    ],
+    "currentLimitations": [
+      "No per-track reject-current-lyrics action exists.",
+      "Disabling online lookup stops network requests but retains the currently displayed document.",
+      "Clearing automatic cache does not immediately clear the currently displayed document.",
+      "Re-fetching the same exact metadata currently returns the same incorrect source content."
+    ],
+    "nextRealValidation": "Root plans actual UI import of licensed LRC to validate manual recovery and synchronization, and another genuine audio track for an independent online-lookup test.",
+    "classification": "A successful local import is manual recovery. A successful second track is an independent result. Neither changes this track's automatic-lyrics FAIL.",
+    "minimalProductProposal": "A per-recording rejection keyed by provider record ID and content hash can withdraw the rejected document while preserving compact music controls and existing replacement/import entry points. No such product change was made in this diagnosis.",
+    "sameTrackRetestRequired": "After source correction or a verified correct automatic source is available, repeat ordinary automatic lookup and synchronized playback for this same recording."
+  },
+  "independentResults": {
+    "realPlayerConnectionAndTransport": "Recorded separately by root; not revoked or marked passed by this receipt.",
+    "artwork": "Not validated here.",
+    "Riftlet": "Independent acceptance results.",
+    "sourceTests": "Separate 9e53cd4 source-test receipt records 1095 tests / 174 suites; it does not establish real lyrics correctness.",
+    "signingNotarizationWebsiteDownload": "Separate release gates; no outcome asserted here."
+  },
+  "privacyAndMutation": {
+    "allowedTrackCacheBodiesRead": 1,
+    "otherTrackCacheBodiesRead": 0,
+    "indexRead": "The index was read only to locate the requested persistent ID. Other cache identities are not retained in this receipt.",
+    "otherImagesRead": 0,
+    "lyricsBodyIncluded": false,
+    "rawProviderPayloadStored": false,
+    "guiActionsIssued": 0,
+    "MusicCommandsIssued": 0,
+    "productSourceModified": false,
+    "applicationProfileModified": false,
+    "credentialOrTCCChanges": false
+  }
+}

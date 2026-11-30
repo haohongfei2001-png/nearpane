@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "result": "PASS",
+  "version": "0.0.0",
+  "build": 101,
+  "scope": "source_compilation_and_native_unit_tests_not_clean_install_or_real_business_acceptance",
+  "sourceTree": "e64e5c45497302a51d57f882235cc41ec98cff11",
+  "hostOS": "27.0",
+  "architecture": "arm64",
+  "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+  "phases": {
+    "targeted-tests": {
+      "tests": 88,
+      "suites": 11,
+      "durationSeconds": 5.789,
+      "exitCode": 0,
+      "finishedAt": "2026-11-29T11:57:15.712932+00:00",
+      "log": {
+        "path": "/private/tmp/nearpane-public-000-20261129/targeted-tests-b0f2deb.log",
+        "sha256": "d117a8c65a548efabce8ebf60f81be5087e6fc437773eeb887ddc74c1c2a603d",
+        "byteCount": 194750
+      },
+      "phaseReceiptSHA256": "3add3bbe123c255dd8854fbafbd6a0dc7115af40764cc76ef0242451499ac9dc"
+    },
+    "source-tests": {
+      "tests": 1148,
+      "suites": 182,
+      "durationSeconds": 56.965,
+      "exitCode": 0,
+      "finishedAt": "2026-11-29T11:58:17.235678+00:00",
+      "log": {
+        "path": "/private/tmp/nearpane-public-000-20261129/source-tests-b0f2deb.log",
+        "sha256": "543836a8b87332c44db06662466f866f6377b1b4e0eb323fc0bce30ada14c279",
+        "byteCount": 261335
+      },
+      "phaseReceiptSHA256": "97551be19ee1ea5c5d45a19d70c4360034b81c4eaac32fde39a87cb85496bcfa"
+    }
+  },
+  "realMusicOrBrowserAcceptance": false,
+  "publicReleaseDecision": "HOLD",
+  "observedAt": "2026-11-29T11:59:12.508136+00:00"
+}

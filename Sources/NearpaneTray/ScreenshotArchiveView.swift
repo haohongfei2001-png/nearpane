@@ -45,6 +45,8 @@ private typealias ViewState<T> = State<T>
     @ViewState private var failed = false
     @ViewState private var retry = 0
     @ViewState private var copyNotice: String?
+    @ViewState private var restoration: String?
+    @ViewState private var confirmingRecovery = false
 
     var body: some View {
         Group {
@@ -170,7 +172,34 @@ private typealias ViewState<T> = State<T>
             Text("\(entry.record.image.pixelWidth) × \(entry.record.image.pixelHeight) px · \(ByteCountFormatter.string(fromByteCount: entry.record.image.byteCount, countStyle: .file))")
                 .foregroundStyle(.secondary)
             Text([entry.visibility, entry.attachment].compactMap { $0 }.joined(separator: " · "))
+            if let restoration {
+                if confirmingRecovery {
+                    Text("请先检查原草稿里的已有附件，避免重复。恢复后需要再次点击托盘中的原图，才会尝试附加。")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("已核对，恢复到托盘") {
+                        Task {
+                            copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: true)
+                                ? "已恢复到托盘，返回原草稿后再点击原图。" : "未能恢复，原图已保留。"
+                            confirmingRecovery = false
+                        }
+                    }
+                } else {
+                    Button(restoration) {
+                        if restoration == "核对后重新附加" { confirmingRecovery = true }
+                        else {
+                            Task {
+                                copyNotice = await module.restoreArchiveImage(entry.record, session: session, confirmedRecovery: false)
+                                    ? "已恢复到托盘" : "未能恢复，原图已保留。"
+                            }
+                        }
+                    }.accessibilityIdentifier("screenshot-library-restore")
+                }
+            }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            .task(id: entry.record.id.uuidString + "-" + String(entry.record.visibilityRevision)) {
+                confirmingRecovery = false
+                restoration = await module.archiveRestoration(entry.record, session: session)
+            }
     }
 }
 

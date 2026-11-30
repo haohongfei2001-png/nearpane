@@ -1,0 +1,272 @@
+{
+  "receipts": [
+    {
+      "bytes": 4241,
+      "name": "installation-smoke.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "95b458537f863f965a4521dfbb6cb0645a718768fdf637c6bef8eeb85e386512"
+    },
+    {
+      "bytes": 581,
+      "name": "first-launch-profile.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "47f24bc1cbbcac363e17a6cc9ace421cecf9f32d1c1ac14459b3f34d08bc455e"
+    },
+    {
+      "bytes": 581,
+      "name": "restart-profile.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "47f24bc1cbbcac363e17a6cc9ace421cecf9f32d1c1ac14459b3f34d08bc455e"
+    },
+    {
+      "bytes": 3946,
+      "name": "first-launch-standard-confirmation.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "156bd481c06bf65cd2a58df5945814b813e264641df675bd65675ba6733fe96d"
+    },
+    {
+      "bytes": 147,
+      "name": "first-normal-exit-kernel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "e67ff6e941a75626a4ce1837e811162f11614df415cab1d020c6bef3792192e5"
+    },
+    {
+      "bytes": 147,
+      "name": "restart-normal-exit-kernel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "bfcc69d31d36d7058849ba73e9d59247b7b651d583f4310fb1e8aaae29af7a57"
+    },
+    {
+      "bytes": 1151,
+      "name": "first-launch-observation.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "e7cda49addc8d86549e27a71d0a4d5011c7d63145d59605f8fe918ea232b193b"
+    },
+    {
+      "bytes": 1151,
+      "name": "restart-bound-observation.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "916b6581daf4cc0aa00b95973f08ae9be30a3b18a246c105321f0d93335aaafe"
+    },
+    {
+      "bytes": 660,
+      "name": "first-normal-exit-after.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "5a66e5d1b2f0468ff6d60c0a3bdd63530d7123e27fbc53cc4e252d1749a37b1d"
+    },
+    {
+      "bytes": 660,
+      "name": "restart-normal-exit-after.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "fresh-ci-46266578227",
+      "sha256": "869be866aef612bae9dcb88df232df8016c2a688db422fc1b49dca70719f44d1"
+    },
+    {
+      "bytes": 5306,
+      "name": "boundary-avoidance-final101.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "98bade6c2e694c75c1dc96778d69b1b5edf3e636c7d9f5d51f8e49968c1b254a"
+    },
+    {
+      "bytes": 811,
+      "name": "music-delete-reinstall-comparison.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "d86590f7a078048f4dde3e5cafdccd4d71c94f615b8816d2cc1bc3566fd48217"
+    },
+    {
+      "bytes": 1269,
+      "name": "system-captures-issued.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "7d7cda738117260a8a8825ff9e7124d7749ee6c8cbc831716514f73b6142b24f"
+    },
+    {
+      "bytes": 14093,
+      "name": "system-captures-collected.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "6d614c4abf8bd5d95176db32874318c36774990127dec380cd7eeaca479059cd"
+    },
+    {
+      "bytes": 14093,
+      "name": "after-region-cancel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "830936b3424541825d68d1335e1b63fba0d094f21e523a9d0ef0d21d71a270e3"
+    },
+    {
+      "bytes": 878,
+      "name": "region-physical-cancel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "a5f8c9f05f741b0d9b567d55b885675f93788abca29910a1b1ce3ebd0124d307"
+    },
+    {
+      "bytes": 624,
+      "name": "region-before-physical-cancel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "d49beebc10ed9bf501a461817dee3b6001d74bfc767e8facc43286d4472161b8"
+    },
+    {
+      "bytes": 759,
+      "name": "region-after-physical-cancel.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "f92b9ced709ccc9bdb0bfb45875c8b225f35f1f4f1e8048f7552eaeb1d5e1fdb"
+    },
+    {
+      "bytes": 15542,
+      "name": "region-final-observation.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "641a718962cda3383cdc248fe4048d09a16fc354b47d13856017a2a92cf3b9f7"
+    },
+    {
+      "bytes": 1321,
+      "name": "browser-attachment-blocker.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "e15a06d6a5a3612a6c7320ec34a8540a535ac14b704f3a4cc96ff7c1a17ac8e5"
+    },
+    {
+      "bytes": 747,
+      "name": "preferences-restored-native.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "6ad2f4fbfb9dec3005c8217181deed3e531b832d6344aa4ad949211eb0a77a30"
+    },
+    {
+      "bytes": 1935,
+      "name": "normal-quit.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "74a3a85f15023fbfb1768f7bedcb804e730d338dd0e1bfe6e63ab8fb434882ed"
+    },
+    {
+      "bytes": 151,
+      "name": "music-pause-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "dbcb963c6c6cd4d687dca692f719aabf61a9c0216c71889470343a6629efa300"
+    },
+    {
+      "bytes": 6119,
+      "name": "music-paused-retention.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "1eaf1a425b724f26fe6c843595c1c0d5d5ab5bc958a4f46e01b8c85c07bed2df"
+    },
+    {
+      "bytes": 152,
+      "name": "music-resume-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "d2d030f1d5464634e8066d0e9da3db26b8f9c729bd41d31bd7e5958069603b5f"
+    },
+    {
+      "bytes": 143,
+      "name": "music-next-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "e6999519e5cd88058e138b5c4d407e23ea7b4b5ff2112c63fae04d209e0a34e2"
+    },
+    {
+      "bytes": 163,
+      "name": "music-seek-playing-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "70dd84a44c097799dd9dad26c7cf4085ff419b383b5b53d0597edef879450410"
+    },
+    {
+      "bytes": 378,
+      "name": "music-player-normal-quit.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "d4bc5ace1e3038ab4a49074148c011e9e9ad1e9df9d8043addcf39a249d0965a"
+    },
+    {
+      "bytes": 686,
+      "name": "music-module-delete.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "9b911d54cb36a0f4486db67809f46c96cbc7b99b1fac47a16b5bcfbb2f0e836e"
+    },
+    {
+      "bytes": 690,
+      "name": "music-module-reinstall.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "12d27771508cb41034b5a817e5e7abfe52c96640621520bdc44e8469d1b1c370"
+    },
+    {
+      "bytes": 690,
+      "name": "music-module-enable-again.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "9af60981f9cb5c738027fb649448c074d8e2a0d8e499ae22528f0869e6dfd35d"
+    },
+    {
+      "bytes": 2838,
+      "name": "module-upgrade-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "af529f9665f70ea722222136feabbd6ca3d271359beec1ee0b8d254621abf330"
+    },
+    {
+      "bytes": 692,
+      "name": "riftlet-download-click.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "6b168a5b3c7d433016c5e7f49665204a9d2596ac64ea9c7aef658697d94142df"
+    },
+    {
+      "bytes": 10932,
+      "name": "module-after-download.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "a29c5984d0b8359702c06f90f6e7b0a7e087291af566b9b8ae18f92ab327c221"
+    },
+    {
+      "bytes": 7789,
+      "name": "installation-receipt.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "local-install",
+      "sha256": "0b578e1d10645065ff43aae515a7dd4acea4c5d7f80b94ad263529c572d5ae09"
+    },
+    {
+      "bytes": 1798,
+      "name": "installed-personal-launch.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "c1a716d45d15e73e992ae8ac9984135dfc6942df1db8dc72117a67e288732e11"
+    },
+    {
+      "bytes": 225,
+      "name": "installed-personal-data-comparison.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "84f4a0b3a523e8c759a9cc4c9416b852aeb506614b6ca9b1fdbf0153a1d9f0f5"
+    },
+    {
+      "bytes": 1101,
+      "name": "installed-personal-final-readback.json",
+      "rawContentsIncluded": false,
+      "rootAlias": "native-E",
+      "sha256": "f12b7e97009314c707266c6cbc76f8d50713c35edcf33b20e1eeba50d2398533"
+    }
+  ],
+  "schema": 1,
+  "scope": "bounded raw receipt hashes only"
+}

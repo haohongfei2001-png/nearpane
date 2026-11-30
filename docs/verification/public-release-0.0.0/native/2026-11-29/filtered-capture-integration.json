@@ -1,0 +1,87 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-11-29T11:22:15.030813+00:00",
+  "state": "SOURCE_INTEGRATED_NATIVE_SELECTED_TESTS_PASS_FULL_HOST_AND_REAL_CAPTURE_PENDING",
+  "baseCommit": "fd0bce0ecb14a46ae7c9a7d918b899bbd54a042d",
+  "upstream": {
+    "commit": "2598c0004d1f897880951e6c8a38c7503eb61948",
+    "treeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
+    "originalFiles": 103,
+    "unchanged": true
+  },
+  "filteredCapture": {
+    "addedSource": "riftlet-filtered-capture.swift",
+    "addedSHA256": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516",
+    "files": {
+      "InteractiveScreenshotController.swift": {
+        "patch": "riftlet-filtered-InteractiveScreenshotController.patch",
+        "patchSHA256": "bcfe052aacce47d25566fac84a38f284b7e0196f5dbadfdecfe7228c245a3992",
+        "compiledSHA256": "cdc94943f0fc948e4b449c525365566d63181b60d16048768217cf180d06dca0"
+      },
+      "InteractiveScreenshotSystemCapture.swift": {
+        "patch": "riftlet-filtered-InteractiveScreenshotSystemCapture.patch",
+        "patchSHA256": "18ec01667194795eb4f2091192e219c2afdfb8f3883889a37e8d06db3ee7879c",
+        "compiledSHA256": "a0a293202b06a34a95111c71dcc9f8aa6cc3047e91e025104655be78a7109e57"
+      }
+    },
+    "compiledSHA256": "2fa1694efc41e3022c61248a91beb63daf5364638151bae6b016560dbfa9bbc2"
+  },
+  "checks": {
+    "dependencyBoundaryTests": {
+      "command": "python3 -B scripts/test-dependencies.py",
+      "result": "PASS",
+      "tests": 14
+    },
+    "publicReleaseResourceTests": {
+      "command": "python3 -B scripts/test-public-release.py",
+      "result": "PASS",
+      "tests": 6
+    },
+    "riftletMaterialization": {
+      "result": "PASS",
+      "compilerInputs": 18,
+      "secondMaterialization": "PASS",
+      "originalBytesPreserved": "PASS",
+      "threeFrozenSourceHashesMatched": "PASS"
+    },
+    "allDomainsOfflineMaterialization": {
+      "result": "NOT_COMPLETED",
+      "reason": "This Linux checkout has no cached Saytile source at its locked commit; the Riftlet-only verification was performed separately, without network or skipped checks."
+    },
+    "publishedResourceSourceJSON": {
+      "result": "BYTE_IDENTICAL_TO_BASE",
+      "sha256": "9ddc061d65d71284dd8cb5a3c72f4c29dbf5e52fd0df95972ecd4b28d1acd8f5"
+    },
+    "nativeFormalTests": {
+      "receipt": "filtered-capture-formal-spm-tests.json",
+      "result": "PASS",
+      "tests": 9,
+      "scope": "Exact new checked-in Swift Testing suite and frozen capture sources in isolated SwiftPM package"
+    },
+    "fullNearpaneTestTarget": "NOT_RUN",
+    "enhancedControllerIntegrationTests": "NOT_RUN",
+    "signedHostBuild": "NOT_RUN",
+    "realScreenCaptureKitCapture": "NOT_RUN",
+    "same2xPhysicalCrossDisplay": "NOT_RUN",
+    "mixed1x2xPhysicalDisplays": "NOT_RUN"
+  },
+  "sourceFiles": {
+    "Dependencies/README.md": "6ec57f26c30ecf755424f4ab3612b19c1120bd2aaa534c5fa86642beae266b92",
+    "Dependencies/domains.lock.json": "6b5d719729850aff0bbd239b9d21d9a2f7ddfdba3aaa72cbf4aacc646eec6931",
+    "Dependencies/riftlet-filtered-InteractiveScreenshotController.patch": "bcfe052aacce47d25566fac84a38f284b7e0196f5dbadfdecfe7228c245a3992",
+    "Dependencies/riftlet-filtered-InteractiveScreenshotSystemCapture.patch": "18ec01667194795eb4f2091192e219c2afdfb8f3883889a37e8d06db3ee7879c",
+    "Dependencies/riftlet-filtered-capture.swift": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516",
+    "Package.swift": "d3a7b5ffd2da9e276fd927ac9d23debc8b5b42a570b98435e7d8883cc2803653",
+    "Tests/NearpaneTrayTests/FilteredScreenshotCaptureTests.swift": "3b5d0869e0f00990d433565df9344f4984a445eb8fe57de994d3f034bedad4c3",
+    "Tests/NearpaneTrayTests/TrayCaptureSessionTests.swift": "f4de7a9b65fd5af251fed4ffd6caa6855c3ef35cf7dbab5430388d1664c2c0cf",
+    "scripts/domain_resources.py": "a27fde6f943294347bea9fcca2141ab5c058b00d6533cfab73a5f0cc77f775c9",
+    "scripts/prepare-domains.py": "b336b7c57b1a23af15277fcf05e542b19096efb8f9e6ca9e1fb8bef78b42701f",
+    "scripts/test-dependencies.py": "01f26637a823417746bedc416d989a51c8da7d0df8d6fa9c315f1cae573c1d47",
+    "scripts/verify-packages.py": "9bc38d01f52ef794a8fdf9bf661316139d6a65d43987d25a208b1c204c5da569",
+    "docs/modules/riftlet-capture.md": "a99988c3b557cbcb9abeaee5c84d8b7f3361c02e87d9198eabb14b302dcf2009"
+  },
+  "publishedResourceZIPModified": false,
+  "guiActions": 0,
+  "captureRequests": 0,
+  "tccRequests": 0
+}

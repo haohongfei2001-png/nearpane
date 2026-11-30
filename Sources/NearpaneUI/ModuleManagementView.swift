@@ -10,8 +10,12 @@ struct ModuleManagementView: View {
 
     private var enabled: [ModuleManifest] { manifests(enabled: true) }
     private var disabled: [ModuleManifest] { manifests(enabled: false) }
+    private var available: [ModuleManifest] {
+        guard let installation = modules?.installation else { return [] }
+        return host.registry.manifests.filter { !installation.isInstalled($0.id) }
+    }
     private func manifests(enabled: Bool) -> [ModuleManifest] {
-        host.registry.preferences.filter { $0.enabled == enabled }.compactMap { preference in
+        host.registry.preferences.filter { $0.enabled == enabled && (modules?.installation?.isInstalled($0.id) ?? true) }.compactMap { preference in
             host.registry.manifests.first { $0.id == preference.id }
         }
     }
@@ -22,11 +26,18 @@ struct ModuleManagementView: View {
                 Text("让需要的工具留在身边。启用后即可使用，停用会保留设置和历史内容。")
                     .font(.system(size: 13)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if let installation = modules?.installation {
+                    Text("音乐板已随 Nearpane 预装。打开音乐板设置连接播放器，播放歌曲后会自动出现。截图与文件板可按需下载。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    if let issue = installation.catalogIssue {
+                        Label(issue, systemImage: "exclamationmark.circle").font(.callout)
+                    }
+                }
                 VStack(alignment: .leading, spacing: 7) {
                     sectionHeader("已启用", count: enabled.count, detail: enabled.count > 1 ? "拖动调整侧栏顺序" : nil)
                     if enabled.isEmpty {
                         MainWindowEmptyState(symbol: "rectangle.righthalf.inset.filled", title: "选择你的第一个工具",
-                                             message: "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
+                                             message: host.isPublicRelease ? "从下方启用音乐板或截图与文件板，侧栏会随内容自然展开。" : "从下方启用语音、截图或歌词，侧栏会随内容自然展开。")
                             .frame(height: 134)
                     } else {
                         VStack(spacing: 0) {
@@ -51,6 +62,12 @@ struct ModuleManagementView: View {
                         }
                     }
                 }
+                if !available.isEmpty {
+                    VStack(alignment: .leading, spacing: 7) {
+                        sectionHeader("可安装", count: available.count, detail: "按需添加")
+                        ForEach(available) { manifest in row(manifest, enabled: false, movable: false) }
+                    }
+                }
             }.padding(.horizontal, 28).padding(.bottom, 28)
         }
         .accessibilityIdentifier("module-management")
@@ -69,7 +86,6 @@ struct ModuleManagementView: View {
         VStack(alignment: .leading, spacing: 0) {
             ModuleManagementRow(host: host, modules: modules, switches: switches, manifest: manifest, enabled: enabled, movable: movable, open: open)
             ModuleSwitchNotice(switches: switches, id: manifest.id, host: host, modules: modules)
-                .padding(.bottom, switches.changing.contains(manifest.id) || switches.issues[manifest.id] != nil ? 12 : 0)
         }
     }
 }
@@ -96,12 +112,16 @@ private struct ModuleManagementRow: View {
                 Button("重试") { switches.setEnabled(manifest.id, true, host: host, modules: modules) }
                     .controlSize(.small).accessibilityIdentifier("module-retry-" + manifest.id)
             }
+            if let installation = modules?.installation {
+                OfficialModuleControls(host: host, modules: modules, switches: switches, installation: installation, id: manifest.id)
+            } else {
             Toggle("启用" + ModulePresentation.title(manifest), isOn: Binding(get: {
                 host.registry.preferences.first(where: { $0.id == manifest.id })?.enabled == true
             }, set: { switches.setEnabled(manifest.id, $0, host: host, modules: modules) }))
             .labelsHidden().toggleStyle(.switch).controlSize(.small)
             .disabled(switches.changing.contains(manifest.id))
             .accessibilityIdentifier("module-enabled-" + manifest.id)
+            }
         }
         .padding(.vertical, 16)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
@@ -146,6 +166,43 @@ private struct ModuleManagementRow: View {
         }.buttonStyle(.plain)
             .accessibilityIdentifier("module-open-" + manifest.id)
             .help(movable ? "打开设置；也可拖动调整侧栏顺序" : "打开模块设置")
+    }
+}
+
+struct OfficialModuleControls: View {
+    let host: HostSession
+    let modules: EmbeddedModules?
+    let switches: ModuleSwitchCoordinator
+    let installation: OfficialModuleStore
+    let id: String
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 7) {
+            switch installation.state(id) {
+            case .notInstalled:
+                Button(installation.hasBundledArchive(id) ? "重新安装" : "下载") { switches.download(id, host: host, modules: modules) }
+                    .accessibilityIdentifier("module-download-" + id)
+            case .downloading:
+                ProgressView("正在下载…").controlSize(.small)
+            case .verifying:
+                ProgressView("正在安装…").controlSize(.small)
+            case .failed(let message):
+                Button(installation.hasBundledArchive(id) ? "重新安装" : "重新下载") { switches.download(id, host: host, modules: modules) }
+                    .help(message).accessibilityIdentifier("module-download-retry-" + id)
+                Text(message).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: 200).fixedSize(horizontal: false, vertical: true)
+            case .installed:
+                Toggle("启用模块", isOn: Binding(get: {
+                    host.registry.preferences.first(where: { $0.id == id })?.enabled == true
+                }, set: { switches.setEnabled(id, $0, host: host, modules: modules) }))
+                .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                .accessibilityIdentifier("module-enabled-" + id)
+                Button("删除模块") { switches.remove(id, host: host, modules: modules) }
+                    .buttonStyle(.link).font(.caption)
+                    .help("只删除已安装的功能包，保留截图、歌词和设置。")
+                    .accessibilityIdentifier("module-delete-" + id)
+            }
+        }
+        .disabled(switches.changing.contains(id))
     }
 }
 

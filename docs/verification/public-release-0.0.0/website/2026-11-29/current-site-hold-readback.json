@@ -1,0 +1,146 @@
+{
+  "format": 1,
+  "checkedAt": "2026-11-29T12:59:40.379936+00:00",
+  "scope": "small_current_public_HTML_manifest_help_and_music_asset_readback_not_browser_visual_or_application_acceptance",
+  "status": "PASS_CURRENT_SITE_HOLD_READBACK",
+  "publicApplicationDecision": "HOLD",
+  "baselineReceipt": "online-verification-build101.json",
+  "baselinePagesRun": 46259443762,
+  "requestsChecked": 7,
+  "files": [
+    {
+      "path": "index.html",
+      "url": "https://nearpane.com/",
+      "httpStatus": 200,
+      "byteCount": 19084,
+      "sha256": "b534de3b191f657aeb6e321e2fe5310dd9aea1b3126eb759595e33738696fc86",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "assets/release.js",
+      "url": "https://nearpane.com/assets/release.js",
+      "httpStatus": 200,
+      "byteCount": 4359,
+      "sha256": "5b4c9e3ef30b9e7f632f03337440846fe770061e940f58230fec358af79a623b",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "release.json",
+      "url": "https://nearpane.com/release.json",
+      "httpStatus": 200,
+      "byteCount": 530,
+      "sha256": "efa729d8e615d4068a7f6fbc66e7940c58741faeb84b95fd2cd63f8a2658512f",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "help.html",
+      "url": "https://nearpane.com/help.html",
+      "httpStatus": 200,
+      "byteCount": 8150,
+      "sha256": "01797618405fef6c6f3b6ec221a201c1b5f13f628ec4804e2a2298d92a364188",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "release-notes.html",
+      "url": "https://nearpane.com/release-notes.html",
+      "httpStatus": 200,
+      "byteCount": 6306,
+      "sha256": "96a5211f08db8ae580ffedb4facc0ccb04c3d438bea30943a9184474e18f75db",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "assets/music/desktop-controls.webp",
+      "url": "https://nearpane.com/assets/music/desktop-controls.webp",
+      "httpStatus": 200,
+      "byteCount": 1745668,
+      "sha256": "d629d0d575a45878b92f3f535ee98159b30218ee6d009fbba82a5e11cc761995",
+      "matchesApprovedOnlineBaseline": true
+    },
+    {
+      "path": "assets/music/desktop-reading.webp",
+      "url": "https://nearpane.com/assets/music/desktop-reading.webp",
+      "httpStatus": 200,
+      "byteCount": 1736904,
+      "sha256": "9127137ab41fb2b80855f4e88a116312cd90e0f85e9c9de9eb1c7d6536838d01",
+      "matchesApprovedOnlineBaseline": true
+    }
+  ],
+  "homepage": {
+    "url": "https://nearpane.com/",
+    "musicURL": "https://nearpane.com/#music",
+    "firstSection": "hero",
+    "firstProductSectionAfterHero": "music",
+    "sectionOrder": [
+      "hero",
+      "music",
+      "spaces",
+      "capture",
+      "custom",
+      "last"
+    ],
+    "approvedLayoutAndTextBytesUnchanged": true
+  },
+  "actualManifest": {
+    "url": "https://nearpane.com/release.json",
+    "loaderURL": "https://nearpane.com/assets/release.js",
+    "loaderReferenceVerified": true,
+    "schemaVersion": 1,
+    "product": "Nearpane",
+    "version": "0.0.0",
+    "build": 101,
+    "status": "HOLD",
+    "publishedAt": null,
+    "sourceCommit": null,
+    "minimumMacOS": null,
+    "architecture": "arm64",
+    "releaseURL": null,
+    "download": null,
+    "verification": {
+      "signed": false,
+      "notarized": false,
+      "gatekeeper": false,
+      "cleanInstall": false,
+      "realMusicPlayback": false,
+      "realScreenshotAttachment": false
+    },
+    "compatibility": {
+      "players": [],
+      "browsers": [],
+      "aiDestinations": []
+    }
+  },
+  "help": {
+    "pageURL": "https://nearpane.com/help.html",
+    "installationURL": "https://nearpane.com/help.html#install",
+    "permissionsURL": "https://nearpane.com/help.html#permissions",
+    "homepageLinksAndTargetAnchorsPresent": true
+  },
+  "music": {
+    "assetURLs": [
+      "https://nearpane.com/assets/music/desktop-controls.webp",
+      "https://nearpane.com/assets/music/desktop-reading.webp"
+    ],
+    "exactApprovedAssetBytesUnchanged": true,
+    "provenanceLabel": "原生开发画面 · Apple Music 实际播放 · 本地同步歌词。",
+    "song": "Good To Go / Josh Woodward",
+    "scope": "Previously approved native development capture; not a claim that the final integrated Host passed real music acceptance."
+  },
+  "claims": {
+    "homepageHelpAndReleaseNotesExactlyMatchApprovedHoldBaseline": true,
+    "publishedPlayerCompatibility": [],
+    "publishedBrowserCompatibility": [],
+    "publishedAIDestinationCompatibility": [],
+    "newUnverifiedPlayerOrBrowserClaimsIntroduced": false
+  },
+  "actions": {
+    "websiteModified": false,
+    "deploymentTriggered": false,
+    "browserOrCloudBrowserUsed": false,
+    "visualViewportTestsRepeated": false,
+    "applicationDownloadAttempted": false
+  },
+  "limitations": [
+    "This is an HTTP/content identity readback only; it does not renew visual or real-business acceptance.",
+    "No App or DMG download is enabled by this manifest."
+  ]
+}

@@ -82,7 +82,7 @@ public final class SampleModule: HostModule {
 }
 
 public enum RegistryError: Error, Equatable {
-    case duplicateID, incompatibleManifest, unknownModule, coreOrderLocked, notRunning, unsupportedAction
+    case duplicateID, incompatibleManifest, unknownModule, coreOrderLocked, notRunning, unsupportedAction, notInstalled
 }
 
 @Observable @MainActor
@@ -97,8 +97,13 @@ public final class ModuleRegistry {
     @ObservationIgnored private var revisions: [String: UInt64] = [:]
     private let bus: SnapshotBus
     private let diagnostics: Diagnostics
+    private let defaultEnabled: Set<String>?
+    @ObservationIgnored private let mayStart: @MainActor (String) -> Bool
 
-    public init(bus: SnapshotBus, diagnostics: Diagnostics) { self.bus = bus; self.diagnostics = diagnostics }
+    public init(bus: SnapshotBus, diagnostics: Diagnostics, defaultEnabled: Set<String>? = nil,
+                mayStart: @escaping @MainActor (String) -> Bool = { _ in true }) {
+        self.bus = bus; self.diagnostics = diagnostics; self.defaultEnabled = defaultEnabled; self.mayStart = mayStart
+    }
 
     public func register(_ manifest: ModuleManifest, factory: @escaping () -> any HostModule) throws {
         guard factories[manifest.id] == nil else { throw RegistryError.duplicateID }
@@ -108,15 +113,17 @@ public final class ModuleRegistry {
         }
         manifests.append(manifest)
         factories[manifest.id] = factory
-        preferences.append(ModulePreference(id: manifest.id, enabled: manifest.kind == .core || manifest.id == BuiltinCatalog.memo))
+        preferences.append(ModulePreference(id: manifest.id, enabled: defaultEnabled?.contains(manifest.id) ?? (manifest.kind == .core || manifest.id == BuiltinCatalog.memo)))
         states[manifest.id] = .available
     }
 
     public func restore(_ saved: [ModulePreference]) {
         // Only a new profile receives the current first-run preset. An upgrade without
         // either old writing module must not silently acquire another enabled module.
-        let catalog = manifests.map {
-            ModulePreference(id: $0.id, enabled: $0.kind == .core || (saved.isEmpty && $0.id == BuiltinCatalog.memo))
+        let catalog = manifests.map { manifest in
+            let enabled = defaultEnabled.map { defaults in saved.isEmpty && defaults.contains(manifest.id) }
+                ?? (manifest.kind == .core || (saved.isEmpty && manifest.id == BuiltinCatalog.memo))
+            return ModulePreference(id: manifest.id, enabled: enabled)
         }
         let known = Set(catalog.map(\.id))
         var seen: Set<String> = []
@@ -140,6 +147,7 @@ public final class ModuleRegistry {
 
     public func setEnabled(_ id: String, _ enabled: Bool) throws {
         guard let index = preferences.firstIndex(where: { $0.id == id }) else { throw RegistryError.unknownModule }
+        guard !enabled || mayStart(id) else { throw RegistryError.notInstalled }
         preferences[index].enabled = enabled
         if enabled {
             if runtimes[id] == nil { start(id) }
@@ -245,6 +253,7 @@ public final class ModuleRegistry {
 
     private func start(_ id: String) {
         guard let factory = factories[id] else { return }
+        guard mayStart(id) else { states[id] = .degraded; return }
         states[id] = .enabling
         let runtime = factory()
         runtimes[id] = runtime

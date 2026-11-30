@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "product": "Nearpane",
+  "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "ed25519PublicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+  "keychainAccount": "com.holdsnow.nearpane.updates"
+}

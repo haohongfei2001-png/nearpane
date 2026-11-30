@@ -34,12 +34,12 @@ public struct TraySurface: View {
                     Group {
                         switch slot {
                         case .shot(let id):
-                            if let row = module.rows.first(where: { $0.id == id }) {
+                            if let row = module.displayedRows.first(where: { $0.id == id }) {
                                 thumbnail(row, cell: cell, unit: outer.size.width / 246)
                             }
                         case .camera:
                             if module.expanded {
-                                captureMenu(cell: cell)
+                                TrayCaptureControls(module: module, cell: cell)
                             } else {
                                 Button {
                                     Task {
@@ -80,6 +80,9 @@ public struct TraySurface: View {
             .padding(pad)
             .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
             .contentShape(Rectangle())
+            .background { TrayScrollObserver(module: module) }
+            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .onHover { inside in if inside { module.prepareAttachments() } }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
                 let files = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
                 guard !files.isEmpty else { return false }
@@ -97,6 +100,15 @@ public struct TraySurface: View {
             }
             .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
+            .contextMenu {
+                if module.hasRecentHistory {
+                    Button(module.showingRecentHistory ? "返回当前托盘" : "最近截图") {
+                        module.showRecentHistory(!module.showingRecentHistory)
+                    }.disabled(module.captureSelection != nil)
+                }
+                Button("向前翻页") { module.navigate(up: true) }
+                Button("向后翻页") { module.navigate(up: false) }
+            }
             .overlay(alignment: .bottomLeading) {
                 if let message = module.issue ?? module.attachmentFeedback {
                     Text(message).font(.caption2).lineLimit(2).help(message)
@@ -104,33 +116,6 @@ public struct TraySurface: View {
                 }
             }
         }
-    }
-
-    private func captureMenu(cell: CGSize) -> some View {
-        let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
-        return Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
-            ForEach(0..<layout.rows, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<layout.columns, id: \.self) { column in
-                        let index = row * layout.columns + column
-                        if index < module.menuOrder.count {
-                            let action = module.menuOrder[index]
-                            Button { module.capture(action) } label: {
-                                Image(systemName: action.symbol)
-                                    .frame(width: layout.itemSize.width, height: layout.itemSize.height)
-                                    .contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(action.label).help(action.label)
-                            .accessibilityIdentifier("tray-capture-mode-" + String(describing: action))
-                        }
-                    }
-                }
-            }
-        }
-        .buttonStyle(TrayEntryStyle(radius: 7))
-        .font(.system(size: 13, weight: .regular))
-        .frame(width: cell.width, height: cell.height)
-        .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
     }
 
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
@@ -170,6 +155,67 @@ public struct TraySurface: View {
         case .transferring: "ellipsis"
         case .used, .pending: nil
         }
+    }
+}
+
+/// Each physical key retains its mouse target while the X cover moves over the
+/// active slot. It is a cancellable continuous session, not a progress spinner.
+struct TrayCaptureControls: View {
+    let module: TrayModule
+    let cell: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
+        Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
+            ForEach(0..<layout.rows, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<layout.columns, id: \.self) { column in
+                        let index = row * layout.columns + column
+                        if index < module.menuOrder.count {
+                            let action = module.menuOrder[index]
+                            Button { module.capture(action) } label: {
+                                Group {
+                                    if action == .defaultMode { TrayCameraGlyph(width: 15) }
+                                    else { Image(systemName: action.symbol) }
+                                }
+                                .opacity(module.captureSelection == action ? 0 : 1)
+                                .frame(width: layout.itemSize.width, height: layout.itemSize.height)
+                                .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(module.captureLabel(for: action))
+                            .help(module.captureLabel(for: action))
+                            .accessibilityIdentifier(module.captureSelection == action
+                                ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(TrayEntryStyle(radius: 7))
+        .font(.system(size: 13, weight: .regular))
+        .overlay(alignment: .topLeading) {
+            if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
+                let frame = layout.frame(at: index)
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: max(0, frame.width - 2), height: max(0, frame.height - 2))
+                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
+                    }
+                    .offset(x: frame.minX + 1, y: frame.minY + 1)
+                    .transition(reduceMotion ? .identity : .move(edge: .leading).combined(with: .opacity))
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+        }
+        .frame(width: cell.width, height: cell.height)
+        .clipped()
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
+        .accessibilityAction(named: "退出截图") { module.collapseMenu() }
     }
 }
 
@@ -354,6 +400,20 @@ private struct ThumbnailHit: NSViewRepresentable {
     func makeNSView(context: Context) -> HitView { HitView() }
     func updateNSView(_ view: HitView, context: Context) {
         if view.row?.id != row.id || view.row?.visibilityRevision != row.visibilityRevision { view.abort() }
+        if view.row?.id != row.id {
+            view.dragURL = nil; view.dragImage = nil; view.dragLoad?.cancel()
+            if let session = module.archiveSession {
+                view.dragLoad = Task { [weak view] in
+                    let url = await module.archiveOriginalURL(row.image, session: session)
+                    guard let view, !Task.isCancelled, view.row?.id == row.id else { return }
+                    view.dragURL = url
+                }
+                module.thumbnail(row, pixels: 256) { [weak view] image in
+                    guard let view, view.row?.id == row.id, let image else { return }
+                    view.dragImage = NSImage(cgImage: image, size: view.bounds.size)
+                }
+            }
+        }
         view.module = module; view.row = row
         if arrivalID == row.id {
             module.thumbnail(row, pixels: 256) { [weak view] image in
@@ -365,44 +425,113 @@ private struct ThumbnailHit: NSViewRepresentable {
         if module.localOnly {
             view.setAccessibilityRole(.image)
             view.setAccessibilityLabel("截图 " + String(row.sequence))
-            view.toolTip = "已存入托盘。当前仅支持在专用测试草稿中附加。"
+            view.toolTip = "拖入目标应用即可使用原图。"
             return
         }
         view.setAccessibilityRole(.button)
-        let action = row.status == .failed ? "重试附加" : row.status == .unknown ? "核对原操作" : "附加到草稿"
+        let action = module.showingRecentHistory ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
         view.toolTip = action
     }
-    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort() }
+    static func dismantleNSView(_ view: HitView, coordinator: ()) { view.abort(); view.dragLoad?.cancel() }
 
-    final class HitView: NSView {
+    final class HitView: NSView, NSDraggingSource {
         weak var module: TrayModule?
         var row: AssetRecord?
         var held: TrayPress?
+        var downPoint: CGPoint?
+        var dragURL: URL?
+        var dragImage: NSImage?
+        var dragLoad: Task<Void, Never>?
+        private var tracking: NSTrackingArea?
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let tracking { removeTrackingArea(tracking) }
+            let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+            addTrackingArea(area); tracking = area
+        }
+        override func mouseEntered(with event: NSEvent) { module?.prepareAttachments() }
         override var needsPanelToBecomeKey: Bool { false }
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
         override func mouseDown(with event: NSEvent) {
+            downPoint = convert(event.locationInWindow, from: nil)
             guard let row, let module, !module.localOnly, let window,
                   module.pointer.begin(assetID: row.id, screenPoint: window.convertPoint(toScreen: event.locationInWindow),
                     timestamp: event.timestamp, clickCount: event.clickCount, doubleClickInterval: NSEvent.doubleClickInterval,
                     acceptsSelection: true) else { return }
-            held = module.beginPress(row)
+            held = module.beginPress(row, eventUptime: event.timestamp)
             if held == nil { module.pointer.cancel() }
         }
         override func mouseUp(with event: NSEvent) {
+            downPoint = nil
             guard let module, let press = held else { return }
             held = nil
             let inside = bounds.contains(convert(event.locationInWindow, from: nil))
-            guard module.pointer.end(inside: inside) == press.id, row?.id == press.id else { press.target.cancel(); return }
+            guard module.pointer.end(inside: inside) == press.id, row?.id == press.id else { module.cancelPress(press); return }
             Task { await module.finishPress(press) }
         }
+        override func mouseDragged(with event: NSEvent) {
+            guard let downPoint, let dragURL else { return }
+            let point = convert(event.locationInWindow, from: nil)
+            guard hypot(point.x - downPoint.x, point.y - downPoint.y) >= 4 else { return }
+            self.downPoint = nil
+            abort()
+            // A verified original file, independent of all browser permissions.
+            let item = NSDraggingItem(pasteboardWriter: dragURL as NSURL)
+            item.setDraggingFrame(bounds, contents: dragImage ?? NSWorkspace.shared.icon(forFile: dragURL.path))
+            beginDraggingSession(with: [item], event: event, source: self)
+        }
+        func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .copy }
+        override func scrollWheel(with event: NSEvent) { super.scrollWheel(with: event) }
         func abort() {
-            if let held { held.target.cancel(); module?.pointer.cancel() }
+            if let held { module?.cancelPress(held); module?.pointer.cancel() }
             held = nil
         }
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row, let press = module.beginPress(row) else { return false }
             Task { await module.finishPress(press) }; return true
+        }
+    }
+}
+
+private struct TrayScrollObserver: NSViewRepresentable {
+    let module: TrayModule
+    func makeNSView(context: Context) -> ScrollView { ScrollView(module: module) }
+    func updateNSView(_ view: ScrollView, context: Context) { view.module = module }
+    static func dismantleNSView(_ view: ScrollView, coordinator: ()) { view.stop() }
+
+    final class ScrollView: NSView {
+        var module: TrayModule
+        private var monitor: Any?
+        private var sum: CGFloat = 0
+        private var used = false
+        private var lastTime: TimeInterval = 0
+        init(module: TrayModule) { self.module = module; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow(); stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self, event.window === self.window,
+                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
+                self.scroll(event); return nil
+            }
+        }
+        func stop() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
+        private func scroll(_ event: NSEvent) {
+            guard event.momentumPhase.isEmpty else { return }
+            let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
+            if !event.hasPreciseScrollingDeltas && event.phase.isEmpty {
+                if delta != 0 { module.navigate(up: delta > 0) }; return
+            }
+            if event.phase.contains(.began) || (event.phase.isEmpty && event.timestamp - lastTime > 0.35) {
+                used = false; sum = 0
+            }
+            lastTime = event.timestamp
+            guard !used else { return }
+            sum += delta
+            if abs(sum) >= 8 { used = true; module.navigate(up: sum > 0); sum = 0 }
         }
     }
 }

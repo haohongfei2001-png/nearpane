@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "status": "PREPARED_NOT_PUBLISHED",
+  "targetReleaseID": 462167680,
+  "targetTag": "nearpane-modules-0.0.0-100",
+  "targetTagCommitUnchanged": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "existingAssetIDsUnchanged": [
+    807579854,
+    807579855,
+    807579904
+  ],
+  "proposedNewAssets": [
+    {
+      "name": "Nearpane-0.0.0-100-lyrics.zip",
+      "path": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4/Nearpane-0.0.0-100-lyrics.zip",
+      "byteCount": 66060,
+      "sha256": "223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a"
+    },
+    {
+      "name": "lyrics-resource-verification.json",
+      "path": "/private/tmp/nearpane-public-000-20261129/lyrics-publication-9e53cd4/lyrics-resource-verification.json",
+      "byteCount": 2628,
+      "sha256": "fe7b03419560dfc2ed8f2d238d6cfa2ece3abda39010c3b7d54fe36e940e277e"
+    },
+    {
+      "name": "Nearpane-0.0.0-100-lyrics.sha256",
+      "path": "/private/tmp/nearpane-public-000-20261129/lyrics-publication-9e53cd4/Nearpane-0.0.0-100-lyrics.sha256",
+      "byteCount": 96,
+      "sha256": "4fa2506425e618a273087885160226c36ff3d36e2fdfe55438b6c9f60f9bfb64"
+    }
+  ],
+  "makeLatest": false,
+  "publicAppDecision": "HOLD"
+}

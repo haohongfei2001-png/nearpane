@@ -18,7 +18,15 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
 PIN = json.loads((ROOT / 'Dependencies/update-runtime.json').read_text())
-FEED_URL = 'https://github.com/haohongfei2001-png/nearpane/releases/latest/download/appcast.xml'
+FEED_URL = 'https://nearpane.com/updates/nearpane/appcast.xml'
+CHANNEL_CONFIG = ROOT / 'Dependencies/nearpane-update-channel.json'
+AUTOMATIC_SETTINGS = {
+    'SUFeedURL': FEED_URL, 'SURequireSignedFeed': True,
+    'SUVerifyUpdateBeforeExtraction': True, 'SUSignedFeedFailureExpirationInterval': 0,
+    'SUAllowsAutomaticUpdates': True, 'SUAutomaticallyUpdate': True,
+    'SUEnableAutomaticChecks': True, 'SUScheduledCheckInterval': 86400,
+    'SUEnableSystemProfiling': False, 'SUEnableJavaScript': False,
+}
 RUN = os.environ.get('NEARPANE_RUN_ID', '')
 if RUN and not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', RUN):
     raise ValueError('Invalid isolated run ID')
@@ -41,6 +49,50 @@ EXECUTABLES = (
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def load_channel_config(path=None):
+    """Public configuration only; signing credentials stay in the macOS Keychain."""
+    channel = json.loads((path or CHANNEL_CONFIG).read_bytes())
+    if (set(channel) != {'schemaVersion', 'product', 'bundleIdentifier', 'feedURL',
+                        'ed25519PublicKey', 'keychainAccount'} or
+            type(channel.get('schemaVersion')) is not int or channel['schemaVersion'] != 1 or
+            channel.get('product') != 'Nearpane' or
+            channel.get('bundleIdentifier') != 'com.holdsnow.nearpane.alpha' or
+            channel.get('feedURL') != FEED_URL or
+            channel.get('keychainAccount') != 'com.holdsnow.nearpane.updates'):
+        raise ValueError('Unexpected Nearpane production update channel')
+    encoded = channel.get('ed25519PublicKey')
+    try:
+        key = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError) as error:
+        raise ValueError('Missing or invalid production update public key') from error
+    if len(key) != 32 or len(set(key)) < 2 or base64.b64encode(key).decode() != encoded:
+        raise ValueError('Missing or invalid production update public key')
+    return channel
+
+
+def configure_info(metadata, channel=None):
+    channel = channel or load_channel_config()
+    # Remove a prior channel before installing the one reviewed production policy.
+    for key in list(metadata):
+        if key.startswith('SU') or key == 'NearpaneManualUpdateURL':
+            metadata.pop(key)
+    metadata.update(AUTOMATIC_SETTINGS)
+    metadata.update(SUPublicEDKey=channel['ed25519PublicKey'], NearpaneUpdateMode='automatic')
+    validate_configuration(metadata, channel)
+
+
+def validate_configuration(metadata, channel=None):
+    channel = channel or load_channel_config()
+    expected = dict(AUTOMATIC_SETTINGS, SUPublicEDKey=channel['ed25519PublicKey'])
+    if metadata.get('NearpaneUpdateMode') != 'automatic' or 'NearpaneManualUpdateURL' in metadata:
+        raise ValueError('Nearpane automatic update mode is not configured')
+    if {key for key in metadata if key.startswith('SU')} != set(expected):
+        raise ValueError('Missing or unreviewed Sparkle configuration')
+    for key, value in expected.items():
+        if type(metadata.get(key)) is not type(value) or metadata[key] != value:
+            raise ValueError('Unsafe automatic update configuration: ' + key)
 
 
 def framework_digest(source):
@@ -132,6 +184,10 @@ def validate_layout(app):
         raise ValueError('Unexpected Sparkle provenance')
     if sha(app / 'Contents/Resources/Updates/SPARKLE-LICENSE.txt') != PIN['licenseSHA256']:
         raise ValueError('Missing or modified Sparkle license')
+    channel = load_channel_config()
+    if json.loads((app / 'Contents/Resources/Updates/channel.json').read_bytes()) != channel:
+        raise ValueError('Unexpected embedded production update channel')
+    validate_configuration(plistlib.loads((app / 'Contents/Info.plist').read_bytes()), channel)
 
 
 def embed(app, source):
@@ -142,19 +198,13 @@ def embed(app, source):
     resources.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'Dependencies/update-runtime.json', resources / 'source.json')
     shutil.copyfile(CACHE / 'LICENSE', resources / 'SPARKLE-LICENSE.txt')
+    channel = load_channel_config()
+    (resources / 'channel.json').write_text(json.dumps(channel, sort_keys=True, indent=2) + '\n')
     info_path = app / 'Contents/Info.plist'
     info = plistlib.loads(info_path.read_bytes())
     if info.get('CFBundleIdentifier') not in ('com.holdsnow.nearpane.host', 'com.holdsnow.nearpane.alpha'):
         raise ValueError('Updater can only be embedded in Nearpane')
-    info.update({'SUFeedURL': FEED_URL, 'SURequireSignedFeed': True,
-                 'SUVerifyUpdateBeforeExtraction': True, 'SUSignedFeedFailureExpirationInterval': 0,
-                 'SUAllowsAutomaticUpdates': False, 'SUAutomaticallyUpdate': False,
-                 'SUEnableAutomaticChecks': False, 'SUScheduledCheckInterval': 86400,
-                 'SUEnableSystemProfiling': False, 'SUEnableJavaScript': False})
-    if 'SUPublicEDKey' in info:
-        key = base64.b64decode(info['SUPublicEDKey'], validate=True)
-        if len(key) != 32 or not any(key):
-            raise ValueError('Invalid Nearpane public update key')
+    configure_info(info, channel)
     info_path.write_bytes(plistlib.dumps(info))
     host = app / 'Contents/MacOS/NearpaneHost'
     load = subprocess.check_output(['/usr/bin/otool', '-l', host], text=True)

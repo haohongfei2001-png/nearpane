@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 import Testing
 import NearpaneCore
 @testable import SaytileKit
-import RiftletCore
+@testable import RiftletCore
 import RiftletCapture
 @testable import NearpaneVoice
 @testable import NearpaneTray
@@ -78,7 +78,8 @@ struct IntegratedHostTests {
         return ids
     }
 
-    @Test func profileProjectionReadsBothEmbeddedWritersAndPreservesRetiredMedia() async throws {
+    @Test(arguments: [false, true])
+    func profileProjectionReadsBothEmbeddedWritersAndPreservesRetiredMedia(recovery: Bool) async throws {
         let root = fixtureRoot()
         defer { try? FileManager.default.removeItem(at: root) }
         _ = try await seedVoice(root.appendingPathComponent("Nearpane"))
@@ -95,6 +96,32 @@ struct IntegratedHostTests {
                                              to:root.appendingPathComponent("retired-fixture.png"))
             opened.lock.close()
         }
+        let predecessor = UUID(), successor = UUID()
+        if recovery {
+            let recoveredAsset = try #require(ids.first(where: { $0 != id }))
+            let target = TargetLease(adapterID: "chatgpt-web", surface: .webChat, applicationID: "com.google.Chrome",
+                sessionID: "profile-recovery-fixture", windowID: "1", tabID: "2", documentID: "fixture",
+                composerID: "fixture", draftGeneration: "fixture")
+            let targetJSON = String(decoding: try JSONEncoder().encode(target), as: UTF8.self)
+            let database = try SQLiteDatabase(url: library.appendingPathComponent("queue.sqlite"), mode: .production)
+            try database.enableExplicitRecovery()
+            // A retained original UNKNOWN and its explicit successor must remain
+            // linked after projection. This fixture performs no browser operation.
+            try database.transaction {
+                try database.execute("""
+                    INSERT INTO operations(id,asset_id,attempt,target_key,target_json,phase,created_at,updated_at,dispatch_exclusive)
+                    VALUES(?,?,1,?,?,'unknown',1,1,0)
+                    """, [predecessor.uuidString, recoveredAsset.uuidString, target.stableKey, targetJSON])
+                try database.execute("INSERT INTO attachment_reselections(successor_id,predecessor_id) VALUES(?,?)",
+                    [successor.uuidString, predecessor.uuidString])
+                try database.execute("""
+                    INSERT INTO operations(id,asset_id,attempt,target_key,target_json,phase,created_at,updated_at)
+                    VALUES(?,?,2,?,?,'prepared',2,2)
+                    """, [successor.uuidString, recoveredAsset.uuidString, target.stableKey, targetJSON])
+                try database.execute("UPDATE assets SET status='transferring',active_operation_id=? WHERE id=?",
+                    [successor.uuidString, recoveredAsset.uuidString])
+            }
+        }
         let script = """
         import pathlib,sys
         sys.path.insert(0,str(pathlib.Path.cwd()/'scripts'))
@@ -106,10 +133,11 @@ struct IntegratedHostTests {
             assert p.voice_stats(voice)['voiceSchema']==6
             p.text_projection(voice,dest)
         with p.snapshot(root,p.TRAY) as tray:
-            assert p.tray_contents(tray,root,dest)['traySchema']==5
+            assert p.tray_contents(tray,root,dest)['traySchema']==\(recovery ? 7 : 5)
         with p.snapshot(dest,p.TRAY) as copy:
             assert copy.execute('select count(*) from retired_media').fetchone()==(1,)
             assert p.tray_contents(copy,dest)['trayAssets']==3
+            assert copy.execute('select successor_id,predecessor_id from attachment_reselections').fetchall()==\(recovery ? "[('" + successor.uuidString + "','" + predecessor.uuidString + "')]" : "[]")
         """
         let check = Process()
         check.executableURL = URL(fileURLWithPath: "/usr/bin/python3")

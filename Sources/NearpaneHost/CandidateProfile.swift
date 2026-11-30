@@ -25,6 +25,8 @@ enum CandidateProfile {
         let root = parent.appendingPathComponent(containerName, isDirectory: true)
         try ProfileLease.checkPath(root)
         if !fm.fileExists(atPath: root.path) {
+            try ProfileLease.ensureProfileParent(parent)
+            try ProfileLease.checkPath(root)
             let stage = parent.appendingPathComponent(".nearpane-alpha-" + UUID().uuidString)
             let id = UUID().uuidString.lowercased()
             let generation = stage.appendingPathComponent("generations/" + id)
@@ -46,6 +48,12 @@ enum CandidateProfile {
         do {
             let lease = try ProfileLease(root: root)
             let active = try lease.activeGeneration()
+            if PublicReleasePreset.isActive {
+                // Unshipped voice databases do not gate a music/screenshot installation.
+                // Existing files remain untouched for later compatible module releases.
+                _ = try inspectStores(in: active)
+                return (lease, active)
+            }
             if try inspectStores(in: active)["voiceSchema"] == 6 { return (lease, active) }
         }
         _ = try await ProfileHelper.run("upgrade-voice", root: root)
@@ -61,6 +69,7 @@ enum CandidateProfile {
         for (path, supported, table) in [("Nearpane/Voice/Saytile.sqlite", [5, 6], "recordings"),
                                          ("Riftlet/queue.sqlite", RiftletLibraryFormat.supported, "assets")] {
             let url = root.appendingPathComponent(path)
+            if PublicReleasePreset.isActive && (table == "recordings" || !FileManager.default.fileExists(atPath: url.path)) { continue }
             for suffix in ["", "-wal", "-shm", "-journal"] {
                 try ProfileLease.checkPath(URL(fileURLWithPath: url.path + suffix))
             }
@@ -138,17 +147,19 @@ enum CandidateProfile {
         let library = stage.appendingPathComponent("Riftlet")
         try fm.createDirectory(at: library, withIntermediateDirectories: true)
         try Data().write(to: library.appendingPathComponent("instance.lock"), options: .withoutOverwriting)
-        try await seedGallery(library, includeExamples: examples)
-        let voice = try SaytileStore(directory: support.appendingPathComponent("Voice"))
-        if examples {
-            let row = try await voice.createRecording()
-            try await voice.finishRecording(id: row.id)
-            try await voice.saveEdit(recordingID: row.id, text: "示例手记\n雨停了。沿街的树叶还挂着水珠。")
+        if !PublicReleasePreset.isActive {
+            try await seedGallery(library, includeExamples: examples)
+            let voice = try SaytileStore(directory: support.appendingPathComponent("Voice"))
+            if examples {
+                let row = try await voice.createRecording()
+                try await voice.finishRecording(id: row.id)
+                try await voice.saveEdit(recordingID: row.id, text: "示例手记\n雨停了。沿街的树叶还挂着水珠。")
+            }
+            try await voice.close()
         }
-        try await voice.close()
         var config = HostConfiguration()
         let screens = SystemScreens.geometry()
-        config.preferredDisplayID = (screens.dropFirst().first ?? screens.first)?.id
+        config.preferredDisplayID = (PublicReleasePreset.isActive ? screens.first : (screens.dropFirst().first ?? screens.first))?.id
         try FileConfigurationStore(url: support.appendingPathComponent("host-configuration.json")).save(config)
         try ProfileLease.marker.write(to: stage.appendingPathComponent("profile.version"))
     }

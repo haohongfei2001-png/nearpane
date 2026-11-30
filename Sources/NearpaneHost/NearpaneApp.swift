@@ -1,6 +1,7 @@
 import AppKit
 import OSLog
 import Combine
+import CryptoKit
 import SwiftUI
 import NearpaneCore
 import NearpaneUI
@@ -137,13 +138,41 @@ struct NearpaneApp {
                 FileHandle.standardError.write(Data("Resource check requires a packaged app.\n".utf8))
                 exit(1)
             }
+            if PublicReleasePreset.isActive {
+                guard args.count == 1 else { exit(2) }
+                do {
+                    guard let catalogURL = Bundle.main.url(forResource: "OfficialModules", withExtension: "json"),
+                          let build = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(Int.init),
+                          let resourceURL = Bundle.main.resourceURL else { throw OfficialModuleError.catalog }
+                    let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: Data(contentsOf: catalogURL)).validated(for: build)
+                    for item in catalog.modules where item.preinstalled {
+                        let archive = resourceURL.appendingPathComponent("BundledModules/" + item.archiveName)
+                        let bytes = try Data(contentsOf: archive, options: .mappedIfSafe)
+                        guard Int64(bytes.count) == item.byteCount,
+                              SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == item.sha256 else {
+                            throw OfficialModuleError.integrity
+                        }
+                    }
+                    print("Public catalog and bundled music archive verified. Installed module signatures are checked before every start.")
+                    return
+                } catch {
+                    FileHandle.standardError.write(Data("Public bundled resources failed verification: \(error.localizedDescription)\n".utf8))
+                    exit(1)
+                }
+            }
             #if canImport(SaytileKit) && canImport(RiftletAdapters)
             do {
                 // Read and validate packaged files. No GUI, store, target, device or transport is created.
                 _ = try CloudConnectionVerifier.bundledSample()
                 // Apple Speech uses installed system resources; only optional engines ship catalog manifests.
                 for id in LocalASRID.allCases where id != .apple { _ = try LocalModelManifest.load(id) }
-                _ = try LegacyWebObservationProgram.wrapping(ChatGPTWebPageProgram.load())
+                _ = try ChatGPTWebPageProgram.load()
+                // Current Riftlet input no longer wraps historical observers.
+                // Check the legacy resource separately without executing JS or
+                // claiming that the two programs fit in one current input payload.
+                _ = try LegacyWebObservationProgram.wrapping(WebPageProgram(
+                    sourceID: "nearpane-resource-check-only",
+                    functionSource: "function nearpaneResourceCheck(){return null;}"))
                 print("Packaged Saytile and Riftlet resources verified.")
                 if args.count > 1 {
                     if args.count == 4, args[1] == "--native-zh-assets", ["status", "prepare"].contains(args[3]) {
@@ -444,6 +473,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var startupTask: Task<Void, Never>?
     private var terminationTask: Task<Void, Never>?
     private var terminationCommitted = false
+    private var failedBeforeHostInitialization = false
     private var updater: ApplicationUpdater?
     private var updateMenuObservation: AnyCancellable?
     // A passive material observation must not create a menu, move the pointer, or fall back to the main display.
@@ -612,7 +642,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         #if canImport(RiftletCore) && canImport(SaytileKit)
-        if CandidateProfile.selected, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
+        if CandidateProfile.selected, !PublicReleasePreset.isActive, !IndependentStagePolicy.workspaceRequested, acceptanceSession == nil,
            let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
             let service = SelectionTranslation(support: support)
             selectionService = service
@@ -657,7 +687,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if independent {
             support.appendPathComponent("Nearpane Independent Stage", isDirectory: true)
             do { try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true) }
-            catch { NSApp.presentError(error); NSApp.terminate(nil); return }
+            catch { NSApp.presentError(error); terminateAfterEarlyStartupFailure(); return }
         }
         var testSession: URL?
         #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -672,16 +702,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     let (lease, active) = try await CandidateProfile.open(in: acceptanceSession?.directory ?? support)
                     profileLease = lease
                     support = active
-                    profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
-                        guard let self else { throw CancellationError() }
-                        return try await switchProfile(action, source: source, groups: groups, token: token)
+                    if !PublicReleasePreset.isActive {
+                        profileOptions = ProfileImportOptions(root: lease.root) { [weak self] action, source, groups, token in
+                            guard let self else { throw CancellationError() }
+                            return try await switchProfile(action, source: source, groups: groups, token: token)
+                        }
                     }
                 }
             }
             catch {
                 if acceptanceSession == nil { NSApp.presentError(error) }
                 else { FileHandle.standardError.write(Data("Candidate profile initialization failed: \(error)\n".utf8)) }
-                NSApp.terminate(nil)
+                terminateAfterEarlyStartupFailure()
                 return
             }
         }
@@ -701,8 +733,11 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             FileManager.default.fileExists(atPath: $0.appendingPathComponent("target-binding.json").path)
         } == true
         traceFullscreenStartup("constructing-modules")
+        let installation: OfficialModuleStore? = PublicReleasePreset.isActive
+            ? OfficialModuleStore(root: support.appendingPathComponent("Nearpane/Modules", isDirectory: true)) : nil
+        await installation?.prepare()
         let modules = EmbeddedModules(support: support.appendingPathComponent("Nearpane"), testSession: testSession,
-                                      candidate: candidate, boundDraft: boundDraft)
+                                      candidate: candidate, boundDraft: boundDraft, installation: installation)
         self.modules = modules
         connectManagementNavigation(modules)
         if independent { modules.connectIndependentStageObservation() }
@@ -716,7 +751,8 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !independent { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if testSession == nil { provider = NativeDesktopProvider.packaged() }
+        if PublicReleasePreset.isActive { provider = UnavailableDesktopProvider() }
+        else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
             if AppleStageMergeFixture.isRunning {
@@ -742,6 +778,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         session.setDesktopPause(.inactiveSession, paused: desktopAvailability.sessionRestricted)
         traceFullscreenStartup("starting-host")
         await session.start()
+        if testSession == nil { modules.boundary?.start(host: session) }
         traceFullscreenStartup("host-started")
         guard !Task.isCancelled else { return }
         if candidate, testSession == nil { modules.workRect?.restoreCleanDesktopPermission() }
@@ -893,27 +930,52 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         traceFullscreenStartup("panels-updated")
         if passiveDisplayID == nil {
             installMenu()
-            if ProcessInfo.processInfo.environment["NEARPANE_NATIVE_ACCEPTANCE"] == nil, testSession == nil {
+            if !PublicReleasePreset.isActive, ProcessInfo.processInfo.environment["NEARPANE_NATIVE_ACCEPTANCE"] == nil, testSession == nil {
                 DesktopOverviewShortcut.shared.start(session.configuration.overviewShortcut,
                     eligible: { [weak self] in self?.overviewAvailable == true },
                     open: { [weak self] in self?.openWindowOverview() == true })
                 Logger(subsystem: "com.holdsnow.nearpane.alpha", category: "WindowOverview").notice("Shortcut: \(DesktopOverviewShortcut.shared.status, privacy: .public)")
             }
+            if PublicReleasePreset.isActive && !UserDefaults.standard.bool(forKey: "NearpanePublicWelcomeShown") {
+                settingsNavigation.showModules()
+                pendingMainWindow = true
+                UserDefaults.standard.set(true, forKey: "NearpanePublicWelcomeShown")
+            }
             if pendingMainWindow { pendingMainWindow = false; showSettings() }
         }
     }
 
+    private func terminateAfterEarlyStartupFailure() {
+        // Called only by initialization failures before any host is constructed.
+        // Do not queue a MainActor drain behind this startup task's synchronous
+        // NSApp.terminate call when there is no host, module or profile to drain.
+        #if canImport(SaytileKit)
+        failedBeforeHostInitialization = host == nil && modules == nil && profileLease == nil
+        #else
+        failedBeforeHostInitialization = host == nil && modules == nil
+        #endif
+        NSApp.terminate(nil)
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if failedBeforeHostInitialization {
+            terminationCommitted = true
+            return .terminateNow
+        }
         // The existing termination owns the drain. A second terminate while AppKit is
         // waiting for our reply can bypass the remaining work.
         guard terminationTask == nil else { return .terminateLater }
         guard modules?.prepareNotebookShutdown() != false else {
+            updater?.terminationWasCancelled()
             settingsNavigation.showNotebookLibrary()
             showSettings()
             return .terminateCancel
         }
         terminationTask = Task {
-            defer { DesktopOverviewShortcut.shared.refreshOwnership() }
+            defer {
+                if !terminationCommitted { updater?.terminationWasCancelled() }
+                DesktopOverviewShortcut.shared.refreshOwnership()
+            }
             if let updater, !(await updater.permitsTermination()) {
                 terminationTask = nil
                 sender.reply(toApplicationShouldTerminate: false)
@@ -945,6 +1007,16 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 await feedback?.resumeAfterDeferredUpdate()
                 #endif
                 settingsNavigation.showNotebookLibrary()
+                showSettings()
+                terminationTask = nil
+                sender.reply(toApplicationShouldTerminate: false)
+                return
+            }
+            guard await modules?.prepareStageWindowShutdown() != false else {
+                #if canImport(SaytileKit)
+                await feedback?.resumeAfterDeferredUpdate()
+                #endif
+                settingsNavigation.showGeneral()
                 showSettings()
                 terminationTask = nil
                 sender.reply(toApplicationShouldTerminate: false)
@@ -1032,8 +1104,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         _ = action("仓库…", #selector(showLibrary))
         _ = action("设置…", #selector(showGeneralSettings))
         menu.addItem(.separator())
-        _ = action("显示本屏窗口总览", #selector(showWindowOverview))
-        _ = action("窗口管理…", #selector(showWindowManagement))
+        if !PublicReleasePreset.isActive {
+            _ = action("显示本屏窗口总览", #selector(showWindowOverview))
+            _ = action("窗口管理…", #selector(showWindowManagement))
+        }
         _ = action("隐藏侧栏", #selector(toggleSurface))
         menu.addItem(.separator())
         let update = action("更新状态…", #selector(checkForUpdates))
@@ -1213,7 +1287,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             host?.invalidateDesktop()
             updatePanels()
         }
-        if settings != nil { settingsScreens.update(SystemScreens.geometry()) }
+        if settings != nil {
+            settingsScreens.update(SystemScreens.geometry())
+            constrainSettingsWindow()
+        }
     }
 
     @objc private func toggleSurface() {
@@ -1228,7 +1305,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showSettings() {
         guard !terminationCommitted else { return }
         #if canImport(SaytileKit)
-        if profileSwitch != nil { settings?.showWindow(nil); return }
+        if profileSwitch != nil { constrainSettingsWindow(); settings?.showWindow(nil); return }
         #endif
         guard host != nil, passiveDisplayID == nil else { return }
         if settings == nil {
@@ -1262,6 +1339,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         settingsWindowOpen = true
         if NSApp.isHidden { NSApp.unhide(nil) }
         if settings?.window?.isMiniaturized == true { settings?.window?.deminiaturize(nil) }
+        constrainSettingsWindow()
         settings?.showWindow(nil)
         refreshSettingsExposure()
         // Only the product window requested by an open action needs keyboard focus.
@@ -1286,7 +1364,44 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #endif
         settingsPreview.withdraw()
     }
-    @objc private func settingsVisibilityChanged(_ note: Notification) { refreshSettingsExposure() }
+    @objc private func settingsVisibilityChanged(_ note: Notification) {
+        if note.name == NSWindow.didDeminiaturizeNotification || note.name == NSApplication.didUnhideNotification {
+            constrainSettingsWindow()
+        }
+        refreshSettingsExposure()
+    }
+
+    private func constrainSettingsWindow(afterLayout: Bool = true) {
+        guard let window = settings?.window, !window.styleMask.contains(.fullScreen),
+              !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+        let screens = NSScreen.screens
+        @MainActor func liveScreen(_ candidate: NSScreen?) -> NSScreen? {
+            guard let number = candidate?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return nil }
+            for screen in screens {
+                if (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) == number { return screen }
+            }
+            return nil
+        }
+        var target = liveScreen(window.screen)
+        if target == nil { target = liveScreen(surface?.window?.screen) }
+        if target == nil { target = NSScreen.main }
+        if target == nil { target = screens.first }
+        guard let screen = target,
+              let fitted = MainWindowGeometry.fitting(window.frame, in: screen.visibleFrame) else { return }
+        let availableContent = window.contentRect(forFrameRect: screen.visibleFrame).size
+        window.contentMinSize = NSSize(width: min(740, max(0, availableContent.width)),
+                                       height: min(520, max(0, availableContent.height)))
+        if window.frame != fitted { window.setFrame(fitted, display: window.isVisible) }
+        guard afterLayout else { return }
+        // One check after the first SwiftUI layout. There is no move/resize
+        // observer that would fight the user's ordinary window placement.
+        DispatchQueue.main.async { [weak self, weak window] in
+            guard let self, let window, self.settings?.window === window,
+                  !window.inLiveResize, NSEvent.pressedMouseButtons == 0 else { return }
+            window.contentView?.layoutSubtreeIfNeeded()
+            self.constrainSettingsWindow(afterLayout: false)
+        }
+    }
     private func refreshSettingsExposure() {
         guard settingsWindowOpen, let window = settings?.window, host?.isRunning == true else {
             settingsPreview.withdraw()
@@ -1300,16 +1415,22 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func updateSettingsContent() {
         #if canImport(SaytileKit)
         guard profileSwitch == nil else { return }
-        let importer = profileOptions.map { AnyView(ProfileImportSettings(options: $0)) }
+        let importer = PublicReleasePreset.isActive ? nil : profileOptions.map { AnyView(ProfileImportSettings(options: $0)) }
         #else
         let importer: AnyView? = nil
         #endif
-        guard let host else { return }
-        settings?.window?.contentView = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
+        guard let host, let window = settings?.window else { return }
+        let view = NSHostingView(rootView: SettingsView(host:host,inventory:settingsScreens,previewExposure:settingsPreview,navigation:settingsNavigation,domains:modules,profileImport:importer,applicationServices:AnyView(applicationServices),
             requestSecondary: { [weak self] id in self?.panels?.request(id); self?.updatePanels() },
             dismissSpaces: { [weak self] id in self?.panels?.dismiss(id); self?.updatePanels() },
             menuVisibilityChanged: { [weak self] visible in self?.statusItem?.isVisible = visible },
             placementChanged: { [weak self] in self?.updatePanels() }))
+        // The native window owns its bounded outer geometry. Match the existing
+        // profile-content path instead of allowing a new host view to grow it.
+        view.sizingOptions = []
+        view.frame = NSRect(origin: .zero, size: window.contentRect(forFrameRect: window.frame).size)
+        view.autoresizingMask = [.width, .height]
+        window.contentView = view
     }
 
     #if canImport(SaytileKit)
@@ -1446,6 +1567,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     #if canImport(SaytileKit)
     private func switchProfile(_ action: String, source: URL?, groups: [String], token: String) async throws -> ProfileReply {
+        guard !PublicReleasePreset.isActive else {
+            throw NSError(domain: "com.holdsnow.nearpane.profile", code: 3,
+                          userInfo: [NSLocalizedDescriptionKey: "此版本未开放旧测试版的资料导入。当前资料已保留。"])
+        }
         guard updater?.canSwitchProfile != false else {
             throw NSError(domain: "com.holdsnow.nearpane.profile", code: 1,
                           userInfo: [NSLocalizedDescriptionKey: "请先完成或取消应用更新，再切换资料。"])

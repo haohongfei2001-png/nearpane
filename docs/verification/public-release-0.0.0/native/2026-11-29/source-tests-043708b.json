@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_not_final_product_acceptance",
+  "sourceRevision": "043708b12ac63f488e5d17eaccfa5e2a74756dd3",
+  "finishedAt": "2026-11-29T06:21:06.065888+00:00",
+  "compilation": "PASS",
+  "result": "FAIL",
+  "testCount": 1081,
+  "suiteCount": 174,
+  "issueCount": 5,
+  "summary": "✘ Test run with 1081 tests in 174 suites failed after 45.236 seconds with 5 issues.",
+  "issues": [
+    "✘ Test symlinkedInstallationDirectoriesNeverTouchTheirTargets(component:) recorded an issue with 1 argument component → \"Installed\" at OfficialModulesTests.swift:200:9: Expectation failed: an error was expected but none was thrown",
+    "✘ Test newHostLibraryIsIndependentAndReopensWithoutStandaloneRiftlet() recorded an issue at RiftletReleaseTests.swift:14:6: Caught error: .incompatible",
+    "✘ Test savedLibraryRemainsReadableAfterModuleDeletionWithoutStartingBusiness() recorded an issue at RiftletReleaseTests.swift:83:27: Expectation failed: tray.archiveSession",
+    "✘ Test profileProjectionReadsBothEmbeddedWritersAndPreservesRetiredMedia() recorded an issue at IntegratedHostTests.swift:121:13: Expectation failed: status == 0",
+    "✘ Test spacePixelsStayOpaqueWhenSharedBackgroundBecomesTransparent() recorded an issue at SurfaceGlassTests.swift:166:9: Expectation failed: expected == [255, 0, 0, 255]"
+  ],
+  "colorFixtureObservation": {
+    "referenceRGBA": [
+      248,
+      47,
+      33,
+      255
+    ],
+    "pairedRenderingEqual": true,
+    "exactReferenceRGBAExpectation": "FAIL"
+  },
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/tmp/nearpane-public-000-20261129/source-tests-043708b.log",
+    "sha256": "35803f6d79e0a842325d7d295f3d4d69ac04ec882518ecb33925a24e1c0efcf7",
+    "byteCount": 402018
+  },
+  "finalAppLaunched": false,
+  "releaseDecision": "HOLD"
+}

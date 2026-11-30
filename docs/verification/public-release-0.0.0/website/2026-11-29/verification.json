@@ -1,0 +1,65 @@
+{
+  "kind": "isolated-static-site-browser-test",
+  "sourceCommit": "f9644b35cb8372c8491c277d1c922788b6573619",
+  "browser": "Chrome/158.0.8127.38",
+  "baseURL": "http://127.0.0.1:41739/",
+  "date": "2026-11-29T05:54:18.743Z",
+  "checks": [
+    {
+      "viewport": "desktop",
+      "size": [
+        1440,
+        1000
+      ],
+      "musicImmediatelyAfterHero": true,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "HOLDExposesNoDownload": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    },
+    {
+      "viewport": "mobile",
+      "size": [
+        390,
+        844
+      ],
+      "musicImmediatelyAfterHero": true,
+      "realImagesLoaded": true,
+      "modeSwitchPassed": true,
+      "HOLDExposesNoDownload": true,
+      "allHelpPagesLoadWithoutOverflow": true
+    }
+  ],
+  "screenshots": [
+    "desktop-hero.png",
+    "desktop-music.png",
+    "desktop-reading.png",
+    "desktop-release.png",
+    "desktop-help.png",
+    "mobile-hero.png",
+    "mobile-music.png",
+    "mobile-reading.png",
+    "mobile-release.png"
+  ],
+  "errors": [],
+  "sha256": {
+    "desktop-hero.png": "953970a7691bfdaa3871f2b9214b25859ed3cc9b3b38ecca1c46ee0ece370fbd",
+    "desktop-music.png": "686d3bdc8d71bfe2f9e94fe38bf60000ba0bd5d51d27de830dcb49e4f2a0a974",
+    "desktop-reading.png": "6c87b7e2d7303a93ee3ae88b9ef8f2bf7c4b5a9d840af79c4c7cf699a8244c94",
+    "desktop-release.png": "a647c1d7ce7f5a674daffa56642b537c7c39dd48e1a7e169e8e8bd12f2f9042c",
+    "desktop-help.png": "f55ddbb7f46e7f2b8dc1c6f09fc21945017a2b646b42eed560e2211a9ca1d6e8",
+    "mobile-hero.png": "4d74eedb436cf2b9738fd04ac2110e31d72ea1afc8e7091272f1c8d33c74bb58",
+    "mobile-music.png": "742ecf7af4573a291cb081d24c637c13816d97755d04db79432df88e862e7ff3",
+    "mobile-reading.png": "d33df2f8b670657c9e04de48625656f66b1610f27cc4a878b969fe35ac9a8480",
+    "mobile-release.png": "da05aef3daef9d80c70a5b275a8616142a52192d7e48b5c227044248bf2101f2"
+  },
+  "retainedScreenshots": [
+    "desktop-hero.png",
+    "desktop-music.png",
+    "mobile-music.png",
+    "desktop-help.png"
+  ],
+  "scope": "Website files at recorded source commit. Browser runner adds HTTP 304 handling, sourceCommit field and help screenshot. Does not certify app playback, permissions, installation, package signing, notarization or production deployment.",
+  "host": "macOS; isolated temporary Chrome profile; no user browser session",
+  "browserTestSHA256": "497210b2f93c7fdffd724139cfd1870896647f23f36f0bf6cdf772ec66f3d8d0"
+}

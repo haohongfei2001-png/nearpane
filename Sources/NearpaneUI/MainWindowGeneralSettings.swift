@@ -5,6 +5,7 @@ import SwiftUI
 
 struct MainWindowGeneralSettings: View {
     let host: HostSession
+    var boundary: PublicBoundaryAvoidance? = nil
     let menuVisibilityChanged: (Bool) -> Void
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var loginChanging = false
@@ -42,6 +43,10 @@ struct MainWindowGeneralSettings: View {
                         host.setSurfaceHidden(!host.configuration.surfaceHidden)
                     }.accessibilityIdentifier("settings-surface-visible")
                 }
+                if let boundary {
+                    Divider().opacity(0.55)
+                    PublicBoundarySettings(boundary: boundary)
+                }
                 if !host.configuration.showsMenuBarIcon {
                     Divider().opacity(0.55)
                     Button("退出 Nearpane") { NSApp.terminate(nil) }
@@ -65,6 +70,36 @@ struct MainWindowGeneralSettings: View {
                 if enabled { try SMAppService.mainApp.register() }
                 else { try await SMAppService.mainApp.unregister() }
             } catch { loginIssue = error.localizedDescription }
+        }
+    }
+}
+
+struct PublicBoundarySettings: View {
+    let boundary: PublicBoundaryAvoidance
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("窗口避让").font(.system(size: 12, weight: .semibold))
+            Toggle("为 Nearpane 留出桌面边缘", isOn: Binding(get: { boundary.enabled }, set: { value in boundary.setEnabled(value) }))
+                .toggleStyle(.switch).controlSize(.small)
+                .accessibilityIdentifier("settings-public-boundary-enabled")
+            Text("需要辅助功能权限来调整普通窗口的位置与大小。关闭时会恢复 Nearpane 调整过且未被你另行移动的窗口。音乐和截图收录不需要这项权限。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(boundary.status).font(.callout).foregroundStyle(.secondary)
+                .accessibilityIdentifier("settings-public-boundary-status")
+            if boundary.needsPermission || boundary.pendingRecoveryCount > 0 {
+                HStack {
+                    Button("允许调整窗口…") { boundary.requestPermission() }
+                        .accessibilityIdentifier("settings-public-boundary-authorize")
+                    Button("打开辅助功能设置…") { boundary.openPermissionSettings() }
+                }
+                Text("允许后 Nearpane 会自动检查权限；若仍未生效，请重新打开 Nearpane。也可以暂不授权。")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if boundary.pendingRecoveryCount > 0 {
+                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复。请恢复权限或退出目标窗口的全屏状态，再重试退出 Nearpane。")
+                    .font(.callout)
+            }
         }
     }
 }

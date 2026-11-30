@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "35be86cb9c1ebded96dbe3a7fba26dbbe730e064",
+  "compilation": "PASS",
+  "result": "PASS",
+  "testCount": 1120,
+  "suiteCount": 177,
+  "testDurationSeconds": 56.806,
+  "finishedAt": "2026-11-29T10:02:05.692033Z",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)"
+  },
+  "invocation": ["bash", "scripts/test.sh", "--no-parallel", "--sdk", "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"],
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/source-tests-35be86c.log",
+    "sha256": "6878c8798da0273b338fdb91b3712a7a93d4617f900b14f3343c8daf74c3ebde"
+  },
+  "targetedRegression": {
+    "filter": "PlayerConnectionRecoveryTests|PlaybackSessionLifetimeTests|OfficialModulesTests",
+    "result": "PASS",
+    "testCount": 40,
+    "suiteCount": 3,
+    "durationSeconds": 0.421,
+    "finishedAt": "2026-11-29T10:01:06.144042Z",
+    "rawLog": {
+      "path": "/private/tmp/nearpane-public-000-20261129/targeted-tests-35be86c.log",
+      "sha256": "4aa1f36183d93e2e961965c69d73ee3eddc0069cfe33d5c1ebe0e2b4bf116ed1"
+    }
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN_FOR_THIS_SOURCE",
+  "resumeRootCause": "UNDETERMINED; source regression success does not replace the prior real Host resume failure or a new real-player readback.",
+  "releaseDecision": "HOLD"
+}

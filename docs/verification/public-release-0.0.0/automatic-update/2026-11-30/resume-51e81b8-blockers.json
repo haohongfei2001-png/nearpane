@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "purpose": "Read-only continuation check; no new native business PASS",
+  "observedAtUTC": "2026-11-29T19:00:44.515313+00:00",
+  "observedDateAsiaShanghai": "2026-11-30",
+  "decision": "HOLD",
+  "candidate": {
+    "version": "0.0.0",
+    "build": 101,
+    "architecture": "arm64",
+    "sourceCommit": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "releaseMetadataHeadAtStart": "981e093d119084f59bf9ff280335a72b7b51ff4a",
+    "mainHeadAtStart": "b17c1fd27de0cecf340ce79f0a51baa565dacffd",
+    "engineeringDraftID": 462419585,
+    "engineeringDraftIsPublicRelease": false
+  },
+  "installedAppReadback": {
+    "observedAtUTC": "2026-11-29T18:59:55.960266+00:00",
+    "path": "/Applications/Nearpane.app",
+    "sourceCommit": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "sourceState": "clean",
+    "hostExecutableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "liveSignatureValid": true,
+    "screenLocked": true,
+    "unlockedConsole": false,
+    "foregroundBundleID": "com.apple.loginwindow",
+    "inputActionsIssued": false,
+    "privateInspectionSHA256": "1aa03241e3bf46bd21b771a5a94a71b35889b9a17f9209d9ea50fe517c826df2"
+  },
+  "frozenProductsReadback": [
+    {
+      "name": "Nearpane-0.0.0-101-arm64.dmg",
+      "bytes": 28538711,
+      "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e"
+    },
+    {
+      "name": "Nearpane-0.0.0-101-arm64.zip",
+      "bytes": 24727418,
+      "sha256": "f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd"
+    }
+  ],
+  "websiteReadback": {
+    "releaseManifest": {
+      "url": "https://nearpane.com/release.json",
+      "httpStatus": 200,
+      "bytes": 530,
+      "sha256": "efa729d8e615d4068a7f6fbc66e7940c58741faeb84b95fd2cd63f8a2658512f",
+      "status": "HOLD",
+      "download": null,
+      "sourceCommit": null
+    },
+    "appcast": {
+      "url": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "httpStatus": 200,
+      "bytes": 629,
+      "sha256": "7dd3587433a9246b8e270ec0b4cf3e9cbbea7a3a085e1850364f977d4af61159",
+      "itemCount": 0,
+      "scope": "Same bytes as the previously signature-verified empty production feed; no new signature invocation"
+    }
+  },
+  "browserReadback": {
+    "connectedFamily": "edge",
+    "connectionType": "extension",
+    "scope": "Connection documentation and open-tab metadata only",
+    "targetPageInteraction": false,
+    "sameMacIntegrationProven": false,
+    "priorHostAccessPolicyBlock": "Still binding; no bypass or new target-page attempt"
+  },
+  "remainingNativeActions": [
+    "One real track: artwork identity, correct lyric source, two adjacent lines, an ordinary inter-line interval, and pause retention",
+    "Controlled in-product screenshot: actual selection, expected pixels and contents, collection, Nearpane exclusion, remaining consecutive capture and in-flight cancel scope",
+    "Same-Mac permitted real AI draft: two self-owned screenshots, visible attachments, no send, and basic drag",
+    "One necessary permission: ordinary OS UI denial, clear product guidance, ordinary reauthorization, and real function recovery"
+  ],
+  "requiredManualPrecondition": "The user normally unlocks the Mac; no automated unlock or credential handling",
+  "publicationAfterNativeQualification": "Run the existing 18-check prepublish gate against this source and Host hash, publish a separate formal product Release with the frozen bytes, then perform the real website download readback and final gate",
+  "historicalLimitsPreserved": [
+    "The earlier 3616x1566 applicationScreenshot has no matching controlled perform receipt and remains NOT_QUALIFIED",
+    "Good To Go / LRCLIB 10481852 source-body mismatch remains FAIL for that source; another successful track or local LRC does not overwrite it",
+    "Historical 7f business and 9e lyric observations retain their original source and sub-scope",
+    "No new build, signing, notarization, automatic-update test, or installation CI was run"
+  ],
+  "privateEvidenceDirectory": "~/Library/Caches/NearpanePublicAcceptance/automatic101-51e81b8/acceptance/release-resume-20261130"
+}

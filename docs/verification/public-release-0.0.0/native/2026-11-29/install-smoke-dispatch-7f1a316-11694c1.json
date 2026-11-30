@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "scope": "single_fresh_runner_installation_dispatch_only",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "driverRevision": "11694c141d928d20c432e46406a363829c5651d3",
+  "workflowRun": 46266578227,
+  "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46266578227",
+  "createdAt": "2026-11-29T13:16:27Z",
+  "dispatchCountByThisTask": 1,
+  "preflight": {
+    "exactRemoteDriverHead": true,
+    "noNewSameTargetInstallationRun": true,
+    "latestPriorRun": 46263468731,
+    "draft": {
+      "id": 462329518,
+      "tag": "nearpane-engineering-0.0.0-101-7f1a316",
+      "target": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "draft": true,
+      "prerelease": true,
+      "publishedAt": null
+    },
+    "asset": {
+      "id": 808295704,
+      "name": "Nearpane-0.0.0-101-arm64.dmg",
+      "size": 28689560,
+      "state": "uploaded",
+      "serverDigest": "sha256:0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df"
+    }
+  },
+  "publicApplicationReleasePerformed": false,
+  "productBytesChanged": false,
+  "userMacGUIOperated": false,
+  "statusAtDispatchReadback": "in_progress",
+  "recordedAt": "2026-11-29T13:17:29.391875+00:00"
+}

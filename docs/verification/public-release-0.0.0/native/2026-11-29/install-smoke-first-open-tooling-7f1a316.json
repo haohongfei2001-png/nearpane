@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "candidateSourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "scope": "first_open_acceptance_tooling_validation_only_not_product_or_live_AX_acceptance",
+  "status": "PASS",
+  "checkedAt": "2026-11-29T13:12:51.031214+00:00",
+  "applicationStarted": false,
+  "GUIInputExecuted": false,
+  "workflowDispatched": false,
+  "productBytesChanged": false,
+  "checks": {
+    "exactNativeHelperCompile": {
+      "status": "PASS",
+      "sdk": "macOSX26.5",
+      "host": "macOS27 arm64",
+      "command": "xcrun swiftc -sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk -parse-as-library public-000-session.swift -o session"
+    },
+    "pureNativeDialogAndPathPolicy": {
+      "status": "PASS",
+      "cases": 21,
+      "scope": "string/path classification only, without AX reading or input"
+    },
+    "mockedPythonProcessAndTokenCases": {
+      "status": "PASS",
+      "tests": 5,
+      "scope": "single Popen continuation, timeout preservation, refusal/repeated action guards, no process signal, low-sensitive HTTP and token isolation"
+    },
+    "pythonSyntax": "PASS",
+    "workflowNarrowTokenScope": "PASS",
+    "diffWhitespace": "PASS"
+  },
+  "files": {
+    "scripts/acceptance/public-000-session.swift": "47e6b7dcf5e41c95552c247a0d3e3c868a06e338af06a1e0fbea4a1728a91300",
+    "scripts/acceptance/public-000-install-smoke.py": "8c8f0fcf0fcf7750e12961bc5f7b36a0f1f9da977e3b3b26647f8657ee5e69fa",
+    ".github/workflows/public-release-000.yml": "d5013e9bc43b512daa2e983e012f0d3603f223adef8e8c9a45afe7fb2d4fec4a"
+  },
+  "verificationScripts": {
+    "python": {
+      "sha256": "31c3b25733893fae03a4fa38b324dd8c38fa31d7b11b32e8ab77fe9e14be9a78"
+    },
+    "nativePurePolicy": {
+      "sha256": "6d5ee5a5b2dcc2c193dedcda202c0d1d7d3c686dba2e157f99e74cb3606bac5a"
+    }
+  },
+  "remoteCoordinationReadback": {
+    "head": "ad33bf350a6a65abe78880ff52d942269c4bf673",
+    "latestInstallationRun": 46263468731,
+    "status": "completed",
+    "conclusion": "failure",
+    "noNewDispatchByThisAgent": true
+  },
+  "remainingActualValidation": "After parent publishes metadata, one fresh runner must execute the exact signed 7f package with unchanged startup/profile/window/kernel-exit/restart gates. AX request acceptance alone cannot pass them.",
+  "review": {
+    "independentReviewer": "website_release",
+    "observedSystemIdentifier": "com.apple.coreservices.uiagent",
+    "identifierVerifiedFrom": "Actual system Info.plist and codesign display, read-only; no UI action",
+    "correctedIdentifiers": 2
+  }
+}

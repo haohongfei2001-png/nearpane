@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "observedAt": "2026-11-29T09:49:06.865191Z",
+  "scope": "Isolated native build and readback of the opt-in diagnostic channel; not a player command or Host business acceptance.",
+  "sourceBase": "c54246ee1319adabfe156d28c93bb40cd3a44b8c",
+  "sourceFiles": {
+    "Products/LyricTile/Sources/CPlayerBridge/CPlayerBridge.m": "04cc289cff76518287fd2722868f9ae909a7f9283e12195629d4d629424205aa",
+    "Products/LyricTile/Sources/CPlayerBridge/include/CPlayerBridge.h": "cdc596b2da078e8f435efdba22aa02c374d607a7177f21dfcca4f37b2c2eeda3"
+  },
+  "nativeCompile": { "exitCode": 0, "compiler": "Apple clang", "sdk": "MacOSX26.5.sdk", "warnings": 0 },
+  "probe": { "pid": 19779, "exitCode": 0, "commandsSent": 0, "playerReads": 0, "guiActions": 0 },
+  "channel": {
+    "environment": "NEARPANE_TRANSPORT_DIAGNOSTICS=1",
+    "subsystem": "com.holdsnow.lyrictile.playback",
+    "category": "Transport",
+    "enabledByDefault": false,
+    "maximumRecordsPerProcess": 128,
+    "fields": ["phase", "pid", "expected_start", "observed_start", "status", "event_class", "event_id"],
+    "mediaMetadataIncluded": false,
+    "readbackExitCode": 0,
+    "matchingRecords": 1,
+    "observedMessage": "phase=diagnostic_channel_probe pid=19779 expected_start=0 observed_start=0 status=0 event_class=0 event_id=0"
+  },
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/transport-diagnostic-probe/channel-readback.json",
+    "sha256": "a2f1b5760660553a308233f4346d65b5f74e744a4cadd66d7a19db1455362885"
+  },
+  "businessVerdict": "NOT_RUN",
+  "resumeRootCause": "UNDETERMINED; the prior signed Host failure remains recorded independently."
+}

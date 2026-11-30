@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "a503fe99b0594110ac0f8ba2512ee2531d3c137f",
+  "compilation": "PASS",
+  "result": "FAIL",
+  "testCount": 1091,
+  "suiteCount": 174,
+  "testDurationSeconds": 51.971,
+  "finishedAt": "2026-11-29T07:31:00.238565+00:00",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/private/tmp/nearpane-public-000-20261129/source-tests-a503fe9.log",
+    "sha256": "4495fb6f2f8e72707f0941729c86db8aa11d7da7ce0a23c9bc03057048edf1ea",
+    "byteCount": 394068
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN",
+  "releaseDecision": "HOLD",
+  "issueCount": 4,
+  "failures": [
+    {
+      "suite": "NotebookLayoutIsolationTests",
+      "test": "unavailableOrDisabledNotebookIsNotMigratedByPanelLayout(publicRelease:)",
+      "arguments": [
+        true,
+        false
+      ],
+      "issueCount": 4,
+      "assertions": [
+        {
+          "file": "Tests/NearpaneUITests/NotebookLayoutIsolationTests.swift",
+          "line": 40,
+          "expectation": "The existing notebook file bytes remain unchanged."
+        },
+        {
+          "file": "Tests/NearpaneUITests/NotebookLayoutIsolationTests.swift",
+          "line": 41,
+          "expectation": "Layout does not create the v1 migration backup for an unavailable or disabled notebook."
+        }
+      ],
+      "scope": "real file mutations in isolated test fixtures; no personal data used"
+    }
+  ],
+  "pipeline": "STOPPED_BEFORE_SIGNED_BUILD"
+}

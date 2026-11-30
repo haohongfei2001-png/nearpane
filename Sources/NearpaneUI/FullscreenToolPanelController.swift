@@ -212,12 +212,16 @@ private struct ToolPresentation: Equatable {
     }
 
     private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules) -> FullscreenWorkspaceLayout? {
-        FullscreenWorkspaceLayout(on: screen, settings: settings,
+        let showsNotebook = host.registry.manifests.contains { $0.id == BuiltinCatalog.memo }
+            && host.registry.preferences.contains { $0.id == BuiltinCatalog.memo && $0.enabled }
+        return FullscreenWorkspaceLayout(on: screen, settings: settings,
             enabledModuleIDs: host.registry.preferences.filter(\.enabled).map(\.id),
             pinnedCount: host.registry.pinnedModules.count, expandedSample: host.registry.expandedID != nil,
             voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount, lyricsHeight: domains.lyricsHeight,
-            notesHeight: domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)),
-            notesMinimumHeight: domains.notebook.sidebarMinimumHeight, voiceMinimumHeight: domains.voiceMinimumHeight)
+            notesHeight: showsNotebook
+                ? domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)) : 44,
+            notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
+            voiceMinimumHeight: domains.voiceMinimumHeight)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {

@@ -1,0 +1,916 @@
+{
+  "format": 1,
+  "status": "IN_PROGRESS",
+  "releaseDecision": "HOLD",
+  "sourceRevision": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+  "task": "Nearpane 0.0.0 ordinary candidate launch and real Music control, phase 4 early",
+  "observedAtUTC": "2026-11-29T11:08:28Z",
+  "evidenceCutoff": {
+    "lastSelectedMusicReadbackUTC": "2026-11-29T10:55:13.169519+00:00",
+    "transportLastEventAsLogged": "2026-11-29 18:54:42.479676+0800",
+    "transportClock": "Original unified-log timestamps include +0800; independent player readbacks use UTC."
+  },
+  "candidate": {
+    "version": "0.0.0",
+    "build": 100,
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "executableSHA256": "85f3528a6124d18e9ff2fecb47d6d2c1fe3f48eecff1fc44cf9645121fbc035b",
+    "liveCDHash": "2b6075990b3feb7d60e3a1cc5463afc49b9f7e33",
+    "liveSignatureValid": true,
+    "pid": 65308,
+    "processBirthMicros": 1795948884593230,
+    "launchAtUTC": "2026-11-29T10:41:24.654821+00:00",
+    "launch": "ordinary open, no fixture/native-verification flags",
+    "launchExit": 0,
+    "signatureVerifyExit": 0,
+    "transportDiagnosticOptIn": true,
+    "signing": "DEVELOPER_ID",
+    "notarization": "NOT_YET_NOTARIZED_ENGINEERING_CANDIDATE",
+    "priorPackageEvidence": [
+      {
+        "file": "package-verification-88d623b-pre-notary.json",
+        "bytes": 5411,
+        "sha256": "e5cd46a942da5cd8bd337830234b7e99caeb9b730016827b6aa8ab8ffab6cadf"
+      },
+      {
+        "file": "native-package-readback-88d623b-pre-notary.json",
+        "bytes": 4281,
+        "sha256": "44f0e009fbcd11781c5b78a232a1bb3abbc64a8ce4e37ae6bc24998d704e6543"
+      }
+    ],
+    "gatekeeperScope": "The 88d pre-notary package readback reports Gatekeeper rejection. This normal local build-directory launch is not a quarantine/DMG/clean-install qualification; 9e notarization does not transfer."
+  },
+  "environment": {
+    "macEvidenceRoot": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/88d623b-20261129T1033",
+    "freshIsolatedProfileHome": true,
+    "cleanOS": false,
+    "freshTCCAccount": false,
+    "oldStandaloneDataImported": false,
+    "unlockedConsoleAtInitialReadback": true,
+    "initialHomeEntries": [
+      "Downloads"
+    ],
+    "applicationSupportPrecreated": false,
+    "profileContentsRead": false,
+    "preferencesPlistValuesRead": false
+  },
+  "ordinaryFirstLaunch": {
+    "result": "PASS_SCOPED_FRESH_PROFILE_INITIALIZATION",
+    "baselineSource": "profile-scope.json",
+    "launchSource": "normal-launch.json",
+    "directoryExistenceAndBirthReadback": [
+      {
+        "relativeToFreshHome": "Library",
+        "exists": true,
+        "directory": true,
+        "createdAtUTC": "2026-11-29T10:41:24.755150+00:00"
+      },
+      {
+        "relativeToFreshHome": "Library/Application Support",
+        "exists": true,
+        "directory": true,
+        "createdAtUTC": "2026-11-29T10:41:24.755362+00:00"
+      },
+      {
+        "relativeToFreshHome": "Library/Application Support/Nearpane Alpha Profiles",
+        "exists": true,
+        "directory": true,
+        "createdAtUTC": "2026-11-29T10:41:24.755466+00:00"
+      }
+    ],
+    "initialCandidateWindows": {
+      "source": "initial-windows.json",
+      "mainWindowObserved": true,
+      "sidebarObserved": true
+    },
+    "initialModules": {
+      "source": "initial-main-tree.json",
+      "music": {
+        "preinstalledDescriptionObserved": true,
+        "enabledCheckboxIdentifier": "module-enabled-com.holdsnow.nearpane.lyrictile",
+        "enabledCheckboxValue": 1
+      },
+      "riftlet": {
+        "initialState": "NOT_INSTALLED_DOWNLOAD_AVAILABLE",
+        "downloadIdentifier": "module-download-com.holdsnow.nearpane.riftlet",
+        "downloadButtonEnabled": true
+      },
+      "catalogScope": "Initial main-window AX exposes the two public module cards; this receipt does not inspect or qualify all background services."
+    },
+    "limits": "Fresh task-owned profile on an existing macOS user, with normal open and no native-verification/fixture launch arguments. Does not qualify a clean OS, first TCC grant/refusal, Gatekeeper install or normal quit recovery."
+  },
+  "music": {
+    "overallControlResult": "NOT_ACCEPTED",
+    "source": "Actual Apple Music and task-owned CC test tracks; candidate normal UI controls plus independent read-only Music observations.",
+    "hover": {
+      "result": "PASS_SCOPED_MOUSE_MOVE_AND_VISIBLE_NATIVE_CONTROLS",
+      "actionSource": "music-hover-first.json",
+      "event": "mouseMoved",
+      "issued": true,
+      "beforeSource": "initial-sidebar-tree.json",
+      "beforeNodeCount": 6,
+      "afterSource": "music-hover-tree.json",
+      "afterNodeCount": 16,
+      "observedEnabledControls": [
+        "backward.end.fill",
+        "lyric-playback-toggle",
+        "forward.end.fill",
+        "AXSlider"
+      ],
+      "windowID": 125323,
+      "bounds": [
+        1664,
+        46,
+        240,
+        192
+      ],
+      "limit": "Native pointer event and AX visibility; no pixel-level visual approval or artwork/lyrics qualification."
+    },
+    "initialPlay": {
+      "result": "PASS_SCOPED_HOST_PLAY",
+      "actionSource": "music-play-action.json",
+      "nativeAXPressIssued": true,
+      "before": {
+        "source": "music-play-action.json",
+        "windowID": 125323,
+        "bounds": [
+          1664,
+          46,
+          240,
+          192
+        ],
+        "track": "Go",
+        "playbackButton": "播放",
+        "positionSeconds": 57.726
+      },
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:42:56.786953+0800",
+        "finishedAsLogged": "2026-11-29 18:42:57.057981+0800",
+        "phases": [
+          "command_play_begin",
+          "bridge_command_dispatch",
+          "bridge_command_delivered",
+          "command_play_readback_confirmed"
+        ],
+        "statusCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": true,
+        "readbackConfirmed": true
+      },
+      "independentReadbacks": [
+        {
+          "source": "music-play-readback-1.json",
+          "atUTC": "2026-11-29T10:43:00.233931+00:00",
+          "state": "playing",
+          "positionSeconds": 60.89400100708,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        },
+        {
+          "source": "music-play-readback-2.json",
+          "atUTC": "2026-11-29T10:43:21.311949+00:00",
+          "state": "playing",
+          "positionSeconds": 81.97200012207,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        }
+      ],
+      "limit": "Initial paused presentation is established by the native Play control and 57.726-second AX value; the independent Music readbacks establish actual playing afterward."
+    },
+    "pauseAndRetainedBoard": {
+      "result": "PASS_SCOPED_HOST_PAUSE_AND_RETAINED_BOARD",
+      "actionSource": "music-pause-action.json",
+      "nativeAXPressIssued": true,
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:44:23.152107+0800",
+        "finishedAsLogged": "2026-11-29 18:44:23.364828+0800",
+        "phases": [
+          "command_pause_begin",
+          "bridge_command_dispatch",
+          "bridge_command_delivered",
+          "command_pause_readback_confirmed"
+        ],
+        "statusCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": true,
+        "readbackConfirmed": true
+      },
+      "independentReadbacks": [
+        {
+          "source": "music-pause-readback-1.json",
+          "atUTC": "2026-11-29T10:44:26.415540+00:00",
+          "state": "paused",
+          "positionSeconds": 144.039001464844,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        },
+        {
+          "source": "music-pause-readback-2.json",
+          "atUTC": "2026-11-29T10:44:40.902674+00:00",
+          "state": "paused",
+          "positionSeconds": 144.039001464844,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        }
+      ],
+      "retainedBoardBeforeResume": {
+        "source": "music-resume-after-pause-action.json",
+        "windowID": 125323,
+        "bounds": [
+          1664,
+          46,
+          240,
+          192
+        ],
+        "track": "Go",
+        "playbackButton": "播放",
+        "positionSeconds": 144.039
+      }
+    },
+    "resume": {
+      "result": "PASS_SCOPED_HOST_RESUME",
+      "actionSource": "music-resume-after-pause-action.json",
+      "nativeAXPressIssued": true,
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:44:44.948275+0800",
+        "finishedAsLogged": "2026-11-29 18:44:45.143249+0800",
+        "phases": [
+          "command_play_begin",
+          "bridge_command_dispatch",
+          "bridge_command_delivered",
+          "command_play_readback_confirmed"
+        ],
+        "statusCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": true,
+        "readbackConfirmed": true
+      },
+      "independentReadbacks": [
+        {
+          "source": "music-resume-after-pause-readback-1.json",
+          "atUTC": "2026-11-29T10:44:48.103204+00:00",
+          "state": "playing",
+          "positionSeconds": 146.973999023438,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        },
+        {
+          "source": "music-resume-after-pause-readback-2.json",
+          "atUTC": "2026-11-29T10:45:19.494253+00:00",
+          "state": "playing",
+          "positionSeconds": 178.365997314453,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        }
+      ]
+    },
+    "next": {
+      "result": "FAIL",
+      "attempts": [
+        {
+          "actionSource": "music-next-action.json",
+          "uiActionAtUTC": "2026-11-29T10:47:01.728450+00:00",
+          "nativeAXPressIssued": true,
+          "before": {
+            "source": "music-next-action.json",
+            "windowID": 125323,
+            "bounds": [
+              1664,
+              46,
+              240,
+              192
+            ],
+            "track": "Good To Go",
+            "playbackButton": "暂停",
+            "positionSeconds": 66.131
+          },
+          "trace": {
+            "source": "music-control-diagnostics-through-seek.json",
+            "startedAsLogged": "2026-11-29 18:47:02.736629+0800",
+            "finishedAsLogged": "2026-11-29 18:47:04.344722+0800",
+            "phases": [
+              "command_next_begin",
+              "bridge_command_dispatch",
+              "bridge_command_delivered",
+              "command_next_dispatch_attempted_unconfirmed"
+            ],
+            "statusCodes": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "targetPID": [
+              75625
+            ],
+            "bridgeDelivered": true,
+            "readbackConfirmed": false
+          },
+          "independentReadback": {
+            "source": "music-next-readback.json",
+            "atUTC": "2026-11-29T10:47:05.904696+00:00",
+            "state": "playing",
+            "positionSeconds": 69.48999786377,
+            "track": "Good To Go",
+            "artist": "Josh Woodward",
+            "durationSeconds": 187.45100402832
+          },
+          "result": "BRIDGE_DELIVERED_BUT_UNCONFIRMED_AND_TRACK_UNCHANGED"
+        },
+        {
+          "actionSource": "music-next-complete-queue-action.json",
+          "uiActionAtUTC": "2026-11-29T10:51:14.303766+00:00",
+          "nativeAXPressIssued": true,
+          "before": {
+            "source": "music-next-complete-queue-action.json",
+            "windowID": 125323,
+            "bounds": [
+              1664,
+              46,
+              240,
+              192
+            ],
+            "track": "Good To Go",
+            "playbackButton": "暂停",
+            "positionSeconds": 28.327
+          },
+          "trace": {
+            "source": "music-control-diagnostics-through-seek.json",
+            "startedAsLogged": "2026-11-29 18:51:15.346643+0800",
+            "finishedAsLogged": "2026-11-29 18:51:15.347535+0800",
+            "phases": [
+              "command_next_begin",
+              "entry_missing_application",
+              "bridge_read_response",
+              "command_next_rejected_before_dispatch"
+            ],
+            "statusCodes": [
+              0,
+              -600,
+              -600,
+              0
+            ],
+            "targetPID": [
+              75625
+            ],
+            "bridgeDelivered": false,
+            "readbackConfirmed": false
+          },
+          "independentReadback": {
+            "source": "music-next-complete-queue-readback.json",
+            "atUTC": "2026-11-29T10:51:18.329914+00:00",
+            "state": "playing",
+            "positionSeconds": 31.55299949646,
+            "track": "Good To Go",
+            "artist": "Josh Woodward",
+            "durationSeconds": 187.45100402832
+          },
+          "result": "PRE_READ_ENTRY_MISSING_APPLICATION_MINUS_600_REJECTED_BEFORE_DISPATCH"
+        }
+      ],
+      "correction": "The second Host Next attempt was not delivered. A native AX press being issued is separate from the player transport sending a command.",
+      "queueEvidence": {
+        "ownedPlaylistID": 4664,
+        "trackOrder": [
+          "Good To Go",
+          "Go"
+        ],
+        "trackPersistentIDs": [
+          "C15C802CB78DE1D0",
+          "3960A29D13DC1058"
+        ],
+        "orderSource": "music-queue-order-only.json",
+        "shuffleEnabled": false,
+        "repeatMode": "off",
+        "enabledSource": "music-queue-enabled-readback.json",
+        "bothTracksEnabled": true,
+        "completeQueuePreparationSource": "owned-complete-playlist-preparation.json",
+        "completeQueuePreparedAtUTC": "2026-11-29T10:50:46.280716+00:00",
+        "scope": "The complete task-owned playlist was prepared externally before the second attempt. It is not a successful Host Next action."
+      },
+      "externalDiagnostic": {
+        "actionSource": "music-next-external-diagnostic.json",
+        "atUTC": "2026-11-29T10:52:24.498063+00:00",
+        "code": 0,
+        "independentReadback": {
+          "source": "music-next-external-observed.json",
+          "atUTC": "2026-11-29T10:52:29.073885+00:00",
+          "state": "playing",
+          "positionSeconds": 3.980999946594,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        },
+        "classification": "SINGLE_EXTERNAL_APPLESCRIPT_DIAGNOSTIC_ONLY_NOT_HOST_NEXT_PASS_NOT_AUTOMATIC_RETRY"
+      },
+      "rootCause": "Still under diagnosis; no music-control fix is qualified by this receipt."
+    },
+    "previous": {
+      "result": "OBSERVED_CURRENT_TRACK_RESTART_ONLY",
+      "actionSource": "music-previous-action.json",
+      "nativeAXPressIssued": true,
+      "before": {
+        "source": "music-previous-action.json",
+        "windowID": 125323,
+        "bounds": [
+          1664,
+          46,
+          240,
+          192
+        ],
+        "track": "Go",
+        "playbackButton": "暂停",
+        "positionSeconds": 43.028
+      },
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:53:08.356158+0800",
+        "finishedAsLogged": "2026-11-29 18:53:08.870400+0800",
+        "phases": [
+          "command_previous_begin",
+          "bridge_command_dispatch",
+          "bridge_command_delivered",
+          "command_previous_readback_confirmed"
+        ],
+        "statusCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": true,
+        "readbackConfirmed": true
+      },
+      "independentReadback": {
+        "source": "music-previous-readback.json",
+        "atUTC": "2026-11-29T10:53:11.388863+00:00",
+        "state": "playing",
+        "positionSeconds": 2.617000102997,
+        "track": "Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 226.453002929688
+      },
+      "previousTrackChange": "NOT_VERIFIED",
+      "limit": "Go remained the current song and its position returned to 2.617 seconds. A transport confirmation is not evidence of switching to the previous song."
+    },
+    "laterPause": {
+      "result": "FAIL_PRE_READ_REJECTION",
+      "actionSource": "music-pause-before-riftlet.json",
+      "uiActionAtUTC": "2026-11-29T10:53:14.247925+00:00",
+      "nativeAXPressIssued": true,
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:53:15.326582+0800",
+        "finishedAsLogged": "2026-11-29 18:53:15.326993+0800",
+        "phases": [
+          "command_pause_begin",
+          "entry_missing_application",
+          "bridge_read_response",
+          "command_pause_rejected_before_dispatch"
+        ],
+        "statusCodes": [
+          0,
+          -600,
+          -600,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": false,
+        "readbackConfirmed": false
+      },
+      "actualMeaning": "entry_missing_application and bridge_read_response returned -600; command_pause_rejected_before_dispatch. No player pause command was sent.",
+      "playerIdentityEvidence": "Transport consistently records target PID 75625 and expected start 1795796950919740. Later independent Music readbacks succeed; this whitelist does not contain a separate new process-identity inspection proving the live Music PID/birth at the rejection instant.",
+      "limit": "The earlier pause/resume successes remain valid scoped observations, but they do not make the whole control path reliable."
+    },
+    "physicalSeek": {
+      "result": "PASS_SCOPED_SEEK_WHILE_PLAYING",
+      "actionSource": "music-physical-seek-paused.json",
+      "sourceFilenameCorrection": "The word paused in this raw filename is an operator naming error. The evidence is a playing-state seek.",
+      "command": "click-slider-progress",
+      "delivery": "physicalMouseEvents",
+      "axActionUsed": false,
+      "mouseMovedPosted": true,
+      "mouseDownPosted": true,
+      "mouseUpPosted": true,
+      "oldAXPositionSeconds": 93.357,
+      "requestedBoundsFraction": 0.5,
+      "trace": {
+        "source": "music-control-diagnostics-through-seek.json",
+        "startedAsLogged": "2026-11-29 18:54:42.256532+0800",
+        "finishedAsLogged": "2026-11-29 18:54:42.479676+0800",
+        "phases": [
+          "command_seek_begin",
+          "bridge_command_dispatch",
+          "bridge_command_delivered",
+          "command_seek_readback_confirmed"
+        ],
+        "statusCodes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "targetPID": [
+          75625
+        ],
+        "bridgeDelivered": true,
+        "readbackConfirmed": true
+      },
+      "independentReadbacks": [
+        {
+          "source": "music-physical-seek-paused-readback.json",
+          "atUTC": "2026-11-29T10:54:45.271625+00:00",
+          "state": "playing",
+          "positionSeconds": 115.81600189209,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        },
+        {
+          "source": "music-after-seek-confirm-2.json",
+          "atUTC": "2026-11-29T10:55:13.169519+00:00",
+          "state": "playing",
+          "positionSeconds": 143.712005615234,
+          "track": "Go",
+          "artist": "Josh Woodward",
+          "durationSeconds": 226.453002929688
+        }
+      ],
+      "pausedSeek": "NOT_RUN",
+      "pausePreservationDuringSeek": "NOT_RUN",
+      "limit": "One physical progress-slider click and subsequent playing-state advancement; not a paused-state seek or a full scrub/clock/audio-synchronization qualification."
+    },
+    "excludedAttempt": {
+      "source": "music-pause-for-diagnostic.json",
+      "nativeAXPressIssued": false,
+      "result": "NO_ACTION_ISSUED_NOT_COUNTED_AS_HOST_PAUSE"
+    },
+    "preparationReadbackCaveats": [
+      {
+        "source": "owned-playlist-preparation.json",
+        "result": "External command followed by -1728 while immediately reading persistent ID; subsequent owned-playlist-preparation-observed.json observes the selected task-owned playlist. Not a Host transport failure or pass."
+      },
+      {
+        "source": "music-queue-order-diagnostic.json",
+        "result": "Read-only current-playlist name query returned -1728; music-queue-order-only.json then successfully read the known owned playlist directly."
+      }
+    ],
+    "unqualified": [
+      "Whole music-control path",
+      "Host next track",
+      "Previous-song identity change",
+      "Paused seek",
+      "Whole-song/audio synchronization",
+      "Album artwork correctness",
+      "Fresh permission grant/refusal/recovery",
+      "Player-exit board removal",
+      "Other players and player competition"
+    ]
+  },
+  "riftlet": {
+    "initialCatalogState": "DOWNLOAD_AVAILABLE",
+    "businessAcceptance": "NOT_COVERED_BY_THIS_PHASE4_EARLY_RECEIPT"
+  },
+  "rawReceiptIndex": [
+    {
+      "file": "profile-scope.json",
+      "bytes": 414,
+      "sha256": "5102e25d1a1ed9cd067ba58497db1d38d422eda39a34077a7d777467ae568bb6"
+    },
+    {
+      "file": "normal-launch.json",
+      "bytes": 680,
+      "sha256": "872a382c3fa633fa5d7768a9fef27e3db74da97aa999e5dda50c1d0fd7017540"
+    },
+    {
+      "file": "candidate-binding.json",
+      "bytes": 462,
+      "sha256": "091a4b94e2226f92d706066b6c06b1655d7e1e3e88bc671817c758bda8a82e21"
+    },
+    {
+      "file": "initial-identity.json",
+      "bytes": 1392,
+      "sha256": "d4fd18ea9a370510e2815388454e8288bfecc5308599bf7b4c21ad0adf5c495b"
+    },
+    {
+      "file": "initial-windows.json",
+      "bytes": 684,
+      "sha256": "f62d8b433b71315e0f06550c83434bc32867e21094532523ca0eef30998fc4e8"
+    },
+    {
+      "file": "initial-main-tree.json",
+      "bytes": 10744,
+      "sha256": "09e95da2f2313b3487dc14c5f8a065aa95dfdb93cc935fe2858f97c1aacd46e1"
+    },
+    {
+      "file": "initial-sidebar-tree.json",
+      "bytes": 2399,
+      "sha256": "ebce62220c561f3bad015a0c79e280ffa87b24a34d9ae36f774e1cd71c39cdf3"
+    },
+    {
+      "file": "music-after-reconnect.json",
+      "bytes": 195,
+      "sha256": "72ede1abf503673cf351791f0659d6758039d605c2b9b6fd9274b330832e9bd0"
+    },
+    {
+      "file": "music-after-seek-confirm-2.json",
+      "bytes": 189,
+      "sha256": "69ccff23329d922668deefce177a72b7d0078e973c41159698c147029e8791cc"
+    },
+    {
+      "file": "music-control-diagnostics-through-seek.json",
+      "bytes": 54261,
+      "sha256": "c820d51483c69dd5c478d550220d0e0cf094fa551aec4a8dda613cea27738b32"
+    },
+    {
+      "file": "music-hover-before-seek.json",
+      "bytes": 641,
+      "sha256": "c4657364cf9c450fb5693e353f69196fdc8e9b87f0274c8e4ab0ca5d7d196169"
+    },
+    {
+      "file": "music-hover-first.json",
+      "bytes": 657,
+      "sha256": "30fe13bcd90f349fd89a935cb926c5a5f47b5c9202fc7d0a4c2ebac89bd392bb"
+    },
+    {
+      "file": "music-hover-tree.json",
+      "bytes": 5666,
+      "sha256": "e89de767b81f826405b5defc0a0a54b615c1df571d5e476362e33bdec70e017d"
+    },
+    {
+      "file": "music-next-action.json",
+      "bytes": 7767,
+      "sha256": "f3a1f9ea7d9496dc608f2f8792bf7b49cf7e5012054d24821dee9073eeb24fa7"
+    },
+    {
+      "file": "music-next-after-tree.json",
+      "bytes": 5659,
+      "sha256": "266787701d905685ff5d03e3f2f3c789256287c41cc1bb984de77c6bc77356c1"
+    },
+    {
+      "file": "music-next-complete-queue-action.json",
+      "bytes": 7760,
+      "sha256": "8c184d5c9877f6b24de8c43cd0320cabac15d9b395e0ead630372f40323e7aa4"
+    },
+    {
+      "file": "music-next-complete-queue-readback.json",
+      "bytes": 194,
+      "sha256": "0a0a7cc075533f4ff121c3f42b8a922f994ae0283dfb8d7cbd712a5a34d707ba"
+    },
+    {
+      "file": "music-next-external-diagnostic.json",
+      "bytes": 258,
+      "sha256": "16d9f0ee57de597f9e139947148b536e7cfdf07fdfbe9367b72e4d9cbc7aa8f0"
+    },
+    {
+      "file": "music-next-external-observed.json",
+      "bytes": 187,
+      "sha256": "89980a11412d91e5e718fa809cdd6330fd84f69b3936523ab7bc14f4477e0c06"
+    },
+    {
+      "file": "music-next-log-request.json",
+      "bytes": 229,
+      "sha256": "5744730049b0391cec7e34596d5f455970dbec4c4028a5498f945ee93f221fbb"
+    },
+    {
+      "file": "music-next-readback.json",
+      "bytes": 194,
+      "sha256": "6da8c84647298890179e3594e6dadf8afe2959425676aa37f5c8956c62c8b58e"
+    },
+    {
+      "file": "music-next-transport.json",
+      "bytes": 6387,
+      "sha256": "ec4461247c09ed333fbf96dffd8eaaf78a7a88552ce934e7c250decfa238c07f"
+    },
+    {
+      "file": "music-pause-action.json",
+      "bytes": 7730,
+      "sha256": "6a2db61b08f5ef83e5f8c7cb08f444b42f78f405dbed802d9021091ba465ecc4"
+    },
+    {
+      "file": "music-pause-before-riftlet.json",
+      "bytes": 7730,
+      "sha256": "544065c7ffaf8d8a543a014507377a69bc31dc6460b8a9648cd03c2c73ee53f7"
+    },
+    {
+      "file": "music-pause-for-diagnostic.json",
+      "bytes": 6777,
+      "sha256": "ca582e911e23251b43b97aa4a4d0b99104fed1dd23850ea78fe2046928590ef2"
+    },
+    {
+      "file": "music-pause-readback-1.json",
+      "bytes": 188,
+      "sha256": "e0c8d6f87ae4feef86cddea9e0243bd486f52ab524ecb3ea32229778d604f1b3"
+    },
+    {
+      "file": "music-pause-readback-2.json",
+      "bytes": 188,
+      "sha256": "da0b683fe75959cf42278342acc0272103fcd1bb84fe009101f0d1aa1e04b5f7"
+    },
+    {
+      "file": "music-physical-seek-paused-readback.json",
+      "bytes": 188,
+      "sha256": "4f9c0046aeacfe92078ebe108777ce97cabf8f33a9ca78ed0e8e344ad8ca3ce7"
+    },
+    {
+      "file": "music-physical-seek-paused.json",
+      "bytes": 1138,
+      "sha256": "0356e18f71377ea49c4d1cb0c1083f90b586cd4f35bb45ad6858ac38f4ed2dbd"
+    },
+    {
+      "file": "music-play-action.json",
+      "bytes": 7748,
+      "sha256": "b03bd4943e0284a163929a03679d46100cf078872bbd6c25de92a9bc3ed68c95"
+    },
+    {
+      "file": "music-play-readback-1.json",
+      "bytes": 187,
+      "sha256": "8c3748723af184c76eab1ebba8440cdf1764a3ecb9a2e4337a86a05638e64b73"
+    },
+    {
+      "file": "music-play-readback-2.json",
+      "bytes": 187,
+      "sha256": "248e68cc42d065b8f01adf40c445045ab3dc4917898808766f4fa1d36640ed04"
+    },
+    {
+      "file": "music-playlist-identity.json",
+      "bytes": 157,
+      "sha256": "6c29c331d1d4661a1eb4133064fc2f7deaa25f83a826599990844fbd6b84c966"
+    },
+    {
+      "file": "music-previous-action.json",
+      "bytes": 7757,
+      "sha256": "e35e183df378f317c28441f75cd143c1b755e90ac8384965d41e403fd1c2bdc9"
+    },
+    {
+      "file": "music-previous-readback.json",
+      "bytes": 187,
+      "sha256": "1fa4b39f91ec0035a8758598628508b637c2e256e63a85d6137787baeced7eea"
+    },
+    {
+      "file": "music-queue-enabled-readback.json",
+      "bytes": 168,
+      "sha256": "9888002aa42f1857baae17af56154230a28c7089ef8a4856ad4a67e99132ce86"
+    },
+    {
+      "file": "music-queue-order-diagnostic.json",
+      "bytes": 268,
+      "sha256": "6c695fad4547187dc73cf066b0e6fa0a0d2a3b81eb03b219d42a58b739463bb3"
+    },
+    {
+      "file": "music-queue-order-only.json",
+      "bytes": 186,
+      "sha256": "bed78b3bae37650e9c290c59ed945015c72394b0e3f745bb241edcf016cb09c1"
+    },
+    {
+      "file": "music-reconnect-action.json",
+      "bytes": 616,
+      "sha256": "bd5101183964367a44114d5a07ca3d1c5449146ea63f928d888f2a54472f043f"
+    },
+    {
+      "file": "music-resume-after-pause-action.json",
+      "bytes": 7730,
+      "sha256": "873766b0760d1f9d4b8a29703603b249f7bd2fda5b12063046d943166ce5377c"
+    },
+    {
+      "file": "music-resume-after-pause-readback-1.json",
+      "bytes": 189,
+      "sha256": "b05a91b7776d6dff279306edd8af96cdcc66f2d4caca392a24d1543842c19a01"
+    },
+    {
+      "file": "music-resume-after-pause-readback-2.json",
+      "bytes": 189,
+      "sha256": "35a0d5634010e87b2db1f449141e7623185a9892c4994183daa2ee0d90e41565"
+    },
+    {
+      "file": "music-settings-tree.json",
+      "bytes": 17445,
+      "sha256": "8058d114cc32d1c42a6320bb548d83f6c0c51ec49f1ea8af3ce9622faf617bec"
+    },
+    {
+      "file": "owned-complete-playlist-preparation.json",
+      "bytes": 275,
+      "sha256": "fa6cc367451f4757c6cb9e9ff4070ac6caf578de0df19a4ca5f09314b74f013f"
+    },
+    {
+      "file": "owned-playlist-preparation-observed.json",
+      "bytes": 309,
+      "sha256": "ce4c3c00d6bbcf6e8799c93849f0974c88375c3160f449e3ad82cabf8dd140d9"
+    },
+    {
+      "file": "owned-playlist-preparation.json",
+      "bytes": 398,
+      "sha256": "f6810356f355fb704d9df0d19929d46b081040c656abfd34faf6549176bf6c25"
+    }
+  ],
+  "readIntegrity": {
+    "whitelistedFilesChecked": 46,
+    "changedDuringCollection": 0,
+    "throughSeekEvents": 34,
+    "throughSeekSHA256": "c820d51483c69dd5c478d550220d0e0cf094fa551aec4a8dda613cea27738b32"
+  },
+  "collectionScope": {
+    "operations": "Read saved allowlisted JSON receipts; hash only those files; query existence/birth timestamps of the new isolated home Library/Application Support directories.",
+    "observerGUIActions": false,
+    "targetApplicationOrProcessControl": false,
+    "preferencesPlistValuesRead": false,
+    "privateCaptureOrMediaFilesRead": false,
+    "rawLyricsOrFullAXPublished": false,
+    "imagesCopied": false,
+    "sourceTestsOrFixturesUsedAsBusinessProof": false
+  },
+  "unattributedWindowObservation": {
+    "status": "OBSERVATION_ONLY_CAUSE_NOT_ESTABLISHED",
+    "initialMainBoundsSource": "initial-windows.json and initial-main-tree.json",
+    "mainWindowID": 125322,
+    "initialAndReportedCurrentMainBounds": [
+      -891,
+      240,
+      800,
+      692
+    ],
+    "additionalSource": "Parent release operator supplied read-only screen/panel observations at 2026-11-29 11:08 UTC; no additional screen/window read or movement by this receipt collector.",
+    "reportedQuartzDisplayBounds": {
+      "main": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "left": [
+        -800,
+        -200,
+        800,
+        1280
+      ]
+    },
+    "geometricObservation": "Given those two display rectangles, the leftmost 91 points of the main window lie outside both.",
+    "openPanel": {
+      "windowID": 125339,
+      "earlierReportedBounds": [
+        520,
+        181,
+        880,
+        448
+      ],
+      "laterReportedBounds": [
+        -840,
+        177,
+        800,
+        448
+      ]
+    },
+    "goToPanel": {
+      "windowID": 125343,
+      "reportedBounds": [
+        -670,
+        309,
+        460,
+        183
+      ]
+    },
+    "operatorReportedManualMovement": false,
+    "productCauseConfirmed": false,
+    "followup": "Read-only source review of initial placement, restoration/clamping and host avoidance ownership; no attribution to product logic yet."
+  },
+  "continuation": {
+    "status": "IN_PROGRESS",
+    "releaseDecision": "HOLD",
+    "pending": "Music Next and the later pre-read -600 failures remain under diagnosis. Later controls, complete module usage, fresh TCC/clean install and final notarized-package acceptance require separate evidence."
+  }
+}

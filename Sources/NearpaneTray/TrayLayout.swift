@@ -63,4 +63,10 @@ struct TrayCaptureMenuLayout {
         itemSize = .init(width: max(0, width - CGFloat(columns - 1)) / CGFloat(columns),
                          height: max(0, height - CGFloat(rows - 1)) / CGFloat(rows))
     }
+
+    func frame(at index: Int) -> CGRect {
+        CGRect(x: CGFloat(index % columns) * (itemSize.width + spacing),
+               y: CGFloat(index / columns) * (itemSize.height + spacing),
+               width: itemSize.width, height: itemSize.height)
+    }
 }

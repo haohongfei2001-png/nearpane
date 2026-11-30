@@ -1,0 +1,145 @@
+{
+  "format": 1,
+  "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "driverRevision": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+  "scope": "historical_b0_fresh_macOS26_installation_attempt_not_current_final_candidate_qualification",
+  "status": "BLOCKED",
+  "decision": "HOLD",
+  "workflow": {
+    "id": 46261983116,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46261983116",
+    "headSHA": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+    "conclusion": "failure",
+    "dispatchCount": 1
+  },
+  "fixedEngineeringDraft": {
+    "releaseID": 462328011,
+    "dmgAssetID": 808288392,
+    "dmgSHA256": "8d98d452d08cc6292437d8142eee8e5b23b8a4e39e19a020279adf870d83cb79"
+  },
+  "evidenceArtifact": {
+    "id": 15310417703,
+    "name": "Nearpane-0.0.0-clean-install-46261983116",
+    "byteCount": 2244,
+    "sha256": "79747edb867480fd839220b8ab9181f987ce3c7039a3677d0a3028c17fb637ac",
+    "downloadedBytesVerifiedAgainstGitHubDigest": true
+  },
+  "observedBoundary": {
+    "freshProductState": "PASS",
+    "usableUnlockedWindowServerSession": "PASS",
+    "githubMetadataRequest": "BLOCKED_COMMAND_EXIT_1",
+    "httpStatus": "NOT_RECORDED",
+    "installerDownload": "NOT_REACHED",
+    "installation": "NOT_REACHED",
+    "normalFirstLaunch": "NOT_REACHED",
+    "normalTermination": "NOT_REACHED",
+    "restartPersistence": "NOT_REACHED",
+    "current7fCandidateTested": false
+  },
+  "originalReceipt": {
+    "activeOwnedProcessAtFinish": null,
+    "applicationSupport": "/Users/runner/Library/Application Support",
+    "automaticCleanupOfApplicationOrData": false,
+    "browserDownloadTested": false,
+    "businessAcceptanceTested": false,
+    "checks": {
+      "noPriorProductState": "PASS",
+      "usableWindowServerSession": "PASS"
+    },
+    "decision": "HOLD",
+    "driverRevision": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+    "driverSHA256": "dd3fec0f0021d3afbbaa593bf309bbee0fd6a46a80bc0e7f9139d87e68eeafea",
+    "finishedAt": "2026-11-29T12:23:39.776670+00:00",
+    "fixtureFlagsUsed": false,
+    "forceTerminationUsed": false,
+    "format": 1,
+    "home": "/Users/runner",
+    "homeOverrideUsed": false,
+    "notTested": [
+      "real_music",
+      "screenshots",
+      "browser_attachment",
+      "permission_denial_and_reauthorization",
+      "website_download"
+    ],
+    "quarantineRemoved": false,
+    "reason": "The fixed engineering draft/asset could not be read with the job's repository token",
+    "repository": "haohongfei2001-png/nearpane",
+    "runnerImage": "20261123.0526.1",
+    "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
+    "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "startedAt": "2026-11-29T12:23:25.126085+00:00",
+    "status": "BLOCKED",
+    "systemVersion": "Version 26.7.2 (Build 25G332)",
+    "tccModified": false,
+    "workflowRun": "46261983116"
+  },
+  "freshRunner": {
+    "accessibilityGranted": true,
+    "applicationSupport": "/Users/runner/Library/Application Support",
+    "checkedAt": "2026-11-29T12:23:38Z",
+    "cleanProductState": true,
+    "command": "preflight",
+    "console": {
+      "available": true,
+      "loggedIn": true,
+      "onConsole": true,
+      "sameUser": true,
+      "screenLocked": false,
+      "unlockedConsole": true
+    },
+    "existingApplications": [],
+    "existingProductData": [],
+    "format": 1,
+    "home": "/Users/runner",
+    "osMajor": 26,
+    "productProcesses": [],
+    "systemVersion": "Version 26.7.2 (Build 25G332)",
+    "uid": 501,
+    "unreadableDirectories": [],
+    "visibleFrames": [
+      {
+        "height": 674,
+        "width": 1024,
+        "x": 0,
+        "y": 63
+      }
+    ]
+  },
+  "githubFailureMetadata": {
+    "checkedAt": "2026-11-29T12:23:39.775886+00:00",
+    "exitCode": 1,
+    "repository": "haohongfei2001-png/nearpane",
+    "step": "github_metadata"
+  },
+  "rawFiles": [
+    {
+      "name": "commands.log",
+      "byteCount": 660,
+      "sha256": "07bb317c16e665ea230821ab3504eb1aa1552dc51562bd07962f5ad6da46f059"
+    },
+    {
+      "name": "fresh-product-processes.json",
+      "byteCount": 20,
+      "sha256": "755d442cf44919879856407fe199e916c770d206e3f6b050d6eb286b7af73782"
+    },
+    {
+      "name": "fresh-runner.json",
+      "byteCount": 712,
+      "sha256": "b933ef36844651e627bf4e069a3d8c5cfb5a2de91afec49fb19058babb7d24ed"
+    },
+    {
+      "name": "github-access-blocked.json",
+      "byteCount": 147,
+      "sha256": "4f4d773728c473f670fa9a779210611a89f1be961453a3e0e0a6f567690b3c52"
+    },
+    {
+      "name": "installation-smoke.json",
+      "byteCount": 1378,
+      "sha256": "73254f037366587aeae483d420b99d48f5684577841c101acfc2bd3aee3153f1"
+    }
+  ],
+  "interpretation": "The recorded failure is before the installer download. It does not establish an application installation or first-launch failure. The exact HTTP response and underlying cause were not captured.",
+  "noFurtherB0OrE8ExecutionScheduled": true,
+  "recordedAt": "2026-11-29T12:30:41.650240+00:00"
+}

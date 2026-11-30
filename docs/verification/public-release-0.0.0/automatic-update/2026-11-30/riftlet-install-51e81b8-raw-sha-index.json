@@ -1,0 +1,156 @@
+{
+  "schema": 1,
+  "scope": "safe original evidence hashes and installed module regular-file hashes; no screenshot, lyrics, database or private profile values",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "inputEvidence": [
+    {
+      "file": "riftlet-download-action.json",
+      "byteCount": 438,
+      "sha256": "1936f1efd42dc6652ae29d4e84c13c3b5bec5e41bbf27403e1329f55779d0ddc"
+    },
+    {
+      "file": "riftlet-download-observe-00.json",
+      "byteCount": 6339,
+      "sha256": "1a61d268a5daca53cb78509a20ac4b26c5dd5666645c860389d5fe08e78cdfb9"
+    },
+    {
+      "file": "riftlet-download-observe-01.json",
+      "byteCount": 6339,
+      "sha256": "c1f49128f0cf36cabd88677cdc57b2c0d07e667c109c1040db07c1a695b30975"
+    },
+    {
+      "file": "riftlet-download-observe-02.json",
+      "byteCount": 6339,
+      "sha256": "8fa3f4145b5e7343fda027af588808cae935a6de5107f3a9155c8e10dec495c7"
+    },
+    {
+      "file": "riftlet-download-observe-03.json",
+      "byteCount": 6587,
+      "sha256": "dcfa694207de61a6ba49226750cc4013ccee50bd038d18ab09ee25ede73f876c"
+    }
+  ],
+  "moduleReceipt": {
+    "file": "activeGeneration/Nearpane/Modules/Installed/com.holdsnow.nearpane.riftlet/install-receipt.json",
+    "byteCount": 180,
+    "sha256": "1624ceb0847c85da05a7fa7400e2f437d671fed03adc97dccfd4f3a8d300ecc7"
+  },
+  "moduleInfoPlist": {
+    "file": "Riftlet.nearmodule/Contents/Info.plist",
+    "byteCount": 750,
+    "sha256": "3872f5dc447f90ac441c2cd1dd834d08368d803aaf307d7ca5e17424c56bdcbf"
+  },
+  "upstreamSourceMetadata": {
+    "file": "Riftlet.nearmodule/Contents/Resources/Upstream/riftlet/source.json",
+    "byteCount": 1911,
+    "sha256": "ef444f08304ecd03eac8c8c77c560516566c8641fd2bfa5462a2ed769ce6adc8"
+  },
+  "sealedHostCatalog": {
+    "file": "/Applications/Nearpane.app/Contents/Resources/OfficialModules.json",
+    "byteCount": 1290,
+    "sha256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35"
+  },
+  "comparisonArchive": {
+    "file": "/private/tmp/nearpane-auto-update-20261129/public-0.0.0-101-51e81b8/Nearpane-0.0.0-101-riftlet.zip",
+    "byteCount": 284533,
+    "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
+  },
+  "comparisonArchiveRole": "preexisting frozen release archive, NOT the URLSession temporary download from this install",
+  "installedModuleFiles": [
+    {
+      "relativePath": "Contents/Info.plist",
+      "byteCount": 750,
+      "sha256": "3872f5dc447f90ac441c2cd1dd834d08368d803aaf307d7ca5e17424c56bdcbf"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Info.plist",
+      "byteCount": 340,
+      "sha256": "c2f3a678873cd3d4a20bd5695405c9109c07549aca21451933d98cf03cfb819f"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build56-observation-fingerprint.dat",
+      "byteCount": 33176,
+      "sha256": "ed470481df5373d0e702c87087785235d080fb75b85ea27f1e07408e0357ae52"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build57-observation-fingerprint.dat",
+      "byteCount": 34888,
+      "sha256": "c691e6b7bd848bc8e1fb994aa9efd2dc7419b8b73549c0c1e31eb09499287e8a"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build58-observation-fingerprint.dat",
+      "byteCount": 35382,
+      "sha256": "d05979dfae4b702d907b1f7f50a6312f9d7c25a5c6b484ed493bbfd39d9f6fbb"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build59-observation-fingerprint.dat",
+      "byteCount": 37339,
+      "sha256": "19677788b6a846b2868e0159d8467f9de37544a2ffc24bfd1676b499314580f5"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build60-observation-fingerprint.dat",
+      "byteCount": 39227,
+      "sha256": "3b0e9863be0e542c816f7688f9a880e1a2811e979d33636a611fa8127b76fde6"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/build61-observation-fingerprint.dat",
+      "byteCount": 39480,
+      "sha256": "e11bbf207a9649b390944a6024409ba399a638924b0ff4210366c8e0cefdc9c6"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/chatgpt-web-20261027.js",
+      "byteCount": 151055,
+      "sha256": "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995"
+    },
+    {
+      "relativePath": "Contents/Resources/Riftlet_RiftletAdapters.bundle/Contents/Resources/legacy-web-observe.js",
+      "byteCount": 4728,
+      "sha256": "9a60f99e806289213e9df8bd9812337ebf58e334cd996679ef3a5de394805848"
+    },
+    {
+      "relativePath": "Contents/Resources/Upstream/riftlet/ThirdPartyNotices/Screenshoss/LICENSE",
+      "byteCount": 1072,
+      "sha256": "ba6e7da08b1ae572908ac282b6ed1b5c2771ca7d619a9ad2bb173979e69df816"
+    },
+    {
+      "relativePath": "Contents/Resources/Upstream/riftlet/ThirdPartyNotices/Sukurini/LICENSE",
+      "byteCount": 11340,
+      "sha256": "ef3e7d889124843952688376a12817992a6942190820005096ab71b17d703091"
+    },
+    {
+      "relativePath": "Contents/Resources/Upstream/riftlet/ThirdPartyNotices/Sukurini/NOTICE",
+      "byteCount": 117,
+      "sha256": "ab71755fa2afdb52fc3f4e773f595241d86b19778c6f93a90335021c84566721"
+    },
+    {
+      "relativePath": "Contents/Resources/Upstream/riftlet/ThirdPartyNotices/Tendedero/LICENSE",
+      "byteCount": 1580,
+      "sha256": "03543f9ce9dddb3f7e06afcda9f62386d364c357f897ee0ee7ad5d0fdb6b483d"
+    },
+    {
+      "relativePath": "Contents/Resources/Upstream/riftlet/source.json",
+      "byteCount": 1911,
+      "sha256": "ef444f08304ecd03eac8c8c77c560516566c8641fd2bfa5462a2ed769ce6adc8"
+    },
+    {
+      "relativePath": "Contents/_CodeSignature/CodeDirectory",
+      "byteCount": 228,
+      "sha256": "788e715fefaae01535d420063dc886f042e08e8dc6c66b74906ada739d69614e"
+    },
+    {
+      "relativePath": "Contents/_CodeSignature/CodeRequirements",
+      "byteCount": 196,
+      "sha256": "9c02894911de8e466ded91ae2e4336c71a1e7251fe4549874af612cbc33b2581"
+    },
+    {
+      "relativePath": "Contents/_CodeSignature/CodeResources",
+      "byteCount": 6978,
+      "sha256": "f0a146e29a2c687a1a8c828f8ca5470b17cd5679982aa3090845d16dcee2fef8"
+    },
+    {
+      "relativePath": "Contents/_CodeSignature/CodeSignature",
+      "byteCount": 9041,
+      "sha256": "b27b722a2025520ee5fd21b6746094b163be83f206e92d504d32ebfc7439ae94"
+    }
+  ],
+  "fileManifestCanonicalSHA256": "4087b6e95bad30b1a92a44539b256e9c009663b6f33bd47b0dba5a816f2ac8ab"
+}

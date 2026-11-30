@@ -1,0 +1,69 @@
+{
+  "format": 1,
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "scope": "read_only_review_of_actual_fresh_runner_standard_first_open_block",
+  "decision": "HOLD",
+  "workflowRun": 46263468731,
+  "jobID": 141348110509,
+  "driverRevision": "b8e5e9c142f08354a4e28b3b2dd2588739fc1c7d",
+  "workflowConclusion": "failure",
+  "rawReceiptStatus": "FAIL",
+  "rawFailure": "The same /usr/bin/open process exceeded 30 seconds.",
+  "artifact": {
+    "id": 15310848915,
+    "byteCount": 120348,
+    "sha256": "edf94544961a0d791288b9a5429b68ecb77c4356ef6daa17d64bd4e61abe3472"
+  },
+  "checksAlreadyPassed": [
+    "noPriorProductState",
+    "usableWindowServerSession",
+    "authenticatedFixedAssetBytes",
+    "GatekeeperEnabledOnRunner",
+    "DeveloperIDStapleGatekeeperAndInstalledSource"
+  ],
+  "download": {
+    "releaseID": 462329518,
+    "assetID": 808295704,
+    "byteCount": 28689560,
+    "sha256": "0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df"
+  },
+  "installedHostSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "installedCDHash": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+  "openProcess": {
+    "pid": 3579,
+    "requestedAt": "2026-11-29T12:40:55.946128+00:00",
+    "timeoutObservedAt": "2026-11-29T12:41:25.953755+00:00",
+    "exitCode": null
+  },
+  "nativeObservation": {
+    "checkedAt": "2026-11-29T12:41:26Z",
+    "accessibilityGranted": true,
+    "unlockedConsole": true,
+    "candidatePID": 3582,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "finishedLaunching": false,
+    "terminated": false,
+    "runtimePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/F97163C0-691F-4A82-8E50-358E73AC0E1F/d/Nearpane.app",
+    "liveSignatureBindingProvedByThisRun": false,
+    "noMatchedWindowReason": "The previous observer matched only the original installation path; it did not bind the translocated copy."
+  },
+  "image": {
+    "file": "clean-install-7f-standard-first-open.png",
+    "byteCount": 108272,
+    "sha256": "2a5997598207c490a56293529f2fc4cb4b0691c61b6f7d367ce9ffd44b318ee7",
+    "actualImageViewed": true,
+    "observedUI": "Standard Apple Internet-download confirmation for Nearpane; Apple-checked/no-malicious-software text; Cancel and Open buttons. Finder owns the menu bar."
+  },
+  "interpretation": {
+    "launchComplete": "NOT_PROVED",
+    "normalExitAndRestart": "NOT_REACHED",
+    "applicationCrash": "NOT_ESTABLISHED",
+    "requiredNextStep": "One exact normal Open confirmation with pre-existing AX authorization and full original/runtime identity proof, then observe the unchanged launch/exit/restart gates."
+  },
+  "GUIInputPerformedByThisReview": false,
+  "newDispatchPerformedByThisReview": false,
+  "tccModified": false,
+  "quarantineRemoved": false,
+  "GatekeeperModified": false,
+  "reviewedAt": "2026-11-29T13:11:48.103960+00:00"
+}

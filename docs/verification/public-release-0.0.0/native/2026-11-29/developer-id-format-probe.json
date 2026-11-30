@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "scope": "signing_authority_probe_not_release_artifact",
+  "observedAt": "2026-11-29T06:14:52.691956+00:00",
+  "team": "ZB9D4T66QB",
+  "signed": true,
+  "strictDeveloperIDRequirement": true,
+  "Identifier": "com.holdsnow.nearpane.signing-probe",
+  "TeamIdentifier": "ZB9D4T66QB",
+  "Timestamp": "Nov 29, 2026 at 14:14:53",
+  "hardenedRuntime": true
+}

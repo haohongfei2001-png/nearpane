@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "scope": "installation_smoke_tooling_verification_only_not_an_installation_or_application_acceptance_receipt",
+  "status": "PASS_TOOLING_NOT_RUN_INSTALLATION",
+  "decision": "HOLD",
+  "sourceFiles": {
+    "scripts/acceptance/public-000-install-smoke.py": "dd3fec0f0021d3afbbaa593bf309bbee0fd6a46a80bc0e7f9139d87e68eeafea",
+    "scripts/acceptance/public-000-install-observe.swift": "ebf490b12e5bc8c0605e4b2da97adefb03e3bd66939de8eed97997c0ebb4be21",
+    "scripts/acceptance/public-000-session.swift": "947907088dcea0a791bae055ee5337a84608629d474ee9533d99286aac6f3731",
+    ".github/workflows/public-release-000.yml": "4d09cf13b8dda0dbcbaf88650e6b41e6a68e4be0053195ad21c5d18f0d512731"
+  },
+  "checks": {
+    "pythonSyntax": "PASS",
+    "yamlParsing": "PASS",
+    "nonActionsNonMacEntryRejectedBeforeMutation": "PASS",
+    "observerSwiftNativeCompilation": "PASS_ZERO_DIAGNOSTICS",
+    "nativeKernelExitStatusCases": "PASS"
+  },
+  "nativeToolchain": {
+    "hostOS": "macOS 27",
+    "sdk": "26.5",
+    "swift": "6.4"
+  },
+  "kernelExitProbe": {
+    "scope": "task_owned_same_user_non_child_nonGUI_processes_only",
+    "cases": [
+      {
+        "normalExitCode": 0,
+        "waitStatus": 0,
+        "success": true
+      },
+      {
+        "normalExitCode": 7,
+        "waitStatus": 1792,
+        "success": false
+      },
+      {
+        "signal": "SIGTERM",
+        "waitStatus": 15,
+        "success": false
+      }
+    ],
+    "rawReceipt": "/tmp/nearpane-public-000-20261129/install-smoke-helper-probe/kernel-exit-probe.json",
+    "observedAt": "2026-11-29T11:49:06.574091+00:00"
+  },
+  "observedCorrections": [
+    "Use a Swift dictionary then bridge to CFDictionary for CGWindow bounds",
+    "Use contextlib.closing for Darwin Python kqueue; its object has no __enter__"
+  ],
+  "applicationGUIStarted": false,
+  "workflowDispatched": false,
+  "cleanInstallation": "NOT_RUN",
+  "observedAt": "2026-11-29T11:50:56.888076+00:00",
+  "scopeCorrections": [
+    "First launch requires an owned usable native window; restart does not require a window or add empty cards",
+    "Disabled or unreadable Gatekeeper is an environment BLOCKED result, never a product FAIL"
+  ]
+}

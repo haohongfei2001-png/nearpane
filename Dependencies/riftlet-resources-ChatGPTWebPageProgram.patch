@@ -1,0 +1,18 @@
+--- ChatGPTWebPageProgram.swift
++++ ChatGPTWebPageProgram.swift
+@@ -29,14 +29,7 @@
+         completionSignal: .attached, uploadStartProfileID: acceptanceUploadStartProfileID)
+ 
+     public static func load() throws -> WebPageProgram {
+-        let resources: Bundle
+-        if Bundle.main.bundleURL.pathExtension == "app" {
+-            guard let url = Bundle.main.resourceURL?.appendingPathComponent("Riftlet_RiftletAdapters.bundle"),
+-                  let packaged = Bundle(url: url) else { throw WebAdapterError.programUnavailable }
+-            resources = packaged
+-        } else {
+-            resources = Bundle.module
+-        }
++        let resources = try RiftletModuleResources.resolve()
+         guard let url = resources.url(forResource: "chatgpt-web-20261027", withExtension: "js"),
+               let source = try? String(contentsOf: url, encoding: .utf8), !source.isEmpty,
+               source.utf8.count <= ChatGPTWebPageProgram.maximumSourceBytes else { throw WebAdapterError.programUnavailable }

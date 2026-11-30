@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-11-29T11:09:48.910175+00:00",
+  "sdk": "MacOSX26.5.sdk",
+  "queueDepth": {
+    "configured": 3,
+    "supportedDocumentedRange": [
+      3,
+      8
+    ],
+    "sources": [
+      "https://developer.apple.com/documentation/screencapturekit/scstreamconfiguration/queuedepth",
+      "https://developer.apple.com/videos/play/wwdc2022/10155/"
+    ],
+    "sdkHeader": "SCStream.h queueDepth comment gives default 8 and maximum 8; does not state minimum. This omission was not used as evidence that 1 is valid.",
+    "singleFrameAdmission": "Separate first-complete-frame gate; queue depth is not the output image count."
+  },
+  "coordinateContract": {
+    "targetSource": "InteractiveScreenshotController.readDisplays uses CGDisplayBounds(displayID) for quartzFrame",
+    "inputSourceRect": "Logical points relative to each display, derived by subtracting display global origin from selected Quartz intersection",
+    "guard": "Matching SCK displayID and SCDisplay.frame equal frozen quartzFrame before stream construction",
+    "sdkHeader": "SCShareableContent.h gives SCDisplay width/height in points; frame property does not state origin direction",
+    "source": "https://developer.apple.com/documentation/screencapturekit/scdisplay/frame",
+    "actualSCDisplaySnapshot": "NOT_RUN",
+    "scope": "No ScreenCaptureKit capture or display-content enumeration performed by source probe."
+  }
+}

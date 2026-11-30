@@ -1,0 +1,214 @@
+{
+  "format": 1,
+  "checkedAt": "2026-11-29T12:42:11.971091+00:00",
+  "scope": "independent_anonymous_public_module_download_integrity_signatures_and_exact_music_notarization_not_host_installation_or_business_acceptance",
+  "status": "PASS_PUBLIC_MODULE_READBACK",
+  "publicApplicationDecision": "HOLD",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "hostBuild": 101,
+  "release": {
+    "id": 462330008,
+    "tag_name": "nearpane-modules-0.0.0-101",
+    "target_commitish": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "draft": false,
+    "prerelease": true,
+    "immutable": false,
+    "published_at": "2026-11-29T12:23:01Z",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-101"
+  },
+  "targetTagCommit": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "assetCount": 5,
+  "assets": [
+    {
+      "id": 808298341,
+      "name": "MODULE-SHA256SUMS",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/MODULE-SHA256SUMS",
+      "byteCount": 193,
+      "sha256": "c9d442568fb507bb9ddf486b620cf59e3dd1218c4d46faf6c73713feca7e8078",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 808298316,
+      "name": "Nearpane-0.0.0-101-lyrics.zip",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-lyrics.zip",
+      "byteCount": 66051,
+      "sha256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 808298317,
+      "name": "Nearpane-0.0.0-101-riftlet.zip",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+      "byteCount": 284533,
+      "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 808298343,
+      "name": "OfficialModules.json",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/OfficialModules.json",
+      "byteCount": 1290,
+      "sha256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+      "anonymousHTTPStatus": 200
+    },
+    {
+      "id": 808298345,
+      "name": "publication-freeze.json",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/publication-freeze.json",
+      "byteCount": 4430,
+      "sha256": "b52358511352603429d64e21e2d1ec9d6b70ba2c61cd122edb91129f1535cfea",
+      "anonymousHTTPStatus": 200
+    }
+  ],
+  "signedHostCatalogMatchesPublicCatalog": true,
+  "signedHostExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "checksumManifestMatchesBothZIPs": true,
+  "publicFreezeMetadataMatchesSourceHostAndModuleCatalog": true,
+  "anonymousDownload": {
+    "authorizationHeadersSent": false,
+    "curlConfigurationDisabled": true,
+    "HTTPSOnly": true,
+    "allFiveAssetsByteCompared": true
+  },
+  "modules": [
+    {
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "archiveName": "Nearpane-0.0.0-101-lyrics.zip",
+      "archiveCRC": "PASS",
+      "safeArchivePaths": "PASS",
+      "strictDeveloperIDAndTeam": "PASS",
+      "teamID": "ZB9D4T66QB",
+      "exactExtractedTreeMatchesOriginal7fPackage": true,
+      "regularFileCount": 15,
+      "containedFrameworkSymlinkCount": 4,
+      "fileInventorySHA256": "4c40b6a590bc57d9bf62d88e998bf5bf7f73c38d128d1dd3f858ade28dffb5f3",
+      "nativeMachOCount": 1,
+      "nativeBinaries": {
+        "Contents/Resources/MediaRemote/MediaRemoteAdapter.framework/Versions/A/MediaRemoteAdapter": {
+          "sha256": "41ff4ddd07f698eaeda3551c4825c1a8ebf127c6e58ca10edf10ab8e32ee2e86",
+          "architectures": [
+            "arm64"
+          ]
+        }
+      },
+      "knownResourceVerification": "PASS",
+      "scope": "Signed native media helper inside the module; Apple acceptance is checked separately against this exact ZIP."
+    },
+    {
+      "id": "com.holdsnow.nearpane.riftlet",
+      "archiveName": "Nearpane-0.0.0-101-riftlet.zip",
+      "archiveCRC": "PASS",
+      "safeArchivePaths": "PASS",
+      "strictDeveloperIDAndTeam": "PASS",
+      "teamID": "ZB9D4T66QB",
+      "exactExtractedTreeMatchesOriginal7fPackage": true,
+      "regularFileCount": 19,
+      "containedFrameworkSymlinkCount": 0,
+      "fileInventorySHA256": "b24d8f76f0f4a7e8bdc727474abeaecbbea15ce488a4810540ff8bbec892f941",
+      "nativeMachOCount": 0,
+      "nativeBinaries": {},
+      "knownResourceVerification": "PASS",
+      "scope": "Pinned Riftlet v1.0.12 resource inventory and source provenance; zero native Mach-O files; resource seal, not a standalone notarized application."
+    }
+  ],
+  "lyricsAppleAcceptance": {
+    "requestID": "059bb9fd-c47c-4b13-9685-0af9b5ecb39b",
+    "status": "Accepted",
+    "actualAppleLogArchiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+    "issueCount": 0,
+    "readOnlyAppleInfoAndLogQueried": true
+  },
+  "latestBefore": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestAfter": {
+    "id": 460855402,
+    "tag_name": "lyrictile-v1.0.0-build49",
+    "name": "LyricTile 1.0.0 · build 49",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49"
+  },
+  "latestUnchanged": true,
+  "history": {
+    "prepublicationCollisionReceipt": "riftlet-publication-preflight-101-collision.json",
+    "historicalReceiptSHA256": "9e2981f23b12e03ac76612bd4a62467aa5cec48abe7d20c2b72da2804c98dec6",
+    "historicalReceiptModified": false,
+    "resolution": "Owner selected the now-published 7f candidate and its exact resource archives. Earlier b0/7f archive-byte ambiguity is a historical prepublication observation, not a claim that published assets were overwritten or resource source contents differ."
+  },
+  "actions": {
+    "remoteWrites": false,
+    "assetsPublishedOrReplaced": false,
+    "tagsCreatedOrMoved": false,
+    "candidatePackagesModified": false,
+    "sourceCheckoutChanged": false,
+    "GUIActions": false,
+    "appStarted": false
+  },
+  "rawEvidenceDirectory": "/private/tmp/nearpane-public-000-20261129/7f-publication-independent-ejsb_mse",
+  "rawEvidence": [
+    {
+      "name": "release-before.json",
+      "byteCount": 12638,
+      "sha256": "dd6ccf557cacd79cd273a7ff819eca9e316cb21ef8158e15b9a47ee720d0ff38"
+    },
+    {
+      "name": "release-after.json",
+      "byteCount": 12638,
+      "sha256": "dd6ccf557cacd79cd273a7ff819eca9e316cb21ef8158e15b9a47ee720d0ff38"
+    },
+    {
+      "name": "tag.json",
+      "byteCount": 464,
+      "sha256": "1a035407d642e6d095257590ceb432eacead0f23814b37fd4e17e38d4eb7ed5a"
+    },
+    {
+      "name": "latest-before.json",
+      "byteCount": 21441,
+      "sha256": "4294d0813b57c8282040ca47d7814f1d3f88c9ae23c569ef44f3b49b31172bc9"
+    },
+    {
+      "name": "latest-after.json",
+      "byteCount": 21441,
+      "sha256": "4294d0813b57c8282040ca47d7814f1d3f88c9ae23c569ef44f3b49b31172bc9"
+    },
+    {
+      "name": "domains-lock-7f.json",
+      "byteCount": 35521,
+      "sha256": "dc7e0093b9cd6de6a50e114a82a03e0499cf0b8dc1ca7c841ac46930b002a8e1"
+    },
+    {
+      "name": "lyrics-signature.txt",
+      "byteCount": 1002,
+      "sha256": "b8123f1bc1dd96f0e9406d451c040f03af552f318898a14d29e411348ce2936c"
+    },
+    {
+      "name": "riftlet-signature.txt",
+      "byteCount": 1002,
+      "sha256": "ea4c12620a67422d0fdfb253dde70721b311081e290ab49b422708661e98b9f7"
+    },
+    {
+      "name": "lyrics-notary-info.json",
+      "byteCount": 217,
+      "sha256": "ddfa093b7d821a06cec251e4d0ebbd089902c4feafac969e47fe01052f5d28f6"
+    },
+    {
+      "name": "lyrics-notary-log.json",
+      "byteCount": 874,
+      "sha256": "5cf6ce89ccc99ec2c17df3ef70fc268aeb65e948b1aae47ef59dd04a92650a4b"
+    }
+  ],
+  "verificationProcedureSHA256": "f83373ea8b824e5dba955467f0c40b3a67097e936f19e6b02110d1c5ddc9281d",
+  "initialVerifierScopeCorrection": {
+    "failureReceipt": "/private/tmp/nearpane-public-000-20261129/7f-publication-independent-1ss1yl6k/independent-readback-failure.json",
+    "failureReceiptSHA256": "252174708cf2d08a85d6a4f6b47884bb5cf130b8f2a69213c9adfbbfca0e735a",
+    "initialProcedureSHA256": "912f2a2459c3c47eb7e108656d610b16a09a3464f6c6aceb284c8beda18451e9",
+    "reason": "The resource-only archive helper rejects all symlinks and was inapplicable to the native music framework. The native archive was then checked with its exact four confined framework links, resolved targets and nested signatures. No product code or archive was changed."
+  },
+  "limitations": [
+    "Public module distribution does not publish or qualify the Host App/DMG.",
+    "No new clean installation, TCC, real music controls, screenshots, browser attachment or drag acceptance was performed.",
+    "Riftlet is a signed resource-only bundle; its seal is not represented as Apple notarization of a native application."
+  ]
+}

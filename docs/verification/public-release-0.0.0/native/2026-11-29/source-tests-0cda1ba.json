@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "scope": "full_source_tests_and_offscreen_native_fixtures_not_final_product_acceptance",
+  "sourceRevision": "0cda1ba1730439a8b76f58338cfa9c8ee14821f5",
+  "compilation": "PASS",
+  "result": "PASS",
+  "testCount": 1081,
+  "suiteCount": 174,
+  "testDurationSeconds": 46.215,
+  "finishedAt": "2026-11-29T06:49:52.012060+00:00",
+  "environment": {
+    "operatingSystem": "27.0",
+    "osBuild": "26A428",
+    "architecture": "arm64",
+    "sdkRoot": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "swift": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0"
+  },
+  "invocation": [
+    "bash",
+    "scripts/test.sh",
+    "--no-parallel",
+    "--sdk",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+  ],
+  "rawLog": {
+    "path": "/tmp/nearpane-public-000-20261129/source-tests-0cda1ba.log",
+    "sha256": "0b4c323a0c62b8aae8bcfc6f662c2a99896b3e382606d99fa4894f580e45ff90",
+    "byteCount": 246223
+  },
+  "finalAppLaunched": false,
+  "realMusicAndBrowserBusiness": "NOT_RUN",
+  "releaseDecision": "HOLD"
+}

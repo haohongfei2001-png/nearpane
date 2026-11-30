@@ -1,0 +1,213 @@
+name: Nearpane 0.0.0 public candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Resources/**'
+      - 'Products/LyricTile/**'
+      - 'Dependencies/**'
+      - 'Package.swift'
+      - 'scripts/**'
+      - '.github/workflows/public-release-000.yml'
+  workflow_dispatch:
+    inputs:
+      validation_mode:
+        description: Build source, or install one fixed notarized engineering draft
+        type: choice
+        options: [candidate, installation-smoke]
+        default: candidate
+      engineering_release_id:
+        description: This repository's unpublished engineering Release ID (smoke only)
+        type: string
+      dmg_asset_id:
+        description: Exact final notarized DMG asset ID in that draft (smoke only)
+        type: string
+      dmg_sha256:
+        description: Expected final DMG SHA-256 (smoke only)
+        type: string
+      expected_source:
+        description: Exact 40-character source revision sealed in the app (smoke only)
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: public-000-${{ github.ref }}-${{ inputs.validation_mode || 'candidate' }}
+  cancel-in-progress: ${{ inputs.validation_mode != 'installation-smoke' }}
+jobs:
+  candidate:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke' }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Read the application release identity
+        id: release
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, plistlib, re
+          info = plistlib.loads(pathlib.Path('Resources/Info.plist').read_bytes())
+          version, build = info['CFBundleShortVersionString'], info['CFBundleVersion']
+          assert re.fullmatch(r'\d+\.\d+\.\d+', version) and re.fullmatch(r'\d+', build)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              output.write(f'prefix=Nearpane-{version}-{build}\n')
+              output.write(f'package=build/public-{version}-{build}\n')
+          PY
+      - name: Identify native toolchain
+        id: toolchain
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, subprocess
+          data = subprocess.check_output(['xcrun', 'swift', '--version']) + subprocess.check_output(['xcode-select', '-p'])
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('fingerprint=' + hashlib.sha256(data).hexdigest()[:16] + '\n')
+          PY
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        id: native-cache
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-${{ github.sha }}
+          restore-keys: |
+            public000-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('Package.swift', '**/Package.resolved', 'Dependencies/**', '**/Cargo.lock', 'scripts/helper-runtime/**') }}-
+            workbench-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-
+      - name: Verify public release rejection gates
+        run: |
+          python3 scripts/test-update-runtime.py
+          python3 scripts/test-public-release.py
+          python3 scripts/test-update-appcast.py
+      - name: Verify optimized application compilation before the full suite
+        run: |
+          mkdir -p build/public-000-evidence
+          set -o pipefail
+          source scripts/build-paths.sh
+          NEARPANE_ENGINE_ARCHIVE="$(bash scripts/build-window-engine.sh)"
+          export NEARPANE_ENGINE_ARCHIVE
+          python3 scripts/prepare-domains.py
+          python3 scripts/prepare-update-runtime.py
+          swift build --build-system native -c release --disable-sandbox \
+            --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
+            --config-path "$build_root/config" --security-path "$build_root/security" \
+            2>&1 | tee build/public-000-evidence/optimized-application.log
+      - name: Test integrated source
+        run: |
+          mkdir -p build/public-000-evidence
+          set -o pipefail
+          bash scripts/test.sh --no-parallel 2>&1 | tee build/public-000-evidence/source-tests.log
+      - name: Build the complete native application
+        run: |
+          set -o pipefail
+          bash scripts/build-app.sh release 2>&1 | tee build/public-000-evidence/native-build.log
+      - name: Preserve the exact native input for authorized Mac signing
+        run: |
+          mkdir -p build/public-000-native-input
+          ditto --norsrc --noextattr --noacl -c -k --keepParent build/release/Nearpane.app build/public-000-native-input/${{ steps.release.outputs.prefix }}-native-input.zip
+          python3 - <<'PY'
+          import hashlib, json, pathlib, plistlib, subprocess
+          root = pathlib.Path('build/public-000-native-input')
+          info = plistlib.loads(pathlib.Path('build/release/Nearpane.app/Contents/Info.plist').read_bytes())
+          archive = root / ('Nearpane-' + info['CFBundleShortVersionString'] + '-' + info['CFBundleVersion'] + '-native-input.zip')
+          revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip()
+          assert info['NearpaneStageEngineSourceRevision'] == revision
+          assert info['NearpaneStageEngineSourceState'] == 'clean'
+          receipt = {'format': 1, 'scope': 'native_build_input_not_distribution', 'sourceRevision': revision,
+                     'sourceState': 'clean', 'archive': archive.name, 'byteCount': archive.stat().st_size,
+                     'sha256': hashlib.file_digest(archive.open('rb'), 'sha256').hexdigest(),
+                     'sdk': subprocess.check_output(['xcrun', '--show-sdk-version'], text=True).strip()}
+          (root / 'native-input.json').write_text(json.dumps(receipt, indent=2) + '\n')
+          PY
+      - name: Package both modules and the public Host preset
+        run: |
+          set -o pipefail
+          python3 scripts/public-release.py prepare build/release/Nearpane.app ${{ steps.release.outputs.package }} --identity - 2>&1 | tee build/public-000-evidence/package.log
+          python3 scripts/public-release.py dmg ${{ steps.release.outputs.package }} --identity -
+      - name: Inspect the actual packaged application
+        run: |
+          python3 scripts/public-release.py verify ${{ steps.release.outputs.package }}/Nearpane.app > build/public-000-evidence/package-integrity.json
+      - name: Preserve engineering artifacts and explicit acceptance boundaries
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.release.outputs.prefix }}-engineering-only
+          path: |
+            ${{ steps.release.outputs.package }}/*.zip
+            ${{ steps.release.outputs.package }}/*.dmg
+            ${{ steps.release.outputs.package }}/*.json
+            ${{ steps.release.outputs.package }}/SHA256SUMS
+            build/public-000-evidence
+          if-no-files-found: warn
+      - name: Preserve native build input independently of packaging results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ steps.release.outputs.prefix }}-native-build-input
+          path: build/public-000-native-input
+          if-no-files-found: warn
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
+        with:
+          path: |
+            .build/native
+            .build/app-native
+            .build/cache
+            .build/domain-cache-v1
+            .build/update-runtime
+            .build/window-engine
+            .build/helper-runtime
+          key: ${{ steps.native-cache.outputs.cache-primary-key }}
+
+  installation-smoke:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'installation-smoke' }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    permissions:
+      # GitHub requires push access to read this repository's unpublished draft.
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      # Intentionally no cache restore, build/signing credentials, fixture flags,
+      # home override, TCC edits or quarantine removal in this fresh runner job.
+      - name: Install and start the exact notarized engineering candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FIXED_RELEASE_ID: ${{ inputs.engineering_release_id }}
+          FIXED_ASSET_ID: ${{ inputs.dmg_asset_id }}
+          FIXED_DMG_SHA256: ${{ inputs.dmg_sha256 }}
+          FIXED_SOURCE: ${{ inputs.expected_source }}
+        run: |
+          python3 scripts/acceptance/public-000-install-smoke.py \
+            --release-id "$FIXED_RELEASE_ID" --asset-id "$FIXED_ASSET_ID" \
+            --sha256 "$FIXED_DMG_SHA256" --expected-source "$FIXED_SOURCE" \
+            --output build/public-000-install-evidence
+      - name: Record the installation scope and outcome
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+          path = pathlib.Path('build/public-000-install-evidence/installation-smoke.json')
+          result = json.loads(path.read_text()) if path.exists() else {'status': 'BLOCKED', 'reason': 'No installation receipt was produced'}
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('## Nearpane macOS 26 installation smoke\n\n')
+              summary.write('Status: **' + result['status'] + '**. Application release remains **HOLD**.\n\n')
+              summary.write('This checks one fixed engineering DMG, normal first launch, normal exit and restart persistence. It does not verify real music, screenshots, browser attachment or website download.\n')
+              if result.get('reason'): summary.write('\nObserved limitation: ' + result['reason'] + '\n')
+          PY
+      - name: Preserve actual installation observations even when blocked
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Nearpane-0.0.0-clean-install-${{ github.run_id }}
+          path: build/public-000-install-evidence
+          if-no-files-found: warn

@@ -265,10 +265,15 @@ import Security
                     if !externalR4ClientConfirmed, let panel = controller.window {
                         // The exported SwiftUI AX tree is served out of process.
                         // Preserve one local diagnostic without delaying real input.
-                        _ = Self.button(ids, panel: panel) { report["lastR4ButtonSearch"] = $0 }
+                        let search = Self.button(ids, panel: panel)
+                        if let diagnostic = search.diagnostic { report["lastR4ButtonSearch"] = diagnostic }
                     }
                     button = nil
-                } else { button = await waitButton(ids, panel: controller.window) { report["lastR4ButtonSearch"] = $0 } }
+                } else {
+                    let search = await waitButton(ids, panel: controller.window)
+                    button = search.button
+                    if let diagnostic = search.diagnostic { report["lastR4ButtonSearch"] = diagnostic }
+                }
                 var pressedAt = ProcessInfo.processInfo.systemUptime
                 var route = "inProcessAccessibilityButton"
                 if let button {
@@ -1475,20 +1480,22 @@ import Security
         }
     }
 
-    private static func waitButton(_ ids: Set<String>, panel: NSWindow?,
-                                   diagnostic: (([String: Any]) -> Void)? = nil) async -> (any NSAccessibilityProtocol)? {
-        guard let panel else { return nil }
+    private typealias ButtonSearch = (button: (any NSAccessibilityProtocol)?, diagnostic: [String: Any]?)
+
+    private static func waitButton(_ ids: Set<String>, panel: NSWindow?) async -> ButtonSearch {
+        guard let panel else { return (nil, nil) }
         let until = ContinuousClock.now.advanced(by: .seconds(5))
+        var last: ButtonSearch = (nil, nil)
         while ContinuousClock.now < until {
-            if let button = button(ids, panel: panel, diagnostic: diagnostic) { return button }
+            last = button(ids, panel: panel)
+            if last.button != nil { return last }
             try? await Task.sleep(for: .milliseconds(80))
         }
-        return nil
+        return last
     }
-    private static func button(_ ids: Set<String>, panel: NSWindow,
-                               diagnostic: (([String: Any]) -> Void)? = nil) -> (any NSAccessibilityProtocol)? {
+    private static func button(_ ids: Set<String>, panel: NSWindow) -> ButtonSearch {
         guard panel.isVisible else {
-            diagnostic?(["panelVisible": false, "expectedIDs": ids.sorted()]); return nil
+            return (nil, ["panelVisible": false, "expectedIDs": ids.sorted()])
         }
         var queue: [AnyObject] = [panel], visited = Set<ObjectIdentifier>()
         var matches = [any NSAccessibilityProtocol]()
@@ -1515,14 +1522,14 @@ import Security
             guard children.count <= 128 else { complete = false; break }
             queue.append(contentsOf: children.map { $0 as AnyObject })
         }
-        diagnostic?(["panelVisible": panel.isVisible, "panelNumber": panel.windowNumber,
+        let diagnostic: [String: Any] = ["panelVisible": panel.isVisible, "panelNumber": panel.windowNumber,
             "panelFrame": NSStringFromRect(panel.frame), "expectedIDs": ids.sorted(), "visited": visited.count,
             "protocolNodes": protocolCount, "nonProtocolClasses": nonProtocol, "completeTraversal": complete,
-            "matchingButtons": matches.count, "nodes": rows])
-        guard complete else { return nil }
+            "matchingButtons": matches.count, "nodes": rows]
+        guard complete else { return (nil, diagnostic) }
         // Prefer the group selector when a member and its group both have an input.
-        if let group = matches.first(where: { ($0.accessibilityIdentifier() ?? "").hasPrefix("stage-group-select:") }) { return group }
-        return matches.count == 1 ? matches[0] : nil
+        if let group = matches.first(where: { ($0.accessibilityIdentifier() ?? "").hasPrefix("stage-group-select:") }) { return (group, diagnostic) }
+        return (matches.count == 1 ? matches[0] : nil, diagnostic)
     }
 
     private static func ownerState(_ target: Target, nonce: UUID) -> [String: Any]? {

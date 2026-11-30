@@ -1,10 +1,56 @@
 #import "CPlayerBridge.h"
 #import <AppKit/AppKit.h>
+#import <ApplicationServices/ApplicationServices.h>
 #import <ScriptingBridge/ScriptingBridge.h>
 #import <math.h>
 #import <float.h>
 #import <libproc.h>
 #import <sys/sysctl.h>
+#import <errno.h>
+#import <os/log.h>
+#import <os/lock.h>
+
+// Deliberately opt-in and bounded. These records distinguish a failed identity
+// read, a missing bridge entry and an actual Apple Event error without exposing
+// a track, lyric, file path, raw error description or Apple Event payload.
+static void transportDiagnostic(NSString *phase, int32_t pid, uint64_t expectedStart,
+                                uint64_t observedStart, int32_t status,
+                                uint32_t eventClass, uint32_t eventID) {
+    static dispatch_once_t once;
+    static BOOL enabled;
+    static os_log_t log;
+    static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
+    static NSUInteger count;
+    dispatch_once(&once, ^{
+        enabled = [[[NSProcessInfo processInfo] environment][@"NEARPANE_TRANSPORT_DIAGNOSTICS"] isEqualToString:@"1"];
+        if (enabled) log = os_log_create("com.holdsnow.lyrictile.playback", "Transport");
+    });
+    if (!enabled) return;
+    os_unfair_lock_lock(&lock);
+    BOOL permitted = count < 128;
+    if (permitted) count++;
+    os_unfair_lock_unlock(&lock);
+    if (!permitted) return;
+    os_log_with_type(log, OS_LOG_TYPE_ERROR,
+        "phase=%{public}@ pid=%{public}d expected_start=%{public}llu observed_start=%{public}llu status=%{public}d event_class=%{public}u event_id=%{public}u",
+        phase, pid, (unsigned long long)expectedStart, (unsigned long long)observedStart,
+        status, eventClass, eventID);
+}
+
+void LTPRecordTransportDiagnostic(NSString *phase, int32_t pid, uint64_t expectedStart,
+                                  uint64_t observedStart, int32_t status) {
+    transportDiagnostic(phase, pid, expectedStart, observedStart, status, 0, 0);
+}
+
+int32_t LTPAuthorizePlayer(BOOL spotify) {
+    @autoreleasepool {
+        NSString *bundle = spotify ? @"com.spotify.client" : @"com.apple.Music";
+        NSRunningApplication *player = [NSRunningApplication runningApplicationsWithBundleIdentifier:bundle].firstObject;
+        if (!player || player.terminated) return procNotFound;
+        NSAppleEventDescriptor *target = [NSAppleEventDescriptor descriptorWithProcessIdentifier:player.processIdentifier];
+        return AEDeterminePermissionToAutomateTarget(target.aeDesc, typeWildCard, typeWildCard, true);
+    }
+}
 
 // Only selectors present in the Music/Spotify scripting dictionaries are declared.
 // There are no generated third-party bridge headers or private entitlements here.
@@ -21,10 +67,17 @@
 
 @interface LTPErrorDelegate : NSObject <SBApplicationDelegate>
 @property (nonatomic, strong, nullable) NSError *lastError;
+@property (nonatomic) int32_t pid;
 @end
 @implementation LTPErrorDelegate
 - (id)eventDidFail:(const AppleEvent *)event withError:(NSError *)error {
     self.lastError = error;
+    AEEventClass eventClass = 0; AEEventID eventID = 0;
+    if (event) {
+        AEGetAttributePtr(event, keyEventClassAttr, typeType, NULL, &eventClass, sizeof(eventClass), NULL);
+        AEGetAttributePtr(event, keyEventIDAttr, typeType, NULL, &eventID, sizeof(eventID), NULL);
+    }
+    transportDiagnostic(@"apple_event_failed", self.pid, 0, 0, (int32_t)error.code, eventClass, eventID);
     // Abort this bounded probe on the first failed event, instead of making N
     // further 1.5-second calls. The outer @catch converts it to a value for Swift.
     @throw [NSException exceptionWithName:@"LTPAppleEventError" reason:error.localizedDescription userInfo:nil];
@@ -34,7 +87,8 @@
 @interface LTPEntry : NSObject
 @property (nonatomic, strong) SBApplication *application;
 @property (nonatomic, strong) LTPErrorDelegate *errorDelegate;
-@property (nonatomic, strong, nullable) NSDate *launchDate;
+@property (nonatomic) uint64_t processStart;
+@property (nonatomic) BOOL spotify;
 @property (nonatomic, copy, nullable) NSString *metadataIdentity;
 @property (nonatomic, copy, nullable) NSDictionary *metadata;
 @property (nonatomic, strong, nullable) NSDate *metadataReadAt;
@@ -53,35 +107,56 @@ static NSData *failure(NSInteger code, NSString *message) {
     return json(@{@"errorCode": @(code), @"error": message ?: @"Apple Events unavailable"});
 }
 
-static LTPEntry *entryForPID(int32_t pid, BOOL spotify) {
+static LTPEntry *entryForPID(int32_t pid, uint64_t expectedStart, BOOL spotify) {
+    uint64_t observedStart = LTPProcessStartMicros(pid);
+    if (!expectedStart || !observedStart || observedStart != expectedStart) {
+        [entries removeObjectForKey:@(pid)];
+        LTPRecordTransportDiagnostic(@"entry_kernel_identity_unavailable_or_changed", pid, expectedStart, observedStart, -600);
+        return nil;
+    }
+    // Launch Services may transiently omit a running application. A connection
+    // already verified against its bundle and kernel birth must not be discarded
+    // because a later NSRunningApplication lookup returns nil. Every use still
+    // checks the caller's exact kernel identity on this serialized bridge path.
+    for (NSNumber *key in entries.allKeys) {
+        LTPEntry *cached = entries[key];
+        uint64_t liveStart = LTPProcessStartMicros(key.intValue);
+        if (!liveStart || liveStart != cached.processStart) [entries removeObjectForKey:key];
+    }
+    LTPEntry *entry = entries[@(pid)];
+    if (entry && entry.processStart == expectedStart && entry.spotify == spotify) {
+        entry.errorDelegate.lastError = nil;
+        return entry;
+    }
+    [entries removeObjectForKey:@(pid)];
+    // Only creating a new connection needs AppKit's bundle lookup. Missing or
+    // mismatched identity is still a rejection; it never launches a replacement.
     NSRunningApplication *running = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
     NSString *expected = spotify ? @"com.spotify.client" : @"com.apple.Music";
-    if (!running || running.terminated || ![running.bundleIdentifier isEqualToString:expected]) return nil;
+    if (!running) { LTPRecordTransportDiagnostic(@"entry_missing_application", pid, 0, 0, -600); return nil; }
+    if (running.terminated) { LTPRecordTransportDiagnostic(@"entry_terminated_application", pid, 0, 0, -600); return nil; }
+    if (![running.bundleIdentifier isEqualToString:expected]) {
+        LTPRecordTransportDiagnostic(@"entry_bundle_mismatch", pid, 0, 0, -600); return nil;
+    }
     if (!entries) entries = [NSMutableDictionary dictionary];
-    LTPEntry *entry = entries[@(pid)];
-    if (entry && ![entry.launchDate isEqualToDate:running.launchDate]) {
-        [entries removeObjectForKey:@(pid)]; entry = nil;
+    SBApplication *application = [SBApplication applicationWithProcessIdentifier:pid];
+    if (!application) { LTPRecordTransportDiagnostic(@"entry_missing_scripting_bridge", pid, 0, 0, -600); return nil; }
+    observedStart = LTPProcessStartMicros(pid);
+    if (!observedStart || observedStart != expectedStart) {
+        LTPRecordTransportDiagnostic(@"entry_identity_changed_during_creation", pid, expectedStart, observedStart, -600);
+        return nil;
     }
-    if (!entry) {
-        SBApplication *application = [SBApplication applicationWithProcessIdentifier:pid];
-        if (!application) return nil;
-        entry = [LTPEntry new];
-        entry.application = application;
-        entry.launchDate = running.launchDate;
-        entry.errorDelegate = [LTPErrorDelegate new];
-        application.delegate = entry.errorDelegate;
-        application.timeout = 90; // Apple Event ticks, 60 ticks/second.
-        application.sendMode = kAEWaitReply | kAENeverInteract;
-        entries[@(pid)] = entry;
-    }
+    entry = [LTPEntry new];
+    entry.application = application;
+    entry.processStart = expectedStart;
+    entry.spotify = spotify;
+    entry.errorDelegate = [LTPErrorDelegate new];
+    entry.errorDelegate.pid = pid;
+    application.delegate = entry.errorDelegate;
+    application.timeout = 90; // Apple Event ticks, 60 ticks/second.
+    application.sendMode = kAEWaitReply | kAENeverInteract;
+    entries[@(pid)] = entry;
     entry.errorDelegate.lastError = nil;
-    // Remove exited instances; the cache remains bounded by the two players.
-    for (NSNumber *key in entries.allKeys) {
-        NSRunningApplication *cached = [NSRunningApplication runningApplicationWithProcessIdentifier:key.intValue];
-        if (!cached || cached.terminated) {
-            [entries removeObjectForKey:key];
-        }
-    }
     return entry;
 }
 
@@ -100,12 +175,12 @@ static NSString *stateString(unsigned int value) {
     }
 }
 
-NSData *LTPReadPlayer(int32_t pid, BOOL spotify, BOOL includeArtwork) {
+NSData *LTPReadPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, BOOL includeArtwork) {
     @synchronized (LTPEntry.class) {
         @autoreleasepool {
             LTPEntry *entry = nil;
             @try {
-                entry = entryForPID(pid, spotify);
+                entry = entryForPID(pid, expectedStart, spotify);
                 if (!entry) return failure(-600, @"Player is not running");
                 id<LTPApplication> app = (id<LTPApplication>)entry.application;
                 unsigned int state = app.playerState;
@@ -163,6 +238,8 @@ NSData *LTPReadPlayer(int32_t pid, BOOL spotify, BOOL includeArtwork) {
                         if (artworks.count > 0) {
                             id art = [artworks objectAtIndex:0];
                             id raw = [art valueForKey:@"rawData"];
+                            if ([raw isKindOfClass:SBObject.class]) raw = [raw get];
+                            if ([raw isKindOfClass:NSAppleEventDescriptor.class]) raw = [(NSAppleEventDescriptor *)raw data];
                             if ([raw isKindOfClass:NSData.class] && [raw length] <= 8 * 1024 * 1024) {
                                 result[@"artworkBase64"] = [raw base64EncodedStringWithOptions:0];
                             }
@@ -184,14 +261,15 @@ NSData *LTPReadPlayer(int32_t pid, BOOL spotify, BOOL includeArtwork) {
     }
 }
 
-NSData *LTPCommandPlayer(int32_t pid, BOOL spotify, NSString *command, double positionSeconds) {
+NSData *LTPCommandPlayer(int32_t pid, uint64_t expectedStart, BOOL spotify, NSString *command, double positionSeconds) {
     @synchronized (LTPEntry.class) {
         @autoreleasepool {
             LTPEntry *entry = nil;
             @try {
-                entry = entryForPID(pid, spotify);
+                entry = entryForPID(pid, expectedStart, spotify);
                 if (!entry) return failure(-600, @"Player is not running");
                 id<LTPApplication> app = (id<LTPApplication>)entry.application;
+                LTPRecordTransportDiagnostic(@"bridge_command_dispatch", pid, 0, 0, 0);
                 if ([command isEqualToString:@"play"]) {
                     if (spotify) [app play]; else [app playOnce:NO];
                 } else if ([command isEqualToString:@"pause"]) [app pause];
@@ -200,9 +278,11 @@ NSData *LTPCommandPlayer(int32_t pid, BOOL spotify, NSString *command, double po
                 else if ([command isEqualToString:@"seek"] && isfinite(positionSeconds) && positionSeconds >= 0) {
                     app.playerPosition = positionSeconds;
                 } else return failure(-1708, @"Unsupported transport command");
+                LTPRecordTransportDiagnostic(@"bridge_command_delivered", pid, 0, 0, 0);
                 return json(@{@"accepted": @YES});
             } @catch (NSException *exception) {
                 NSError *error = entry.errorDelegate.lastError;
+                LTPRecordTransportDiagnostic(@"bridge_command_failed", pid, 0, 0, (int32_t)(error ? error.code : -1));
                 return failure(error ? error.code : -1, error.localizedDescription ?: exception.reason);
             }
         }
@@ -215,8 +295,14 @@ void LTPReleasePlayers(void) {
 
 uint64_t LTPProcessStartMicros(int32_t pid) {
     struct proc_bsdinfo info = {0};
+    errno = 0;
     int size = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sizeof(info));
-    if (size != sizeof(info)) return 0;
+    if (size != sizeof(info)) {
+        int readError = errno;
+        LTPRecordTransportDiagnostic(size <= 0 ? @"process_identity_read_failed" : @"process_identity_short_read",
+                                     pid, 0, 0, readError);
+        return 0;
+    }
     return (uint64_t)info.pbi_start_tvsec * 1000000 + info.pbi_start_tvusec;
 }
 

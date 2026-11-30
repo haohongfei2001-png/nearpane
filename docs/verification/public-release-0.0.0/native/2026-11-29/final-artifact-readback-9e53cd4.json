@@ -1,0 +1,44 @@
+{
+  "format": 1,
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "scope": "final_stapled_archive_readback_not_user_install_or_business_acceptance",
+  "decision": "HOLD",
+  "applicationGUIStartedByThisProcedure": false,
+  "checks": {
+    "appZIPCRCAndPaths": "PASS",
+    "appZIPExactStapledBundleInventory": "PASS",
+    "extractedAppDeveloperIDAndNestedCode": "PASS",
+    "extractedAppStapleValidation": "PASS",
+    "extractedAppGatekeeper": "PASS",
+    "extractedAppCatalogCLISelfCheck": "PASS_READ_ONLY_NOT_FIRST_LAUNCH",
+    "finalDMGIntegrityAndSignature": "PASS",
+    "publishedRiftletUnchanged": "PASS",
+    "mainExecutableUnchanged": "PASS"
+  },
+  "signatureTeam": "ZB9D4T66QB",
+  "appExecutableSHA256": "337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8",
+  "artifacts": {
+    "Nearpane-0.0.0-100-arm64.dmg": {
+      "byteCount": 28408890,
+      "sha256": "92a5b961f6f200dcd77f3845f18a5a60821ea6ee4569eb289ed923d1bea1b478"
+    },
+    "Nearpane-0.0.0-100-arm64.zip": {
+      "byteCount": 24600922,
+      "sha256": "28f5d996fa072cd20f931c261a764b54f2d991f58e8fb111f1229b91aca6b380"
+    },
+    "Nearpane-0.0.0-100-lyrics.zip": {
+      "byteCount": 66060,
+      "sha256": "223dacf1ab0f1e086e41e58dd83c8e8eccf3a3f49f77c3ba4e8863690e015c0a"
+    },
+    "Nearpane-0.0.0-100-riftlet.zip": {
+      "byteCount": 284535,
+      "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792"
+    }
+  },
+  "gatekeeperOutput": "/private/tmp/nearpane-public-000-20261129/source/build/notarized-zip-readback-xxm_xtky/Nearpane.app: accepted\nsource=Notarized Developer ID",
+  "stapleValidationOutput": "Processing: /private/tmp/nearpane-public-000-20261129/source/build/notarized-zip-readback-xxm_xtky/Nearpane.app\nThe validate action worked!",
+  "catalogSelfCheckOutput": "Public catalog and bundled music archive verified. Installed module signatures are checked before every start.",
+  "dmgIntegrityOutput": "正在检查“Protective Master Boot Record（MBR：0）”的校验和…\nProtective Master Boot Record（MBR：0）：已验证CRC32 $077EAC5B\n正在检查“GPT Header（Primary GPT Header：1）”的校验和…\n    GPT Header（Primary GPT Header：1）：已验证CRC32 $98EF901B\n正在检查“GPT Partition Data（Primary GPT Table：2）”的校验和…\nGPT Partition Data（Primary GPT Table：已验证CRC32 $D58E0727\n正在检查“（Apple_Free：3）”的校验和…\n                      （Apple_Free：3）：已验证CRC32 $00000000\n正在检查“disk image（Apple_APFS：4）”的校验和…\n            disk image（Apple_APFS：4）：已验证CRC32 $5DCD4785\n正在检查“（Apple_Free：5）”的校验和…\n                      （Apple_Free：5）：已验证CRC32 $00000000\n正在检查“GPT Partition Data（Backup GPT Table：6）”的校验和…\nGPT Partition Data（Backup GPT Table：：已验证CRC32 $D58E0727\n正在检查“GPT Header（Backup GPT Header：7）”的校验和…\n     GPT Header（Backup GPT Header：7）：已验证CRC32 $062A4E49\n已验证CRC32 $394D5A51\nhdiutil: verify: checksum of \"/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4/Nearpane-0.0.0-100-arm64.dmg\" is VALID",
+  "finishedAt": "2026-11-29T08:41:53.874579+00:00",
+  "procedureSHA256": "d6727d13c8cee57c50d3b81793bbe258ae2bc28b53a6bad0a2dcc82db0037b78"
+}
