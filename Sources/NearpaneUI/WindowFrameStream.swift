@@ -60,6 +60,13 @@ import os
     }
     final class Output: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
         let events: AsyncStream<Update>.Continuation
+        let sampleQueue = DispatchQueue(label: "com.holdsnow.nearpane.window-preview", qos: .userInitiated)
+        private var receivedSample = false
+        func drainedWithoutSamples() async -> Bool {
+            await withCheckedContinuation { reply in
+                sampleQueue.async { reply.resume(returning: !self.receivedSample) }
+            }
+        }
         // Accessed only by this stream's serial sample queue.
         private var lastSignal = -Double.infinity
         private struct Delivery {
@@ -114,6 +121,7 @@ import os
         }
         func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
             guard type == .screen else { return }
+            receivedSample = true
             guard sample.isValid, let rows = CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false)
                     as? [[SCStreamFrameInfo: Any]], let value = rows.first?[.status] as? Int,
                   let status = SCFrameStatus(rawValue: value) else { unavailable(.invalidMetadata); return }
@@ -169,13 +177,20 @@ import os
     private let output: Output
     private let lifetime: Lifetime
     private let nativeStream: SCStream
+    private final class StartReadback { var error: NSError? }
     #if DEBUG
     private(set) static var lastUnconfirmedStop: [String: Any]?
-    private final class StartReadback {
-        var domain: String?
-        var code: Int?
-    }
+    private(set) static var lastRejectedStartReadback: [String: Any]?
     #endif
+
+    static func confirmRejectedStart(start: NSError?, stop: NSError, capturing: () -> Bool,
+        emptyQueue: () async -> Bool, detach: () throws -> Void) async -> Bool {
+        guard start?.domain == "CoreGraphicsErrorDomain", start?.code == Int(CGError.invalidContext.rawValue),
+              stop.domain == SCStreamErrorDomain, stop.code == SCStreamError.Code.attemptToStopStreamState.rawValue,
+              !capturing(), await emptyQueue() else { return false }
+        do { try detach() } catch { return false }
+        return await emptyQueue() && !capturing()
+    }
 
     /// The original native start is never abandoned when its consumer is
     /// cancelled. Stop joins that exact call before invoking native teardown,
@@ -270,7 +285,7 @@ import os
             let stream = SCStream(filter: filter, configuration: config, delegate: output)
             do {
                 try stream.addStreamOutput(output, type: .screen,
-                    sampleHandlerQueue: DispatchQueue(label: "com.holdsnow.nearpane.window-preview", qos: .userInitiated))
+                    sampleHandlerQueue: output.sampleQueue)
             } catch { continuation.finish(); return nil }
             return Result(stream: stream, output: output, updates: events, size: size)
         }
@@ -290,16 +305,11 @@ import os
         updates = ready.updates
         output = ready.output
         nativeStream = ready.stream
-        #if DEBUG
         let startReadback = StartReadback()
-        #endif
         lifetime = Lifetime(start: { [stream = ready.stream] in
             do { try await stream.startCapture() }
             catch {
-                #if DEBUG
-                startReadback.domain = (error as NSError).domain
-                startReadback.code = (error as NSError).code
-                #endif
+                startReadback.error = error as NSError
                 throw error
             }
         },
@@ -309,13 +319,30 @@ import os
                     do { try await stream.stopCapture(); stopped = true }
                     catch {
                         stopped = output.stopped
+                        // The original asynchronous start already returned a concrete failure.
+                        // On systems with native capturing state, read twice across detaching
+                        // this exact output and draining its original serial delivery queue.
+                        #if compiler(>=6.4)
+                        if !stopped, #available(macOS 27, *), await Self.confirmRejectedStart(
+                            start: startReadback.error, stop: error as NSError, capturing: { stream.isCapturing },
+                            emptyQueue: output.drainedWithoutSamples,
+                            detach: { try stream.removeStreamOutput(output, type: .screen) }) {
+                            #if DEBUG
+                            if ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] != nil {
+                                Self.lastRejectedStartReadback = ["sourcePID": target.key.pid, "sourceWindow": target.key.number,
+                                    "originalOutputDetached": true, "inactiveReads": 2, "emptyQueueDrains": 2]
+                            }
+                            #endif
+                            return true
+                        }
+                        #endif
                         #if DEBUG
                         if !stopped && ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] != nil {
                             let failure = error as NSError
                             Self.lastUnconfirmedStop = ["domain": failure.domain, "code": failure.code,
                                 "sourceWindow": target.key.number, "sourcePID": target.key.pid,
-                                "startErrorDomain": startReadback.domain as Any? ?? NSNull(),
-                                "startErrorCode": startReadback.code as Any? ?? NSNull()]
+                                "startErrorDomain": startReadback.error?.domain as Any? ?? NSNull(),
+                                "startErrorCode": startReadback.error?.code as Any? ?? NSNull()]
                         }
                         #endif
                     }

@@ -379,7 +379,7 @@ import SaytileKit
                 for x in [bounds.midX, bounds.minX + 8, bounds.maxX - 8] {
                     let point = NSPoint(x: x, y: y)
                     let view = content.hitTest(content.convert(panel.convertPoint(fromScreen: point), from: nil))
-                    if (view as? NSScrollView ?? view?.enclosingScrollView) === outer {
+                    if wheelReceiver(view) === outer {
                         hit = NSRect(x: x - 0.5, y: y - 0.5, width: 1, height: 1)
                         break
                     }
@@ -387,12 +387,21 @@ import SaytileKit
             }
             let movement = try await scroll(panel: panel, session: wheelSession, at: try required(hit),
                 viewport: .init(scroll: outer, frame: bounds, anchors: []), horizontal: false,
-                pageLength: min(bounds.height, groups.scroll.contentView.bounds.height))
+                pageLength: bounds.height)
             sample = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: files, cards: cards)
             turns.append(["wheel": movement, "visibleGroupRegion": sample.spaces.map { NSStringFromRect($0.frame) } ?? ""])
             try record(turns)
         }
         throw Rejected("Outer sidebar wheel could not expose a whole original group card")
+    }
+
+    private static func wheelReceiver(_ view: NSView?) -> NSScrollView? {
+        var ancestor = view
+        while let item = ancestor {
+            if let scroll = item as? NSScrollView { return scroll }
+            ancestor = item.superview
+        }
+        return nil
     }
 
     private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool, pageLength: CGFloat? = nil) async throws -> [String: Any] {
@@ -401,15 +410,13 @@ import SaytileKit
         var point = NSPoint(x: item.midX, y: item.midY)
         if session.lastClip === expected.scroll, let held = session.lastPoint, region.contains(held) {
             let hit = content.hitTest(content.convert(panel.convertPoint(fromScreen: held), from: nil))
-            if (hit as? NSScrollView ?? hit?.enclosingScrollView) === expected.scroll { point = held }
+            if wheelReceiver(hit) === expected.scroll { point = held }
         }
         guard region.contains(point), panel.frame.contains(point),
               let view = content.hitTest(content.convert(panel.convertPoint(fromScreen: point), from: nil)) else {
             throw Rejected("Wheel point failed native hit testing")
         }
-        var ancestor: NSView? = view
-        while ancestor != nil && !(ancestor is NSScrollView) { ancestor = ancestor?.superview }
-        guard let scroll = ancestor as? NSScrollView, scroll === expected.scroll, let document = scroll.documentView else { throw Rejected("Wheel did not hit the intended native scroll view") }
+        guard let scroll = wheelReceiver(view), scroll === expected.scroll, let document = scroll.documentView else { throw Rejected("Wheel did not hit the intended native scroll view") }
         let clip = scroll.contentView
         let visible = clip.visibleRect.intersection(clip.bounds)
         let viewport = panel.convertToScreen(clip.convert(visible, to: nil))
@@ -475,7 +482,7 @@ import SaytileKit
             let windowPoint = edgePanel.convertPoint(fromScreen: NSPoint(x: packet.location.x, y: screen.frame.maxY - packet.location.y))
             let target = content.hitTest(content.convert(windowPoint, from: nil))
             originalHit = near(packet.location, targetPoint) &&
-                (target as? NSScrollView ?? target?.enclosingScrollView) === scroll
+                wheelReceiver(target) === scroll
         }
         // Posting directly to a PID skips WindowServer window attribution.
         // The read-only hook above runs on the actual EdgePanel receiver.
@@ -494,6 +501,16 @@ import SaytileKit
             }
             if routed > 0 && !originalHit { break }
         } while ContinuousClock.now < until
+        // A delivered notch can leave the content stationary. Keep the exact
+        // result in the sequence; only independently exposed cards count as reached.
+        if routed == 1, payloadWindow == panel.windowNumber, originalHit, scroll.window === panel,
+           scroll.contentView === clip, scroll.documentView === document, clip.bounds.origin == origin {
+            return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(clip.bounds.origin),
+                "viewport": NSStringFromRect(viewport), "receiverWindow": edgePanel.windowNumber,
+                "eventWindowNumber": payloadWindow, "systemAXOwnerPID": hitPID, "originalWindow": panel.windowNumber,
+                "routedEvents": routed, "wheelLines": distance, "receiverView": String(reflecting: type(of: view)),
+                "stationary": true]
+        }
         throw Rejected("Candidate session wheel: routed=\(routed), payloadWindow=\(payloadWindow), originalWindow=\(panel.windowNumber), originalHit=\(originalHit), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
     }
 }
