@@ -4,9 +4,11 @@ import SwiftUI
 
 /// The registry controls visibility. Private text stays inside the profile and never enters the Host bus.
 @MainActor final class NotebookModule: HostModule {
+    private let finished: () -> Void
+    init(finished: @escaping () -> Void = {}) { self.finished = finished }
     func start() throws {}
-    func stop() {}
-    func suspend() {}
+    func stop() { finished() }
+    func suspend() { finished() }
     func resume() throws {}
     func perform(_ action: ModuleAction) throws {}
     func snapshot() throws -> ModuleProjection { .init(message: "") }
@@ -47,8 +49,13 @@ import SwiftUI
     /// A presentation choice for the current session, never a property of the
     /// saved document. Existing tasks must not open the board on launch.
     private(set) var isTaskListExpanded = false
+    /// Explicit board work in this runtime only; restored notes are not activity.
+    private(set) var isUsingBoard = false
+    func markBoardInUse() { isUsingBoard = true }
+    func finishBoardUse() { isUsingBoard = false }
 
     func setTaskListExpanded(_ expanded: Bool) {
+        markBoardInUse()
         isTaskListExpanded = expanded
     }
 

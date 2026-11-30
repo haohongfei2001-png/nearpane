@@ -375,7 +375,8 @@ extension DisplaySettings {
                          notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                          pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
-                         displayAspectRatio: Double = 16.0 / 9.0) -> PanelSizeForm {
+                         displayAspectRatio: Double = 16.0 / 9.0,
+                         usage: SidebarUsageState = .init()) -> PanelSizeForm {
         let minimum = PanelSizeMetrics.minimumSide
         let compactSpan = 2 * minimum + 2 * PanelSizeMetrics.glassInset
         guard width.isFinite, height.isFinite, min(width, height) >= minimum,
@@ -386,7 +387,7 @@ extension DisplaySettings {
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
             voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
             notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
-            edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
+            edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio, usage: usage)
         if visualStyleRevision >= 2 || horizontal {
             // Boards remain directly usable and scroll at their readable minima.
             // Content pressure does not turn the workbench into a preview gate.

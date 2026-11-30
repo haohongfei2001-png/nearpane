@@ -72,6 +72,19 @@ public final class EmbeddedModules {
         1
         #endif
     }
+    var sidebarUsage: SidebarUsageState {
+        var state = SidebarUsageState()
+        #if canImport(NearpaneVoice)
+        state.voiceInUse = voice.sidebarInUse
+        state.trayHasContent = tray.sidebarHasContent
+        state.trayInUse = tray.sidebarInUse
+        #endif
+        if notebook.isUsingBoard || notebook.hasUnsavedChanges { state.activeTools.insert(BuiltinCatalog.memo) }
+        // A visible paused track is still a current playback session. It must
+        // retain its mature controls without requiring hover to count as use.
+        if lyricsHeight > 0 { state.activeTools.insert(BuiltinCatalog.lyrics) }
+        return state
+    }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
         guard IndependentStagePolicy.candidateHasScope else { return }
@@ -161,7 +174,7 @@ public final class EmbeddedModules {
 
     public var factories: [String: @MainActor () -> any HostModule] {
         var result: [String: @MainActor () -> any HostModule] = [
-            BuiltinCatalog.memo: { NotebookModule() }
+            BuiltinCatalog.memo: { [notebook] in NotebookModule { notebook.finishBoardUse() } }
         ]
         #if canImport(NearpaneVoice)
         result[BuiltinCatalog.screenshots] = { [tray] in tray }

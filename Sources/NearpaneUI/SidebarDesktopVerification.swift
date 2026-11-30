@@ -386,7 +386,7 @@ import NearpaneCore
             notesHeight: modules.notebook.sidebarHeight(width: notesWidth),
             notesMinimumHeight: modules.notebook.sidebarMinimumHeight, voiceMinimumHeight: modules.voiceMinimumHeight, pinnedCount: host.registry.pinnedModules.count,
             expanded: host.registry.expandedID != nil, spaceCount: spaceCount,
-            displayAspectRatio: screen.frame.width / max(1, screen.frame.height)) else {
+            displayAspectRatio: screen.frame.width / max(1, screen.frame.height), usage: modules.sidebarUsage) else {
             throw CocoaError(.coderInvalidValue)
         }
         expectedPanelFrame = NSRect(x: expected.frame.x, y: expected.frame.y,

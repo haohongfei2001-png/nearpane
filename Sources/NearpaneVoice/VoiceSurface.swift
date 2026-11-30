@@ -8,7 +8,7 @@ import NearpaneCore
 private typealias ViewState<T> = State<T>
 
 /// The voice board stays directly usable in its sidebar slot. Space pressure
-/// reduces the scrollable reading area without creating a preview surface.
+/// can compact only an idle board, without creating a preview surface.
 public struct VoiceSurface: View {
     let module: VoiceModule
     @ViewState private var surfaceID = UUID()
@@ -37,6 +37,7 @@ public struct VoiceSurface: View {
             content(size: geometry.size)
         }
         .onAppear { module.setBoardEditing(editing != nil, surface: surfaceID) }
+        .simultaneousGesture(TapGesture().onEnded { module.markBoardResultInUse() })
         .onChange(of: editing) { _, value in module.setBoardEditing(value != nil, surface: surfaceID) }
         .onDisappear { module.setBoardEditing(false, surface: surfaceID) }
     }
@@ -146,6 +147,7 @@ public struct VoiceSurface: View {
 
     private var copyControl: some View {
         Button {
+            module.markBoardResultInUse()
             copied = copy(module.transcript, to: pasteboard)
         } label: {
             Group {

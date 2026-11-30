@@ -45,6 +45,11 @@ public final class TrayModule: HostModule {
         TrayContentSlot.visible(shots: rows.map(\.id), files: files.map(\.id), camera: !connected || captureEntry)
     }
     public var rowCount: Int { slots.count > 2 ? 2 : 1 }
+    public var sidebarHasContent: Bool { !rows.isEmpty || !files.isEmpty }
+    private var captureInProgress = false
+    public var sidebarInUse: Bool {
+        active && (connecting || expanded || captureInProgress || fileImports > 0 || !swallowing.isEmpty)
+    }
     public var savedFilesDirectory: URL? { fileStore?.root }
 
     func importFiles(_ urls: [URL]) async {
@@ -296,7 +301,9 @@ public final class TrayModule: HostModule {
                 cancelArrival(); arrival = evidence
             }
             value.exposureChanged = { [weak self] hidden in
-                guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
+                guard let self, self.epoch == entry else { return }
+                captureInProgress = hidden
+                self.exposureChanged?(hidden)
             }
             value.reviewCaptureWindow = reviewCaptureWindow
             if productAttachments {
@@ -342,6 +349,7 @@ public final class TrayModule: HostModule {
         settle?.cancel(); settle = nil
         rows = []; acceptedRows = [:]; swallowing = []; expanded = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; issue = nil
+        captureInProgress = false
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.

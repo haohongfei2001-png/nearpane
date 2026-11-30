@@ -180,12 +180,27 @@ public final class VoiceModule: HostModule {
     // Session-only presentation demand. Editing remains in the same sidebar
     // board and never changes capture intent or the stored transcript schema.
     private var editingBoardSurfaces = Set<UUID>()
+    private var currentBoardResultInUse = false
     public var isEditingOnBoard: Bool { !editingBoardSurfaces.isEmpty }
+    /// Current-session demand survives a natural silence, pause, pointer exit
+    /// and focus loss. Loading old recordings does not set this flag.
+    public var sidebarInUse: Bool {
+        if isEditingOnBoard { return true }
+        guard active else { return false }
+        return currentBoardResultInUse || updateRequiresVoiceToFinish
+    }
+    public func markBoardResultInUse() {
+        guard active else { return }
+        currentBoardResultInUse = true
+    }
+    /// A domain action that explicitly closes/clears the current result can end
+    /// its reading session. Never call this for hover, focus or capture pauses.
+    public func finishBoardResultUse() { currentBoardResultInUse = false }
     public var sidebarMinimumHeight: Double {
         isEditingOnBoard || microphoneDenied || issue != nil || insertionNotice != nil ? 144 : 80
     }
     func setBoardEditing(_ editing: Bool, surface: UUID) {
-        if editing { editingBoardSurfaces.insert(surface) }
+        if editing { editingBoardSurfaces.insert(surface); markBoardResultInUse() }
         else { editingBoardSurfaces.remove(surface) }
     }
     public var panelIsCompact: Bool {
@@ -304,6 +319,7 @@ public final class VoiceModule: HostModule {
 
     public func stop() {
         guard active else { return }
+        currentBoardResultInUse = false
         let endingPlayback = archivePlaybackTask
         let endingPause = boundaryPause
         boundaryPause = nil
@@ -396,6 +412,7 @@ public final class VoiceModule: HostModule {
 
     func toggle(requestPermission: Bool = true) async {
         guard active, !busy, !changingRecognition, boundaryPause == nil else { return }
+        markBoardResultInUse()
         stopArchivePlayback()
         busy = true
         let epoch = generation

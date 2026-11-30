@@ -59,7 +59,7 @@ struct PanelSizingTests {
             let layout = LayoutComposer.compose(width: 240, height: 958, pinnedCount: 0, expanded: false,
                 settings: settings, trayRows: 2, lyricsHeight: 192, toolOrder: order, spaceCount: count)
             #expect(layout.voice.height == 80 && layout.screenshots.height == 76)
-            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
+            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
             #expect(layout.collapsedTools.isEmpty)
             #expect(layout.spaceCardSize == SurfaceRect(width: 240, height: 142))
             #expect(settings.sizeForm(width: 240, height: 958, content: .full, voice: true, tray: true,

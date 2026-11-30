@@ -328,7 +328,7 @@ struct SidebarVisualV2RenderTests {
                     if count >= 5 {
                         #expect(layout.collapsedTools.isEmpty)
                         #expect(layout.voice.height >= 80 && layout.screenshots.height >= 76)
-                        #expect(layout.frame(for: BuiltinCatalog.lyrics)?.height == 160)
+                        #expect(layout.frame(for: BuiltinCatalog.lyrics)?.height == 192)
                     }
                 }
                 let display = SurfaceRect(width: 1080 * ratio, height: 1080)
