@@ -92,6 +92,36 @@ import Testing
         #expect(!allows([display(id: "B")]))
     }
 
+    @Test(arguments: ["self-focus", "onscreen", "settled", "lifetime", "pid", "birth", "number", "membership",
+                      "frame", "minimized", "visible-baseline", "hidden-baseline", "home-claim", "no-claim", "wrong-scope"])
+    func onlyTheExactHiddenRetirementMayRequestAVisibilityClassificationResample(_ change: String) {
+        let window = NativeSpaceWindow(pid: 42, birth: 17, number: 100), lifetime = UUID()
+        let event = StageWindowMinimization(event: UUID(), window: window, lifetime: lifetime)
+        let frame = SurfaceRect(x: 120, y: 386, width: 250, height: 202)
+        var before = StageWindowState(window: window, lifetime: lifetime, frame: frame, visibility: .minimized)
+        if change == "visible-baseline" { before.visibility = .visible }
+        if change == "hidden-baseline" { before.hiddenSpaceID = 44 }
+        var observedFrame = frame
+        if change == "frame" { observedFrame.x += 1 }
+        let observed = StageWindowPhysicalObservation(id: .init(pid: change == "pid" ? 43 : 42,
+            launch: change == "birth" ? 18 : 17, number: change == "number" ? 101 : 100, element: UUID()),
+            frame: observedFrame, membership: change == "membership" ? 45 : 44,
+            onscreen: change == "onscreen", minimized: change == "minimized",
+            focus: ["onscreen", "settled"].contains(change) ? nil : window)
+        let claim: StageWindowEngineWitness.VisibilityClaim? = change == "no-claim" ? nil :
+            .init(backend: .spaces, frame: frame, member: change == "home-claim" ? 12 : 44)
+        let allowed = StageWindowEngineWitness.mayResampleMinimizationClassification(observed, claim: claim, home: 12,
+            intent: event, lifetime: change == "lifetime" ? UUID() : lifetime, before: before,
+            within: .init(purpose: change == "wrong-scope" ? .witness : .hide))
+        #expect(allowed == ["self-focus", "onscreen"].contains(change))
+        if allowed {
+            #expect(throws: StageSwitchError.incomplete) {
+                try StageWindowEngineWitness.classify(observed, claim: claim, home: 12,
+                    display: display(), displays: [display()], listedAtHome: false)
+            }
+        }
+    }
+
     @Test func usableExpansionRetainsEveryPreviouslyUsablePoint() {
         let old = display()
         let expanded = display(usable: .init(x: 0, y: 31, width: 1024, height: 680))

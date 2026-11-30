@@ -70,9 +70,14 @@ import NearpaneCore
         // needs its own 1000 ms plus the 120 ms Space ack and AX/readback work.
         // These share one deadline; this upper bound adds no fixed wait.
         let timeout: UInt32 = nativeOperation == UInt32(NP_HIDE_MINIMIZED) ? 3_000 : 2_000
+        // Capture before submit can enqueue the native ticket. This deadline is
+        // conservatively earlier than that ticket's own start + timeout, not a
+        // new budget beginning when its clear-min receipt reaches the Host.
+        let observationDeadline = nativeOperation == UInt32(NP_HIDE_MINIMIZED)
+            ? ProcessInfo.processInfo.systemUptime + Double(timeout) / 1000 : nil
         let result = try await engine.submit(request, timeoutMilliseconds: timeout, expectedEpoch: expected)
         guard try engine.currentEpoch() == expected else { throw StageSwitchError.interrupted }
-        return Self.reply(result)
+        return Self.reply(result, minimizationObservationDeadline: observationDeadline)
     }
 
     func verified(_ command: StageWindowCommand, after: StageWindowState,
@@ -123,8 +128,8 @@ import NearpaneCore
         }.value
     }
 
-    private static func reply(_ receipt: NativeStageEngineReceipt) -> StageEngineReply {
+    private static func reply(_ receipt: NativeStageEngineReceipt, minimizationObservationDeadline: TimeInterval? = nil) -> StageEngineReply {
         .init(status: receipt.status, flags: receipt.flags, intent: receipt.intent,
-              nativeID: receipt.nativeID, frame: receipt.frame)
+              nativeID: receipt.nativeID, frame: receipt.frame, minimizationObservationDeadline: minimizationObservationDeadline)
     }
 }

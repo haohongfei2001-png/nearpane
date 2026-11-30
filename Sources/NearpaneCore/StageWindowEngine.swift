@@ -186,13 +186,32 @@ package struct StageEngineReply {
     let status, flags: UInt32
     let intent: UUID, nativeID: UInt64, frame: SurfaceRect?
     let workAreaObstructed: Bool
+    /// Conservative start + the original HIDE_MINIMIZED ticket timeout. This
+    /// permits no write and must never be renewed after a failed observation.
+    package let minimizationObservationDeadline: TimeInterval?
     package init(status: UInt32, flags: UInt32, intent: UUID, nativeID: UInt64, frame: SurfaceRect? = nil,
-                 workAreaObstructed: Bool = false) {
+                 workAreaObstructed: Bool = false, minimizationObservationDeadline: TimeInterval? = nil) {
         self.status = status; self.flags = flags; self.intent = intent; self.nativeID = nativeID; self.frame = frame
         self.workAreaObstructed = workAreaObstructed
+        self.minimizationObservationDeadline = minimizationObservationDeadline
     }
     func verifies(_ intent: UUID, _ mask: UInt32) -> Bool {
         self.intent == intent && status == 0 && flags & mask == mask
+    }
+}
+
+/// An original physical read completed, but the just-cleared minimized target
+/// remains onscreen or front-focused. This is a rejected observation, never a
+/// StageWindowSample or a visibility proof. All other classification faults keep
+/// their ordinary errors and cannot authorize another read through this seam.
+package struct StageMinimizationClassificationPending: Error {
+    package let owner: StageEngineOwner, intent: StageWindowMinimization, metadata: StageMetadataReadScope
+    package let baselineSequence: UInt64, window: NativeSpaceWindow, lifetime: UUID
+    package let membership: UInt64, frame: SurfaceRect
+    package init(owner: StageEngineOwner, intent: StageWindowMinimization, metadata: StageMetadataReadScope,
+        baselineSequence: UInt64, window: NativeSpaceWindow, lifetime: UUID, membership: UInt64, frame: SurfaceRect) {
+        self.owner = owner; self.intent = intent; self.metadata = metadata; self.baselineSequence = baselineSequence
+        self.window = window; self.lifetime = lifetime; self.membership = membership; self.frame = frame
     }
 }
 
@@ -294,6 +313,7 @@ struct PreparedStageActivation {
     public var armFinalMinimizationRead: @MainActor (StageWindowSample, StageMetadataReadScope) -> StageFinalMinimizationRead? = { _, _ in nil }
     public var beginMinimizationRetirement: (@MainActor (StageWindowCommand, StageMetadataReadScope) -> StageWindowMinimization?)?
     public var endMinimizationRetirement: @MainActor (StageWindowCommand) -> Void = { _ in }
+    var minimizationObservationUptime: @MainActor () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     public var minimizationCandidateIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     public var confirmMinimizationTransition: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?
@@ -737,8 +757,44 @@ struct PreparedStageActivation {
             witness.expectVisibility(c,nativeID:readback.nativeID,frame:readback.frame)
             let independentlyRead: StageWindowSample
             if let retirement {
-                independentlyRead = try await readMinimizationTransition(c.scope, intent: retirement.intent,
-                    baseline: retirement.baseline, within: metadata)
+                func readPost() async throws -> StageWindowSample {
+                    try await readMinimizationTransition(c.scope, intent: retirement.intent,
+                        baseline: retirement.baseline, within: metadata)
+                }
+                func confirmedContext() -> Bool {
+                    guard let metadata else { return false }
+                    return eligible(settling: true) && hasMetadataReadScope(metadata) &&
+                        minimizationIsCurrent(retirement.intent)
+                }
+                func confirmedPost() async throws -> StageWindowSample {
+                    do { return try await readPost() }
+                    catch let pending as StageMinimizationClassificationPending {
+                        // Only the successful original HIDE/READBACK above may
+                        // replace this specific rejected first classification.
+                        // No retry for identity, frame, membership, permission,
+                        // topology, another window or a generic incomplete read.
+                        guard c.before.visibility == .minimized, pending.owner == owner,
+                              pending.intent == retirement.intent, pending.metadata == metadata,
+                              pending.baselineSequence == retirement.baseline.sequence,
+                              pending.window == c.before.window, pending.lifetime == c.before.lifetime,
+                              pending.membership == readback.nativeID, pending.frame == readback.frame,
+                              pending.frame == c.before.frame,
+                              let deadline = sent.minimizationObservationDeadline, deadline.isFinite,
+                              minimizationObservationUptime() < deadline else { throw StageSwitchError.incomplete }
+                        guard confirmedContext() else { throw StageSwitchError.interrupted }
+                        StageEngineLifecycleTrace.record("minimization-classification-reread", [
+                            "window": pending.window.number, "intent": c.intent.uuidString,
+                            "metadata": pending.metadata.id.uuidString, "deadline": deadline])
+                        let sample: StageWindowSample
+                        do { sample = try await readPost() }
+                        catch is StageMinimizationClassificationPending { throw StageSwitchError.incomplete }
+                        guard confirmedContext(), minimizationObservationUptime() < deadline else {
+                            throw StageSwitchError.interrupted
+                        }
+                        return sample
+                    }
+                }
+                independentlyRead = try await confirmedPost()
             } else { independentlyRead = try await read(c.scope, within: metadata) }
             guard eligible(settling: true), independentlyRead.generation == pre.generation, independentlyRead.nativeID == pre.nativeID,
                   independentlyRead.sequence > lastReadSequence, let result = independentlyRead.windows[c.before.window],

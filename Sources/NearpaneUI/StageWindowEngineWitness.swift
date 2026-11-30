@@ -1740,6 +1740,14 @@ import NearpaneOrdinaryWindowRuntime
                         "frontFocusBirth": observed.focus?.birth ?? 0, "frontFocusWindow": observed.focus?.number ?? 0,
                         "frontFocusMatchesOriginal": observed.focus == key]
                 }
+                if (error as? StageSwitchError) == .incomplete, let transition, transition.results.isEmpty,
+                   let metadata = transition.metadata, minimizationProofIsCurrent(transition),
+                   Self.mayResampleMinimizationClassification(observed, claim: claims[key], home: native,
+                       intent: transition.intent, lifetime: b.lifetime, before: lastStates[key], within: metadata) {
+                    throw StageMinimizationClassificationPending(owner: owner, intent: transition.intent, metadata: metadata,
+                        baselineSequence: transition.baselineSequence, window: key, lifetime: b.lifetime,
+                        membership: observed.membership, frame: observed.frame)
+                }
                 throw error
             }
             // A user-minimized original can have no CG description row. Its
@@ -1914,6 +1922,17 @@ import NearpaneOrdinaryWindowRuntime
         bindings[key] = binding
         cancelArrivals()
         return true
+    }
+
+    static func mayResampleMinimizationClassification(_ o: StageWindowPhysicalObservation, claim: VisibilityClaim?, home: UInt64,
+        intent: StageWindowMinimization, lifetime: UUID, before: StageWindowState?, within metadata: StageMetadataReadScope) -> Bool {
+        guard metadata.purpose == .hide, let before, let claim, claim.backend == .spaces,
+              before.window == intent.window, before.lifetime == intent.lifetime, lifetime == intent.lifetime,
+              before.visibility == .minimized, before.hiddenSpaceID == nil,
+              o.id.pid == intent.window.pid, o.id.launch == intent.window.birth, o.id.number == intent.window.number,
+              claim.member > 0, claim.member != home, o.membership == claim.member, !o.minimized,
+              claim.frame == before.frame, o.frame == claim.frame else { return false }
+        return o.onscreen || o.focus == intent.window
     }
 
     static func classify(_ o: StageWindowPhysicalObservation, claim: VisibilityClaim?, home: UInt64,

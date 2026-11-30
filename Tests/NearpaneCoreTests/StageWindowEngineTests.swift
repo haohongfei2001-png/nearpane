@@ -53,6 +53,7 @@ import Testing
     var duringHealth: (@MainActor () async throws -> Void)?
     var healthCalls = 0
     var afterVisibilityWrite: (() -> Void)?
+    var minimizationObservationDeadline: TimeInterval?
     var prepareReplyLost = false, nextReadFails = false
     var withdrawalAttempts = [StageWindowCommand](), withdrawn = Set<UUID>()
     var visibleAfterMutation = [Int]()
@@ -202,7 +203,8 @@ import Testing
         }
         visibleAfterMutation.append(windows.values.filter { $0.visibility == .visible }.count)
         afterVisibilityWrite?()
-        return .init(status:0,flags:0,intent:c.intent,nativeID:22)
+        return .init(status:0,flags:0,intent:c.intent,nativeID:22,
+            minimizationObservationDeadline: op == 3 && c.before.visibility == .minimized ? minimizationObservationDeadline : nil)
     }
     func start(_ owner: StageEngineOwner,nativeID: UInt64) async throws { guard canStart && nativeID == 22 else { throw StageSwitchError.incomplete } }
     func prepareHide(_ c: StageWindowCommand, owner: StageEngineOwner) async throws {
@@ -2456,6 +2458,64 @@ import Testing
         else { #expect(proofReads == 2 && healthReached) }
         #expect(fixture.metadataActive.isEmpty)
         fixture.beforeRead = nil; fixture.beforeHealth = nil
+    }
+
+    @Test(arguments: ["settled", "again", "expired", "no-deadline", "expires-during-read", "other-window", "lifetime",
+                      "frame", "owner", "scope", "ownership", "generic-incomplete", "context", "cancelled", "revoked-scope"])
+    func originalMinimizeClassificationGetsAtMostOneCompleteReadInsideItsOriginalDeadline(_ fault: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        try await activate(groups[0], controller, fixture)
+        let session = try #require(controller.session), target = groups[0].members[0].windowHint
+        let original = try #require(fixture.windows[target]), writes = fixture.effects.count
+        let event = StageWindowMinimization(event: UUID(), window: target, lifetime: original.lifetime)
+        fixture.windows[target]?.visibility = .minimized; fixture.focus = nil; fixture.metadataEnabled = true
+        var current = true, now: TimeInterval = 100, attempts = 0, ends = 0, baseline: UInt64 = 0
+        session.minimizationObservationUptime = { now }
+        session.minimizationPending = { true }; session.minimizationIsCurrent = { $0 == event && current }
+        fixture.minimizationObservationDeadline = fault == "no-deadline" ? nil : (fault == "expired" ? 99 : 101)
+        session.beginMinimizationRetirement = { _, _ in baseline = fixture.sequence; return event }
+        session.endMinimizationRetirement = { _ in ends += 1 }
+        fixture.beforeMinimizationRead = {
+            attempts += 1
+            if attempts == 2 && fault == "expires-during-read" { now = 102; return }
+            guard attempts == 1 || fault == "again" else { return }
+            if fault == "ownership" { throw StageSwitchError.ownership }
+            if fault == "generic-incomplete" { throw StageSwitchError.incomplete }
+            let metadata = try #require(fixture.metadataActive.first)
+            if fault == "context" { current = false }
+            if fault == "cancelled" { withUnsafeCurrentTask { $0?.cancel() } }
+            if fault == "revoked-scope" { fixture.cancelMetadataReadScopes() }
+            var frame = original.frame
+            if fault == "frame" { frame.x += 1 }
+            let owner = fault == "owner" ? StageEngineOwner(spacesCandidate: session.owner.environment,
+                generation: session.owner.generation, evidence: UUID()) : session.owner
+            throw StageMinimizationClassificationPending(owner: owner, intent: event,
+                metadata: fault == "scope" ? .init(purpose: .hide) : metadata,
+                baselineSequence: baseline,
+                window: fault == "other-window" ? .init(pid: target.pid, birth: target.birth, number: target.number + 100) : target,
+                lifetime: fault == "lifetime" ? UUID() : original.lifetime, membership: 60, frame: frame)
+        }
+        let action = Task { try await controller.retireMinimized(target, in: fixture.scope, current: { current }) }
+        if fault == "settled" { try await action.value }
+        else { await #expect(throws: (any Error).self) { try await action.value } }
+        #expect(ends == 1 && fixture.metadataActive.isEmpty && fixture.effects.count == writes + 1)
+        #expect(attempts == (fault == "settled" ? 3 : (["again", "expires-during-read"].contains(fault) ? 2 : 1)))
+        if fault == "settled" {
+            #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+            #expect(fixture.minimizationReads[1].sequence > fixture.minimizationReads[0].sequence)
+            #expect(try readJournal(profile).pending == nil)
+            fixture.beforeMinimizationRead = nil
+            session.minimizationPending = { false }; session.minimizationIsCurrent = { _ in false }
+            try await activate(groups[0], controller, fixture)
+            #expect(fixture.windows[target] == original)
+            try await controller.release()
+        } else {
+            #expect(fixture.minimizationReads.count == (fault == "expires-during-read" ? 1 : 0))
+            #expect(fixture.minimizationCommits == 0 && controller.coordinator.requiresRecovery)
+            #expect(try readJournal(profile).pending?.entries.first?.after == nil)
+        }
     }
 
     @Test func confirmedMinimizeWithoutVisibleBaselineCompletesTheInstalledRetirementHook() async throws {
