@@ -218,7 +218,10 @@ static void command(void) {
     } else if ([action isEqual:@"probeUnhideWithoutActivation"] || [action isEqual:@"probeHideSingletonOwner"]) {
         // Only this singleton fixture can undo its process-wide hide.
         double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
-        if (!applicationHideProbe || documents.count!=1 || index!=0 || w!=applicationHideOriginal || !isfinite(deadline) ||
+        BOOL peer=[NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_HELD_PEER"] isEqual:@"1"]&&
+            [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"]&&documents.count==2;
+        if (!applicationHideProbe || (!peer&&documents.count!=1) || (peer&&![action isEqual:@"probeUnhideWithoutActivation"]) ||
+            index!=0 || w!=applicationHideOriginal || !isfinite(deadline) ||
             now>=deadline || deadline-now>3 || ![request[@"pid"] isEqual:@(getpid())] ||
             ![request[@"birth"] isEqual:@(birth())] || ![request[@"number"] isEqual:@(applicationHideOriginalNumber)]) return;
         if([action isEqual:@"probeHideSingletonOwner"]) {
@@ -267,7 +270,8 @@ int main(int argc,const char **argv) {
         applicationHideProbe=yellowFocusProbe && [scope[@"NEARPANE_YELLOW_APPLICATION_HIDE"] isEqual:@"1"] &&
             [scope[@"GITHUB_ACTIONS"] isEqual:@"true"] && [scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
             [scope[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
-            [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"] && count==1;
+            (([NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"] && count==1) ||
+             ([scope[@"NEARPANE_YELLOW_HELD_PEER"] isEqual:@"1"] && [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"] && count==2));
         if (yellowFocusProbe) {
             probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
         }

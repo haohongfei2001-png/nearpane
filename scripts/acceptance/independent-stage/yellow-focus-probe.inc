@@ -602,7 +602,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     BOOL naturalVisible=[config[@"yellowHandoffExperiment"] isEqual:@"applicationHideVisible"];
     BOOL applicationHide=naturalVisible||[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
-    NSMutableDictionary *target=targets[applicationHide?2:0];
+    BOOL heldPeer=[config[@"applicationHideHeldPeer"] isEqual:@YES];
+    NSMutableDictionary *target=targets[applicationHide&&!heldPeer?2:0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
     BOOL freshVisible=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
@@ -616,13 +617,23 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
            !fixtureConsoleAvailable()) {result[@"outcome"]=@"requiresDisposableHostedFixture";return result;}
     }
-    NSArray *visibleIndices=(positive||naturalVisible)?@[@0,@2]:(applicationHide?@[@2]:@[@0]);
+    YellowNumberReader reader=(YellowNumberReader)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
+    id peerReceiver=nil;NSDictionary *held=nil;
+    if(heldPeer){
+        if(!applicationHide||naturalVisible||![config[@"externalApplicationHide"] isEqual:@YES]||!reader)return result;
+        NSDictionary *peer=targets[1];AXUIElementRef parent=AXUIElementCreateApplication([peer[@"pid"] intValue]);
+        if(parent){peerReceiver=CFBridgingRelease(copyFixtureAXWindow(parent,peer));CFRelease(parent);}
+        if(!peerReceiver||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)peerReceiver,.10)!=kAXErrorSuccess)return result;
+        NSDictionary *before=yellowReceiver(peer,(__bridge AXUIElementRef)peerReceiver,reader);
+        result[@"originalPeerBeforeParking"]=before;
+        if(![before[@"verified"] isEqual:@YES]||![observe(peer,home.id,YES)[@"verified"] isEqual:@YES])return result;
+    }
+    NSArray *visibleIndices=(positive||naturalVisible)?@[@0,@2]:(applicationHide&&!heldPeer?@[@2]:@[@0]);
     if(!selectOnly(visibleIndices,positive?@"yellow-visible/prepare-three-windows":@"yellow-focus/last-visible")||
        (naturalVisible&&!prepareFixtureFocus(targets[0],@"application-hide/prior-visible-before-yellow"))||
        !prepareFixtureFocus(target,@"yellow-focus/pre-yellow"))return result;
     AXUIElementRef app=AXUIElementCreateApplication([target[@"pid"] intValue]);
     AXUIElementRef receiver=copyFixtureAXWindow(app,target);if(app)CFRelease(app);
-    YellowNumberReader reader=(YellowNumberReader)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
     if(!receiver||!reader||AXUIElementSetMessagingTimeout(receiver,.1)!=kAXErrorSuccess) {
         if(receiver)CFRelease(receiver);
         result[@"outcome"]=@"originalReceiverUnavailable";return result;
@@ -634,10 +645,24 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         CFRelease(receiver);result[@"outcome"]=@"originalVisibleFocusUnconfirmed";return result;
     }
     if(applicationHide){
-        NSDictionary *source=applicationHideOwner(target,receiver,reader);result[@"visibleOwnerInventory"]=source;
-        if(![source[@"singletonAXWindow"] isEqual:@YES]||![source[@"singletonFixture"] isEqual:@YES]||
+        if(heldPeer){
+            NSDictionary *peer=targets[1];
+            if(![peer[@"hidden"] isEqual:@YES]||![peer[@"pid"] isEqual:target[@"pid"]]||
+               ![peer[@"birth"] isEqual:target[@"birth"]]||[peer[@"group"] isEqual:target[@"group"]]||
+               [peer[@"member"] isEqual:target[@"member"]]||[peer[@"lifetime"] isEqual:target[@"lifetime"]]||
+               ![peer[@"parking"] unsignedLongLongValue]){
+                CFRelease(receiver);result[@"outcome"]=@"preexistingSiblingLeaseUnavailable";return result;}
+            held=@{@"identity":[peer copy],@"receiver":peerReceiver,@"generation":generation.UUIDString,@"epoch":@(epoch),@"hid":applicationHideHIDCounters()};
+            NSDictionary *proof=applicationHidePeer(held,reader,NO,@"application-hide/held-peer-before-yellow");
+            result[@"heldPeerBeforeYellow"]=proof;
+            if(![proof[@"verified"] isEqual:@YES]){result[@"heldPeerReturn"]=applicationHideReturnPeer(held,reader);
+                CFRelease(receiver);result[@"outcome"]=@"heldPeerOriginalBindingUnavailable";return result;}
+        }
+        NSDictionary *source=applicationHideOwner(target,receiver,reader,held);result[@"visibleOwnerInventory"]=source;
+        if(![source[@"allOriginalAXWindows"] isEqual:@YES]||![source[@"allFixtureDocuments"] isEqual:@YES]||
            ![source[@"fixtureHidden"] isEqual:@NO]||![source[@"workspaceHidden"] isEqual:@NO]){
-            CFRelease(receiver);result[@"outcome"]=@"originalSingletonOwnerUnconfirmed";return result;
+            if(held)result[@"heldPeerReturn"]=applicationHideReturnPeer(held,reader);
+            CFRelease(receiver);result[@"outcome"]=held?@"originalTwoDocumentOwnerUnconfirmed":@"originalSingletonOwnerUnconfirmed";return result;
         }
     }
     BOOL minimized=!freshVisible&&ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
@@ -662,7 +687,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         // A real rejected mutating request puts the handle into recovery-only
         // mode. Keep this independent trial healthy by doing only the original
         // focus admission reads before the sole post-handoff operation.
-        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,naturalVisible,[config[@"externalApplicationHide"] isEqual:@YES]);result[@"applicationHide"]=trial;
+        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,naturalVisible,[config[@"externalApplicationHide"] isEqual:@YES],held);result[@"applicationHide"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
@@ -805,9 +830,14 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         pump(.10);
         NSDictionary *first=yellowReceiver(target,receiver,reader);pump(.10);
         NSDictionary *second=yellowReceiver(target,receiver,reader);
-        NSDictionary *owner=applicationHideOwner(target,receiver,reader);
+        if(held){
+            NSDictionary *returned=applicationHideReturnPeer(held,reader);result[@"heldPeerReturn"]=returned;
+            BOOL confirmed=[returned[@"confirmed"] isEqual:@YES];
+            if(!confirmed){result[@"observed"]=@NO;result[@"outcome"]=@"originalHeldPeerReturnUnconfirmed";}
+        }
+        NSDictionary *owner=applicationHideOwner(target,receiver,reader,held);
         BOOL returned=[first[@"verified"] isEqual:@YES]&&[second[@"verified"] isEqual:@YES]&&
-            [owner[@"singletonAXWindow"] isEqual:@YES]&&[owner[@"singletonFixture"] isEqual:@YES]&&
+            [owner[@"allOriginalAXWindows"] isEqual:@YES]&&[owner[@"allFixtureDocuments"] isEqual:@YES]&&
             [owner[@"workspaceHidden"] isEqual:@NO]&&[owner[@"fixtureHidden"] isEqual:@NO]&&verify(target,home.id,YES,@"application-hide/original-return");
         result[@"applicationHideReturn"]=@{@"first":first,@"second":second,@"owner":owner,@"confirmed":@(returned)};
         if(!returned){result[@"observed"]=@NO;result[@"outcome"]=@"originalWindowReturnUnconfirmed";}

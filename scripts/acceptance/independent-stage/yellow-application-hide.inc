@@ -1,25 +1,31 @@
 // Process-wide diagnostic for the single-document disposable fixture B. Never
 // send events to an app selected by macOS, or activate one to permit a write.
-static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef original,YellowNumberReader reader) {
+#include "yellow-held-application-peer.inc"
+static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef original,YellowNumberReader reader,NSDictionary *held) {
     pid_t pid=[t[@"pid"] intValue];NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
-    BOOL bound=ownerMatches(t)&&[app.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"];
+    BOOL bound=ownerMatches(t)&&[app.bundleIdentifier isEqual:(held?@"com.holdsnow.stage-engine-fixture-a":@"com.holdsnow.stage-engine-fixture-b")];
     NSDictionary *s=readJSON([t[@"directory"] stringByAppendingPathComponent:@"state.json"]);
     double age=yellowNow()-[s[@"uptime"] doubleValue];
     NSArray *docs=s[@"windows"];BOOL fixture=bound&&age>=0&&age<=.3&&[s[@"nonce"] isEqual:runNonce]&&
         [s[@"pid"] isEqual:t[@"pid"]]&&[s[@"birth"] isEqual:t[@"birth"]]&&[s[@"bundle"] isEqual:app.bundleIdentifier]&&
-        docs.count==1&&[docs[0][@"number"] isEqual:t[@"number"]]&&[s[@"otherInteractiveWindowCount"] isEqual:@0];
+        docs.count==(held?2u:1u)&&[docs[0][@"number"] isEqual:t[@"number"]]&&[s[@"otherInteractiveWindowCount"] isEqual:@0]&&
+        (!held||[docs[1][@"number"] isEqual:held[@"identity"][@"number"]]);
     AXUIElementRef owner=bound?AXUIElementCreateApplication(pid):NULL;CFTypeRef raw=NULL;
     AXError rc=owner?AXUIElementSetMessagingTimeout(owner,.10):kAXErrorFailure;
     if(rc==kAXErrorSuccess)rc=AXUIElementCopyAttributeValue(owner,kAXWindowsAttribute,&raw);
     NSArray *windows=rc==kAXErrorSuccess&&raw&&CFGetTypeID(raw)==CFArrayGetTypeID()?(__bridge NSArray *)raw:nil;
-    BOOL one=NO;
-    if(windows.count==1){
-        AXUIElementRef w=(__bridge AXUIElementRef)windows[0];CGWindowID number=0;pid_t actual=0;
-        one=CFGetTypeID(w)==AXUIElementGetTypeID()&&CFEqual(w,original)&&AXUIElementGetPid(w,&actual)==kAXErrorSuccess&&
-            actual==pid&&reader(w,&number)==kAXErrorSuccess&&number==[t[@"number"] unsignedIntValue];
+    NSUInteger originalMatches=0,peerMatches=0;
+    if(windows.count<=2)for(id entry in windows){
+        AXUIElementRef w=(__bridge AXUIElementRef)entry;CGWindowID number=0;pid_t actual=0;
+        if(CFGetTypeID(w)!=AXUIElementGetTypeID()||AXUIElementGetPid(w,&actual)!=kAXErrorSuccess||
+           actual!=pid||reader(w,&number)!=kAXErrorSuccess)continue;
+        if(CFEqual(w,original)&&number==[t[@"number"] unsignedIntValue])originalMatches++;
+        if(held&&CFEqual(w,(__bridge CFTypeRef)held[@"receiver"])&&number==[held[@"identity"][@"number"] unsignedIntValue])peerMatches++;
     }
+    BOOL complete=originalMatches==1&&peerMatches==(held?1u:0u)&&windows.count==(held?2u:1u);
     NSDictionary *result=@{@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
-        @"singletonAXWindow":@(one),@"singletonFixture":@(fixture),@"appKitDocumentCount":@(docs.count),
+        @"allOriginalAXWindows":@(complete),@"allFixtureDocuments":@(fixture),@"peerAXOccurrences":@(peerMatches),
+        @"singletonAXWindow":@(complete&&!held),@"singletonFixture":@(fixture&&!held),@"appKitDocumentCount":@(docs.count),
         @"otherInteractiveWindows":s[@"otherInteractiveWindowCount"]?:NSNull.null,@"fixtureUptime":s[@"uptime"]?:NSNull.null,
         @"fixtureHidden":fixture?s[@"applicationHidden"]?:NSNull.null:NSNull.null,@"workspaceHidden":bound?@(app.hidden):NSNull.null,
         @"fixtureActive":fixture?s[@"applicationActive"]:NSNull.null};
@@ -74,20 +80,22 @@ static NSDictionary *applicationHideNaturalFront(NSDictionary *target,YellowNumb
     if(parent)CFRelease(parent);if(containing)CFRelease(containing);if(roster)CFRelease(roster);
     if(app)CFRelease(app);return r;
 }
-static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory) {
+static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory,NSDictionary *held) {
     NSMutableArray *samples=[NSMutableArray array];
     for(int i=0;i<2;i++){
         pump(.10);
-        NSDictionary *s=yellowVisibilitySample(t,w,reader),*o=applicationHideOwner(t,w,reader);
+        NSDictionary *s=yellowVisibilitySample(t,w,reader),*o=applicationHideOwner(t,w,reader,held);
         BOOL bystanders=[s[@"bystanders"] count]==2;
         for(NSDictionary *other in s[@"bystanders"])bystanders=bystanders&&[other[@"verified"] isEqual:@YES];
         BOOL mini=[s[@"originalAX"][@"originalIdentity"] isEqual:@YES]&&[s[@"originalAX"][@"frameMatches"] isEqual:@YES]&&
             [s[@"originalAX"][@"minimized"] isEqual:@YES]&&[s[@"fixture"][@"miniaturized"] isEqual:@YES]&&
             [s[@"space"] isEqual:@(home.id)]&&[s[@"homeMatches"] isEqual:@1]&&[s[@"originalDesktopCurrent"] isEqual:@YES]&&
             ([s[@"cgRead"] isEqual:@0]||([s[@"cgRead"] isEqual:@1]&&[s[@"cgOnScreen"] isEqual:@NO]))&&
-            [s[@"epoch"] isEqual:@(epoch)]&&bystanders&&[inventory isEqual:allSpaces()]&&[o[@"singletonFixture"] isEqual:@YES]&&
-            ([o[@"singletonAXWindow"] isEqual:@YES]||[o[@"ownerAXCount"] isEqual:@0]);
-        [samples addObject:@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),@"originalMinimizedAtHome":@(mini)}];
+            [s[@"epoch"] isEqual:@(epoch)]&&bystanders&&[inventory isEqual:allSpaces()]&&[o[@"allFixtureDocuments"] isEqual:@YES]&&
+            ([o[@"allOriginalAXWindows"] isEqual:@YES]||(!held&&[o[@"ownerAXCount"] isEqual:@0]));
+        NSDictionary *peer=held?applicationHidePeer(held,reader,NO,@"application-hide/held-peer-read"):nil;
+        [samples addObject:@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),
+            @"heldPeer":peer?:NSNull.null,@"originalMinimizedAtHome":@(mini&&(!held||[peer[@"verified"] isEqual:@YES]))}];
     }
     return samples;
 }
@@ -95,18 +103,18 @@ static BOOL applicationHidePhase(NSArray *pair,double from,double until,BOOL hid
     double prior=from;
     for(NSDictionary *row in pair){
         NSDictionary *o=row[@"owner"],*s=row[@"physical"];
-        if(![o[@"singletonFixture"] isEqual:@YES]||![o[@"fixtureHidden"] isEqual:@(hidden)]||
+        if(![o[@"allFixtureDocuments"] isEqual:@YES]||![o[@"fixtureHidden"] isEqual:@(hidden)]||
            ![o[@"workspaceHidden"] isEqual:@(hidden)]||[o[@"fixtureUptime"] doubleValue]<=prior||
            [s[@"start"] doubleValue]<from||[s[@"end"] doubleValue]>until)return NO;
         prior=[o[@"fixtureUptime"] doubleValue];
     }
     return pair.count==2;
 }
-static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,BOOL naturalVisible,BOOL external) {
+static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,BOOL naturalVisible,BOOL external,NSDictionary *held) {
     NSMutableDictionary *r=[@{@"observed":@NO,@"outcome":@"sourceAdmissionUnknown",@"hideAttempts":@0,@"unhideAttempts":@0,
         @"independentOp14Attempts":@0,@"keyEvents":@0,@"keyboardIsolation":@"UNKNOWN",@"explicitExternalActivation":@NO,
         @"usedForRetirement":@NO,@"qualificationGranted":@NO} mutableCopy];
-    r[@"visibleFixtureControl"]=@(naturalVisible);r[@"externalCalls"]=@(external);r[@"ownerCleanupAttempts"]=@0;
+    r[@"sameOwnerHeldPeer"]=@(held!=nil);r[@"visibleFixtureControl"]=@(naturalVisible);r[@"externalCalls"]=@(external);r[@"ownerCleanupAttempts"]=@0;
     r[@"hideAPI"]=external?@"NSRunningApplication.hide":@"NSApplication.hide";
     r[@"unhideAPI"]=external?@"NSRunningApplication.unhide":@"NSApplication.unhideWithoutActivation";
     NSDictionary *other=targets[0];id visible=nil;
@@ -116,7 +124,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         if(!visible||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)visible,.10)!=kAXErrorSuccess)return r;
     }
     NSArray *inventory=allSpaces();if(!inventory)return r;
-    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory);r[@"before"]=before;
+    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory,held);r[@"before"]=before;
     r[@"beforeHandoffOp14Attempts"]=@0;r[@"start"]=@(start);r[@"outcome"]=@"originalApplicationScopeUnconfirmed";
     if(!applicationHidePhase(before,start,deadline,NO)||!fixtureConsoleAvailable())return r;
     for(NSDictionary *row in before){
@@ -128,13 +136,13 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
     }
     r[@"confirmedNoAdmissibleReceiverBeforeHandoff"]=@YES;
     NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:[t[@"pid"] intValue]];
-    if(!ownerMatches(t)||![app.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"]||app.hidden||app.terminated||
+    if(!ownerMatches(t)||![app.bundleIdentifier isEqual:(held?@"com.holdsnow.stage-engine-fixture-a":@"com.holdsnow.stage-engine-fixture-b")]||app.hidden||app.terminated||
        frontmostApplication().processIdentifier!=app.processIdentifier||yellowNow()>=deadline)return r;
     r[@"hideAttempts"]=@1;
     if(external)r[@"externalHideBoolResult"]=@([app hide]);
     else r[@"ownerHideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeHideSingletonOwner",deadline));
     double sent=yellowNow();
-    NSArray *hidden=applicationHidePair(t,w,reader,inventory);r[@"afterHide"]=hidden;
+    NSArray *hidden=applicationHidePair(t,w,reader,inventory,held);r[@"afterHide"]=hidden;
     BOOL hiddenConfirmed=applicationHidePhase(hidden,sent,deadline,YES);r[@"appHideConfirmed"]=@(hiddenConfirmed);
     r[@"outcome"]=@"originalApplicationUnhideUnconfirmed";
     if(!ownerMatches(t)||!fixtureConsoleAvailable())return r;
@@ -143,7 +151,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         // bound singleton document. A raw hide result never authorizes unhide.
         BOOL bound=hiddenConfirmed&&[inventory isEqual:allSpaces()]&&!app.terminated&&app.hidden;
         for(NSDictionary *row in hidden)bound=bound&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
-            [row[@"owner"][@"singletonAXWindow"] isEqual:@YES]&&[row[@"owner"][@"singletonFixture"] isEqual:@YES];
+            [row[@"owner"][@"allOriginalAXWindows"] isEqual:@YES]&&[row[@"owner"][@"allFixtureDocuments"] isEqual:@YES];
         if(!bound){
             r[@"outcome"]=@"externalUnhideSourceUnconfirmed";
             if(app.hidden){r[@"ownerCleanupAttempts"]=@1;
@@ -155,7 +163,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         // Undo the owner-only diagnostic even after a delayed acknowledgment.
         r[@"unhideAttempts"]=@1;r[@"unhideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));
     }
-    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory);
+    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory,held);
     r[external?@"afterExternalUnhide":@"afterUnhideWithoutActivation"]=after;
     BOOL unhideConfirmed=applicationHidePhase(after,unhidden,unhidden+3,NO);r[@"appUnhideConfirmed"]=@(unhideConfirmed);
     if(!unhideConfirmed){
@@ -251,7 +259,10 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         r[@"outcome"]=@"naturallySelectedVisibleFixtureReceivedKey";r[@"keyboardIsolation"]=@"onlyEnrolledVisibleFixtureReceived";r[@"observed"]=@YES;return r;
     }
     for(int i=0;i<2;i++){
-        pump(.10);NSDictionary *row=parkedOwnerSample(t,w,reader);[rows addObject:row];NSDictionary *s=row[@"sample"],*f=s[@"front"];
+        pump(.10);NSMutableDictionary *row=[parkedOwnerSample(t,w,reader) mutableCopy];[rows addObject:row];
+        if(held){NSDictionary *peer=applicationHidePeer(held,reader,NO,@"application-hide/held-peer-after-conversion");row[@"heldPeer"]=peer;
+            if(![peer[@"verified"] isEqual:@YES]||[peer[@"end"] doubleValue]>end)return r;}
+        NSDictionary *s=row[@"sample"],*f=s[@"front"];
         if(![s[@"physicalComplete"] isEqual:@YES]||![f[@"workspacePID"] isEqual:front[@"workspacePID"]]||
            ![f[@"workspaceBirth"] isEqual:front[@"workspaceBirth"]]||[f[@"sameOriginalAXObject"] isEqual:@YES]||
            ![row[@"windowSpace"] isEqual:@(park)]||![row[@"parkedMatches"] isEqual:@1]||![row[@"cgOnScreen"] isEqual:@NO]||
