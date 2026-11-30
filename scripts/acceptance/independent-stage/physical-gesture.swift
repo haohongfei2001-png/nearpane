@@ -78,13 +78,22 @@ private func desktop() -> Row? {
     return ["display": displayUUID.uuidString, "ordinary": ordinary, "current": current]
 }
 // A third-party ordinary surface would make this an uncontrolled user desktop.
-private func visibleCohort(_ members: Set<UInt32>) -> Bool {
-    guard let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return false }
+// Preserve the exact visibility rejection without collecting window titles or content.
+private func ordinaryCohort(_ members: Set<UInt32>, host: pid_t) -> [Row]? {
+    guard let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+    var extra = [Row]()
     for row in rows {
-        guard let layer = row[kCGWindowLayer as String] as? Int, let number = row[kCGWindowNumber as String] as? UInt32 else { return false }
-        if layer == 0 && !members.contains(number) { return false }
+        guard let layer = row[kCGWindowLayer as String] as? Int, let number = row[kCGWindowNumber as String] as? UInt32 else { return nil }
+        guard layer == 0, !members.contains(number) else { continue }
+        guard let pid = row[kCGWindowOwnerPID as String] as? pid_t,
+              let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: bounds) else { return nil }
+        let app = NSRunningApplication(processIdentifier: pid)
+        let system = app?.bundleURL?.path.hasPrefix("/System/Library/") == true
+        extra.append(["window": number, "pid": pid, "owner": pid == host ? "originalHost" : system ? app?.bundleIdentifier ?? "system" : "other",
+                      "alpha": row[kCGWindowAlpha as String] ?? NSNull(), "width": frame.width, "height": frame.height])
     }
-    return true
+    return extra
 }
 private func origin(_ host: pid_t) -> String {
     guard let screen = NSScreen.screens.first else { return "unknown" }
@@ -219,11 +228,11 @@ private func main() {
         guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else { return ["status": "BLOCKED", "reason": "hostIdentityChanged"] }
         let first = desktop(), front = NSWorkspace.shared.frontmostApplication?.processIdentifier
         let hit = origin(pid), observed = members.map { $0.read(home, front: front) }
-        let state = metrics(pid), last = desktop()
+        let state = metrics(pid), extras = ordinaryCohort(Set(members.map(\.number)), host: pid), last = desktop()
         let stable = first != nil && last != nil && NSDictionary(dictionary: first!).isEqual(to: last!)
         return ["status": "SAMPLE", "start": began, "end": ProcessInfo.processInfo.systemUptime,
                 "desktop": stable ? first! : NSNull() as Any, "origin": hit, "metrics": state ?? NSNull() as Any,
-                "members": observed.map { $0 ?? NSNull() as Any }, "onlyEnrolledOrdinaryVisible": visibleCohort(Set(members.map(\.number))),
+                "members": observed.map { $0 ?? NSNull() as Any }, "onlyEnrolledOrdinaryVisible": extras?.isEmpty == true, "additionalOrdinarySurfaces": extras as Any? ?? NSNull(),
                 "focusStable": front != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == front]
     }
     let initial = sample()

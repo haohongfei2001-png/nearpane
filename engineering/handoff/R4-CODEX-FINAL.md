@@ -9,6 +9,12 @@
 
 原 worker 的安装入口曾硬编码父宿主 build 102。`59937476` 已改为从同一发行预设编译，并在组装模块、准备实体资格和最终验包时运行该 worker 自检。干净来源 `45150b0d` 的 Release worker 实际接受 0.1.0（104），分别拒绝 build 101、102、103 以及 0.0.1（104）。这是已编译二进制的协议和版本检查，正式安装、签发和实体资格仍待执行。[实际 worker 哈希、返回码与输出](../verification/independent-stage/r4-worker-45150b0d/worker-protocol.json)。
 
+实体 Mac 同版 `45150b0d` 完成三轮混合选择，12 个测量输入全部双确认。单窗组三笔中位数依次为首次变化 247.156、整组可用 970.765、双确认 1043.610、事务结束 1116.659、保留任务结束 1116.617、输入排队 9.293 ms；双窗组三笔为 253.065、893.800、959.584、1021.541、1021.486、15.285 ms。六笔指定成员可用中位数 332.275 ms，双确认 396.133 ms；只有一笔观察到窗口状态变化。112 次裁剪核验均有外部高层表面完全覆盖，零个合格呈帧样本。独立三窗、完整 Space 清单、系统设置及当前桌面归还，外层原前台焦点未恢复匹配。[三类逐笔测量](../verification/independent-stage/target-mixed-45150b0d/mixed-timing.json) · [时序及收尾](../verification/independent-stage/target-mixed-45150b0d/receipt.json)。
+
+同版 hosted 46447937201 的独立 Dock 瓦片从 1 降至 0，9 次原生接焦读数、34 次正确隐藏读数。原 worker 单次 AXRaise 归还 A1，HIDE 和 READBACK 均成功，Host 于 uptime 855.502 提交退休。858.245 的一次全目录两端候选从 20 减为 19，正式守卫按 windowRosterChanged 接管并归还。7 秒观察截止时目标已在 home，未进行受控键盘或选择恢复。最终全清单多出 Space 21，原三 worker 均有终态。外层临时普通桌面清理成功。本次 hosted 完整双窗流程仍 FAIL。[原始失败与完整清单](../verification/independent-stage/natural-sibling-46447937201/manifest.json)。
+
+托管 46446589270 第一次没有获分 runner。第二次在两个独立、仅一扇文档窗的 B 应用会话中，外部 NSRunningApplication 的 hide 与 unhide 都返回 false，连续原生物理读取均证明应用已按序改变实际 hidden 状态。B 未被再次激活，原窗进入 hidden，非最小化，Dock 项为 0，原票双确认、三窗及目录归还。在只有 B 可见的臂，系统自然选中已验签 Finder 桌面，未投键；另有可见 A0 的臂，唯一实验键只由 A0 收到。源应用自身未执行取消隐藏。正式 Host、同应用还有已隐藏 A1 的情况和进程级异常归还仍需独立证实。[两臂原始物理证据](../verification/independent-stage/yellow-focus-46446589270/manifest.json)。
+
 快速选择原始 Host 轨迹按“下一输入已接受且前笔已出队，其保留活动仍在运行”再计算，云端 46406981053 两段重叠 99.611 / 627.363 ms，实体 `279eefe1` 两段 68.711 / 34.122 ms。`fe119bc3` 增加限于独立 hosted 夹具的接管验收：最终 C 双确认后，只让 C 的原窗进入原生全屏，再检查原 owner、worker、WAL 与三窗归还。后段实测待原始收据。
 
 目标 Mac17,3 / 26A428 / SIP enabled，干净 Release `45150b0d`。同应用 A0（129507）按黄色后 A1（129509）自然接焦；worker 观察到已隐藏的 A0 在 clear 后夺焦，向原可见 A1 单次 AXRaise，返回 0，随后连续两次读到原 A1。Host 的 HIDE、READBACK、两次独立物理确认均在原 3 秒票内，原 owner、成员、frame 和双向 membership 正确。独立 F18 仅 A1 收 1 次，A0 和另一应用为 0，点击原 held 组后 A0 可用。用户 Dock 原设为最小化到应用图标，因此此机实测范围为应用图标模式。三个原窗和完整 Space 清单两读归还、两 worker 终结、两夹具正常退出，自建桌面已删除、原台前调度开关和当前桌面恢复。外层桌面回切后的前台焦点与开场不相等。最后单窗不在该次场景。[实体原票和归还](../verification/independent-stage/target-sibling-45150b0d/receipt.json) · [原 worker 焦点读数](../verification/independent-stage/target-sibling-45150b0d/worker-focus.json)。
