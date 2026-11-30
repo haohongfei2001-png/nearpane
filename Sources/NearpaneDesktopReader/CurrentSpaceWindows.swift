@@ -91,6 +91,13 @@ extension Reader {
         return order.compactMap { pid in numbers[pid].map { .init(pid: pid, numbers: $0) } }
     }
 
+    nonisolated static func overviewRosterIssue(_ first: List, _ second: List) -> String? {
+        if Set(first.windows.map(\.windowID)) != Set(second.windows.map(\.windowID)) {
+            return "windowRosterChanged"
+        }
+        return first.unresolvedOwnerCollapse || second.unresolvedOwnerCollapse ? "applicationOwnerCensusUnavailable" : nil
+    }
+
     struct OverviewIssues {
         var count = 0, rosterChanges = 0, missingFirstRows = 0
         var otherFailure = false
@@ -221,7 +228,8 @@ extension Reader {
         diagnostic?("background-inventory")
         let backgroundInventory = canRead && trusted ? NPReadInventory().flatMap { SpaceInventory($0 as [AnyObject], displays:topology.displays) } : nil
         diagnostic?("first-window-list")
-        let first = try windowList(overview: true, backgroundInventory:backgroundInventory)
+        let first = try windowList(overview: true, backgroundInventory: backgroundInventory,
+                                   ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "opening")
         diagnostic?("first-active-and-logical")
         let activeBeforeRead = observedActiveNumbers()
         let activeBefore = activeBeforeRead ?? []
@@ -255,7 +263,8 @@ extension Reader {
         diagnostic?("last-logical")
         let lastLogical = Dictionary(uniqueKeysWithValues: ids.compactMap { id in Self.logicalFrame(id).map { (id, $0) } })
         diagnostic?("second-window-list")
-        let second = try windowList(overview: true, backgroundInventory:backgroundInventory)
+        let second = try windowList(overview: true, backgroundInventory: backgroundInventory,
+                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing")
         diagnostic?("second-active")
         let activeAfterRead = observedActiveNumbers()
         let activeAfter = activeAfterRead ?? []
@@ -320,7 +329,7 @@ extension Reader {
         if inventory == nil { incomplete("nativeInventoryUnavailable") }
         if hasBackground && (!first.backgroundCollectionComplete || !second.backgroundCollectionComplete ||
                              backgroundInventory != inventory) { incomplete("backgroundRosterIncomplete") }
-        if Set(first.windows.map(\.windowID)) != Set(second.windows.map(\.windowID)) { incomplete("windowRosterChanged") }
+        if let reason = Self.overviewRosterIssue(first, second) { incomplete(reason) }
         let admitted = inventory?.scopes.flatMap(\.records).filter { $0.ordinaryUUID != nil || $0.fullscreenUUID != nil } ?? []
         let supported = Set(admitted.map(\.id))
         diagnostic?("window-classification")

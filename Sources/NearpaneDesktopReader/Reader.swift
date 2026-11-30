@@ -35,6 +35,7 @@ struct Reader {
         var limited = false
         var backgroundCollectionComplete = false
         var census: CatalogCensusFacts.Sample?
+        var unresolvedOwnerCollapse = false
         var audit = [UInt32: [String: Bool]]()
         var orderedAcrossSpaces = Set<UInt32>()
         var observedAcrossSpaces: Set<UInt32>?
@@ -43,7 +44,8 @@ struct Reader {
         var unhiddenOwners = Set<Int32>()
     }
 
-    func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil) throws -> List {
+    func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
+                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
         let descriptions: CFArray?
@@ -115,8 +117,36 @@ struct Reader {
                 result.audit[w.number] = flags
             }
         }
-        var seen = Set<UInt32>(), allowed = [Int32: Bool](), processes = [Int32: ProcessIdentity]()
+        var seen = Set<UInt32>(), owners = [Int32: OwnerClassification](), processes = [Int32: ProcessIdentity]()
+        var missingOwners = [MissingOwnerRead]()
+        var missingRows = [(Int32, UInt32, [String: Any])]()
         result.census?.expandedRows = list.count
+        func appendWindow(_ pid: Int32, _ number: UInt32, _ row: [String: Any]) throws {
+            guard seen.insert(number).inserted, let fields = row[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: fields) else { throw GeometryError.invalidGeometry }
+            let frame = Rect(rect.minX, rect.minY, rect.width, rect.height)
+            guard frame.isValid, !overview || min(frame.width, frame.height) > 1 else { return }
+            guard result.windows.count < (overview ? 4096 : windowLimit) else { result.limited = true; return }
+            let process = processes[pid] ?? incarnation(pid); processes[pid] = process
+            let reportedOnscreen: Bool?
+            if let value = row[kCGWindowIsOnscreen as String], CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() {
+                reportedOnscreen = (value as? NSNumber)?.boolValue
+            } else { reportedOnscreen = nil }
+            result.windows.append(CGWindowMetadata(process: process, windowID: number,
+                title: overview ? nil : (row[kCGWindowName as String] as? String).flatMap(titleToken), frame: frame,
+                isOnscreen: reportedOnscreen,
+                frontToBackIndex: result.windows.count))
+        }
+        func count(_ owner: OwnerClassification, pid: Int32) {
+            if owner.unhidden { result.unhiddenOwners.insert(pid) }
+            switch owner.kind {
+            case .accepted: result.census?.ownersAccepted += 1
+            case .unavailable: result.census?.ownersUnavailable += 1
+            case .nonregular: result.census?.ownersNotRegular += 1
+            case .missingBundle: result.census?.ownersMissingBundle += 1
+            case .excludedBundle: result.census?.ownersExcludedBundle += 1
+            }
+        }
         for row in list {
             guard let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0,
                   let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value, number != 0,
@@ -132,42 +162,52 @@ struct Reader {
                     continue
                 }
             } else {
-                if allowed[pid] == nil {
+                if owners[pid] == nil {
+                    let opening = overview ? OwnerProcessRead.read(pid) : nil
                     let app = NSRunningApplication(processIdentifier: pid)
-                    if overview, app?.isHidden == false { result.unhiddenOwners.insert(pid) }
-                    let id = app?.bundleIdentifier?.lowercased() ?? ""
-                    let regular = app?.activationPolicy == .regular
-                    allowed[pid] = regular && !id.isEmpty && !id.hasPrefix("com.holdsnow.nearpane")
-                        && (!overview || !id.hasPrefix("org.nearpane."))
-                        && !["com.apple.dock","com.apple.windowmanager","com.apple.loginwindow"].contains(id)
-                    if overview {
+                    let owner = OwnerClassification(app, overview: overview)
+                    owners[pid] = owner
+                    if let opening {
+                        processes[pid] = opening.identity
+                        if app == nil { missingOwners.append(.init(pid: pid, firstWindow: number, opening: opening)) }
                         result.census?.ownersChecked += 1
-                        if allowed[pid] == true { result.census?.ownersAccepted += 1 }
-                        else if app == nil { result.census?.ownersUnavailable += 1 }
-                        else if !regular { result.census?.ownersNotRegular += 1 }
-                        else if id.isEmpty { result.census?.ownersMissingBundle += 1 }
-                        else { result.census?.ownersExcludedBundle += 1 }
+                        count(owner, pid: pid)
                     }
                 }
-                guard allowed[pid] == true else {
+                guard owners[pid]?.kind == .accepted else {
+                    if overview, owners[pid]?.kind == .unavailable { missingRows.append((pid, number, row)) }
                     result.census?.ownerRejectedRows += 1
                     continue
                 }
             }
-            guard seen.insert(number).inserted, let fields = row[kCGWindowBounds as String] as? NSDictionary,
-                  let rect = CGRect(dictionaryRepresentation: fields) else { throw GeometryError.invalidGeometry }
-            let frame = Rect(rect.minX, rect.minY, rect.width, rect.height)
-            guard frame.isValid, !overview || min(frame.width, frame.height) > 1 else { continue }
-            guard result.windows.count < (overview ? 4096 : windowLimit) else { result.limited = true; break }
-            let process = processes[pid] ?? incarnation(pid); processes[pid] = process
-            let reportedOnscreen: Bool?
-            if let value = row[kCGWindowIsOnscreen as String], CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID() {
-                reportedOnscreen = (value as? NSNumber)?.boolValue
-            } else { reportedOnscreen = nil }
-            result.windows.append(CGWindowMetadata(process: process, windowID: number,
-                title: overview ? nil : (row[kCGWindowName as String] as? String).flatMap(titleToken), frame: frame,
-                isOnscreen: reportedOnscreen,
-                frontToBackIndex: result.windows.count))
+            try appendWindow(pid, number, row)
+            if result.limited { break }
+        }
+        if overview, !missingOwners.isEmpty {
+            // Recover only the observed collapse of every regular owner. Other
+            // AX or membership failures still take their original paths.
+            let collapse = !result.limited && result.windows.isEmpty &&
+                owners.values.allSatisfy { $0.kind == .unavailable || $0.kind == .nonregular }
+            var recovered = false
+            if collapse, let ownerDeadline,
+               let checked = Self.resolveMissingOwners(&missingOwners, deadline: ownerDeadline) {
+                for (pid, owner) in checked {
+                    result.census?.ownersUnavailable -= 1
+                    count(owner, pid: pid)
+                }
+                // No previously accepted window exists in this case. Retain the
+                // exact CG rows and their original front-to-back order.
+                for (pid, number, row) in missingRows where checked[pid]?.kind == .accepted {
+                    result.census?.ownerRejectedRows -= 1
+                    try appendWindow(pid, number, row)
+                    if result.limited { break }
+                }
+                recovered = true
+            }
+            result.unresolvedOwnerCollapse = collapse && !recovered
+            if let traceOwnerBoundary {
+                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: collapse, resolved: recovered)
+            }
         }
         // Optional-chain mutation holds exclusive access to result; finish its
         // independent window count read before opening that mutable access.
