@@ -16,7 +16,7 @@ import NearpaneUI
                     modules: EmbeddedModules, navigation: SettingsNavigation,
                     window: NSWindow, openMainWindow: () -> NSWindow?) async throws {
         guard NativeVerificationAccessibility.isEnabled,
-              ["ui", "readback", "crash-write", "crash-readback", "migration"].contains(mode) else {
+              ["ui", "usage", "readback", "crash-write", "crash-readback", "migration"].contains(mode) else {
             throw Failure("Quick Notes acceptance requires the existing isolated native profile.")
         }
         let root = session.directory.appendingPathComponent("quick-notes", isDirectory: true)
@@ -308,6 +308,46 @@ import NearpaneUI
             guard let screen = SystemScreens.geometry().first else { throw Failure("No macOS desktop display is available.") }
             await enableOnly([BuiltinCatalog.memo])
             let sidebar = try await showSidebar(on: screen)
+
+            if mode == "usage" {
+                let number = sidebar.windowNumber
+                let screenCount = SystemScreens.geometry().count
+                try check("single-screen-empty-board", screenCount == 1 && state().records.isEmpty &&
+                          state().activeRecordID == nil && modules.quickNotesVerificationPriority == 5,
+                          "Observed the idle production board on one display with a fresh notebook.")
+                try await verifyTaskDisclosure(false, in: sidebar, name: "idle-task-list-collapsed")
+                for openTasks in [false, true] {
+                    let trial = openTasks ? "open-tasks" : "closed-tasks"
+                    try await press("quick-notes-start", in: sidebar, name: trial + "-start-note")
+                    let body = "原位结束记录 " + trial
+                    try await type(body, id: "quick-notes-editor", in: sidebar, name: trial + "-type")
+                    guard let active = state().activeRecordID else { throw Failure("The actual editor has no record.") }
+                    try check(trial + "-editing-priority", modules.quickNotesVerificationPriority == 3 && record(active)?.body == body,
+                              "Native editing entered the in-use allocation priority for this record.")
+                    if openTasks { try await toggleTasks(true, in: sidebar, name: "open-tasks-before-ending") }
+                    let menuEvidence = output.appendingPathComponent(trial, isDirectory: true)
+                    try FileManager.default.createDirectory(at: menuEvidence, withIntermediateDirectories: true)
+                    let invoked = try await UnifiedWorkbenchAcceptance.pressContextMenuItem("结束当前记录",
+                        editorIdentifier: "quick-notes-editor", in: sidebar, diagnostics: menuEvidence)
+                    try check(trial + "-end-menu", invoked, "The production editor dispatched its End menu action.",
+                              kind: "appkit-context-menu-action")
+                    try await verifyTaskDisclosure(openTasks, in: sidebar, name: trial + "-retains-task-disclosure")
+                    try check(trial + "-end-priority", state().activeRecordID == nil && record(active)?.body == body &&
+                              modules.quickNotesVerificationPriority == (openTasks ? 3 : 5) &&
+                              sidebar.windowNumber == number && sidebar.isVisible && notesEditor(in: sidebar) == nil,
+                              "The original board retained the saved record and reported the priority for its remaining work.")
+                    try saved(trial + "-durable")
+                    if openTasks {
+                        try await toggleTasks(false, in: sidebar, name: "close-last-open-task-list")
+                        try check("closing-last-task-list-idles-board", modules.quickNotesVerificationPriority == 5 &&
+                                  state().records.count == 2 && record(active)?.body == body,
+                                  "Closing the task list returned the original board to idle and preserved both records.")
+                    }
+                }
+                receipt("PASS")
+                edge.hide()
+                return
+            }
 
             if mode == "readback" || mode == "crash-readback" {
                 let expected = try JSONDecoder().decode(QuickNotesVerificationState.self, from: Data(contentsOf: stateFile))

@@ -7,6 +7,7 @@ Screenshots show real AppKit/SwiftUI; their contents are labelled test fixtures.
 """
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import os
@@ -33,7 +34,11 @@ def write_json(path: Path, value: object) -> None:
 
 def main() -> int:
     repo = Path(__file__).resolve().parents[3]
-    output = repo / "build/quick-notes-evidence"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("candidate", type=Path)
+    parser.add_argument("--usage-only", action="store_true", help="Exercise only the native note-end and task disclosure priority transitions.")
+    args = parser.parse_args()
+    output = repo / "build" / ("quick-notes-usage-evidence" if args.usage_only else "quick-notes-evidence")
     output.mkdir(parents=True, exist_ok=True)
     receipt: dict = {"schema": 1, "status": "RUNNING", "processes": [], "checks": [],
                      "evidenceScope": "Packaged native UI; isolated generated contents; no real Spaces or player qualification"}
@@ -44,7 +49,7 @@ def main() -> int:
     try:
         if sys.platform != "darwin" or os.environ.get("GITHUB_ACTIONS") != "true":
             raise RuntimeError("This runner is restricted to the disposable macOS GitHub Actions desktop.")
-        candidate = Path(sys.argv[1]).resolve(strict=True)
+        candidate = args.candidate.resolve(strict=True)
         receipt["sourceCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
         receipt["candidateExecutableSHA256"] = digest(candidate / "Contents/MacOS/NearpaneHost")
         staging = repo / "build" / ("quick-notes." + str(uuid.uuid4()))
@@ -54,6 +59,8 @@ def main() -> int:
         info = app / "Contents/Info.plist"
         with info.open("rb") as stream:
             values = plistlib.load(stream)
+        if args.usage_only and values.get("NearpaneStageEngineSourceRevision") != receipt["sourceCommit"]:
+            raise RuntimeError("Usage trial requires a packaged Host built from this checkout revision.")
         values["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
         values["NearpaneQuickNotesCommit"] = receipt["sourceCommit"]
         with info.open("wb") as stream:
@@ -65,19 +72,20 @@ def main() -> int:
         receipt["fixtureBundleID"] = values["CFBundleIdentifier"]
         environment = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(repo))
 
-        # The old cloud evidence used Reduce Transparency. Request the ordinary
-        # material on this disposable runner only, retain failure honestly, and
-        # restore the original preference after the last child has exited.
-        observed = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceTransparency"],
-                                  capture_output=True, text=True)
-        if observed.returncode == 0:
-            transparency_original = observed.stdout.strip()
-        changed = subprocess.run(["defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "false"],
-                                 capture_output=True, text=True)
-        transparency_changed = changed.returncode == 0
-        receipt["materialPreference"] = {"originalReduceTransparency": transparency_original,
-                                         "normalMaterialRequested": transparency_changed,
-                                         "requestError": changed.stderr.strip() if changed.returncode else None}
+        if not args.usage_only:
+            # The old cloud evidence used Reduce Transparency. Request the ordinary
+            # material on this disposable runner only, retain failure honestly, and
+            # restore the original preference after the last child has exited.
+            observed = subprocess.run(["defaults", "read", "com.apple.universalaccess", "reduceTransparency"],
+                                      capture_output=True, text=True)
+            if observed.returncode == 0:
+                transparency_original = observed.stdout.strip()
+            changed = subprocess.run(["defaults", "write", "com.apple.universalaccess", "reduceTransparency", "-bool", "false"],
+                                     capture_output=True, text=True)
+            transparency_changed = changed.returncode == 0
+            receipt["materialPreference"] = {"originalReduceTransparency": transparency_original,
+                                             "normalMaterialRequested": transparency_changed,
+                                             "requestError": changed.stderr.strip() if changed.returncode else None}
 
         def prepare(label: str) -> tuple[str, Path]:
             identifier = str(uuid.uuid4())
@@ -123,6 +131,19 @@ def main() -> int:
             row["passed"] = row.get("exit") == expected_exit and "error" not in row
             write_json(output / "runner-receipt.json", receipt)
             return row["passed"]
+
+        if args.usage_only:
+            identifier, session = prepare("usage")
+            passed = launch("usage", identifier, "usage-ui")
+            native = json.loads((session / "quick-notes/usage/native-quick-notes-receipt.json").read_bytes())
+            required = {"single-screen-empty-board", "closed-tasks-end-menu", "closed-tasks-end-priority",
+                        "open-tasks-end-menu", "open-tasks-end-priority", "closing-last-open-task-list-idles-board",
+                        "closed-tasks-durable", "open-tasks-durable"}
+            passed = (passed and native.get("mode") == "usage" and native.get("status") == "PASS"
+                      and native.get("sourceCommit") == receipt["sourceCommit"]
+                      and required <= {row["check"] for row in native["checks"] if row.get("passed") is True})
+            receipt["status"] = "PASS" if passed else "FAIL"
+            return 0 if passed else 1
 
         identifier, session = prepare("native")
         passed = launch("ui", identifier, "native-ui")
