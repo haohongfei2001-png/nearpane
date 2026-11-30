@@ -26,6 +26,7 @@ import uuid
 
 import candidate_signing as signing
 import r4_release_versions as release_versions
+from r4_lifecycle_gate import verify_lifecycle
 from domain_resources import source_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -1180,6 +1181,8 @@ def verify_r4_proof(name, check, root, package):
         trace = observation.get("raw")
         require(observation.get("status") == "PASS" and isinstance(trace, str) and trace != proof and trace in paths,
                 "Missing bound raw R4 evidence: " + fact)
+    if name == "r4_same_profile_crash_recovery_and_lifecycle":
+        verify_lifecycle(facts, root, paths, package, verify_installed_worker)
     if name == "r4_sidebar_pressure_and_native_gestures":
         gesture_path = root / facts["nativeThreeFingerGesture"]["raw"]
         verify_physical_gestures(json.loads(gesture_path.read_bytes()), package)

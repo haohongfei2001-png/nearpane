@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import time
 
+from physical_gestures import quiet_authority
 from profile_return import digest, installed_worker_binding, profile_return, worker_returns
 
 
@@ -43,7 +44,7 @@ def retained_profile(profile, checkpoint, executable, directory):
     if len(files) != 1 or files[0].is_symlink() or not files[0].resolve().is_relative_to(profile.resolve()):
         raise ValueError("crashedHostLedgerAmbiguous")
     ledger_path = files[0]
-    settings = profile / "Nearpane/host-configuration.json"
+    settings = ledger_path.parent / "host-configuration.json"
     if settings.is_symlink() or not settings.is_file():
         raise ValueError("originalHostConfigurationUnavailable")
     content = ledger_path.read_bytes()
@@ -77,7 +78,8 @@ def retained_profile(profile, checkpoint, executable, directory):
         saved.write(content)
     with (directory / "worker-before-crash.json").open("xb") as saved:
         saved.write(lifecycle)
-    return ledger_path, content, worker, {"ledger": str(ledger_path.relative_to(profile)),
+    return ledger_path, content, worker, {"host": expected_host, "directoryIdentity": profile_identity(profile),
+        "ledger": str(ledger_path.relative_to(profile)),
         "ledgerSHA256": hashlib.sha256(content).hexdigest(), "hostConfigurationSHA256": digest(settings),
         "workerLifecycle": str(lifecycle_path.relative_to(profile)),
         "workerLifecycleSHA256": hashlib.sha256(lifecycle).hexdigest()}
@@ -117,16 +119,24 @@ def completed_profile(config, product, executable):
     if len(proof["ledgers"]) != 1 or not host_workers or profile.is_symlink():
         proof["failures"].append("originalProfileLedgerOrWorkerMissing")
     proof["confirmed"] = not proof["failures"]
-    settings = profile / "Nearpane/host-configuration.json"
-    if settings.is_file() and not settings.is_symlink():
+    support = (directory.resolve() / proof["ledgers"][0]["path"]).parent if len(proof["ledgers"]) == 1 else None
+    settings = support / "host-configuration.json" if support else None
+    if settings and settings.is_file() and not settings.is_symlink():
         proof["hostConfigurationSHA256"] = digest(settings)
     else:
         proof["confirmed"] = False
         proof["failures"].append("originalHostConfigurationMissing")
+    proof["enrolledProfile"] = str(config["profile"])
     proof["profile"] = str(profile.resolve())
     if profile.is_dir():
         proof["directoryIdentity"] = profile_identity(profile)
     proof["matchingHostWorkers"] = host_workers
+    if any(w.get("lifecycleSchema") == 2 for w in host_workers):
+        authority = quiet_authority(support) if support else None
+        proof["authorityAfterReturn"] = authority
+        if not authority or authority["wal"] != "released":
+            proof["confirmed"] = False
+            proof["failures"].append("installedWorkerAuthorityReturnUnconfirmed")
     return proof
 
 
@@ -134,12 +144,21 @@ def confirm_home_and_workers(controller, request, proof, directory, name, env):
     """Read the complete original Space inventory and each participating Host worker's exit."""
     if not proof["confirmed"]:
         return False
+    if "authorityAfterReturn" in proof:
+        ledger = Path(proof["profile"]).parent / proof["ledgers"][0]["path"]
+        data = ledger.read_bytes()
+        if hashlib.sha256(data).hexdigest() != proof["ledgers"][0]["sha256"]:
+            return False
+        with (directory / (name + "-released-wal.json")).open("xb") as saved:
+            saved.write(data)
     reads = []
+    proof["physicalReadbacks"] = []
     for index, row in enumerate(proof["matchingHostWorkers"]):
         worker = {"pid": row["pid"], "birth": row["birth"], "executable": row["workerExecutable"]}
         if not worker["executable"]:
             return False
         current = independent_readback(controller, dict(request, worker=worker), directory, f"{name}-{index}", env)
+        proof["physicalReadbacks"].append(current)
         reads.append(current.get("status") == "INDEPENDENT_READBACK_PASS" and current.get("cleanup") is True)
     return bool(reads) and all(reads)
 
@@ -281,6 +300,7 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                 result["retainedProfile"] = profile
                 before = independent_readback(controller, readback_configuration(engine, checkpoint, executable, "held", worker),
                                               directory, "before-crash", env)
+                result["heldPhysicalReadback"] = before
                 result["beforeReadback"] = before.get("status", "UNKNOWN")
                 if before.get("status") == "INDEPENDENT_READBACK_PASS" and child.poll() is None:
                     # This Popen is the direct, still-live child created immediately above.
@@ -304,7 +324,7 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                             result["crashRecovery"] = {"status": "UNKNOWN", "cleanup": False, "reason": result["reason"]}
                             raise ValueError("crashedWorkerTerminalNotConfirmed")
                         if (profile_identity(config["profile"]) != prior["directoryIdentity"] or
-                                digest(Path(config["profile"]) / "Nearpane/host-configuration.json") != profile["hostConfigurationSHA256"]):
+                                digest(ledger_path.parent / "host-configuration.json") != profile["hostConfigurationSHA256"]):
                             raise ValueError("originalProfileDirectoryOrHostConfigurationChanged")
                         restart = restart_same_profile(executable, controller, config, engine, checkpoint, worker,
                                                        ledger_path, retained, directory, env, fixtures)

@@ -49,7 +49,7 @@ def installed_worker_binding(record, profile):
         measured = digest(expected_path)
         if measured != pin:
             raise ValueError("installedWorkerBytesChanged")
-    return dict(lifecycleSchema=2, installedWorkerSHA256=pin, measuredWorkerSHA256=measured,
+    return dict(lifecycleSchema=2, bootID=str(uuid.UUID(record["bootID"])), installedWorkerSHA256=pin, measuredWorkerSHA256=measured,
                 sourceRevision=environment["engineRevision"], hostCDHash=environment["hostCDHash"].lower())
 
 

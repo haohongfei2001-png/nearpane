@@ -2001,7 +2001,7 @@ import Security
             diagnostic?(["uptime": received, "windows": observations, "focus": focusRead, "verified": valid,
                 "readStart": sample.start, "readEnd": sample.end, "received": received])
             if valid {
-                consecutive.append(["uptime": received, "windows": observations,
+                consecutive.append(["uptime": received, "windows": observations, "focus": focusRead,
                     "readStart": sample.start, "readEnd": sample.end, "received": received])
                 if consecutive.count == 2 { return consecutive }
             } else { consecutive.removeAll() }
