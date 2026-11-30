@@ -507,8 +507,16 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
-def sampled_owner_surfaces(focus):
+def sampled_owner_surfaces(focus, enrolled):
     """Cross-reference only the two fixture owners. An unbound CG row remains unknown."""
+    expected = {}
+    for window in enrolled:
+        key = (window.get("pid"), window.get("birth"))
+        expected.setdefault(key, set()).add(window.get("number"))
+    def complete_inventory(catalog):
+        count = catalog.get("openingCount")
+        return (catalog.get("complete") is True and type(count) is int and count > 0
+                and count == catalog.get("describedCount") == catalog.get("closingCount"))
     trial = focus.get("applicationHide", {})
     stages = [("visible", focus.get("originalOwnerSurfaces", []))]
     for key in ("before", "afterHide", "afterExternalUnhide"):
@@ -532,11 +540,20 @@ def sampled_owner_surfaces(focus):
                     classification="enrolledDocument" if is_document else
                         "appKitWindow" if isinstance(app_kit, dict) else "AXWindow" if matches else "unboundCGSurface",
                     layer=row.get("layer"), frame=row.get("frame"), alpha=row.get("alpha"), listedOnscreen=row.get("listedOnscreen")))
-            evidence.append(dict(complete=owner.get("complete") is True, pid=owner.get("pid"), birth=owner.get("birth"),
-                                 hidden=owner.get("ownerHidden"), surfaces=facts))
+            external = owner.get("external", {})
+            internal = owner.get("fixture") or {}
+            identity = (owner.get("pid"), owner.get("birth"))
+            documents = set(owner.get("documents", []))
+            numbers = {fact["number"] for fact in facts}
+            complete = (owner.get("complete") is True and owner.get("fixtureBound") is True and owner.get("axWindowsRead") == 0
+                        and complete_inventory(external) and complete_inventory(internal) and numbers == set(local)
+                        and len(numbers) == len(facts) == len(internal.get("surfaces", []))
+                        and identity in expected and documents == expected[identity] and documents <= numbers)
+            evidence.append(dict(complete=complete, pid=identity[0], birth=identity[1], hidden=owner.get("ownerHidden"), surfaces=facts))
         samples.append(dict(phase=phase, owners=evidence))
-    complete = len(stages) == 9 and all(len(sample["owners"]) == 2 and
-        all(owner["complete"] and owner["surfaces"] for owner in sample["owners"]) for sample in samples)
+    complete = len(expected) == 2 and len(stages) == 9 and all(len(sample["owners"]) == 2
+        and {(owner["pid"], owner["birth"]) for owner in sample["owners"]} == set(expected)
+        and all(owner["complete"] and owner["surfaces"] for owner in sample["owners"]) for sample in samples)
     return dict(status="PAIRED_INVENTORIES_OBSERVED" if complete else "INCOMPLETE", samples=samples,
                 grantsApplicationWrite=False)
 
@@ -1139,7 +1156,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                "originalHomeAfterHost": (product or {}).get("independentHomeAfterHost")})
     if yellow_focus:
         if env.get("NEARPANE_YELLOW_OWNER_SURFACES") == "1":
-            catalog = sampled_owner_surfaces(engine.get("yellowFocus", {}))
+            catalog = sampled_owner_surfaces(engine.get("yellowFocus", {}), engine.get("enrolledWindows", []))
             result["ownerSurfaceInventories"] = catalog["status"]
             atomic(out / "owner-surface-classification.json", catalog)
         returned = yellow_run_returned(engine, nonce, controller_exit, cleanup, workspace_cleanup)

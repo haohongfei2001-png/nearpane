@@ -14,19 +14,26 @@ from run import (sampled_owner_surfaces, stable_owner_scope, yellow_run_returned
 
 class LifecycleRunnerTests(unittest.TestCase):
     def test_owner_surface_report_keeps_a_cg_only_surface_unknown(self):
-        owner = dict(complete=True, pid=2, birth=20, ownerHidden=False, documents=[10], axWindows=[], fixture=None,
-                     external=dict(surfaces=[dict(number=10), dict(number=11)]))
-        pair = [owner, dict(owner, pid=3, birth=30)]
+        def sample(pid, birth, doc):
+            cg = dict(complete=True, openingCount=44, describedCount=44, closingCount=44,
+                      surfaces=[dict(number=doc), dict(number=doc + 1)])
+            return dict(complete=True, pid=pid, birth=birth, ownerHidden=False, documents=[doc], axWindowsRead=0,
+                        axWindows=[], fixtureBound=True, fixture=cg, external=cg)
+        pair = [sample(2, 20, 10), sample(3, 30, 12)]
+        enrolled = [dict(pid=2, birth=20, number=10), dict(pid=3, birth=30, number=12)]
         trial = {phase: [dict(ownerSurfaces=pair), dict(ownerSurfaces=pair)]
                  for phase in ("before", "afterHide", "afterExternalUnhide")}
         trial["afterTicketOwnerSurfaces"] = pair
         focus = dict(originalOwnerSurfaces=pair, applicationHide=trial, returnedOwnerSurfaces=pair)
-        report = sampled_owner_surfaces(focus)
+        report = sampled_owner_surfaces(focus, enrolled)
         self.assertEqual(report["status"], "PAIRED_INVENTORIES_OBSERVED")
         self.assertEqual(report["samples"][0]["owners"][0]["surfaces"][1]["classification"], "unboundCGSurface")
         self.assertFalse(report["grantsApplicationWrite"])
+        for bad in (dict(pair[1], birth=31), pair[0], dict(pair[1], fixture=None), dict(pair[1], documents=[])):
+            focus["returnedOwnerSurfaces"] = [pair[0], bad]
+            self.assertEqual(sampled_owner_surfaces(focus, enrolled)["status"], "INCOMPLETE")
         focus["returnedOwnerSurfaces"] = []
-        self.assertEqual(sampled_owner_surfaces(focus)["status"], "INCOMPLETE")
+        self.assertEqual(sampled_owner_surfaces(focus, enrolled)["status"], "INCOMPLETE")
 
     def test_sole_owner_measurement_rejects_changed_or_incomplete_rosters(self):
         def sample(count=1, listed=True, **changes):
