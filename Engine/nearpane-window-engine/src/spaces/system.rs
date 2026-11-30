@@ -219,6 +219,31 @@ mod mac {
             Ok(observed)
         }
     }
+    #[cfg(test)]
+    #[test]
+    fn yellow_shown_receiver_requires_document_binding_before_native_focus_or_write() {
+        // Only opaque reference lifetimes are exercised. No AX window, HID or
+        // desktop is read. The type guard must refuse before calling native code.
+        unsafe extern "C" {
+            fn CFDataCreate(allocator: *const c_void, bytes: *const u8, length: isize) -> *mut c_void;
+        }
+        fn retained(tag: u8) -> Arc<Reference> {
+            let object = unsafe { CFDataCreate(std::ptr::null(), &tag, 1) };
+            Arc::new(Reference(std::ptr::NonNull::new(object).unwrap()))
+        }
+        let original_focus = retained(1);
+        let original = Witness::Minimized(retained(2));
+        let restored = Witness::Minimized(retained(3));
+        let scope = SiblingScope { connection: 0, pid: 0, birth: 0, home: 10, hidden: 12,
+            target: 52, receiver: 54, target_rect: [0.;4], receiver_rect: [0.;4], hid: [0;5] };
+        let system = System::default();
+        assert!(matches!(system.sibling_focus(&original_focus, &original, &restored, &scope),
+            Err(Fault(UNKNOWN, Why::Identity))));
+        let unexpected_authority = || panic!("a retained minimized receiver cannot request writer authority");
+        assert_eq!(system.return_sibling_focus(&original_focus, &original, &restored, &scope, &unexpected_authority),
+            Delivery::Refused);
+    }
+
     impl Platform for System {
         type Witness = Witness;
         type MinimizedFocus = Reference;

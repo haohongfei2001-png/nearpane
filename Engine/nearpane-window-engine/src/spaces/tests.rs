@@ -1724,6 +1724,22 @@ fn yellow_requires_the_same_input_receiver_in_both_completed_observations() {
 }
 
 #[test]
+fn yellow_shown_receiver_retains_the_adopted_identity_after_visible_readback() {
+    let (mut state, guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    let original = state.sys.windows[&1].0;
+    let document = state.visible[&original].witness;
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    assert_eq!(state.run(&request(1, HIDE_MINIMIZED, 2), &guard).status, PASS);
+    let adopted = state.owned[&original].witness;
+    assert_ne!(adopted, document);
+    assert_eq!(state.run(&request(1, SHOW, 3), &guard).status, PASS);
+    assert_eq!(state.run(&request(1, READBACK, 4), &guard).status, PASS);
+    assert_eq!(state.visible[&original].witness, adopted);
+    assert_eq!(state.sys.windows[&1].1, 10);
+}
+
+#[test]
 fn yellow_returns_an_exact_original_sibling_once_and_demands_two_post_action_proofs() {
     use SiblingFocus::{Receiver, MinimizedOriginal as Hidden};
     for (reads, delivery, cost, passes, attempts) in [
