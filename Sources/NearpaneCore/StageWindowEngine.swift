@@ -143,8 +143,8 @@ public struct StageWindowMinimization: Equatable, Sendable {
         guard beginObservation(), let observation else { return nil }
         let result = await withTaskCancellationHandler {
             await observation.value
-        } onCancel: { [weak self] in
-            Task { @MainActor in self?.finish() }
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.finish() }
         }
         return isCurrent ? result : nil
     }
