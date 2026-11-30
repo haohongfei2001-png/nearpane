@@ -1266,6 +1266,37 @@ def verify_r4_module_set(output, report):
                 verify_r4_worker_protocol(worker)
 
 
+def r4_module_assets(report, qualification):
+    names = [f"Nearpane-{VERSION}-{BUILD}-{slug}.zip" for slug, *_ in MODULES]
+    require(R4 and report.get("tag") == TAG and report.get("moduleTag") == MODULE_TAG
+            and qualification.get("assetName") == R4_SIDECAR and qualification.get("url") == DOWNLOAD_BASE + "/" + R4_SIDECAR,
+            "Wrong R4 module distribution identity")
+    return {**{name: report["artifacts"][name] for name in names},
+            R4_SIDECAR: {k: qualification[k] for k in ("sha256", "byteCount")}}
+
+
+def r4_module_plan(output, *, public_readback):
+    from r4_public_assets import readback
+    qualification = qualification_gate(output, prepublish=True)
+    report = json.loads((output / "package-verification.json").read_bytes())
+    app = output / "Nearpane.app"
+    require(verify_app(app, distribution=True) == report["app"], "Frozen R4 Host verification changed")
+    live = release_versions.release_inventory(ROOT, (VERSION, BUILD))
+    release_versions.verify_predecessor(live, info(app).get("NearpaneR4Predecessor"),
+                                        measured_revision=report["sourceRevision"])
+    verify_r4_module_set(output, report)
+    assets = r4_module_assets(report, qualification)
+    for name, item in assets.items():
+        path = output / name
+        require(path.is_file() and not path.is_symlink() and path.stat().st_size == item["byteCount"]
+                and sha(path) == item["sha256"], "Module publication input differs from frozen bytes: " + name)
+    plan = {"scope": "R4_MODULE_ASSETS_ONLY", "moduleTag": MODULE_TAG,
+            "sourceRevision": report["sourceRevision"], "assets": assets, "hostDecision": "NOT_RUN"}
+    if public_readback:
+        plan["publicRelease"] = readback(MODULE_TAG, report["sourceRevision"], assets, prerelease=True)
+    return plan
+
+
 def final_gate(output, acceptance, *, prepublish=False):
     report = json.loads((output / "package-verification.json").read_bytes())
     if R4:
@@ -1279,7 +1310,9 @@ def final_gate(output, acceptance, *, prepublish=False):
     verified = verify_app(output / "Nearpane.app", distribution=True)
     require(verified == report["app"], "Packaged App differs from the verified candidate")
     if R4:
-        live_inventory = release_versions.release_inventory(ROOT, (VERSION, BUILD))
+        dmg = report["artifacts"][f"Nearpane-{VERSION}-{BUILD}-arm64.dmg"]
+        live_inventory = release_versions.release_inventory(ROOT, (VERSION, BUILD),
+            website_download=None if prepublish else (report["sourceRevision"], dmg))
         release_versions.verify_predecessor(live_inventory, info(output / "Nearpane.app").get("NearpaneR4Predecessor"),
                                             measured_revision=report["sourceRevision"])
         report["r4CurrentReleaseTracks"] = live_inventory
@@ -1294,7 +1327,18 @@ def final_gate(output, acceptance, *, prepublish=False):
     validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
     if R4:
         verify_r4_module_set(output,report)
-        report["r4Qualification"] = qualification_gate(output, prepublish=prepublish)
+        from r4_public_assets import readback
+        report["r4Qualification"] = qualification_gate(output, prepublish=True)
+        report["publicModuleRelease"] = readback(MODULE_TAG, report["sourceRevision"],
+            r4_module_assets(report, report["r4Qualification"]), prerelease=True)
+        report["r4Qualification"]["publicReadback"] = report["publicModuleRelease"]["assets"][R4_SIDECAR]["anonymousReadback"]
+        if not prepublish:
+            from r4_public_assets import website_readback
+            website = next(r for r in live_inventory["sources"] if r["source"] == "publicWebsite")
+            report["publicWebsiteManifest"] = website_readback(website["sha256"])
+            host_names = [f"Nearpane-{VERSION}-{BUILD}-arm64.{ext}" for ext in ("zip", "dmg")]
+            report["publicHostRelease"] = readback(TAG, report["sourceRevision"],
+                {name: report["artifacts"][name] for name in host_names}, prerelease=False)
         require(receipt["r4Environment"].get("hostCDHash") == report["r4Qualification"]["hostCDHash"] and
                 receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],
                 "Physical release acceptance and signed qualification must identify the same measured Host and evidence")
@@ -1317,6 +1361,9 @@ def main():
     build.add_argument("--upgrade-from", type=Path, help="R4 only: signed, stapled predecessor Nearpane.app with its original module catalog")
     build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
     if R4:
+        modules = sub.add_parser("module-assets", help="Verify the four frozen module-tag files before normal network installation")
+        modules.add_argument("output", type=Path)
+        modules.add_argument("--public-readback", action="store_true", help="Check the exact public tag and all four downloads")
         stage = sub.add_parser("qualification-stage", help="Stage the signed Spaces module in a fresh private fixture profile")
         stage.add_argument("output", type=Path)
         stage.add_argument("--profile", type=Path, required=True, help="Fresh profile outside the candidate and source")
@@ -1339,6 +1386,8 @@ def main():
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
         args.reuse_modules_from.resolve() if args.reuse_modules_from else None, args.qualification_pin,
         args.upgrade_from.absolute() if args.upgrade_from else None)
+    elif args.operation == "module-assets":
+        result = r4_module_plan(args.output.resolve(), public_readback=args.public_readback)
     elif args.operation == "qualification-stage":
         result = stage_qualification_fixture(args.output.resolve(), args.profile.absolute())
     elif args.operation == "qualification-payload":

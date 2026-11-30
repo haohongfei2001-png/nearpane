@@ -26,7 +26,13 @@ python3 scripts/public-release.py qualification-envelope "$candidate" --payload 
 
 工具验证签名后在候选目录产生 `Nearpane-<version>-<build>-r4-evidence.json`。仅将此 sidecar 与对应三个模块 ZIP 发布到 `nearpane-modules-<version>-<build>`。Host 的 ZIP 与 DMG 保持签发前的成品字节。普通用户显式下载 Spaces 时会自动验证并原子写入当前资料的 `StageEngineEvidence/<UUID>.json`，卸装保留此凭证以支持旧所有者归还和同产品重开。重新启动仍核查签名、所装 Host、已签 worker 与实际环境。用户在其他硬件或拓扑上安装分发模块，不会因此取得调度资格。
 
-预发布门禁验证同一候选的本地 sidecar。完整 GO 和更新准备还要求从固定模块标签匿名回读完全一致的 sidecar。该凭证仅代表其中绑定的物理配置；发行工具同时检查其余独立的 Host、模块与升级验收。
+### 模块先行与 Host 发行门禁
+
+1. 在受控系统已安装同一份装订的 `/Applications/Nearpane.app` 后，签名监督器用独立 profile 从候选中安装原 Spaces 模块，测量已授权的夹具原窗。完成真实实体和性能测量，独立签发候选的 sidecar。此时需要公网资源的安装族可记录 `NOT_RUN`。
+2. 运行 `python3 scripts/public-release.py module-assets "$candidate"`。工具重新核对源码、正式成品、前序版本、嵌套模块以及实际 sidecar 的签名，输出模块 tag、准确的 target commit 和四个文件的哈希与大小。只将清单中的三个模块 ZIP 和 sidecar 上传到该固定 commit 对应的新公开 **prerelease** 模块标签。该阶段保留 Host 决策为 `NOT_RUN`。
+3. 运行 `python3 scripts/public-release.py module-assets "$candidate" --public-readback`，再按 [安装与升级验收](INSTALL-ACCEPTANCE.md) 从普通模块页实际下载、安装、删除，取得原 101 和适用前版的资料保留及 Sparkle 升级收据。
+4. `gate --prepublish` 重新核对这四个公开文件及全部适用验收。只容许官网成品回读待完成，输出 `READY_FOR_PUBLIC_READBACK`。随后按原流程将受测源码合入 main，在冻结 commit 建立 Host 的正式 Release，仅上传原 DMG、Host ZIP。完成真实官网下载核对后再执行完整 `gate`。
+5. 准备签名 appcast 时工具重新执行完整 GO，独立核对两个标签、两个标签的确切文件集合和每件匿名下载的大小及 SHA-256，再运行 Sparkle 签发。使用原 Nearpane 固定更新通道。
 
 ### 首次已签 worker 的单窗实体会话
 

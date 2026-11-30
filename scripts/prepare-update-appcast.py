@@ -219,7 +219,12 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
         expected = report['artifacts'].get(name)
         require(expected is not None, 'Final Host archive is absent')
         verify_host_archive(candidate / name, candidate / 'Nearpane.app')
-        public = public_host_asset(report, expected)
+        if release.R4:
+            # The full gate just read the two exact public tags, including the
+            # website's DMG and this ZIP. Keep that same download receipt.
+            public = report["publicHostRelease"]["assets"][name]
+        else:
+            public = public_host_asset(report, expected)
     verify_tools(tools, tools_archive, channel)
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='nearpane-signed-feed-', dir=output.parent) as directory:
@@ -257,6 +262,9 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
                    'publicHostReadback': public}
         if release.R4 and report is not None:
             receipt['r4Qualification'] = report['r4Qualification']
+            receipt['publicModuleRelease'] = report['publicModuleRelease']
+            receipt['publicHostRelease'] = report['publicHostRelease']
+            receipt['publicWebsiteManifest'] = report['publicWebsiteManifest']
         output.mkdir(mode=0o700)
         shutil.copyfile(feed, output / 'appcast.xml')
         release.write_json(output / 'appcast-verification.json', receipt)

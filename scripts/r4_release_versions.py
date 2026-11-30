@@ -55,7 +55,22 @@ def manifests(root, revisions):
     return heads, lambda sha, path: git("show", sha + ":" + path)
 
 
-def release_inventory(root, candidate, resolve=manifests):
+def checked_website_download(manifest, candidate, source, artifact):
+    version, build = candidate
+    web = "https://github.com/haohongfei2001-png/nearpane"
+    tag = "nearpane-v" + version
+    name = f"Nearpane-{version}-{build}-arm64.dmg"
+    download = manifest.get("download", {})
+    require(manifest.get("schemaVersion") == 1 and manifest.get("product") == "Nearpane"
+            and manifest.get("status") in ("READY_FOR_PUBLIC_READBACK", "GO")
+            and (manifest.get("version"), manifest.get("build"), manifest.get("sourceCommit")) == (version, build, source)
+            and manifest.get("architecture") == "arm64" and manifest.get("releaseURL") == f"{web}/releases/tag/{tag}"
+            and download.get("url") == f"{web}/releases/download/{tag}/{name}"
+            and download.get("sha256") == artifact["sha256"] and download.get("bytes") == artifact["byteCount"],
+            "The public website download must identify this exact measured Host, tag and DMG")
+
+
+def release_inventory(root, candidate, resolve=manifests, *, website_download=None):
     version, build = candidate
     pending = tracks(root)
     heads, read = resolve(root, pending)
@@ -76,7 +91,10 @@ def release_inventory(root, candidate, resolve=manifests):
     path = "website/release.json"
     raw = read(heads[main], path)
     go = json.loads(raw)
-    require(go.get("product") == "Nearpane" and go.get("status") == "GO", "Public Nearpane GO manifest is unavailable")
+    if website_download is None:
+        require(go.get("product") == "Nearpane" and go.get("status") == "GO", "Public Nearpane GO manifest is unavailable")
+    else:
+        checked_website_download(go, candidate, *website_download)
     require(re.fullmatch(r"[a-f0-9]{40}", go.get("sourceCommit", "")), "Published Nearpane lacks a source revision")
     add("publicWebsite", main, path, raw, go["version"], go["build"])
     rows[-1]["releaseSourceRevision"] = go["sourceCommit"]
