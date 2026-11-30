@@ -31,13 +31,19 @@ static NSDictionary *applicationHidePeer(NSDictionary *held,YellowNumberReader r
     NSArray *spaces=allSpaces();BOOL removed=homeward&&spaces&&![spaces containsObject:@(slot)];
     BOOL location=n==1&&forward[0]==expected&&homeCount>=0&&atHome==(homeward?1:0)&&
         ((slotCount>=0&&atSlot==(homeward?0:1))||removed);
-    NSArray *input=applicationHideHIDCounters();
-    BOOL valid=identity&&read&&location&&[ax[@"verified"] isEqual:@YES]&&[cg[@"verified"] isEqual:@YES]&&[held[@"hid"] isEqual:input];
+    NSArray *input=applicationHideHIDCounters();NSDictionary *fixture=yellowFixture(peer);
+    NSDictionary *front=yellowFront(peer,(__bridge AXUIElementRef)held[@"receiver"],reader);
+    // While held the sibling must never become the application's key/main
+    // document or the positively identified global focused AX receiver.
+    BOOL document=fixture&&[fixture[@"miniaturized"] isEqual:@NO]&&
+        (homeward||([fixture[@"key"] isEqual:@NO]&&[fixture[@"main"] isEqual:@NO]&&![front[@"sameOriginalAXObject"] isEqual:@YES]));
+    BOOL valid=identity&&read&&location&&document&&[ax[@"verified"] isEqual:@YES]&&[cg[@"verified"] isEqual:@YES]&&[held[@"hid"] isEqual:input];
     return @{@"verified":@(valid),@"originalIdentity":@(identity),@"generation":generation.UUIDString,@"epoch":@(currentEpoch),
         @"number":@(number),@"group":original[@"group"],@"member":original[@"member"],@"lifetime":original[@"lifetime"],
         @"sourceFrame":original[@"frame"],@"originalParking":@(slot),@"home":@(home.id),@"forwardCount":@(n),
         @"forward":n==1?@(forward[0]):NSNull.null,@"slotRead":@(slotCount),@"slotMatches":@(atSlot),@"slotRemoved":@(removed),
-        @"homeRead":@(homeCount),@"homeMatches":@(atHome),@"originalAX":ax,@"physical":cg,@"hidCounters":input,
+        @"homeRead":@(homeCount),@"homeMatches":@(atHome),@"originalAX":ax,@"ownerDocument":fixture?:NSNull.null,
+        @"rawFront":front,@"physical":cg,@"hidCounters":input,
         @"nativeReadbackVerified":@(read),@"status":@(receipt.status),@"flags":@(receipt.flags),@"nativeSpace":@(receipt.native_id),
         @"ownedCount":@(receipt.owned),@"end":@(yellowNow())};
 }
