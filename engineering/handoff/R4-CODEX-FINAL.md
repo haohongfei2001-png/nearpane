@@ -11,6 +11,10 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 原生前台证据在 `34638ec3` 起分别保留真实窗口、原进程明确无聚焦窗口、已核实 Finder 桌面及其 PID/birth。退休前后发生端点变化时需要同一成功 worker 命令的交接证明，普通选择仍要求可见窗口焦点。双应用九个阶段的只读 CG/AX/AppKit 身份实验在 `9f70e01b` 就绪，生产应用级写权限仍关闭。
 
+原 worker 的归还义务在 `77b8300b` 落盘。原票、epoch、HID、原 worker/owner 身份和原始 inode 共同约束撤销和清账；可能已送达时，原可见性和原窗归还或原进程退出均须取得独立双读。未完成的义务阻止 live/cold terminal。进程级 hide/unhide 尚未接通。12 月 1 日，干净交互候选 `b21224e1` 从原进程实际返回 AX 与录屏均可用，后台验证正常退出。实体桌面准备随后读到观察器 AX 可用、已安装 101 运行实例为零，在创建桌面前停止，未改系统设置。[原权限及准备读回](../verification/independent-stage/r4-105-release-tracks/physical-preflight.json)。
+
+快速接管 46504433983 的 A、B 与下一笔重叠 87.248 / 295.838 ms，原 worker 仅创建 13、14、15，并分别成功销毁。C 原生全屏期间首次观察到额外 Space 20，终检类型 3，两名 occupant 均不是原三窗。原三窗均已归还，原 worker 已退出。未确认全屏接管中间读，Space 20 的创建者尚未证明，整体仍 FAIL。[原始轨迹](../verification/independent-stage/rapid-takeover-46504433983/manifest.json)。
+
 11 月 30 日的两轮实体手势均未取得资格。第一轮有额外普通窗口，准备阶段即停止；第二轮起始三窗独占可见，随后全部 691 个 SAMPLE 的手势起点均为 unknown，未形成活动组。694 条原始记录还含开场 READY 与两条偏好读数。三项操作由用户确认为外接触控板三指，未产生合格物理手势样本。两轮夹具均已退出，每轮自建的两张桌面全部回收，原桌面顺序、当前桌面和原焦点均已恢复。[原始证据哈希、窗口读数及最终归还](../verification/independent-stage/target-trackpad-45150b0d/attempts.json)。
 
 快速接管 46450457277 中，A 和 B 的保留任务与下一笔输入分别重叠 181.515 和 76.255 ms，C 双确认、原 worker 退出及三个原窗归还已读到。两次最终清单仍多 Space 20，创建者未确定，整体为 INCOMPLETE。[原始清单与逐笔收据](../verification/independent-stage/rapid-takeover-46450457277/manifest.json)。
