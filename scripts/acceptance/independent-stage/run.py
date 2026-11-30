@@ -844,6 +844,22 @@ def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
     return all(number(t) for t in beats) and times[5] < beats[0] < beats[1] <= times[6]
 
 
+def record_cursor_occupants(product, engine, matched, worker_read, product_dir, apps, env):
+    if len(matched) != 1 or not worker_read.is_file():
+        return
+    request = cursor_inspection_request(engine, matched[0], [
+        json.loads(worker_read.read_bytes()), product["independentHomeAfterHost"]])
+    if not request:
+        return
+    seed = product_dir / "cursor-occupants-request.json"
+    atomic(seed, request)
+    process = execute([apps["CIWorkspace"]["executable"], "inspect-rapid-cursor", seed],
+                      product_dir, "cursor-occupants", env, 12)
+    observed = feedback_capture.document(product_dir / "cursor-occupants.log")
+    product["systemCursorObservation"] = dict(observed, process=process)
+    atomic(product_dir / "cursor-occupants.json", product["systemCursorObservation"])
+
+
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
                    trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None):
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):
@@ -1113,11 +1129,16 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         and (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
                             (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]
                     home = readback_configuration(engine, {}, executable, "home")
+                    home["diagnoseInventoryDelta"] = True
                     product["originalProfileReturn"] = workers
+                    matched = workers["matchingHostWorkers"]
+                    product["independentWorkerReturn"] = (len(workers["workers"]) == len(matched) == 1 and
+                        confirm_home_and_workers(apps["Controller"]["executable"], home, workers, product_dir, "yellow-home-and-worker", product_env))
                     product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"],
                         home, product_dir, "yellow-original-home", product_env)
-                    product["independentWorkerReturn"] = (len(workers["workers"]) == len(workers["matchingHostWorkers"]) == 1 and
-                        confirm_home_and_workers(apps["Controller"]["executable"], home, workers, product_dir, "yellow-home-and-worker", product_env))
+                    if hosted and not product["independentWorkerReturn"]:
+                        record_cursor_occupants(product, engine, matched, product_dir / "yellow-home-and-worker-0.json",
+                                                product_dir, apps, product_env)
                     product["hostExit"] = product_process.get("exit")
                 if product_scenario == "rapidTakeover":
                     product["hostExit"] = product_process.get("exit")
@@ -1134,19 +1155,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     if not product["independentWorkersAndHomeReturned"]:
                         product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"], home,
                             product_dir, "rapid-original-home", product_env)
-                        matched = workers["matchingHostWorkers"]
-                        first = product_dir / "rapid-home-and-worker-exit-0.json"
-                        if product["takeoverProof"]["confirmed"] and len(matched) == 1 and first.is_file():
-                            request = cursor_inspection_request(engine, matched[0], [
-                                json.loads(first.read_bytes()), product["independentHomeAfterHost"]])
-                            if request:
-                                seed = product_dir / "cursor-occupants-request.json"
-                                atomic(seed, request)
-                                result = execute([apps["CIWorkspace"]["executable"], "inspect-rapid-cursor", seed],
-                                                 product_dir, "cursor-occupants", product_env, 12)
-                                observed = feedback_capture.document(product_dir / "cursor-occupants.log")
-                                product["systemCursorObservation"] = dict(observed, process=result)
-                                atomic(product_dir / "cursor-occupants.json", product["systemCursorObservation"])
+                        if product["takeoverProof"]["confirmed"]:
+                            record_cursor_occupants(product, engine, workers["matchingHostWorkers"],
+                                                    product_dir / "rapid-home-and-worker-exit-0.json", product_dir, apps, product_env)
                 if mixed:
                     home = independent_readback(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
                                                 product_dir, "mixed-original-home", product_env)

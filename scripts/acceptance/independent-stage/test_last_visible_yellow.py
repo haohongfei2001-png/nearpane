@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
+import zipfile
 import uuid
 
 from last_visible_yellow import ticket_proof
@@ -102,6 +104,38 @@ class OriginalYellowTests(unittest.TestCase):
             else:
                 self.rows.append(first.copy())
                 self.assertFalse(self.proof_for()["confirmed"])
+
+class UnmatchedDirectoryTests(unittest.TestCase):
+    def test_original_yellow_readbacks_do_not_identify_space_17(self):
+        from rapid_takeover import cursor_inspection_request
+        archive = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage/last-visible-yellow-46520392636/raw-evidence.zip"
+        with zipfile.ZipFile(archive) as raw:
+            engine = json.loads(raw.read("runtime/engine-result.json"))
+            home = json.loads(raw.read("runtime/product/yellow-original-home.json"))
+            worker = json.loads(raw.read("runtime/product/yellow-home-and-worker-0.json"))
+        self.assertIsNone(cursor_inspection_request(engine, worker["observations"][0]["worker"], [worker, home]))
+        for sample in (worker, home):
+            row, = sample["observations"]
+            self.assertEqual(set(row["observedSpaceInventory"]) - set(engine["originalSpaceInventory"]), {17})
+            self.assertFalse(row["originalInventoryRestored"])
+
+    def test_signed_cursor_observation_cannot_promote_an_unrestored_directory(self):
+        from run import record_cursor_occupants
+        source = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage/rapid-takeover-46511337501"
+        worker_read = source / "runtime-product-rapid-home-and-worker-exit-0.json"
+        worker = json.loads(worker_read.read_bytes())["observations"][0]["worker"]
+        product = dict(independentHomeAfterHost=json.loads((source/"runtime-product-rapid-original-home.json").read_bytes()),
+                       independentWorkerReturn=False)
+        with tempfile.TemporaryDirectory() as name, patch("run.execute", return_value={"exit":0}) as invoked, patch(
+                "run.feedback_capture.document", return_value={"status":"CURSOR_OCCUPANTS_OBSERVED", "rawInventoryRestored":False}):
+            out = Path(name)
+            record_cursor_occupants(product, json.loads((source/"runtime-engine-result.json").read_bytes()),
+                                    [worker], worker_read, out, {"CIWorkspace":{"executable":"owned-reader"}}, {})
+            self.assertEqual(invoked.call_count, 1)
+            self.assertEqual(product["systemCursorObservation"]["status"], "CURSOR_OCCUPANTS_OBSERVED")
+            self.assertFalse(product["independentWorkerReturn"])
+            self.assertFalse(product["independentHomeAfterHost"]["cleanup"])
+
 
 if __name__ == "__main__":
     unittest.main()
