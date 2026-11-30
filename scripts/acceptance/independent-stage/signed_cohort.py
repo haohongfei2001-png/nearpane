@@ -300,7 +300,12 @@ class PhaseLauncher:
             raise
 
 
+PRESSURE = {f"sidebarPressure{edge.title()}":edge for edge in ("left","right","top","bottom")}
+
+
 def disposable_mode(scenario):
+    if scenario in PRESSURE:
+        return "signed-cohort-pressure","pressure"
     if scenario in ("sidebarPairGeometry","sidebarOverlapGeometry"):
         return "signed-cohort-geometry","geometry"
     return {"lastVisibleYellow":("signed-cohort-yellow-observe","yellow-observe"),
@@ -315,7 +320,7 @@ def validate_scenario(config,plan,observer,initial_hid):
         fields.add("operatorRapid")
     require(set(config) == fields and type(config["schema"]) is int and config["schema"] == 1
             and type(config["iterations"]) is int and config["iterations"] == 10 and config["purpose"] in PHASES
-            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry")),
+            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE)),
             "unexpected product scenario or configuration fields")
     if rapid:
         expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
@@ -529,6 +534,7 @@ def run(args):
                                        "display":plan["opening"]["display"],"input":list(hid)}
         measurement = args.scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling")
         gesture = args.scenario == "physicalGestures"
+        pressure = args.scenario in PRESSURE
         geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
         sidebar_observer = None
         gesture_observation = None
@@ -536,14 +542,19 @@ def run(args):
         folder = None
         def capture(child,folder):
             nonlocal sidebar_observer
-            if geometry:
+            if geometry or pressure:
                 from signed_sidebar_geometry import Observer
+                if pressure:
+                    from signed_sidebar_pressure import PressureObserver as Observer
                 sidebar_observer = Observer(child,folder,args.observer,subject["hostCDHash"],HOST,env,frame_stack)
                 return
             import feedback_capture
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
         try:
             write(session/"operator-opening.json",plan)
+            if pressure:
+                from signed_sidebar_pressure import copy_tray
+                copy_tray(output,session,release)
             staged = release.stage_qualification_fixture(output,profile/"Nearpane")
             require(staged["workerSHA256"] == subject["workerSHA256"] and quiet_authority(profile) is not None,
                     "original staged worker or authority unavailable")
@@ -575,10 +586,12 @@ def run(args):
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
             launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
-                                     children,engine,hid,release,args.observer,capture if geometry or args.scenario == "mixedSelection" else None)
+                                     children,engine,hid,release,args.observer,capture if geometry or pressure or args.scenario == "mixedSelection" else None)
             fixture_closure_safe = False
             with (session/"host.log").open("x") as out,(session/"host.stderr.log").open("x") as err:
                 child, folder = launcher(config,out,err)
+                if pressure:
+                    sidebar_observer.pressure(session,config,engine,tools["Controller"]["binary"],env,children,lambda:hardware() == hid)
                 if geometry:
                     sidebar_observer.collect(args.scenario == "sidebarOverlapGeometry",profile,lambda:hardware() == hid)
                 if gesture:
@@ -590,7 +603,10 @@ def run(args):
             product = json.loads(raw_file(folder/"product-result.json",limit=16*1024*1024))
             require(product.get("hostPID") == child.pid and product.get("hostBirth") == launcher.history[0]["hostBirth"],
                     "returned Host differs from authorized child")
-            if geometry:
+            if pressure:
+                from signed_sidebar_pressure import finish
+                finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
+            elif geometry:
                 from signed_sidebar_geometry import finish
                 finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
             elif gesture:
@@ -631,6 +647,11 @@ def run(args):
         except (OSError,KeyError,TypeError,ValueError,RuntimeError,subprocess.SubprocessError) as e:
             report["reason"] = str(e)
         finally:
+            if pressure and sidebar_observer is not None and sidebar_observer.fixture_changes and not fixture_closure_safe:
+                try:
+                    sidebar_observer.restore_only(config,children)
+                except (OSError,KeyError,ValueError,RuntimeError,subprocess.SubprocessError) as error:
+                    report["fixtureReturnError"] = str(error)
             if child is not None and child.poll() is None:
                 child.terminate()
                 try:
@@ -668,7 +689,10 @@ def run(args):
                                 len(report["fixtureExit"]) == 2 and len(report.get("returnedDesktops",[])) == 2)
             if report["status"] == "PASS" or gesture_returned:
                 try:
-                    if geometry:
+                    if pressure:
+                        from signed_sidebar_pressure import archive
+                        archive(session,folder,report,release)
+                    elif geometry:
                         from signed_sidebar_geometry import archive
                         archive(session,folder,report,release)
                     elif gesture:
@@ -690,7 +714,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry"),default="full")
+    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
     run(parser.parse_args())

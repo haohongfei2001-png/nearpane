@@ -8,7 +8,9 @@
 #import <unistd.h>
 
 static NSString *directory, *nonce;
-static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount, signedGeometry;
+static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount, signedGeometry, signedPressure;
+static NSArray<NSNumber *> *pressureOriginalNumbers;
+static NSUInteger pressureStep;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
@@ -149,7 +151,7 @@ static void writeState(void) {
         @"applicationActive":@(NSApp.isActive),@"lastFocusSequence":@(lastFocusSequence),
         @"focusActivationRequested":@(lastActivationRequested),
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
-    if(signedCohort)state[@"signedFixtureMode"]=signedGeometry?@"geometry":signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
+    if(signedCohort)state[@"signedFixtureMode"]=signedPressure?@"pressure":signedGeometry?@"geometry":signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
     if (yellowFocusProbe) {
         state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
         if (applicationHideProbe) {
@@ -204,7 +206,35 @@ static void command(void) {
     if (physicalGestureReceipt && ![action isEqual:@"quit"]) return;
     NSWindow *w=documents[(NSUInteger)index];
     pendingFocus=-1;
-    if ([action isEqual:@"focus"]) {
+    if (signedPressure && [action hasPrefix:@"pressure"]) {
+        NSArray *actions=@[@"pressureZero",@"pressureThree",@"pressureEight",@"pressureZero"];
+        BOOL restore=[action isEqual:@"pressureRestore"];
+        if (index!=0 || ![request[@"pid"] isEqual:@(getpid())] || ![request[@"birth"] isEqual:@(birth())] ||
+            ![request[@"originalNumbers"] isEqual:pressureOriginalNumbers] ||
+            (!restore && (pressureStep>=actions.count || ![actions[pressureStep] isEqual:action]))) return;
+        NSUInteger base=pressureOriginalNumbers.count;
+        if (documents.count<base || (documents.count!=base && !(base==2 && documents.count==base+5))) return;
+        for(NSUInteger i=0;i<base;i++)if(![pressureOriginalNumbers[i] isEqual:@(documents[i].windowNumber)])return;
+        if (restore || [action isEqual:@"pressureZero"]) {
+            while(documents.count>base){
+                [documents.lastObject close];[documents removeLastObject];[fields removeLastObject];
+            }
+            for(NSWindow *original in documents){
+                if (restore) [original orderFront:nil]; else [original orderOut:nil];
+            }
+        } else if ([action isEqual:@"pressureThree"]) {
+            for(NSWindow *original in documents)[original orderFront:nil];
+        } else if (base==2) {
+            NSRect visible=NSScreen.mainScreen.visibleFrame;
+            if (visible.size.width<550 || visible.size.height<400 || documents.count!=base)return;
+            for (NSUInteger i=0;i<5;i++) {
+                NSRect rect=NSMakeRect(NSMinX(visible)+55+i*52,NSMinY(visible)+55+i*30,230,150);
+                appendDocument(rect,NSColor.systemPurpleColor);
+            }
+        }
+        if(restore) pressureStep=actions.count; else pressureStep++;
+        [CATransaction flush];
+    } else if ([action isEqual:@"focus"]) {
         // Use AppKit's current self-activation request. Its return type is void:
         // only subsequent real application/key/system-focus reads prove success.
         lastFocusSequence=[request[@"sequence"] integerValue];pendingFocus=index;
@@ -367,7 +397,8 @@ int main(int argc,const char **argv) {
         signedYellowObserve=argc==6 && strcmp(argv[5],"signed-cohort-yellow-observe")==0;
         signedSiblingCount=argc==6 && strcmp(argv[5],"signed-cohort-sibling-count")==0;
         signedGeometry=argc==6 && strcmp(argv[5],"signed-cohort-geometry")==0;
-        signedCohort=signedGeometry || signedYellowObserve || signedSiblingCount || (argc==6 && strcmp(argv[5],"signed-cohort")==0);
+        signedPressure=argc==6 && strcmp(argv[5],"signed-cohort-pressure")==0;
+        signedCohort=signedPressure || signedGeometry || signedYellowObserve || signedSiblingCount || (argc==6 && strcmp(argv[5],"signed-cohort")==0);
         if(argc!=5 && !physicalGestureReceipt && !signedCohort) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
@@ -413,6 +444,11 @@ int main(int argc,const char **argv) {
         for(NSInteger i=0;i<count;i++) {
             appendDocument(NSMakeRect(120+offset+i*280,180,signedGeometry && count==1 ? 326 : 250,signedGeometry && count==1 ? 206 : 170),
                 i==0?(offset==0?NSColor.systemRedColor:NSColor.systemGreenColor):NSColor.systemBlueColor);
+        }
+        if(signedPressure) {
+            NSMutableArray *numbers=[NSMutableArray array];
+            for(NSWindow *w in documents)[numbers addObject:@(w.windowNumber)];
+            pressureOriginalNumbers=numbers.copy;
         }
         if(applicationHideProbe){
             applicationHideOriginal=documents.firstObject;

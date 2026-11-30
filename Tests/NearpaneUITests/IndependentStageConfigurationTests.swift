@@ -1,8 +1,19 @@
 import Foundation
+import NearpaneCore
 import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func pressureArmsUseTheFourActualEdgesAndOnlyTheOriginalProductPhase() {
+        for edge in SurfaceEdge.allCases {
+            let raw = "sidebarPressure" + edge.rawValue.capitalized
+            #expect(IndependentStageAcceptance.productScenario(raw, purpose: "product")?.pressureEdge == edge)
+            #expect(IndependentStageAcceptance.productScenario(raw, purpose: "restartLifecycle") == nil)
+            #expect(IndependentStageAcceptance.productScenario(raw, purpose: "hostCrash") == nil)
+        }
+        #expect(IndependentStageAcceptance.productScenario("full", purpose: "product")?.pressureEdge == nil)
+    }
+
     @Test func physicalGestureSignalsBelongToTheOriginalLiveSignedPhase() throws {
         let key = SignedStageGestureSession.Identity(nonce: UUID(), challenge: UUID(), hostPID: 222, hostBirth: 999)
         let value = try JSONEncoder().encode(key)

@@ -550,3 +550,23 @@ terminal, independent three-window and Space return, both fixture exits and a
 second empty-pair reading before gesture enrollment or release. The daily
 installed Host is not required. Neither stage creates the operator desktops.
 The public R4 lifecycle gate replays the original full, crash and restarted lifecycle records. In the observation packet, bind `walLeasesGuardian` to `product-with-lifecycle.json`, `originalHostExited` to `product-crash/host-crash-result.json`, `originalWorkerReturned` to `product-crash/after-crash.json`, and `sameLedgerRestart` to `product-crash/restart-result.json`. Bind `arrivalBeforeNextClick`, `newWindowClosed`, and `fixtureExited` to `product-crash/restart-product-result.json`, and `createdSpaceCleanup` to the matching `product-crash/after-restart-<index>.json`. Also index the three original workers’ lifecycle JSON and terminal JSONL files, the original held `ledger-before-crash.json`, and the two separately captured `after-normal-released-wal.json` and `after-restart-released-wal.json`. Include the SHA-256 of each raw file in the acceptance manifest. The original profile inode, held ledger digest, Host and worker generations, two independent frame and membership reads, actual window closure and original fixture exit are checked together. The public gate requires the installed module worker and production Host CDHash. An engineering full run retains its own results.
+
+The signed public sidebar pressure measurement uses four fresh product enrollments. Run
+`signed_cohort.py` with the standard candidate, signed kit, operator desktop receipt,
+observer and kit digest and choose one of `sidebarPressureLeft`, `sidebarPressureRight`,
+`sidebarPressureTop` or `sidebarPressureBottom` per session. Keep the sealed candidate
+directory's catalogued Riftlet archive alongside its Spaces archive.
+
+The original three-window selection establishes the installed worker and the real
+file-only tray. The supervisor reads the released worker and all three home windows
+before either fixture changes its document population. It then drives 0, 3, 8 and 0
+actual visible documents and restores the original three. The five disposable
+documents appear only in the read-only group projection after window dispatch has
+shut down. A real inner scrollbar and the next AX/CG observation establish overflow.
+An unsupported scrollbar leaves the run incomplete.
+
+After all four sessions return, run `signed_sidebar_pressure.py --candidate CANDIDATE
+--session LEFT --session RIGHT --session TOP --session BOTTOM --output FRESH` with the
+R4 preset. Its `public-pressure-edges.json` contains the installed public observations.
+The full release gate also consumes the separately indexed original workspace pressure
+records, module-management preset, note end, paused voice, and gesture observations.

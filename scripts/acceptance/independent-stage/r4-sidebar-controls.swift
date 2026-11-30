@@ -16,13 +16,13 @@ private func stamp(_ pid: pid_t) -> UInt64 {
     guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &p, n) == n, p.pbi_uid == getuid() else { return 0 }
     return p.pbi_start_tvsec * 1_000_000 + p.pbi_start_tvusec
 }
-private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String) throws {
+private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String, _ requirement: SecRequirement? = nil) throws {
     var b = [CChar](repeating: 0, count: 4096)
     var live: SecCode?, code: SecStaticCode?, info: CFDictionary?
     try need(stamp(pid) == born && born > 0 && proc_pidpath(pid, &b, UInt32(b.count)) > 0 &&
              String(cString: b) == path && SecCodeCopyGuestWithAttributes(nil,
              [kSecGuestAttributePid as String: pid] as CFDictionary, [], &live) == errSecSuccess, "hostIdentity")
-    guard let live, SecCodeCheckValidity(live, [], nil) == errSecSuccess,
+    guard let live, SecCodeCheckValidity(live, [], requirement) == errSecSuccess,
           SecCodeCopyStaticCode(live, [], &code) == errSecSuccess, let code,
           SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
           let hashData = (info as? Row)?[kSecCodeInfoUnique as String] as? Data,
@@ -115,8 +115,70 @@ private func until<T>(_ read: () throws -> T?) throws -> T {
     } while ProcessInfo.processInfo.systemUptime < deadline
     throw Refused("controlTransitionTimedOut")
 }
+// This action is on a retained scrollbar in the original signed Host. The
+// independent observer must subsequently show newly visible real cards/files.
+private func pressureScroll(_ a: [String]) throws -> Row {
+    guard a.count == 10, let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[5]),
+          let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]), AXIsProcessTrusted(),
+          a[3] == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+          a[8] == "horizontal" || a[8] == "vertical",
+          a[9].hasPrefix("current-desktop-window:") || a[9].hasPrefix("tray-saved-file-") else { throw Refused("pressureContext") }
+    let dir = URL(fileURLWithPath:"/private/tmp/nearpane-r4-product." + nonce.uuidString.lowercased())
+        .appendingPathComponent("host." + challenge.uuidString.lowercased())
+    let grant = try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("r4-cohort-request.json"))) as? Row
+    let start = ProcessInfo.processInfo.systemUptime
+    let app = AXUIElementCreateApplication(pid)
+    var rule: SecRequirement?
+    let text = #"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+    guard SecRequirementCreateWithString(text as CFString,[],&rule) == errSecSuccess, let rule else { throw Refused("pressureHostRule") }
+    let validate = {
+        try verified(pid,born,a[3],a[4],rule)
+        try need(grant?["hostPID"] as? pid_t == pid && grant?["hostBirth"] as? UInt64 == born &&
+                 grant?["hostCDHash"] as? String == a[4] &&
+                 (grant?["nonce"] as? String).flatMap(UUID.init(uuidString:)) == nonce &&
+                 (grant?["challenge"] as? String).flatMap(UUID.init(uuidString:)) == challenge, "pressureGrantIdentity")
+    }
+    try validate()
+    let p = try panel(app,pid,win), entries = try nodes(p,pid)
+    let tiles = entries.filter { (value($0,kAXIdentifierAttribute) as? String)?.lowercased() == a[9].lowercased() }
+    try need(tiles.count == 1,"pressureAnchorMissingOrAmbiguous")
+    let (inner,clip) = try originalTrayViewport(tiles,panel:p,owner:pid)
+    guard let position = frame(tiles[0]), clip.contains(position) else { throw Refused("pressureAnchorClipped") }
+    let axis = a[8] == "horizontal" ? kAXHorizontalScrollBarAttribute : kAXVerticalScrollBarAttribute
+    guard let ref = value(inner,axis), CFGetTypeID(ref) == AXUIElementGetTypeID() else { throw Refused("innerScrollbarMissing") }
+    let bar = ref as! AXUIElement
+    var owner: pid_t = 0
+    guard AXUIElementGetPid(bar,&owner) == .success, owner == pid,
+          value(bar,kAXRoleAttribute) as? String == kAXScrollBarRole,
+          let parent = value(bar,kAXParentAttribute), CFEqual(parent,inner),
+          let before = value(bar,kAXValueAttribute) as? Double,
+          let low = value(bar,kAXMinValueAttribute) as? Double, let high = value(bar,kAXMaxValueAttribute) as? Double,
+          before.isFinite, low.isFinite, high.isFinite, low <= before, before < high else { throw Refused("innerScrollRange") }
+    try validate()
+    guard CFEqual(try panel(app,pid,win),p), CFEqual(value(inner,axis),bar) else { throw Refused("pressureScrollChanged") }
+    var names: CFArray?, settable = DarwinBoolean(false)
+    let method: String, result: AXError
+    if AXUIElementCopyActionNames(bar,&names) == .success, (names as? [String])?.contains(kAXIncrementAction) == true {
+        method="AXIncrement"; result=AXUIElementPerformAction(bar,kAXIncrementAction as CFString)
+    } else if AXUIElementIsAttributeSettable(bar,kAXValueAttribute as CFString,&settable) == .success, settable.boolValue {
+        method="AXValue"; result=AXUIElementSetAttributeValue(bar,kAXValueAttribute as CFString,
+                                                               NSNumber(value:min(high,before+(high-low)/8)))
+    } else { throw Refused("scrollActionUnavailable") }
+    guard result == .success else { throw Refused("innerScrollDeclined") }
+    let after: Double = try until {
+        guard let pos = value(bar,kAXValueAttribute) as? Double, pos.isFinite, before < pos, pos <= high else { return nil }
+        return pos
+    }
+    try validate()
+    guard CFEqual(try panel(app,pid,win),p) else { throw Refused("pressurePanelChanged") }
+    return ["schema":1,"event":"signedSidebarScroll","nonce":nonce.uuidString,"challenge":challenge.uuidString,
+            "hostPID":pid,"hostBirth":born,"hostCDHash":a[4],"window":win,"anchor":a[9],"axis":a[8],"action":method,
+            "before":before,"after":after,"start":start,"end":ProcessInfo.processInfo.systemUptime]
+}
+
 private func run() throws -> Row {
     let a = Array(CommandLine.arguments.dropFirst())
+    if a.first == "pressure-scroll" { return try pressureScroll(a) }
     guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let window = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let workerPID = pid_t(a[7]), let workerBirth = UInt64(a[8]),
           pid != workerPID, pid > 1, workerPID > 1, workerBirth > 0, AXIsProcessTrusted() else { throw Refused("enrollmentOrAX") }

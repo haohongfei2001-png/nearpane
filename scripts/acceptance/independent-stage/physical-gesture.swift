@@ -338,12 +338,18 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
         guard let points, points.isFinite, points > 0 else { return ["positiveVisibleTextRange": true] }
         return ["positiveVisibleTextRange": true, "readableFontPoints": points]
     }
-    func viewport(_ node: AXUIElement) -> [Double]? {
-        var current = node
-        for _ in 0..<20 {
+    func viewport(_ node: AXUIElement, in panel: AXUIElement) -> [Double]? {
+        guard var clip = bounds(panel) else { return nil }
+        var current = node, scrolls = 0
+        for _ in 0..<48 {
             guard owner(current) == host else { return nil }
-            if attr(current, kAXRoleAttribute) as? String == kAXScrollAreaRole, let box = bounds(current) { return frame(box) }
-            guard let parent = element(attr(current, kAXParentAttribute)) else { return nil }
+            if CFEqual(current,panel) { return scrolls > 0 && !clip.isEmpty ? frame(clip) : nil }
+            if attr(current,kAXRoleAttribute) as? String == kAXScrollAreaRole {
+                guard let box = bounds(current), !box.isEmpty else { return nil }
+                clip = clip.intersection(box)
+                scrolls += 1
+            }
+            guard let parent = element(attr(current,kAXParentAttribute)) else { return nil }
             current = parent
         }
         return nil
@@ -372,7 +378,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
                ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:"].contains(where: id.hasPrefix),
                let box = bounds(node), !box.isEmpty, box.intersects(panel) {
                 cards.append(["identifier": id, "frame": frame(box), "panel": panelNumber,
-                              "viewport": viewport(node) as Any? ?? NSNull()])
+                              "viewport": viewport(node,in:window) as Any? ?? NSNull()])
                 if id.hasPrefix("held-window:") { tiles.append((id, box, NPReadAXWindowNumber(window))) }
             }
             if controlsOnly, let id = attr(node, kAXIdentifierAttribute) as? String,
@@ -381,12 +387,12 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
                 var row: Row = ["identifier": id, "frame": frame(box), "panel": panelNumber,
                                 "role": (attr(node, kAXRoleAttribute) as? String) ?? "",
                                 "enabled": (attr(node, kAXEnabledAttribute) as? Bool) as Any? ?? NSNull(),
-                                "viewport": viewport(node) as Any? ?? NSNull()]
+                                "viewport": viewport(node,in:window) as Any? ?? NSNull()]
                 if id == "voice-capture-toggle", let value = attr(node, kAXValueAttribute) as? String {
                     row["captureState"] = ["暂停": "paused", "待命": "standby", "正在识别": "recognizing"][value]
                 }
                 if id.hasPrefix("voice-transcript-"), UUID(uuidString: String(id.dropFirst("voice-transcript-".count))) != nil {
-                    let clip = viewport(node).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? panel
+                    let clip = viewport(node,in:window).map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) } ?? panel
                     row.merge(transcriptRead(node, clippedTo: clip.intersection(panel).intersection(box))) { _, new in new }
                 }
                 controls.append(row)
@@ -448,6 +454,10 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             guard Member.sameProcess(member) else { return nil }
         }
     }
+    // Collect only the count of out-of-scope ordinary surfaces. A zero must
+    // be proven by a complete read of the physical desktop.
+    let pressureDocs = Set(documents.compactMap { $0["number"] as? UInt32 })
+    let bystanders = controlsOnly ? ordinaryCohort(pressureDocs,host:host)?.count : nil
     let enrolled = Set(members.map(\.number))
     let order = cg.compactMap { $0[kCGWindowNumber as String] as? UInt32 }.filter(enrolled.contains)
     guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code, stageMode() == mode,
@@ -458,7 +468,8 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             "home": home, "start": began, "end": ProcessInfo.processInfo.systemUptime,
             "display": frame(CGDisplayBounds(CGMainDisplayID())), "cards": cards,
             "frontToBack": order, "members": originals, "intersections": intersections,
-            "panels": panels, "controls": controls, "documents": documents]
+            "panels": panels, "controls": controls, "documents": documents,
+            "additionalOrdinaryCount": bystanders as Any? ?? NSNull()]
 }
 
 private func observe() {

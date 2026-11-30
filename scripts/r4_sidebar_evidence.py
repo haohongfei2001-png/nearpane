@@ -222,6 +222,68 @@ def external_pressure(run, edge, read, file_witness):
             "file rows or accessible overflow")
 
 
+def pressure_projections(run, edge, read, worker, nonce):
+    """Tie the native cards to the signed Host's actual singleton group directory."""
+    from r4_lifecycle_gate import check_readback
+    _, before = check_readback(read(run["homeBefore"]), nonce, worker, "home")
+    _, after = check_readback(read(run["homeAfter"]), nonce, worker, "home")
+    require(len(before) == 3 and before == after, "original frames and membership changed during pressure")
+    pids = {(p,b) for p,b,_ in before}
+    require(len(pids) == 2, "original two fixture processes required")
+    challenge, prior_end, requests = None, 0, set()
+    for count, stage in zip((0,3,8,0),run["stages"],strict=True):
+        request = read(stage["projection"])
+        session = uuid(request["challenge"])
+        require((challenge is None or challenge == session) and uuid(request["nonce"]) == nonce
+                and (request["hostPID"],request["hostBirth"]) == (worker["hostPID"],worker["hostBirth"])
+                and uuid(request["originalGeneration"]) == uuid(worker["generation"])
+                and request["edge"] == edge and request["count"] == count and prior_end < request["uptime"]
+                and uuid(request["request"]) not in requests, "different signed pressure checkpoint")
+        challenge = session
+        requests.add(uuid(request["request"]))
+        groups = request["groups"]
+        projection = {(r["pid"],r["birth"],r["number"]) for r in groups}
+        require(len(projection) == len(groups) == count == len({uuid(r["group"]) for r in groups})
+                and {(p,b) for p,b,_ in projection} <= pids and
+                (not count or set(before) <= projection), "duplicate or foreign real group projection")
+        owners = [read(path) for path in stage["fixtures"]]
+        require(len(owners) == 2 and {(f["pid"],f["birth"]) for f in owners} == pids
+                and all(uuid(f["nonce"]) == nonce and f["signedFixtureMode"] == "pressure" for f in owners),
+                "different fixture enrollment")
+        documents = {(f["pid"], f["birth"], r["number"]) for f in owners for r in f["windows"]
+                     if r["visible"] and not r["miniaturized"]}
+        require(documents == projection,"fixture AppKit and product directory disagree")
+        samples = [read(p) for p in stage["samples"]]
+        require(samples and all(type(s["additionalOrdinaryCount"]) is int and s["additionalOrdinaryCount"] == 0 and s["start"] >= request["uptime"] and
+                {(r["pid"],r["birth"],r["number"]) for r in s["documents"]} == projection for s in samples),
+                "external physical roster differs from original directory")
+        fixture_frames = {(f["pid"],f["birth"],w["number"]):rect(w["frame"]) for f in owners for w in f["windows"] if w["visible"]}
+        for sample in samples:
+            _, display_y, _, display_h = rect(sample["display"])
+            require(display_y == 0, "single primary display coordinates required")
+            for row in sample["documents"]:
+                key = (row["pid"],row["birth"],row["number"])
+                x,y,w,h = fixture_frames[key]
+                box = rect(row["frame"])
+                require(all(abs(a-b) <= 1 for a,b in zip(box,(x,display_h-y-h,w,h)))
+                        and (key not in before or all(abs(a-b) <= 1 for a,b in zip(box,before[key][0]))),
+                        "original AX/CG and retained AppKit document frames differ")
+        prior_end = samples[-1]["end"]
+        actions = [read(path) for path in stage["scroll"]]
+        require(len(actions) == len(samples)-1 and (count == 8 or not actions),
+                "scroll and actual panel views are disconnected")
+        for first, action, second in zip(samples, actions, samples[1:]):
+            require(uuid(action["nonce"]) == nonce and uuid(action["challenge"]) == challenge
+                    and action["event"] == "signedSidebarScroll" and action["action"] in ("AXIncrement","AXValue")
+                    and (action["hostPID"],action["hostBirth"],action["hostCDHash"]) ==
+                    (worker["hostPID"],worker["hostBirth"],worker["hostCDHash"])
+                    and action["axis"] == ("horizontal" if edge in ("top","bottom") else "vertical")
+                    and action["before"] < action["after"] and first["end"] <= action["start"] < action["end"] < second["start"]
+                    and any(r["identifier"] == action["anchor"] and r["panel"] == action["window"]
+                            and r.get("viewport") and fully_inside(r["frame"],r["viewport"]) for r in first["controls"]+first["cards"]),
+                    "scroll did not act on the original visible panel control")
+
+
 def notebook(raw):
     checks = {row["check"]: row for row in raw["checks"]}
     require(raw.get("status") == "PASS" and raw.get("applicationEventLoopRunning") is True, "native notebook session")
@@ -429,6 +491,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
             worker, nonce = session(run)
             tray = controls("release-files", run)
             file_ids = {"tray-saved-file-" + uuid(row["id"]) for row in tray["tray"]["files"]}
+            pressure_projections(run, edge, lambda path: indexed(root, paths, path), worker, nonce)
             external_pressure(run, edge, lambda path: bound_sample(indexed(root, paths, path), worker, nonce, "sidebarControlRead"),
                               file_ids)
             edge_pressure(controls("workspace-pressure", run["workspace"]), edge)

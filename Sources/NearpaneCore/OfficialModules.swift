@@ -397,6 +397,21 @@ public final class OfficialModuleStore {
         return try validatedFixtureWorker(item, authority: authority)
     }
 
+    /// Import the catalogued file-tray archive into this grant's isolated profile.
+    /// The same archive, manifest and Developer ID checks serve a normal module installation.
+    package func stageCohortTray(_ admission: StageR4CohortAdmission) async throws {
+        let r = admission.request
+        _ = try enrolledCohortWorker(admission)
+        guard r.phase == .product, let item = artifact(BuiltinCatalog.screenshots),
+              !FileManager.default.fileExists(atPath: installedURL(item).path) else { throw OfficialModuleError.integrity }
+        let archive = r.root.appendingPathComponent(item.archiveName)
+        try checkPath(archive)
+        try await installArchive(archive, item: item)
+        guard admission.matchesLiveProfile(root.deletingLastPathComponent()), permitsStart(item.id) else {
+            throw OfficialModuleError.integrity
+        }
+    }
+
     private func validatedFixtureWorker(_ item: OfficialModuleArtifact, authority: StageR4ReleaseAuthority) throws -> URL {
         try validateInstalled(item)
         let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")

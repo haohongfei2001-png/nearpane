@@ -18,9 +18,17 @@ import NearpaneOrdinaryWindowRuntime
     private let engine: StageWindowEngineController?, profile: URL?
     private var admissions: [StageEngineQualification]
     var productCohort: SignedStageProductCohort?
+    private var pressureProjection = Set<NativeSpaceWindow>()
+    func observePressureDocuments(count: Int) throws -> Set<NativeSpaceWindow> {
+        guard terminationOwnsLane, !holdsDispatch, !releasing, let cohort = productCohort else { throw StageSwitchError.ownership }
+        let observed = try cohort.pressureDocuments(count: count)
+        pressureProjection = observed
+        return observed
+    }
     func cohortPermits(_ key: NativeSpaceWindow) -> Bool {
         guard let cohort = productCohort else { return true }
-        return cohort.grant.permits(window: key, in: cohort.grant.request.scope)
+        return cohort.grant.permits(window: key, in: cohort.grant.request.scope) ||
+            (terminationOwnsLane && !holdsDispatch && pressureProjection.contains(key))
     }
     private func cohortAvailable(_ environment: StageEngineEnvironment?) -> Bool {
         guard let cohort = productCohort, let environment, let profile else { return false }

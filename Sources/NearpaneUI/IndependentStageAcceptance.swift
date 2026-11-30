@@ -71,7 +71,17 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry }
+    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry, sidebarPressureTop, sidebarPressureBottom, sidebarPressureLeft, sidebarPressureRight
+        var pressureEdge: SurfaceEdge? {
+            switch self {
+            case .sidebarPressureTop: .top
+            case .sidebarPressureBottom: .bottom
+            case .sidebarPressureLeft: .left
+            case .sidebarPressureRight: .right
+            default: nil
+            }
+        }
+    }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -166,6 +176,12 @@ import Security
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
         }
+        let pressureEdge = productScenario.pressureEdge
+        if pressureEdge != nil {
+            guard let cohort, cohort.grant.request.phase == .product else { report["reason"] = "signedPressureRequired"; save(); return 2 }
+            do { try await cohort.installation.stageCohortTray(cohort.grant) }
+            catch { report["reason"] = "originalFileTrayInstallFailed"; save(); return 2 }
+        }
         let geometry = [.sidebarPairGeometry, .sidebarOverlapGeometry].contains(productScenario)
         if geometry, cohort?.grant.request.phase != .product {
             report["reason"] = "signedSidebarGeometryCohortRequired"; save(); return 2
@@ -240,8 +256,9 @@ import Security
         let modules = EmbeddedModules(support: support, candidate: true, installation: cohort?.installation, cohort: cohort)
         var configuration = HostConfiguration()
         configuration.overviewShortcut = .off
-        configuration.candidateTrayConnected = false
-        configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop) }
+        configuration.candidateTrayConnected = pressureEdge != nil
+        if let pressureEdge { configuration.edge = pressureEdge }
+        configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop || (pressureEdge != nil && $0.id == BuiltinCatalog.screenshots)) }
         let store: any ConfigurationStore
         if (cohort != nil || [.full, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
@@ -279,7 +296,7 @@ import Security
         var naturalSiblingReturned = false
         var siblingCleanupProbe: NaturalYellowSibling?
         var mixedReturned = false
-        var geometryReturned = false
+        var geometryReturned = false, pressureReturned = false
         var switchingMeasured = false
         var rapidSelectionMeasured = false
         var gestureSessionReleased = false
@@ -555,6 +572,54 @@ import Security
                         "originalDeadlineUptime": until])
                     guard settled else { throw Failure(reason: "R4SelectionNotSettled") }
                 }
+            }
+            if let edge = pressureEdge {
+                guard let cohort, let first = groupIDs[targets[0].window.number] else { throw Failure(reason:"pressureOriginalCohortRequired") }
+                #if canImport(NearpaneTray)
+                let checkpoint = SignedSidebarGeometry(cohort)
+                let dir = cohort.grant.request.root.appendingPathComponent("tray-inputs", isDirectory:true)
+                try FileManager.default.createDirectory(at: dir, withIntermediateDirectories:false, attributes:[.posixPermissions:0o700])
+                let originals = try (0..<4).map { index in
+                    let file = dir.appendingPathComponent("fixture-\(index).txt")
+                    try Data((cohort.grant.request.nonce.uuidString + "/\(index)").utf8).write(to:file,options:.withoutOverwriting)
+                    return file
+                }
+                await modules.tray.importFiles(originals)
+                try await selectR4(0, group:first, visible:[targets[0].window.number], phase:"pressure/liveTray",requireSettlement:true)
+                guard let owner = feed.stageEngine.heldGroups.first?.owner else { throw Failure(reason:"pressureOriginalWorkerMissing") }
+                let binding: [String: Any] = ["originalGeneration":owner.generation.uuidString,"edge":edge.rawValue]
+                try await checkpoint.checkpoint("pressure-files",fields:binding,seconds:65)
+                guard await modules.prepareStageWindowShutdown(), !feed.stageEngine.holdsDispatch,
+                      let returned = await waitForState(targets,visible:Set(targets.map { $0.window.number }),focus:nil,seconds:6,allAtHome:true)
+                else { throw Failure(reason:"pressureOriginalWindowsStillHeld") }
+                try await checkpoint.checkpoint("pressure-returned",fields:binding.merging(["observations":returned]) { a,_ in a },seconds:50)
+                for (index,count) in [0,3,8,0].enumerated() {
+                    let docs = try feed.stageEngine.observePressureDocuments(count:count)
+                    let until = ContinuousClock.now.advanced(by:.seconds(8))
+                    var mapping: [[String:Any]]?
+                    repeat {
+                        if let live = await feed.readNow(), let display = live.displays.first,
+                           UUID(uuidString:display.id) == cohort.grant.request.scope.display {
+                            let projected = feed.visibleGroups(in:live,on:display)
+                            if Set(projected.keys) == docs, projected.values.allSatisfy({ $0.members.count == 1 }),
+                               Set(projected.values.map(\.id)).count == count {
+                                mapping = projected.map { key, group in ["pid":key.pid,"birth":key.birth,"number":key.number,"group":group.id.uuidString] }
+                                break
+                            }
+                        }
+                        try await Task.sleep(for:.milliseconds(100))
+                    } while !Task.isCancelled && ContinuousClock.now < until
+                    guard let mapping else { throw Failure(reason:"pressurePhysicalGroupDirectoryChanged") }
+                    try await checkpoint.checkpoint("pressure-stage-\(index)",fields:binding.merging(["groups":mapping,"count":count]){ a,_ in a },seconds:60)
+                }
+                guard try feed.stageEngine.observePressureDocuments(count:3).count == 3,
+                      await waitForState(targets,visible:Set(targets.map { $0.window.number }),focus:nil,seconds:6,allAtHome:true) != nil
+                else { throw Failure(reason:"pressureFixtureReturnIncomplete") }
+                pressureReturned = true
+                break scenario
+                #else
+                throw Failure(reason:"signedFileTrayUnavailable")
+                #endif
             }
             if geometry {
                 guard let cohort, let firstGroup = groupIDs[targets[0].window.number],
@@ -1466,6 +1531,10 @@ import Security
             report["status"] = productScenario == .rapidTakeover ? "RAPID_TAKEOVER_HOST_RETURNED" : "RAPID_SELECTION_COMPLETE"
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
+        if pressureReturned && clean {
+            report["status"] = "SIDEBAR_PRESSURE_HOST_RETURNED"
+            report["reason"] = "originalWorkerReturnedAndFourNativeGroupCountsRead"
+        }
         if geometryReturned && clean {
             report["status"] = "SIDEBAR_GEOMETRY_HOST_RETURNED"
             report["reason"] = "originalMemberSelectionsReturnedAwaitingIndependentGeometry"
@@ -1481,7 +1550,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

@@ -240,6 +240,7 @@ public final class EmbeddedModules {
                                publicRelease: installation != nil,
                                moduleMayStart: { [weak installation] id in
                                    if let cohort {
+                                       if id == BuiltinCatalog.screenshots && cohort.pressureTray { return cohort.installation.permitsStart(id) }
                                        return id == BuiltinCatalog.desktop && (try? cohort.installation.enrolledCohortWorker(cohort.grant)) != nil
                                    }
                                    return installation?.permitsStart(id) ?? !PublicReleasePreset.isActive

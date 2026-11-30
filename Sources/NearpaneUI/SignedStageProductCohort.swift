@@ -12,10 +12,12 @@ import Security
     typealias Config = IndependentStageAcceptance.Configuration
     let grant: Grant
     let installation: OfficialModuleStore
+    let pressureTray: Bool
     private var receivers: [NativeSpaceWindow: AXUIElement]
     private let helperPaths: [String: String]
 
-    private init(grant: Grant, receivers: [NativeSpaceWindow: AXUIElement], helpers: [String: String]) {
+    private init(grant: Grant, receivers: [NativeSpaceWindow: AXUIElement], helpers: [String: String], pressureTray: Bool) {
+        self.pressureTray = pressureTray
         self.grant = grant
         self.receivers = receivers
         self.helperPaths = helpers
@@ -190,7 +192,8 @@ import Security
             if let signature = Grant.privateBytes(path) {
                 guard let admission = Grant.verify(bytes: bytes, signature: signature, expected: try expected(), authority: pin)
                 else { throw StageSwitchError.ownership }
-                let cohort = Self(grant: admission, receivers: originals, helpers: helpers)
+                let cohort = Self(grant: admission, receivers: originals, helpers: helpers,
+                                  pressureTray: IndependentStageAcceptance.productScenario(config.productScenario, purpose: config.purpose)?.pressureEdge != nil)
                 _ = try cohort.installation.enrolledCohortWorker(admission)
                 return (config, cohort)
             }
@@ -235,6 +238,41 @@ import Security
     func retire(_ key: NativeSpaceWindow) {
         grant.retire(key)
         receivers.removeValue(forKey: key)
+    }
+
+    /// Called after irreversible shutdown of window dispatch. These identities are
+    /// used only for sidebar group observation; they never enter grant or receivers.
+    func pressureDocuments(count: Int) throws -> Set<NativeSpaceWindow> {
+        let r = grant.request
+        guard pressureTray, [0,3,8].contains(count), try Self.desktop().0 == r.scope,
+              grant.matchesLiveProfile(URL(fileURLWithPath: r.profile)) else { throw StageSwitchError.ownership }
+        var observed = Set<NativeSpaceWindow>()
+        for fixture in r.fixtures {
+            let folder = URL(fileURLWithPath: fixture.directory)
+            guard let image = try? OrdinaryProcessImage.read(fixture.pid), image.launch == fixture.birth,
+                  image.executable.path == fixture.executable, Self.signedFixture(fixture.pid, bundle: "com.holdsnow.stage-engine-fixture-" + fixture.role.lowercased()),
+                  try OrdinaryProcessImage.signingDigest(fixture.pid).map({ String(format: "%02x",$0) }).joined() == fixture.cdhash,
+                  let bytes = Grant.privateBytes(folder.appendingPathComponent("state.json")),
+                  let row = try JSONSerialization.jsonObject(with: bytes) as? [String:Any],
+                  row["signedFixtureMode"] as? String == "pressure", row["pid"] as? Int32 == fixture.pid,
+                  row["birth"] as? UInt64 == fixture.birth, (row["nonce"] as? String).flatMap(UUID.init(uuidString:)) == r.nonce,
+                  let windows = row["windows"] as? [[String:Any]],
+                  windows.count == fixture.windows.count + (count == 8 && fixture.role == "A" ? 5 : 0) else { throw StageSwitchError.incomplete }
+            for (index, window) in windows.enumerated() {
+                guard window["index"] as? Int == index, let number = window["number"] as? UInt32, number > 0,
+                      window["visible"] as? Bool == (count != 0), window["miniaturized"] as? Bool == false,
+                      index >= fixture.windows.count || fixture.windows[index].number == number else { throw StageSwitchError.incomplete }
+                if count == 0 { continue }
+                let key = NativeSpaceWindow(pid:fixture.pid, birth:fixture.birth, number:number)
+                let ax = try Self.originalAX(key)
+                let measured = try Self.ordinaryFrame(key,home:r.home,receiver:ax)
+                guard measured.width > 0, index >= fixture.windows.count || measured == fixture.windows[index].frame,
+                      receivers[key].map({ CFEqual($0,ax) }) ?? (index >= fixture.windows.count),
+                      observed.insert(key).inserted else { throw StageSwitchError.incomplete }
+            }
+        }
+        guard observed.count == count else { throw StageSwitchError.incomplete }
+        return observed
     }
 
     func original(_ key: NativeSpaceWindow) -> AXUIElement? { receivers[key] }
