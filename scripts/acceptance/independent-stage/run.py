@@ -1213,7 +1213,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                         atomic(config_path, dict(nonce=nonce, pid=owner["pid"], birth=owner["birth"],
                               numbers=[c["number"] for c in controls], originalSpaces=engine["originalSpaceInventory"]))
                         execute([apps["Controller"]["executable"], "--read-exited-controls", config_path, path],
-                                out, "exited-preloads", env, timeout=12)
+                                out, "run-exited-preloads", env, timeout=12)
             secondary_returned = True
             second_dir = out / "document-control-desktop"
             if not second_loan_returned and (second_dir / "ci-workspace-state.json").is_file():
