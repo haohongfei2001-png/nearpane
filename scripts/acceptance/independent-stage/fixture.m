@@ -19,6 +19,8 @@ static BOOL lastActivationRequested;
 static NSArray *lastAuxiliaryWindowFacts;
 static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
 static BOOL yellowFocusProbe, applicationHideProbe;
+static NSWindow *applicationHideOriginal;
+static NSInteger applicationHideOriginalNumber;
 static NSWindow *visibilityProbeOriginal;
 static NSInteger visibilityProbeNumber;
 static int64_t probeEventMarker;
@@ -216,9 +218,9 @@ static void command(void) {
     } else if ([action isEqual:@"probeUnhideWithoutActivation"]) {
         // Only this singleton fixture can undo its process-wide hide.
         double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
-        if (!applicationHideProbe || documents.count!=1 || index!=0 || !isfinite(deadline) ||
+        if (!applicationHideProbe || documents.count!=1 || index!=0 || w!=applicationHideOriginal || !isfinite(deadline) ||
             now>=deadline || deadline-now>3 || ![request[@"pid"] isEqual:@(getpid())] ||
-            ![request[@"birth"] isEqual:@(birth())] || ![request[@"number"] isEqual:@(w.windowNumber)]) return;
+            ![request[@"birth"] isEqual:@(birth())] || ![request[@"number"] isEqual:@(applicationHideOriginalNumber)]) return;
         [NSApp unhideWithoutActivation];
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
@@ -282,6 +284,10 @@ int main(int argc,const char **argv) {
         for(NSInteger i=0;i<count;i++) {
             appendDocument(NSMakeRect(120+offset+i*280,180,250,170),
                 i==0?(offset==0?NSColor.systemRedColor:NSColor.systemGreenColor):NSColor.systemBlueColor);
+        }
+        if(applicationHideProbe){
+            applicationHideOriginal=documents.firstObject;
+            applicationHideOriginalNumber=applicationHideOriginal.windowNumber;
         }
         [CATransaction flush]; writeState();
         double deadline=NSProcessInfo.processInfo.systemUptime+600;
