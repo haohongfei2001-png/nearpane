@@ -283,6 +283,11 @@ class PhaseLauncher:
             raise
 
 
+def disposable_mode(scenario):
+    return {"lastVisibleYellow":("signed-cohort-yellow-observe","yellow-observe"),
+            "naturalSibling":("signed-cohort-sibling-count","sibling-count")}.get(scenario,("signed-cohort","ordinary"))
+
+
 def validate_scenario(config,plan,observer,initial_hid):
     scenario = config["productScenario"]
     rapid = scenario == "rapidTakeover"
@@ -291,7 +296,7 @@ def validate_scenario(config,plan,observer,initial_hid):
         fields.add("operatorRapid")
     require(set(config) == fields and type(config["schema"]) is int and config["schema"] == 1
             and type(config["iterations"]) is int and config["iterations"] == 10 and config["purpose"] in PHASES
-            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","physicalGestures")),
+            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures")),
             "unexpected product scenario or configuration fields")
     if rapid:
         expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
@@ -354,6 +359,9 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
             name = "Fixture"+role
             app = directory/(name+".app")
             exe = app/"Contents/MacOS"/name
+            state = json.loads(raw_file(directory/"state.json",limit=65536,private=True))
+            require(state["nonce"] == nonce and state.get("signedFixtureMode") == disposable_mode(config["productScenario"])[1]
+                    and all("text" not in w for w in state["windows"]), "wrong disposable fixture mode")
             require(exe == exe.resolve(strict=True) and fixture["directory"] == str(directory) and fixture["executable"] == str(exe)
                     and release.sha(exe) == vetted[name]["sha256"] and release.arm64_cdhash(app) == vetted[name]["cdhash"]
                     and release.inventory_digest(app) == release.inventory_digest(vetted[name]["bundle"])
@@ -498,7 +506,7 @@ def run(args):
         if args.scenario == "rapidTakeover":
             config["operatorRapid"] = {"nonce":nonce,"home":home,"pair":plan["cohort"]["pair"],
                                        "display":plan["opening"]["display"],"input":list(hid)}
-        selection = args.scenario in ("mixedSelection","rapidTakeover")
+        measurement = args.scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling")
         gesture = args.scenario == "physicalGestures"
         gesture_observation = None
         frame_stack = files.enter_context(ExitStack())
@@ -528,12 +536,13 @@ def run(args):
                 subprocess.run(["/usr/bin/codesign","--verify","--deep","--strict",app],check=True)
                 require(release.arm64_cdhash(app) == tool["cdhash"] and hardware() == hid,"fixture signature or console changed")
                 log = files.enter_context((directory/"fixture.log").open("x"))
-                fixture = subprocess.Popen([exe,directory,nonce,str(count),str(offset),"signed-cohort"],env=env,
+                mode, expected_mode = disposable_mode(args.scenario)
+                fixture = subprocess.Popen([exe,directory,nonce,str(count),str(offset),mode],env=env,
                                            stdout=log,stderr=log,start_new_session=True)
                 children.append((directory,fixture))
                 state = wait_fixture(directory,fixture,nonce,count)
                 require(stamp(fixture,exe) == state["birth"] and state["bundle"] == IDS[name]
-                        and all("text" not in window for window in state["windows"]), "fixture identity or data scope changed")
+                        and state.get("signedFixtureMode") == expected_mode and all("text" not in window for window in state["windows"]), "fixture identity or data scope changed")
                 config["fixtures"].append({"directory":str(directory),"executable":str(exe),"pid":fixture.pid,"birth":state["birth"],
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
@@ -559,7 +568,7 @@ def run(args):
                         and confirm_home_and_workers(tools["Controller"]["binary"],readback_configuration(engine,{},HOST,"home"),
                                                     proof,folder,"gesture-home-and-worker",env),"gesture Host worker or windows did not return")
                 product["originalProfileReturn"] = proof
-            elif selection:
+            elif measurement:
                 from signed_selection import complete_arm
                 complete_arm(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result)
             else:
@@ -627,7 +636,7 @@ def run(args):
                 try:
                     if gesture:
                         signed_gesture_session.finalize(session,folder,gesture_observation,product,report,package,release)
-                    elif selection:
+                    elif measurement:
                         from signed_selection import archive_arm
                         archive_arm(session,folder,report,config,product,engine,plan,package,release)
                     else:
@@ -644,7 +653,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","physicalGestures"),default="full")
+    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures"),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
     run(parser.parse_args())

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Archive the two signed selection measurements and replay the ordinary public-release evidence gate."""
+"""Replay the public-release verifier on a pair of signed selection or yellow-button sessions."""
 import argparse
 import base64
 import importlib
@@ -19,10 +19,12 @@ from rapid_takeover import takeover_proof
 from signed_cohort import phase_evidence_names, raw_file, require, sha, verify_der, write
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from r4_native_runtime_evidence import Runtime, SELECTION, measured_values, rapid_queue
+from r4_native_runtime_evidence import Runtime, SELECTION, YELLOW, last_window, visible_keyboard, measured_values, rapid_queue
 
 MIXED, RAPID = "mixedSelection", "rapidTakeover"
-PREFIX = {MIXED:"operator-home-and-worker",RAPID:"rapid-home-and-worker-exit"}
+LAST, SIBLING = "lastVisibleYellow","naturalSibling"
+PREFIX = {MIXED:"operator-home-and-worker",RAPID:"rapid-home-and-worker-exit",
+          LAST:"yellow-home-and-worker",SIBLING:"sibling-home-and-worker"}
 
 
 def complete_arm(session, folder, config, product, engine, host, controller, env, exit_code):
@@ -36,7 +38,7 @@ def complete_arm(session, folder, config, product, engine, host, controller, env
     home = readback_configuration(engine,{},host,"home")
     require(workers["confirmed"] and workers["workers"] == workers["matchingHostWorkers"] and workers["workers"],
             "original installed Host worker or journal not confirmed")
-    if scenario == RAPID:
+    if scenario in (RAPID,LAST):
         home["diagnoseInventoryDelta"] = True
     confirmed = confirm_home_and_workers(controller,home,workers,folder,PREFIX[scenario],env)
     require(confirmed,"original workers, three windows or Space inventory did not return")
@@ -50,12 +52,36 @@ def complete_arm(session, folder, config, product, engine, host, controller, env
         require(product.get("status") == "MIXED_SELECTION_HOST_RETURNED" and read.get("status") == "INDEPENDENT_READBACK_PASS"
                 and read.get("cleanup") is True and product["mixedTiming"]["status"] == "OBSERVATIONS_RECORDED",
                 "missing mixed group, member timing, or physical return")
-    else:
+    elif scenario == RAPID:
         proof = takeover_proof(product,engine,session/"host.stderr.log",workers)
         product.update(originalProfileReturn=workers,independentWorkersAndHomeReturned=confirmed,
                        independentHomeAfterHost=workers["physicalReadbacks"][0],takeoverProof=proof,hostExit=exit_code)
         require(product.get("status") == "RAPID_TAKEOVER_HOST_RETURNED" and proof["confirmed"],
                 "rapid overlap, final focus, or actual native takeover missing")
+
+    else:
+        import last_visible_yellow
+        import natural_sibling
+        original = product.get(scenario,{})
+        generation = str(uuid.UUID(original["ownerGeneration"]))
+        owner = [w for w in workers["workers"] if Path(w["path"]).name == "spaces-lifecycle-"+generation+".json"]
+        require(len(owner) == 1,"yellow certificate belongs to a different original worker")
+        out_name = "yellow-original-home" if scenario==LAST else "sibling-original-home"
+        read = independent_readback(controller,home,folder,out_name,env)
+        require(read["status"] == "INDEPENDENT_READBACK_PASS" and read["cleanup"] is True,"missing independent yellow return")
+        product.update(independentHomeAfterHost=read,originalProfileReturn=workers,hostExit=exit_code)
+        trace = session/"host.stderr.log"
+        if scenario==LAST:
+            ticket = last_visible_yellow.ticket_proof(product,trace)
+            product.update(originalTicket=ticket,independentWorkerReturn=confirmed)
+            require(len(workers["workers"]) == 1 and ticket["confirmed"] and product["status"] == "LAST_VISIBLE_HOST_RETURNED",
+                    "last original retirement or restore was not confirmed")
+        else:
+            ticket = natural_sibling.ticket_proof(product,trace)
+            focus = natural_sibling.worker_focus_proof(product,ticket,session/owner[0]["diagnostic"])
+            product.update(originalTicket=ticket,workerFocusProof=focus)
+            require(ticket["confirmed"] and focus["confirmed"] and product["status"]=="NATURAL_SIBLING_HOST_RETURNED",
+                    "natural sibling focus or ticket was not confirmed")
 
 
 def copy_original(source,destination,boundary,release,expected=None):
@@ -88,8 +114,9 @@ def archive_arm(session,folder,report,config,product,engine,plan,package,release
         digest = (phase["requestSHA256"] if name.endswith("/r4-cohort-request.json") else
                   phase["signatureSHA256"] if name.endswith("/r4-cohort-signature.der") else None)
         keep(session/name,name,digest)
-    keep(folder/"before-signing/engine-result.json","product/before-signing/engine-result.json")
-    keep(folder/"before-delivery/engine-result.json","product/before-delivery/engine-result.json")
+    for checkpoint in ("before-signing","before-delivery"):
+        source = folder/checkpoint/"engine-result.json"
+        keep(source,str(source.relative_to(session)))
     generated("product.json",{"exit":0,"stderr":"product.stderr.log","pid":phase["pid"],"birth":phase["hostBirth"]})
     generated("fixture-cleanup.json",report["fixtureExit"])
     workers = product["operatorProfileReturn" if scenario==MIXED else "originalProfileReturn"]
@@ -109,7 +136,9 @@ def archive_arm(session,folder,report,config,product,engine,plan,package,release
             keep(file,"product/"+file.name)
     if scenario==MIXED:
         keep(folder/"feedback-frames.jsonl","product/feedback-frames.jsonl")
-        for leaf in ("mixed-original-home.json","mixed-original-home-config.json"):
+    if scenario in (MIXED,LAST,SIBLING):
+        label = {MIXED:"mixed-original-home",LAST:"yellow-original-home",SIBLING:"sibling-original-home"}[scenario]
+        for leaf in (label+".json",label+"-config.json"):
             keep(folder/leaf,"product/"+leaf)
     summary = {"productScenario":scenario,"productReceipt":product,"engineReceipt":engine,"fixtureCleanup":report["fixtureExit"],
                "ciWorkspacePreparation":{"status":"NOT_RUN"},"ciWorkspaceCleanup":None}
@@ -118,14 +147,19 @@ def archive_arm(session,folder,report,config,product,engine,plan,package,release
                     "hardwareUnchanged":report["hardwareUnchanged"],"qualificationGranted":False,"hostLaunchAttempted":True,"fixtureProcessesStarted":2}
         generated("operator-rapid-return.json",returned)
         summary["operatorRapidReturn"] = returned
-    require(signed_worker_return(summary,scenario), "original physical returns and two direct fixture exits required")
+    if scenario in (MIXED,RAPID):
+        require(signed_worker_return(summary,scenario), "original physical returns and two direct fixture exits required")
     generated("summary.json",summary)
     runtime = Runtime(scenario,"summary.json",out,set(files),package,release.verify_installed_worker)
     if scenario==RAPID:
         rapid_queue(runtime)
-    else:
+    elif scenario==MIXED:
         measured_values(product["mixedTiming"],[])
-    write(session/"selection-arm-index.json",{"scenario":scenario,"nonce":report["nonce"],"sourceRevision":package["sourceRevision"],
+    elif scenario==LAST:
+        last_window(runtime)
+    else:
+        visible_keyboard(runtime)
+    write(session/("selection-arm-index.json" if scenario in (MIXED,RAPID) else "yellow-arm-index.json"),{"scenario":scenario,"nonce":report["nonce"],"sourceRevision":package["sourceRevision"],
           "hostCDHash":report["hostCDHash"],"workerSHA256":report["workerSHA256"],"kitSHA256":report["kitSHA256"],
           "operator":plan["subject"],"cohort":plan["cohort"],"files":files})
 
@@ -150,7 +184,7 @@ def check_authorization(raw,signature,config_bytes,runtime,pin,package):
     return req
 
 
-def assemble(candidate,mixed,rapid,output):
+def assemble(candidate,first,second,output, *, yellow=False):
     os.umask(0o077)
     require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "R4 preset required")
     release = importlib.import_module("public-release")
@@ -162,10 +196,11 @@ def assemble(candidate,mixed,rapid,output):
             "fresh canonical output required")
     output.mkdir(mode=0o700)
     paths,arms,indices,grants = {},{},[],[]
-    for scenario,source in ((MIXED,mixed),(RAPID,rapid)):
+    kinds = (LAST,SIBLING) if yellow else (MIXED,RAPID)
+    for scenario,source in zip(kinds,(first,second),strict=True):
         require(source == source.resolve(strict=True) and source.parent == Path("/private/tmp") and source.name.startswith("nearpane-r4-product."),
                 "original canonical measurement session required")
-        index = json.loads(raw_file(source/"selection-arm-index.json",limit=524288,private=True))
+        index = json.loads(raw_file(source/("yellow-arm-index.json" if yellow else "selection-arm-index.json"),limit=524288,private=True))
         require(index["scenario"] == scenario and index["sourceRevision"] == package["sourceRevision"]
                 and index["hostCDHash"] == package["app"]["hostCDHash"] and index["workerSHA256"] == package["app"]["spacesWorkerSHA256"],
                 "measurement does not belong to the candidate")
@@ -184,27 +219,44 @@ def assemble(candidate,mixed,rapid,output):
         require(config == arm.path("product/config.json").read_bytes(),"archive changed signed configuration")
         grants.append(check_authorization(raw,der,config,arm,pin,package))
     require(indices[0]["operator"] == indices[1]["operator"] and indices[0]["cohort"] == indices[1]["cohort"]
-            and indices[0]["kitSHA256"] == indices[1]["kitSHA256"] and arms[MIXED].nonce != arms[RAPID].nonce
+            and indices[0]["kitSHA256"] == indices[1]["kitSHA256"] and arms[kinds[0]].nonce != arms[kinds[1]].nonce
             and grants[0]["scope"] == grants[1]["scope"] and uuid.UUID(grants[0]["challenge"]) != uuid.UUID(grants[1]["challenge"]),
             "measurements used different desktops, control kits, observer or repeated challenges")
-    m,r = arms[MIXED],arms[RAPID]
-    timing = selection_timing.summarize(m.product,selection_timing.read_navigation_trace(m.trace),feedback_capture.read(m.root/m.directory/"product"))
-    values = measured_values(mixed_measurement.summarize_mixed(m.product,timing,m.engine,m.config["iterations"]),rapid_queue(r))
-    facts = {k:{"status":"PASS","raw":(MIXED if k in ("feedbackFrame","targetGroupAvailable","physicalConfirmation") else RAPID)+"/summary.json"}
-             for k in release.R4_QUALIFICATION[SELECTION]}
-    packet = {"schema":1,"scenario":SELECTION,"sourceRevision":package["sourceRevision"],"executableSHA256":package["app"]["executableSHA256"],
-              "spacesWorkerSHA256":package["app"]["spacesWorkerSHA256"],"physicalConsole":True,"cleanup":True,"observations":facts,"measurements":values}
-    proof = "selection-observation.json"
+    if yellow:
+        name = YELLOW
+        last_window(arms[LAST])
+        visible_keyboard(arms[SIBLING])
+        s = {k:(SIBLING if k == "hiddenInputIsolated" else LAST) for k in release.R4_QUALIFICATION[name]}
+        measurements = {}
+    else:
+        name = SELECTION
+        m,r = arms[MIXED],arms[RAPID]
+        timing = selection_timing.summarize(m.product,selection_timing.read_navigation_trace(m.trace),feedback_capture.read(m.root/m.directory/"product"))
+        values = measured_values(mixed_measurement.summarize_mixed(m.product,timing,m.engine,m.config["iterations"]),rapid_queue(r))
+        s = {k:(MIXED if k in ("feedbackFrame","targetGroupAvailable","physicalConfirmation") else RAPID) for k in release.R4_QUALIFICATION[name]}
+        measurements = {"measurements":values}
+    facts = {k:{"status":"PASS","raw":v+"/summary.json"} for k,v in s.items()}
+    packet = {"schema":1,"scenario":name,"sourceRevision":package["sourceRevision"],"executableSHA256":package["app"]["executableSHA256"],
+              "spacesWorkerSHA256":package["app"]["spacesWorkerSHA256"],"physicalConsole":True,"cleanup":True,"observations":facts,**measurements}
+    label = "yellow" if yellow else "selection"
+    proof = label+"-observation.json"
     write(output/proof,packet)
     paths[proof] = release.sha(output/proof)
     check={"observation":proof,"evidence":[{"path":p,"sha256":h} for p,h in sorted(paths.items())]}
-    release.verify_r4_proof(SELECTION,check,output,package)
-    write(output/"selection-evidence-index.json",check)
+    release.verify_r4_proof(name,check,output,package)
+    write(output/(label+"-evidence-index.json"),check)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("candidate","mixed","rapid","output"):
+    for name in ("candidate","output"):
         parser.add_argument("--"+name,type=Path,required=True)
+    for name in ("mixed","rapid","last-visible","natural-sibling"):
+        parser.add_argument("--"+name,type=Path)
     args = parser.parse_args()
-    assemble(args.candidate,args.mixed,args.rapid,args.output)
+    if args.mixed and args.rapid and not (args.last_visible or args.natural_sibling):
+        assemble(args.candidate,args.mixed,args.rapid,args.output)
+    elif args.last_visible and args.natural_sibling and not (args.mixed or args.rapid):
+        assemble(args.candidate,args.last_visible,args.natural_sibling,args.output,yellow=True)
+    else:
+        parser.error("supply either --mixed and --rapid, or --last-visible and --natural-sibling")

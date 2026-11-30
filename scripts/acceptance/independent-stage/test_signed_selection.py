@@ -6,7 +6,7 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-from signed_cohort import phase_evidence_names, validate_scenario
+from signed_cohort import disposable_mode, phase_evidence_names, validate_scenario
 from signed_selection import check_authorization, copy_original
 
 
@@ -17,8 +17,14 @@ class SelectionTests(unittest.TestCase):
         self.config=dict(schema=1,nonce=str(uuid.uuid4()),purpose="product",productScenario="mixedSelection",
                          iterations=10,profile="profile",output="phase",fixtures=[],r4Controller="c",systemHelper="s")
 
+    def test_only_the_natural_sibling_has_a_nonce_marked_keyboard_counter(self):
+        self.assertEqual(disposable_mode("naturalSibling"),("signed-cohort-sibling-count","sibling-count"))
+        self.assertEqual(disposable_mode("lastVisibleYellow"),("signed-cohort-yellow-observe","yellow-observe"))
+        for scenario in ("full","mixedSelection","rapidTakeover","physicalGestures"):
+            self.assertEqual(disposable_mode(scenario),("signed-cohort","ordinary"))
+
     def test_named_product_arms_are_separate_from_crash(self):
-        for name in ("mixedSelection","rapidTakeover","physicalGestures"):
+        for name in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures"):
             bad=dict(self.config,productScenario=name,purpose="hostCrash")
             with self.assertRaises(ValueError):
                 validate_scenario(bad,self.plan,None,(1,2,3,4,5))

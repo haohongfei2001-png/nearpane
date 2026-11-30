@@ -8,7 +8,7 @@
 #import <unistd.h>
 
 static NSString *directory, *nonce;
-static BOOL physicalGestureReceipt, signedCohort;
+static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
@@ -30,7 +30,7 @@ static int64_t probeEventMarker;
 static NSUInteger probeAppKeyDownCount, probeUnassignedKeyDownCount;
 
 static BOOL isProbeKeyDown(NSEvent *event) {
-    return event.type == NSEventTypeKeyDown && event.keyCode == 79 && event.CGEvent &&
+    return (!signedCohort || signedSiblingCount) && event.type == NSEventTypeKeyDown && event.keyCode == 79 && event.CGEvent &&
         CGEventGetIntegerValueField(event.CGEvent, kCGEventSourceUserData) == probeEventMarker;
 }
 
@@ -149,6 +149,7 @@ static void writeState(void) {
         @"applicationActive":@(NSApp.isActive),@"lastFocusSequence":@(lastFocusSequence),
         @"focusActivationRequested":@(lastActivationRequested),
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
+    if(signedCohort)state[@"signedFixtureMode"]=signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
     if (yellowFocusProbe) {
         state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
         if (applicationHideProbe) {
@@ -363,7 +364,9 @@ static void command(void) {
 int main(int argc,const char **argv) {
     @autoreleasepool {
         physicalGestureReceipt=argc==6 && strcmp(argv[5],"physical-gesture")==0;
-        signedCohort=argc==6 && strcmp(argv[5],"signed-cohort")==0;
+        signedYellowObserve=argc==6 && strcmp(argv[5],"signed-cohort-yellow-observe")==0;
+        signedSiblingCount=argc==6 && strcmp(argv[5],"signed-cohort-sibling-count")==0;
+        signedCohort=signedYellowObserve || signedSiblingCount || (argc==6 && strcmp(argv[5],"signed-cohort")==0);
         if(argc!=5 && !physicalGestureReceipt && !signedCohort) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
@@ -377,7 +380,8 @@ int main(int argc,const char **argv) {
                ![NSBundle.mainBundle.bundlePath isEqual:app]||![NSBundle.mainBundle.bundleIdentifier isEqual:bundle]||
                lstat(directory.fileSystemRepresentation,&base)||!S_ISDIR(base.st_mode)||base.st_uid!=getuid()||(base.st_mode&077))return 2;
         }
-        yellowFocusProbe=!physicalGestureReceipt && !signedCohort && [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
+        yellowFocusProbe=signedYellowObserve || signedSiblingCount || (!physicalGestureReceipt && !signedCohort &&
+            [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"]);
         NSDictionary *scope=NSProcessInfo.processInfo.environment;
         applicationHideProbe=yellowFocusProbe && [scope[@"NEARPANE_YELLOW_APPLICATION_HIDE"] isEqual:@"1"] &&
             [scope[@"GITHUB_ACTIONS"] isEqual:@"true"] && [scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
