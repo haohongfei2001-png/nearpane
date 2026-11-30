@@ -12,8 +12,13 @@ def attach_lifecycle(product, lifecycle, process):
     """Preserve the earlier R4/crash verdict and each independent later failure."""
     result = dict(product, lifecycleReceipt=lifecycle, lifecycleProcess=process)
     terminal = (type(process.get("exit")) is int and process["exit"] in (0, 1)
-                and lifecycle.get("purpose") == "lifecycle" and lifecycle.get("cleanup") is True
+                and lifecycle.get("purpose") in ("lifecycle", "restartLifecycle") and lifecycle.get("cleanup") is True
                 and lifecycle.get("foreignWindowReadback") is True and lifecycle.get("actualR4Inputs", 0) > 0)
+    if lifecycle.get("purpose") == "restartLifecycle":
+        selected = lifecycle.get("sameProfileSelection") or {}
+        terminal = (terminal and product.get("sameProfileRestart") == "PASS" and product.get("nonce") == lifecycle.get("nonce")
+                    and selected.get("status") == "PASS" and selected.get("hostPID") == lifecycle.get("hostPID")
+                    and selected.get("hostBirth") == lifecycle.get("hostBirth") and selected.get("inputs", 0) > 0)
     for key in LIFECYCLE_CHECKS:
         value = lifecycle.get(key, "UNKNOWN")
         if value not in ("PASS", "FAIL", "BLOCKED", "NOT_RUN", "UNKNOWN"):

@@ -7,7 +7,6 @@ production trace policies. The current checkout supplies one common external
 harness. Original failures remain failures; no result grants qualification.
 """
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -18,8 +17,8 @@ import re
 import statistics
 import subprocess
 import sys
-import uuid
 
+from profile_return import digest, profile_return
 from run import ROOT, TRACE_VARIABLES, atomic, runtime_checks, select_toolchain
 from selection_timing import METRICS as SELECTION_METRICS
 
@@ -43,14 +42,6 @@ def validate_comparison(bundles, comparison_kind, product_scenario, order="ABBA"
                        for key in ("hostSHA256", "workerSHA256", "infoSHA256"))):
             raise ValueError("instrumentationRequiresIdenticalSealedDonor")
     return dict(TRACE_POLICIES[comparison_kind])
-
-
-def digest(path):
-    value = hashlib.sha256()
-    with path.open("rb") as source:
-        for chunk in iter(lambda: source.read(1024 * 1024), b""):
-            value.update(chunk)
-    return value.hexdigest()
 
 
 def command(*arguments):
@@ -178,63 +169,9 @@ def cleanup_gate(result, directory):
             failures.append(name + "Cleanup")
     # Include crash/restart and lifecycle profiles when those actual phases ran.
     profiles = [p / "profile" for p in directory.iterdir() if p.is_dir() and (p / "profile").is_dir()]
-    ledgers = [p for profile in profiles for p in profile.rglob("stage-visibility-v1.json")]
-    if not ledgers: failures.append("persistedLedgerMissing")
-    for path in ledgers:
-        try:
-            data = json.loads(path.read_text())
-            if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
-                    or data.get("version") != 1 or data.get("owned") != []
-                    or data.get("owner") is not None or data.get("pending") is not None
-                    or data.get("activeScopes") or data.get("releases")):
-                failures.append("persistedLedgerNotReleased:" + str(path.relative_to(directory)))
-        except (OSError, ValueError):
-            failures.append("persistedLedgerUnreadable:" + str(path.relative_to(directory)))
-    # A Host release flag cannot substitute for the exact worker's terminal
-    # ownership record. Match every lifecycle association, never an arbitrary
-    # closed line from another generation or an earlier point in the log.
-    workers = []
-    lifecycles = [p for profile in profiles for p in profile.rglob("spaces-lifecycle-*.json")]
-    if product.get("actualR4Inputs", 0) > 0 and not lifecycles:
-        failures.append("workerLifecycleMissing")
-    for path in lifecycles:
-        try:
-            record = json.loads(path.read_text())
-            nonce = str(uuid.UUID(record["nonce"]))
-            generation = str(uuid.UUID(record["owner"]["generation"]))
-            diagnostic = path.parent / ("spaces-worker-" + nonce + ".jsonl")
-            if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
-                    or record.get("schema") != 1 or record["owner"].get("backend") != "spaces"
-                    or path.name != "spaces-lifecycle-" + generation + ".json"
-                    or record.get("diagnostic") != diagnostic.name or diagnostic.is_symlink()
-                    or not diagnostic.resolve().is_relative_to(directory.resolve())):
-                raise ValueError("workerLifecycleIdentity")
-            with diagnostic.open("rb") as source:
-                source.seek(max(0, diagnostic.stat().st_size - 65536))
-                tail = source.read()
-            if not tail.endswith(b"\n"): raise ValueError("workerTerminalIncomplete")
-            terminal = json.loads(tail.splitlines()[-1])
-            worker, host = record["worker"], record["host"]
-            if (terminal.get("event") != "spacesWorker" or terminal.get("phase") not in ("closed", "released")
-                    or str(uuid.UUID(terminal["lifecycleNonce"])) != nonce
-                    or any(type(stamp.get(key)) is not int or stamp[key] <= 0
-                           for stamp in (worker, host) for key in ("pid", "birth"))
-                    or terminal.get("pid") != worker["pid"] or terminal.get("birth") != worker["birth"]
-                    or terminal.get("parentPID") != host["pid"] or terminal.get("parentBirth") != host["birth"]
-                    or terminal.get("transport") != 0 or terminal.get("status") != 0 or terminal.get("owned") != 0
-                    or type(terminal.get("flags")) is not int or terminal["flags"] & 128
-                    or terminal.get("engineDestroyed") is not True or terminal.get("pendingDrained") is not True):
-                raise ValueError("workerTerminalNotReleased")
-            workers.append({"path": str(path.relative_to(directory)), "sha256": digest(path),
-                            "diagnostic": str(diagnostic.relative_to(directory)), "diagnosticSHA256": digest(diagnostic),
-                            "nonce": nonce, "pid": worker["pid"], "birth": worker["birth"]})
-        except (OSError, ValueError, TypeError, KeyError, IndexError):
-            failures.append("workerTerminalUnconfirmed:" + str(path.relative_to(directory)))
-    return {"confirmed": not failures, "failures": failures,
-            "workers": workers,
-            "ledgers": [{"path": str(p.relative_to(directory)), "sha256": digest(p)} for p in ledgers
-                        if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(directory.resolve())]}
-
+    persisted = profile_return(directory, profiles, product.get("actualR4Inputs", 0) > 0)
+    failures.extend(persisted["failures"])
+    return dict(persisted, confirmed=not failures, failures=failures)
 
 def fixture_conditions(directory):
     try:

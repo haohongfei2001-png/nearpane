@@ -71,4 +71,24 @@ import Testing
             configuration: other.appendingPathComponent("config.json"), output: output,
             profile: output.appendingPathComponent("new-profile")))
     }
+    @Test func crashAndRestartMustReturnToTheOriginalPopulatedProfile() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let profile = root.appendingPathComponent("product/profile", isDirectory: true)
+        let phase = root.appendingPathComponent("product-crash", isDirectory: true)
+        try FileManager.default.createDirectory(at: phase, withIntermediateDirectories: true)
+        let config = phase.appendingPathComponent("restart-config.json")
+        func admitted(_ candidate: URL, _ purpose: String) -> Bool {
+            IndependentStageAcceptance.configurationDirectoriesMatch(configuration: config, output: phase,
+                profile: candidate, purpose: purpose)
+        }
+        #expect(!admitted(profile, "hostCrash"))
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: true)
+        for purpose in ["hostCrash", "restartLifecycle"] {
+            #expect(admitted(profile, purpose))
+            #expect(!admitted(phase.appendingPathComponent("profile"), purpose))
+            #expect(!admitted(root, purpose))
+        }
+    }
+
 }

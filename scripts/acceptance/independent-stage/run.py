@@ -21,7 +21,7 @@ import xml.etree.ElementTree as ET
 import feedback_capture
 from build import build, ROOT
 from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
-from host_crash import run_host_crash
+from host_crash import full_product_handoff, profile_matches, run_host_crash
 from package import package
 from selection_timing import read_navigation_trace, summarize as summarize_selection_timing
 
@@ -666,28 +666,29 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                                        reason="rapidSelectionHandoffReceiptUnconfirmed")
                 if product_scenario == "full" and product.get("status") == "PRODUCT_R4_PASS" and product.get("cleanup") is True:
                     phase = "productCrash"
-                    crash = run_host_crash(executable, apps["Controller"]["executable"], config, engine,
-                                           out / "product-crash", product_env)
-                    product["hostCrashRecovery"] = crash["status"]
-                    product["hostCrashReceipt"] = crash
-                    if crash.get("status") == "PASS" and crash.get("cleanup") is True:
-                        phase = "productLifecycle"
-                        lifecycle_dir = out / "product-lifecycle"
-                        lifecycle_dir.mkdir(mode=0o700)
-                        lifecycle_config = dict(config, purpose="lifecycle", output=str(lifecycle_dir),
-                                                profile=str(lifecycle_dir / "profile"))
-                        atomic(lifecycle_dir / "config.json", lifecycle_config)
-                        lifecycle_process = execute([executable, "--independent-spaces-candidate", "--independent-stage-acceptance",
-                                                     lifecycle_dir / "config.json"], out, "product-lifecycle", product_env,
-                                                    150, reap_children=tuple(p for _, p in children))
-                        lifecycle_path = lifecycle_dir / "product-result.json"
-                        lifecycle = json.loads(lifecycle_path.read_text()) if lifecycle_path.is_file() else {
-                            "status": "UNKNOWN", "reason": "lifecycleTerminalReceiptMissing", "cleanup": False}
-                        if (not isinstance(lifecycle, dict) or lifecycle.get("nonce") != nonce
-                                or lifecycle.get("purpose") != "lifecycle"):
-                            lifecycle = {"status": "UNKNOWN", "reason": "lifecycleReceiptIdentityUnconfirmed", "cleanup": False}
-                        product = attach_lifecycle(product, lifecycle, lifecycle_process)
+                    if full_product_handoff(product, product_process, product_config):
+                        crash = run_host_crash(executable, apps["Controller"]["executable"], product_config, engine,
+                                               out / "product-crash", product_env, product, tuple(p for _, p in children))
+                        product["hostCrashReceipt"] = crash
+                        crash_return = crash.get("crashRecovery") or {}
+                        terminal = crash.get("crashedWorkerTerminal") or {}
+                        product["hostCrashRecovery"] = ("PASS" if crash_return.get("status") == "PASS"
+                                                        and terminal.get("confirmed") is True else "UNKNOWN")
+                        restart = crash.get("restartReceipt") or {}
+                        product["sameProfileRestart"] = crash.get("sameProfileRestart", "NOT_RUN")
+                        receipt = out / "product-crash/restart-product-result.json"
+                        if restart.get("started") and receipt.is_file():
+                            lifecycle = json.loads(receipt.read_text())
+                            original = (lifecycle.get("purpose") == "restartLifecycle" and lifecycle.get("nonce") == nonce
+                                        and lifecycle.get("hostPID") == restart.get("hostPID")
+                                        and profile_matches(lifecycle.get("profile"), product_config["profile"]))
+                            if not original or restart.get("cleanup") is not True:
+                                lifecycle = dict(lifecycle, cleanup=False, reason="restartLifecycleIdentityOrReturnUnconfirmed")
+                            product = attach_lifecycle(product, lifecycle, {"exit": restart.get("hostExit")})
                         atomic(out / "product-with-lifecycle.json", product)
+                    else:
+                        product["lifecycleReceipt"] = {"status": "NOT_RUN", "reason": "normalProductHandoffUnconfirmed"}
+                        product["hostCrashRecovery"] = "BLOCKED"
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             failure = {"status": "BLOCKED" if isinstance(error, PreflightBlocked) else "UNKNOWN", "phase": phase,
                        "reason": type(error).__name__ + ": " + str(error)}

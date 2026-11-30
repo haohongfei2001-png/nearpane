@@ -155,42 +155,33 @@ let its app exit before opening the interactive copy.
    destroying empty Spaces. The runner closes only the two direct fixture children.
    Original foreground restoration is attempted only while a test app still owns
    the foreground. The product candidate profile stays in the output folder.
-10. After the normal product path and cleanup succeed, the runner launches a
-    separate fixture-scoped `hostCrash` pass. It kills only its own direct Host
-    child. The Spaces worker must return the original windows after channel loss;
-    an independent controller checks original Space membership, frames, CG
-    presence, the original Space inventory and the original worker's process
-    identity twice. After the worker has exited, the runner restarts the same
-    Host against the same profile and unchanged original ledger. The new Host
-    must reconcile that journal through its normal startup path, press the real
-    R4 card for the previously held A1, and return all three windows normally.
-    A final independent readback confirms the original windows and complete
-    Space inventory. `crashRecovery`, `sameProfileRestart`, the original ledger
-    copy, lifecycle manifest and worker JSONL remain separate evidence; a
-    kill-and-return success alone cannot pass `hostCrashRecovery`.
-11. Only after that crash/restart pass and its cleanup succeed, the same acceptance
-    executable runs `purpose=lifecycle` with the same Fixture A/B processes and a
-    fresh output-local profile. A creates one additional real AppKit document
-    while A0 is active. Before another R4 input, two physical observations must
-    show the new window focused at home and all three old windows genuinely held
-    away. The new singleton group must have a mounted, real captured thumbnail;
-    the runner then switches away and selects its actual R4 card. These are
-    separate receipts: a successful later card press cannot repair a failed
-    automatic arrival. A closes only this added window while A0 is active; two
-    complete CG/AX absence observations, group/lifetime/thumbnail retirement and
-    preservation of the original three windows are required.
-12. The lifecycle pass finally asks B itself to quit. The Python parent reaps only
-    its own fixture children while the Host observes positive original PID/birth
-    disappearance and complete CG absence. AX error/timeout is not an absence
-    proof: the receipt distinguishes complete live-owner `AXWindows` exclusion
-    for close from the positively exited original AX owner generation for quit.
-    B's group and previously observed thumbnail must retire. Actual R4 presses
-    then switch A0/A1 independently before normal restoration. All earlier
-    three-window checks therefore finish before B exits. `newWindowLifecycle`,
-    `windowCloseLifecycle` and `applicationExitLifecycle` remain `NOT_RUN` when
-    prerequisites are missing; each result and its PNG/readback evidence lives
-    under `product-lifecycle`. The main product/crash results retain their own
-    original verdicts. None of these cases is reported as passed before execution.
+10. The full run seeds the fixture's real Host configuration in `product/profile`.
+    Before starting the crash Host, the runner checks its predecessor's exit,
+    the released ledger, each matching worker's terminal record and exit, the
+    original Space inventory, and two independent returns of all three windows.
+    The `hostCrash` phase opens that original profile. The only process killed
+    is the still-live direct Host child after the independent held-window checkpoint.
+    The original Spaces worker must return all three windows and exit. Its recorded
+    nonce, worker and parent process generations, drained commands and zero
+    ownership are checked before a restart.
+11. The same executable reopens the original directory, configuration and
+    unchanged crash ledger. This single restarted Host presses A1's real R4 card
+    and continues into the arrival, close and exit checks. A creates one real
+    AppKit document while A0 is active. Before the next R4 press, two physical
+    observations must show the new window focused at home with all three originals
+    held. The group's verified active identity and selected member must match
+    that document. Its first cold hidden thumbnail, later visible thumbnail and
+    real R4 selection have separate receipts. A closes just the added window.
+    Two complete live-owner AX window enumerations, independent CG absence and
+    retirement of the old group, lifetime and thumbnail establish the closure.
+12. B exits by its own fixture command. The parent reaps its direct fixture
+    children while the Host observes positive loss of B's original process
+    generation and window number. After A0 and A1 are selected and returned,
+    the independent Controller rechecks their frame and membership, B's verified
+    disappearance, the original Space inventory and the restarted Host's worker
+    exits. The runner reads the released ledger and correlated terminal logs in
+    the original profile. Crash and restart receipts, PNGs and raw readbacks live
+    under `product-crash`. The aggregate is `product-with-lifecycle.json`.
 
 ### Native desktop reveal and Split View
 

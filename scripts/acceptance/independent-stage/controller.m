@@ -655,6 +655,27 @@ static int runScenario(NSString *configuration) {
 
 // This mode never creates an engine or submits a window operation. A separate
 // process verifies the product's held checkpoint and its worker's crash recovery.
+// Accept a departed fixture only after its direct parent reaps it. Independently
+// confirm the original process generation and the exact global window number.
+static NSDictionary *observeExitedFixture(NSDictionary *target) {
+    int pid=[target[@"pid"] intValue]; struct proc_bsdinfo info={0}; errno=0;
+    int bytes=proc_pidinfo(pid,PROC_PIDTBSDINFO,0,&info,sizeof(info)), readError=errno;
+    BOOL stamped=bytes==sizeof(info)&&info.pbi_pid==(unsigned)pid&&info.pbi_uid==getuid()&&
+        info.pbi_start_tvsec>0&&info.pbi_start_tvusec<1000000;
+    uint64_t observed=stamped?info.pbi_start_tvsec*1000000+info.pbi_start_tvusec:0;
+    BOOL exited=(bytes<=0&&readError==ESRCH)||(stamped&&observed!=[target[@"birth"] unsignedLongLongValue]);
+    CFArrayRef numbers=CGWindowListCreate(kCGWindowListOptionAll,kCGNullWindowID);
+    CFIndex count=numbers?CFArrayGetCount(numbers):0; BOOL absent=count>0;
+    for(CFIndex i=0;i<count;i++) {
+        uintptr_t number=(uintptr_t)CFArrayGetValueAtIndex(numbers,i);
+        if(!number||number>UINT32_MAX||number==[target[@"number"] unsignedIntValue]) { absent=NO; break; }
+    }
+    if(numbers)CFRelease(numbers);
+    return @{@"number":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
+        @"procReadBytes":@(bytes),@"procReadErrno":@(readError),@"observedBirth":@(observed),
+        @"ownerGenerationExited":@(exited),@"completeCGWindowAbsence":@(absent),@"verified":@(exited&&absent)};
+}
+
 static int runReadback(NSString *configuration,NSString *resultPath) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);
@@ -679,13 +700,22 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             [numbers addObject:target[@"number"]];[owners addObject:target[@"pid"]];visible+=shown?1:0;
         }
         if(numbers.count!=3||owners.count!=2||visible!=(held?1:3))return 2;
+        NSNumber *exited=config[@"exitedWindow"];
+        if(exited) {
+            if(!homeMode||![exited isKindOfClass:NSNumber.class]||![numbers containsObject:exited])return 2;
+            NSNumber *owner=nil; NSUInteger ownerWindows=0;
+            for(NSDictionary *target in windows)if([exited isEqual:target[@"number"]])owner=target[@"pid"];
+            for(NSDictionary *target in windows)if([owner isEqual:target[@"pid"]])ownerWindows++;
+            if(ownerWindows!=1)return 2;
+        }
         connection=np_stage_connection();NSMutableArray *samples=[NSMutableArray array];
         NSDictionary *last=@{};double deadline=NSProcessInfo.processInfo.systemUptime+MAX(1,MIN(25,[config[@"seconds"] doubleValue]));
         BOOL matched=NO;
         do {
             NSMutableArray *rows=[NSMutableArray array];BOOL valid=YES;
             for(NSDictionary *target in windows) {
-                NSDictionary *row=observe(target,[target[@"expectedSpace"] unsignedLongLongValue],
+                NSDictionary *row=[exited isEqual:target[@"number"]]?observeExitedFixture(target):
+                    observe(target,[target[@"expectedSpace"] unsignedLongLongValue],
                                           [target[@"expectedOnScreen"] boolValue]);
                 [rows addObject:row];valid=valid&&[row[@"verified"] boolValue];
             }

@@ -62,15 +62,25 @@ import Security
         return [window, "native-space-window:\(verifiedDisplay):\(verifiedHome):\(pid):\(number)"]
     }
 
-    static func configurationDirectoriesMatch(configuration: URL, output: URL, profile: URL) -> Bool {
+    static func configurationDirectoriesMatch(configuration: URL, output: URL, profile: URL, purpose: String? = nil) -> Bool {
         func canonical(_ url: URL) -> URL { url.resolvingSymlinksInPath().standardizedFileURL }
         func parent(_ url: URL) -> String { canonical(canonical(url).deletingLastPathComponent()).path }
         // Resolve the existing parent as well as the child. On 26A428 an absent
         // profile can retain /private/tmp while its existing output becomes /tmp.
         // A resolved child that actually escapes the output still fails.
         let directory = canonical(output).path
-        return configuration.isFileURL && output.isFileURL && profile.isFileURL &&
-            parent(configuration) == directory && parent(profile) == directory
+        guard configuration.isFileURL, output.isFileURL, profile.isFileURL,
+              parent(configuration) == directory else { return false }
+        if purpose == "hostCrash" || purpose == "restartLifecycle" {
+            let phase = canonical(output)
+            let original = phase.deletingLastPathComponent().appendingPathComponent("product", isDirectory: true)
+            let expected = original.appendingPathComponent("profile", isDirectory: true)
+            var isDirectory: ObjCBool = false
+            return phase.lastPathComponent == "product-crash" && canonical(original).path == original.path &&
+                canonical(profile).path == expected.path && canonical(expected).path == expected.path &&
+                FileManager.default.fileExists(atPath: expected.path, isDirectory: &isDirectory) && isDirectory.boolValue
+        }
+        return parent(profile) == directory
     }
 
     public static func run(configuration url: URL) async -> Int32 {
@@ -108,7 +118,7 @@ import Security
               pids.count == 2, config.fixtures.count == 2, pids == IndependentStagePolicy.candidatePIDs,
               !pids.contains(getpid()), config.fixtures.map(\.windows.count).sorted() == [1, 2],
               configurationDirectoriesMatch(configuration: url, output: output,
-                  profile: URL(fileURLWithPath: config.profile)) else {
+                  profile: URL(fileURLWithPath: config.profile), purpose: config.purpose) else {
             report["reason"] = "isolatedFixtureConfigurationRequired"; save(); return 2
         }
         guard AXIsProcessTrusted(), NPProbeReadOnlyCatalog() == 1 else {
@@ -142,12 +152,35 @@ import Security
         let support = URL(fileURLWithPath: config.profile).appendingPathComponent("Nearpane")
         do { try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true) }
         catch { report["reason"] = "privateProfileUnavailable"; save(); return 2 }
+        guard let hostImage = try? NearpaneCore.OrdinaryProcessImage.read(getpid()) else {
+            report["reason"] = "originalHostIdentityUnavailable"; save(); return 2
+        }
+        report["hostPID"] = getpid(); report["hostBirth"] = hostImage.launch
+        report["profile"] = URL(fileURLWithPath: config.profile).resolvingSymlinksInPath().path
         let modules = EmbeddedModules(support: support, candidate: true)
         var configuration = HostConfiguration()
         configuration.overviewShortcut = .off
         configuration.candidateTrayConnected = false
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop) }
-        let host = modules.makeHost(store: MemoryConfigurationStore(configuration), provider: NativeDesktopProvider.packaged())
+        let store: any ConfigurationStore
+        if productScenario == .full && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
+            let file = support.appendingPathComponent("host-configuration.json")
+            let persisted = FileConfigurationStore(url: file)
+            do {
+                try ProfileLease.checkPath(file)
+                if config.purpose == "hostCrash" || config.purpose == "restartLifecycle" {
+                    guard FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileReadNoSuchFile) }
+                    _ = try persisted.load()
+                } else {
+                    guard !FileManager.default.fileExists(atPath: file.path) else { throw CocoaError(.fileWriteFileExists) }
+                    try persisted.save(configuration)
+                }
+            } catch {
+                report["reason"] = "originalHostConfigurationUnavailable"; save(); return 2
+            }
+            store = persisted
+        } else { store = MemoryConfigurationStore(configuration) }
+        let host = modules.makeHost(store: store, provider: NativeDesktopProvider.packaged())
         await host.start()
         host.setSurfaceHidden(false)
         let controller = EdgeWindowController(host: host, modules: modules)
@@ -411,7 +444,7 @@ import Security
                 try await Task.sleep(for: .seconds(40))
                 throw Failure(reason: "hostCrashInputNotReceived")
             }
-            if config.purpose == "hostRestart" {
+            if config.purpose == "hostRestart" || config.purpose == "restartLifecycle" {
                 guard let group = groupIDs[targets[1].window.number],
                       let image = try? NearpaneCore.OrdinaryProcessImage.read(getpid()) else {
                     throw Failure(reason: "restartTargetIdentityUnavailable")
@@ -425,12 +458,13 @@ import Security
                 report["foreignWindowReadback"] = true
                 report["hostPID"] = getpid(); report["hostBirth"] = image.launch
                 report["profile"] = URL(fileURLWithPath: config.profile).resolvingSymlinksInPath().path
-                productPassed = true
-                break scenario
+                report["sameProfileSelection"] = ["status": "PASS", "hostPID": getpid(), "hostBirth": image.launch,
+                    "inputs": actualInputs, "target": targets[1].window.number, "group": group.uuidString]
+                if config.purpose == "hostRestart" { productPassed = true; break scenario }
             }
-            if config.purpose == "lifecycle" {
-                // This purpose runs only after the earlier three-window product
-                // and crash/restart passes have returned their original windows.
+            if config.purpose == "lifecycle" || config.purpose == "restartLifecycle" {
+                // The full runner continues here in the same restarted process
+                // after the original worker returned all three windows.
                 let originals = targets
                 guard originals[0].fixture.pid == originals[1].fixture.pid,
                       originals[0].fixture.pid != originals[2].fixture.pid,
@@ -495,12 +529,18 @@ import Security
                 report["lifecycleAutomaticArrival"] = automatic == nil ? "FAIL" : "PASS"
                 record("lifecycleAutomaticArrival", ["window": created.window.number, "commandAcknowledged": createAcknowledged,
                     "status": automatic == nil ? "FAIL" : "PASS", "observations": automatic ?? [], "laterR4InputsIssued": false])
+                guard createAcknowledged, automatic != nil else {
+                    report["newWindowLifecycle"] = "FAIL"
+                    throw Failure(reason: "automaticArrivalNotConfirmedBeforeNextInput")
+                }
                 let createdGroupDeadline = ContinuousClock.now.advanced(by: .seconds(3))
                 var createdGroup: UUID?
                 while createdGroup == nil, ContinuousClock.now < createdGroupDeadline {
                     feed.changed()
                     createdGroup = feed.groups.groups(in: scope).first {
-                        $0.members.count == 1 && $0.members.first?.windowHint == created.key
+                        $0.members.count == 1 && $0.members.first?.windowHint == created.key &&
+                        $0.verifiedActive == true && $0.selectedMember == $0.members.first?.id &&
+                        feed.groups.activeGroup(in: scope) == $0.id
                     }?.id
                     if createdGroup == nil { try await Task.sleep(for: .milliseconds(60)) }
                 }
@@ -508,6 +548,8 @@ import Security
                     report["coldHiddenPreview"] = "UNKNOWN"
                     throw Failure(reason: "coldCreatedGroupUnavailable")
                 }
+                record("lifecycleArrivalBoundBeforeNextInput", ["pid": created.fixture.pid, "birth": created.fixture.birth,
+                    "window": created.window.number, "group": createdGroup.uuidString, "actualR4Inputs": actualInputs])
                 // This timestamp precedes the actual input, including external
                 // discovery. It is a conservative lower bound for pending age.
                 let coldSelectionStart = ProcessInfo.processInfo.systemUptime
@@ -595,7 +637,7 @@ import Security
                 savePanel(controller.window, to: output.appendingPathComponent("r4-lifecycle-closed.png"))
                 // B is quit last, after every earlier phase depending on its real
                 // original window. Only its own fixture command closes this app.
-                guard retired != nil, retained != nil else { throw Failure(reason: "lifecycleOriginalThreeAfterCloseUnconfirmed") }
+                guard closeAcknowledged, retired != nil, retained != nil else { throw Failure(reason: "lifecycleOriginalThreeAfterCloseUnconfirmed") }
                 guard let exitGroup = feed.groups.groups(in: scope).first(where: {
                     $0.members.count == 1 && $0.members.first?.windowHint == originals[2].key
                 })?.id else { throw Failure(reason: "lifecycleExitGroupUnavailable") }
@@ -1809,25 +1851,31 @@ import Security
             let cgPresence = NPReadWindowNumberPresence(target.window.number)
             observation["cgPresence"] = cgPresence
             observation["originalOwnerGenerationExited"] = ownerExited
-            let app = AXUIElementCreateApplication(target.fixture.pid)
-            _ = AXUIElementSetMessagingTimeout(app, 0.1)
-            var value: CFTypeRef?
-            let error = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value)
-            observation["axWindowsRead"] = error.rawValue
             var completeAXAbsence = false
-            if error == .success, let windows = value as? [AXUIElement], windows.count <= 16 {
-                var numbers = [UInt32](), complete = true
-                for window in windows {
-                    var pid: pid_t = 0
-                    let number = NPReadAXWindowNumber(window)
-                    if AXUIElementGetPid(window, &pid) != .success || pid != target.fixture.pid || number == 0 {
-                        complete = false; break
+            if !processExit && sameOwner && !ownerExited {
+                let app = AXUIElementCreateApplication(target.fixture.pid)
+                let timeout = AXUIElementSetMessagingTimeout(app, 0.1)
+                observation["axWindowsTimeoutResult"] = timeout.rawValue
+                var value: CFTypeRef?
+                let error = timeout == .success ? AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) : timeout
+                observation["axWindowsRead"] = error.rawValue
+                if error == .success, let windows = value as? [AXUIElement], windows.count <= 16 {
+                    var numbers = [UInt32](), complete = true
+                    for window in windows {
+                        var pid: pid_t = 0
+                        let number = NPReadAXWindowNumber(window)
+                        if AXUIElementGetPid(window, &pid) != .success || pid != target.fixture.pid || number == 0 {
+                            complete = false; break
+                        }
+                        numbers.append(number)
                     }
-                    numbers.append(number)
+                    observation["axWindowNumbers"] = numbers
+                    observation["axWindowsComplete"] = complete
+                    let ownerAfterAX = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid)
+                    observation["ownerUnchangedAfterAX"] = ownerAfterAX != nil && ownerAfterAX == image
+                    completeAXAbsence = complete && ownerAfterAX != nil && ownerAfterAX == image &&
+                        Set(numbers).count == numbers.count && !numbers.contains(target.window.number)
                 }
-                observation["axWindowNumbers"] = numbers
-                observation["axWindowsComplete"] = complete
-                completeAXAbsence = complete && !numbers.contains(target.window.number)
             }
             // After positive process-generation exit, the original AX server
             // no longer exists. An AX timeout alone is never disappearance.
@@ -1851,7 +1899,7 @@ import Security
         var consecutive = [[String: Any]]()
         while ContinuousClock.now < until {
             guard let sample = await feed.readAfterAction(), sample.native?.catalogComplete == true,
-                  sample.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
+                  sample.native?.windowLimitReached == false, sample.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) else {
                 consecutive.removeAll(); try? await Task.sleep(for: .milliseconds(80)); continue
             }
             let catalogGone = !sample.windows.contains { $0.metadata?.pid == target.fixture.pid &&

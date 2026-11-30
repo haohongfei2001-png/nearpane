@@ -1,0 +1,80 @@
+"""Read the persisted R4 journal and the exact final records of its original workers."""
+import hashlib
+import json
+import uuid
+
+
+def digest(path):
+    value = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            value.update(chunk)
+    return value.hexdigest()
+
+
+def worker_returns(directory, lifecycles, required=True):
+    # A Host release flag cannot substitute for the exact worker's terminal
+    # ownership record. Match every lifecycle association, never an arbitrary
+    # closed line from another generation or an earlier point in the log.
+    failures, workers = [], []
+    if required and not lifecycles:
+        failures.append("workerLifecycleMissing")
+    for path in lifecycles:
+        try:
+            record = json.loads(path.read_text())
+            nonce = str(uuid.UUID(record["nonce"]))
+            generation = str(uuid.UUID(record["owner"]["generation"]))
+            diagnostic = path.parent / ("spaces-worker-" + nonce + ".jsonl")
+            if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
+                    or record.get("schema") != 1 or record["owner"].get("backend") != "spaces"
+                    or path.name != "spaces-lifecycle-" + generation + ".json"
+                    or record.get("diagnostic") != diagnostic.name or diagnostic.is_symlink()
+                    or not diagnostic.resolve().is_relative_to(directory.resolve())):
+                raise ValueError("workerLifecycleIdentity")
+            with diagnostic.open("rb") as source:
+                source.seek(max(0, diagnostic.stat().st_size - 65536))
+                tail = source.read()
+            if not tail.endswith(b"\n"): raise ValueError("workerTerminalIncomplete")
+            terminal = json.loads(tail.splitlines()[-1])
+            worker, host = record["worker"], record["host"]
+            if (terminal.get("event") != "spacesWorker" or terminal.get("phase") not in ("closed", "released")
+                    or str(uuid.UUID(terminal["lifecycleNonce"])) != nonce
+                    or any(type(stamp.get(key)) is not int or stamp[key] <= 0
+                           for stamp in (worker, host) for key in ("pid", "birth"))
+                    or terminal.get("pid") != worker["pid"] or terminal.get("birth") != worker["birth"]
+                    or terminal.get("parentPID") != host["pid"] or terminal.get("parentBirth") != host["birth"]
+                    or terminal.get("transport") != 0 or terminal.get("status") != 0 or terminal.get("owned") != 0
+                    or type(terminal.get("flags")) is not int or terminal["flags"] & 128
+                    or terminal.get("engineDestroyed") is not True or terminal.get("pendingDrained") is not True):
+                raise ValueError("workerTerminalNotReleased")
+            workers.append({"path": str(path.relative_to(directory)), "sha256": digest(path),
+                            "diagnostic": str(diagnostic.relative_to(directory)), "diagnosticSHA256": digest(diagnostic),
+                            "nonce": nonce, "pid": worker["pid"], "birth": worker["birth"],
+                            "hostPID": host["pid"], "hostBirth": host["birth"], "hostExecutable": host.get("executable"),
+                            "workerExecutable": worker.get("executable")})
+        except (OSError, ValueError, TypeError, KeyError, IndexError):
+            failures.append("workerTerminalUnconfirmed:" + str(path.relative_to(directory)))
+    return failures, workers
+
+
+def profile_return(directory, profiles, required=True):
+    failures = []
+    ledgers = [p for profile in profiles for p in profile.rglob("stage-visibility-v1.json")]
+    if not ledgers: failures.append("persistedLedgerMissing")
+    for path in ledgers:
+        try:
+            data = json.loads(path.read_text())
+            if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
+                    or data.get("version") != 1 or data.get("owned") != []
+                    or data.get("owner") is not None or data.get("pending") is not None
+                    or data.get("activeScopes") or data.get("releases")):
+                failures.append("persistedLedgerNotReleased:" + str(path.relative_to(directory)))
+        except (OSError, ValueError):
+            failures.append("persistedLedgerUnreadable:" + str(path.relative_to(directory)))
+    lifecycles = [p for profile in profiles for p in profile.rglob("spaces-lifecycle-*.json")]
+    worker_failures, workers = worker_returns(directory, lifecycles, required)
+    failures.extend(worker_failures)
+    return {"confirmed": not failures, "failures": failures,
+            "workers": workers,
+            "ledgers": [{"path": str(p.relative_to(directory)), "sha256": digest(p)} for p in ledgers
+                        if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(directory.resolve())]}

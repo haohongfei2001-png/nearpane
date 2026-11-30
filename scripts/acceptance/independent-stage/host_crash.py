@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import time
 
+from profile_return import digest, profile_return, worker_returns
+
 
 def atomic(path, value):
     temporary = path.with_suffix(".next")
@@ -41,6 +43,9 @@ def retained_profile(profile, checkpoint, executable, directory):
     if len(files) != 1 or files[0].is_symlink() or not files[0].resolve().is_relative_to(profile.resolve()):
         raise ValueError("crashedHostLedgerAmbiguous")
     ledger_path = files[0]
+    settings = profile / "Nearpane/host-configuration.json"
+    if settings.is_symlink() or not settings.is_file():
+        raise ValueError("originalHostConfigurationUnavailable")
     content = ledger_path.read_bytes()
     ledger = json.loads(content)
     owner = ledger.get("owner")
@@ -70,7 +75,7 @@ def retained_profile(profile, checkpoint, executable, directory):
     with (directory / "worker-before-crash.json").open("xb") as saved:
         saved.write(lifecycle)
     return ledger_path, content, worker, {"ledger": str(ledger_path.relative_to(profile)),
-        "ledgerSHA256": hashlib.sha256(content).hexdigest(),
+        "ledgerSHA256": hashlib.sha256(content).hexdigest(), "hostConfigurationSHA256": digest(settings),
         "workerLifecycle": str(lifecycle_path.relative_to(profile)),
         "workerLifecycleSHA256": hashlib.sha256(lifecycle).hexdigest()}
 
@@ -90,43 +95,115 @@ def independent_readback(controller, config, directory, name, env):
     return result
 
 
+def profile_matches(observed, expected):
+    return isinstance(observed, str) and Path(observed).resolve() == Path(expected).resolve()
+
+
+def profile_identity(profile):
+    path = Path(profile)
+    stamp = path.stat()
+    return {"path": str(path.resolve()), "device": stamp.st_dev, "inode": stamp.st_ino}
+
+
+def completed_profile(config, product, executable):
+    profile = Path(config["profile"])
+    directory = profile.parent
+    proof = profile_return(directory, [profile])
+    host_workers = [w for w in proof["workers"] if (w["hostPID"], w["hostBirth"], w["hostExecutable"]) ==
+                    (product.get("hostPID"), product.get("hostBirth"), str(Path(executable).resolve()))]
+    if len(proof["ledgers"]) != 1 or not host_workers or profile.is_symlink():
+        proof["failures"].append("originalProfileLedgerOrWorkerMissing")
+    proof["confirmed"] = not proof["failures"]
+    settings = profile / "Nearpane/host-configuration.json"
+    if settings.is_file() and not settings.is_symlink():
+        proof["hostConfigurationSHA256"] = digest(settings)
+    else:
+        proof["confirmed"] = False
+        proof["failures"].append("originalHostConfigurationMissing")
+    proof["profile"] = str(profile.resolve())
+    if profile.is_dir():
+        proof["directoryIdentity"] = profile_identity(profile)
+    proof["matchingHostWorkers"] = host_workers
+    return proof
+
+
+def confirm_home_and_workers(controller, request, proof, directory, name, env):
+    """Read the complete original Space inventory and each participating Host worker's exit."""
+    if not proof["confirmed"]:
+        return False
+    reads = []
+    for index, row in enumerate(proof["matchingHostWorkers"]):
+        worker = {"pid": row["pid"], "birth": row["birth"], "executable": row["workerExecutable"]}
+        if not worker["executable"]:
+            return False
+        current = independent_readback(controller, dict(request, worker=worker), directory, f"{name}-{index}", env)
+        reads.append(current.get("status") == "INDEPENDENT_READBACK_PASS" and current.get("cleanup") is True)
+    return bool(reads) and all(reads)
+
+
+def full_product_handoff(product, process, config):
+    returned = product.get("shutdownReturnReadback") or {}
+    return (process.get("exit") == 0 and product.get("status") == "PRODUCT_R4_PASS"
+            and product.get("nonce") == config["nonce"] and product.get("purpose") == "product"
+            and product.get("productScenario") == "full" and product.get("qualificationGranted") is False
+            and profile_matches(product.get("profile"), config["profile"])
+            and type(product.get("hostPID")) is int and product["hostPID"] > 1
+            and type(product.get("hostBirth")) is int and product["hostBirth"] > 0
+            and product.get("actualR4Inputs", 0) > 0 and product.get("foreignWindowReadback") is True
+            and product.get("yellowButtonRouting") == "PASS" and product.get("groupMergeSplit") == "PASS"
+            and product.get("cleanup") is True and (product.get("stageWindowShutdown") or {}).get("released") is True
+            and returned.get("confirmed") is True and len(returned.get("observations", [])) == 2)
+
+
 def restart_same_profile(executable, controller, config, engine, checkpoint, worker,
-                         ledger_path, original_ledger, directory, env):
-    result = {"status": "BLOCKED", "reason": "sameProfileRestartNotStarted", "started": False,
-              "actualR4Inputs": 0, "afterReadback": "NOT_RUN", "cleanup": False}
+                         ledger_path, original_ledger, directory, env, fixtures):
     child = None
+    product = {}
+    result = {"schema": 1, "status": "UNKNOWN", "started": False, "cleanup": False,
+              "reason": "unchangedOriginalLedgerRequired"}
     try:
-        # A successful worker return does not authorize discarding its old Host's
-        # journal. Production cold-start reconciliation must consume these bytes.
         retained = ledger_path.read_bytes()
         result["ledgerBeforeRestartSHA256"] = hashlib.sha256(retained).hexdigest()
         result["originalLedgerUnchanged"] = retained == original_ledger
         if retained != original_ledger:
             raise ValueError("oldLedgerChangedBeforeRestart")
-        config = dict(config, purpose="hostRestart")
-        atomic(directory / "config.json", config)
+        original_receipt = directory / "product-result.json"
+        if original_receipt.is_file():
+            original_receipt.rename(directory / "product-result-before-restart.json")
+        config = dict(config, purpose="restartLifecycle")
+        restart_config = directory / "restart-config.json"
+        atomic(restart_config, config)
         with (directory / "restart.log").open("x") as stdout, (directory / "restart.stderr.log").open("x") as stderr:
             child = subprocess.Popen([str(executable), "--independent-spaces-candidate", "--independent-stage-acceptance",
-                                      str(directory / "config.json")], env=env, stdout=stdout, stderr=stderr,
-                                     start_new_session=True)
+                                      str(restart_config)], env=env, stdout=stdout, stderr=stderr, start_new_session=True)
             result.update(started=True, hostPID=child.pid, profile=config["profile"])
-            code = child.wait(timeout=65)
-            result["hostExit"] = code
+            deadline = time.monotonic() + 190
+            while child.poll() is None and time.monotonic() < deadline:
+                # Reap only our two fixture children. The Host independently
+                # requires positive generation loss and complete CG absence.
+                for fixture in fixtures:
+                    fixture.poll()
+                time.sleep(.05)
+            if child.poll() is None:
+                raise subprocess.TimeoutExpired(child.args, 190)
+            result["hostExit"] = child.returncode
         receipt = directory / "product-result.json"
         product = json.loads(receipt.read_text()) if receipt.is_file() else {}
         if receipt.is_file():
             with (directory / "restart-product-result.json").open("xb") as saved:
                 saved.write(receipt.read_bytes())
-        result["productStatus"] = product.get("status", "UNKNOWN")
-        result["productReason"] = product.get("reason", "terminalReceiptMissing")
-        result["actualR4Inputs"] = product.get("actualR4Inputs", 0)
-        selected = (code == 0 and product.get("status") == "HOST_RESTART_R4_PASS"
-                    and product.get("hostPID") == child.pid and product.get("hostBirth", 0) > 0
-                    and product.get("profile") == str(Path(config["profile"]).resolve())
-                    and product.get("actualR4Inputs", 0) > 0
-                    and product.get("foreignWindowReadback") is True and product.get("cleanup") is True)
-        result.update(status="PASS" if selected else "UNKNOWN",
-                      reason="sameProfileRealR4SelectionConfirmed" if selected else "sameProfileR4SelectionUnconfirmed")
+        if (product.get("purpose") != "restartLifecycle" or product.get("nonce") != config["nonce"]
+                or product.get("hostPID") != child.pid or product.get("qualificationGranted") is not False
+                or not profile_matches(product.get("profile"), config["profile"])):
+            raise ValueError("restartedHostReceiptIdentityUnconfirmed")
+        selection = product.get("sameProfileSelection") or {}
+        selected = (selection.get("status") == "PASS" and selection.get("hostPID") == child.pid
+                    and selection.get("hostBirth") == product.get("hostBirth") and product.get("hostBirth", 0) > 0
+                    and selection.get("inputs", 0) > 0)
+        result.update(productStatus=product.get("status"), productReason=product.get("reason"),
+                      sameProfileSelection="PASS" if selected else "UNKNOWN", actualR4Inputs=product.get("actualR4Inputs", 0))
+        if selected and product.get("status") == "PRODUCT_LIFECYCLE_PASS" and child.returncode == 0:
+            result.update(status="PASS", reason="sameRestartedHostSelectedAndRanLifecycle")
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         result.update(status="UNKNOWN", reason=type(error).__name__ + ": " + str(error))
     finally:
@@ -137,22 +214,35 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
             except subprocess.TimeoutExpired:
                 result.update(status="UNKNOWN", reason="restartedDisposableHostStillRunning")
         try:
-            final = independent_readback(controller, readback_configuration(engine, checkpoint, executable, "home", worker),
-                                         directory, "after-restart", env)
-            clean = final.get("status") == "INDEPENDENT_READBACK_PASS" and final.get("cleanup") is True
-            result.update(afterReadback=final.get("status", "UNKNOWN"), cleanup=clean)
+            request = readback_configuration(engine, checkpoint, executable, "home", worker)
+            single = next(f for f in config["fixtures"] if len(f["windows"]) == 1)
+            matches = [p for p in fixtures if p.pid == single["pid"]]
+            acknowledged_exit = any(event.get("phase") == "lifecycleApplicationExited"
+                                    and event.get("commandAcknowledged") is True
+                                    and event.get("pid") == single["pid"] and event.get("birth") == single["birth"]
+                                    and len(event.get("observations", [])) == 2
+                                    for event in product.get("events", []))
+            if len(matches) == 1 and matches[0].poll() == 0 and acknowledged_exit:
+                request["exitedWindow"] = single["windows"][0]["number"]
+            elif result["status"] == "PASS":
+                result.update(status="UNKNOWN", reason="directFixtureExitUnconfirmed")
+            persisted = completed_profile(config, product, executable)
+            observed = confirm_home_and_workers(controller, request, persisted, directory, "after-restart", env)
+            clean = child is not None and child.poll() is not None and observed and product.get("cleanup") is True
+            result.update(afterReadback="INDEPENDENT_READBACK_PASS" if observed else "UNKNOWN",
+                          profileReturn=persisted, cleanup=clean)
             if not clean:
-                result.update(status="UNKNOWN", reason="restartFinalPhysicalReturnUnconfirmed")
-        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                result.update(status="UNKNOWN", reason="restartFinalPhysicalOrJournalReturnUnconfirmed")
+        except (OSError, ValueError, KeyError, StopIteration, subprocess.SubprocessError) as error:
             result.update(status="UNKNOWN", reason="restartFinalReadback: " + str(error), cleanup=False)
         atomic(directory / "restart-result.json", result)
     return result
 
 
-def run_host_crash(executable, controller, original_config, engine, directory, env):
+def run_host_crash(executable, controller, original_config, engine, directory, env, original_product, fixtures):
     """Normal product acceptance and complete restore must have succeeded first."""
     directory.mkdir(mode=0o700)
-    config = dict(original_config, output=str(directory), profile=str(directory / "profile"), purpose="hostCrash")
+    config = dict(original_config, output=str(directory), purpose="hostCrash")
     atomic(directory / "config.json", config)
     result = {"schema": 1, "status": "BLOCKED", "reason": "realR4HeldCheckpointNotReady", "hostKilled": False,
               "beforeReadback": "NOT_RUN", "afterReadback": "NOT_RUN", "helperSignalSent": False,
@@ -160,6 +250,13 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
               "cleanup": False, "qualificationGranted": False}
     child = None
     try:
+        prior = completed_profile(config, original_product, executable)
+        result["normalProfileReturn"] = prior
+        if not prior["confirmed"]:
+            raise ValueError("normalProductJournalOrWorkerReturnUnconfirmed")
+        if not confirm_home_and_workers(controller, readback_configuration(engine, {}, executable, "home"), prior,
+                                        directory, "after-normal", env):
+            raise ValueError("normalProductOriginalSpacesOrPhysicalReturnUnconfirmed")
         with (directory / "host.log").open("x") as stdout, (directory / "host.stderr.log").open("x") as stderr:
             child = subprocess.Popen([str(executable), "--independent-spaces-candidate", "--independent-stage-acceptance",
                                       str(directory / "config.json")], env=env, stdout=stdout, stderr=stderr,
@@ -196,9 +293,21 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                                   reason="workerReturnedExactForeignWindows" if restored else "workerRestorationUnconfirmed")
                     result["crashRecovery"] = {"status": result["status"], "reason": result["reason"], "cleanup": restored}
                     if restored:
+                        lifecycle_path = Path(config["profile"]) / profile["workerLifecycle"]
+                        errors, terminals = worker_returns(Path(config["profile"]), [lifecycle_path])
+                        result["crashedWorkerTerminal"] = {"confirmed": not errors, "errors": errors, "workers": terminals}
+                        if errors or not terminals:
+                            result.update(status="UNKNOWN", cleanup=False, reason="crashedWorkerTerminalNotConfirmed")
+                            result["crashRecovery"] = {"status": "UNKNOWN", "cleanup": False, "reason": result["reason"]}
+                            raise ValueError("crashedWorkerTerminalNotConfirmed")
+                        if (profile_identity(config["profile"]) != prior["directoryIdentity"] or
+                                digest(Path(config["profile"]) / "Nearpane/host-configuration.json") != profile["hostConfigurationSHA256"]):
+                            raise ValueError("originalProfileDirectoryOrHostConfigurationChanged")
                         restart = restart_same_profile(executable, controller, config, engine, checkpoint, worker,
-                                                       ledger_path, retained, directory, env)
-                        result["sameProfileRestart"] = restart["status"]
+                                                       ledger_path, retained, directory, env, fixtures)
+                        if profile_identity(config["profile"]) != prior["directoryIdentity"]:
+                            restart.update(status="UNKNOWN", cleanup=False, reason="originalProfileDirectoryChanged")
+                        result["sameProfileRestart"] = restart.get("sameProfileSelection", "UNKNOWN")
                         result["restartReceipt"] = restart
                         result.update(status="PASS" if restart["status"] == "PASS" else "UNKNOWN", cleanup=restart["cleanup"],
                                       reason="crashReturnAndSameProfileR4RestartConfirmed" if restart["status"] == "PASS"
@@ -226,8 +335,18 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
             except subprocess.TimeoutExpired:
                 result.update(status="UNKNOWN", reason="disposableHostStillRunning")
         normal = directory / "product-result.json"
-        if not result["hostKilled"] and normal.is_file():
-            result["cleanup"] = json.loads(normal.read_text()).get("cleanup") is True
-        result["workerDiagnostics"] = [str(p.relative_to(directory)) for p in (directory / "profile").rglob("spaces-worker-*.jsonl")]
+        if not result["hostKilled"] and child is not None and normal.is_file():
+            try:
+                stopped = json.loads(normal.read_text())
+                own = (stopped.get("hostPID") == child.pid and child.poll() is not None
+                       and stopped.get("purpose") == "hostCrash" and stopped.get("nonce") == config["nonce"]
+                       and profile_matches(stopped.get("profile"), config["profile"]) and stopped.get("cleanup") is True)
+                proof = completed_profile(config, stopped, executable)
+                result["abortedCrashProfileReturn"] = proof
+                result["cleanup"] = own and confirm_home_and_workers(
+                    controller, readback_configuration(engine, {}, executable, "home"), proof, directory, "after-abort", env)
+            except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+                result.update(cleanup=False, cleanupError=str(error))
+        result["workerDiagnostics"] = [str(p.relative_to(Path(config["profile"]))) for p in Path(config["profile"]).rglob("spaces-worker-*.jsonl")]
         atomic(directory / "host-crash-result.json", result)
     return result
