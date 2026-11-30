@@ -1,0 +1,189 @@
+// Observe only an explicitly enrolled Host and one of its owned on-screen windows.
+// All content comparisons happen in memory. Never output note/voice/pasteboard text.
+import AppKit
+import ApplicationServices
+import Security
+import Darwin
+
+@_silgen_name("_AXUIElementGetWindow")
+private func number(_ element: AXUIElement, _ number: UnsafeMutablePointer<CGWindowID>) -> AXError
+private struct Refused: Error { let reason: String; init(_ reason: String) { self.reason = reason } }
+private typealias Row = [String: Any]
+private func need(_ test: Bool, _ reason: String) throws { if !test { throw Refused(reason) } }
+private func stamp(_ pid: pid_t) -> UInt64 {
+    var p = proc_bsdinfo()
+    let n = Int32(MemoryLayout.size(ofValue: p))
+    guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &p, n) == n, p.pbi_uid == getuid() else { return 0 }
+    return p.pbi_start_tvsec * 1_000_000 + p.pbi_start_tvusec
+}
+private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String) throws {
+    var b = [CChar](repeating: 0, count: 4096)
+    var live: SecCode?, code: SecStaticCode?, info: CFDictionary?
+    try need(stamp(pid) == born && born > 0 && proc_pidpath(pid, &b, UInt32(b.count)) > 0 &&
+             String(cString: b) == path && SecCodeCopyGuestWithAttributes(nil,
+             [kSecGuestAttributePid as String: pid] as CFDictionary, [], &live) == errSecSuccess, "hostIdentity")
+    guard let live, SecCodeCheckValidity(live, [], nil) == errSecSuccess,
+          SecCodeCopyStaticCode(live, [], &code) == errSecSuccess, let code,
+          SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+          let hashData = (info as? Row)?[kSecCodeInfoUnique as String] as? Data,
+          hashData.map({ String(format: "%02x", $0) }).joined() == hash, stamp(pid) == born else { throw Refused("liveCode") }
+}
+private func value(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
+    var result: CFTypeRef?
+    return AXUIElementCopyAttributeValue(el, name as CFString, &result) == .success ? result : nil
+}
+private func children(_ el: AXUIElement) throws -> [AXUIElement] {
+    var result: CFTypeRef?
+    let status = AXUIElementCopyAttributeValue(el, kAXChildrenAttribute as CFString, &result)
+    if status == .noValue || status == .attributeUnsupported { return [] }
+    guard status == .success, let arr = result as? [AXUIElement] else { throw Refused("childrenUnavailable") }
+    return arr
+}
+private func frame(_ e: AXUIElement) -> CGRect? {
+    var p = CGPoint.zero, s = CGSize.zero
+    guard let pos = value(e, kAXPositionAttribute), let size = value(e, kAXSizeAttribute),
+          CFGetTypeID(pos) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID(),
+          AXValueGetValue(pos as! AXValue, .cgPoint, &p), AXValueGetValue(size as! AXValue, .cgSize, &s) else { return nil }
+    return CGRect(origin:p, size:s)
+}
+private func nodes(_ root: AXUIElement, _ pid: pid_t) throws -> [AXUIElement] {
+    var queue = [root], seen = Set<AXUIElement>(), result: [AXUIElement] = []
+    while let e = queue.popLast() {
+        guard seen.insert(e).inserted else { continue }
+        var owner: pid_t = 0
+        try need(seen.count <= 2500 && AXUIElementGetPid(e, &owner) == .success && owner == pid, "foreignOrTruncatedTree")
+        result.append(e); queue.append(contentsOf: try children(e))
+    }
+    return result
+}
+private func unique(_ a: [AXUIElement], _ id: String) throws -> AXUIElement {
+    let matches = a.filter { value($0, kAXIdentifierAttribute) as? String == id }
+    guard matches.count == 1 else { throw Refused("missingOrAmbiguousControl") }
+    return matches[0]
+}
+private func panel(_ app: AXUIElement, _ pid: pid_t, _ id: UInt32) throws -> AXUIElement {
+    let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row]
+    try need(cg?.contains { ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid &&
+                            ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == id } == true, "ownedVisibleWindowMissing")
+    guard let all = value(app, kAXWindowsAttribute) as? [AXUIElement] else { throw Refused("windowListUnavailable") }
+    let selected = all.filter { var n: CGWindowID = 0; return number($0, &n) == .success && n == id }
+    guard selected.count == 1 else { throw Refused("ambiguousAXWindow") }
+    return selected[0]
+}
+private func bounds(_ e: AXUIElement, in p: AXUIElement) throws -> CGRect {
+    guard let r = frame(e), let f = frame(p), !r.isEmpty, f.contains(r) else { throw Refused("controlOutsidePanel") }
+    return r
+}
+private func rect(_ r: CGRect) -> [Double] { [r.minX,r.minY,r.width,r.height] }
+private func until<T>(_ read: () throws -> T?) throws -> T {
+    let deadline = ProcessInfo.processInfo.systemUptime + 2
+    repeat {
+        if let value = try read() { return value }
+        RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.025))
+    } while ProcessInfo.processInfo.systemUptime < deadline
+    throw Refused("controlTransitionTimedOut")
+}
+private func run() throws -> Row {
+    let a = Array(CommandLine.arguments.dropFirst())
+    guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let window = UInt32(a[5]),
+          let nonce = UUID(uuidString:a[6]), let workerPID = pid_t(a[7]), let workerBirth = UInt64(a[8]),
+          pid != workerPID, pid > 1, workerPID > 1, workerBirth > 0, AXIsProcessTrusted() else { throw Refused("enrollmentOrAX") }
+    let action = a[0], app = AXUIElementCreateApplication(pid), start = ProcessInfo.processInfo.systemUptime
+    let validate = { try verified(pid,born,a[3],a[4]); try need(stamp(workerPID) == workerBirth,"originalWorkerGone") }
+    try validate()
+    let p = try panel(app,pid,window), entries = try nodes(p,pid)
+    var out: Row = ["schema":1,"case":action,"nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
+                    "hostCDHash":a[4],"hostExecutable":a[3],"workerPID":workerPID,"workerBirth":workerBirth,
+                    "window":window,"start":start]
+    switch action {
+    case "workspace-copy":
+        let toggle = try unique(entries,"voice-capture-toggle"), copy = try unique(entries,"voice-copy")
+        _ = try bounds(toggle,in:p); _ = try bounds(copy,in:p)
+        try need(value(toggle,kAXValueAttribute) as? String == "暂停" && value(copy,kAXEnabledAttribute) as? Bool == true, "voiceNotPausedOrCopyDisabled")
+        let lines = entries.filter { (value($0,kAXIdentifierAttribute) as? String)?.hasPrefix("voice-transcript-") == true }
+        guard lines.count == 1, let id = value(lines[0],kAXIdentifierAttribute) as? String,
+              let uuid = UUID(uuidString:String(id.dropFirst("voice-transcript-".count))),
+              value(lines[0],kAXRoleAttribute) as? String == kAXTextAreaRole,
+              let text = value(lines[0],kAXValueAttribute) as? String, !text.isEmpty else { throw Refused("needSingleControlledVoiceLine") }
+        guard let textFrame = frame(lines[0]), let panelFrame = frame(p), textFrame.intersects(panelFrame) else { throw Refused("voiceLineNotVisible") }
+        let pasteboard = NSPasteboard.general, old = pasteboard.changeCount
+        try validate()
+        let pressed = ProcessInfo.processInfo.systemUptime
+        try need(AXUIElementPerformAction(copy,kAXPressAction as CFString) == .success, "voiceCopyPressRefused")
+        let new: Int = try until { pasteboard.changeCount > old ? pasteboard.changeCount : nil }
+        try need(pasteboard.changeCount == new && pasteboard.string(forType:.string) == text && pasteboard.changeCount == new &&
+                 value(lines[0],kAXValueAttribute) as? String == text && value(toggle,kAXValueAttribute) as? String == "暂停", "changedVoiceOrIncorrectBoard")
+        out.merge(["captureState":"paused","line":uuid.uuidString,"lineFrame":rect(textFrame),"panelFrame":rect(panelFrame),
+                   "copyControl":"voice-copy","press":pressed,"axError":0,"clipboardBefore":old,"clipboardAfter":new,
+                   "newStringEqualsOriginalSingleAXLine":true]) { _,n in n }
+    case "workspace-note":
+        let editor = try unique(entries,"quick-notes-editor")
+        let box = try bounds(editor,in:p)
+        try need(value(editor,kAXRoleAttribute) as? String == kAXTextAreaRole, "notSidebarNoteEditor")
+        let shown = ProcessInfo.processInfo.systemUptime
+        try validate()
+        try need(AXUIElementPerformAction(editor,kAXShowMenuAction as CFString) == .success, "noteContextMenuRefused")
+        let item: AXUIElement = try until {
+            // A presented context menu may be attached to its application or editor.
+            var roots = [editor]
+            if let appChildren = try? children(app) { roots += appChildren.filter { value($0,kAXRoleAttribute) as? String == kAXMenuRole } }
+            let items = try roots.flatMap { try nodes($0,pid) }
+            let exact = Set(items.filter { value($0,kAXRoleAttribute) as? String == kAXMenuItemRole &&
+                value($0,kAXTitleAttribute) as? String == "结束当前记录" &&
+                value($0,kAXEnabledAttribute) as? Bool == true })
+            return exact.count == 1 ? exact.first : nil
+        }
+        try validate()
+        let press = ProcessInfo.processInfo.systemUptime
+        try need(AXUIElementPerformAction(item,kAXPressAction as CFString) == .success, "noteEndRefused")
+        let _: AXUIElement = try until {
+            let live = try nodes(try panel(app,pid,window),pid)
+            guard !live.contains(where: { value($0,kAXIdentifierAttribute) as? String == "quick-notes-editor" }) else { return nil }
+            return try? unique(live,"quick-notes-start")
+        }
+        out.merge(["editor":"quick-notes-editor","editorFrame":rect(box),"showMenu":shown,"press":press,"action":"结束当前记录",
+                   "axError":0,"returnedControl":"quick-notes-start"]) { _,n in n }
+    case "release-preset":
+        _ = try unique(entries,"module-management")
+        let prefixes = ["module-enabled-","module-download-","module-delete-"]
+        let ids = entries.compactMap { e -> String? in
+            guard let id = value(e,kAXIdentifierAttribute) as? String, let prefix = prefixes.first(where:id.hasPrefix) else { return nil }
+            return String(id.dropFirst(prefix.count))
+        }
+        out["managedModuleIDs"] = Array(Set(ids)).sorted()
+        out["managementControl"] = "module-management"
+    case "release-files":
+        let tray = try unique(entries,"tray-content")
+        let box = try bounds(tray,in:p), clip = try nodes(tray,pid)
+        var files = [Row](), screenshots = 0, voice = 0, notes = 0
+        for e in entries {
+            let id = value(e,kAXIdentifierAttribute) as? String ?? ""
+            if id.hasPrefix("voice-") { voice += 1 }
+            if id.hasPrefix("quick-notes-") { notes += 1 }
+        }
+        for e in clip {
+            let id = value(e,kAXIdentifierAttribute) as? String ?? ""
+            if id.hasPrefix("tray-saved-screenshot-") { screenshots += 1 }
+            if id.hasPrefix("tray-saved-file-"), let uuid = UUID(uuidString:String(id.dropFirst("tray-saved-file-".count))), let r = frame(e), !r.isEmpty {
+                files.append(["id":uuid.uuidString,"frame":rect(r),"fullyVisible":box.contains(r)])
+            }
+        }
+        out.merge(["trayFrame":rect(box),"fileCells":files,"screenshotCells":screenshots,"voiceControls":voice,"noteControls":notes]) { _,n in n }
+    default: throw Refused("unknownCase")
+    }
+    try validate()
+    _ = try panel(app,pid,window)
+    out["end"] = ProcessInfo.processInfo.systemUptime
+    return out
+}
+@main private enum Main {
+    static func main() {
+        do {
+            let result = try run()
+            FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:result, options:.sortedKeys))
+        } catch {
+            FileHandle.standardError.write(Data(((error as? Refused)?.reason ?? "observationUnavailable").utf8))
+            exit(2)
+        }
+    }
+}

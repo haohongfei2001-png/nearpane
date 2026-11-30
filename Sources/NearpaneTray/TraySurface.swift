@@ -34,6 +34,7 @@ public struct TraySurface: View {
                             case .shot(let id):
                                 if let row = module.displayedRows.first(where: { $0.id == id }) {
                                     thumbnail(row, cell: cell, unit: viewport.naturalSize.width / 246)
+                                        .accessibilityIdentifier("tray-saved-screenshot-" + id.uuidString)
                                 }
                             case .camera:
                                 if module.expanded {
