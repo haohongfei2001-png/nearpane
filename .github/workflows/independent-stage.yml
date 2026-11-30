@@ -64,6 +64,7 @@ jobs:
           git fetch --no-tags --depth=1 origin "$BASELINE_SHA"
           test "$(git rev-parse "$BASELINE_SHA")" = "$BASELINE_SHA"
           python3 -B scripts/acceptance/independent-stage/test_compare.py
+          python3 -B scripts/acceptance/independent-stage/test_selection_timing.py
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           path: baseline
@@ -126,6 +127,7 @@ jobs:
       - name: Validate comparison and cleanup contracts
         run: |
           python3 -B scripts/acceptance/independent-stage/test_compare.py
+          python3 -B scripts/acceptance/independent-stage/test_selection_timing.py
           python3 -B scripts/acceptance/independent-stage/test_lifecycle_runner.py
       - name: Build one complete Release donor
         run: |

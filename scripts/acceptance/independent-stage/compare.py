@@ -21,6 +21,7 @@ import sys
 import uuid
 
 from run import ROOT, TRACE_VARIABLES, atomic, runtime_checks, select_toolchain
+from selection_timing import METRICS as SELECTION_METRICS
 
 MEASUREMENT_SOURCE = "Sources/NearpaneUI/IndependentStageAcceptance.swift"
 TRACE_POLICIES = {"code": {"A": "diagnostic", "B": "diagnostic"},
@@ -115,6 +116,43 @@ def singleton_samples(product, iterations):
                       "inputUptime": first["inputUptime"], "confirmedUptime": last["uptime"]}
     return {"samples": rows, "missingOrInvalidSteps": rejected,
             "rawNearestRankSummary": product.get("switchLatencyMS")}
+
+
+def selection_stage_comparison(runs, complete, comparison_kind="code"):
+    """Missing stages stay missing; unmatched partial samples never claim a gain."""
+    result = {"schema": 1, "qualificationGranted": False,
+              "scope": "observation bounds from matching selectionTimingSchema=1 donors; no presented-frame claim",
+              "metrics": {}}
+    for metric in SELECTION_METRICS:
+        stages = result["metrics"][metric] = {}
+        for group in ("cold", "warm"):
+            values = {"A": [], "B": []}
+            available = True
+            for run in runs:
+                timing = run.get("selectionTiming") or {}
+                rows = timing.get("samples", []) if timing.get("schema") == 1 else []
+                wanted = {step for step in run["measurement"]["samples"]
+                          if (step == "singletonCycle/0") == (group == "cold")}
+                found = {}
+                for row in rows:
+                    entry = row.get("metrics", {}).get(metric, {})
+                    duration = entry.get("durationMS")
+                    if row.get("step") in wanted and entry.get("status") == "OBSERVED" and (
+                            type(duration) in (int, float) and math.isfinite(duration) and duration >= 0):
+                        if row["step"] in found:
+                            available = False
+                        found[row["step"]] = duration
+                available = available and set(found) == wanted
+                values[run["label"]].extend(found.values())
+            stats = {label: distribution(values[label]) for label in "AB"}
+            stats["status"] = "COMPARABLE" if complete and available and all(values.values()) else "INCOMPLETE"
+            if stats["status"] == "COMPARABLE":
+                if comparison_kind == "instrumentation":
+                    stats["diagnosticMinusProductionMedianMS"] = stats["A"]["medianMS"] - stats["B"]["medianMS"]
+                else:
+                    stats["candidateMinusBaselineMedianMS"] = stats["B"]["medianMS"] - stats["A"]["medianMS"]
+            stages[group] = stats
+    return result
 
 
 def cleanup_gate(result, directory):
@@ -257,6 +295,7 @@ def comparison(runs, order, iterations, product_scenario="full", comparison_kind
                 values["candidateMinusBaselineMedianMS"] = delta
                 values["candidateMedianChangePercent"] = 100 * delta / values["A"]["medianMS"]
         result[group] = values
+    result["selectionStages"] = selection_stage_comparison(runs, complete, comparison_kind)
     return result
 
 
@@ -294,7 +333,8 @@ def collect(output, env, archive, bundles, order, iterations, initial_host, prod
                    "tracePolicy": result.get("tracePolicy"), "traceEnvironment": result.get("traceEnvironment"),
                    "actualR4Inputs": product.get("actualR4Inputs"), "productQualificationGranted": product.get("qualificationGranted"),
                    "originalOverall": result.get("overall"), "cleanup": gate, "conditions": fixture_conditions(directory),
-                   "measurement": singleton_samples(product, iterations)}
+                   "measurement": singleton_samples(product, iterations),
+                   "selectionTiming": product.get("selectionTiming")}
             atomic(directory / "comparison-run.json", run)
             report["runs"].append(run)
             report["comparison"] = comparison(report["runs"], order, iterations, product_scenario, comparison_kind)

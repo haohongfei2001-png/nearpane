@@ -79,6 +79,7 @@ import Security
         catch { return 2 }
         let output = URL(fileURLWithPath: config.output).standardizedFileURL
         var report: [String: Any] = ["schema": 1, "status": "BLOCKED", "reason": "preflight",
+            "selectionTimingSchema": 1,
             "nonce": config.nonce.uuidString.lowercased(), "purpose": config.purpose ?? "product",
             "productScenario": config.productScenario ?? "full",
             "actualR4Inputs": 0, "foreignWindowReadback": false, "cleanup": true,
@@ -133,6 +134,9 @@ import Security
         guard targets.count == 3, Set(targets.map(\.home)).count == 1 else {
             report["reason"] = "sameOrdinaryDesktopRequired"; save(); return 2
         }
+        record("R4PhysicalBaseline", ["windows": targets.map {
+            ["pid": $0.fixture.pid, "number": $0.window.number, "space": $0.home, "onScreen": true] as [String: Any]
+        }])
         let original = NSWorkspace.shared.frontmostApplication
         let originalImage = original.flatMap { try? NearpaneCore.OrdinaryProcessImage.read($0.processIdentifier) }
         let support = URL(fileURLWithPath: config.profile).appendingPathComponent("Nearpane")
@@ -321,10 +325,18 @@ import Security
                 let physicalDeadline = pressedAt + 8
                 record("R4AccessibilityButton", ["group": group.uuidString, "window": target.window.number,
                     "step": phase, "exactMember": exactMember, "route": route,
+                    "selection": selectionGeneration.uuidString, "newSelection": selectionGeneration != priorGeneration,
                     "inputUptime": pressedAt, "physicalDeadlineUptime": physicalDeadline])
                 let remaining = max(0, physicalDeadline - ProcessInfo.processInfo.systemUptime)
                 let readings = await waitForState(targets, visible: visible, focus: target, seconds: remaining,
-                    diagnostic: { report["lastR4SwitchReadback"] = $0 })
+                    diagnostic: {
+                        report["lastR4SwitchReadback"] = $0
+                        // Reuse the existing physical reads. Poll completion is an
+                        // observation bound, never a first presented frame or an
+                        // extra permission to dispatch.
+                        record("R4PhysicalPoll", ["step": phase, "selection": selectionGeneration.uuidString,
+                            "observation": $0])
+                    })
                 guard let readings, ProcessInfo.processInfo.systemUptime < physicalDeadline else {
                     savePanel(controller.window, to: output.appendingPathComponent("r4-readback-failed.png"))
                     throw Failure(reason: "R4SwitchReadbackFailed")
@@ -332,6 +344,7 @@ import Security
                 let latencyMS = (ProcessInfo.processInfo.systemUptime - pressedAt) * 1000
                 switchLatenciesMS.append(latencyMS)
                 record("R4SwitchConfirmed", ["window": target.window.number, "step": phase, "observations": readings,
+                    "selection": selectionGeneration.uuidString,
                     "pressToDoubleReadMS": latencyMS])
                 savePanel(controller.window, to: output.appendingPathComponent("r4-\(actualInputs).png"))
                 feed.changed()

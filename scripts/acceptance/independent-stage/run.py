@@ -22,6 +22,7 @@ from build import build, ROOT
 from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import run_host_crash
 from package import package
+from selection_timing import read_navigation_trace, summarize as summarize_selection_timing
 
 HERE = Path(__file__).resolve().parent
 TRACE_VARIABLES = ("NP_SPACES_TOPOLOGY_TRACE", "NP_SPACES_LAUNCH_TRACE")
@@ -612,6 +613,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 receipt = product_dir / "product-result.json"
                 product = json.loads(receipt.read_text()) if receipt.exists() else {
                     "status": "UNKNOWN", "reason": "productTerminalReceiptMissing", "process": product_process, "cleanup": False}
+                timing = summarize_selection_timing(product, read_navigation_trace(out / "product.stderr.log"))
+                atomic(product_dir / "selection-timing.json", timing)
+                product["selectionTiming"] = timing
                 product["hostSampling"] = sampling_policy
                 product["hostCrashRecovery"] = "NOT_RUN"
                 product.update({key: "NOT_RUN" for key in LIFECYCLE_CHECKS})

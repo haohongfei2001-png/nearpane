@@ -447,6 +447,11 @@ struct CrossSpaceFocusContinuity {
         }
         activeSelection?.revoke()
         generation = UUID(); issue = nil
+        IndependentStageTrace.record("navigation-selection-accepted", [
+            "job": generation.uuidString, "stage": stage, "selection": selection,
+            "epoch": ownershipEpoch.uuidString, "pending": pending.count, "running": running,
+            "precedingJob": activeObservationJob?.token.uuidString as Any? ?? NSNull()
+        ])
         let activity = userActivity ? SidebarUserActivity(job: generation, end: beginUserActivity()) : nil
         if let prepare { prepare() } else { windowSwitch.cancel() }
         let submitted = Job(token: generation, epoch: ownershipEpoch, selection: selection, stage: stage,
@@ -474,6 +479,12 @@ struct CrossSpaceFocusContinuity {
                     runningUserActivity = nil
                     job.activity?.completeJob()
                     job.completion?.finish(result)
+                    let succeeded: Bool
+                    if case .success = result { succeeded = true } else { succeeded = false }
+                    IndependentStageTrace.record("navigation-job-finished", [
+                        "job": job.token.uuidString, "successful": succeeded,
+                        "epoch": job.epoch.uuidString, "pending": pending.count
+                    ])
                 }
                 IndependentStageTrace.record("navigation-dequeue", ["stage": job.stage,
                     "job": job.token.uuidString, "userActivity": job.activity != nil,

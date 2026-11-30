@@ -240,6 +240,37 @@ sample count, p50, p95 and maximum. `windowPreviewMetrics` is captured before
 shutdown to retain thumbnail request/cache/stream counters. These observations
 are reported as measurements, not as a performance acceptance threshold.
 
+`selectionTimingSchema=1` additionally preserves the already performed physical
+polls and correlates each real input with its navigation generation. After the
+Host exits, `selection-timing.json` and the runtime summary separate these six
+metrics; no extra native read, wait, retry or acceptance deadline is introduced:
+
+| Field | What is actually observed |
+| --- | --- |
+| `feedbackPresented` | `null`: this harness has no compositor/presented-frame feedback observation. `acceptedModel` separately times acceptance of the selection generation; it is only a lower bound. |
+| `firstWindowChangeObserved` | First existing poll showing different native membership or on-screen state from a preceding verified baseline for the same PID/window. It records the baseline and read interval; a focus-only change has no sample. |
+| `targetGroupUsableObserved` | First existing complete physical poll that matches original identities, membership, visibility, geometry and exact foreground focus. Its read end bounds this observation; it does not measure first presented pixels. |
+| `completePhysicalConfirmation` | The unchanged `pressToDoubleReadMS` after two nonoverlapping matching physical reads. |
+| `transactionWorkFinished` | End of this navigation job and every retained completion hold, whichever is later; the successful/failed outcome is retained. This is separate from physical usability and is not a global WAL/Guardian recovery proof. |
+| `inputQueueWait` | This actual input's selection admission to dequeue, including scheduling; successive samples measure how preceding work delays the next input. |
+
+Physical sampling begins after the external AX action acknowledgement and can
+miss the exact instant of a change. The receipt records observation bounds,
+including read-start, read-end and receipt time. Missing evidence remains `null`,
+never zero; without diagnostic navigation traces, queue and transaction-tail
+metrics are unavailable. The first baseline is the existing fixture identity,
+visibility and membership read. Subsequent baselines use earlier verified polls.
+Their timestamps remain in the report so elapsed time between observations is
+not silently presented as an exact mutation timestamp.
+
+The comparator retains the original double-confirmation metric and adds
+`selectionStages`. A stage receives a comparison delta only when all expected
+matching samples are present for both donors. Actual feedback stays incomplete
+until native visual measurement is supplied. Both code donors must include this
+same measurement schema and exact-member acceptance fix: the acceptance-source
+blob guard intentionally requires a new controlled baseline after these hooks
+change. Historical comparisons retain their original metric and qualification.
+
 `FOREIGN_ENGINE_PASS` proves only the stated candidate-engine foreign-window
 sequence on the recorded host. `PRODUCT_R4_PASS` additionally requires actual
 production R4 presses and physical readback. Exact-target results require

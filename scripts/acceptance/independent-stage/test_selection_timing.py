@@ -1,0 +1,136 @@
+import copy
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from selection_timing import read_navigation_trace, summarize
+from compare import selection_stage_comparison
+
+
+def source():
+    token, epoch, step = "job-1", "epoch-1", "singletonCycle/0"
+    original = [{"pid": 1001, "number": 51, "space": 12, "onScreen": True},
+                {"pid": 1002, "number": 52, "space": 12, "onScreen": True}]
+    changed = [original[0], dict(original[1], space=14, onScreen=False)]
+    def poll(start, end, verified):
+        return {"phase": "R4PhysicalPoll", "selection": token, "step": step,
+                "observation": {"readStart": start, "readEnd": end, "received": end + .001,
+                                "verified": verified, "windows": changed, "focus": {"verified": verified}}}
+    product = {"status": "FAIL", "selectionTimingSchema": 1, "events": [
+        {"phase": "R4PhysicalBaseline", "uptime": 99, "windows": original},
+        {"phase": "R4AccessibilityButton", "selection": token, "newSelection": True,
+         "step": step, "route": "externalAXPress", "inputUptime": 100},
+        poll(100.15, 100.2, False), poll(100.3, 100.32, True), poll(100.38, 100.4, True),
+        {"phase": "R4SwitchConfirmed", "selection": token, "step": step, "uptime": 100.421,
+         "pressToDoubleReadMS": 420,
+         "observations": [{"readStart": 100.3, "readEnd": 100.32, "received": 100.321},
+                          {"readStart": 100.38, "readEnd": 100.4, "received": 100.401}]}]}
+    trace = [{"phase": "navigation-selection-accepted", "job": token, "uptime": 100.01,
+              "epoch": epoch, "running": True, "precedingJob": "job-0"},
+             {"phase": "navigation-dequeue", "job": token, "uptime": 100.11},
+             {"phase": "navigation-job-finished", "job": token, "uptime": 100.55,
+              "epoch": epoch, "successful": True},
+             {"phase": "navigation-user-activity-end", "job": token, "uptime": 100.6}]
+    return product, trace
+
+
+class SelectionTimingTests(unittest.TestCase):
+    def test_physical_phases_and_tail_are_separate_without_presented_feedback_claim(self):
+        product, trace = source()
+        before = copy.deepcopy(product)
+        report = summarize(product, trace)
+        sample = report["samples"][0]
+        metrics = sample["metrics"]
+        for name, expected in (("firstWindowChangeObserved", 200), ("targetGroupUsableObserved", 320),
+                               ("completePhysicalConfirmation", 420), ("transactionWorkFinished", 600),
+                               ("inputQueueWait", 100)):
+            self.assertAlmostEqual(metrics[name]["durationMS"], expected, places=6)
+        self.assertAlmostEqual(sample["acceptedModel"]["durationMS"], 10, places=6)
+        self.assertIsNone(metrics["feedbackPresented"]["durationMS"])
+        self.assertEqual(metrics["inputQueueWait"]["precedingJob"], "job-0")
+        self.assertEqual(report["sourceProductStatus"], "FAIL")
+        self.assertFalse(report["qualificationGranted"])
+        self.assertEqual(product, before)
+
+    def test_absent_trace_or_old_receipt_does_not_invent_zero_costs(self):
+        product, _ = source()
+        metrics = summarize(product, [])["samples"][0]["metrics"]
+        self.assertIsNone(metrics["transactionWorkFinished"]["durationMS"])
+        self.assertIsNone(metrics["inputQueueWait"]["durationMS"])
+        self.assertIsNotNone(metrics["completePhysicalConfirmation"]["durationMS"])
+        del product["selectionTimingSchema"]
+        self.assertEqual(summarize(product, [])["samples"], [])
+
+    def test_failed_identity_and_no_baseline_are_not_physical_changes(self):
+        product, trace = source()
+        for row in product["events"]:
+            if row["phase"] == "R4PhysicalPoll":
+                row["observation"]["windows"] = [{"pid": 1002, "number": 52, "space": 14,
+                    "onScreen": False, "failure": "processIdentityUnavailableOrChanged"}]
+                row["observation"]["verified"] = False
+        metrics = summarize(product, trace)["samples"][0]["metrics"]
+        self.assertIsNone(metrics["firstWindowChangeObserved"]["durationMS"])
+        self.assertIsNone(metrics["targetGroupUsableObserved"]["durationMS"])
+        product["events"] = [row for row in product["events"] if row["phase"] != "R4PhysicalBaseline"]
+        metrics = summarize(product, trace)["samples"][0]["metrics"]
+        self.assertEqual(metrics["firstWindowChangeObserved"]["reason"], "noPriorPhysicalBaseline")
+
+    def test_overlap_preinput_or_future_receipt_cannot_form_confirmation(self):
+        for mutation in ("overlap", "preinput", "future", "nan"):
+            with self.subTest(mutation=mutation):
+                product, trace = source()
+                result = product["events"][-1]
+                if mutation == "overlap": result["observations"][1]["readStart"] = 100.31
+                if mutation == "preinput": result["observations"][0]["readStart"] = 99.9
+                if mutation == "future": result["observations"][1]["received"] = 101
+                if mutation == "nan": result["pressToDoubleReadMS"] = float("nan")
+                metrics = summarize(product, trace)["samples"][0]["metrics"]
+                self.assertIsNone(metrics["completePhysicalConfirmation"]["durationMS"])
+
+    def test_duplicate_rows_and_wrong_job_do_not_borrow_a_completion(self):
+        product, trace = source()
+        trace.append(dict(trace[-1], job="different-job", uptime=150))
+        self.assertAlmostEqual(summarize(product, trace)["samples"][0]["metrics"]["transactionWorkFinished"]["durationMS"], 600)
+        trace.append(copy.deepcopy(trace[-2]))
+        self.assertIsNone(summarize(product, trace)["samples"][0]["metrics"]["transactionWorkFinished"]["durationMS"])
+        product["events"].append(copy.deepcopy(product["events"][1]))
+        for sample in summarize(product, trace)["samples"]:
+            self.assertTrue(all(value["durationMS"] is None for value in sample["metrics"].values()))
+
+    def test_changed_epoch_or_end_before_start_cannot_claim_completed_work(self):
+        product, trace = source()
+        trace[2]["epoch"] = "other-epoch"
+        self.assertIsNone(summarize(product, trace)["samples"][0]["metrics"]["transactionWorkFinished"]["durationMS"])
+        trace[2]["epoch"] = "epoch-1"
+        trace[2]["uptime"] = 99
+        self.assertIsNone(summarize(product, trace)["samples"][0]["metrics"]["transactionWorkFinished"]["durationMS"])
+
+    def test_reader_ignores_nonjson_and_missing_logs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "trace.log"
+            path.write_text("diagnostic text\n" + json.dumps(source()[1][0]) + "\n" + json.dumps({"phase": "unrelated"}))
+            self.assertEqual(len(list(read_navigation_trace(path))), 1)
+            self.assertEqual(list(read_navigation_trace(path.parent / "missing")), [])
+
+    def test_comparison_requires_all_matched_samples_and_keeps_instrumentation_separate(self):
+        product, trace = source()
+        timing = summarize(product, trace)
+        runs = [{"label": label, "measurement": {"samples": {"singletonCycle/0": {}}},
+                 "selectionTiming": copy.deepcopy(timing)} for label in "ABBA"]
+        result = selection_stage_comparison(runs, True)
+        self.assertEqual(result["metrics"]["targetGroupUsableObserved"]["cold"]["status"], "COMPARABLE")
+        self.assertEqual(result["metrics"]["feedbackPresented"]["cold"]["status"], "INCOMPLETE")
+        runs[1]["selectionTiming"]["samples"] = []
+        partial = selection_stage_comparison(runs, True)["metrics"]["targetGroupUsableObserved"]["cold"]
+        self.assertEqual(partial["status"], "INCOMPLETE")
+        self.assertNotIn("candidateMinusBaselineMedianMS", partial)
+        runs[1]["selectionTiming"] = copy.deepcopy(timing)
+        instrument = selection_stage_comparison(runs, True, "instrumentation")
+        cold = instrument["metrics"]["targetGroupUsableObserved"]["cold"]
+        self.assertIn("diagnosticMinusProductionMedianMS", cold)
+        self.assertNotIn("candidateMinusBaselineMedianMS", cold)
+
+
+if __name__ == "__main__":
+    unittest.main()
