@@ -5,7 +5,11 @@
 
 ## 12 月 1 日接续
 
-[46517636507 外部归还原件](../verification/independent-stage/yellow-document-46517636507/manifest.json) 的六次完整采样均成功，原生应用 B 的八个实体表面和 12 个 Space 可读。源应用的 AXHidden 和 fixture 内部均为 false→true→false，两个外部 API 均报告 false，但系统自然选中 Finder 后完成了归还，未调用 owner fallback。原普通文档、面板及另外五个未附着表面的全项读数保持一致。退出后的专用回读程序退出 0，但原始详情文件与命令回执重名被覆盖，单次总体结果保留 INCOMPLETE。独立新 nonce 的 [原输入框实验](../verification/independent-stage/retained-responder-46517636507/manifest.json) 从普通可见键窗开始，两枚 F18 均只送到被停放的原窗。中间一次精确原 AXTextField 的 AXFocused=false 返回 -25201。原三窗、两个夹具进程及目录已归还，实验未用于提交退休事务。
+当前源码已把同 owner 的原持有 A1 纳入应用归还。Host 传递原先已入账的 A1 身份、分组、成员、生命周期、frame 和停车 Space，worker 以自己的旧 lease、原 AX 和双向成员关系独立复核，其余未附着表面必须前后维持相同的逐项清单。此更改由 129 项 Rust 回归覆盖。真正的 Host 可单独选择 A0、按黄色、在下一击前核对退休、再从原卡归还。这个专项使用最新 Release，尚待远端结果。
+
+[快速连续选择和系统接管 46517636592](../verification/independent-stage/rapid-takeover-46517636592/manifest.json) 已在 `e1613173` 独立观测完成。两次在前序任务结束前输入，分别重叠 54.746 和 377.381 ms。C 获得精确焦点，全屏进入和退出、原三窗、原 worker 及九个原始 Space 均经读回，三个 worker 自建 Space 均已销毁。正式发行及实体手势尚待资格。此前全屏期间普通面板重新被 AppKit 排到前面的现象，现增加按该显示器当前系统全屏 Space 收起普通面板的处理；显示精简工具仍须有真实窗口证据。该差分的 25 项定向回归通过。
+
+[46517636507 外部归还原件](../verification/independent-stage/yellow-document-46517636507/manifest.json) 的六次完整采样均成功，原生应用 B 的八个实体表面和 12 个 Space 可读。源应用的 AXHidden 和 fixture 内部均为 false→true→false，两个外部 API 均报告 false，但系统自然选中 Finder 后完成了归还，未调用 owner fallback。原普通文档、面板及另外五个未附着表面的全项读数保持一致。退出后的专用回读程序退出 0，但原始详情文件与命令回执重名被覆盖，单次总体结果保留 INCOMPLETE。独立新 nonce 的 [原输入框实验](../verification/independent-stage/fresh-responder-46517636507/manifest.json) 从普通可见键窗开始，两枚 F18 均只送到被停放的原窗。中间一次精确原 AXTextField 的 AXFocused=false 返回 -25201。原三窗、两个夹具进程及目录已归还，实验未用于提交退休事务。
 
 
 当前主线已增量吸收 `eea0653a`。后续候选源码 `169e1e01` 接通了真正的原 worker 最小化事务。仅当原 notice、原输入计数、前台原进程的明确 AX noValue 和只有一个具名物理表面的完整清单均成立，才允许在原 WAL 和 ticket 下尝试隐藏原应用。系统自然选择的窗口或 Finder 桌面要以原 AX 对象保留并复核，原应用需先归还，随后原窗才可移动和清 min。原票双重读取与拒绝路径在本地 Rust 的 128 项、Swift 的 19 项最小化转移测试通过。真实 A0 带已持有的同应用 A1、多表面原应用及正式实体发行仍待验证。当前未发行 R4。
