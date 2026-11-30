@@ -786,8 +786,19 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
                 int count=np_stage_occupants(connection,sid.unsignedLongLongValue,members,8192);
                 NSMutableArray *enrolled=[NSMutableArray array];
                 for(int i=0;i<count;i++)if([numbers containsObject:@(members[i])])[enrolled addObject:@(members[i])];
-                [details addObject:@{@"space":sid,@"typeRead":@(kind),@"type":kind==1?@(type):NSNull.null,
-                    @"occupantCountRead":@(count),@"enrolledOccupants":count>=0?enrolled:NSNull.null}];
+                NSMutableDictionary *detail=[@{@"space":sid,@"typeRead":@(kind),@"type":kind==1?@(type):NSNull.null,
+                    @"occupantCountRead":@(count),@"enrolledOccupants":count>=0?enrolled:NSNull.null} mutableCopy];
+                NSDictionary *env=NSProcessInfo.processInfo.environment;
+                if([env[@"GITHUB_ACTIONS"] isEqual:@"true"]&&[env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+                   [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]&&count>=0&&count<=64){
+                    NSArray *openingOccupants=rapidNumbers(members,count);
+                    NSMutableArray *occupantOwners=[NSMutableArray array];
+                    for(NSNumber *number in openingOccupants)[occupantOwners addObject:rapidOccupantOwner(number,windows)];
+                    int remaining=np_stage_occupants(connection,sid.unsignedLongLongValue,members,8192);
+                    detail[@"openingOccupants"]=openingOccupants;detail[@"owners"]=occupantOwners;
+                    detail[@"closingOccupants"]=rapidNumbers(members,remaining);
+                }
+                [details addObject:detail];
             }
             NSArray *closing=allSpaces();
             report[@"unmatchedInventoryDiagnostic"]=@{@"opening":opening?:NSNull.null,@"closing":closing?:NSNull.null,

@@ -21,7 +21,7 @@ static uint64_t rapidProcessBirth(pid_t pid) {
         info.pbi_pid==(uint32_t)pid&&info.pbi_start_tvsec>0&&info.pbi_start_tvusec<1000000
         ?info.pbi_start_tvsec*1000000+info.pbi_start_tvusec:0;
 }
-static NSDictionary *rapidOccupantOwner(NSNumber *number) {
+static NSDictionary *rapidOccupantOwner(NSNumber *number,NSArray *enrolled) {
     NSMutableDictionary *row=[@{@"number":number,@"classification":@"unknown"} mutableCopy];
     if(number.unsignedLongLongValue>UINT32_MAX)return row;
     const void *raw=(const void *)(uintptr_t)number.unsignedIntValue;
@@ -48,7 +48,7 @@ static NSDictionary *rapidOccupantOwner(NSNumber *number) {
     if(started&&started==closing){
         if(valid==errSecSuccess&&identity==errSecSuccess&&[identifier isKindOfClass:NSString.class])
             row[@"classification"]=@"appleSignedOccupant";
-        for(NSDictionary *t in targets)if([t[@"pid"] isEqual:p]&&[t[@"birth"] unsignedLongLongValue]==started&&ownerMatches(t)){
+        for(NSDictionary *t in enrolled)if([t[@"pid"] isEqual:p]&&[t[@"birth"] unsignedLongLongValue]==started&&ownerMatches(t)){
             row[@"classification"]=@"otherFixtureSurface";
             if([t[@"number"] isEqual:number]){row[@"classification"]=@"enrolledWindow";break;}
         }
@@ -82,7 +82,7 @@ static NSDictionary *rapidNativeSample(NSDictionary *target,NSArray *original,BO
             int kind=-1;int typed=np_stage_space_type(connection,sid.unsignedLongLongValue,&kind);
             int members=np_stage_occupants(connection,sid.unsignedLongLongValue,reverse,8192);
             id opening=rapidNumbers(reverse,members);NSMutableArray *owners=[NSMutableArray array];
-            if(members>=0&&members<=64)for(NSNumber *number in opening)[owners addObject:rapidOccupantOwner(number)];
+            if(members>=0&&members<=64)for(NSNumber *number in opening)[owners addObject:rapidOccupantOwner(number,targets)];
             int closing=np_stage_occupants(connection,sid.unsignedLongLongValue,reverse,8192);
             extras[sid.stringValue]=@{@"type":typed==1?@(kind):NSNull.null,@"openingOccupants":opening,
                 @"owners":owners,@"closingOccupants":rapidNumbers(reverse,closing)};
