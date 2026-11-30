@@ -1,0 +1,71 @@
+{
+  "fixtures": [
+    {
+      "birth": 1796034071457067,
+      "directory": "/Users/runner/work/_temp/independent-runtime/runtime/FixtureA",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureA.app/Contents/MacOS/FixtureA",
+      "pid": 54326,
+      "windows": [
+        {
+          "frame": [
+            120,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 54,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        },
+        {
+          "frame": [
+            400,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 1,
+          "key": false,
+          "miniaturized": false,
+          "number": 56,
+          "text": "Fixture 1 / ready",
+          "visible": true
+        }
+      ]
+    },
+    {
+      "birth": 1796034073245979,
+      "directory": "/Users/runner/work/_temp/independent-runtime/runtime/FixtureB",
+      "executable": "/Users/runner/work/_temp/independent-runtime/runtime/kit/FixtureB.app/Contents/MacOS/FixtureB",
+      "pid": 54367,
+      "windows": [
+        {
+          "frame": [
+            680,
+            180,
+            250,
+            202
+          ],
+          "fullScreen": 0,
+          "index": 0,
+          "key": false,
+          "miniaturized": false,
+          "number": 57,
+          "text": "Fixture 0 / ready",
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "iterations": 3,
+  "nonce": "6d8c4154-3e71-4bc9-8c4d-6e3d480afa4e",
+  "output": "/Users/runner/work/_temp/independent-runtime/runtime",
+  "r4Controller": "/Users/runner/work/_temp/independent-runtime/runtime/kit/Controller.app/Contents/MacOS/Controller",
+  "schema": 1,
+  "systemHelper": "/Users/runner/work/_temp/independent-runtime/runtime/kit/SplitViewHelper"
+}
