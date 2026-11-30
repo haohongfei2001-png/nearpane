@@ -41,7 +41,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, mixedSelection }
+    enum ProductScenario: String { case full, switching, rapidSelection, mixedSelection, naturalSibling }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -195,6 +195,8 @@ import Security
         var externalR4ClientConfirmed = false
         var switchLatenciesMS = [Double]()
         var productPassed = false
+        var naturalSiblingReturned = false
+        var siblingCleanupProbe: NaturalYellowSibling?
         var mixedReturned = false
         var switchingMeasured = false
         var rapidSelectionMeasured = false
@@ -747,6 +749,94 @@ import Security
                 report["reason"] = "rapidSelectionAwaitingProductionReturn"
                 break scenario
             }
+            if productScenario == .naturalSibling {
+                let first = targets[0], sibling = targets[1]
+                guard first.fixture.pid == sibling.fixture.pid, first.fixture.birth == sibling.fixture.birth,
+                      first.home == sibling.home, first.frame.intersection(sibling.frame).isEmpty,
+                      let initial = groupIDs[first.window.number], let siblingID = groupIDs[sibling.window.number] else {
+                    throw Failure(reason: "naturalSiblingInitialPairUnavailable")
+                }
+                try await selectR4(0, group: initial, visible: [first.window.number], phase: "naturalSiblingPrepare", requireSettlement: true)
+                guard let held = feed.stageEngine.heldGroups.first(where: { $0.id == siblingID && $0.state.window == sibling.key }) else {
+                    throw Failure(reason: "naturalSiblingHeldPartnerUnavailable")
+                }
+                let scope = held.scope
+                let live: @MainActor () -> Bool = { IndependentStagePolicy.candidateRequested && IndependentStagePolicy.candidatePIDs == pids }
+                try await IndependentStageGroupEditing.enqueue(.joinCurrent, held: held, in: feed, current: live).value()
+                let pair = [first, sibling].map(\.window.number)
+                guard let combined = feed.groups.groups(in: scope).first(where: { Set($0.members.map(\.windowHint)) == [first.key, sibling.key] }),
+                      let originalMember = combined.members.first(where: { $0.windowHint == first.key }),
+                      let partnerMember = combined.members.first(where: { $0.windowHint == sibling.key }),
+                      let baseline = await waitForState(targets, visible: Set(pair), focus: first, seconds: 6),
+                      let probe = NaturalYellowSibling(pid: first.fixture.pid, birth: first.fixture.birth, first: first.window.number,
+                          second: sibling.window.number, index: first.window.index, executable: first.fixture.executable, home: first.home, firstFrame: first.frame, secondFrame: sibling.frame,
+                          directory: first.fixture.directory, nonce: config.nonce)
+                else { throw Failure(reason: "naturalSiblingOriginalPairUnconfirmed") }
+                siblingCleanupProbe = probe
+                let before = probe.sample()
+                var proof: [String: Any] = ["originalGroup": combined.id.uuidString, "a0": first.window.number, "a1": sibling.window.number,
+                    "originalMember": originalMember.id.uuidString, "siblingMember": partnerMember.id.uuidString, "startPhysical": baseline,
+                    "nonoverlapping": true, "beforeYellow": before, "priorR4Inputs": actualInputs, "noPostYellowFocusCommand": true]
+                func persistProof() { report["naturalSibling"] = proof; save() }
+                persistProof()
+                guard before["originalDockTileCount"] as? Int == 0, before["frontOpen"] as? UInt32 == first.window.number,
+                      before["frontClose"] as? UInt32 == first.window.number, let startOwner = before["fixture"] as? [String: Any],
+                      startOwner["a0Key"] as? Bool == true, startOwner["a0Main"] as? Bool == true, startOwner["a1Mini"] as? Bool == false,
+                      let startCommand = startOwner["command"] as? Int else { throw Failure(reason: "naturalSiblingInitialFocusOrDockUnavailable") }
+                let clicked = ProcessInfo.processInfo.systemUptime
+                async let observations = probe.observeTransition(after: clicked, seconds: 7)
+                let acknowledged = await ownerCommand(first, action: "minimize", nonce: config.nonce)
+                let readings = await observations.rows
+                proof["yellowRequested"] = clicked; proof["yellowAcknowledged"] = acknowledged; proof["samples"] = readings; persistProof()
+                let publishedBy = ContinuousClock.now.advanced(by: .seconds(4))
+                while !feed.stageEngine.heldGroups.contains(where: { $0.state.window == first.key && $0.member == originalMember.id }),
+                      ContinuousClock.now < publishedBy {
+                    try await Task.sleep(for: .milliseconds(50))
+                }
+                guard acknowledged, let natural = readings.first(where: {
+                          $0["naturalNative"] as? Bool == true && ($0["fixture"] as? [String: Any])?["command"] as? Int == startCommand + 1 }),
+                      readings.contains(where: { $0["originalDockTileCount"] as? Int == 1 && $0["a0AXMin"] as? Bool == true }),
+                      readings.suffix(2).count == 2, readings.suffix(2).allSatisfy({ $0["removedFromDock"] as? Bool == true }),
+                      let retired = feed.stageEngine.heldGroups.first(where: { $0.state.window == first.key && $0.member == originalMember.id }),
+                      retired.count == 1, retired.id != combined.id, retired.scope == scope, retired.state.visibility == .stageSpace,
+                      let remaining = feed.groups.groups(in: scope).first(where: { $0.id == combined.id }), remaining.members.count == 1,
+                      remaining.members[0].id == partnerMember.id, remaining.members[0].windowHint == sibling.key,
+                      let after = await waitForState(targets, visible: [sibling.window.number], focus: sibling, seconds: 4) else {
+                    throw Failure(reason: "naturalSiblingNativeHandoffOrRetirementUnconfirmed")
+                }
+                proof["naturalReadEnd"] = natural["end"]; proof["heldGroup"] = retired.id.uuidString
+                proof["heldMember"] = retired.member.uuidString; proof["remainingGroup"] = remaining.id.uuidString
+                proof["ownerGeneration"] = retired.owner.generation.uuidString; proof["lifetime"] = retired.state.lifetime.uuidString
+                proof["hiddenSpace"] = retired.state.hiddenSpaceID
+                proof["remainingMember"] = remaining.members[0].id.uuidString; proof["heldPhysical"] = after
+                let bystander = targets[2]
+                func bystanderCount() -> (Int, Double)? {
+                    let file = URL(fileURLWithPath: bystander.fixture.directory).appendingPathComponent("state.json")
+                    guard let data = try? Data(contentsOf: file), let row = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                          row["pid"] as? Int32 == bystander.fixture.pid, row["birth"] as? UInt64 == bystander.fixture.birth,
+                          (row["nonce"] as? String).flatMap(UUID.init(uuidString:)) == config.nonce,
+                          (try? OrdinaryProcessImage.read(bystander.fixture.pid))?.launch == bystander.fixture.birth,
+                          let count = row["probeAppKeyDownCount"] as? Int, let time = row["uptime"] as? Double else { return nil }
+                    return (count, time)
+                }
+                let countBefore = bystanderCount()
+                var input = await probe.testSiblingInput()
+                let countAfter = bystanderCount()
+                let bystanderUnaffected = countBefore != nil && countAfter != nil && countBefore?.0 == countAfter?.0 &&
+                    (countAfter?.1 ?? 0) > (input["posted"] as? Double ?? .infinity)
+                input["bystanderUnaffected"] = bystanderUnaffected
+                input["confirmed"] = bystanderUnaffected && input["confirmed"] as? Bool == true
+                proof["siblingInput"] = input; persistProof()
+                guard input["confirmed"] as? Bool == true else { throw Failure(reason: "naturalSiblingInputDeliveryUnconfirmed") }
+                try await selectR4(0, group: retired.id, visible: [first.window.number], phase: "naturalSiblingRestore", groupButtonOnly: true,
+                                   requireSettlement: true)
+                proof["restoredByHeldGroupPress"] = true; proof["afterRestore"] = probe.sample(); persistProof()
+                guard let final = proof["afterRestore"] as? [String: Any], final["originalDockTileCount"] as? Int == 0,
+                      final["a0AXMin"] as? Bool == false, final["frontOpen"] as? UInt32 == first.window.number,
+                      final["frontClose"] as? UInt32 == first.window.number else { throw Failure(reason: "naturalSiblingOriginalRestoreUnconfirmed") }
+                naturalSiblingReturned = true; report["foreignWindowReadback"] = true
+                break scenario
+            }
             let cyclePath = productScenario == .mixedSelection ? [0] : [0] + (0..<cycles).flatMap { _ in [1, 2, 0] }
             for (step, index) in cyclePath.enumerated() {
                 guard let group = groupIDs[targets[index].window.number] else { throw Failure(reason: "groupIdentityLost") }
@@ -1035,6 +1125,15 @@ import Security
         record("stageWindowShutdownExit", shutdown)
         IndependentStageTrace.record("shutdown-exit", shutdown)
         save()
+        if productScenario == .naturalSibling, !naturalSiblingReturned, released, let probe = siblingCleanupProbe, let first = targets.first {
+            let prior = probe.sample()
+            if prior["originalReceivers"] as? Bool == true, prior["a0AXMin"] as? Bool == true,
+               prior["a0Spaces"] as? [UInt64] == [first.home], prior["a0HomeListed"] as? Bool == true,
+               ownerFlag(first, "miniaturized") {
+                let recovered = await ownerCommand(first, action: "restore", nonce: config.nonce)
+                report["assistedOriginalNativeReturn"] = ["attempted": true, "acknowledged": recovered, "before": prior]
+            }
+        }
         let returned = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4,
             diagnostic: { report["lastShutdownReturnReadback"] = $0 })
         let physicalReturn: [String: Any] = ["confirmed": returned != nil, "observations": returned ?? []]
@@ -1059,6 +1158,9 @@ import Security
             report["status"] = "MEASUREMENT_COMPLETE"
             report["reason"] = "switchingReadBackAndProductionReturnConfirmed"
         }
+        if naturalSiblingReturned && clean {
+            report["status"] = "NATURAL_SIBLING_HOST_RETURNED"; report["reason"] = "awaitingOriginalTicketAndIndependentHome"
+        }
         if mixedReturned && clean {
             report["status"] = "MIXED_SELECTION_HOST_RETURNED"
             report["reason"] = "productReadbackReturnedAwaitingIndependentInventoryAndFixtureExit"
@@ -1074,7 +1176,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

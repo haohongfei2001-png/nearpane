@@ -27,6 +27,8 @@ import Testing
                 (purpose == nil || purpose == "product" ? .switching : nil))
             #expect(IndependentStageAcceptance.productScenario("mixedSelection", purpose: purpose) ==
                 (purpose == nil || purpose == "product" ? .mixedSelection : nil))
+            #expect(IndependentStageAcceptance.productScenario("naturalSibling", purpose: purpose) ==
+                (purpose == nil || purpose == "product" ? .naturalSibling : nil))
             #expect(IndependentStageAcceptance.productScenario("rapidSelection", purpose: purpose) ==
                 (purpose == nil || purpose == "product" ? .rapidSelection : nil))
         }

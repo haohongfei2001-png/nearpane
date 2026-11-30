@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, natural-sibling, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -155,6 +155,37 @@ jobs:
             ${{ runner.temp }}/rapid-selection/**/*.jsonl
             ${{ runner.temp }}/rapid-selection/**/*.log
             !${{ runner.temp }}/rapid-selection/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  natural-sibling:
+    name: Native same-app yellow handoff on the Release Host
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'natural-sibling') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[natural-sibling]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NEARPANE_R4_FEEDBACK_FRAMES: "0"
+      NEARPANE_RUN_ID: natural-sibling-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        run: bash scripts/build-app.sh release
+      - name: Observe native yellow handoff and restore the retired member through R4
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/natural-sibling" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario naturalSibling --iterations 1 --no-host-sampling
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-natural-sibling-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/natural-sibling/**/*.json
+            ${{ runner.temp }}/natural-sibling/**/*.jsonl
+            ${{ runner.temp }}/natural-sibling/**/*.log
+            !${{ runner.temp }}/natural-sibling/**/*.app/**
           if-no-files-found: warn
           retention-days: 30
   mixed-selection:
@@ -312,7 +343,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'source-compatibility'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'source-compatibility'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:

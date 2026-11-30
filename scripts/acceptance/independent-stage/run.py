@@ -23,6 +23,8 @@ from build import build, ROOT
 from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
+from natural_sibling import ticket_proof
+from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
 
@@ -635,7 +637,7 @@ def parked_owner_observed(focus, sealed, nonce):
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
                    trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False):
-    if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection"):
+    if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection", "naturalSibling"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
         raise ValueError("unknownTracePolicy")
@@ -688,7 +690,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace = {"status": "NOT_RUN", "reason": "notGitHubHostedAcceptance"}
     workspace_cleanup = None
     workspace_before_fixtures = None
-    if product_scenario == "mixedSelection":
+    short_baseline = product_scenario in ("mixedSelection", "naturalSibling")
+    if product_scenario == "naturalSibling":
+        env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+    if short_baseline:
         config["engineScenario"] = "mixedSelectionBaseline"
     if yellow_focus:
         config["engineScenario"] = "yellow-focus"
@@ -720,8 +725,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     # experiment. First restore the native desktop, then create
                     # fresh controlled windows and let the unchanged production
                     # controller make its own current, physical admission read.
-                    if yellow_focus or product_scenario == "mixedSelection":
-                        raise PreflightBlocked("yellowFocusWorkspaceNotReady" if yellow_focus else "mixedWorkspaceNotReady")
+                    if yellow_focus or short_baseline:
+                        raise PreflightBlocked("yellowFocusWorkspaceNotReady" if yellow_focus else "ordinaryWorkspaceNotReady")
                     if workspace.get("status") == "BLOCKED":
                         workspace_before_fixtures = ci_workspace(apps, out, env, "cleanup", "-before-fixtures")
                     if (not workspace_before_fixtures or workspace_before_fixtures.get("status") != "READY"
@@ -751,7 +756,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                            and engine.get("nonce") == nonce
                            and all(type(engine.get(k)) is int and engine[k] == 0 for k in ("windowWrites", "setupAXWrites", "fixtureFocusCommands"))
                            and engine.get("cleanup") is True and engine.get("qualificationGranted") is False)
-            if (not mixed and not yellow_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
+            if (not short_baseline and not yellow_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
                     and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0
                     and engine.get("cleanup") is True):
                 # Separate mechanism evidence only: no invented ordinary UUID,
@@ -767,7 +772,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     platform_diagnostic = {"status": "UNKNOWN", "reason": "platformTerminalReceiptUnavailable", "cleanup": False}
                 platform_diagnostic["process"] = process
             # A raw/API success never runs an unverified product: first require complete restore.
-            if (host and engine.get("cleanup") is True and (not mixed or baseline_ok)
+            if (host and engine.get("cleanup") is True and (not short_baseline or baseline_ok)
                     and (platform_diagnostic is None or platform_diagnostic.get("cleanup") is True)):
                 phase = "productCandidate"
                 product_dir = out / "product"
@@ -796,8 +801,19 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 product.update({key: "NOT_RUN" for key in LIFECYCLE_CHECKS})
                 product["lifecycleReceipt"] = {"status": "NOT_RUN", "reason":
                     {"switching": "switchingMeasurementOnly", "rapidSelection": "rapidSelectionMeasurementOnly",
-                     "mixedSelection": "mixedSelectionMeasurementOnly"}.get(
+                     "mixedSelection": "mixedSelectionMeasurementOnly", "naturalSibling": "naturalSiblingOnly"}.get(
                         product_scenario, "mainR4AndCrashRestartCleanupRequired")}
+                if product_scenario == "naturalSibling":
+                    product["originalTicket"] = ticket_proof(product, out / "product.stderr.log")
+                    workers = profile_return(product_dir, [product_dir / "profile"])
+                    owner = str((product.get("naturalSibling") or {}).get("ownerGeneration", "")).lower()
+                    product["originalWorkerReturned"] = workers["confirmed"] and any(
+                        Path(w["path"]).name == "spaces-lifecycle-" + owner + ".json" and w["hostPID"] == product.get("hostPID")
+                        and w["hostBirth"] == product.get("hostBirth") for w in workers["workers"])
+                    product["originalProfileReturn"] = workers
+                    product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"],
+                        readback_configuration(engine, {}, executable, "home"), product_dir, "sibling-original-home", product_env)
+                    product["hostExit"] = product_process.get("exit")
                 if mixed:
                     home = independent_readback(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
                                                 product_dir, "mixed-original-home", product_env)
@@ -881,6 +897,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   tracePolicy=trace_policy, traceEnvironment=trace_environment,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
+    if product_scenario == "naturalSibling":
+        home = (product or {}).get("independentHomeAfterHost") or {}
+        clean = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
+                 and (not hosted or (workspace_cleanup and workspace_cleanup.get("status") == "READY" and workspace_cleanup.get("cleanup") is True)))
+        confirmed = bool(product and product.get("status") == "NATURAL_SIBLING_HOST_RETURNED" and product.get("hostExit") == 0
+                         and product.get("nonce") == nonce and product.get("purpose") == "product" and product.get("productScenario") == product_scenario
+                         and product.get("actualR4Inputs") == 2 and product.get("qualificationGranted") is False
+                         and product.get("cleanup") is True and product.get("originalWorkerReturned") is True and product.get("originalTicket", {}).get("confirmed") is True
+                         and home.get("status") == "INDEPENDENT_READBACK_PASS" and home.get("cleanup") is True and clean)
+        result.update(engine="NOT_RUN", R4ProductPath="NATURAL_SIBLING_OBSERVED" if confirmed else "INCOMPLETE",
+                      overall="INCOMPLETE", qualificationGranted=False)
     if product_scenario == "mixedSelection":
         all_returned = (len(cleanup) == 2 and all(child.get("exit") == 0 and child.get("command") == "ownedWindowQuit" for child in cleanup)
                         and (not hosted or (workspace_cleanup and workspace_cleanup.get("status") == "READY"
@@ -943,7 +970,7 @@ def main():
     p.add_argument("--scope", choices=("source", "runtime", "all"), default="all")
     p.add_argument("--archive", type=Path, help="existing production Rust static archive; built if omitted")
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
-    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "mixedSelection"), default="full",
+    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "mixedSelection", "naturalSibling"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
@@ -1020,7 +1047,9 @@ def main():
     runtime_failed = any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                          ("status", "engine", "R4ProductPath", "platformForeignMechanism", *SYSTEM_CHECKS))
     if a.scope in ("runtime", "all") and product_host is not None:
-        if a.product_scenario == "mixedSelection":
+        if a.product_scenario == "naturalSibling":
+            runtime_failed |= runtime.get("R4ProductPath") != "NATURAL_SIBLING_OBSERVED"
+        elif a.product_scenario == "mixedSelection":
             runtime_failed |= runtime.get("R4ProductPath") != "MIXED_SELECTION_COMPLETE"
         elif a.product_scenario == "rapidSelection":
             children = runtime.get("fixtureCleanup", [])
