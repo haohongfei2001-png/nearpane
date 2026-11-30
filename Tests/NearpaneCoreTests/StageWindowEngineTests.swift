@@ -258,6 +258,80 @@ import Testing
 @Suite @MainActor struct StageWindowEngineTests {
     let environment = StageEngineEnvironment(osBuild:"26A428",engineRevision:String(repeating:"a",count:40),
         hostCDHash:String(repeating:"1",count:40),hardware:"fixture",topology:"physical-fixture",windowClass:"ordinary-standard",sipEnabled:true,permissions:Set(StageVisibilityPermission.allCases))
+
+    private func warmFixture() async throws -> (EngineFixture, StageEngineSession) {
+        let fixture = EngineFixture()
+        let session = StageEngineSession(owner: .init(spacesCandidate: environment, generation: fixture.epoch, evidence: UUID()),
+            witness: fixture, transport: fixture)
+        session.intentIsCurrent = { true }
+        let initial = try await session.read(fixture.scope)
+        try await session.prepareBackend(initial)
+        return (fixture, session)
+    }
+
+    @Test func warmSelectionReadsHealthBeforeOneFreshCompleteWitness() async throws {
+        let (fixture, session) = try await warmFixture()
+        let sequence = fixture.sequence, health = fixture.healthCalls
+        var order = [String]()
+        fixture.beforeHealth = { order.append("health"); fixture.displayArea.width = 900 }
+        fixture.beforeRead = { order.append("witness") }
+        let receipt = try #require(try await session.prepareWarmSelection(fixture.scope))
+        #expect(order == ["health", "witness"])
+        #expect(fixture.healthCalls == health + 1)
+        #expect(fixture.sequence == sequence + 1)
+        #expect(receipt.sample.workArea.width == 900)
+        try session.consumeWarmSelection(receipt, sample: receipt.sample)
+        #expect(throws: StageSwitchError.interrupted) { try session.consumeWarmSelection(receipt, sample: receipt.sample) }
+        #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+    }
+
+    @Test func warmSelectionReceiptCannotSurviveAnotherReadOrReceiver() async throws {
+        let (fixture, session) = try await warmFixture()
+        let receipt = try #require(try await session.prepareWarmSelection(fixture.scope))
+        _ = try await session.read(fixture.scope)
+        #expect(throws: StageSwitchError.interrupted) { try session.consumeWarmSelection(receipt, sample: receipt.sample) }
+        let next = try #require(try await session.prepareWarmSelection(fixture.scope))
+        let other = StageEngineSession(owner: session.owner, witness: fixture, transport: fixture)
+        other.intentIsCurrent = { true }
+        #expect(throws: StageSwitchError.interrupted) { try other.consumeWarmSelection(next, sample: next.sample) }
+        try session.consumeWarmSelection(next, sample: next.sample)
+    }
+
+    @Test func warmSelectionHealthFailureNeverStartsWitnessOrWrite() async throws {
+        let (fixture, session) = try await warmFixture()
+        let sequence = fixture.sequence
+        fixture.workerHealthy = false
+        await #expect(throws: StageSwitchError.unavailable) { try await session.prepareWarmSelection(fixture.scope) }
+        #expect(fixture.sequence == sequence)
+        #expect(session.isFrozen && fixture.effects.isEmpty)
+    }
+
+    @Test func warmSelectionRechecksInputAndPermissionAfterHealthAndRead() async throws {
+        for duringHealth in [true, false] {
+            let (fixture, session) = try await warmFixture()
+            let sequence = fixture.sequence
+            var current = true
+            session.intentIsCurrent = { current }
+            if duringHealth { fixture.beforeHealth = { current = false } }
+            else { fixture.beforeRead = { fixture.health = false } }
+            await #expect(throws: StageSwitchError.interrupted) { try await session.prepareWarmSelection(fixture.scope) }
+            #expect(fixture.sequence == sequence + (duringHealth ? 0 : 1))
+            #expect(fixture.effects.isEmpty && fixture.ordinaryEffects.isEmpty)
+        }
+    }
+
+    @Test func coldOrDifferentHomeDoesNotReuseWarmPreparation() async throws {
+        let (fixture, session) = try await warmFixture()
+        let calls = fixture.healthCalls, sequence = fixture.sequence
+        let otherScope = StageGroupScope(display: fixture.scope.display, nativeSpace: UUID())
+        #expect(try await session.prepareWarmSelection(otherScope) == nil)
+        let cold = StageEngineSession(owner: session.owner, witness: fixture, transport: fixture)
+        cold.intentIsCurrent = { true }
+        #expect(try await cold.prepareWarmSelection(fixture.scope) == nil)
+        #expect(fixture.healthCalls == calls && fixture.sequence == sequence)
+        session.minimizationPending = { true }
+        await #expect(throws: StageSwitchError.interrupted) { try await session.prepareWarmSelection(fixture.scope) }
+    }
     private func qualification(_ backend: StageWindowBackend, _ comparison: StageEngineComparison? = nil) -> StageEngineQualification {
         .init(backend:backend,environment:environment,evidence:UUID(),
               checks:Dictionary(uniqueKeysWithValues:StageEngineCheck.required(for:backend).map { ($0,.pass) }),comparison:comparison ?? metrics(6))

@@ -267,6 +267,15 @@ struct PreparedSpacesDispatch {
     }
 }
 
+/// A warm owner is checked before its initial full witness. The receipt only
+/// removes the otherwise redundant post-start witness; every primitive still
+/// obtains its own fresh preflight and independent post-write confirmations.
+struct PreparedStageActivation {
+    let sample: StageWindowSample
+    fileprivate let session, token: UUID
+    fileprivate let owner: StageEngineOwner
+}
+
 @MainActor public final class StageEngineSession: StageWindowSession {
     public let owner: StageEngineOwner
     public var engineOwner: StageEngineOwner? { owner }
@@ -284,6 +293,8 @@ struct PreparedSpacesDispatch {
     private var enrolledLifetimes: [NativeSpaceWindow: UUID]?
     private let dispatchSession = UUID()
     private var preparedDispatch: UUID?
+    private var preparedBackendHome: (scope: StageGroupScope, nativeID: UInt64)?
+    private var preparedActivation: UUID?
     var intentIsCurrent: @MainActor () -> Bool = { false }
     fileprivate var newerSelectionWaiting: @MainActor () -> Bool = { false }
     var canAttemptRelease: Bool { !closed && witness.permits(owner, restoring: true) }
@@ -313,6 +324,7 @@ struct PreparedSpacesDispatch {
               heldPreparationCurrent: (@MainActor () -> Bool)? = nil,
               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         preparedDispatch = nil
+        preparedActivation = nil
         defer { preparedDispatch = nil }
         guard !closed else { throw StageSwitchError.unavailable }
         let sample: StageWindowSample
@@ -413,12 +425,51 @@ struct PreparedSpacesDispatch {
     }
 
     public func prepareBackend(_ sample: StageWindowSample) async throws {
+        preparedActivation = nil
+        preparedBackendHome = nil
         guard let native = sample.nativeID, native > 0, qualifiedHiddenState != nil, intentIsCurrent() else { throw StageSwitchError.interrupted }
         do {
             try await transport.start(owner,nativeID:native)
             try await checkHealth()
         } catch { stopAfterBackendFailure(current: intentIsCurrent()); throw error }
         guard intentIsCurrent() else { throw newerSelectionWaiting() ? StageSwitchError.superseded : .interrupted }
+        preparedBackendHome = (sample.scope, native)
+    }
+
+    /// Reorder health ahead of the only initial witness for an already-started
+    /// owner. No cached physical sample or earlier health result is reused.
+    func prepareWarmSelection(_ scope: StageGroupScope) async throws -> PreparedStageActivation? {
+        preparedActivation = nil
+        guard owner.backend == .spaces, !recovering, let home = preparedBackendHome,
+              home.scope == scope else { return nil }
+        func current() -> Bool {
+            !Task.isCancelled && !closed && !frozen && !recovering &&
+                !minimizationPending() && intentIsCurrent() && qualifiedHiddenState == .stageSpace &&
+                preparedBackendHome?.scope == home.scope && preparedBackendHome?.nativeID == home.nativeID
+        }
+        guard current() else { throw StageSwitchError.interrupted }
+        try await checkHealth()
+        guard current() else { throw StageSwitchError.interrupted }
+        let sample = try await read(scope)
+        guard current(), sample.nativeID == home.nativeID else { throw StageSwitchError.interrupted }
+        let token = UUID()
+        preparedActivation = token
+        return .init(sample: sample, session: dispatchSession, token: token, owner: owner)
+    }
+
+    func consumeWarmSelection(_ preparation: PreparedStageActivation, sample: StageWindowSample) throws {
+        let token = preparedActivation
+        preparedActivation = nil
+        let observed = preparation.sample
+        guard token == preparation.token, preparation.session == dispatchSession, preparation.owner == owner,
+              !Task.isCancelled, !closed, !frozen, !recovering, !minimizationPending(), intentIsCurrent(),
+              qualifiedHiddenState == .stageSpace, preparedBackendHome?.scope == sample.scope,
+              preparedBackendHome?.nativeID == sample.nativeID,
+              observed.scope == sample.scope, observed.generation == sample.generation,
+              observed.sequence == sample.sequence, observed.nativeID == sample.nativeID,
+              observed.workArea == sample.workArea, observed.windows == sample.windows,
+              observed.focus == sample.focus, observed.foreignFocusScope == sample.foreignFocusScope,
+              observed.frontToBack == sample.frontToBack else { throw StageSwitchError.interrupted }
     }
 
     public func rememberVisible(_ command: StageWindowCommand) async throws {
@@ -732,6 +783,8 @@ struct PreparedSpacesDispatch {
             "source": StageEngineLifecycleTrace.source(source, file, line), "generation": owner.generation.uuidString,
             "frozen": frozen, "closed": closed, "recovering": recovering, "cancelled": Task.isCancelled])
         preparedDispatch = nil
+        preparedActivation = nil
+        preparedBackendHome = nil
         witness.cancelMetadataReadScopes()
         guard !frozen, !closed else { return }
         frozen = true; transport.revoke()

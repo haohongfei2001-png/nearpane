@@ -650,7 +650,10 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         try requireCurrentIntent()
         entryStep = "initial-witness"
-        var first = try await session.read(scope)
+        let warmPreparation = try await (session as? StageEngineSession)?.prepareWarmSelection(scope)
+        var first: StageWindowSample
+        if let warmPreparation { first = warmPreparation.sample }
+        else { first = try await session.read(scope) }
         try requireCurrentIntent()
         if let resumingFrom {
             guard let previous, previous.group == group, previous.owner == session.engineOwner,
@@ -744,16 +747,20 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 }
             }
             reachedBackend = true
-            try await session.prepareBackend(first)
-            try requireCurrentIntent()
-            let postLaunch = try await session.read(scope)
-            try requireCurrentIntent()
-            guard epoch == token, session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
-                  postLaunch.scope == scope, postLaunch.generation == first.generation, postLaunch.sequence > first.sequence,
-                  postLaunch.nativeID == first.nativeID, postLaunch.workArea == first.workArea,
-                  postLaunch.windows == first.windows, postLaunch.focus == first.focus,
-                  postLaunch.foreignFocusScope == first.foreignFocusScope else { throw StageSwitchError.interrupted }
-            first = postLaunch
+            if let warmPreparation, let engine = session as? StageEngineSession {
+                try engine.consumeWarmSelection(warmPreparation, sample: first)
+            } else {
+                try await session.prepareBackend(first)
+                try requireCurrentIntent()
+                let postLaunch = try await session.read(scope)
+                try requireCurrentIntent()
+                guard epoch == token, session.qualifiedHiddenState == mechanism, session.engineOwner == owner,
+                      postLaunch.scope == scope, postLaunch.generation == first.generation, postLaunch.sequence > first.sequence,
+                      postLaunch.nativeID == first.nativeID, postLaunch.workArea == first.workArea,
+                      postLaunch.windows == first.windows, postLaunch.focus == first.focus,
+                      postLaunch.foreignFocusScope == first.foreignFocusScope else { throw StageSwitchError.interrupted }
+                first = postLaunch
+            }
             if mechanism == .stageSpace {
                 // Include the selected group's already visible windows, which
                 // may never have passed through HIDE/SHOW. These are read-only
