@@ -154,6 +154,9 @@ import NearpaneCore
 
     /// Shared with the observational wallpaper monitor; this never sends input or
     /// changes the native desktop preference. An unknown Dock read cannot create it.
+    func armWallpaperTestClick(_ marker: Int64?) { wallpaperMonitor?.armTestClick(marker) }
+    var wallpaperTestClick: [String: Any]? { wallpaperMonitor?.testClickReceipt }
+
     func setWallpaperHeld(_ held: Bool) {
         guard !stopped, wallpaperHeld != held else { return }
         let previous = windowDispatchEligible

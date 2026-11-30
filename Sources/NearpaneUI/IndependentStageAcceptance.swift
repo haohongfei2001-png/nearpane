@@ -1321,14 +1321,15 @@ import Security
             report["status"] = "PRODUCT_R4_PASS"
             report["reason"] = "realR4ButtonsDispatchedAndReadBack"
             try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopReveal", requireSettlement: true)
-            let reveal = await exerciseDesktopReveal(targets, nonce: config.nonce, feed: feed, panels: panels)
+            let reveal = await exerciseDesktopReveal(targets, nonce: config.nonce, feed: feed, panels: panels,
+                helper: config.systemHelper, output: output, cohort: cohort)
             report["nativeDesktopReveal"] = reveal["status"]
             record("nativeDesktopReveal", reveal)
             if reveal["status"] as? String == "PASS", let sibling = groupIDs[targets[1].window.number] {
                 try await selectR4(1, group: sibling, visible: [targets[1].window.number], phase: "afterDesktopRevealHeldCard")
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "returnAfterDesktopReveal")
             }
-            if reveal["inputIssued"] as? Bool == true, reveal["ordinaryGroupReturned"] as? Bool != true {
+            if reveal["inputMayHaveBeenIssued"] as? Bool == true, reveal["ordinaryGroupReturned"] as? Bool != true {
                 throw Failure(reason: "ordinaryGroupUnconfirmedAfterDesktopReveal")
             }
             // The ordinary system overview must receive restored real windows, never corner proxies.
@@ -1750,23 +1751,11 @@ import Security
         return nil
     }
 
-    private static func clickBlankDesktop(at point: CGPoint) -> Bool {
-        guard CGPreflightPostEventAccess(),
-              WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: physicalWindow(at: point)),
-              let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
-              let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left) else { return false }
-        down.setIntegerValueField(.mouseEventClickState, value: 1)
-        up.setIntegerValueField(.mouseEventClickState, value: 1)
-        CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left)?.post(tap: .cghidEventTap)
-        down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
-        return true
-    }
-
     private static func exerciseDesktopReveal(_ targets: [Target], nonce: UUID, feed: CurrentDesktopWindows,
-                                              panels: DisplayPanels) async -> [String: Any] {
-        guard let active = targets.first, CGPreflightPostEventAccess(), let point = blankDesktopPoint(),
-              currentDesktop()?.id == active.home else {
-            return ["status": "BLOCKED", "reason": "nativeBlankDesktopClickUnavailable"]
+                                              panels: DisplayPanels, helper: String?, output: URL,
+                                              cohort: SignedStageProductCohort?) async -> [String: Any] {
+        guard let active = targets.first, let helper, let point = blankDesktopPoint(), currentDesktop()?.id == active.home else {
+            return ["status": "BLOCKED", "reason": "nativeBlankDesktopClickUnavailable", "inputIssued": false]
         }
         let activePoint = CGPoint(x: active.frame.midX, y: active.frame.midY)
         guard physicalWindow(at: activePoint) == Int(active.window.number) else {
@@ -1781,9 +1770,30 @@ import Security
             hidden[target.window.number] = space
         }
         let mouse = CGEvent(source: nil)?.location
-        guard clickBlankDesktop(at: point) else { return ["status": "BLOCKED", "reason": "blankDesktopChangedBeforeClick"] }
+        func issue(_ operation: String) async -> [String: Any] {
+            let marker = Int64.random(in: 1...Int64.max)
+            panels.armWallpaperTestClick(marker)
+            return await splitInput(operation, targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
+                wallpaper: (marker, point, activePoint))
+        }
+        defer { panels.armWallpaperTestClick(nil) }
+        let sent = await issue("wallpaperEnter")
+        if sent["issued"] as? Bool == false {
+            return ["status": "BLOCKED", "reason": sent["reason"] ?? "blankDesktopChangedBeforeClick", "inputIssued": false, "entryInput": sent]
+        }
         var entered = false, heldContinuously = true, samples = 0
-        var raw = [[String: Any]](), stablePhysical = 0
+        var raw = [[String: Any]](), stablePhysical = 0, observedPhysical = false
+        func stillHeld() -> Bool {
+            targets.dropFirst().allSatisfy { target in
+                let number = target.window.number
+                guard let space = hidden[number],
+                      (NPReadWindowSpacesIncludingHidden(number) as? [UInt64]) == [space],
+                      (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.filter({ $0 == number }).count == 1,
+                      let state = cg(number), state.pid == target.fixture.pid, !state.visible,
+                      let image = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid) else { return false }
+                return image.launch == target.fixture.birth && image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+            }
+        }
         func sampleReveal() -> Bool {
             let hit = physicalWindow(at: activePoint)
             let isDesktop = WallpaperRevealMonitor.isBlankDesktop(at: activePoint, windowNumber: hit)
@@ -1803,30 +1813,27 @@ import Security
         }
         let enterDeadline = ContinuousClock.now.advanced(by: .seconds(4))
         while ContinuousClock.now < enterDeadline {
-            for (number, space) in hidden {
-                heldContinuously = heldContinuously && (NPReadWindowSpacesIncludingHidden(number) as? [UInt64]) == [space]
-                    && cg(number)?.visible == false
-            }
+            heldContinuously = stillHeld() && heldContinuously
             samples += 1
             stablePhysical = sampleReveal() ? stablePhysical + 1 : 0
-            if stablePhysical >= 2, panels.stageDisposition == .wallpaper, feed.stageEngine.wallpaperPaused { entered = true; break }
+            observedPhysical = observedPhysical || stablePhysical >= 2
+            if stablePhysical >= 2, panels.stageDisposition == .wallpaper, feed.stageEngine.wallpaperPaused,
+               matchesWallpaperInput(sent, panels.wallpaperTestClick) { entered = true; break }
             try? await Task.sleep(for: .milliseconds(80))
         }
         if entered {
             for _ in 0..<8 {
                 try? await Task.sleep(for: .milliseconds(100))
-                for (number, space) in hidden {
-                    heldContinuously = heldContinuously && (NPReadWindowSpacesIncludingHidden(number) as? [UInt64]) == [space]
-                        && cg(number)?.visible == false
-                }
+                heldContinuously = stillHeld() && heldContinuously
                 heldContinuously = heldContinuously && feed.stageEngine.wallpaperPaused
                 samples += 1
             }
         }
         // A second confirmed background click asks the OS to restore its own view.
         // If this preference is disabled, the original active window remains in place.
-        let returnClick = stablePhysical >= 2 && sampleReveal() && clickBlankDesktop(at: point)
-        if entered && !returnClick { _ = await ownerCommand(active, action: "focus", nonce: nonce) }
+        let entryReceipt = panels.wallpaperTestClick
+        let stillRevealed = stablePhysical >= 2 && sampleReveal()
+        let returning = stillRevealed ? await issue("wallpaperReturn") : nil
         var returned = false
         let returnDeadline = ContinuousClock.now.advanced(by: .seconds(8))
         while ContinuousClock.now < returnDeadline {
@@ -1843,30 +1850,52 @@ import Security
         if let mouse, let present = CGEvent(source: nil)?.location, abs(present.x - point.x) <= 1, abs(present.y - point.y) <= 1 {
             CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: mouse, mouseButton: .left)?.post(tap: .cghidEventTap)
         }
-        return ["status": !entered ? "BLOCKED" : (heldContinuously && returnClick && returned ? "PASS" : "FAIL"),
-            "reason": !entered ? "clickWallpaperDidNotProduceConfirmedNativeReveal" : "nativeDesktopRevealMeasured",
-            "input": "synthetic click on AX/WindowServer-confirmed blank desktop; no preference change",
-            "inputIssued": true,
-            "nativeRevealObserved": entered, "originalHiddenSpacesPreserved": heldContinuously,
-            "membershipSamples": samples, "physicalObservations": raw, "returnClickIssued": returnClick, "ordinaryGroupReturned": returned,
+        let returnReceipt = returning == nil ? nil : panels.wallpaperTestClick
+        let returnDelivered = returning.map { matchesWallpaperInput($0, returnReceipt) } == true
+        return ["status": !entered ? "BLOCKED" : (heldContinuously && returnDelivered && returned ? "PASS" : "FAIL"),
+            "reason": entered ? "nativeDesktopRevealMeasured" : (observedPhysical ? "nativeDesktopMovedWithoutConfirmedHostPause" : "nativeDesktopRevealUnconfirmed"),
+            "input": "external synthetic click on AX/WindowServer-confirmed blank desktop",
+            "entryInput": sent, "entryMonitor": entryReceipt as Any? ?? NSNull(),
+            "returnInput": returning as Any? ?? NSNull(), "returnMonitor": returnReceipt as Any? ?? NSNull(),
+            "physicalDesktopMoved": observedPhysical, "revealedBeforeReturnRequest": stillRevealed,
+            "entryDelivered": matchesWallpaperInput(sent, entryReceipt),
+            "hostPauseObserved": entered, "returnDelivered": returnDelivered,
+            "inputIssued": sent["issued"] ?? NSNull(), "inputMayHaveBeenIssued": sent["issued"] as? Bool != false,
+            "nativeRevealObserved": observedPhysical, "originalHiddenSpacesPreserved": heldContinuously,
+            "membershipSamples": samples, "physicalObservations": raw, "returnClickIssued": returning.map { $0["issued"] ?? NSNull() } ?? false, "ordinaryGroupReturned": returned,
             "physicalTrackpadGestureClaimed": false]
     }
 
+    static func matchesWallpaperInput(_ sent: [String: Any], _ seen: [String: Any]?) -> Bool {
+        guard sent["issued"] as? Bool == true, let marker = sent["marker"] as? Int64, marker > 0,
+              let sender = sent["senderPID"] as? Int64, sender > 1,
+              let start = sent["began"] as? Double, let end = sent["ended"] as? Double,
+              let delivered = seen?["uptime"] as? Double, start.isFinite, end.isFinite, delivered.isFinite,
+              end >= start, delivered >= start, delivered <= end + 4 else { return false }
+        return seen?["marker"] as? Int64 == marker && seen?["senderPID"] as? Int64 == sender &&
+            seen?["result"] as? String == "verifiedBlankDesktop" && seen?["heldAfterEvent"] as? Bool == true
+    }
+
     private static func splitInput(_ operation: String, targets: [Target], nonce: UUID,
-                                   helper: String, output: URL, cohort: SignedStageProductCohort?) async -> [String: Any] {
+                                   helper: String, output: URL, cohort: SignedStageProductCohort?,
+                                   wallpaper: (Int64, CGPoint, CGPoint)? = nil) async -> [String: Any] {
         guard targets.count == 3, targets[0].fixture.pid == targets[1].fixture.pid else {
-            return ["status": "BLOCKED", "reason": "sameApplicationPairRequired"]
+            return ["status": "BLOCKED", "issued": false, "reason": "sameApplicationPairRequired"]
         }
         var kit = URL(fileURLWithPath: targets[0].fixture.executable).resolvingSymlinksInPath()
         for _ in 0..<4 { kit.deleteLastPathComponent() }
         let binary = URL(fileURLWithPath: helper).resolvingSymlinksInPath()
         guard cohort.map({ $0.permitsHelper(helper) }) ?? (binary == kit.appendingPathComponent("SplitViewHelper")) else {
-            return ["status": "BLOCKED", "reason": "fixtureScopedSplitHelperRequired"]
+            return ["status": "BLOCKED", "issued": false, "reason": "fixtureScopedSplitHelperRequired"]
         }
-        let input: [String: Any] = ["operation": operation, "fixturePID": targets[0].fixture.pid,
+        var input: [String: Any] = ["operation": operation, "fixturePID": targets[0].fixture.pid,
             "fixtureBirth": targets[0].fixture.birth, "fixtureExecutable": targets[0].fixture.executable,
             "nonce": nonce.uuidString.lowercased(), "numbers": [targets[0].window.number, targets[1].window.number],
             "home": targets[0].home]
+        if cohort != nil { input["hostPhase"] = output.path }
+        if let (marker, point, center) = wallpaper {
+            input["marker"] = marker; input["desktopPoint"] = [point.x, point.y]; input["sourceCenter"] = [center.x, center.y]
+        }
         let child = Process(), request = Pipe(), response = Pipe()
         child.executableURL = binary; child.standardInput = request; child.standardOutput = response
         let errorURL = output.appendingPathComponent("split-\(operation).stderr.log")
@@ -1874,11 +1903,13 @@ import Security
         let errorFile = try? FileHandle(forWritingTo: errorURL)
         child.standardError = errorFile ?? FileHandle.nullDevice
         defer { try? errorFile?.close() }
+        var launched = false
         do {
             let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
             try data.write(to: output.appendingPathComponent("split-\(operation)-request.json"), options: .atomic)
             guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
             try child.run()
+            launched = true
             try request.fileHandleForWriting.write(contentsOf: data)
             try request.fileHandleForWriting.close()
             let until = ContinuousClock.now.advanced(by: .seconds(12))
@@ -1893,10 +1924,16 @@ import Security
                   let decoded = try JSONSerialization.jsonObject(with: result) as? [String: Any] else {
                 return ["status": "UNKNOWN", "reason": "systemSplitHelperReceiptUnavailable"]
             }
+            if let (marker, _, _) = wallpaper, decoded["issued"] as? Bool == true,
+               decoded["marker"] as? Int64 != marker || decoded["senderPID"] as? pid_t != child.processIdentifier ||
+                decoded["operation"] as? String != operation {
+                return ["status": "UNKNOWN", "reason": "wallpaperHelperIdentityMismatch"]
+            }
             return decoded
         } catch {
             if child.isRunning { child.terminate() }
-            return ["status": "BLOCKED", "reason": "systemSplitHelperFailed", "detail": String(describing: error)]
+            return ["status": launched ? "UNKNOWN" : "BLOCKED", "issued": launched ? NSNull() as Any : false,
+                    "reason": "systemSplitHelperFailed", "detail": String(describing: error)]
         }
     }
 

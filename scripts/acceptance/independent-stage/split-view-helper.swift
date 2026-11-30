@@ -61,6 +61,7 @@ private struct SplitRequest: Decodable {
     let operation: String
     let fixturePID: pid_t, fixtureBirth: UInt64, fixtureExecutable: String
     let nonce: UUID, numbers: [UInt32], home: UInt64
+    let hostPhase: String?, marker: Int64?, desktopPoint: [Double]?, sourceCenter: [Double]?
 }
 
 private func realPath(_ text: String) -> String? {
@@ -87,15 +88,50 @@ private func fixtureIsCurrent(_ r: SplitRequest) -> Bool {
     guard r.fixturePID > 1, r.fixturePID != getpid(),
           OverviewProcess.kernelBirth(r.fixturePID) == r.fixtureBirth,
           let helper = processPath(getpid()), let requested = realPath(r.fixtureExecutable),
-          let adjacent = realPath(URL(fileURLWithPath: helper).deletingLastPathComponent()
-            .appendingPathComponent("FixtureA.app/Contents/MacOS/FixtureA").path), requested == adjacent,
           processPath(r.fixturePID) == requested else { return false }
+    let adjacent = URL(fileURLWithPath: helper).deletingLastPathComponent()
+        .appendingPathComponent("FixtureA.app/Contents/MacOS/FixtureA").path
+    var expectedCDHash: String?
+    if processPath(getppid()) == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost" {
+        var verified: NSDictionary?
+        guard let phase = r.hostPhase, let birth = OverviewProcess.kernelBirth(getppid()),
+              NPVerifiedR4HostDetails(getppid(), birth, phase, r.nonce.uuidString, &verified),
+              let grant = verified as? Object, grant["phase"] as? String == "product",
+              grant["home"] as? UInt64 == r.home, let fixtures = grant["fixtures"] as? [Object],
+              let a = fixtures.first(where: { $0["role"] as? String == "A" }),
+              a["pid"] as? pid_t == r.fixturePID, a["birth"] as? UInt64 == r.fixtureBirth,
+              a["executable"] as? String == requested, let windows = a["windows"] as? [Object],
+              windows.compactMap({ $0["number"] as? UInt32 }) == r.numbers,
+              let digest = a["cdhash"] as? String, digest.count == 40 else { return false }
+        expectedCDHash = digest
+    } else {
+        guard requested == realPath(adjacent) else { return false }
+        if r.operation.hasPrefix("wallpaper") {
+            guard let executable = processPath(getppid()),
+                  let bundle = Bundle(url: URL(fileURLWithPath: executable).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()),
+                  bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
+                  bundle.object(forInfoDictionaryKey: "NearpaneIndependentStageAcceptance") as? Int == 1,
+                  bundle.executableURL?.resolvingSymlinksInPath().path == executable else { return false }
+            var code: SecCode?, requirement: SecRequirement?
+            let rule = "identifier \"com.holdsnow.nearpane.independent-stage-candidate\""
+            guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+                  SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: getppid())] as CFDictionary, [], &code) == errSecSuccess,
+                  let code, SecCodeCheckValidity(code, .init(rawValue: kSecCSStrictValidate), requirement) == errSecSuccess else { return false }
+        }
+    }
     var code: SecCode?, requirement: SecRequirement?
     let rule = "identifier \"com.holdsnow.stage-engine-fixture-a\""
-    return SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess &&
-        SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: r.fixturePID)] as CFDictionary, [], &code) == errSecSuccess &&
-        code.map { SecCodeCheckValidity($0, [], requirement) == errSecSuccess } == true &&
-        OverviewProcess.kernelBirth(r.fixturePID) == r.fixtureBirth
+    guard SecRequirementCreateWithString(rule as CFString, [], &requirement) == errSecSuccess,
+          SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: r.fixturePID)] as CFDictionary, [], &code) == errSecSuccess,
+          let code, SecCodeCheckValidity(code, [], requirement) == errSecSuccess else { return false }
+    if let expectedCDHash {
+        var info: CFDictionary?, running: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &running) == errSecSuccess, let running,
+              SecCodeCopySigningInformation(running, .init(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let digest = (info as? [String: Any])?[kSecCodeInfoUnique as String] as? Data,
+              digest.map({ String(format: "%02x", $0) }).joined() == expectedCDHash else { return false }
+    }
+    return OverviewProcess.kernelBirth(r.fixturePID) == r.fixtureBirth
 }
 private func nativeStageEnabled() -> Bool? {
     // Match production StageManagerPreference.read: an effective CFBoolean wins;
@@ -173,7 +209,7 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
     func blocked(_ reason: String) -> Object { result["reason"] = reason; return result }
-    guard ["tile", "pair"].contains(r.operation), r.numbers.count == 2,
+    guard ["tile", "pair", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
           r.numbers.allSatisfy({ $0 > 0 }), Set(r.numbers).count == 2, r.home > 0 else { return blocked("invalidRequest") }
     guard nativeContext(), NPReadOnlySpacesOpen() == 1, fixtureIsCurrent(r) else { return blocked("nativeContextOrFixtureIdentityUnavailable") }
     guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
@@ -185,6 +221,42 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
     guard let source = window(r, index: 0, root: root) else { return blocked("originalSourceAXWindowUnavailable") }
     func beforeInput() -> Bool {
         nativeContext() && fixtureIsCurrent(r) && inputCounters() == counters && NSEvent.pressedMouseButtons == 0
+    }
+    if r.operation == "wallpaperEnter" || r.operation == "wallpaperReturn" {
+        guard let marker = r.marker, marker > 0, CGPreflightPostEventAccess(),
+              let xy = r.desktopPoint, xy.count == 2, xy.allSatisfy(\.isFinite),
+              let center = r.sourceCenter, center.count == 2, center.allSatisfy(\.isFinite) else { return blocked("invalidWallpaperInput") }
+        let point = CGPoint(x: xy[0], y: xy[1]), original = CGPoint(x: center[0], y: center[1])
+        func hit(_ point: CGPoint) -> Int {
+            NSWindow.windowNumber(at: .init(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).maxY - point.y),
+                                  belowWindowWithWindowNumber: 0)
+        }
+        func matches() -> Bool {
+            guard beforeInput(), NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty,
+                  screenFrame.contains(point), screenFrame.contains(original),
+                  Catalog.read()?.current == r.home, membership(r.numbers[0], r.home),
+                  let retained = window(r, index: 0, root: root), CFEqual(retained, source),
+                  WallpaperRevealMonitor.isBlankDesktop(at: point, windowNumber: hit(point)) else { return false }
+            if r.operation == "wallpaperEnter" {
+                return sourceFocused(r, root: root, source: retained) && hit(original) == Int(r.numbers[0]) &&
+                    liveFrame(r, index: 0)?.contains(original) == true
+            }
+            return hit(original) != Int(r.numbers[0]) && WallpaperRevealMonitor.isBlankDesktop(at: original, windowNumber: hit(original))
+        }
+        guard matches(), let src = CGEventSource(stateID: .privateState),
+              let move = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
+              let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+              let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left),
+              matches() else { return blocked("wallpaperOrOriginalFixtureChangedBeforeClick") }
+        for event in [down, up] {
+            event.setIntegerValueField(.mouseEventClickState, value: 1)
+            event.setIntegerValueField(.eventSourceUserData, value: marker)
+        }
+        let start = ProcessInfo.processInfo.systemUptime
+        move.post(tap: .cghidEventTap); down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        result["status"] = "ISSUED"; result["issued"] = true; result["marker"] = marker
+        result["senderPID"] = getpid(); result["began"] = start; result["ended"] = ProcessInfo.processInfo.systemUptime
+        return result
     }
     if r.operation == "tile" {
         guard catalog.current == r.home, membership(r.numbers[0], r.home),

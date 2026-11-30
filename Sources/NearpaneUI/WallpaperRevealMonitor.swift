@@ -8,6 +8,12 @@ import AppKit
         let number: Int, pid: pid_t, point: CGPoint
     }
     private var monitor: Any?
+    // Scoped to a marked fixture click while the acceptance Host is observing.
+    // The normal product never arms a marker or retains unmarked input.
+    private var testClickMarker: Int64?
+    private(set) var testClickReceipt: [String: Any]?
+    func armTestClick(_ marker: Int64?) { testClickReceipt = nil; testClickMarker = marker }
+
     private var witnesses = [Witness]()
     private var started: ContinuousClock.Instant?
     private var consecutive = 0
@@ -17,11 +23,19 @@ import AppKit
     init(changed: @escaping (Bool) -> Void) {
         self.changed = changed
         monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown]) { [weak self] event in
-            guard let cg = event.cgEvent, event.clickCount == 1,
-                  event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return }
-            let point = cg.location
+            guard let self, let cg = event.cgEvent else { return }
+            let marker = cg.getIntegerValueField(.eventSourceUserData)
+            let measured = testClickMarker == marker
+            let plain = event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
             let number = cg.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
-            self?.clicked(number: number, point: point)
+            let result = event.clickCount == 1 && plain ? clicked(number: number, point: cg.location) : "clickStateRejected"
+            if measured {
+                let current = NSWindow.windowNumber(at: Self.appKit(cg.location), belowWindowWithWindowNumber: 0)
+                testClickReceipt = ["marker": marker, "senderPID": cg.getIntegerValueField(.eventSourceUnixProcessID),
+                    "uptime": ProcessInfo.processInfo.systemUptime, "result": result, "singleClick": event.clickCount == 1,
+                    "plainClick": plain, "eventReportedWindow": number > 0, "reportedMatchesObservedWindow": current > 0 && current == number,
+                    "observedBlankAtEventPoint": Self.isBlankDesktop(at: cg.location, windowNumber: current), "heldAfterEvent": held]
+            }
         }
     }
 
@@ -105,20 +119,22 @@ import AppKit
         return [kAXWindowRole, kAXApplicationRole].contains(role)
     }
 
-    private func clicked(number: Int64, point: CGPoint) {
+    private func clicked(number: Int64, point: CGPoint) -> String {
         let actual = number > 0 ? Int(number) : NSWindow.windowNumber(at: Self.appKit(point), belowWindowWithWindowNumber: 0)
-        guard let row = Self.row(actual) else { return }
+        guard let row = Self.row(actual) else { return "windowUnavailable" }
         if Self.isBlankDesktop(at: point, row: row) {
             if !held {
                 witnesses = visibleWitnesses()
                 held = true; changed(true)
             }
             started = .now; consecutive = 0
+            return "verifiedBlankDesktop"
         } else if held, Self.eligible(row), let pid = row[kCGWindowOwnerPID as String] as? Int32 {
             // A newly opened foreground window may replace every witness on the old desktop.
             witnesses = [.init(number: actual, pid: pid, point: point)]
             consecutive = 0
         }
+        return "unverifiedDesktop"
     }
 
     private func visibleWitnesses() -> [Witness] {

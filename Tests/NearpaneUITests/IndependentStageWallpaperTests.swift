@@ -4,6 +4,23 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageWallpaperTests {
+    @Test func wallpaperReceiptsRequireTheExactExternalEventAndProductPause() throws {
+        let sent: [String: Any] = ["issued": true, "marker": Int64.max - 3, "senderPID": Int32(41), "began": 10.0, "ended": 10.1]
+        let input = try #require(JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: sent)) as? [String: Any])
+        let seen: [String: Any] = ["marker": Int64.max - 3, "senderPID": Int64(41), "uptime": 10.05,
+                                   "result": "verifiedBlankDesktop", "heldAfterEvent": true]
+        #expect(IndependentStageAcceptance.matchesWallpaperInput(input, seen))
+        #expect(!IndependentStageAcceptance.matchesWallpaperInput(input, nil))
+        #expect(!IndependentStageAcceptance.matchesWallpaperInput(["issued": false], seen))
+        let wrong: [(String, Any)] = [("marker", Int64.max - 2), ("senderPID", Int64(42)),
+            ("uptime", 9.9), ("uptime", 14.2), ("result", "unverifiedDesktop"), ("heldAfterEvent", false)]
+        for (key, value) in wrong {
+            var other = seen
+            other[key] = value
+            #expect(!IndependentStageAcceptance.matchesWallpaperInput(input, other))
+        }
+    }
+
     @Test func wallpaperWaitsForANewOrdinaryReadWithoutHandingBackHiddenGroups() {
         let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
         let window = EdgeWindowController(host: host)

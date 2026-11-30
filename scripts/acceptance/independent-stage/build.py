@@ -73,8 +73,11 @@ def build(archive: Path, out: Path, *, controller_only=False, signed_measurement
         read_only = ROOT / "Sources/CReadOnlySpaces"
         execute(["xcrun", "clang", "-c", str(read_only / "ReadOnlySpaces.c"), "-I", str(read_only / "include"),
                  "-o", str(reader)])
+        header = out / "split-acceptance.h"
+        header.write_text('#include "ReadOnlySpaces.h"\n#import "r4-signed-host.h"\n')
         execute(["xcrun", "swiftc", "-parse-as-library", "-D", "SECONDARY_FOCUS_OBSERVER", "-import-objc-header",
-                        str(read_only / "include/ReadOnlySpaces.h"), str(source), str(native / "split-picker-geometry.swift"),
+                        str(header), "-Xcc", "-I" + str(read_only / "include"), "-Xcc", "-I" + str(HERE),
+                        str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(source), str(native / "split-picker-geometry.swift"),
                         str(native / "split-picker.swift"), str(HERE.parent / "observe-secondary-space-controls.swift"),
                         str(reader), "-framework", "ColorSync", "-o", str(helper)])
         identifier = "com.holdsnow.nearpane.independent-stage-split-helper"

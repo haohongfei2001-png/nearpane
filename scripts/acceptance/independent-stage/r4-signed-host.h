@@ -55,7 +55,8 @@ static inline BOOL NPVerifyR4GrantSignature(NSData *der, NSData *bytes, NSData *
 
 // The caller independently checks the live PID generation. A consumed JSON receipt alone
 // grants no AX input or capture. Verify the signature with the key sealed by the canonical Host.
-static inline BOOL NPVerifiedR4Host(pid_t pid, uint64_t birth, NSString *phase, NSString *nonce) {
+static inline BOOL NPVerifiedR4HostDetails(pid_t pid, uint64_t birth, NSString *phase, NSString *nonce, NSDictionary **verified) {
+    if (verified) *verified = nil;
     char resolved[PATH_MAX] = {0};
     if (!realpath(phase.fileSystemRepresentation, resolved)) return NO;
     phase = @(resolved);
@@ -107,5 +108,11 @@ static inline BOOL NPVerifiedR4Host(pid_t pid, uint64_t birth, NSString *phase, 
         ![r[@"workerSHA256"] isEqual:bundle.infoDictionary[@"NearpaneSpacesEngineSHA256"]] ||
         [r[@"evidenceID"] caseInsensitiveCompare:pin[@"evidenceID"]] != NSOrderedSame) return NO;
     NSData *der = [[NSData alloc] initWithBase64EncodedString:pin[@"publicKeyDER"] options:0];
-    return NPVerifyR4GrantSignature(der, bytes, signature);
+    if (!NPVerifyR4GrantSignature(der, bytes, signature)) return NO;
+    if (verified) *verified = r;
+    return YES;
+}
+
+static inline BOOL NPVerifiedR4Host(pid_t pid, uint64_t birth, NSString *phase, NSString *nonce) {
+    return NPVerifiedR4HostDetails(pid, birth, phase, nonce, NULL);
 }

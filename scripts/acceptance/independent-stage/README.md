@@ -187,10 +187,17 @@ let its app exit before opening the interactive copy.
 
 Clicking blank wallpaper pauses independent scheduling while retaining the real
 hidden Spaces. The runner uses a synthetic click only after the production
-wallpaper monitor's AX/CG hit test confirms a blank desktop location. It verifies
-that the active window has actually yielded its screen area to the desktop and
-that the other groups remain in exactly the same private Spaces. On return it
-waits for fresh native ordinary-state and physical window reads. If the system's
+wallpaper monitor's AX/CG hit test confirms a blank desktop location. The external
+`SplitViewHelper` independently checks the original fixture and the point, then
+marks the single click. The Host records its normal global monitor's handling
+of that event only. Both entry and return require the original helper PID,
+marker and delivery interval. The resulting observations separately identify
+whether the OS revealed the desktop at the original window center, whether the
+Host paused, whether the other groups retained their exact private Spaces, and
+whether the original visible set returned. The helper request and receipt are
+in `split-wallpaper{Enter,Return}-{request,receipt}.json` beside the product
+result. A missing delivery receipt leaves the operation unconfirmed. On return
+the Host also waits for fresh native ordinary-state and physical window reads. If the system's
 wallpaper preference does not reveal the desktop, that native behavior is
 `BLOCKED`; invoking the shared production handler alone cannot establish it.
 Mission Control, App Exposé and switching ordinary desktops retain their separate
