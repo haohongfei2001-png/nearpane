@@ -709,9 +709,7 @@ struct DesktopSurface: View {
         // Reuse this render's presentation state across rows. Actual selection,
         // placement and drag preparation still perform their fresh action checks.
         let rowNavigationAvailable = navigationPresented
-        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-        return stack {
+        return SpacePreviewCardStrip(horizontal: horizontal, cardWidth: width) {
             ForEach(DesktopWindowRow.rows(windows)) { row in
                 let window = row.window
                 let badge = appBadges[row.id]
@@ -833,7 +831,6 @@ struct DesktopSurface: View {
                 }
             }
         }
-        .frame(width: width, alignment: .topLeading)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("本屏窗口，\(windows.count) 扇")
         .task(id: host.bus.desktop?.revision) {

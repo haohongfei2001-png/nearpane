@@ -93,6 +93,27 @@ struct SpacePreviewGroupLayout {
     }
 }
 
+/// The production visible-group strip contributes its full natural length to
+/// the surrounding roster, which may append held or historical group cards.
+struct SpacePreviewCardStrip<Content: View>: View {
+    let horizontal: Bool
+    let cardWidth: CGFloat
+    let content: Content
+
+    init(horizontal: Bool, cardWidth: CGFloat, @ViewBuilder content: () -> Content) {
+        self.horizontal = horizontal; self.cardWidth = cardWidth; self.content = content()
+    }
+
+    var body: some View {
+        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        stack { content }
+            // Only the cross-axis is one card wide. Constraining a horizontal
+            // strip to that width loses scroll extent and overlaps later cards.
+            .frame(width: horizontal ? nil : cardWidth, alignment: .topLeading)
+    }
+}
+
 /// Shared by the live workgroup and native visual acceptance. This view only
 /// positions already attributed members; it cannot invent membership or actions.
 struct SpacePreviewGroupCanvas<Content: View>: View {
