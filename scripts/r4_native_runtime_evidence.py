@@ -109,7 +109,8 @@ class Runtime:
                  "Worker receipt belongs to another Host")
             archive = [self.path("product/" + worker[key]) for key in ("path", "diagnostic")]
             local = {str(p.relative_to(self.root)) for p in archive}
-            record = verify_worker_archive(worker, local, self.root, package, verify_installed_worker)
+            record = verify_worker_archive(worker, local, self.root, package, verify_installed_worker,
+                                           grant_paths=self.paths, nonce=self.nonce, phase="product", windows=self.originals)
             environment = record["owner"]["environment"]
             need(environment["hardware"] == "Mac17,3" and environment["osBuild"] == target["kernelBuild"]
                  and environment["sipEnabled"] is True

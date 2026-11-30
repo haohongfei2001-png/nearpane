@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import uuid
 
+from r4_cohort_evidence import verify_worker_grant
+
 
 def require(ok, why):
     if not ok:
@@ -130,11 +132,12 @@ def archived_path(root, paths, name, digest):
     raise ValueError("R4 lifecycle: original indexed receipt missing: " + name)
 
 
-def verify_worker_archive(worker, paths, root, package, verify_installed_worker):
+def verify_worker_archive(worker, paths, root, package, verify_installed_worker, *, grant_paths=None, nonce=None, phase=None, windows=None):
     """Verify original sealed association and terminal bytes without replaying archived absolute paths."""
     verify_installed_worker(worker, package)
     lifecycle_name = Path(worker["path"]).name
     raw = json.loads(archived_path(root, paths, lifecycle_name, worker["sha256"]).read_bytes())
+    grant_nonce = nonce
     nonce = str(uuid.UUID(worker["nonce"]))
     expected_diagnostic = "spaces-worker-" + nonce + ".jsonl"
     owner = raw["owner"]
@@ -161,6 +164,8 @@ def verify_worker_archive(worker, paths, root, package, verify_installed_worker)
             and all(type(row[k]) is int and row[k] == 0 for k in ("transport", "status", "owned"))
             and type(row["flags"]) is int and not row["flags"] & 128
             and row["engineDestroyed"] is True and row["pendingDrained"] is True, "original worker did not release")
+    verify_worker_grant(worker, raw, paths if grant_paths is None else grant_paths, root, package,
+                        nonce=grant_nonce, phase=phase, windows=windows)
     return raw
 
 
@@ -206,14 +211,14 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
     terminal = crash["crashedWorkerTerminal"]
     require(terminal["confirmed"] is True and terminal["errors"] == [] and len(terminal["workers"]) == 1, "crash terminal unavailable")
     original = terminal["workers"][0]
-    original_lifecycle = verify_worker_archive(original, paths, root, package, verify_worker)
+    inventory, windows = check_readback(after, nonce, original, "home")
+    original_lifecycle = verify_worker_archive(original, paths, root, package, verify_worker, nonce=nonce, phase="hostCrash", windows=windows)
     ledger = json.loads(archived_path(root, paths, "ledger-before-crash.json", retained["ledgerSHA256"]).read_bytes())
     require(ledger["owner"] == original_lifecycle["owner"] and isinstance(ledger["owned"], list) and ledger["owned"],
             "crash ledger has no original worker ownership")
     boot = uuid.UUID(original["bootID"])
     require(boot.int > 0 and stamp(original, "hostPID", "hostBirth") == crash_host and original["sha256"] == retained["workerLifecycleSHA256"],
             "different worker returned after crash")
-    inventory, windows = check_readback(after, nonce, original, "home")
     held_inventory, held = check_readback(crash["heldPhysicalReadback"], nonce, original, "held")
     held_times = crash["heldPhysicalReadback"]["observations"]
     require(held_times[-1]["uptime"] < after["observations"][0]["uptime"] < life["events"][-1]["uptime"],
@@ -246,7 +251,8 @@ def verify_lifecycle(facts, root, paths, package, verify_worker):
         require(wal["version"] == 1 and wal["owned"] == [] and all(wal.get(k) is None for k in ("owner", "pending"))
                 and all(wal.get(k) in (None, []) for k in ("activeScopes", "releases")), "unreturned WAL or active scope")
         for worker, read in zip(workers, reads):
-            verify_worker_archive(worker, paths, root, package, verify_worker)
+            verify_worker_archive(worker, paths, root, package, verify_worker, nonce=nonce,
+                                  phase="restartLifecycle" if exited else "product", windows=windows)
             require(uuid.UUID(worker["bootID"]) == boot and stamp(worker, "hostPID", "hostBirth") == host
                     and worker in proof["workers"]
                     and all(authority["files"][Path(worker[field]).name]["sha256"] == worker[digest]

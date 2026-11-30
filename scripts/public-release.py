@@ -930,6 +930,7 @@ def verify_app(app, *, distribution):
         if distribution or R4_PIN_KEY in metadata:
             pin = validate_pin(metadata.get(R4_PIN_KEY))
             stage["qualificationEvidenceID"] = pin["evidenceID"]
+            stage["qualificationPublicKeyDER"] = pin["publicKeyDER"]
             stage["qualificationPublicKeySHA256"] = hashlib.sha256(base64.b64decode(pin["publicKeyDER"])).hexdigest()
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
@@ -1118,7 +1119,7 @@ def verify_installed_worker(worker, package):
             "Missing original installed worker, measured executable or visibility return")
 
 
-def verify_physical_gestures(raw, package):
+def verify_physical_gestures(raw, package, root=None, paths=None):
     host = raw.get("host", {})
     platform = raw.get("platform", {})
     permissions = raw.get("hostCurrentPermissions", {})
@@ -1130,6 +1131,10 @@ def verify_physical_gestures(raw, package):
             and w.get("ownerVisibilityReturned") is True for w in workers), "Missing original worker visibility return")
     for worker in workers:
         verify_installed_worker(worker, package)
+        if worker["workerExecutable"].startswith("/private/tmp/nearpane-r4-product."):
+            from r4_lifecycle_gate import verify_worker_archive
+            require(root is not None and paths, "Signed gesture session lacks indexed original worker and cohort")
+            verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
     require(host.get("cdhash") == package["app"]["hostCDHash"], "Gesture observer did not measure the signed Host CDHash")
     require(raw.get("status") == "PASS" and raw.get("physicalContactSource") == "operatorAfterEachRoundTrip"
             and type(raw.get("syntheticInputs")) is int and raw["syntheticInputs"] == 0
@@ -1194,7 +1199,7 @@ def verify_r4_proof(name, check, root, package):
             verify_sidebar_groups(name, data, root, paths, package, verify_installed_worker)
             if name == "r4_sidebar_pressure_and_native_gestures":
                 gesture = root / facts["nativeThreeFingerGesture"]["raw"]
-                verify_physical_gestures(json.loads(gesture.read_bytes()), package)
+                verify_physical_gestures(json.loads(gesture.read_bytes()), package, root, paths)
         elif name == "r4_module_install_delete_and_101_upgrade":
             from acceptance.r4_install_upgrade import verify_module_upgrade
             verify_module_upgrade(name, data, root, paths, package, verify_installed_worker)

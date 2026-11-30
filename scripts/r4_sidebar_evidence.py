@@ -339,7 +339,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
 
     def session(packet):
         worker = packet["worker"]
-        raw = verify_worker_archive(worker, paths, root, package, verify_installed_worker)
+        raw = verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=packet["nonce"], phase="product")
         return {**worker, "generation": raw["owner"]["generation"]}, uuid(packet["nonce"])
 
     def signed_raw(relative, worker, nonce):
