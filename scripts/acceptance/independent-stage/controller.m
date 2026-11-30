@@ -473,6 +473,7 @@ static int runScenario(NSString *configuration) {
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
         NSArray *originalSpaces=nil;NPReceipt receipt={0};
         BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
+        BOOL baselineOnly=[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         NSDictionary *focusDiagnostic=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
@@ -505,6 +506,9 @@ static int runScenario(NSString *configuration) {
         }
         if(targets.count!=3 || ![targets[0][@"pid"] isEqual:targets[1][@"pid"]] || [targets[1][@"pid"] isEqual:targets[2][@"pid"]]) {
             reason=@"threeWindowsInTwoForeignProcessesRequired";goto finish;
+        }
+        if(baselineOnly) {
+            all=YES;reason=@"originalInventoryAndForeignWindowsObserved";goto finish;
         }
         // Establish a real, controlled foreground before the canary captures focus.
         // An idle desktop can legitimately have no AXFocusedApplication at all.
@@ -631,10 +635,10 @@ static int runScenario(NSString *configuration) {
         check(@"cleanup",clean,@"all enrolled foreign windows on their original desktop; no owned Space remains");
         int32_t front=frontmostApplication().processIdentifier;
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
-        if(![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
+        if(!baselineOnly&&![config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"]&&testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
-        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS";
+        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=baselineOnly?@"FOREIGN_BASELINE_OBSERVED":(yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS");
         NSMutableDictionary *report=[@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,
             @"cleanup":@(clean),@"operationStatus":operationStatus,@"operationReason":operationReason,
             @"windowWrites":@(writeCount),@"windowWritesScope":@"engine hide/restore request attempts, including rejected or unverified requests",
@@ -649,7 +653,7 @@ static int runScenario(NSString *configuration) {
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return ([status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 

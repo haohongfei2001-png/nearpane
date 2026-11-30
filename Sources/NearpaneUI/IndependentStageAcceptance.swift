@@ -41,7 +41,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection }
+    enum ProductScenario: String { case full, switching, rapidSelection, mixedSelection }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -195,6 +195,7 @@ import Security
         var externalR4ClientConfirmed = false
         var switchLatenciesMS = [Double]()
         var productPassed = false
+        var mixedReturned = false
         var switchingMeasured = false
         var rapidSelectionMeasured = false
         var startedWrites = false
@@ -312,10 +313,13 @@ import Security
             guard candidateReady, let r4Display = r4RequestedDisplay else { throw Failure(reason: "candidateDispatchUnavailable") }
             let burst = productScenario == .rapidSelection ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
-                                    exactMember: Bool = false, requireSettlement: Bool = false) async throws {
+                                    exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false) async throws {
                 let target = targets[index]
-                let ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
+                var ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
                     verifiedDisplay: r4Display, verifiedHome: target.home, group: group, exactMember: exactMember)
+                if groupButtonOnly {
+                    ids = ["native-held-group:" + group.uuidString, "stage-group-select:" + group.uuidString]
+                }
                 controller.window?.contentView?.layoutSubtreeIfNeeded()
                 controller.window?.contentView?.displayIfNeeded()
                 CATransaction.flush()
@@ -338,6 +342,7 @@ import Security
                 let inputEpoch = navigation.ownershipEpoch, priorGeneration = navigation.generation
                 var pressedAt = ProcessInfo.processInfo.systemUptime
                 var route = "inProcessAccessibilityButton"
+                var selectedIdentifier: String?
                 if let button {
                     startedWrites = true
                     guard button.accessibilityPerformPress() else { throw Failure(reason: "realR4ButtonRefused") }
@@ -354,6 +359,7 @@ import Security
                     if external["issued"] as? Bool == true { actualInputs += 1 }
                     guard external["status"] as? String == "ISSUED", external["issued"] as? Bool == true,
                           external["axError"] as? Int == 0 else { throw Failure(reason: "realExternalR4ButtonNotAccepted") }
+                    selectedIdentifier = external["selectedIdentifier"] as? String
                     externalR4ClientConfirmed = true
                     if let inputUptime = external["inputUptime"] as? Double, inputUptime.isFinite,
                        inputUptime >= pressedAt, inputUptime <= ProcessInfo.processInfo.systemUptime { pressedAt = inputUptime }
@@ -364,7 +370,7 @@ import Security
                 // allowance. Do not start another eight seconds after its receipt.
                 let physicalDeadline = pressedAt + 8
                 record("R4AccessibilityButton", ["group": group.uuidString, "window": target.window.number,
-                    "step": phase, "exactMember": exactMember, "route": route,
+                    "step": phase, "exactMember": exactMember, "route": route, "selectedIdentifier": selectedIdentifier as Any? ?? NSNull(),
                     "selection": selectionGeneration.uuidString, "newSelection": selectionGeneration != priorGeneration,
                     "inputUptime": pressedAt, "physicalDeadlineUptime": physicalDeadline])
                 if let burst {
@@ -740,7 +746,7 @@ import Security
                 report["reason"] = "rapidSelectionAwaitingProductionReturn"
                 break scenario
             }
-            let cyclePath = [0] + (0..<cycles).flatMap { _ in [1, 2, 0] }
+            let cyclePath = productScenario == .mixedSelection ? [0] : [0] + (0..<cycles).flatMap { _ in [1, 2, 0] }
             for (step, index) in cyclePath.enumerated() {
                 guard let group = groupIDs[targets[index].window.number] else { throw Failure(reason: "groupIdentityLost") }
                 try await selectR4(index, group: group, visible: [targets[index].window.number], phase: "singletonCycle/\(step)",
@@ -777,10 +783,37 @@ import Security
             }
             record("crossAppJoin", ["entry": "IndependentStageGroupEditing.enqueue: production context-menu handler and navigation queue",
                 "group": combined.id.uuidString, "observations": paired, "pointerGestureClaimed": false])
-            try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "leaveCombinedGroup")
-            try await selectR4(0, group: combined.id, visible: [targets[0].window.number, targets[2].window.number], phase: "restoreCombinedGroup")
-            try await selectR4(2, group: combined.id, visible: [targets[0].window.number, targets[2].window.number],
-                               phase: "exactMemberWithinCombinedGroup", exactMember: true)
+            if productScenario == .mixedSelection {
+                guard let baseline = paired.last?["windows"] as? [[String: Any]], baseline.count == 3 else {
+                    throw Failure(reason: "mixedJoinedPhysicalBaselineMissing")
+                }
+                record("R4PhysicalBaseline", ["windows": baseline, "scope": "afterVerifiedCrossAppJoin"])
+                report["mixedGroupFixture"] = ["cycles": cycles, "pairGroup": combined.id.uuidString,
+                    "pairWindows": [targets[0].window.number, targets[2].window.number], "singletonGroup": siblingGroup.uuidString,
+                    "singletonWindow": targets[1].window.number, "threeOrMoreMemberGroup": "NOT_RUN"]
+                let pairNumbers: Set<UInt32> = [targets[0].window.number, targets[2].window.number]
+                for cycle in 0..<cycles {
+                    let step = "mixedSelection/\(cycle)/"
+                    try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number],
+                                       phase: step + "singleton", groupButtonOnly: true, requireSettlement: true)
+                    guard let held = feed.stageEngine.heldGroups.first(where: { $0.id == combined.id }),
+                          held.count == 2, held.scope == scope,
+                          let primary = [0, 2].first(where: { targets[$0].key == held.state.window }),
+                          let directory = feed.groups.groups(in: scope).first(where: { $0.id == held.id }),
+                          directory.members.count == 2, Set(directory.members.map(\.windowHint)) == combinedKeys else {
+                        throw Failure(reason: "mixedHeldPairMembershipChanged")
+                    }
+                    let other = primary == 0 ? 2 : 0
+                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "pair", groupButtonOnly: true)
+                    try await selectR4(other, group: held.id, visible: pairNumbers, phase: step + "otherMember", exactMember: true)
+                    try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "firstMember", exactMember: true)
+                }
+            } else {
+                try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "leaveCombinedGroup")
+                try await selectR4(0, group: combined.id, visible: [targets[0].window.number, targets[2].window.number], phase: "restoreCombinedGroup")
+                try await selectR4(2, group: combined.id, visible: [targets[0].window.number, targets[2].window.number],
+                                   phase: "exactMemberWithinCombinedGroup", exactMember: true)
+            }
             try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "holdCombinedForSplit",
                                requireSettlement: true)
             guard let heldCombined = feed.stageEngine.heldGroups.first(where: { $0.id == combined.id }),
@@ -806,6 +839,12 @@ import Security
             guard let firstGroup = groupIDs[targets[0].window.number] else { throw Failure(reason: "splitFirstGroupMissing") }
             try await selectR4(0, group: firstGroup, visible: [targets[0].window.number], phase: "returnAfterSplit")
             report["groupMergeSplit"] = "PASS"
+            if productScenario == .mixedSelection {
+                mixedReturned = true
+                report["status"] = "MIXED_SELECTION_PENDING_RETURN"
+                report["reason"] = "measuredRealPairAndSingletonAwaitingReturn"
+                break scenario
+            }
 
             // Exercise the real yellow button while the production minimize observer is active.
             let first = targets[0]
@@ -1019,6 +1058,10 @@ import Security
             report["status"] = "MEASUREMENT_COMPLETE"
             report["reason"] = "switchingReadBackAndProductionReturnConfirmed"
         }
+        if mixedReturned && clean {
+            report["status"] = "MIXED_SELECTION_HOST_RETURNED"
+            report["reason"] = "productReadbackReturnedAwaitingIndependentInventoryAndFixtureExit"
+        }
         if rapidSelectionMeasured && clean {
             report["status"] = "RAPID_SELECTION_COMPLETE"
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
@@ -1030,7 +1073,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

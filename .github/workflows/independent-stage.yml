@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, rapid-selection, sidebar-differences]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, rapid-selection, mixed-selection, sidebar-differences]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -117,6 +117,37 @@ jobs:
             ${{ runner.temp }}/rapid-selection/**/*.jsonl
             ${{ runner.temp }}/rapid-selection/**/*.log
             !${{ runner.temp }}/rapid-selection/**/*.app/**
+          if-no-files-found: warn
+          retention-days: 30
+  mixed-selection:
+    name: Mixed singleton and two-window Release timings
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'mixed-selection') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-selection]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      NEARPANE_R4_FEEDBACK_FRAMES: "1"
+      NEARPANE_RUN_ID: mixed-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the complete Release with its worker and embedded modules
+        run: bash scripts/build-app.sh release
+      - name: Measure the real merged group and its two members
+        run: |
+          python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/mixed-selection" --scope runtime \
+            --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
+            --product-scenario mixedSelection --iterations 3 --no-host-sampling
+      - name: Preserve selection, return and original failure evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-mixed-selection-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/mixed-selection/**/*.json
+            ${{ runner.temp }}/mixed-selection/**/*.jsonl
+            ${{ runner.temp }}/mixed-selection/**/*.log
+            !${{ runner.temp }}/mixed-selection/**/*.app/**
           if-no-files-found: warn
           retention-days: 30
   performance-comparison:
@@ -243,7 +274,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'sidebar-differences'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:

@@ -362,3 +362,26 @@ the first refresh showing the dashed outline. The observation covers a
 whole-card group button spanning a vertical panel. Member buttons, overlapping
 jobs, changed bounds, missing permissions or missing valid frames keep the
 metric unavailable. Use matching observer settings for timing comparisons.
+
+
+### Mixed singleton and two-window Release measurements
+
+The `mixed-selection` workflow builds one Release Host and runs
+`--product-scenario mixedSelection --iterations 3 --no-host-sampling` with
+the display observer enabled. The controller first records the original
+ordinary Space inventory and the identities and frames of all three fixture windows.
+The Host joins one window from each fixture process with the existing group
+editor. Each cycle selects the held singleton, the held pair, and each exact
+member of the visible pair through separate external AX actions. The Host
+then splits the pair and returns all three windows. Setup and split actions
+remain in the raw history and are excluded from the distributions.
+
+`runtime/mixed-selection-timing.json` reports per-input visible members, focus
+and timings, plus observed counts and missing reasons by selection. An exact
+member change may have no visibility or membership change. Presented feedback
+requires an actual correlated display frame. Completion requires the original
+three windows and Space inventory to be independently read back after Host exit,
+both fixture processes to exit on their quit commands, and hosted desktop cleanup.
+The three available windows support a two-window group and an independent
+singleton. The native yellow, lifecycle and larger-group cases retain their
+own evidence requirements.
