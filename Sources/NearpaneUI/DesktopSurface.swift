@@ -7,12 +7,19 @@ private typealias ViewState<T> = State<T>
     var id: String?
     var primaryID: String?
     var referenceHeight: Double?
+    var referenceWidth: Double?
+    var presentationEdge: SurfaceEdge?
     var content: PanelContent = .full
     var secondary = false
     var sizeForm: PanelSizeForm = .full
     var usesDefaultExpandedRim = false
     var interactionVisible = false
-    @ObservationIgnored var updateMaterial: ((SurfaceLayout) -> Void)?
+    var spaceCount = 0
+    var spaceCountResolved = false
+    var displayAspectRatio = 16.0 / 9.0
+    // The intrinsic note request can grow while the current viewport compresses
+    // its allocated frame to the same size. Keep that request observable as well.
+    @ObservationIgnored var updateMaterial: ((SurfaceLayout, Double) -> Void)?
     @ObservationIgnored weak var pointer: WorkspacePointerRegistry?
 }
 
@@ -22,9 +29,13 @@ struct DesktopSurface: View {
     let enabled: Bool
     var display: SurfaceDisplay?
     var settings: DisplaySettings = .init()
+    var openPermissions: (() -> Void)? = nil
+    var horizontal = false
+    var cardSize = SurfaceRect(width: 240, height: 142)
     @ViewState private var appBadges: [DesktopWindowKey: WindowAppBadges.Badge] = [:]
     @ViewState private var appleStages = AppleNativeStages()
     @ViewState private var appleDrag = AppleNativeStageDrag()
+    @ViewState private var selectionFeedback = StageSidebarSelectionFeedback()
     private let navigation = NativeSidebarNavigation.shared
     // Rendering reads the state already observed by the display and permission
     // monitors. Actual actions and gallery pixel admission recheck native access.
@@ -76,6 +87,79 @@ struct DesktopSurface: View {
         return display?.pointer?.windowPreviews?.currentDesktop?.stageEngine.snapshotForGroups(snapshot) ?? snapshot
     }
 
+    private var previewSize: CGSize { CGSize(width: cardSize.width, height: cardSize.height) }
+
+    private struct PreviewMetrics: Equatable {
+        var count = 0
+        var aspect = 16.0 / 9.0
+        var resolved = false
+    }
+
+    /// Pure presentation accounting. The outer layout can keep this view mounted
+    /// at zero height, so a new observed group can make a previously empty strip reappear.
+    private var previewMetrics: PreviewMetrics {
+        guard enabled else { return PreviewMetrics(resolved: true) }
+        let feed = display?.pointer?.windowPreviews?.currentDesktop
+        let departing = feed?.departingPictures
+        guard let snapshot = departing.map({ project($0.snapshot) }) ?? overview,
+              let screen = snapshot.displays.first(where: { $0.id == displayID }),
+              screen.frame.geometry.isValid else { return PreviewMetrics() }
+        var result = PreviewMetrics(aspect: screen.frame.width / screen.frame.height)
+        guard let native = snapshot.native, !native.windowLimitReached else { return result }
+        let now = departing == nil ? Date.now : snapshot.sampledTo
+        let uptime = departing == nil ? ProcessInfo.processInfo.systemUptime : native.endedUptime
+        guard snapshot.nativeIsFresh(now: now, uptime: uptime) else { return result }
+        #if DEBUG
+        if let visual = display?.pointer?.windowPreviews?.desktopVisualGroups {
+            result.count = visual.groups.count; result.resolved = true
+            return result
+        }
+        #endif
+        if snapshot.currentSplitView(on: screen.id, now: now, uptime: uptime) != nil {
+            result.count = 1; result.resolved = true; return result
+        }
+        if native.stageManagerEnabled == true {
+            if IndependentStagePolicy.mirrorsAppleStrip && appleStages.matches(snapshot, display: screen.id) {
+                result.count = appleStages.groups.count; result.resolved = true
+            }
+            return result
+        }
+        let observed = native.population == .markedFixture
+            ? snapshot.currentDesktopWindows(on: screen.id, now: now, uptime: uptime)
+            : snapshot.activeSpaceWindows(on: screen.id, now: now, uptime: uptime)
+        let windows = feed?.ordered(observed, on: screen.id) ?? observed
+        let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
+        let current = catalog.flatMap { map in
+            map.rows.first(where: { $0.record.isCurrent }).flatMap { NativeSidebarDestination($0, in: map) }
+        }
+        let groups = feed?.departingPictures?.groups[screen.id] ?? feed?.visibleGroups(in: snapshot, on: screen) ?? [:]
+        var identities = Set<String>()
+        for row in DesktopWindowRow.rows(windows) {
+            let member = current.flatMap { NativeSidebarMember(row.window, source: $0) }
+            if let group = member?.location.flatMap({ groups[$0.window] }) {
+                identities.insert("group:" + group.id.uuidString)
+            } else { identities.insert("window:\(row.id.pid):\(row.id.number)") }
+        }
+        if let feed, let current {
+            for held in feed.stageEngine.heldGroups where held.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame && held.scope.nativeSpace == current.uuid {
+                identities.insert("group:" + held.id.uuidString)
+            }
+            if picturesPresented, let gallery = feed.stageGallery, let id = UUID(uuidString: screen.id) {
+                let scope = StageGroupScope(display: id, nativeSpace: current.uuid)
+                for group in feed.groups.groups(in: scope) where !identities.contains("group:" + group.id.uuidString) {
+                    if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
+                       group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)),
+                       picture.members.contains(where: { gallery.observedImage($0.key, group: group.id, snapshot: snapshot, permitted: true) != nil }) {
+                        identities.insert("group:" + group.id.uuidString)
+                    }
+                }
+            }
+        }
+        result.count = identities.count
+        result.resolved = true
+        return result
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             roster
@@ -92,7 +176,8 @@ struct DesktopSurface: View {
                     .layoutPriority(1)
             }
             if panelPresented {
-                WindowAccessGuide(showPictures: host.configuration.showsWindowThumbnails)
+                WindowAccessGuide(showPictures: host.configuration.showsWindowThumbnails,
+                                  openPermissions: openPermissions)
                     .layoutPriority(1)
             }
         }
@@ -103,6 +188,15 @@ struct DesktopSurface: View {
         .accessibilityHint("选择缩略图可切换窗口组并聚焦所选窗口")
         .accessibilityIdentifier("desktop-reserved-region")
         .refreshWindowPermissions()
+        .onChange(of: previewMetrics, initial: true) { _, metrics in
+            display?.spaceCount = metrics.count
+            display?.spaceCountResolved = metrics.resolved
+            display?.displayAspectRatio = metrics.aspect
+        }
+        .onChange(of: navigation.dispatchAvailable) { _, available in
+            if !available { selectionFeedback.clear() }
+        }
+        .onDisappear { selectionFeedback.clear() }
         .task(id: AppleObservation(display: displayID, visible: panelPresented && displayingAppleStages)) {
             guard IndependentStagePolicy.mirrorsAppleStrip, panelAvailable, let displayID, displayingAppleStages,
                   let feed = display?.pointer?.windowPreviews?.currentDesktop else { return }
@@ -160,54 +254,33 @@ struct DesktopSurface: View {
                     let windows = feed?.ordered(observed, on: screen.id) ?? observed
                     let catalog = NativeSpaceCatalog(snapshot, displayID: screen.id, now: now, uptime: uptime)
                     GeometryReader { area in
-                        let width = min(area.size.width, settings.points(.desktopWidth, in: area.size.width))
-                        let inset = min(settings.points(.spacePadding, in: width) + 4, max(0, width / 4))
-                        let innerWidth = max(0, width - 2 * inset)
                         let current = catalog.flatMap { map in
                             map.rows.first(where: { $0.record.isCurrent }).flatMap { NativeSidebarDestination($0, in: map) }
                         }
-                        ScrollView(.vertical) {
-                            VStack(alignment: .leading, spacing: 11) {
-                                if native.stageManagerEnabled == true {
-                                    if IndependentStagePolicy.mirrorsAppleStrip, current?.kind == .ordinary, appleStages.matches(snapshot, display: screen.id) {
-                                        appleWorksets(snapshot, screen: screen, width: innerWidth)
-                                    } else if let split {
-                                        DesktopSplitViewCard(layout: split, snapshot: snapshot, width: innerWidth,
-                                            gallery: feed == nil ? nil : display?.pointer?.windowPreviews?.gallery,
-                                            permitted: picturesPresented, badges: appBadges, now: now, uptime: uptime)
-                                    } else {
-                                        Text("使用 Nearpane 窗口组前，请关闭系统台前调度。")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                } else if let split {
-                                    DesktopSplitViewCard(layout: split, snapshot: snapshot, width: innerWidth,
-                                        gallery: feed == nil ? nil : display?.pointer?.windowPreviews?.gallery,
-                                        permitted: picturesPresented, badges: appBadges, now: now, uptime: uptime)
+                        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+                            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        ScrollView(horizontal ? .horizontal : .vertical) {
+                            stack {
+                                #if DEBUG
+                                if let visual = display?.pointer?.windowPreviews?.desktopVisualGroups {
+                                    SidebarDesktopVisualGroupCards(fixture: visual, snapshot: snapshot,
+                                        screen: screen, gallery: display?.pointer?.windowPreviews?.gallery,
+                                        permitted: picturesPresented, size: previewSize, glass: settings.glass)
                                 } else {
-                                    if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:innerWidth,source:current,now:now,uptime:uptime) }
-                                    if let feed, let current {
-                                        ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
-                                            $0.scope.nativeSpace == current.uuid }) { held in
-                                            heldCard(held, feed:feed, snapshot:snapshot)
-                                        }
-                                        if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
-                                            let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
-                                            let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
-                                            let held = Set(feed.stageEngine.heldGroups.map(\.id))
-                                            ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
-                                                if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
-                                                   group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
-                                                    observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot)
-                                                }
-                                            }
-                                        }
-                                    }
+                                    productionCards(snapshot: snapshot, native: native, screen: screen,
+                                        feed: feed, windows: windows, current: current, split: split,
+                                        now: now, uptime: uptime)
                                 }
+                                #else
+                                productionCards(snapshot: snapshot, native: native, screen: screen,
+                                    feed: feed, windows: windows, current: current, split: split,
+                                    now: now, uptime: uptime)
+                                #endif
                             }
-                            .frame(width: innerWidth, alignment: .topLeading)
-                            .padding(inset)
+                            .overlayScrollbars()
                         }
-                        .frame(width: width, alignment: .leading)
+                        .scrollIndicators(.automatic)
+                        .frame(width: area.size.width, height: area.size.height, alignment: .topLeading)
                         .task(id: BadgeRefresh(session: snapshot.sessionID, members: badgeRows(windows, in: snapshot, on: screen).compactMap(DesktopWindowKey.init), visible: currentCardsPresented)) {
                             if currentCardsPresented {
                                 let rows = badgeRows(windows, in: snapshot, on: screen)
@@ -227,8 +300,59 @@ struct DesktopSurface: View {
         }
     }
 
+    @ViewBuilder private func productionCards(snapshot: DesktopSnapshot, native: DesktopReadEvidence,
+        screen: DisplayObservation, feed: CurrentDesktopWindows?, windows: [WindowObservation],
+        current: NativeSidebarDestination?, split: NativeSplitViewLayout?, now: Date, uptime: TimeInterval) -> some View {
+        if native.stageManagerEnabled == true {
+            if IndependentStagePolicy.mirrorsAppleStrip, current?.kind == .ordinary, appleStages.matches(snapshot, display: screen.id) {
+                appleWorksets(snapshot, screen: screen, width: previewSize.width)
+            } else if let split {
+                splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
+            } else {
+                Text("使用 Nearpane 窗口组前，请关闭系统台前调度。")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(width: previewSize.width).padding(.vertical, 8)
+            }
+        } else if let split {
+            splitCard(split, snapshot: snapshot, feed: feed, now: now, uptime: uptime)
+        } else {
+            if !windows.isEmpty { windowList(windows,snapshot:snapshot,screen:screen,width:previewSize.width,source:current,now:now,uptime:uptime) }
+            if let feed, let current {
+                ForEach(feed.stageEngine.heldGroups.filter { $0.scope.display.uuidString.caseInsensitiveCompare(screen.id) == .orderedSame &&
+                    $0.scope.nativeSpace == current.uuid }) { held in
+                    heldCard(held, feed:feed, snapshot:snapshot, screen:screen)
+                }
+                if picturesPresented, let gallery = feed.stageGallery, let displayID = UUID(uuidString:screen.id) {
+                    let scope = StageGroupScope(display:displayID,nativeSpace:current.uuid)
+                    let visible = Set(feed.visibleGroups(in:snapshot,on:screen).values.map(\.id))
+                    let held = Set(feed.stageEngine.heldGroups.map(\.id))
+                    ForEach(feed.groups.groups(in:scope).filter { !visible.contains($0.id) && !held.contains($0.id) }) { group in
+                        if let picture = gallery.observedGroups[group.id], picture.matches(snapshot),
+                           group.needsReorganization != true, Set(group.members.map(\.id)) == Set(picture.members.map(\.id)) {
+                            observedCard(group,picture:picture,gallery:gallery,snapshot:snapshot,screen:screen)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func splitCard(_ split: NativeSplitViewLayout, snapshot: DesktopSnapshot, feed: CurrentDesktopWindows?,
+                           now: Date, uptime: TimeInterval) -> some View {
+        SpacePreviewCard(size: previewSize, settings: settings.glass) {
+            DesktopSplitViewCard(layout: split, snapshot: snapshot, width: max(0, previewSize.width - 16),
+                gallery: feed == nil ? nil : display?.pointer?.windowPreviews?.gallery,
+                permitted: picturesPresented, badges: appBadges, now: now, uptime: uptime, showsCaption: false)
+        }
+    }
+
+    private func selectedGroup(_ id: UUID, source: NativeSidebarDestination, feed: CurrentDesktopWindows) -> Bool {
+        guard let displayID = UUID(uuidString: source.display) else { return false }
+        return feed.groups.activeGroup(in: .init(display: displayID, nativeSpace: source.uuid)) == id
+    }
+
     private func heldCard(_ held: StageWindowEngineHost.HeldGroup, feed: CurrentDesktopWindows,
-                          snapshot: DesktopSnapshot) -> some View {
+                          snapshot: DesktopSnapshot, screen: DisplayObservation) -> some View {
         let title = feed.groups.groups(in:held.scope).first { $0.id == held.id }?.name ??
             (held.count == 1 ? "非活动窗口" : "非活动组合 · " + String(held.count))
         let departure = held.departure.flatMap { $0.matches(snapshot) ? $0 : nil }
@@ -245,26 +369,32 @@ struct DesktopSurface: View {
             guard canNavigate else { return }
             let input = NativeSelectionPermit.inputCounters()
             let epoch = navigation.ownershipEpoch
-            navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
+            let feedback = selectionFeedback.begin(group: held.id)
+            navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                              outcome: { _ in selectionFeedback.finish(feedback) }) { token in
                 try await feed.stageEngine.chooseHeld(held, member: member, in:feed, selectionToken: token, current:{
                     canNavigate && navigation.isCurrent(token) && input == NativeSelectionPermit.inputCounters()
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
                     initialObservationCompleted: { _ = navigation.completeInitialObservation(for: token, in: epoch) })
             }
         }
-        return VStack(spacing:0) {
-            if let departure {
-                StageGroupHistoryPicture(departure:departure, images:pictures, select:restore)
+        return SpacePreviewCard(size: previewSize, settings: settings.glass,
+                                pending: selectionFeedback.isPending(held.id),
+                                hoverEnabled: true, selectBackground: { restore(nil) }) {
+            ZStack {
+                Button { restore(nil) } label: { Color.clear.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(title).accessibilityValue(description)
+                    .accessibilityIdentifier("native-held-group:" + held.id.uuidString)
+                if let departure {
+                    StageGroupHistoryPicture(departure: departure, images: pictures, select: restore, displayFrame: screen.frame)
+                } else {
+                    Image(systemName: "macwindow").font(.system(size: 18)).foregroundStyle(.secondary)
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
             }
-            Button { restore(nil) } label: {
-                HStack(spacing:3) {
-                    Text(title).lineLimit(1)
-                    Text(description).lineLimit(1).foregroundStyle(.secondary).fixedSize()
-                }.font(.caption2).frame(maxWidth:.infinity).frame(height:18).contentShape(Rectangle())
-            }.buttonStyle(.plain)
-            .accessibilityLabel(title).accessibilityValue(description)
-            .accessibilityIdentifier("native-held-group:" + held.id.uuidString)
         }
+        .help(title + " · " + description)
         .contextMenu {
             if let group = feed.groups.groups(in: held.scope).first(where: { $0.id == held.id }) {
                 if let active = feed.groups.activeGroup(in: held.scope), active != held.id {
@@ -295,21 +425,19 @@ struct DesktopSurface: View {
     }
 
     @ViewBuilder private func observedCard(_ group: StageGroupDirectory.Group, picture: StageGroupDeparture,
-                                           gallery: DesktopWindowGallery, snapshot: DesktopSnapshot) -> some View {
+                                           gallery: DesktopWindowGallery, snapshot: DesktopSnapshot, screen: DisplayObservation) -> some View {
         let pairs = picture.members.compactMap { member in
             gallery.observedImage(member.key,group:group.id,snapshot:snapshot,permitted:picturesPresented).map { (member.id,$0) }
         }
         if !pairs.isEmpty {
             let title = group.name ?? (group.members.count == 1 ? "窗口" : "窗口组合")
             let status = "历史画面 " + String(pairs.count) + "/" + String(group.members.count)
-            VStack(spacing:0) {
-                StageGroupHistoryPicture(departure:picture,images:Dictionary(uniqueKeysWithValues:pairs))
-                HStack(spacing:3) {
-                    Text(title).lineLimit(1)
-                    Text(status).lineLimit(1).foregroundStyle(.secondary).fixedSize()
-                }.font(.caption2).frame(height:18)
-            }.accessibilityElement(children:.ignore).accessibilityLabel(title).accessibilityValue(status)
-                .accessibilityIdentifier("observed-window-group:" + group.id.uuidString)
+            SpacePreviewCard(size: previewSize, settings: settings.glass) {
+                StageGroupHistoryPicture(departure: picture, images: Dictionary(uniqueKeysWithValues: pairs), displayFrame: screen.frame)
+            }
+            .accessibilityElement(children: .ignore).accessibilityLabel(title).accessibilityValue(status)
+            .accessibilityIdentifier("observed-window-group:" + group.id.uuidString)
+            .help(title + " · " + status)
         }
     }
 
@@ -340,7 +468,9 @@ struct DesktopSurface: View {
             let input = NativeSelectionPermit.inputCounters(), epoch = navigation.ownershipEpoch
             IndependentStageTrace.record("owned-member-selection-queued", ["window": member.key.number,
                 "group": owned.group.uuidString, "member": owned.member.uuidString, "hostRevision": owned.revision])
-            navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
+            let feedback = selectionFeedback.begin(group: owned.group)
+            navigation.submit(stage: true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                              outcome: { _ in selectionFeedback.finish(feedback) }) { token in
                 try await feed.stageEngine.chooseOwnedMember(owned, in: feed, selectionToken: token, current: {
                     canNavigate && navigation.isCurrent(token) && NativeSelectionPermit.inputCounters() == input
                 }, successor: { canNavigate ? navigation.queuedGroupChoice(after: token, in: epoch) : nil },
@@ -364,7 +494,9 @@ struct DesktopSurface: View {
         }
         let input = NativeSelectionPermit.inputCounters()
         let epoch = navigation.ownershipEpoch
-        navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true) { token in
+        let feedback = selectionFeedback.begin(group: group)
+        navigation.submit(stage:true, needsInitialObservation: true, holdsObserverAdmissionUntilCompletion: true,
+                          outcome: { _ in selectionFeedback.finish(feedback) }) { token in
             var prepared = false
             let valid: @MainActor () -> Bool = {
                 canNavigate && navigation.isCurrent(token) &&
@@ -507,7 +639,7 @@ struct DesktopSurface: View {
                                 input == NativeSelectionPermit.inputCounters()
                         })
                     }
-                })
+                }, previewSize: previewSize, glass: settings.glass)
                 .modifier(appleDropTarget(group, in: snapshot, displayID: screen.id, enabled: live && appleStages.mergeAvailable))
                 .id(AppleCardIdentity(group: group.id, session: snapshot.sessionID, display: screen.id, home: home,
                                       topology: snapshot.topologyFingerprint))
@@ -570,7 +702,6 @@ struct DesktopSurface: View {
         }
         let thumbnailLayout = DesktopWindowThumbnailLayout(display: screen, capturedSizes: captured)
         let labelSize = settings.readableFontSize(.labelSize, in: display?.referenceHeight ?? 600) ?? 10
-        let spacing = settings.points(.spaceRowGap, in: display?.referenceHeight ?? 600)
         let siblingsByApp = Dictionary(grouping: windows, by: { $0.metadata?.pid })
         let feed = previews?.currentDesktop
         let members = source.map { dest in windows.compactMap { NativeSidebarMember($0, source: dest) } } ?? []
@@ -578,7 +709,9 @@ struct DesktopSurface: View {
         // Reuse this render's presentation state across rows. Actual selection,
         // placement and drag preparation still perform their fresh action checks.
         let rowNavigationAvailable = navigationPresented
-        return VStack(alignment: .leading, spacing: spacing) {
+        let stack = horizontal ? AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+        return stack {
             ForEach(DesktopWindowRow.rows(windows)) { row in
                 let window = row.window
                 let badge = appBadges[row.id]
@@ -641,7 +774,9 @@ struct DesktopSurface: View {
                                           current.id == group.id, current.members.map(\.id) == group.members.map(\.id) else { throw StageGroupError.staleBinding }
                                     try feed.groups.dissolve(group.id, on: w.display)
                                 }
-                            })
+                            }, previewSize: previewSize, glass: settings.glass,
+                            selected: selectedGroup(group.id, source: member.source, feed: feed),
+                            pending: selectionFeedback.isPending(group.id))
                             .id(group.id)
                     }
                 } else {
@@ -652,7 +787,13 @@ struct DesktopSurface: View {
                         select: { chooseCurrent() },
                         selectable: target != nil, groupHistory:{
                             group.flatMap { gallery?.observedImage(row.id,group:$0.id,snapshot:snapshot,permitted:permitted) }
-                        })
+                        }, spacePreview: SpacePreviewPresentation(displayFrame: screen.frame,
+                            windowFrame: SpacePreviewGeometry.frame(of: window, on: screen), size: previewSize, settings: settings.glass,
+                            selected: group.map { value in
+                                guard let displayID = UUID(uuidString: screen.id), let source else { return false }
+                                return feed?.groups.activeGroup(in: .init(display: displayID, nativeSpace: source.uuid)) == value.id
+                            } ?? false,
+                            pending: group.map { selectionFeedback.isPending($0.id) } ?? false))
                     .modifier(SidebarWindowDragAndDrop(member: rowNavigationAvailable ? member : nil, lifetime: lifetime,
                         width: width, feed: feed,
                         select: { chooseCurrent() },

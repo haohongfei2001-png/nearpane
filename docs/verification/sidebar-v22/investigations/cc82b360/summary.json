@@ -1,0 +1,13 @@
+{
+  "status": "FAIL",
+  "branchCommit": "cc82b36065c4539d2b1706f73486bd2ad65c2bcb",
+  "ciCheckoutCommit": "fdae3ebf16a529a69f907529d643ac76cd2ef69c",
+  "runID": 46244231710,
+  "artifactID": 15303702661,
+  "artifactSHA256": "202c5b1ec07cf564db15743dbcdbefc44ed9b7c9ef6d3dc084d236791193ea0c",
+  "completedScenes": 22,
+  "failedScene": "18-group-single-work-area",
+  "expectedPixelWidth": 802,
+  "actualPixelWidth": 1620,
+  "finding": "Document readiness accepted an existing CG row before its command-requested geometry was effective. Per-window pixel inputs froze the previous half-width (802) while the real window and later snapshots became full-width (1620). Failed PNGs show the actual full-width window. Production image existed. No image/freshness gate is waived."
+}

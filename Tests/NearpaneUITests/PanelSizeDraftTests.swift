@@ -9,6 +9,32 @@ import Testing
 }
 
 @MainActor struct PanelSizeDraftTests {
+    @Test func allWorkbenchModulesUseTheSameFittedGeometryAndPausedVoiceState() throws {
+        let frame = SurfaceRect(width: 1440, height: 832)
+        let screen = ScreenGeometry(id: "workbench", frame: frame, visibleFrame: frame)
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.memo]
+        for paused in [false, true] {
+            let sizing = try #require(PanelSizeLayout(settings: .init(), screen: screen, edge: .right,
+                content: .full, voice: true, tray: true, floating: false, toolOrder: order,
+                voiceCompact: paused, trayRows: 2, lyricsHeight: 192, pinnedCount: 1))
+            let layout = LayoutComposer.compose(width: sizing.frame.width, height: sizing.frame.height,
+                pinnedCount: 1, expanded: false, referenceHeight: sizing.referenceHeight,
+                voiceCompact: paused, trayRows: 2, lyricsHeight: 192, toolOrder: order,
+                displayAspectRatio: frame.width / frame.height)
+            #expect(sizing.form == .full)
+            #expect(layout.voice.height >= 80)
+            #expect(layout.collapsedTools.isEmpty)
+            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 192)
+            #expect(layout.windowArea.height >= 95.99)
+        }
+        var short = DisplaySettings()
+        short.measures[.panelHeight] = Measure(120)
+        let compact = try #require(PanelSizeLayout(settings: short, screen: screen, edge: .right,
+            content: .toolsOnly, voice: false, tray: false, floating: false,
+            toolOrder: [BuiltinCatalog.memo, BuiltinCatalog.clock]))
+        #expect(compact.form == .full)
+    }
+
     @Test func layoutRefreshAndAXLeaveMarkedTextWithTheInputMethodUntilCommit() {
         let field = FieldWithInputMethod(frame: .zero)
         field.isEditable = true
@@ -61,12 +87,24 @@ import Testing
         let screenFrame = SurfaceRect(x: -800, width: 800, height: 1280)
         let screen = ScreenGeometry(id: "secondary", frame: screenFrame, visibleFrame: screenFrame)
         var other = DisplaySettings()
+        other.visualStyleRevision = 0
         other.measures[.panelHeight] = Measure(73, .percent)
         host.setDisplaySettings(other, id: "main")
+        var expectedOther = other
+        expectedOther.visualStyleRevision = WorkbenchVisualPolicy.revision
+        expectedOther.measures = [:]
+        expectedOther.retiredVisualOverrides = [.panelHeight: Measure(73, .percent)]
         var settings = DisplaySettings()
+        settings.visualStyleRevision = 0
         settings.measures[.reservedWidth] = Measure(113)
         settings.measures[.textPadding] = Measure(11.25)
         host.setDisplaySettings(settings, id: screen.id)
+        // The legacy dimension draft is still a pure compatibility value; the
+        // Host commits its normalized form without discarding retired inputs.
+        var expectedSettings = settings
+        expectedSettings.visualStyleRevision = WorkbenchVisualPolicy.revision
+        expectedSettings.measures = [.panelWidth: Measure(113)]
+        expectedSettings.retiredVisualOverrides = [.reservedWidth: Measure(113), .textPadding: Measure(11.25)]
         let domainState = host.registry.states
         var didChange = 0
         host.presentationChanged = { didChange += 1 }
@@ -78,24 +116,29 @@ import Testing
         #expect(atMinimum.width == PanelSizeMetrics.minimumSide && atMinimum.height == PanelSizeMetrics.minimumSide)
         draft.width.convert(to: .points, extent: 800)
         draft.width.enter("186.375")
-        #expect(didChange == 0 && store.value.displays[screen.id] == settings)
+        #expect(didChange == 0 && store.value.displays[screen.id] == expectedSettings)
 
         settings.measures[.rowGap] = Measure(5.5) // An independent settings change while the size editor is open.
         host.setDisplaySettings(settings, id: screen.id)
+        expectedSettings.retiredVisualOverrides[.rowGap] = Measure(5.5)
         let edited = try #require(draft.settings(over: settings, on: screen))
         host.setDisplaySettings(edited, id: screen.id)
+        var expectedEdited = expectedSettings
+        expectedEdited.measures[.panelWidth] = Measure(186.375)
+        expectedEdited.retiredVisualOverrides[.panelHeight] = Measure(1.5625, .percent)
         #expect(didChange == 2)
         #expect(edited.measures[.panelWidth] == Measure(186.375) && edited.measures[.panelHeight] == Measure(1.5625, .percent))
         #expect(edited.measures[.rowGap] == Measure(5.5) && edited.measures[.reservedWidth] == Measure(113))
         host.stop()
         await host.start()
-        #expect(store.value.displays["main"] == other && host.configuration.displays[screen.id] == edited)
+        #expect(store.value.displays["main"] == expectedOther && host.configuration.displays[screen.id] == expectedEdited)
+        #expect(host.configuration.displays[screen.id]?.panel(on: screen, fallbackEdge: .right)?.width == 220)
         #expect(host.registry.states == domainState)
         draft = PanelSizeDraft()
         let reset = try #require(draft.settings(over: edited, on: screen))
-        #expect(host.configuration.displays[screen.id] == edited)
+        #expect(host.configuration.displays[screen.id] == expectedEdited)
         host.setDisplaySettings(reset, id: screen.id)
-        #expect(store.value.displays[screen.id] == settings && store.value.displays["main"] == other)
+        #expect(store.value.displays[screen.id] == expectedSettings && store.value.displays["main"] == expectedOther)
     }
 
     @Test func invalidOrPartialInputCannotReplaceTheOtherDimension() {
@@ -118,6 +161,7 @@ import Testing
         let available = SurfaceRect(width: 800, height: 1280)
         let screen = ScreenGeometry(id: "secondary", frame: available, visibleFrame: available)
         var original = DisplaySettings()
+        original.visualStyleRevision = 0
         original.measures[.sideInset] = Measure(12.25)
         original.measures[.topInset] = Measure(6)
         original.measures[.bottomInset] = Measure(17)

@@ -1,0 +1,31 @@
+{
+  "afterOrigin" : "{0, 80}",
+  "afterWindowFrame" : "{{776, 71}, {240, 659}}",
+  "beforeOrigin" : "{0, 0}",
+  "beforeWindowFrame" : "{{776, 71}, {240, 659}}",
+  "controlsVisible" : true,
+  "evidenceKind" : "In-process public AppKit wheel responder dispatch at the hit-tested outer gutter; native clip-origin readback",
+  "frameOrScrollOverride" : false,
+  "hitObservations" : [
+    {
+      "hitView" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "nearestScrollIsOuter" : true,
+      "windowPoint" : "{8, 142}"
+    }
+  ],
+  "hitView" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+  "nativeWheelDispatches" : [
+    {
+      "deltaY" : -120,
+      "preciseDeltas" : true,
+      "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+      "targetWindowNumber" : 192
+    }
+  ],
+  "nearestScrollIsOuter" : true,
+  "passed" : true,
+  "recordsUnchanged" : true,
+  "systemHIDInjection" : false,
+  "windowNumber" : 192,
+  "windowPoint" : "{8, 142}"
+}

@@ -11,6 +11,7 @@ import NearpaneCore
     public private(set) var systemManagesWindows = false
     private let navigation: NativeSidebarNavigation
     private weak var workRect: CandidateWorkRect?
+    private weak var domains: EmbeddedModules?
     private var missionControl: MissionControlVisibility
     private let missionControlReader: MissionControlVisibilityReader?
     private var stageMonitor: Timer?
@@ -29,10 +30,11 @@ import NearpaneCore
     }
     private var pendingMissionControlPoll: MissionControlPoll?
     private var stopped = false
+    private var withdrawingForTermination = false
 
     /// Login/session and system overview ownership only. An explicit command can reopen a hidden sidebar.
     public var windowDispatchEligible: Bool {
-        !stopped && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
+        !stopped && !withdrawingForTermination && !suspended && !systemManagesWindows && !wallpaperHeld && !wallpaperAwaitingOrdinary && missionControl == .ordinary
     }
     public var missionControlDispatchState: String { missionControl.rawValue }
     /// Fixed reason only, including incomplete reads on other macOS builds.
@@ -99,6 +101,7 @@ import NearpaneCore
          present: @escaping (EdgeWindowController) -> Void) {
         self.navigation = navigation
         self.workRect = domains?.workRect
+        self.domains = domains
         self.missionControlReader = missionControlReader
         missionControl = missionControlReader == nil ? .ordinary : .unknown
         self.fullscreen = FullscreenPresentation(host: host, domains: domains)
@@ -112,6 +115,9 @@ import NearpaneCore
         }
         pointer.windowPreviews?.currentDesktop?.splitPresentationChanged = { [weak self] in self?.refresh?() }
         primary.usePointer(pointer)
+        #if canImport(NearpaneLyricsModule)
+        domains?.lyrics?.heightDidChange = { [weak self] in self?.refresh?() }
+        #endif
         if missionControlReader != nil {
             navigation.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
             workRect?.desktopTiling.confirmDispatch = { [weak self] in await self?.confirmWindowDispatch() == true }
@@ -430,7 +436,7 @@ import NearpaneCore
         publishOwnership(previous: previous)
     }
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
-        guard !stopped else { return }
+        guard !stopped, !withdrawingForTermination else { return }
         // A click may unfold the panel once. Later observation ticks must leave it
         // folded if the user subsequently closes the temporary expansion.
         let explicitOpenings = pendingSpaceOpenings
@@ -454,11 +460,15 @@ import NearpaneCore
             demand[id] = DisplayDemand(spaces: 1, windows: 2, blocked: false, complete: true)
             demand[id]?.hasCurrentDesktopWindows = true
         }
+        let lyricsActive = (domains?.lyricsHeight ?? 0) > 0 && prefs.contains { $0.id == BuiltinCatalog.lyrics && $0.enabled }
+        let auxiliaryTools = prefs.contains { $0.enabled && ($0.id == BuiltinCatalog.memo || $0.id == BuiltinCatalog.clock) }
+            || !host.registry.pinnedModules.isEmpty
         let ordinary = coordinator.resolve(
             screens: screens, preferred: host.configuration.preferredDisplayID,
             settings: host.configuration.displays, demand: demand, hidden: host.configuration.surfaceHidden || suspended,
             voice: prefs.contains { $0.id == BuiltinCatalog.voice && $0.enabled },
-            tray: prefs.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled },
+            tray: prefs.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled }, lyrics: lyricsActive,
+            auxiliaryTools: auxiliaryTools,
             spacesEnabled: prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }, uptime: uptime)
         let ids = Set(ordinary.map(\.id))
         let identified = screens.filter { ids.contains($0.id) }
@@ -468,7 +478,7 @@ import NearpaneCore
             return fullscreen.sample(screen: screen, override: witness, now: now, uptime: ProcessInfo.processInfo.systemUptime,
                                      suspended: suspended) ? screen.id : nil
         })
-        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) } || !host.registry.pinnedModules.isEmpty
+        let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) && ($0.id != BuiltinCatalog.lyrics || lyricsActive) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
             let content: PanelContent
             if paired.contains(plan.id) {
@@ -519,7 +529,15 @@ import NearpaneCore
             if let panel = secondary[plan.id] {
                 controller = panel
             } else {
-                controller = EdgeWindowController(host: host)
+                let openManagement: ((String, String?) -> Void)?
+                if domains?.openManagementPage != nil {
+                    openManagement = { [weak self] module, page in
+                        self?.domains?.openManagementPage?(module, page)
+                    }
+                } else { openManagement = nil }
+                // Secondary surfaces receive only navigation, never the domain
+                // instances owned by the unique primary workbench.
+                controller = EdgeWindowController(host: host, openManagement: openManagement)
                 if displayID != nil { controller.window?.ignoresMouseEvents = true }
                 controller.usePointer(pointer)
                 secondary[plan.id] = controller
@@ -581,6 +599,17 @@ import NearpaneCore
         observedTransientWindows.removeAll()
         if let localMouse { NSEvent.removeMonitor(localMouse); self.localMouse = nil }
         if let externalMouse { NSEvent.removeMonitor(externalMouse); self.externalMouse = nil }
+    }
+
+    /// Retire user input synchronously after the final save check. Keep window
+    /// ownership and restoration services alive until the Host finishes their
+    /// existing asynchronous shutdown, then call stop() as usual.
+    public func withdrawForTermination() {
+        withdrawingForTermination = true
+        stopObservingClicks()
+        fullscreen.hide()
+        primary.hide()
+        for panel in secondary.values { panel.hide() }
     }
 
     public func stop() {

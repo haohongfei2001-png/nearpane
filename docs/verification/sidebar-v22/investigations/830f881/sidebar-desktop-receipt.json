@@ -1,0 +1,5350 @@
+{
+  "content" : "Separately signed native AppKit document fixture; original sample text; actual captured window pixels",
+  "display" : {
+    "height" : 1080,
+    "scale" : 1,
+    "width" : 1920
+  },
+  "error" : "Reducing or reintroducing groups left a stale native scroll offset or changed the group card frames.",
+  "fullDesktopCaptured" : true,
+  "increasesContrast" : false,
+  "lastDocumentHandshake" : {
+    "attempts" : 4,
+    "fixedDelayUsed" : false,
+    "observed" : {
+      "command" : {
+        "count" : 5,
+        "dark" : false,
+        "edge" : "right",
+        "groupSizes" : [
+          1,
+          2,
+          2
+        ],
+        "layout" : "group-halves"
+      },
+      "expectedWindowCount" : 5,
+      "ownerMatches" : true,
+      "publishedWindowCount" : 5,
+      "ready" : true,
+      "windowNumbers" : [
+        84,
+        230,
+        231,
+        232,
+        233
+      ]
+    },
+    "passed" : true,
+    "requested" : {
+      "count" : 5,
+      "dark" : false,
+      "edge" : "right",
+      "groupSizes" : [
+        1,
+        2,
+        2
+      ],
+      "layout" : "group-halves"
+    },
+    "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+  },
+  "materials" : "Production per-panel behind-window native material, real desktop backdrop, app-only appearance override",
+  "pixels" : "Raw WindowServer captures; no image retouching or cacheDisplay fallback",
+  "platform" : "Version 26.7.2 (Build 25G332)",
+  "qualification" : "Visual composition only; playback snapshots and explicit DEBUG workgroup mappings are fixtures; actual native document pixels; no native membership or foreign-window Spaces dispatch qualification",
+  "reducesTransparency" : false,
+  "schema" : 2,
+  "screenshots" : [
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "01-daily-three-spaces-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "cabe9ab7be9bf9b6f2f8ea413976c30f6914e32731a34e36a2d440b3ef2e3c73"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "01-daily-three-spaces-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 51,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "01-daily-three-spaces-light",
+      "sha256" : "182c4ab845853e85591d8beb5a4ac7559ad7976eb5bd14b9fb9d6371e1e83016",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "02-daily-three-spaces-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "628834321fbf2471dcef1d17e9e85e4b83ba2ef6d79926e59a0a59702dba0dcd"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "02-daily-three-spaces-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 81,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : true,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : true,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "02-daily-three-spaces-dark",
+      "sha256" : "446f46cc1488c066e5aea95c86abd23dfec4d97481f2cecfea6fc6e14db94f5e",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "03-lightweight-tools-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "f2ee45571864c3ffb61d6ee3cf595b7bca17471859c9b050a19cbf134e6da5d2"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "file" : "03-lightweight-tools-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 3,
+        "deliveredFrames" : 81,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "pixelsHigh" : 496,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "scene" : "03-lightweight-tools",
+      "sha256" : "ec3b1cdad240d2f02526179552045d96f6086feda0c5329ffdebcbb5acae646d",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "04-full-one-space-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "f8d70f4e8af87190563fdcda3256eff82b1f10b41a325beead90a178a3ca16a1"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "file" : "04-full-one-space-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 4,
+        "deliveredFrames" : 104,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "pixelsHigh" : 826,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 826,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 208
+      },
+      "scene" : "04-full-one-space",
+      "sha256" : "9f9a3549fa660553e75bf27369d75a8340e20105faf7512225e85833a146e72a",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 903,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "04a-full-one-space-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "bac838e1f65a899e85b3fc13758972c2d02a8c29a25f3411f671695472d21dad"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 902.5,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131.5
+      },
+      "file" : "04a-full-one-space-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 4,
+        "deliveredFrames" : 109,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 903,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131
+      },
+      "pixelsHigh" : 903,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 902.5,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 131.5
+      },
+      "scene" : "04a-full-one-space-inline-tasks",
+      "sha256" : "c997178180a852e6a0d81f6d86429524d0ccc99a986db19d2810e6dbf6e26695",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "05-full-three-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "68f369ff7815f232b33a3aff334b3dd8231fb2fa4143a820d4afac1acc378910"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "05-full-three-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 6,
+        "deliveredFrames" : 161,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 11,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "05-full-three-spaces",
+      "sha256" : "a531f0b0bf4b0a4b2b749f353861c0215a10709a29fe0bbc751010728a19728e",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "06-full-five-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "784256df5f189f8d0597004546ab2036449c3e018c0c4256065b04c0eee8729a"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "06-full-five-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 9,
+        "deliveredFrames" : 291,
+        "documentHandshake" : {
+          "attempts" : 5,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 5,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 5,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 5,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86,
+              110,
+              111
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 5,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 5,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 5,
+        "renderedImageCount" : 5,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 566,
+              "width" : 740,
+              "x" : 828,
+              "y" : 88
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 40,
+              "y" : 108
+            },
+            "frontToBack" : 35,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 110,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 566,
+              "width" : 740,
+              "x" : 840,
+              "y" : 58
+            },
+            "frontToBack" : 1,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 111,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "06-full-five-spaces",
+      "sha256" : "2d820a00fd14da7a9a61ae8cf1f8a831231972777959c7128ac74dfa0632f7a8",
+      "spaceCount" : 5,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "07-full-eight-spaces-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "e0f110abdde580ea9d78322a6865d0ef5ce5388417c55f0f6f063e032c754b3c"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "07-full-eight-spaces-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 14,
+        "deliveredFrames" : 419,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 8,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 8,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 8,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86,
+              110,
+              111,
+              118,
+              119,
+              120
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 8,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 8,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 8,
+        "renderedImageCount" : 8,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 21,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 828,
+              "y" : 118
+            },
+            "frontToBack" : 20,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 19,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 40,
+              "y" : 108
+            },
+            "frontToBack" : 44,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 110,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 840,
+              "y" : 88
+            },
+            "frontToBack" : 8,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 111,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 940,
+              "y" : 644
+            },
+            "frontToBack" : 35,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 118,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 52,
+              "y" : 78
+            },
+            "frontToBack" : 6,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 119,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 506,
+              "width" : 740,
+              "x" : 852,
+              "y" : 58
+            },
+            "frontToBack" : 32,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 120,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "07-full-eight-spaces",
+      "sha256" : "b73635ebeb7d5640f574d3f50e4ac43c32a44a540157b8833816af5159e6d980",
+      "spaceCount" : 8,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "08-full-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "b5c1efb4ab0de6de0caf3b43c8c2dc0300b855b1adf8d552b88af460eb643be4"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "08-full-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 498,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : true,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : true,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 15,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "08-full-dark",
+      "sha256" : "7f0774675894a714c25d31714734679bcccb0beb5493e973ce655ae4784ab367",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "08a-full-dark-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "7fa05013f302f69a781b13b3201f9bf402a117c88304aff05be29eee92b7c919"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "08a-full-dark-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 560,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : true,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : true,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 740,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 15,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 596,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 300,
+              "width" : 640,
+              "x" : 928,
+              "y" : 674
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "08a-full-dark-inline-tasks",
+      "sha256" : "7953b70f07b7221c69239b93818f428b970ae8cdd55aa746d83e94ee2113a2b8",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1001,
+        "x" : 459,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09-horizontal-tools-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "6c753ec009b52490e2e0e2be987d2792ccf35abe74316a491700af8caec3fe70"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1000.0000000000001,
+        "x" : 459.99999999999994,
+        "y" : 94
+      },
+      "file" : "09-horizontal-tools-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 582,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1001,
+        "x" : 459,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1001,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1000.0000000000001,
+        "x" : 459.99999999999994,
+        "y" : 94
+      },
+      "scene" : "09-horizontal-tools",
+      "sha256" : "d3163cef63eff1d67859542cf996285465ec61f1fa8c31c9a0a585eaa84b04f9",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09a-horizontal-paused-voice-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "2a4c2856b834dcb6c1c2ecb72f0ada8a31e505744f539b5996bbdebddc506d1b"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "file" : "09a-horizontal-paused-voice-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 582,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 952,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 952,
+        "x" : 484,
+        "y" : 94
+      },
+      "scene" : "09a-horizontal-paused-voice",
+      "sha256" : "aa06112a7364e15442a2ba9f84eca16bf0dc97f3e5265c0b89965edb8b3cf408",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "paused"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "09b-horizontal-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "0f0d3cf44d6bb52940cf6ebf30b3be54708ed5424ec18f27928b120965df6aaa"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "file" : "09b-horizontal-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 15,
+        "deliveredFrames" : 582,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1032,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1032,
+        "x" : 444,
+        "y" : 94
+      },
+      "scene" : "09b-horizontal-inline-tasks",
+      "sha256" : "bd14d5a4288036e26f3d7d6c602d1040afa22678769a24073bf08c631ef93794",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "10-horizontal-full-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "23bfe6a481f77576af74c0308a20ee22be9a1f4ee3d361c54224ec39b03fd348"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "10-horizontal-full-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 641,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 16,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 15,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "10-horizontal-full",
+      "sha256" : "6b729d91e53f1584a9a984abb446fc4ceafc46156a62782d925e22e6e3f20705",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "11-horizontal-full-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "943cf59edbe5fe24f388f72ee56424893186f9d85dea6464e1c80b9534f5d54c"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "11-horizontal-full-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 690,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : true,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : true,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 16,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 15,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "11-horizontal-full-dark",
+      "sha256" : "95c77c10cc60616c58b876d9f5e1ad78a41c1cfcdb0b7b82d8021e131f6dd666",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "11a-horizontal-full-dark-inline-tasks-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "81d6c981b9bca6939e0d295402dcaef402d87a21642384b93b391b65473d71f5"
+      },
+      "documentLayout" : "natural",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "11a-horizontal-full-dark-inline-tasks-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 702,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : true,
+              "edge" : "bottom",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : true,
+            "edge" : "bottom",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 636,
+              "width" : 760,
+              "x" : 28,
+              "y" : 138
+            },
+            "frontToBack" : 16,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 460,
+              "width" : 740,
+              "x" : 828,
+              "y" : 58
+            },
+            "frontToBack" : 15,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 85,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 237,
+              "width" : 640,
+              "x" : 928,
+              "y" : 537
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 86,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : true,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "11a-horizontal-full-dark-inline-tasks",
+      "sha256" : "3375ff3f6e412ad8168f60f4f155f5cbf44071a5d887f33dd97032c749a9036c",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "12-lyrics-paused-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "e8c9e50579ea2c62c35e58ee1f15ef1d67a2e07f0cddc3edb0b15aa23949b944"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "file" : "12-lyrics-paused-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 712,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "pixelsHigh" : 496,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 496,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 538
+      },
+      "scene" : "12-lyrics-paused",
+      "sha256" : "fa732715d0a64286eb367d3a6b50cb8c72ed521e784a664bc5279d054e73fd16",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "13-lyrics-no-lyrics-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "96c8400498d306e0a1ae33211ca6bff0bd7432d34089a1ff9af546a110dc9eb5"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "file" : "13-lyrics-no-lyrics-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 712,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "pixelsHigh" : 408,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 408,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 626
+      },
+      "scene" : "13-lyrics-no-lyrics",
+      "sha256" : "60501e4a448bfc4df5bde926a82c7b745aa49483241555340b866cee68638877",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "14-lyrics-no-song-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "230536aa3b7535b76e9f821a5e4f7cbc9fd5b7e66f8854ea6a1cba54b9900553"
+      },
+      "documentLayout" : "natural",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "file" : "14-lyrics-no-song-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 18,
+        "deliveredFrames" : 712,
+        "documentHandshake" : {
+          "attempts" : 1,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "natural"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              85,
+              86
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "natural"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "natural",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "pixelsHigh" : 296,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 296,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 738
+      },
+      "scene" : "14-lyrics-no-song",
+      "sha256" : "a12f1dc016277ec51d6e9e95014dbc459f66ee65dfbc1b1fa784510f43455e07",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "15-focused-window-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "7bfb09a35fbc008a6c944a7f27d6529cd68d051c7f650a7ffa4f1e83f741c2b4"
+      },
+      "documentLayout" : "focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "15-focused-window-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 742,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 1,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "focused"
+            },
+            "expectedWindowCount" : 1,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 1,
+            "ready" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 1,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "focused",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "15-focused-window-light",
+      "sha256" : "a800cf8ce947e884d8ad18049f14002f4af2a650ff7161e1486c6844be0acb91",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "16-focused-window-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "9cb2338f7056b7328756b5fcf24457fe22984c663258b60ca01c3b1130687143"
+      },
+      "documentLayout" : "focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "16-focused-window-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 19,
+        "deliveredFrames" : 779,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 1,
+              "dark" : true,
+              "edge" : "right",
+              "layout" : "focused"
+            },
+            "expectedWindowCount" : 1,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 1,
+            "ready" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 1,
+            "dark" : true,
+            "edge" : "right",
+            "layout" : "focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "focused",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "16-focused-window-dark",
+      "sha256" : "bb05db5fb1c7d74021ba5680c094d06d213e53f404090065c610455dba11cafa",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "17-paired-windows-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "fcd0c41c45b3b0fbe12da8c89541b1b2eb22a9e782765958f9e86dff87fb73fb"
+      },
+      "documentLayout" : "paired",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "file" : "17-paired-windows-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 21,
+        "deliveredFrames" : 866,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 2,
+              "dark" : false,
+              "edge" : "right",
+              "layout" : "paired"
+            },
+            "expectedWindowCount" : 2,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 2,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              143
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 2,
+            "dark" : false,
+            "edge" : "right",
+            "layout" : "paired"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "paired",
+        "grouping" : "Standalone previews; no native Space membership or multi-window group is asserted",
+        "liveStreams" : 2,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 2,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 143,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "pixelsHigh" : 800,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Standalone window previews; paired document geometry is not a verified multi-window Space group",
+      "requestedPanelFrame" : {
+        "height" : 800,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 234
+      },
+      "scene" : "17-paired-windows-light",
+      "sha256" : "5417bdb6b34d062c65f0f0cc94b338aa49611fa2ba37eb2b9f5ff76e9c0e4135",
+      "spaceCount" : 2,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "18-group-single-work-area-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "0629d2ede2d01ceeb7c36ac00cf564475f532e47dd4a18e868f600094f6f55d3"
+      },
+      "documentLayout" : "group-focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "18-group-single-work-area-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 22,
+        "deliveredFrames" : 901,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 1,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                1
+              ],
+              "layout" : "group-focused"
+            },
+            "expectedWindowCount" : 1,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 1,
+            "ready" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 1,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              1
+            ],
+            "layout" : "group-focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-focused",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 1,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "18-group-single-work-area",
+      "sha256" : "fdb106f2b24039c612451a66f3da4afc4e47c11b524631d17f46b39abc8672b2",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "19-group-two-halves-light-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "830ae9859b9d52bb7a7f467e49106f19e5e18cc07b014141788494724b8dd27e"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "19-group-two-halves-light-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 24,
+        "deliveredFrames" : 986,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 2,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                2
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 2,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 2,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 2,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              2
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 2,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 2,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "19-group-two-halves-light",
+      "sha256" : "487115b48c3df1c73fbc7c4e5d96047a119217e4fab21af31860471f253986f2",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "20-group-two-halves-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "e1f726c3efd796bff2348148c4fc78fd800f6cd773415821f31b3943e3b33106"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "20-group-two-halves-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 24,
+        "deliveredFrames" : 1024,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 2,
+              "dark" : true,
+              "edge" : "right",
+              "groupSizes" : [
+                2
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 2,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 2,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 2,
+            "dark" : true,
+            "edge" : "right",
+            "groupSizes" : [
+              2
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 2,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 2,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "20-group-two-halves-dark",
+      "sha256" : "2364bbbfd4c2968f01bb3277a2db3a97e8af492f7799a65daa8929344fc9abb3",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "captureMenu" : {
+        "captureInvoked" : false,
+        "controls" : [
+          {
+            "frame" : "{{354, 144}, {41, 43}}",
+            "identifier" : "tray-capture-mode-region"
+          },
+          {
+            "frame" : "{{312, 144}, {41, 43}}",
+            "identifier" : "tray-capture-mode-window"
+          },
+          {
+            "frame" : "{{312, 100}, {41, 43}}",
+            "identifier" : "tray-capture-mode-fullScreen"
+          },
+          {
+            "frame" : "{{354, 100}, {41, 43}}",
+            "identifier" : "tray-capture-mode-system"
+          }
+        ],
+        "passed" : true,
+        "scope" : "Actual native AX button action and observed nonoverlapping control frames in the same board",
+        "screenshot" : {
+          "file" : "21-group-horizontal-dark-capture-menu-sidebar.png",
+          "pixelsHigh" : 192,
+          "pixelsWide" : 1888,
+          "sha256" : "587a5de8945d67f8443c00ed0fe072474777cf032a46cf637bd97a8e11137e14"
+        }
+      },
+      "desktop" : {
+        "file" : "21-group-horizontal-dark-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "079cd3e0d51e917bcbde6703de9307b924d22f0d608e849d3deb6b34c7e67f70"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "bottom",
+      "expectedCardSize" : {
+        "height" : 192,
+        "width" : 328.88888888888886
+      },
+      "expectedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "file" : "21-group-horizontal-dark-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 28,
+        "deliveredFrames" : 1108,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 4,
+              "dark" : true,
+              "edge" : "bottom",
+              "groupSizes" : [
+                2,
+                1,
+                1
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 4,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 4,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150,
+              155,
+              156
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 4,
+            "dark" : true,
+            "edge" : "bottom",
+            "groupSizes" : [
+              2,
+              1,
+              1
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 4,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 4,
+        "renderedImageCount" : 4,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          },
+          {
+            "id" : "visual-group-2",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              155
+            ]
+          },
+          {
+            "id" : "visual-group-3",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              156
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 716,
+              "width" : 924,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 19,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 716,
+              "width" : 924,
+              "x" : 968,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 716,
+              "width" : 1864,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 9,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 155,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 716,
+              "width" : 1864,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 8,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 156,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 192,
+          "width" : 329,
+          "x" : 885,
+          "y" : 0
+        },
+        "visual-group-2" : {
+          "height" : 192,
+          "width" : 329,
+          "x" : 1222,
+          "y" : 0
+        },
+        "visual-group-3" : {
+          "height" : 192,
+          "width" : 329,
+          "x" : 1559,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "pixelsHigh" : 192,
+      "pixelsWide" : 1888,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 192,
+        "width" : 1888,
+        "x" : 16,
+        "y" : 94
+      },
+      "scene" : "21-group-horizontal-dark",
+      "sha256" : "d71a178c4fc6ae9fcd80760c2db69fca6e399d703c65909533e7a6c62798d021",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "22-group-manual-proportions-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "b1562490c64a27c49c8bba361567d1bf74a47bd2c972376e10fe28b7cfdff165"
+      },
+      "documentLayout" : "group-unequal",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "22-group-manual-proportions-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 30,
+        "deliveredFrames" : 1201,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 2,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                2
+              ],
+              "layout" : "group-unequal"
+            },
+            "expectedWindowCount" : 2,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 2,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 2,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              2
+            ],
+            "layout" : "group-unequal"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-unequal",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 2,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 2,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1027,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 578,
+              "x" : 1070,
+              "y" : 58
+            },
+            "frontToBack" : 6,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "22-group-manual-proportions",
+      "sha256" : "b6b5e89db17af9864a3203fc37df4de6650cfcd178f03a2fb74a93ec4a90af23",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "desktop" : {
+        "file" : "23-group-overlapping-windows-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "fc70edeede7d9890ac7b0ae3acd3ef87bb69b54c4d00188ccdb0b8aa622aea1f"
+      },
+      "documentLayout" : "group-overlap",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "23-group-overlapping-windows-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 31,
+        "deliveredFrames" : 1231,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 2,
+              "dark" : true,
+              "edge" : "right",
+              "groupSizes" : [
+                2
+              ],
+              "layout" : "group-overlap"
+            },
+            "expectedWindowCount" : 2,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 2,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 2,
+            "dark" : true,
+            "edge" : "right",
+            "groupSizes" : [
+              2
+            ],
+            "layout" : "group-overlap"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-overlap",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 1,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 2,
+        "renderedImageCount" : 1,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 715,
+              "width" : 973,
+              "x" : 222,
+              "y" : 186
+            },
+            "frontToBack" : 11,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 734,
+              "width" : 1005,
+              "x" : 643,
+              "y" : 57
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "23-group-overlapping-windows",
+      "sha256" : "c081fbdbd00f945786f317b6c6d667ac661c80ce363241ea16100415c2677615",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "24-group-three-windows-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "ed8dd14d8092301b1d188855230d9e2dfc2879a8e108750fa03a0c90253ad40a"
+      },
+      "documentLayout" : "group-tiles",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "24-group-three-windows-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 34,
+        "deliveredFrames" : 1300,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 3,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                3
+              ],
+              "layout" : "group-tiles"
+            },
+            "expectedWindowCount" : 3,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 3,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150,
+              173
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 3,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              3
+            ],
+            "layout" : "group-tiles"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-tiles",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 3,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 3,
+        "renderedImageCount" : 3,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150,
+              173
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 6,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 846,
+              "y" : 524
+            },
+            "frontToBack" : 3,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 173,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "24-group-three-windows",
+      "sha256" : "5b4a977643f06a8560c3e82d5002fc79c067a0657414a9a9ecc4cc7b7fa47137",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "25-group-four-windows-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "bafe5509a302dfdd9f49e841349fd49581ea95c1d2989dfb0efb81172b893910"
+      },
+      "documentLayout" : "group-tiles",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "file" : "25-group-four-windows-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 38,
+        "deliveredFrames" : 1387,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 4,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                4
+              ],
+              "layout" : "group-tiles"
+            },
+            "expectedWindowCount" : 4,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 4,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              150,
+              173,
+              180
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 4,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              4
+            ],
+            "layout" : "group-tiles"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-tiles",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 4,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 4,
+        "renderedImageCount" : 4,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84,
+              150,
+              173,
+              180
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 19,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 8,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 150,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 28,
+              "y" : 524
+            },
+            "frontToBack" : 5,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 173,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 450,
+              "width" : 802,
+              "x" : 846,
+              "y" : 524
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 180,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "pixelsHigh" : 650,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 650,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 384
+      },
+      "scene" : "25-group-four-windows",
+      "sha256" : "e303f2a815593003190cadad91a629727376701ade8736ec4acd615ac88f7b8f",
+      "spaceCount" : 1,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "26-dynamic-tools-before-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "771fc2821c4ff9312c74e8285af7db7fee865db5ce87da97c140f5942257cc6c"
+      },
+      "documentLayout" : "group-focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "file" : "26-dynamic-tools-before-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 38,
+        "deliveredFrames" : 1387,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 1,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+
+              ],
+              "layout" : "group-focused"
+            },
+            "expectedWindowCount" : 1,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 1,
+            "ready" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 1,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+
+            ],
+            "layout" : "group-focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-focused",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "pixelsHigh" : 672,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "scene" : "26-dynamic-tools-before",
+      "sha256" : "29a6c3559117e49d597367942faf3fc00529066f158a819e52f99fd3d419b48d",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "27-dynamic-three-groups-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "f879b571f53c8230891fdf9eaed1bd2f82edfbbb118ed07dc1fc2c5288257288"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "27-dynamic-three-groups-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 43,
+        "deliveredFrames" : 1477,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 5,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                1,
+                2,
+                2
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 5,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 5,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              189,
+              190,
+              191,
+              192
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 5,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              1,
+              2,
+              2
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 5,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 5,
+        "renderedImageCount" : 5,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          {
+            "id" : "visual-group-2",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              189,
+              190
+            ]
+          },
+          {
+            "id" : "visual-group-3",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              191,
+              192
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 18,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 189,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 11,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 190,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 6,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 191,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 5,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 192,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 294
+        },
+        "visual-group-2" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 144
+        },
+        "visual-group-3" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -6
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "27-dynamic-three-groups",
+      "sha256" : "a6cca14fb0ba4486576884ed2b6d1a525ee13fa2e44213774917cdd425bd9961",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "captureMenu" : {
+        "captureInvoked" : false,
+        "controls" : [
+          {
+            "frame" : "{{1815, 876}, {27, 29}}",
+            "identifier" : "tray-capture-mode-region"
+          },
+          {
+            "frame" : "{{1787, 876}, {27, 29}}",
+            "identifier" : "tray-capture-mode-window"
+          },
+          {
+            "frame" : "{{1843, 876}, {27, 29}}",
+            "identifier" : "tray-capture-mode-fullScreen"
+          },
+          {
+            "frame" : "{{1871, 876}, {27, 29}}",
+            "identifier" : "tray-capture-mode-system"
+          }
+        ],
+        "passed" : true,
+        "scope" : "Actual native AX button action and observed nonoverlapping control frames in the same board",
+        "screenshot" : {
+          "file" : "28-dynamic-eight-groups-capture-menu-sidebar.png",
+          "pixelsHigh" : 940,
+          "pixelsWide" : 240,
+          "sha256" : "ed50ad0b4d35d9c12ccdc315d878aa9c8e50bd818076bcc2f4f57aa6c3e6d27f"
+        }
+      },
+      "desktop" : {
+        "file" : "28-dynamic-eight-groups-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "7f1d547c40f475c7f4d9e2991bcdebf1dc1a2dad6f281ece1b3c6e040e164991"
+      },
+      "documentLayout" : "group-focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "28-dynamic-eight-groups-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 50,
+        "deliveredFrames" : 1635,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 8,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1,
+                1
+              ],
+              "layout" : "group-focused"
+            },
+            "expectedWindowCount" : 8,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 8,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              189,
+              190,
+              191,
+              192,
+              203,
+              204,
+              205
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 8,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1,
+              1
+            ],
+            "layout" : "group-focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-focused",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 8,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 8,
+        "renderedImageCount" : 8,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          {
+            "id" : "visual-group-2",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              189
+            ]
+          },
+          {
+            "id" : "visual-group-3",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              190
+            ]
+          },
+          {
+            "id" : "visual-group-4",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              191
+            ]
+          },
+          {
+            "id" : "visual-group-5",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              192
+            ]
+          },
+          {
+            "id" : "visual-group-6",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              203
+            ]
+          },
+          {
+            "id" : "visual-group-7",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              204
+            ]
+          },
+          {
+            "id" : "visual-group-8",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              205
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 17,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 189,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 190,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 5,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 191,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 4,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 192,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 48,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 203,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 2,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 204,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 44,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 205,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "groupScroll" : {
+        "afterOrigin" : "{0, 640}",
+        "beforeOrigin" : "{0, 0}",
+        "directScrollOffsetWrite" : false,
+        "fixedCardSizes" : true,
+        "nativeWheelDispatches" : [
+          {
+            "deltaY" : -160,
+            "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+            "windowNumber" : 96
+          },
+          {
+            "deltaY" : -160,
+            "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+            "windowNumber" : 96
+          },
+          {
+            "deltaY" : -160,
+            "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+            "windowNumber" : 96
+          },
+          {
+            "deltaY" : -160,
+            "responder" : "SwiftUI.HostingScrollView.PlatformGroupContainer",
+            "windowNumber" : 96
+          }
+        ],
+        "panelFrameUnchanged" : true,
+        "passed" : true,
+        "scope" : "In-process public AppKit wheel dispatch at the hit-tested production group scroller",
+        "selectedState" : "First visual group is selected explicitly by fixture, not by a native engine observation",
+        "systemHIDInjection" : false,
+        "windowFrame" : "{{1664, 94}, {240, 940}}"
+      },
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 294
+        },
+        "visual-group-2" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 144
+        },
+        "visual-group-3" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -6
+        },
+        "visual-group-4" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -156
+        },
+        "visual-group-5" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -306
+        },
+        "visual-group-6" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -456
+        },
+        "visual-group-7" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -606
+        },
+        "visual-group-8" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -756
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "28-dynamic-eight-groups",
+      "scrolledSidebar" : {
+        "file" : "28-dynamic-eight-groups-scrolled-sidebar.png",
+        "pixelsHigh" : 940,
+        "pixelsWide" : 240,
+        "sha256" : "01b9d41e8daed3b706aaaabaf5d4f75d8b5a86c191cbd89ed5a475624aaeef91"
+      },
+      "sha256" : "372b33f3b732f7b1e6a294fa117cbb3b9516a9afd260ad01bad3b2a16e5a9b3e",
+      "spaceCount" : 8,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "28a-dynamic-three-after-scroll-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "c1746d93dd566db460f37cec3f89841698cb81f78043659d27892917f5376ad4"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "28a-dynamic-three-after-scroll-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 54,
+        "deliveredFrames" : 1833,
+        "documentHandshake" : {
+          "attempts" : 2,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 5,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                1,
+                2,
+                2
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 5,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 5,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              189,
+              190,
+              191,
+              192
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 5,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              1,
+              2,
+              2
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 5,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 5,
+        "renderedImageCount" : 5,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          {
+            "id" : "visual-group-2",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              189,
+              190
+            ]
+          },
+          {
+            "id" : "visual-group-3",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              191,
+              192
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 19,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 14,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 189,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 190,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 8,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 191,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 7,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 192,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 300
+        },
+        "visual-group-2" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 150
+        },
+        "visual-group-3" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 0
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "28a-dynamic-three-after-scroll",
+      "sha256" : "6a817932eee0537f95833bbb3d97751fb3397e86509ee0bd087b58edf9584fb0",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "29-dynamic-tools-restored-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "d967b11831316020cbeb3b5df0eb38422303be908332b0c93e57f8b7aa629a47"
+      },
+      "documentLayout" : "group-focused",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "file" : "29-dynamic-tools-restored-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 54,
+        "deliveredFrames" : 1835,
+        "documentHandshake" : {
+          "attempts" : 3,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 1,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+
+              ],
+              "layout" : "group-focused"
+            },
+            "expectedWindowCount" : 1,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 1,
+            "ready" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 1,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+
+            ],
+            "layout" : "group-focused"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-focused",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 0,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 0,
+        "renderedImageCount" : 0,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+
+        ],
+        "windows" : [
+
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "pixelsHigh" : 672,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 672,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 362
+      },
+      "scene" : "29-dynamic-tools-restored",
+      "sha256" : "2b532ae0b7952ca2e5f8835201714a70a172f57af7444c88310c974d6a126b9e",
+      "spaceCount" : 0,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    },
+    {
+      "actualPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "appearance" : "NSAppearanceNameAqua",
+      "desktop" : {
+        "file" : "30-dynamic-three-returned-desktop.png",
+        "pixelsHigh" : 1080,
+        "pixelsWide" : 1920,
+        "sha256" : "ec81c29904be585add825990ca4739447be72f2267578e24dc7540dcafda0c7b"
+      },
+      "documentLayout" : "group-halves",
+      "edge" : "right",
+      "expectedCardSize" : {
+        "height" : 142,
+        "width" : 240
+      },
+      "expectedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "file" : "30-dynamic-three-returned-sidebar.png",
+      "gallery" : {
+        "captureRequests" : 59,
+        "deliveredFrames" : 1916,
+        "documentHandshake" : {
+          "attempts" : 4,
+          "fixedDelayUsed" : false,
+          "observed" : {
+            "command" : {
+              "count" : 5,
+              "dark" : false,
+              "edge" : "right",
+              "groupSizes" : [
+                1,
+                2,
+                2
+              ],
+              "layout" : "group-halves"
+            },
+            "expectedWindowCount" : 5,
+            "ownerMatches" : true,
+            "publishedWindowCount" : 5,
+            "ready" : true,
+            "windowNumbers" : [
+              84,
+              230,
+              231,
+              232,
+              233
+            ]
+          },
+          "passed" : true,
+          "requested" : {
+            "count" : 5,
+            "dark" : false,
+            "edge" : "right",
+            "groupSizes" : [
+              1,
+              2,
+              2
+            ],
+            "layout" : "group-halves"
+          },
+          "scope" : "Exact ready document command and owned process identity; CG geometry is separately re-read by the production capture source"
+        },
+        "documentLayout" : "group-halves",
+        "grouping" : "Explicit DEBUG visual groups; actual window identities\/pixels; production group canvas; no native membership or dispatch assertion",
+        "liveStreams" : 5,
+        "nativeCatalogueComplete" : false,
+        "nativeMembership" : "unknown",
+        "nativeSpaces" : "disabled",
+        "observedWindowCount" : 5,
+        "renderedImageCount" : 5,
+        "scope" : "Actual attributed native document windows; unchanged gallery capture; no dispatch qualification",
+        "visualGroups" : [
+          {
+            "id" : "visual-group-1",
+            "selectedForPresentation" : true,
+            "windowNumbers" : [
+              84
+            ]
+          },
+          {
+            "id" : "visual-group-2",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              230,
+              231
+            ]
+          },
+          {
+            "id" : "visual-group-3",
+            "selectedForPresentation" : false,
+            "windowNumbers" : [
+              232,
+              233
+            ]
+          }
+        ],
+        "windows" : [
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 1620,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 22,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 84,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 13,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 230,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 12,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 231,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 28,
+              "y" : 58
+            },
+            "frontToBack" : 11,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 232,
+            "pid" : 19094
+          },
+          {
+            "frame" : {
+              "height" : 916,
+              "width" : 802,
+              "x" : 846,
+              "y" : 58
+            },
+            "frontToBack" : 10,
+            "launchMicroseconds" : 1795939122470272,
+            "number" : 233,
+            "pid" : 19094
+          }
+        ]
+      },
+      "groupCardSizePassed" : true,
+      "nativeGroupCardFrames" : {
+        "visual-group-1" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 294
+        },
+        "visual-group-2" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : 144
+        },
+        "visual-group-3" : {
+          "height" : 142,
+          "width" : 240,
+          "x" : 0,
+          "y" : -6
+        }
+      },
+      "notesDisclosureSetup" : "Actual retained AX button; scene presentation follows setup; dynamic growth verified separately in Quick Notes",
+      "notesTasksExpanded" : false,
+      "panelFitPassed" : true,
+      "panelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "pixelsHigh" : 940,
+      "pixelsWide" : 240,
+      "previewGrouping" : "Explicit visual fixture membership; one card per group through the production group canvas; native membership unknown; no dispatch qualification",
+      "requestedPanelFrame" : {
+        "height" : 940,
+        "width" : 240,
+        "x" : 1664,
+        "y" : 94
+      },
+      "scene" : "30-dynamic-three-returned",
+      "sha256" : "baa9ca4f73d59ac9dd5faa1ba892e23ae95564a416ea810decff0e76f56777f8",
+      "spaceCount" : 3,
+      "voiceCaptureSimulated" : true,
+      "voiceFixtureState" : "speaking"
+    }
+  ],
+  "sourceCommit" : "25d18ebacab4c0e5f0d590cd0994fe33f664bed5",
+  "status" : "FAIL",
+  "systemSettingsChanged" : false,
+  "voice" : "Real VoiceModule\/store\/VoiceSurface using the existing VoiceInput injection seam; explicitly simulated capture, no microphone or AudioController",
+  "voiceFixture" : {
+    "audioFrames" : 19200,
+    "audioState" : "available",
+    "ingress" : "AudioDiagnostics.exerciseCaptureFixture \/ VAD \/ PCMJournal \/ SQLite",
+    "microphoneUsed" : false,
+    "recognitionState" : "completed",
+    "recognizerUsed" : false,
+    "recordingID" : "36F3DD7E-4DE5-433F-AC5D-AE552F400027",
+    "recoveryVerified" : true,
+    "signal" : "Saytile LocalModelRoutingTests 120\/660 Hz test signal; 3200 input frames at 16000 Hz",
+    "synthetic" : true,
+    "transcript" : "Explicit sample text published through begin\/apply\/finishRecognition"
+  }
+}

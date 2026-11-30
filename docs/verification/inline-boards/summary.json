@@ -1,0 +1,147 @@
+{
+  "status": "PASS",
+  "run": 46233702660,
+  "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46233702660",
+  "branchHead": "bce20fcdc68b2f0b7b35457796672f4698b39ea3",
+  "actualCheckout": "2315eef86a9a239b3ccb44582e749ee25a735f0a",
+  "sourceTree": "5af82dabd9c3084bbf19f71f384e15af33572b38",
+  "baseMain": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+  "checkoutParents": [
+    "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+    "bce20fcdc68b2f0b7b35457796672f4698b39ea3"
+  ],
+  "branchAndCheckoutFullTreeIdentical": false,
+  "parallelWebsitePathsInCheckout": [
+    "website/README.md",
+    "website/assets/app.js",
+    "website/assets/music/desktop-controls.webp",
+    "website/assets/music/desktop-reading.webp",
+    "website/assets/music/provenance.json",
+    "website/assets/release.js",
+    "website/assets/styles.css",
+    "website/credits.html",
+    "website/help.html",
+    "website/index.html",
+    "website/privacy.html",
+    "website/release-notes.html",
+    "website/release.json",
+    "website/tests/browser.cjs",
+    "website/tests/release.test.mjs"
+  ],
+  "source": {
+    "tests": 1054,
+    "suites": 169,
+    "seconds": 57.618,
+    "status": "PASS"
+  },
+  "packagedHost": "PASS",
+  "nativeWorkbench": {
+    "checks": 57,
+    "passed": 57
+  },
+  "nativeNotes": {
+    "checks": 104,
+    "passed": 104,
+    "presentationScopes": {
+      "horizontalNotes": "PASS",
+      "inlineNotes": "PASS",
+      "inlineNotesDesktopDark": "PASS",
+      "inlineNotesDesktopLight": "PASS"
+    },
+    "screenshotsByMethod": {
+      "Native NSView cacheDisplay of visible NSWindow (screen capture unavailable)": 2,
+      "WindowServer screencapture": 19,
+      "WindowServer screencapture of actual desktop": 2
+    }
+  },
+  "desktop": {
+    "scenes": 22,
+    "fullDesktopCaptured": true,
+    "display": {
+      "height": 1080,
+      "scale": 1,
+      "width": 1920
+    },
+    "reducesTransparency": false
+  },
+  "processes": [
+    {
+      "mode": "ui",
+      "label": "native-ui",
+      "session": "16881bd3-fd4a-46c3-883e-a8a4c4469571",
+      "pid": 26071,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "readback",
+      "label": "normal-restart",
+      "session": "16881bd3-fd4a-46c3-883e-a8a4c4469571",
+      "pid": 27859,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-write",
+      "label": "crash-write",
+      "session": "16881bd3-fd4a-46c3-883e-a8a4c4469571",
+      "pid": 27871,
+      "exit": -9,
+      "termination": "SIGKILL sent to the exact spawned process; no application close/flush path",
+      "readyMarkerObserved": true,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "crash-readback",
+      "label": "crash-restart",
+      "session": "16881bd3-fd4a-46c3-883e-a8a4c4469571",
+      "pid": 28174,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration",
+      "session": "e2346bc5-39c3-4a92-ac9e-b6569ac164b3",
+      "pid": 28186,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    },
+    {
+      "mode": "migration",
+      "label": "legacy-migration-restart",
+      "session": "e2346bc5-39c3-4a92-ac9e-b6569ac164b3",
+      "pid": 28206,
+      "exit": 0,
+      "exited": true,
+      "passed": true
+    }
+  ],
+  "runnerChecks": [
+    {
+      "check": "real-application-termination",
+      "passed": true,
+      "detail": "Requires NSApplication.willTerminateNotification and the production delegate's committed shutdown, with unchanged records on disk.",
+      "receipt": "native/normal-termination.json"
+    },
+    {
+      "check": "legacy-backup-and-other-domains",
+      "passed": true,
+      "originalSHA256": "c11674a7830f9440c23096e88d57cb74cfa009fb91e0d2697f120fa71a4b4122",
+      "detail": "Exact legacy source backup plus unchanged calculation and vocabulary content."
+    },
+    {
+      "check": "migration-idempotent-relaunch",
+      "passed": true,
+      "detail": "A second independent Host process leaves the v2 file byte-identical."
+    }
+  ],
+  "candidateExecutableSHA256": "bf975da450f62117bdb4ba36943ed9ae9dc7093a18626e726e9ecfe88d183898",
+  "scope": "Actual packaged native UI with isolated content fixtures. No real microphone/player, Spaces dispatch, physical multi-display or OS fullscreen-transition qualification.",
+  "selectedRawScreenshots": 13
+}

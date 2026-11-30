@@ -6,186 +6,216 @@ import Testing
 struct PanelSizingTests {
     private let usable = SurfaceRect(x: -800, y: 0, width: 800, height: 1280)
     private var portrait: ScreenGeometry { ScreenGeometry(id: "portrait", frame: usable, visibleFrame: usable) }
+    private var defaults: DisplaySettings { DisplaySettings().applyingWorkbenchVisualPolicy() }
 
-    @Test func factoryUsesReferenceWidthAndNaturalToolHeights() throws {
-        let settings = DisplaySettings()
+    @Test func factoryUses240PointThicknessAndNaturalToolLength() throws {
+        let settings = defaults
         let frame = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-        #expect(frame == SurfaceRect(x: -200, y: 0, width: 200, height: 1280))
-        let sections = settings.contentHeights(frame.height, content: .full, voice: true, tray: true)
-        #expect(sections.voice == 144 && sections.tray == 76 && sections.spaces == 1040)
-        #expect(settings.sizeForm(width: frame.width, height: frame.height, content: .full, voice: true, tray: true) == .full)
+        #expect(frame == SurfaceRect(x: -256, y: 16, width: 240, height: 1248))
+        let tools = LayoutComposer.compose(width: frame.width, height: frame.height, pinnedCount: 0,
+            expanded: false, settings: settings, content: .toolsOnly, spaceCount: 0)
+        #expect(tools.voice.height == 144 && tools.screenshots.height == 76)
+        #expect(tools.screenshots.y == 152 && tools.contentHeight == 228)
+        #expect(tools.windowArea.height == 0)
+        #expect(settings.sizeForm(width: frame.width, height: frame.height,
+            content: .full, voice: true, tray: true) == .full)
     }
 
-    @Test func continuousAxesClampIndependentlyAndStayInsideUsableDisplay() throws {
-        var settings = DisplaySettings()
-        func panel() throws -> SurfaceRect { try #require(settings.panel(on: portrait, fallbackEdge: .right)) }
-        let minimum = PanelSizeMetrics.iconSide + 2 * PanelSizeMetrics.glassInset
-        settings.measures = [.panelWidth: .init(20.125), .panelHeight: .init(78.125, .percent)]
-        var frame = try panel()
-        #expect(frame.width == 20.125 && frame.height == 1000)
-        settings.measures[.panelHeight] = .init(0)
-        frame = try panel()
-        #expect(frame.width == 20.125 && frame.height == minimum)
+    @Test func supportedThicknessClampsWithoutResurrectingPerElementOverrides() throws {
+        var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
+        legacy.measures = [.panelWidth: .init(20.125), .panelHeight: .init(78.125, .percent),
+                           .sideInset: .init(16000), .topInset: .init(16000), .bottomInset: .init(16000)]
+        var settings = legacy.applyingWorkbenchVisualPolicy()
+        let narrow = try #require(settings.panel(on: portrait, fallbackEdge: .right))
+        #expect(narrow.width == 220 && narrow.height == 1248)
+        #expect(settings.retiredVisualOverrides[.panelHeight] == legacy.measures[.panelHeight])
+        #expect(settings.retiredVisualOverrides[.sideInset] == .init(16000))
+        #expect(settings.measures[.sideInset] == nil)
         settings.measures[.panelWidth] = .init(17000)
-        frame = try panel()
-        #expect(frame.width == usable.width && frame.height == minimum)
-        settings.measures[.sideInset] = .init(16000)
-        settings.measures[.topInset] = .init(16000)
-        settings.measures[.bottomInset] = .init(16000)
-        let fitted = try panel()
-        #expect(fitted.width == minimum && fitted.height == minimum)
-        #expect(usable.geometry.intersection(fitted.geometry) == fitted.geometry)
+        let wide = try #require(settings.panel(on: portrait, fallbackEdge: .right))
+        #expect(wide.width == 420 && wide.height == narrow.height)
+        #expect(usable.geometry.intersection(wide.geometry) == wide.geometry)
+        settings.edge = .bottom
+        settings.measures[.panelHeight] = .init(1)
+        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 160)
+        settings.measures[.panelHeight] = .init(17000)
+        #expect(try #require(settings.panel(on: portrait, fallbackEdge: .right)).height == 280)
     }
 
-    @Test func smallFormsUseTheAvailableAxesAndConfiguredModules() {
-        var settings = DisplaySettings()
-        func form(_ w: Double, _ h: Double) -> PanelSizeForm {
-            settings.sizeForm(width: w, height: h, content: .full, voice: true, tray: true)
+    @Test func smallScreensStillRejectImpossibleGeometryAndRetainReachableEntries() {
+        let settings = defaults
+        #expect(settings.sizeForm(width: .nan, height: 960, content: .full, voice: true, tray: true) == .icon)
+        #expect(settings.sizeForm(width: 20, height: 20, content: .full, voice: true, tray: true) == .icon)
+        #expect(settings.sizeForm(width: 100, height: 960, content: .full, voice: true, tray: true) == .compact)
+        #expect(settings.sizeForm(width: 960, height: 100, content: .full, voice: true, tray: true, edge: .bottom) == .compact)
+        #expect(settings.sizeForm(width: 240, height: 44, content: .voiceOnly, voice: true, tray: false) == .full)
+    }
+
+    @Test func pressureKeepsDirectBoardsWithoutFoldingTheWorkbench() {
+        let settings = defaults
+        let order = [BuiltinCatalog.voice, BuiltinCatalog.screenshots, BuiltinCatalog.lyrics, BuiltinCatalog.desktop]
+        for count in [5, 8, 20] {
+            let layout = LayoutComposer.compose(width: 240, height: 958, pinnedCount: 0, expanded: false,
+                settings: settings, trayRows: 2, lyricsHeight: 192, toolOrder: order, spaceCount: count)
+            #expect(layout.voice.height == 80 && layout.screenshots.height == 76)
+            #expect(layout.additionalTools[BuiltinCatalog.lyrics]?.height == 160)
+            #expect(layout.collapsedTools.isEmpty)
+            #expect(layout.spaceCardSize == SurfaceRect(width: 240, height: 142))
+            #expect(settings.sizeForm(width: 240, height: 958, content: .full, voice: true, tray: true,
+                trayRows: 2, lyricsHeight: 192, toolOrder: order, spaceCount: count) == .full)
         }
-        let minimum = PanelSizeMetrics.minimumSide
-        #expect(form(minimum, minimum) == .icon)
-        #expect(form(minimum, 1280) == .compact)
-        #expect(form(780, minimum) == .compact)
-        #expect(form(175.9, 1280) == .compact)
-        #expect(form(176, 1280) == .full)
-        settings.measures[.voiceButtonWidth] = .init(125)
-        #expect(form(140, 1280) == .compact)
-        #expect(form(240, 1280) == .full)
-        #expect(settings.measures[.voiceButtonWidth] == .init(125))
-        settings.measures = [.waveformSize: .init(155)]
-        #expect(form(150, 1280) == .compact)
     }
 
-    @Test func independentPerDisplayDimensionsAndInternalMetricsSurviveRestart() throws {
+    @Test func independentDisplaysAndRetiredPreferencesSurviveMigrationAndRestart() throws {
         var configuration = HostConfiguration()
         var primary = DisplaySettings(), other = DisplaySettings()
+        primary.visualStyleRevision = 0
+        other.visualStyleRevision = 0
         primary.measures = [.panelWidth: .init(17000), .panelHeight: .init(30.125, .percent), .voiceHeight: .init(178)]
         other.measures = [.panelWidth: .init(36.5), .panelHeight: .init(82, .percent), .cellWidth: .init(41)]
-        configuration.displays = ["primary": primary, "other": other]
+        other.edge = .bottom
+        other.floatingPosition = .init(x: 13, y: 27)
+        configuration.displays = ["primary": primary.applyingWorkbenchVisualPolicy(), "other": other.applyingWorkbenchVisualPolicy()]
+        configuration.modules = [.init(id: BuiltinCatalog.lyrics, enabled: true),
+                                 .init(id: BuiltinCatalog.voice, enabled: false)]
         let saved = try JSONEncoder().encode(configuration.validated())
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: saved).validated()
-        #expect(decoded.displays == configuration.displays)
-        other.measures[.cellWidth] = .init(17000)
-        configuration.displays["other"] = other
+        #expect(decoded == configuration)
+        let restored = try #require(decoded.displays["other"])
+        #expect(restored.retiredVisualOverrides[.panelHeight] == other.measures[.panelHeight])
+        #expect(restored.retiredVisualOverrides[.cellWidth] == other.measures[.cellWidth])
+        #expect(restored.measures[.cellWidth] == nil && restored.edge == .bottom)
+        #expect(restored.floatingPosition == other.floatingPosition)
+        #expect(restored.applyingWorkbenchVisualPolicy() == restored)
+        #expect(try #require(decoded.displays["primary"]).retiredVisualOverrides[.voiceHeight] == .init(178))
+        // Recoverability is not permission to admit malformed old data.
+        configuration.displays["other"]?.retiredVisualOverrides[.cellWidth] = .init(17000)
         #expect(throws: ConfigurationError.invalid) { try configuration.validated() }
     }
 
-    @Test func voiceControlsFoldBeforeTheirGlassHitAreasOverlap() {
-        var settings = DisplaySettings()
-        func form(_ width: Double) -> PanelSizeForm {
-            settings.sizeForm(width:width,height:1280,content:.voiceOnly,voice:true,tray:false)
-        }
-        // 16 pt text padding + 32 pt voice + 26 pt copy + two 8 pt gaps,
-        // inside the card's two 4%-width insets. The factory 100 pt panel fits.
-        #expect(form(121.5) == .compact)
-        #expect(form(122) == .full)
-        #expect(form(176) == .full)
-        settings.measures[.voiceButtonHeight] = .init(40)
-        #expect(form(135.5) == .compact)
-        #expect(form(136) == .full)
-        // A larger copy glyph must still fit; none of these checks change the
-        // requested type size or stored control dimensions to squeeze it in.
-        settings.measures[.copySize] = .init(48)
-        #expect(form(143.5) == .compact)
-        #expect(form(144) == .full)
-        #expect(settings.measures[.voiceButtonHeight] == .init(40))
-        #expect(settings.measures[.copySize] == .init(48))
+    @Test func legacyControlOverridesDoNotShrinkTargetsOrChangeTheSidebarsForm() {
+        var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
+        legacy.measures = [.voiceButtonWidth: .init(125), .voiceButtonHeight: .init(40),
+                           .copySize: .init(48), .waveformSize: .init(155), .voiceHeight: .init(63)]
+        let settings = legacy.applyingWorkbenchVisualPolicy()
+        #expect(settings.retiredVisualOverrides == legacy.measures)
+        #expect(settings.measures.isEmpty)
+        #expect(settings.sizeForm(width: 240, height: 144, content: .voiceOnly, voice: true, tray: false) == .full)
+        let layout = LayoutComposer.compose(width: 240, height: 144, pinnedCount: 0,
+            expanded: false, settings: settings, content: .voiceOnly, trayEnabled: false, spaceCount: 0)
+        #expect(layout.voice.height == 144)
     }
 
-    @Test func voiceCardInsetsCannotConsumeTheLastReadableLine() {
-        var settings = DisplaySettings()
-        func form(_ height: Double = 1280) -> PanelSizeForm {
-            settings.sizeForm(width:200,height:height,content:.voiceOnly,voice:true,tray:false,
-                              referenceHeight:1280)
+    @Test func fontChoicesBecomeFiniteReadablePointSizesAndPreserveTheirMigrationSource() {
+        var legacy = DisplaySettings()
+        legacy.visualStyleRevision = 0
+        legacy.measures = [.textSize: .init(5, .percent), .labelSize: .init(0.01, .percent), .voiceHeight: .init(24, .percent)]
+        let settings = legacy.applyingWorkbenchVisualPolicy()
+        #expect(settings.measures[.textSize] == .init(12))
+        #expect(settings.measures[.labelSize] == .init(10))
+        #expect(settings.retiredVisualOverrides[.textSize] == legacy.measures[.textSize])
+        #expect(settings.retiredVisualOverrides[.labelSize] == legacy.measures[.labelSize])
+        for extent in [44.0, 144, 1280] {
+            #expect(settings.readableFontSize(.textSize, in: extent) == 12)
+            #expect(settings.readableFontSize(.labelSize, in: extent) == 10)
         }
-        // 63 pt previously passed the control/line check, but leaves only 55 pt
-        // inside the card. Inspect the actual slot, not the panel's tall frame.
-        settings.measures[.voiceHeight] = .init(63)
-        #expect(form() == .compact)
-        settings.measures[.voiceHeight] = .init(70.5)
-        #expect(form() == .compact)
-        settings.measures[.voiceHeight] = .init(71)
-        #expect(form() == .full)
-        // A saved sufficient section still cannot fit when its actual panel is
-        // shorter. It must fold without changing the saved section height.
-        #expect(form(63) == .compact)
-        #expect(settings.measures[.voiceHeight] == .init(71))
+        #expect(settings.applyingWorkbenchVisualPolicy() == settings)
     }
 
-    @Test func relativeTextFoldsBeforeItBecomesUnreadableAndKeepsItsSavedScale() {
-        var settings = DisplaySettings()
-        settings.measures[.textSize] = .init(5, .percent)
-        settings.measures[.voiceHeight] = .init(24, .percent)
-        func form(_ height: Double, expanded: Bool = false) -> PanelSizeForm {
-            settings.sizeForm(width: 200, height: height, content: .full, voice: true, tray: true,
-                              temporarilyExpanded: expanded)
+    @Test func changingContentLengthDoesNotChangeThicknessOrPersistentReservation() throws {
+        for edge in SurfaceEdge.allCases {
+            var settings = defaults
+            settings.edge = edge
+            let full = try #require(settings.panel(on: portrait, fallbackEdge: .right))
+            let shortened = try #require(settings.panel(on: portrait, fallbackEdge: .right, heightFraction: 0.35))
+            if edge.isHorizontal {
+                #expect(full.height == 192 && shortened.height == full.height)
+                #expect(shortened.width < full.width)
+                #expect(abs((shortened.x + shortened.width / 2) - (full.x + full.width / 2)) < 0.0001)
+            } else {
+                #expect(full.width == 240 && shortened.width == full.width)
+                #expect(shortened.height < full.height && shortened.geometry.maxY == full.geometry.maxY)
+            }
+            #expect(shortened.x >= full.x - 0.0001 && shortened.y >= full.y - 0.0001)
+            #expect(shortened.geometry.maxX <= full.geometry.maxX + 0.0001)
+            #expect(shortened.geometry.maxY <= full.geometry.maxY + 0.0001)
+            let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
+                                          settings: settings, fallbackEdge: .right)
+            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 208 : work.ordinary.width == usable.width - 256)
+            #expect(work.frame(nativeFullscreen: true) == usable)
         }
-        #expect(form(1280) == .full)
-        #expect(form(450) == .compact)
-        #expect(settings.readableFontSize(.textSize, in: 101.25) == DisplayMetric.textSize.factory.value)
-        #expect(form(450, expanded: true) == .full)
-        #expect(settings.measures[.textSize] == Measure(5, .percent))
-
-        settings.measures = [.labelSize: .init(1, .percent), .spacesHeight: .init(100)]
-        #expect(settings.referenceExtent(for: .labelSize, screen: portrait, primary: true) == 1280)
-        #expect(form(1280) == .full) // 12.8 pt on the panel reference, independent of the 100 pt Spaces section.
-        #expect(form(450) == .compact)
-        settings.measures[.labelSize] = .init(0.01, .percent)
-        #expect(settings.readableFontSize(.labelSize, in: 1280) == DisplayMetric.labelSize.factory.value)
-        #expect(form(1280, expanded: true) == .full)
-        #expect(settings.measures[.labelSize] == Measure(0.01, .percent))
-        settings.measures[.labelSize] = .init(9)
-        #expect(settings.readableFontSize(.labelSize, in: 400) == 9)
-        #expect(form(450) == .full)
     }
 
-    @Test func dockedReservesTheEffectiveCommittedWidthAndHonorsAnIndependentOverride() throws {
-        var settings = DisplaySettings()
+    @Test func fourEdgesReserveTheActualPanelAfterAppKitToQuartzConversion() throws {
+        // The primary desktop top is y=1080 in AppKit. This secondary display
+        // crosses below y=0; its visibleFrame excludes 20 pt at either end.
+        let appKitScreen = SurfaceRect(x: -800, y: -200, width: 800, height: 1280)
+        let appKitUsable = SurfaceRect(x: -800, y: -180, width: 800, height: 1240)
+        func quartz(_ rect: SurfaceRect) -> SurfaceRect {
+            .init(x: rect.x, y: 1080 - rect.y - rect.height, width: rect.width, height: rect.height)
+        }
+        let screen = ScreenGeometry(id: "offset-portrait", frame: appKitScreen, visibleFrame: appKitUsable)
+        for edge in SurfaceEdge.allCases {
+            var settings = defaults
+            settings.edge = edge
+            let appKitPanel = try #require(settings.panel(on: screen, fallbackEdge: .right))
+            let panel = quartz(appKitPanel)
+            let work = try DesktopWorkArea(display: screen.id, screen: quartz(appKitScreen), usable: quartz(appKitUsable),
+                                          primary: false, settings: settings, fallbackEdge: .right).ordinary
+            #expect(panel.y != appKitPanel.y)
+            #expect(work.geometry.intersection(panel.geometry) == nil)
+            #expect(quartz(appKitUsable).geometry.intersection(panel.geometry) == panel.geometry)
+            switch edge {
+            case .left: #expect(work.x == panel.geometry.maxX)
+            case .right: #expect(work.geometry.maxX == panel.x)
+            case .top: #expect(work.y == panel.geometry.maxY)
+            case .bottom: #expect(work.geometry.maxY == panel.y)
+            }
+        }
+    }
+
+    @Test func floatingSecondaryDoesNotReserveButDockedAndPrimaryStillDo() throws {
+        var settings = defaults
+        settings.placement = .floating
+        settings.floatingPosition = .init(x: 10000, y: -10000)
+        let floating = try #require(settings.panel(on: portrait, fallbackEdge: .right, heightFraction: 0.3, floating: true))
+        #expect(usable.geometry.intersection(floating.geometry) == floating.geometry)
+        #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
+            settings: settings, fallbackEdge: .right).ordinary == usable)
+        #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 256)
+        settings.placement = .docked
+        #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 256)
+    }
+
+    @Test func invalidAndInsufficientReservationsRemainRejected() throws {
+        var settings = defaults
         func work() throws -> SurfaceRect {
             try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
                                 settings: settings, fallbackEdge: .right).ordinary
         }
         settings.measures[.panelWidth] = .init(0.5)
-        #expect(try work().width == usable.width - PanelSizeMetrics.minimumSide)
-        settings.measures[.panelHeight] = .init(64)
-        #expect(try work().width == usable.width - PanelSizeMetrics.minimumSide)
+        #expect(try work().width == 564) // 220 pt supported minimum + 16 pt edge gap.
         settings.measures[.reservedWidth] = .init(6)
-        settings.measures[.panelWidth] = .init(340)
         #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
-        #expect(settings.measures[.reservedWidth] == .init(6))
+        settings.measures[.panelWidth] = .init(340)
         settings.measures[.reservedWidth] = .init(360)
         #expect(try work().width == 440)
-        settings.measures[.panelWidth] = .init(200)
-        #expect(try work().width == 440)
-        settings.placement = .floating
-        #expect(try work() == usable)
-        settings.placement = .docked
-        settings.measures[.reservedWidth] = nil
-        settings.measures[.panelWidth] = .init(100, .percent)
+        settings.measures[.reservedWidth] = .init(100, .percent)
         #expect(throws: WorkspaceFailure.minimumSize) { try work() }
-    }
-
-    @Test func ordinaryWindowsCannotEnterTheSideInsetOfTheCommittedPanel() throws {
-        var settings = DisplaySettings()
-        settings.measures[.sideInset] = .init(3.125, .percent)
-        for edge in [SurfaceEdge.left, .right] {
-            settings.edge = edge
-            let panel = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-            let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
-                                           settings: settings, fallbackEdge: .right).ordinary
-            #expect(work.width == 575 && work.geometry.intersection(panel.geometry) == nil)
-            #expect(edge == .left ? work.x == panel.geometry.maxX : work.geometry.maxX == panel.x)
-        }
-        settings.measures[.reservedWidth] = .init(124.75)
-        #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) {
-            try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
-                                settings: settings, fallbackEdge: .right)
-        }
+        settings.measures[.reservedWidth] = .init(.nan)
+        #expect(throws: WorkspaceFailure.invalidLayout) { try work() }
         settings.measures[.reservedWidth] = nil
-        settings.measures[.sideInset] = .init(16000)
-        #expect(throws: WorkspaceFailure.minimumSize) {
-            try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
-                                settings: settings, fallbackEdge: .right)
+        settings.measures[.panelWidth] = .init(.infinity)
+        #expect(throws: WorkspaceFailure.invalidLayout) { try work() }
+        let invalid = SurfaceRect(x: 0, y: 0, width: -1, height: 100)
+        #expect(settings.panel(on: .init(id: "invalid", frame: invalid, visibleFrame: invalid), fallbackEdge: .right) == nil)
+        #expect(throws: WorkspaceFailure.display) {
+            try DesktopWorkArea(display: "invalid", screen: invalid, usable: invalid, primary: true,
+                                settings: defaults, fallbackEdge: .right)
         }
     }
 }

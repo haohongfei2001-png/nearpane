@@ -1,0 +1,54 @@
+{
+  "status": "HISTORICAL_FAIL",
+  "run": 46232224014,
+  "head": "5516a6f054cf4c5cfb144fe2ecaaecc46f0e9211",
+  "actualCheckout": "b878ac5279d30c5bd25346101dd1a5511984ea43",
+  "source": {
+    "tests": 1054,
+    "suites": 169,
+    "status": "PASS",
+    "seconds": 45.846
+  },
+  "packagedHost": "PASS",
+  "workbench": {
+    "checks": 57,
+    "status": "PASS"
+  },
+  "desktop": {
+    "scenes": 22,
+    "status": "PASS"
+  },
+  "nativeUI": {
+    "checks": 100,
+    "passed": 99,
+    "failedCheck": "temporary-tools-inline-task-disclosure-inline-state"
+  },
+  "observation": "The temporary workspace expanded from598 to659pt and hit the screen-safe maximum. Actual task editors appeared but the add action remained89pt below the current viewport.",
+  "geometry": {
+    "moduleContentHeight": 716,
+    "windowHeight": 659,
+    "headerHeight": 32,
+    "viewportHeight": 627,
+    "outerScrollOverflow": 89
+  },
+  "imageMethod": "NSView cacheDisplay fallback; native view render, not WindowServer screenshot",
+  "repairDirection": "Use real native wheel input on the existing outer scroll view; require observed origin movement, exact stable window/records and reachable task controls. No panel enlargement or direct scrollTo/model mutation.",
+  "processRecovery": "NOT_RUN after native UI failure; not counted as passed.",
+  "files": [
+    {
+      "file": "native-quick-notes-receipt.json",
+      "sourcePath": "quick-notes-evidence/native/ui/native-quick-notes-receipt.json",
+      "sha256": "cacf800242dd9b15f6e25ccfc9ebac7f6a65ba8fcedbbf1cdcd6795ff80c3d82"
+    },
+    {
+      "file": "temporary-disclosure.json",
+      "sourcePath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-disclosure.json",
+      "sha256": "87704feb75c4dcf1c7338315124647bb385f7695424073e3d19fdda7cdeea874"
+    },
+    {
+      "file": "temporary-viewport.png",
+      "sourcePath": "quick-notes-evidence/native/ui/temporary-tools-inline-task-disclosure-inline-state-failed.png",
+      "sha256": "5ebf7195488cd3c91af6e47b70405defddc3910e18a1a6b12b45f7a81137c198"
+    }
+  ]
+}

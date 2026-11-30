@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "product": "Nearpane",
+  "version": "0.0.0",
+  "build": 101,
+  "status": "HOLD",
+  "publishedAt": null,
+  "sourceCommit": null,
+  "minimumMacOS": null,
+  "architecture": "arm64",
+  "releaseURL": null,
+  "download": null,
+  "verification": {
+    "signed": false,
+    "notarized": false,
+    "gatekeeper": false,
+    "cleanInstall": false,
+    "realMusicPlayback": false,
+    "realScreenshotAttachment": false
+  },
+  "compatibility": {
+    "players": [],
+    "browsers": [],
+    "aiDestinations": []
+  }
+}

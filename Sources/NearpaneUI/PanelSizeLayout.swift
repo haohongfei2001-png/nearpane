@@ -1,37 +1,42 @@
 import NearpaneCore
 
-/// Shared by the actual NSPanel and the Settings preview. The full reference height
-/// still sets module proportions when the current role needs only part of the panel.
+/// The panel follows its actual content along the selected edge. Thickness and
+/// persistent desktop reservation stay unchanged when modules stow or disappear.
 struct PanelSizeLayout {
     let frame: SurfaceRect
     let referenceHeight: Double
+    let referenceWidth: Double
     let form: PanelSizeForm
 
     init?(settings: DisplaySettings, screen: ScreenGeometry, edge: SurfaceEdge,
           content: PanelContent, voice: Bool, tray: Bool, floating: Bool,
-          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots], voiceCompact: Bool = false, trayRows: Int = 1,
-          pinnedCount: Int = 0, expanded: Bool = false) {
+          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots], voiceCompact: Bool = false,
+          trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+          notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
+          pinnedCount: Int = 0, expanded: Bool = false, spaceCount: Int = 1,
+          displayAspectRatio: Double? = nil) {
         guard let full = settings.panel(on: screen, fallbackEdge: edge) else { return nil }
         referenceHeight = full.height
-        let sizes = settings.contentHeights(full.height, content: content, voice: voice, tray: tray)
-        let sections = [sizes.voice, sizes.tray, sizes.spaces].filter { $0 > 0 }
-        let inset = settings.glass.inset(width: full.width)
-        var fittedHeight = 2 * inset + sections.reduce(0, +) + Double(max(0, sections.count - 1)) * sizes.gap
-        if content == .toolsOnly {
-            let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,
-                expanded: expanded, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
-                referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows, toolOrder: toolOrder)
-            let tools = [layout.voice, layout.screenshots, layout.desktop] + Array(layout.additionalTools.values)
-            fittedHeight = inset + (tools.filter { $0.height > 0 }.map { $0.y + $0.height }.max() ?? inset)
-        }
-        let alwaysUseFullHeight = content != .toolsOnly &&
-            (settings.measures[.panelHeight] != nil || content == .hidden || content == .full || content == .spacesOnly)
+        referenceWidth = full.width
+        let selectedEdge = settings.edge ?? edge
+        let horizontal = selectedEdge.isHorizontal
+        let layout = LayoutComposer.compose(width: full.width, height: full.height, pinnedCount: pinnedCount,
+            expanded: expanded, settings: settings, content: content, voiceEnabled: voice, trayEnabled: tray,
+            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
+            edge: selectedEdge, spaceCount: spaceCount,
+            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
+        let maximum = horizontal ? full.width : full.height
+        let extent = min(maximum, max(PanelSizeMetrics.minimumSide,
+                                     horizontal ? layout.contentWidth : layout.contentHeight))
         guard let rect = settings.panel(on: screen, fallbackEdge: edge,
-                                        heightFraction: alwaysUseFullHeight ? 1 : max(PanelSizeMetrics.minimumSide, fittedHeight) / full.height,
-                                        floating: floating) else { return nil }
+            heightFraction: maximum > 0 ? extent / maximum : 1, floating: floating) else { return nil }
         frame = rect
         form = settings.sizeForm(width: rect.width, height: rect.height, content: content, voice: voice, tray: tray,
-                                 referenceHeight: full.height, voiceCompact: content == .toolsOnly && voiceCompact,
-                                 trayRows: trayRows, toolOrder: toolOrder)
+            referenceHeight: full.height, voiceCompact: voiceCompact, trayRows: trayRows,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight, notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight,
+            toolOrder: toolOrder, pinnedCount: pinnedCount,
+            edge: selectedEdge, spaceCount: spaceCount,
+            displayAspectRatio: displayAspectRatio ?? screen.frame.width / max(1, screen.frame.height))
     }
 }

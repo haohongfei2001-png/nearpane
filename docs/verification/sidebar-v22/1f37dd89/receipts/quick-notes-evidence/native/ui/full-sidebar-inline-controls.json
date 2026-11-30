@@ -1,0 +1,33 @@
+{
+  "controls" : [
+    {
+      "enabled" : true,
+      "identifier" : "quick-notes-new",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{964, 312}, {28, 28}}"
+    },
+    {
+      "enabled" : true,
+      "identifier" : "quick-notes-toggle-tasks",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{932, 312}, {28, 28}}"
+    },
+    {
+      "enabled" : true,
+      "identifier" : "quick-notes-add-task",
+      "passed" : true,
+      "present" : true,
+      "role" : "AXButton",
+      "screenFrame" : "{{784, 244}, {208, 28}}"
+    }
+  ],
+  "evidenceKind" : "Public native accessibility control frames within the visible production window",
+  "frameOverride" : false,
+  "passed" : true,
+  "windowFrame" : "{{768, 79}, {240, 643}}",
+  "windowNumber" : 200
+}

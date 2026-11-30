@@ -15,7 +15,7 @@ public struct DesktopWorkArea: Equatable, Sendable {
         case narrowerThanPanel
 
         public var errorDescription: String? {
-            "独立预留宽度小于面板及其侧边留距。请增加持久预留宽度，或恢复随面板调整。"
+            "独立预留厚度小于面板及其边缘留距。请增加持久预留，或恢复随面板调整。"
         }
     }
     public let display: String, screen: SurfaceRect, ordinary: SurfaceRect
@@ -27,33 +27,38 @@ public struct DesktopWorkArea: Equatable, Sendable {
             screen.geometry.intersection(usable.geometry) == usable.geometry
         else { throw WorkspaceFailure.display }
         let docked = primary || settings.placement == .docked
+        let edge = settings.edge ?? fallbackEdge
+        let extent = edge.isHorizontal ? usable.height : usable.width
         let width: Double
         if !docked {
             width = 0
         } else {
             // Match the panel's horizontal geometry in display-local points. Subtracting
             // global frame origins would introduce rounding differences on other displays.
-            guard (settings.measures[.panelWidth] ?? DisplayMetric.panelWidth.factory).validPanelExtent,
+            let metric: DisplayMetric = edge.isHorizontal ? .panelHeight : .panelWidth
+            guard (settings.measures[metric] ?? metric.factory).validPanelExtent,
                   (settings.measures[.sideInset] ?? DisplayMetric.sideInset.factory).valid else {
                 throw WorkspaceFailure.invalidLayout
             }
-            let panelWidth = settings.committedPanelWidth(in: usable.width)
-            let sideInset = min(settings.points(.sideInset, in: usable.width), usable.width - panelWidth)
+            let panelWidth = settings.committedPanelThickness(in: extent, edge: edge)
+            let sideInset = min(settings.edgeInset(in: extent), extent - panelWidth)
             let occupied = panelWidth + sideInset
             if let reserved = settings.measures[.reservedWidth] {
                 guard reserved.valid else { throw WorkspaceFailure.invalidLayout }
-                width = reserved.points(in: usable.width)
+                width = reserved.points(in: extent)
                 guard width >= occupied else { throw ReservationError.narrowerThanPanel }
             } else {
                 width = occupied
             }
         }
-        guard width >= 0, width < usable.width else { throw WorkspaceFailure.minimumSize }
+        guard width >= 0, width < extent else { throw WorkspaceFailure.minimumSize }
         self.display = display
         self.screen = screen
         ordinary = SurfaceRect(
-            x: usable.x + ((settings.edge ?? fallbackEdge) == .left ? width : 0),
-            y: usable.y, width: usable.width - width, height: usable.height)
+            x: usable.x + (edge == .left ? width : 0),
+            y: usable.y + (edge == .top ? width : 0),
+            width: usable.width - (edge.isHorizontal ? 0 : width),
+            height: usable.height - (edge.isHorizontal ? width : 0))
     }
     public func frame(nativeFullscreen: Bool) -> SurfaceRect { nativeFullscreen ? screen : ordinary }
 }

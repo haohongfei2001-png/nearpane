@@ -40,19 +40,37 @@ final class ScriptedInput: VoiceInput {
 
 @MainActor @Suite(.serialized)
 struct VoiceTests {
-    @Test func captureButtonAdaptsToTheCardAndPreservesExactSavedDimensions() {
+    @Test func captureTargetKeepsSaytileFootprintWhileLegacyGeometryIsRetired() {
         var settings = DisplaySettings()
         func size(_ width: Double) -> CGSize {
             VoiceSurface.captureButtonSize(in: .init(width: width, height: 100), settings: settings)
         }
-        #expect(size(180) == CGSize(width: 48, height: 27))
-        #expect(size(90) == CGSize(width: 48, height: 27))
-        #expect(size(101.5) == CGSize(width: 48, height: 27))
+        #expect(size(240) == CGSize(width: 54, height: 26))
+        #expect(size(220) == CGSize(width: 54, height: 26))
+        #expect(size(420) == CGSize(width: 54, height: 26))
         settings.measures[.voiceButtonWidth] = .init(39)
         settings.measures[.voiceButtonHeight] = .init(31)
-        #expect(size(180) == CGSize(width: 39, height: 31))
+        #expect(size(240) == CGSize(width: 54, height: 26))
         settings.measures[.voiceButtonWidth] = .init(22.5, .percent)
-        #expect(size(200) == CGSize(width: 45, height: 31))
+        #expect(size(240) == CGSize(width: 54, height: 26))
+        #expect(VoiceSurface.captureButtonSize(in: .init(width: 240, height: 44), settings: settings)
+                == VoiceSurface.captureButtonSize(in: .init(width: 240, height: 192), settings: settings))
+    }
+
+    @Test func editingDemandsRoomOnTheSameBoardWithoutStartingCapture() async throws {
+        let dir = directory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let module = VoiceModule(directory: dir)
+        #expect(module.panelIsCompact)
+        let editor = UUID(), otherSurface = UUID()
+        module.setBoardEditing(true, surface: editor)
+        module.setBoardEditing(false, surface: otherSurface)
+        #expect(module.sidebarMinimumHeight == 144 && !module.panelIsCompact)
+        #expect(module.capture == .paused && !module.active)
+        module.setBoardEditing(false, surface: editor)
+        #expect(module.panelIsCompact && module.capture == .paused)
+        // A denied microphone may retain room for its actual permission action.
+        #expect(module.sidebarMinimumHeight == (module.microphoneDenied ? 144 : 80))
     }
 
     func directory() -> URL {

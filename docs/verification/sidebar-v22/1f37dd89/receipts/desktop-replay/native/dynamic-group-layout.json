@@ -1,0 +1,47 @@
+{
+  "initialPanelFrame" : {
+    "height" : 672,
+    "width" : 240,
+    "x" : 1664,
+    "y" : 362
+  },
+  "modulePreviewWindowsCreated" : false,
+  "nativePanelFramesCompared" : true,
+  "passed" : true,
+  "restoredGroupFrames" : {
+    "visual-group-1" : {
+      "height" : 142,
+      "width" : 240,
+      "x" : 0,
+      "y" : 300
+    },
+    "visual-group-2" : {
+      "height" : 142,
+      "width" : 240,
+      "x" : 0,
+      "y" : 150
+    },
+    "visual-group-3" : {
+      "height" : 142,
+      "width" : 240,
+      "x" : 0,
+      "y" : 0
+    }
+  },
+  "restoredPanelFrame" : {
+    "height" : 672,
+    "width" : 240,
+    "x" : 1664,
+    "y" : 362
+  },
+  "scope" : "Actual native frame\/card-size\/scroll observations; explicit visual workgroup fixture; no engine scheduling assertion",
+  "sequence" : [
+    0,
+    3,
+    8,
+    3,
+    0,
+    3
+  ],
+  "threeGroupNativeFramesRestored" : true
+}

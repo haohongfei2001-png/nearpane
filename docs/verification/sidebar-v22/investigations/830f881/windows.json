@@ -1,0 +1,102 @@
+{
+  "appKitWindows" : [
+    {
+      "frame" : "{{28, 106}, {1620, 916}}",
+      "number" : 84,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 106}, {802, 916}}",
+      "number" : 230,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{846, 106}, {802, 916}}",
+      "number" : 231,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{28, 106}, {802, 916}}",
+      "number" : 232,
+      "onActiveSpace" : true,
+      "visible" : true
+    },
+    {
+      "frame" : "{{846, 106}, {802, 916}}",
+      "number" : 233,
+      "onActiveSpace" : true,
+      "visible" : true
+    }
+  ],
+  "command" : {
+    "count" : 5,
+    "dark" : false,
+    "edge" : "right",
+    "groupSizes" : [
+      1,
+      2,
+      2
+    ],
+    "layout" : "group-halves"
+  },
+  "executable" : "\/Users\/runner\/work\/nearpane\/nearpane\/build\/sidebar-desktop.62d57526-c16b-47a5-81c1-6b13e6d27e96\/Visual Documents.app\/Contents\/MacOS\/VisualDocuments",
+  "expectedWindowCount" : 5,
+  "pid" : 19094,
+  "ready" : true,
+  "windows" : [
+    {
+      "frame" : {
+        "height" : 916,
+        "width" : 1620,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 22,
+      "number" : 84
+    },
+    {
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 13,
+      "number" : 230
+    },
+    {
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 12,
+      "number" : 231
+    },
+    {
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 28,
+        "y" : 58
+      },
+      "frontToBack" : 11,
+      "number" : 232
+    },
+    {
+      "frame" : {
+        "height" : 916,
+        "width" : 802,
+        "x" : 846,
+        "y" : 58
+      },
+      "frontToBack" : 10,
+      "number" : 233
+    }
+  ],
+  "windowServerOwnRowCount" : 10
+}

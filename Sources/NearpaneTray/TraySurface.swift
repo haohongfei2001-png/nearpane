@@ -39,15 +39,7 @@ public struct TraySurface: View {
                             }
                         case .camera:
                             if module.expanded {
-                                HStack(spacing: 1) {
-                                    ForEach(module.menuOrder, id: \.self) { action in
-                                        Button { module.capture(action) } label: {
-                                            Image(systemName: action.symbol).frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        }.accessibilityLabel(action.label).help(action.label)
-                                    }
-                                }.buttonStyle(.borderless)
-                                .frame(maxHeight: settings.measures[.trayMenuHeight]?.points(in: room.height) ?? cell.height)
-                                .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
+                                captureMenu(cell: cell)
                             } else {
                                 Button {
                                     Task {
@@ -55,13 +47,13 @@ public struct TraySurface: View {
                                         module.toggleMenu()
                                     }
                                 } label: {
-                                    Image(systemName: "camera").font(.system(size: 21))
+                                    TrayCameraGlyph(width: 20)
                                         .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                         .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                                }.buttonStyle(.plain).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
+                                }.buttonStyle(TrayEntryStyle()).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
                             }
                         case .folder:
-                            Image(systemName: "folder").font(.system(size: 21))
+                            Image(systemName: "folder").font(.system(size: 18, weight: .regular))
                                 .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 .accessibilityLabel("文件拖放区").accessibilityIdentifier("tray-file-drop")
@@ -77,7 +69,12 @@ public struct TraySurface: View {
                         }
                     }
                     .frame(width: cell.width, height: cell.height)
-                    .background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 9))
+                    .background {
+                        // A screenshot already owns a fitted rim. Its unused
+                        // slot stays clear instead of becoming a second card.
+                        if case .shot = slot { Color.clear }
+                        else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
+                    }
                 }
             }
             .padding(pad)
@@ -107,6 +104,33 @@ public struct TraySurface: View {
                 }
             }
         }
+    }
+
+    private func captureMenu(cell: CGSize) -> some View {
+        let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
+        return Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
+            ForEach(0..<layout.rows, id: \.self) { row in
+                GridRow {
+                    ForEach(0..<layout.columns, id: \.self) { column in
+                        let index = row * layout.columns + column
+                        if index < module.menuOrder.count {
+                            let action = module.menuOrder[index]
+                            Button { module.capture(action) } label: {
+                                Image(systemName: action.symbol)
+                                    .frame(width: layout.itemSize.width, height: layout.itemSize.height)
+                                    .contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(action.label).help(action.label)
+                            .accessibilityIdentifier("tray-capture-mode-" + String(describing: action))
+                        }
+                    }
+                }
+            }
+        }
+        .buttonStyle(TrayEntryStyle(radius: 7))
+        .font(.system(size: 13, weight: .regular))
+        .frame(width: cell.width, height: cell.height)
+        .accessibilityAction(named: "收起截图方式") { module.collapseMenu() }
     }
 
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
@@ -169,7 +193,7 @@ struct TrayCameraGlyph: View {
             path.addQuadCurve(to: CGPoint(x: 3, y: 5.5), control: CGPoint(x: 1.2, y: 5.5))
             path.closeSubpath()
             path.addEllipse(in: CGRect(x: 9.5, y: 9.3, width: 9, height: 9))
-            context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: 2.55, lineJoin: .round))
+            context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
         }.frame(width: width, height: width * 24 / 28)
     }
 }
@@ -186,15 +210,46 @@ private struct TrayTileBackground: View {
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     var body: some View {
         shape.fill(Color(nsColor: .controlBackgroundColor))
-            .overlay {
-                shape.fill(.tint.opacity(colorScheme == .dark ? 0.16 : 0.075))
-            }
             .opacity(reduceTransparency || contrast == .increased ? 1 : 0.90)
             .overlay {
                 shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55) : Color.white.opacity(colorScheme == .dark ? 0.25 : 0.6),
                                    lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
             }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.22 : 0.15), radius: min(3, radius / 3), y: 1.5)
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: min(2.5, radius / 3), y: 1)
+    }
+}
+
+/// The tray's camera/menu keys use the same restrained local feedback in both
+/// full and stowed presentations. Only the surface changes; glyphs and hit
+/// regions keep their size, position and contrast throughout the interaction.
+struct TrayEntryStyle: ButtonStyle {
+    var radius: CGFloat = 9
+    @ViewState private var hovered = false
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.isFocused) private var focused
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let dark = scheme == .dark
+        let pressed = configuration.isPressed && enabled
+        configuration.label
+            .background {
+                shape.fill(Color.primary.opacity(pressed ? (dark ? 0.12 : 0.07)
+                                                   : hovered && enabled ? (dark ? 0.065 : 0.035) : 0))
+                    .allowsHitTesting(false)
+            }
+            .overlay {
+                shape.strokeBorder(.primary.opacity(focused ? 0.65 : contrast == .increased ? 0.45 : 0),
+                                   lineWidth: focused ? 1.5 : 1)
+                    .allowsHitTesting(false)
+            }
+            .opacity(enabled ? 1 : 0.46)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: pressed)
+            .onHover { hovered = $0 }
     }
 }
 
@@ -229,19 +284,62 @@ struct TrayCaptureStyle: ButtonStyle {
     }
 }
 
+/// A cache hit can finish synchronously while an earlier, smaller decode is
+/// still queued. Bind delivered pixels to this view's latest content and size;
+/// changing geometry must never let that late result blur the restored panel.
+@MainActor
+final class TrayThumbnailPresentation: ObservableObject {
+    struct Request: Equatable {
+        let assetID: UUID
+        let fingerprint: String
+        let pixels: Int
+
+        init(asset: ImportedAsset, pixels: Int) {
+            assetID = asset.id
+            fingerprint = asset.sha256
+            self.pixels = min(768, max(1, pixels))
+        }
+    }
+
+    @Published private(set) var image: CGImage?
+    private var current: Request?
+    private var generation: UInt64 = 0
+
+    func load(_ request: Request, resolve: (@escaping (CGImage?) -> Void) -> Void) {
+        generation &+= 1
+        let token = generation
+        if current?.assetID != request.assetID || current?.fingerprint != request.fingerprint { image = nil }
+        current = request
+        resolve { [weak self] result in
+            guard let self, self.generation == token, self.current == request else { return }
+            self.image = result
+        }
+    }
+
+    func cancel() {
+        generation &+= 1
+        current = nil
+        image = nil
+    }
+}
+
 private struct TrayImage: View {
     let row: AssetRecord
     let size: CGSize
     let module: TrayModule
     @Environment(\.displayScale) private var scale
-    @ViewState private var pixels: CGImage?
+    @StateObject private var thumbnail = TrayThumbnailPresentation()
     private var maxPixels: Int { max(1, Int(ceil(max(size.width, size.height) * scale))) }
+    private var request: TrayThumbnailPresentation.Request { .init(asset: row.image, pixels: maxPixels) }
     var body: some View {
         Group {
-            if let pixels { Image(decorative: pixels, scale: scale).resizable().aspectRatio(contentMode: .fit) }
+            if let pixels = thumbnail.image { Image(decorative: pixels, scale: scale).resizable().aspectRatio(contentMode: .fit) }
             else { Image(systemName: "photo").foregroundStyle(.tertiary) }
         }
-        .task(id: maxPixels) { module.thumbnail(row, pixels: maxPixels) { pixels = $0 } }
+        .task(id: request) {
+            thumbnail.load(request) { completion in module.thumbnail(row, pixels: request.pixels, completion: completion) }
+        }
+        .onDisappear { thumbnail.cancel() }
         .accessibilityHidden(true)
     }
 }

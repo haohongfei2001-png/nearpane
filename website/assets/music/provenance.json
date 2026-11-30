@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "kind": "real-playback-development-capture",
+  "date": "2026-11-29",
+  "productBaseline": "e8745fb17b6c316d83f7c5cdfa5e5b9a620499c5",
+  "captureSource": "53081b605a402a9e2f5db3c7bf3ab476fabb35d8",
+  "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46228495847",
+  "releaseQualification": false,
+  "scope": "Actual Apple Music local-track playback, real original artwork, locally imported timed lyrics, native production lyric view inside a capture-only host. Preview is the foreground app. Not final Nearpane 0.0.0 package acceptance.",
+  "captureAdaptations": [
+    "Capture-only FilmDualCards shell",
+    "Local lyric import helper",
+    "Real artwork descriptor unwrap fix not in baseline main"
+  ],
+  "track": {
+    "title": "Good To Go",
+    "artist": "Josh Woodward",
+    "album": "The Simple Life",
+    "license": "CC BY 3.0 US",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0/us/",
+    "recordingSource": "https://commons.wikimedia.org/wiki/File:Josh_Woodward_-_The_Simple_Life,_Part_2_-_07_-_Good_To_Go.ogg",
+    "artworkSource": "https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg",
+    "artistURL": "https://www.joshwoodward.com/",
+    "changes": "Native UI displays the original song metadata/artwork and an excerpt from locally imported lyrics; screenshots encoded as lossless WebP and viewport-cropped by CSS. No recording audio is distributed by this page."
+  },
+  "assets": [
+    {
+      "file": "desktop-controls.webp",
+      "originalFile": "actual-hover-cover-controls-4k.png",
+      "originalSHA256": "f78cfd94c81de06e6f9c117e8c30dd553d229cdd7dc63dcbb6f2c0f6cb43e0ac",
+      "sha256": "d629d0d575a45878b92f3f535ee98159b30218ee6d009fbba82a5e11cc761995",
+      "width": 3840,
+      "height": 2160,
+      "conversion": "Lossless WebP encoding; original pixels preserved. Website CSS crops the viewport only."
+    },
+    {
+      "file": "desktop-reading.webp",
+      "originalFile": "clean-following-lyrics-4k.png",
+      "originalSHA256": "4da741ddd3e8f018a5310dc2e23c199710a858396bc9b97d7d89a966904c995c",
+      "sha256": "9127137ab41fb2b80855f4e88a116312cd90e0f85e9c9de9eb1c7d6536838d01",
+      "width": 3840,
+      "height": 2160,
+      "conversion": "Lossless WebP encoding; original pixels preserved. Website CSS crops the viewport only."
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "session": "0d3d23af-c764-4179-a37b-16ddcdcb22f1",
+  "sourceCommit": "ff079ac7f407dc706c8063f6814cbf3ebe86ed24",
+  "captureCheckout": "ff079ac7f407dc706c8063f6814cbf3ebe86ed24",
+  "scope": "Native desktop visual evidence; owned document fixtures; no Spaces dispatch qualification",
+  "fixtureExecutableSHA256": "d3991ceb5b310446fc69bc537a72f085ce01d4e75ea4c7c3ba17fb46ff41b7dc",
+  "error": "Command ['/Users/runner/work/nearpane/nearpane/build/sidebar-desktop.0d3d23af-c764-4179-a37b-16ddcdcb22f1/Nearpane.app/Contents/MacOS/NearpaneHost', '--verify-bundled-resources', '--native-settings-readback', '0d3d23af-c764-4179-a37b-16ddcdcb22f1'] returned non-zero exit status 3."
+}

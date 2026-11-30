@@ -32,7 +32,7 @@ public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
         case .voiceHeight: .init(144)
         case .trayHeight: .init(76)
         case .spacesHeight: .init(100, .percent)
-        case .sectionGap: .init(10)
+        case .sectionGap: .init(8)
         case .cellHeight, .cellWidth, .trayMenuHeight: .init(50, .percent)
         case .moduleHeight: .init(68, .percent)
         case .spaceRowHeight: .init(100, .percent)
@@ -40,13 +40,14 @@ public enum DisplayMetric: String, Codable, CaseIterable, Sendable {
         case .buttonGap: .init(8)
         case .textSize: .init(14)
         case .copySize, .iconSize: .init(13)
-        case .waveformSize: .init(28)
+        case .waveformSize: .init(19.04)
         case .lineGap: .init(3)
-        case .voiceButtonWidth, .railHeight: .init(32)
+        case .voiceButtonWidth: .init(54)
+        case .railHeight: .init(32)
         case .voiceButtonHeight: .init(26)
         case .columnGap, .rowGap: .init(6)
         case .spacePadding: .init(0)
-        case .spaceRowGap: .init(11)
+        case .spaceRowGap: .init(8)
         case .trayPadding: .init(6)
         case .trayButtonSize: .init(18)
         case .cornerRadius: .init(16)
@@ -111,6 +112,13 @@ public struct PanelPosition: Codable, Equatable, Sendable {
     }
 }
 public struct DisplaySettings: Codable, Equatable, Sendable {
+    /// Internal migration state; retired values remain recoverable, never as
+    /// hidden advanced controls or active layout overrides.
+    // New display profiles start with current geometry. Decoder fallback stays
+    // at zero below so historical arbitrary dimensions can still be migrated.
+    public var visualStyleRevision = WorkbenchVisualPolicy.revision
+    public var retiredVisualOverrides: [DisplayMetric: Measure] = [:]
+    public var retiredGlassOverrides: PanelGlassSettings?
     public var floatingPosition: PanelPosition?
     public var glass = PanelGlassSettings()
     public var fullscreenTools = FullscreenToolSettings()
@@ -124,6 +132,9 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     public init() {}
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
+        visualStyleRevision = try values.decodeIfPresent(Int.self, forKey: .visualStyleRevision) ?? 0
+        retiredVisualOverrides = try values.decodeIfPresent([DisplayMetric: Measure].self, forKey: .retiredVisualOverrides) ?? [:]
+        retiredGlassOverrides = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .retiredGlassOverrides)
         floatingPosition = try values.decodeIfPresent(PanelPosition.self, forKey: .floatingPosition)
         glass = try values.decodeIfPresent(PanelGlassSettings.self, forKey: .glass) ?? .init()
         fullscreenTools = try values.decodeIfPresent(FullscreenToolSettings.self, forKey: .fullscreenTools) ?? .init()
@@ -144,7 +155,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
 
     public static func recommendedPanelWidth(in extent: Double) -> Double {
         guard extent.isFinite, extent > 0 else { return 0 }
-        return min(extent * 0.25, max(extent * 0.125, min(360, max(240, extent * 0.16)))).rounded()
+        return min(240, extent).rounded(.down)
     }
 
     private func extentRange(_ extent: Double, inset: Double) -> ClosedRange<Double> {
@@ -167,6 +178,9 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
 
     func committedPanelWidth(in available: Double) -> Double {
         let range = extentRange(available, inset: points(.sideInset, in: available))
+        if visualStyleRevision >= WorkbenchVisualPolicy.revision {
+            return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.width(in: available, settings: self)))
+        }
         var desired = points(.panelWidth, in: available)
         if measures[.panelWidth] == nil, let savedReservation = measures[.reservedWidth] {
             let usable = savedReservation.points(in: available) - points(.sideInset, in: available)
@@ -176,17 +190,49 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         }
         return min(range.upperBound, max(range.lowerBound, desired))
     }
+
+    /// Thickness is independent of content length. Resizing or hiding a module
+    /// never changes the ordinary-window reservation along the chosen edge.
+    public func committedPanelThickness(in available: Double, edge: SurfaceEdge) -> Double {
+        if !edge.isHorizontal { return committedPanelWidth(in: available) }
+        let range = extentRange(available, inset: edgeInset(in: available))
+        return min(range.upperBound, max(range.lowerBound, WorkbenchVisualPolicy.height(in: available, settings: self)))
+    }
+
+    public func edgeInset(in available: Double) -> Double {
+        measures[.sideInset]?.points(in: available) ?? (visualStyleRevision >= 2 ? 16 : 0)
+    }
+
     public func panel(
         on screen: ScreenGeometry, fallbackEdge: SurfaceEdge, heightFraction: Double = 1, floating: Bool = false
     ) -> SurfaceRect? {
         let f = screen.visibleFrame
         guard f.geometry.isValid, heightFraction.isFinite, heightFraction > 0 else { return nil }
+        let selectedEdge = edge ?? fallbackEdge
+        if selectedEdge.isHorizontal {
+            let h = committedPanelThickness(in: f.height, edge: selectedEdge)
+            let side = min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
+            let margin = visualStyleRevision >= 2 ? min(16.0, f.width / 4) : 0
+            let available = max(0, f.width - 2 * margin)
+            let w = min(available, max(min(PanelSizeMetrics.minimumSide, available), available * min(1, heightFraction)))
+            if floating, placement == .floating, let p = floatingPosition {
+                return .init(x: f.x + min(max(0, p.x), f.width - w),
+                             y: f.y + min(max(0, p.y), f.height - h), width: w, height: h)
+            }
+            return .init(x: f.x + (f.width - w) / 2,
+                         y: selectedEdge == .top ? f.y + f.height - side - h : f.y + side,
+                         width: w, height: h)
+        }
         let w = committedPanelWidth(in: f.width)
-        let side = min(points(.sideInset, in: f.width), f.width - w)
+        let side = min(edgeInset(in: f.width), f.width - w)
         let heights = panelExtentRange(for: .panelHeight, on: screen)
-        let available = heights.upperBound
-        let top = min(points(.topInset, in: f.height), f.height - available)
-        let full = min(available, max(heights.lowerBound, points(.panelHeight, in: f.height)))
+        let defaultMargin = visualStyleRevision >= 2 ? 16.0 : 0
+        let topRequest = measures[.topInset]?.points(in: f.height) ?? defaultMargin
+        let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? defaultMargin
+        let available = max(heights.lowerBound, min(heights.upperBound, f.height - topRequest - bottomRequest))
+        let top = min(topRequest, f.height - available)
+        let full = visualStyleRevision >= 2 ? available
+            : min(available, max(heights.lowerBound, points(.panelHeight, in: f.height)))
         let h = max(heights.lowerBound, min(full, full * heightFraction))
         let spare = available - h
         let fromTop = min(
@@ -197,7 +243,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         }
         // NSScreen uses bottom-left coordinates. Desktop work areas use Quartz top-left coordinates.
         return .init(
-            x: (edge ?? fallbackEdge) == .left ? f.x + side : f.x + f.width - side - w,
+            x: selectedEdge == .left ? f.x + side : f.x + f.width - side - w,
             y: f.y + f.height - top - fromTop - h, width: w, height: h)
     }
 }
@@ -255,8 +301,8 @@ public struct MultiDisplayPresentationCoordinator {
 
     public mutating func resolve(
         screens: [ScreenGeometry], preferred: String?, settings: [String: DisplaySettings],
-        demand: [String: DisplayDemand], hidden: Bool, voice: Bool, tray: Bool,
-        spacesEnabled: Bool, uptime: Double
+        demand: [String: DisplayDemand], hidden: Bool, voice: Bool, tray: Bool, lyrics: Bool = false,
+        auxiliaryTools: Bool = false, spacesEnabled: Bool, uptime: Double
     ) -> [DisplaySurfacePlan] {
         let ids = Self.identifiedScreens(screens).map(\.id)
         suppressed.formIntersection(ids)
@@ -285,7 +331,9 @@ public struct MultiDisplayPresentationCoordinator {
             } else if isPrimary {
                 let spaces = spacesEnabled && !dismissed && (requested.contains(id) || context.hasCurrentDesktopWindows || context.multiple || !context.complete)
                 if spaces {
-                    content = voice || tray ? .full : .spacesOnly
+                    content = voice || tray || lyrics || auxiliaryTools ? .full : .spacesOnly
+                } else if lyrics || auxiliaryTools {
+                    content = .toolsOnly
                 } else if voice && tray {
                     content = .compact
                 } else if voice {
@@ -323,20 +371,45 @@ extension DisplaySettings {
     /// Fit ordinary module controls at their configured sizes. Condensing the panel never changes their stored metrics.
     public func sizeForm(width: Double, height: Double, content: PanelContent, voice: Bool, tray: Bool,
                          referenceHeight: Double? = nil, temporarilyExpanded: Bool = false,
-                         voiceCompact: Bool = false, trayRows: Int = 1,
-                         toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots]) -> PanelSizeForm {
+                         voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                         notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
+                         toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
+                         pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
+                         displayAspectRatio: Double = 16.0 / 9.0) -> PanelSizeForm {
         let minimum = PanelSizeMetrics.minimumSide
         let compactSpan = 2 * minimum + 2 * PanelSizeMetrics.glassInset
         guard width.isFinite, height.isFinite, min(width, height) >= minimum,
               max(width, height) >= compactSpan else { return .icon }
-        if content == .full, (voice || tray), width < 176, !temporarilyExpanded { return .compact }
-        let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: 0, expanded: false,
+        let horizontal = (edge ?? self.edge ?? .right).isHorizontal
+        if content == .full, (voice || tray), (horizontal ? height : width) < 128, !temporarilyExpanded { return .compact }
+        let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount, expanded: false,
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: voiceCompact, trayRows: trayRows, toolOrder: toolOrder)
+            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+            notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
+            edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
+        if visualStyleRevision >= 2 || horizontal {
+            // Boards remain directly usable and scroll at their readable minima.
+            // Content pressure does not turn the workbench into a preview gate.
+            let thickness = horizontal ? height : width
+            return thickness >= 128 ? .full : .compact
+        }
+        if lyricsHeight > 0 && toolOrder.contains(BuiltinCatalog.lyrics) && (content == .full || content == .toolsOnly),
+           layout.additionalTools[BuiltinCatalog.lyrics] == nil { return .compact }
         let cardPadding = 2 * glass.inset(width: width)
         let sections = (voice: max(0, layout.voice.height), tray: max(0, layout.screenshots.height),
-                        spaces: max(0, layout.desktop.height))
+                        spaces: max(0, layout.windowArea.height))
         let width = max(0, width - cardPadding)
+        if content == .full || content == .toolsOnly {
+            if toolOrder.contains(BuiltinCatalog.clock), width < 144 { return .compact }
+            if toolOrder.contains(BuiltinCatalog.memo) {
+                // Short viewports scroll the stack instead of clipping the
+                // current editor and explicitly opened task region.
+                if width < 96 || (layout.additionalTools[BuiltinCatalog.memo]?.height ?? 0) < min(notesMinimumHeight, max(80, notesHeight)) { return .compact }
+            }
+            if pinnedCount > 0 && (layout.moduleRail?.height ?? 0) < min(points(.railHeight, in: referenceHeight ?? height), 24) {
+                return .compact
+            }
+        }
         let showsVoice = voice && [.full, .compact, .toolsOnly, .voiceOnly].contains(content)
         if showsVoice && voiceCompact {
             // Saytile's paused row contains one 48 × 27 control and two 12 pt margins.

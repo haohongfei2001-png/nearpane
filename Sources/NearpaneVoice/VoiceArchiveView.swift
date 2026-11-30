@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import SaytileKit
 
@@ -40,6 +41,23 @@ extension VoiceModule {
         try await withArchiveRead { try await $0.paragraphMembers(paragraphID: id, window, limit: limit) }
     }
 
+    /// Copy a complete natural paragraph, including members outside the visible
+    /// page. Current saved revisions are the same text source used by the panel.
+    func archiveParagraphText(_ id: Int64, pageSize: Int = TimelinePage.capacity) async throws -> String {
+        try await withArchiveRead { store in
+            var window = TimelineWindow.starting(at: 0)
+            var fragments: [String] = []
+            while true {
+                try Task.checkCancellation()
+                let page = try await store.paragraphMembers(paragraphID: id, window, limit: max(1, pageSize))
+                fragments.append(contentsOf: page.entries.map(\.recording.text).filter { !$0.isEmpty })
+                guard page.hasNewer, let last = page.entries.last else { break }
+                window = .starting(at: last.position + 1)
+            }
+            return fragments.joined(separator: "\n")
+        }
+    }
+
     func archiveVersions(of id: UUID) async throws -> (revisions: [TranscriptRevision], draft: String?) {
         try await withArchiveRead { store in
             let revisions = try await store.revisions(recordingID: id)
@@ -59,15 +77,8 @@ public struct VoiceArchiveView: View {
     }
 
     public var body: some View {
-        if module.active {
-            VoiceArchiveBrowser(module: module, openSettings: openSettings).id(ObjectIdentifier(module))
-        } else {
-            ContentUnavailableView {
-                Label("语音模块未启用", systemImage: "waveform")
-            } actions: {
-                Button("语音设置", action: openSettings)
-            }
-        }
+        VoiceArchiveBrowser(module: module, openSettings: openSettings)
+            .id(ObjectIdentifier(module))
     }
 }
 
@@ -109,7 +120,7 @@ private struct VoiceArchiveBrowser: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("搜索文字、历史修订或草稿", text: $query).textFieldStyle(.plain)
-                    .accessibilityLabel("搜索语音档案").accessibilityIdentifier("voice-archive-search")
+                    .accessibilityLabel("搜索语音仓库").accessibilityIdentifier("voice-archive-search")
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("清除搜索")
@@ -120,13 +131,13 @@ private struct VoiceArchiveBrowser: View {
             .overlay { RoundedRectangle(cornerRadius: 7).strokeBorder(.quaternary).allowsHitTesting(false) }
             if failed {
                 ContentUnavailableView {
-                    Label("无法读取语音档案", systemImage: "externaldrive.badge.exclamationmark")
+                    Label("无法读取语音仓库", systemImage: "externaldrive.badge.exclamationmark")
                 } actions: {
                     Button("语音设置", action: openSettings)
                 }
             } else if let page {
                 if page.rows.isEmpty {
-                    ContentUnavailableView(query.isEmpty ? "还没有语音档案" : "没有匹配的语音", systemImage: "waveform",
+                    ContentUnavailableView(query.isEmpty ? "还没有语音仓库" : "没有匹配的语音", systemImage: "waveform",
                         description: query.isEmpty ? Text("完成一次收音后，可以在这里查看文字和修订。") : nil)
                 } else {
                     ScrollView {
@@ -210,25 +221,42 @@ private struct VoiceArchiveDetail: View {
     @ViewState private var window: TimelineWindow = .starting(at: 0)
     @ViewState private var members: TimelinePage?
     @ViewState private var failed = false
+    @ViewState private var copying = false
+    @ViewState private var copyNotice: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button(action: leave) { Label("返回语音档案", systemImage: "chevron.left") }
+            Button(action: leave) { Label("返回语音仓库", systemImage: "chevron.left") }
                 .accessibilityIdentifier("voice-archive-back")
             HStack {
                 Text(row.paragraph.started, format: .dateTime.year().month().day().hour().minute())
                     .font(.headline)
                 Spacer()
+                Button(copying ? "正在复制…" : "复制整段", systemImage: "doc.on.doc") {
+                    copying = true
+                    Task { @MainActor in
+                        defer { copying = false }
+                        do {
+                            let text = try await module.archiveParagraphText(row.id)
+                            guard !text.isEmpty else { copyNotice = "这段语音还没有文字。"; return }
+                            NSPasteboard.general.clearContents()
+                            copyNotice = NSPasteboard.general.setString(text, forType: .string) ? "已复制完整自然段" : "复制未完成，请重试。"
+                        } catch { copyNotice = "暂时无法复制这段文字，请重试。" }
+                    }
+                }.disabled(copying || members == nil || failed)
+                    .accessibilityIdentifier("voice-library-copy-paragraph")
                 if row.paragraph.hasAudio {
                     if module.archivePlaybackParagraph == row.id {
                         Button("停止回放", systemImage: "stop.fill") { module.stopArchivePlayback() }
                     } else {
                         Button("回听原音", systemImage: "play.fill") { module.playArchiveParagraph(row.paragraph) }
                             .disabled(!module.canPlayArchive)
-                            .help(module.canPlayArchive ? "播放这段语音保存的原音" : "请先暂停收音再回听")
+                            .help(module.canPlayArchive ? "播放这段语音保存的原音" :
+                                (module.active ? "请先暂停收音再回听" : "启用语音模块后可回听；保存的文字仍可浏览和复制。"))
                     }
                 }
             }
+            if let copyNotice { Text(copyNotice).font(.caption).foregroundStyle(.secondary) }
             if let issue = module.archivePlaybackIssue { Text(issue).font(.caption).foregroundStyle(.secondary) }
             if failed || members?.entries.isEmpty == true {
                 Text("当前段落无法读取。").foregroundStyle(.secondary)

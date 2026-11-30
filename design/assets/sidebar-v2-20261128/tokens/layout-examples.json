@@ -1,0 +1,640 @@
+{
+  "01-daily-three-spaces": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 144
+      },
+      {
+        "module": "tray",
+        "y": 194,
+        "height": 144
+      },
+      {
+        "module": "lyrics",
+        "y": 346,
+        "height": 192
+      },
+      {
+        "module": "spaces",
+        "y": 550,
+        "height": 442,
+        "count": 3,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 992,
+    "mode": "light"
+  },
+  "02-full-product": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 120
+      },
+      {
+        "module": "tray",
+        "y": 170,
+        "height": 144
+      },
+      {
+        "module": "lyrics",
+        "y": 322,
+        "height": 192
+      },
+      {
+        "module": "note",
+        "y": 522,
+        "height": 56
+      },
+      {
+        "module": "todo",
+        "y": 586,
+        "height": 64
+      },
+      {
+        "module": "clock",
+        "y": 658,
+        "height": 32
+      },
+      {
+        "module": "spaces",
+        "y": 702,
+        "height": 292,
+        "count": 2,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 994,
+    "mode": "light"
+  },
+  "03-lightweight-tools": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 144
+      },
+      {
+        "module": "tray",
+        "y": 194,
+        "height": 144
+      },
+      {
+        "module": "lyrics",
+        "y": 346,
+        "height": 192
+      }
+    ],
+    "endY": 538,
+    "mode": "light"
+  },
+  "04a-one-space": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 144
+      },
+      {
+        "module": "tray",
+        "y": 194,
+        "height": 144
+      },
+      {
+        "module": "lyrics",
+        "y": 346,
+        "height": 192
+      },
+      {
+        "module": "spaces",
+        "y": 550,
+        "height": 142,
+        "count": 1,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 692,
+    "mode": "light"
+  },
+  "04b-four-spaces": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 80
+      },
+      {
+        "module": "tray-entry",
+        "y": 130,
+        "height": 44
+      },
+      {
+        "module": "lyrics",
+        "y": 182,
+        "height": 192
+      },
+      {
+        "module": "spaces",
+        "y": 386,
+        "height": 592,
+        "count": 4,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 978,
+    "mode": "light"
+  },
+  "04c-five-spaces": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice-entry",
+        "y": 42,
+        "height": 44
+      },
+      {
+        "module": "tray-entry",
+        "y": 94,
+        "height": 44
+      },
+      {
+        "module": "lyrics-entry",
+        "y": 146,
+        "height": 44
+      },
+      {
+        "module": "spaces",
+        "y": 202,
+        "height": 742,
+        "count": 5,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 944,
+    "mode": "light"
+  },
+  "04d-eight-spaces": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice-entry",
+        "y": 42,
+        "height": 44
+      },
+      {
+        "module": "tray-entry",
+        "y": 94,
+        "height": 44
+      },
+      {
+        "module": "lyrics-entry",
+        "y": 146,
+        "height": 44
+      },
+      {
+        "module": "spaces",
+        "y": 202,
+        "height": 798,
+        "count": 8,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 1000,
+    "mode": "light"
+  },
+  "07-dark-full-product": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 120
+      },
+      {
+        "module": "tray",
+        "y": 170,
+        "height": 144
+      },
+      {
+        "module": "lyrics",
+        "y": 322,
+        "height": 192
+      },
+      {
+        "module": "note",
+        "y": 522,
+        "height": 56
+      },
+      {
+        "module": "todo",
+        "y": 586,
+        "height": 64
+      },
+      {
+        "module": "clock",
+        "y": 658,
+        "height": 32
+      },
+      {
+        "module": "spaces",
+        "y": 702,
+        "height": 292,
+        "count": 2,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 994,
+    "mode": "dark"
+  },
+  "08-horizontal-full-product": {
+    "width": 1920,
+    "height": 1080,
+    "edge": "bottom",
+    "thickness": 192,
+    "modules": [
+      {
+        "module": "voice",
+        "x": 67,
+        "width": 240,
+        "height": 192
+      },
+      {
+        "module": "tray",
+        "x": 315,
+        "width": 216,
+        "height": 192
+      },
+      {
+        "module": "lyrics",
+        "x": 539,
+        "width": 224,
+        "height": 192
+      },
+      {
+        "module": "note",
+        "x": 771,
+        "width": 140,
+        "height": 192
+      },
+      {
+        "module": "todo",
+        "x": 919,
+        "width": 168,
+        "height": 192
+      },
+      {
+        "module": "clock",
+        "x": 1095,
+        "width": 80,
+        "height": 192
+      },
+      {
+        "module": "space",
+        "x": 1187,
+        "width": 329,
+        "height": 192
+      },
+      {
+        "module": "space",
+        "x": 1524,
+        "width": 329,
+        "height": 192
+      }
+    ],
+    "endX": 1853
+  },
+  "09-portrait-spaces-only": {
+    "width": 1080,
+    "height": 1920,
+    "edge": "bottom",
+    "thickness": 192,
+    "spaces": 7,
+    "card": [
+      112,
+      192
+    ],
+    "canvas": [
+      96,
+      170.6667
+    ],
+    "startX": 124,
+    "startY": 1648
+  },
+  "11-empty-tray": {
+    "width": 1920,
+    "height": 1080,
+    "sidebarX": 1664,
+    "sidebarWidth": 240,
+    "modules": [
+      {
+        "module": "voice",
+        "y": 42,
+        "height": 144
+      },
+      {
+        "module": "tray",
+        "y": 194,
+        "height": 76
+      },
+      {
+        "module": "lyrics",
+        "y": 278,
+        "height": 192
+      },
+      {
+        "module": "spaces",
+        "y": 482,
+        "height": 292,
+        "count": 2,
+        "card": [
+          240,
+          142
+        ],
+        "canvas": [
+          224,
+          126
+        ]
+      }
+    ],
+    "endY": 774,
+    "mode": "light"
+  },
+  "allocation": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "sidebarX": 1664,
+      "sidebarWidth": 240,
+      "modules": [
+        {
+          "module": "voice",
+          "y": 42,
+          "height": 144
+        },
+        {
+          "module": "tray",
+          "y": 194,
+          "height": 144
+        },
+        {
+          "module": "lyrics",
+          "y": 346,
+          "height": 192
+        },
+        {
+          "module": "spaces",
+          "y": 550,
+          "height": 142,
+          "count": 1,
+          "card": [
+            240,
+            142
+          ],
+          "canvas": [
+            224,
+            126
+          ]
+        }
+      ],
+      "endY": 692,
+      "mode": "light"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "sidebarX": 1664,
+      "sidebarWidth": 240,
+      "modules": [
+        {
+          "module": "voice",
+          "y": 42,
+          "height": 144
+        },
+        {
+          "module": "tray",
+          "y": 194,
+          "height": 144
+        },
+        {
+          "module": "lyrics",
+          "y": 346,
+          "height": 192
+        },
+        {
+          "module": "spaces",
+          "y": 550,
+          "height": 442,
+          "count": 3,
+          "card": [
+            240,
+            142
+          ],
+          "canvas": [
+            224,
+            126
+          ]
+        }
+      ],
+      "endY": 992,
+      "mode": "light"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "sidebarX": 1664,
+      "sidebarWidth": 240,
+      "modules": [
+        {
+          "module": "voice",
+          "y": 42,
+          "height": 80
+        },
+        {
+          "module": "tray-entry",
+          "y": 130,
+          "height": 44
+        },
+        {
+          "module": "lyrics",
+          "y": 182,
+          "height": 192
+        },
+        {
+          "module": "spaces",
+          "y": 386,
+          "height": 592,
+          "count": 4,
+          "card": [
+            240,
+            142
+          ],
+          "canvas": [
+            224,
+            126
+          ]
+        }
+      ],
+      "endY": 978,
+      "mode": "light"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "sidebarX": 1664,
+      "sidebarWidth": 240,
+      "modules": [
+        {
+          "module": "voice-entry",
+          "y": 42,
+          "height": 44
+        },
+        {
+          "module": "tray-entry",
+          "y": 94,
+          "height": 44
+        },
+        {
+          "module": "lyrics-entry",
+          "y": 146,
+          "height": 44
+        },
+        {
+          "module": "spaces",
+          "y": 202,
+          "height": 742,
+          "count": 5,
+          "card": [
+            240,
+            142
+          ],
+          "canvas": [
+            224,
+            126
+          ]
+        }
+      ],
+      "endY": 944,
+      "mode": "light"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "sidebarX": 1664,
+      "sidebarWidth": 240,
+      "modules": [
+        {
+          "module": "voice-entry",
+          "y": 42,
+          "height": 44
+        },
+        {
+          "module": "tray-entry",
+          "y": 94,
+          "height": 44
+        },
+        {
+          "module": "lyrics-entry",
+          "y": 146,
+          "height": 44
+        },
+        {
+          "module": "spaces",
+          "y": 202,
+          "height": 798,
+          "count": 8,
+          "card": [
+            240,
+            142
+          ],
+          "canvas": [
+            224,
+            126
+          ]
+        }
+      ],
+      "endY": 1000,
+      "mode": "light"
+    }
+  ]
+}
