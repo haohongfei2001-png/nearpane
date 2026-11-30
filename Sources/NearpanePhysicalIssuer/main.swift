@@ -53,7 +53,7 @@ func writeNew(_ bytes: Data, to url: URL) throws {
 
 @MainActor func run(_ args: [String]) throws {
     if args == ["help"] || args == ["--help"] {
-        print("init PIN_JSON\napprove PHASE_DIR CANDIDATE KIT KIT_MANIFEST_SHA256 OPERATOR_DIR OBSERVER OBSERVER_SHA256")
+        print("init PIN_JSON\napprove PHASE_DIR CANDIDATE KIT KIT_MANIFEST_SHA256 OPERATOR_DIR OBSERVER OBSERVER_SHA256\nissue CANDIDATE ACCEPTANCE_JSON PAIRED_PERFORMANCE_MANIFEST SYSTEM_EVIDENCE_MANIFEST")
     } else if args.count == 2 && args[0] == "init" {
         try initialize(args[1])
     } else if args.count == 8 && args[0] == "approve" {
@@ -63,8 +63,15 @@ func writeNew(_ bytes: Data, to url: URL) throws {
         try challenge.recheck()
         try writeNew(proof,to:challenge.directory.appendingPathComponent("r4-cohort-signature.pending"))
         print("Approved \(challenge.request.phase.rawValue) · \(challenge.request.challenge.uuidString)")
+    } else if args.count == 5 && args[0] == "issue" {
+        let paths = args.dropFirst().map { URL(fileURLWithPath:$0).standardizedFileURL }
+        let review = try ReviewedQualification(candidate:paths[0],acceptance:paths[1],performance:paths[2],supplemental:paths[3])
+        let envelope = try IssuerKey.open(create:false).envelope(review)
+        try review.recheck()
+        try writeNew(envelope,to:review.output)
+        print("Signed device qualification · \(review.output.path)")
     } else {
-        throw Refusal("Expected init or a live three-window approve request")
+        throw Refusal("Expected init, a live cohort approval, or a complete measured device qualification")
     }
 }
 do { try run(Array(CommandLine.arguments.dropFirst())) }

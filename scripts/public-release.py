@@ -1243,6 +1243,29 @@ def validate_acceptance(receipt, package, evidence_root, *, prepublish=False):
             verify_r4_proof(name, check, evidence_root, package)
 
 
+def verify_r4_module_set(output, report):
+    catalog = json.loads((output / "OfficialModules.json").read_bytes())
+    validate_catalog(catalog)
+    require(catalog == json.loads((output / "Nearpane.app/Contents/Resources/OfficialModules.json").read_bytes()),
+            "R4 public module catalog differs from the Host")
+    for module in catalog["modules"]:
+        archive = output / module["archiveName"]
+        require(archive.is_file() and sha(archive) == module["sha256"] and archive.stat().st_size == module["byteCount"],
+                "R4 public module archive differs from Host catalog")
+        if module["id"] == "com.holdsnow.nearpane.desktop":
+            verify_module_archive_paths(archive, module["bundleName"])
+            with tempfile.TemporaryDirectory(prefix="nearpane-r4-worker-") as directory:
+                cmd("/usr/bin/ditto", "-x", "-k", archive, directory)
+                bundle = Path(directory) / module["bundleName"]
+                worker = bundle / "Contents/Helpers/NearpaneSpacesEngine"
+                bundle_signature(bundle, module["bundleIdentifier"], distribution=True)
+                bundle_signature(worker, WORKER_ID, distribution=True)
+                require(info(bundle).get("NearpaneStageEngineABI") == 1 and
+                        sha(worker) == info(bundle).get("NearpaneSpacesEngineSHA256") == report["app"]["spacesWorkerSHA256"],
+                        "Published Spaces worker disagrees with its signed module or Host")
+                verify_r4_worker_protocol(worker)
+
+
 def final_gate(output, acceptance, *, prepublish=False):
     report = json.loads((output / "package-verification.json").read_bytes())
     if R4:
@@ -1270,26 +1293,7 @@ def final_gate(output, acceptance, *, prepublish=False):
     receipt = json.loads(acceptance.read_bytes())
     validate_acceptance(receipt, report, acceptance.parent, prepublish=prepublish)
     if R4:
-        catalog = json.loads((output / "OfficialModules.json").read_bytes())
-        validate_catalog(catalog)
-        require(catalog == json.loads((output / "Nearpane.app/Contents/Resources/OfficialModules.json").read_bytes()),
-                "R4 public module catalog differs from the Host")
-        for module in catalog["modules"]:
-            archive = output / module["archiveName"]
-            require(archive.is_file() and sha(archive) == module["sha256"] and archive.stat().st_size == module["byteCount"],
-                    "R4 public module archive differs from Host catalog")
-            if module["id"] == "com.holdsnow.nearpane.desktop":
-                verify_module_archive_paths(archive, module["bundleName"])
-                with tempfile.TemporaryDirectory(prefix="nearpane-r4-worker-") as directory:
-                    cmd("/usr/bin/ditto", "-x", "-k", archive, directory)
-                    bundle = Path(directory) / module["bundleName"]
-                    worker = bundle / "Contents/Helpers/NearpaneSpacesEngine"
-                    bundle_signature(bundle, module["bundleIdentifier"], distribution=True)
-                    bundle_signature(worker, WORKER_ID, distribution=True)
-                    require(info(bundle).get("NearpaneStageEngineABI") == 1 and
-                            sha(worker) == info(bundle).get("NearpaneSpacesEngineSHA256") == verified["spacesWorkerSHA256"],
-                            "Published Spaces worker disagrees with its signed module or Host")
-                    verify_r4_worker_protocol(worker)
+        verify_r4_module_set(output,report)
         report["r4Qualification"] = qualification_gate(output, prepublish=prepublish)
         require(receipt["r4Environment"].get("hostCDHash") == report["r4Qualification"]["hostCDHash"] and
                 receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],

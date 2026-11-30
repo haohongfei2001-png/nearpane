@@ -12,36 +12,9 @@ struct ReviewedCohort {
     private let images: [OrdinaryProcessImage]
 
     private struct Review: Decodable { let bytes: Data, pin: PublicPin }
-    private static let app = URL(fileURLWithPath:"/Applications/Nearpane.app",isDirectory:true)
-    private static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory:true)
-
-    private static func command(_ executable: String, _ arguments: [String], cwd: URL) throws -> Data {
-        let process = Process(), pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath:executable)
-        process.currentDirectoryURL = cwd
-        process.environment = ["PATH":"/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
-                               "HOME":FileManager.default.homeDirectoryForCurrentUser.path,
-                               "NEARPANE_PUBLIC_PRESET":"spaces-r4", "GIT_OPTIONAL_LOCKS":"0"]
-        process.arguments = arguments
-        process.standardOutput = pipe
-        try process.run()
-        let output = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0, output.count <= 131_072 else { throw Refusal("Independent review failed") }
-        return output
-    }
-
     @MainActor init(arguments: [String]) throws {
-        let installed = Self.app
-        guard let metadata = Bundle(url:installed)?.infoDictionary, let authority = StageR4ReleaseAuthority(metadata:metadata)
-        else { throw Refusal("Canonical installed Host lacks the reviewed R4 candidate authority") }
-        let requirement = #"=anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
-        _ = try Self.command("/usr/bin/codesign",["--verify","--strict","--deep",installed.path],cwd:Self.root)
-        _ = try Self.command("/usr/bin/codesign",["--verify","--strict","-R",requirement,installed.path],cwd:Self.root)
-        let revision = try Self.command("/usr/bin/git",["rev-parse","HEAD"],cwd:Self.root)
-        guard String(decoding:revision,as:UTF8.self).trimmingCharacters(in:.whitespacesAndNewlines) == authority.revision,
-              try Self.command("/usr/bin/git",["status","--porcelain","--untracked-files=normal"],cwd:Self.root).isEmpty
-        else { throw Refusal("The issuer must execute the exact clean signed product source") }
+        let authority = try IssuerReview.installedAuthority()
+        let installed = IssuerReview.app
         guard arguments.count == 7, [arguments[3],arguments[6]].allSatisfy({ hash in
             hash.utf8.count == 64 && hash.utf8.allSatisfy({ (48...57).contains($0) || (97...102).contains($0) })
         }) else { throw Refusal("Supply independently reviewed kit and observer SHA-256 digests") }
@@ -51,16 +24,18 @@ struct ReviewedCohort {
         else { throw Refusal("Different physical observer executable") }
 
         let reviewer = #"""
-        import base64, contextlib, json, sys
+        import base64, contextlib, json, os, sys
         from pathlib import Path
         root = Path(sys.argv[1])
         sys.path.insert(0, str(root/"scripts/acceptance/independent-stage"))
+        response = os.fdopen(os.dup(1), "w")
+        os.dup2(2,1)
         with contextlib.redirect_stdout(sys.stderr):
             from signed_cohort import independent_review
             raw, pin = independent_review(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]), sys.argv[5], Path(sys.argv[6]), Path(sys.argv[7]))
-        print(json.dumps({"bytes":base64.b64encode(raw).decode("ascii"),"pin":pin}))
+        print(json.dumps({"bytes":base64.b64encode(raw).decode("ascii"),"pin":pin}),file=response,flush=True)
         """#
-        let result = try Self.command("/opt/homebrew/bin/python3",["-I","-B","-c",reviewer,Self.root.path] + arguments,cwd:Self.root)
+        let result = try IssuerReview.command("/opt/homebrew/bin/python3",["-I","-B","-c",reviewer,IssuerReview.root.path] + arguments,cwd:IssuerReview.root)
         let review = try JSONDecoder().decode(Review.self,from:result)
         let r = try JSONDecoder().decode(StageR4CohortAdmission.Request.self,from:review.bytes)
         let dir = URL(fileURLWithPath:arguments[0],isDirectory:true)

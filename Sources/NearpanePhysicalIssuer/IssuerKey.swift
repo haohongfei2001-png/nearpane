@@ -64,6 +64,15 @@ struct IssuerKey {
         return .init(key:key,pin:publicPin(key.publicKey))
     }
 
+    @MainActor func envelope(_ qualification: ReviewedQualification) throws -> Data {
+        guard qualification.pin == pin else { throw Refusal("Different qualification authority") }
+        try qualification.recheck()
+        let signature = try key.signature(for:qualification.bytes)
+        let encoded = try encode(StageR4ReleaseAuthority.Envelope(payload:qualification.bytes, signature:signature.derRepresentation))
+        guard qualification.authority.verify(encoded) != nil else { throw Refusal("The issued device envelope failed product verification") }
+        return encoded
+    }
+
     /// Only the independently observed request type can reach the private operation.
     @MainActor func sign(_ grant: ReviewedCohort) throws -> Data {
         guard grant.pin == pin else { throw Refusal("The signed Host uses a different qualification pin") }

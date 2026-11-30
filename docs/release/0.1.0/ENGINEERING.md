@@ -85,4 +85,13 @@ python3 scripts/r4_measurement_tools.py build-issuer "$issuer_dir/NearpanePhysic
 
 两个摘要输入分别取自此前独立审定的夹具清单和物理观察器。签发器另启只读控制器复核真实桌面、原窗与两个方向的 Space membership，核查 Host、模块、worker、相关进程出生时间、代码身份及本阶段原始请求，才将 DER 独占写入 `r4-cohort-signature.pending`。监督器以成品内封存的公钥复核再交付 Host。原窗变化、不同签发密钥、过期/已消费的请求均须重取真实授权。
 
-此命令授予限定的一次性夹具会话。完整设备资格 payload 需要另外审核涵盖所有适用 StageEngineCheck 与性能对照的实体原件；本签发器没有任意文件或 PASS 表签名命令。
+`approve` 授予限定的一次性夹具会话。完整设备资格使用以下独立入口，签发前须先完成真实设备与候选的门禁。已存的 106 硬件密钥和 pin 可重开。若旧签发器只含准入命令，请在同目录新建二进制。
+
+```sh
+python3 scripts/r4_measurement_tools.py build-issuer "$issuer_dir/NearpaneFinalIssuer-106"
+"$issuer_dir/NearpaneFinalIssuer-106" issue "$candidate" "$acceptance" "$paired_performance_manifest" "$system_evidence_manifest"
+```
+
+`issue` 只写固定的 `Nearpane-0.1.0-106-r4-evidence.json`，且输出必须是新文件。它核对标准安装、冻结成品、最新发行清单及嵌套签名模块，重放全部原生 R4 场景，按原配对性能协议复算各方向、帧、资源、恢复、系统接管、单/多屏及刷新率。接受日志可在网络安装依赖当前 sidecar 时对该一族明确记录 `NOT_RUN`；公开 GO 仍要求真实网络安装、删除和升级全部通过。`issue` 没有输入自填资格 payload 或任意签名输入。输出可用普通产品的 `qualification_gate` 验证。首次运行后仍须维护完整产品发行验收与独立公开回读。
+
+系统证据清单的 `schema` 为 1，`cases` 包含 `loginRecovery`、`skyLightLoss`、`allMissionControlEntrances`。每项的 `evidence` 是原路径与 SHA-256 索引；`events` 是同一 Host CDHash、源码及原 Host PID/birth 的时序观察；`systemOriginal` 指独立系统观察器的原始 JSONL，其首行沿用性能协议 `system-lifecycle` 的 session/boot、连续时钟与采集进程身份。两路观察逐项对应两次真实 console login 的原 CG 字典和 audit session、具体 WindowServer 调用失效与恢复时的原返回值，或实际配置的每一个 Mission Control 入口的系统接管与释放。各项的 `returns` 含既有 schema 2 工作者的 `worker`、原 nonce 与双核归还文件 `home`。程序会复核原 worker 和三原窗归还，并在终端列出独立原件、观测文件与摘要供签发操作者核准。该阶段的事件字段和系统原件映射见 `scripts/r4_qualification_review.py` 的 `extra_events`、`platform_original`。
