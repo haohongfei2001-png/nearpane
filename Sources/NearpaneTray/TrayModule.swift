@@ -104,7 +104,7 @@ public final class TrayModule: HostModule {
         }
         for url in urls where url.isFileURL {
             do { _ = try await fileStore.save(url) }
-            catch { if active, generation == fileGeneration { issue = "文件未保存：" + error.localizedDescription } }
+            catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
         }
         if active, generation == fileGeneration { await refreshFiles() }
     }
@@ -133,7 +133,7 @@ public final class TrayModule: HostModule {
             }
         } catch {
             if active, generation == fileGeneration, request == fileReadRevision {
-                issue = "无法读取暂存文件：" + error.localizedDescription
+                generalIssue = "无法读取暂存文件：" + error.localizedDescription
             }
         }
     }
@@ -166,7 +166,15 @@ public final class TrayModule: HostModule {
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
     public private(set) var defaultCapture: TrayCapture = .window
-    public private(set) var issue: String?
+    private var generalIssue: String? {
+        didSet {
+            // A later file/attachment action owns the visible feedback, even
+            // when it reports the same message as its previous attempt.
+            if generalIssue != nil { captureIssue = nil }
+        }
+    }
+    private var captureIssue: String?
+    public var issue: String? { captureIssue ?? generalIssue }
     private(set) var menuOrder = TrayCapture.menuCases
     private var hidden = false
     private(set) var arrival: TrayArrival?
@@ -230,7 +238,7 @@ public final class TrayModule: HostModule {
         do {
             let paused = try await owner.store.capturePaused()
             guard !paused || (productAttachments && restoring == nil) else {
-                issue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
+                generalIssue = "截图收录已暂停。选择当前系统截图目录即可继续；已有截图保留。"; return
             }
             guard self.owner === owner, collection == nil, collectionAttempt == ticket else { return }
             let currentSource: URL
@@ -245,7 +253,7 @@ public final class TrayModule: HostModule {
             let current = try TrayCollection(owner: owner, selected: selected, provider: provider, consent: consent) { [weak self] notice in
                 guard let self, self.collectionAttempt == ticket else { return }
                 self.haltCollection()
-                self.issue = notice
+                self.generalIssue = notice
             }
             collection = current
             // Restoring a saved choice preserves its pause. Selecting a source
@@ -259,11 +267,11 @@ public final class TrayModule: HostModule {
                 try consent.save(in: owner.root)
             }
             hasSavedCollection = consent != nil
-            collectionEnabled = true; issue = nil
+            collectionEnabled = true; generalIssue = nil
         } catch {
             if self.owner === owner, collectionAttempt == ticket {
                 haltCollection()
-                issue = (error as? CaptureFolderFailure)?.localizedDescription
+                generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
                     ?? CaptureDiagnostic.classify(error, context: failureContext).userMessage
             }
         }
@@ -278,7 +286,7 @@ public final class TrayModule: HostModule {
             await collect(from: selected, provider: captureLocation(), restoring: consent)
         } catch {
             hasSavedCollection = true
-            issue = (error as? CaptureFolderFailure)?.localizedDescription
+            generalIssue = (error as? CaptureFolderFailure)?.localizedDescription
                 ?? "原截图目录暂时无法核对。可在目录恢复后重新检查，或选择新目录。"
         }
     }
@@ -293,7 +301,7 @@ public final class TrayModule: HostModule {
         haltCollection()
         guard productAttachments, let owner else { return }
         do { try CaptureFolderConsent.forget(in: owner.root); hasSavedCollection = false }
-        catch { issue = "本次收录已停止，但未能移除保存的目录授权。" }
+        catch { generalIssue = "本次收录已停止，但未能移除保存的目录授权。" }
     }
     private func haltCollection() {
         collectionAttempt = UUID()
@@ -363,7 +371,7 @@ public final class TrayModule: HostModule {
     public func connect() async {
         guard active, !connecting, owner == nil else { return }
         closeArchive()
-        connecting = true; issue = nil
+        connecting = true; generalIssue = nil; captureIssue = nil
         let entry = epoch
         let previous = connectionTask, closingCollection = collectionDrain, closingOwner = ownerDrain, closingArchive = archiveDrain
         let task = Task { [weak self] in
@@ -384,7 +392,7 @@ public final class TrayModule: HostModule {
             let value = try await open({ [weak self] in
                 guard let self, epoch == entry else { return }; await refresh()
             }, { [weak self] message in
-                guard let self, epoch == entry else { return }; issue = message
+                guard let self, epoch == entry else { return }; generalIssue = message
             })
             guard active, epoch == entry else { value.close(); return }
             value.arrived = { [weak self] evidence in
@@ -401,6 +409,10 @@ public final class TrayModule: HostModule {
                 if selection != nil { expanded = true }
                 else if wasSelecting { expanded = false }
             }
+            value.captureIssueChanged = { [weak self] message in
+                guard let self, self.epoch == entry else { return }
+                captureIssue = message
+            }
             value.reviewCaptureWindow = reviewCaptureWindow
             if productAttachments {
                 let saved = try await value.store.checkpoint(for: Self.consentKey)
@@ -416,7 +428,7 @@ public final class TrayModule: HostModule {
             do { displayPreferences = try TrayDisplayPreferences.load(in: value.root) }
             catch {
                 displayPreferences = .init()
-                issue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+                generalIssue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
             }
             observeVisibilityClock()
             Task { await refreshFiles() }
@@ -436,7 +448,7 @@ public final class TrayModule: HostModule {
                     prepareAttachments()
                 }
             }
-        } catch { if epoch == entry { issue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
+        } catch { if epoch == entry { generalIssue = (error as? LibraryError)?.localizedDescription ?? "无法连接此资料库。原文件已保留。" } }
     }
     public func disconnect() {
         if let browserActivation { NSWorkspace.shared.notificationCenter.removeObserver(browserActivation) }
@@ -469,7 +481,7 @@ public final class TrayModule: HostModule {
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil
-        captureEntry = false; mayAttach = false; connected = false; connecting = false; issue = nil
+        captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
     }
     // A permission loss during mouse-down must survive a fast disconnect/reopen.
     // Serialize with explicit reauthorization and disable in the user's action order.
@@ -511,13 +523,13 @@ public final class TrayModule: HostModule {
             let consent: DraftConsent = allowed ? .enabled : (savedAttachmentConsent ? .needsRecheck : .off)
             let saved = await saveConsent(consent, owner: owner).value
             guard self.owner === owner, permissionRequest == request else { return }
-            guard saved else { issue = "未能保存草稿附加授权。"; return }
+            guard saved else { generalIssue = "未能保存草稿附加授权。"; return }
             savedAttachmentConsent = consent != .off
         }
         mayAttach = allowed
         prepareAttachments(invalidate: true)
         if allowed && owner.mayObserveTestClaim() { scheduleObservation(owner) }
-        issue = nil
+        generalIssue = nil
     }
     public func disableAttachments() async {
         guard productAttachments, let owner else { return }
@@ -529,7 +541,7 @@ public final class TrayModule: HostModule {
         cancelInteraction()
         observe?.cancel()
         if await !saveConsent(.off, owner: owner).value, self.owner === owner, permissionRequest == request {
-            issue = "本次已关闭草稿附加，但未能保存设置。"
+            generalIssue = "本次已关闭草稿附加，但未能保存设置。"
         }
     }
 
@@ -557,7 +569,7 @@ public final class TrayModule: HostModule {
             try next.save(in: owner.root)
             displayPreferences = next
             recomputeVisibleScreenshots()
-        } catch { issue = "未能保存截图显示时间，原设置保持不变。" }
+        } catch { generalIssue = "未能保存截图显示时间，原设置保持不变。" }
     }
 
     public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
@@ -567,7 +579,7 @@ public final class TrayModule: HostModule {
             try next.save(in: owner.root)
             displayPreferences = next
             Task { await refreshFiles() }
-        } catch { issue = "未能保存文件显示时间，原设置保持不变。" }
+        } catch { generalIssue = "未能保存文件显示时间，原设置保持不变。" }
     }
 
     private func observeVisibilityClock() {
@@ -643,7 +655,7 @@ public final class TrayModule: HostModule {
         do {
             try owner.setDefaultMode(mode)
             defaultCapture = action
-        } catch { issue = "未能保存默认截图方式，原设置保持不变。" }
+        } catch { generalIssue = "未能保存默认截图方式，原设置保持不变。" }
     }
 
     func captureLabel(for action: TrayCapture) -> String {
@@ -713,7 +725,7 @@ public final class TrayModule: HostModule {
                 await refresh()
             }
             return true
-        } catch { issue = "暂时无法恢复此截图；原图和原操作均已保留。"; return false }
+        } catch { generalIssue = "暂时无法恢复此截图；原图和原操作均已保留。"; return false }
     }
 
     /// Browsing saved captures has its own short-lived store ownership. It never
@@ -733,7 +745,7 @@ public final class TrayModule: HostModule {
             do {
                 let opened = try await openReadOnlyArchive({}, { [weak self] message in
                     guard let self, token == archiveEpoch else { return }
-                    issue = message
+                    generalIssue = message
                 })
                 guard token == archiveEpoch, owner == nil else {
                     opened.close(); await opened.finishWork(); return
@@ -741,7 +753,7 @@ public final class TrayModule: HostModule {
                 archiveOwner = opened
                 archiveRevision &+= 1
             } catch {
-                if token == archiveEpoch { issue = "暂时无法读取截图仓库，原有截图已保留。" }
+                if token == archiveEpoch { generalIssue = "暂时无法读取截图仓库，原有截图已保留。" }
             }
         }
         archiveTask = task
@@ -764,15 +776,15 @@ public final class TrayModule: HostModule {
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
         guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
-        guard mayAttach else { issue = attachmentAccessNotice ?? "请先在设置中允许附加到草稿。"; return nil }
+        guard mayAttach else { generalIssue = attachmentAccessNotice ?? "请先在设置中允许附加到草稿。"; return nil }
         do {
             try owner.checkAsset(row.image)
             let target = try owner.pinAtEvent?(eventUptime) ?? owner.pinTarget()
-            issue = nil
+            generalIssue = nil
             pressTask = target
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction, target: target, fromHistory: history)
         } catch ImportedAttachmentError.previousAttempt {
-            issue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
+            generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
             return nil
         } catch let unavailable as DraftAutomationUnavailable {
             permissionRequest = UUID()
@@ -781,10 +793,10 @@ public final class TrayModule: HostModule {
             attachmentAccessNotice = unavailable.state.attachmentNotice
             cancelInteraction()
             observe?.cancel()
-            issue = attachmentAccessNotice
+            generalIssue = attachmentAccessNotice
             return nil
         } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
-            issue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
+            generalIssue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
             return nil
         } catch {
             let notice: String
@@ -798,7 +810,7 @@ public final class TrayModule: HostModule {
             default:
                 notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，然后在托盘向下滚动查找截图重试；也可拖入原图。"
             }
-            issue = notice
+            generalIssue = notice
             guard productAttachments else { return nil }
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
                          target: Task { throw error }, fromHistory: history, targetFailureNotice: notice)
@@ -849,12 +861,12 @@ public final class TrayModule: HostModule {
             scheduleObservation(owner)
         } catch let entry as ReadOnlyDraftEntry {
             guard interaction == press.epoch else { return }
-            issue = entry.notice
+            generalIssue = entry.notice
         } catch {
             owner.authority.cancel(id: click)
             abandonPressTarget(press.target)
             guard interaction == press.epoch else { return }
-            issue = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
+            generalIssue = press.targetFailureNotice ?? "未能确认附加；请检查原草稿。截图和原操作均已保留。"
             await refresh()
         }
         if let ticket { await owner.store.endTraySelection(ticket) }
@@ -873,7 +885,7 @@ public final class TrayModule: HostModule {
                         try await value.transfer.observePending { target in await value.checkPermission(false, target.sessionID) == .granted }
                     }
                     await refresh()
-                } catch { if owner === value { issue = "无法确认原操作的状态。" }; return }
+                } catch { if owner === value { generalIssue = "无法确认原操作的状态。" }; return }
             }
         }
     }
@@ -926,7 +938,7 @@ public final class TrayModule: HostModule {
                 acceptedRows = [:]
                 // A stale historical snapshot is not a fresh click authorization.
                 warehouseRows = []; rows = []
-                issue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
+                generalIssue = "暂时无法读取截图仓库；资料未删除，请稍后重试。"
             }
         }
     }

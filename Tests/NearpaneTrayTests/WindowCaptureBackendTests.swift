@@ -99,7 +99,7 @@ struct WindowCaptureBackendTests {
         #expect(panels.first(where: { $0.rect.contains(point) })?.id == 32)
     }
 
-    @Test func actualSelectionPanelRetainsItsLevelAboveEligiblePopups() async throws {
+    @Test func actualSelectionPanelRetainsItsLevelAndFullScreenInputPixels() async throws {
         _ = NSApplication.shared
         let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
         let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
@@ -119,6 +119,28 @@ struct WindowCaptureBackendTests {
         let rows = try #require(CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])
         let observed = try #require(rows.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number })
         #expect((observed[kCGWindowLayer as String] as? NSNumber)?.intValue == InteractiveScreenshotController.selectionWindowLevel.rawValue)
+        // Render the actual production selection view after its pointer update.
+        // This is an owned AppKit component regression; native event delivery
+        // and host-free screen pixels remain the desktop harness's assertions.
+        controller.updateMode(.fullScreen)
+        controller.pointerMoved(CGPoint(x: rect.midX, y: rect.midY))
+        let view = try #require(panel.contentView)
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 100,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+        let pixels = try #require(bitmap.bitmapData)
+        pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        var minimum: CGFloat = 1, maximum: CGFloat = 0, colorDifference: CGFloat = 0
+        for y in 3..<(bitmap.pixelsHigh - 3) {
+            for x in 3..<(bitmap.pixelsWide - 3) {
+                let color = try #require(bitmap.colorAt(x: x, y: y))
+                minimum = min(minimum, color.alphaComponent); maximum = max(maximum, color.alphaComponent)
+                colorDifference = max(colorDifference, abs(color.redComponent - color.greenComponent), abs(color.greenComponent - color.blueComponent))
+            }
+        }
+        #expect(minimum >= 1.0 / 255 && maximum <= 0.02) // A transparent hole or opaque replacement both fail.
+        #expect(colorDifference <= 1.0 / 255)
         controller.cancel()
         #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
     }

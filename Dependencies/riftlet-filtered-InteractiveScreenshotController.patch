@@ -95,3 +95,10 @@
 +        // AppKit resets a newly floating NSPanel to the floating level (3).
 +        // Assign the intended selection level after enabling that behavior.
 +        level = InteractiveScreenshotController.selectionWindowLevel
+@@ -536,0 +566,6 @@
++        if mode == .fullScreen {
++            // WindowServer mouse-down hit testing skips fully transparent
++            // pixels. Keep a neutral 8-bit-visible input surface inside the
++            // full-display selection; capture still hides/excludes this panel.
++            NSColor.black.withAlphaComponent(0.01).setFill(); NSBezierPath(rect: targetRect).fill()
++        }

@@ -32,6 +32,8 @@ final class TrayOwner {
         didSet { if oldValue != activeCapture { captureSessionChanged(activeCapture) } }
     }
     var captureSessionChanged: (TrayCapture?) -> Void = { _ in }
+    var captureIssueChanged: ((String?) -> Void)?
+    private var captureIssueRevision: UInt64 = 0
     let magnetEnabled: Bool
     var arrived: ((TrayArrival) -> Void)?
     var exposureChanged: (Bool) -> Void = { _ in }
@@ -238,7 +240,8 @@ final class TrayOwner {
     func capture(_ action: TrayCapture) {
         guard !cancelled, captureEntry, systemCapture == nil else { return }
         guard reviewCaptureWindow == nil || action == .system else { report("副屏验收仅允许已登记的系统截图目标。"); return }
-        guard hasCapturePermission() else { report("本次验收需要已授权的屏幕捕获权限。"); return }
+        publishCaptureIssue(nil)
+        guard hasCapturePermission() else { publishCaptureIssue("本次验收需要已授权的屏幕捕获权限。"); return }
         let output = root.appendingPathComponent("captures", isDirectory: true)
         if action == .system {
             guard captureController?.isActive != true else { return }
@@ -264,10 +267,10 @@ final class TrayOwner {
                         self.exposureChanged(false)
                         guard !job.cancelRequested else { return }
                         guard status == 0, FileManager.default.fileExists(atPath: target.path) else {
-                            self.report("未取得截图，队列保持不变。")
+                            self.publishCaptureIssue("未取得截图，队列保持不变。")
                             return
                         }
-                        await self.importCapture(target, directory: output)
+                        await self.importCapture(target, directory: output, issueRevision: self.captureIssueRevision)
                     }
                     activeCapture = .system
                     exposureChanged(true)
@@ -277,16 +280,20 @@ final class TrayOwner {
                     endWork()
                     throw error
                 }
-            } catch { exposureChanged(false); report("无法启动系统截图。") }
+            } catch { exposureChanged(false); publishCaptureIssue("无法启动系统截图。") }
         } else {
             let controller = captureController ?? makeInteractiveCapture(output)
             captureController = controller
             selectedCapture = action
             controller.onCapture = { [weak self] capture in
+                guard let self else { return }
+                let issueRevision = self.captureIssueRevision
                 let screen = NSScreen.screens.first { ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == capture.displayID }
                 let source = capture.displayIDs.count == 1 ? screen.map { RiftArrivalSource(rect: capture.rect,
                     displayID: capture.displayID, displayFrame: $0.frame, backingScale: $0.backingScaleFactor) } : nil
-                Task { await self?.importCapture(capture.sourceURL, directory: output, source: source) }
+                Task { [weak self] in
+                    await self?.importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
+                }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
             controller.onStateChange = { [weak self] state in
@@ -297,7 +304,16 @@ final class TrayOwner {
                 self?.selectedCapture = nil
                 self?.activeCapture = nil
             }
-            controller.onError = { [weak self] error in self?.report(error.localizedDescription) }
+            controller.onError = { [weak self] error in
+                let message: String
+                switch error {
+                case .screenRecordingPermissionRequired:
+                    message = "请在系统设置中允许 Nearpane 录制屏幕，然后再次点击截图入口。若仍未生效，请退出并重新打开 Nearpane。"
+                default:
+                    message = error.localizedDescription
+                }
+                self?.publishCaptureIssue(message)
+            }
             controller.start(mode: action.mode ?? defaultMode, options: .init())
             // Updating the next mode during a pending shot deliberately emits
             // no state event upstream. The cover still follows that new slot.
@@ -305,17 +321,27 @@ final class TrayOwner {
         }
     }
 
-    private func importCapture(_ url: URL, directory: URL, source: RiftArrivalSource? = nil) async {
+    private func publishCaptureIssue(_ message: String?) {
+        captureIssueRevision &+= 1
+        if let captureIssueChanged { captureIssueChanged(message) }
+        else if let message { report(message) }
+    }
+
+    private func importCapture(_ url: URL, directory: URL, source: RiftArrivalSource? = nil,
+                               issueRevision: UInt64) async {
         guard !cancelled else { return }
         do {
             let row = try await performWork {
                 try await importer.importBuiltInScreenshot(original: url, outputDirectory: directory)
             }
+            // An earlier import must not dismiss a later capture failure.
+            // Attachment feedback has its own lifetime in the module.
+            if !cancelled, captureIssueRevision == issueRevision { publishCaptureIssue(nil) }
             if !cancelled, magnetEnabled, let source {
                 arrived?(.init(id: row.id, ready: ProcessInfo.processInfo.systemUptime, source: .selected(source)))
             }
             await notify()
-        } catch { report("未能收录截图；原文件已保留。") }
+        } catch { publishCaptureIssue("未能收录截图；原文件已保留。") }
     }
 }
 

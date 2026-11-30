@@ -12,6 +12,15 @@ import RiftletCore
     func requestAccess() -> Bool { Issue.record("Fixture requested system permission"); return false }
 }
 
+/// Control the permission result without touching TCC. The real controller
+/// still owns prompting decisions, denial, retry and capture admission.
+@MainActor private final class CaptureRecoveryPermission: InteractiveScreenshotPermissionChecking {
+    var granted = false
+    private(set) var requests = 0
+    func hasAccess() -> Bool { granted }
+    func requestAccess() -> Bool { requests += 1; return granted }
+}
+
 /// Only the operating-system output is substituted. Session identity, mode
 /// changes, countdown, cancellation and completion use the pinned real controller.
 @MainActor private final class CaptureFixtureOutput: InteractiveScreenshotCapturing {
@@ -75,6 +84,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
               quartzRect: CGRect(x: 100, y: 680, width: 40, height: 20), displays: [display], window: nil)
     }
     init(defaultMode: ScreenshotMode = .region,
+         permission: (any InteractiveScreenshotPermissionChecking)? = nil,
          windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
@@ -85,7 +95,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"))
         self.store = store
         let controller = InteractiveScreenshotController(outputDirectory: root.appendingPathComponent("captures"),
-            permission: CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
+            permission: permission ?? CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
@@ -125,6 +135,68 @@ struct TrayCaptureSessionTests {
         let deadline = ContinuousClock.now.advanced(by: .seconds(2))
         while !ready(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
+    }
+
+    @Test func screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() async throws {
+        let permission = CaptureRecoveryPermission()
+        let f = try CaptureFixture(permission: permission)
+        try f.module.start(); await f.module.connect()
+        #expect(permission.requests == 0)
+
+        f.module.toggleMenu()
+        let denied = try #require(f.module.issue)
+        #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
+        #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
+        #expect(permission.requests == 1 && !f.controller.isActive && !f.module.expanded)
+        #expect(f.module.captureSelection == nil && f.output.requests.isEmpty)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(permission.requests == 1 && f.output.requests.isEmpty)
+
+        permission.granted = true
+        f.module.toggleMenu()
+        #expect(f.module.issue == nil && f.controller.isActive && f.module.expanded)
+        #expect(permission.requests == 1)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.module.issue == nil && f.controller.isActive)
+        let original = try #require(f.module.rows.first)
+
+        // A real blocked attachment click has its own recovery guidance.
+        // Capture retries must neither dismiss it nor authorize attachments.
+        #expect(f.module.beginPress(original) == nil)
+        let attachmentIssue = try #require(f.module.issue)
+        #expect(attachmentIssue.contains("附加到草稿"))
+        permission.granted = false
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        #expect(permission.requests == 1 && f.output.requests.count == 1)
+        #expect(f.module.beginPress(original) == nil)
+        #expect(f.module.issue == attachmentIssue)
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        f.module.capture(.window)
+        #expect(f.module.issue == attachmentIssue && f.controller.currentMode == .window)
+        f.module.capture(.region)
+
+        // Retry a failed shot within the same continuous session. Its stale
+        // capture error stays until a real PNG is successfully imported.
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        permission.granted = true
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        #expect(f.module.issue == denied)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 2 }
+        #expect(f.module.issue == attachmentIssue && !f.module.mayAttach)
+        #expect(permission.requests == 1 && f.controller.isActive)
+        let saved = try await f.store.assets(includeUsed: true)
+        #expect(saved.count == 2)
+        #expect(saved.first(where: { $0.id == original.id })?.image.sha256 == original.image.sha256)
+        #expect(try await f.store.asset(id: original.id)?.activeOperationID == nil)
+        await f.close()
     }
 
     @Test func activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() async throws {
@@ -304,6 +376,7 @@ struct TrayCaptureSessionTests {
         windows = [.init(id: 41, ownerPID: 9090, rect: windows[0].rect)]
         try f.output.finish(in: f.root)
         try await until { f.module.issue != nil }
+        #expect(f.module.issue == InteractiveScreenshotError.selectedWindowUnavailable.localizedDescription)
         let persisted = try await f.store.assets(includeUsed: true)
         #expect(f.module.rows.isEmpty && persisted.isEmpty)
         await f.close()
