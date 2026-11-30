@@ -35,6 +35,8 @@ B 为唯一原窗的应用级对照，源码 `b39a0a8e`。外部 hide 返回 fal
 
 运行 46443752319 将应用级不激活取消隐藏做了两种独立对照。仅原应用有可见窗时，系统自然交接到 Apple 签名 Finder 的桌面 AXScrollArea；另有预先可见的受控 A0 时，系统自然交给 A0 的 AXStandardWindow。两个前台都通过既有原生身份读取。此前负对照已使同一 handle 进入未决状态，新 op14 返回 UNSUPPORTED、未进入后端。两种配置的有效键盘/退休结果均未取得。后继实验使用全新健康会话，从原状态读取两次无接收者，仅在自然交接后发出一笔 op14。
 
+新鲜健康会话 `20b665cf` 的两个独立臂均完成单一原票 op14、READBACK、期限内双物理确认及三窗归还。在先前仅原 B 可见的臂，B 实际最小化后通过 B 自身 AppKit 隐藏，再取消隐藏且不激活；系统自然选择已验签 Finder 的桌面对象。B55 已非最小化、无 Dock 窗口项、hidden 17、原 AX/frame 保留。未对 Finder 发键，键盘路由 UNKNOWN。另有可见受控 A0 的臂，系统自然选择 A0（110），B115 进入 hidden 23。原票结束后唯一 F18 只抵达 A0。两个夹具、完整 Space 清单和临时桌面均归还。该 API 是原应用内的对照，当前机器证据为 hosted 26A434 / SIP off，原产品的第三方应用行为与目标机资格仍待实测。[双臂原始收据](../verification/independent-stage/yellow-focus-46444921525/manifest.json)。
+
 R4 已在 `9caedb93` 统一使用工程预设 0.1.0（104）。实读冻结清单为 main 已发 101、PR #35（`0719d74a`）待发 103。正式工具封存来源 SHA、清单哈希与最高 build，在 GO 和 appcast 再读；前序模块路径按已签名并装订的实际成品核验。Swift 27 项、Python 37 项定向回归通过。104 尚未正式签发。[只读发行清单](../verification/independent-stage/r4-104-release-tracks/readback.json)。
 
 连续成员选择修复 `ccd678cf` 只允许接续已封印焦点并清除 verifiedActive 标记的旧任务。相同会话、所有者、请求 UUID、成员和布局是必要条件。专项 7 项通过，覆盖真实 Core 目录和 WAL；既有 33 项亦通过。实体前次缺少目录字段差分记录，不能归为已验证的唯一原因。
