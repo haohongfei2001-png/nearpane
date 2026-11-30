@@ -1,4 +1,11 @@
-# Nearpane 0.0.0（101）：自动更新候选收敛
+# Nearpane 0.0.0（101）正式包身份
+
+**正式发行源码为 `51e81b81f07c683ff26b2f68cb7abdf07932e38e`。** 官网提供原签名、公证并附票的 arm64 安装包，DMG 的 SHA-256 为 `a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e`。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0)
+
+更新通道使用同一构建的正式 ZIP。[签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml) · [发行验收与文件校验](README.md)
+
+<details>
+<summary>展开正式发行前的候选、验收和交接记录</summary>
 
 更新：2026-11-30。**唯一当前候选为下述 51e 自动更新宿主，正式发行仍为 HOLD。** 自动更新实现、构建、签名公证及真实自动升级闭环已通过；`application_automatic_update` 取得实际下载、正常退出安装、普通重开和资料保持证据。封面与本地导入正确歌词短段、既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已有51e限定通过证据；受控产品连续成片、收录、排自身与真实执行中取消已限定通过；剩余本机验收仅为同机真实浏览器附件/拖拽；没有新增发行门禁，仍为原 17 项加自动更新，共 18 项。
 
@@ -77,3 +84,5 @@ App 公证 `8dfb768e-3eca-4273-bdda-cf2e95f6651d`、DMG 公证 `54949200-f2f3-46
 5. 仅在全部必要门禁成立后发布 `nearpane-v0.0.0` 并开放官网。当前 [nearpane.com](https://nearpane.com) 继续 HOLD / download=null；更新机制仍按真实手动通道说明。
 
 若后续真实验收确认必须修改生产源码，先明确退役本候选并递增构建号，使用新的模块资源标签；不得在已公开的 build 101 URL 覆盖字节。保留现有证据的原始范围，重新验证实际受影响部分。
+
+</details>

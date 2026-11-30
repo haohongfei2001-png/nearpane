@@ -1,4 +1,11 @@
-# Nearpane 0.0.0（101）：冻结候选的有限剩余操作
+# Nearpane 0.0.0（101）发行验收结案
+
+**发行已完成，18 项门禁均取得相应范围的通过证据。** 最后两项实机验收使用 Microsoft Edge 中同一个 ChatGPT 临时草稿，连续点按和拖拽后均观察到图片预览，对话消息数保持为零。[点按回执](../../verification/public-release-0.0.0/automatic-update/2026-11-30/browser-click-51e81b8-verified.json) · [拖拽回执](../../verification/public-release-0.0.0/automatic-update/2026-11-30/browser-drag-51e81b8-verified.json)
+
+官网已开放正式 DMG，下载回读与冻结包哈希一致。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml) · [正式包身份](FINAL_CANDIDATE.md)
+
+<details>
+<summary>展开正式发行前的候选、验收和交接记录</summary>
 
 **当前 Host 仍 HOLD；唯一候选已冻结为 51e 自动更新包，7f 手动宿主已退役。** 签名公证、真实自动升级、最终同包干净安装 CI 和本机安装/重启均已完成。`application_automatic_update` 已有通过证据，不再交接该项。封面与本地正确歌词短段、一次既有 Music 自动化权限撤销后恢复及 Riftlet 实际下载安装已新增限定证据。产品内连续截图、收录、排自身及真实执行中取消也已限定通过。剩余业务证据收敛为下列一个有限本机浏览器草稿流程；不把其他条目的局部或继承证据自动写成整项 PASS。现行共 18 项门禁，当前完整身份见 [FINAL_CANDIDATE.md](FINAL_CANDIDATE.md#当前自动更新候选51e)。
 
@@ -156,3 +163,5 @@ V2.2 的具体证据为 `docs/verification/sidebar-v22/1f37dd89/verification-sum
 真实门禁全部成立后，整合受测产品变更进入 main；保留当前侧栏、官网设计和手动更新机制。`gate --prepublish` 只允许官网最终下载回读暂为 NOT_RUN，返回 `READY_FOR_PUBLIC_READBACK`，不是 GO。随后用同一不可变 App/DMG 创建正式 `nearpane-v0.0.0` 并启用已有官网下载入口，实际从官网回读最终包的长度、SHA、签名及公证，补齐原完整 gate 后才宣布 GO。
 
 接续时先读最新远端、Draft 资产和已有原始结果；提交使用实时 expected SHA，不覆盖其他会话有效证据。全部私有 home、`.plist`、歌词正文/AX 内容、个人截图和 `E/private-daily-profile-before-101` 备份留本机，公开材料仅使用安全元数据。
+
+</details>

@@ -1,0 +1,67 @@
+{
+  "status": "PASS",
+  "observedAt": "2026-11-30T11:10:33.650315+00:00",
+  "downloadedDMG": {
+    "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+    "bytes": 28538711,
+    "signature": "verified: strict",
+    "gatekeeper": "accepted",
+    "gatekeeperSource": "Notarized Developer ID",
+    "stapler": "The validate action worked!"
+  },
+  "mountedApp": {
+    "version": "0.0.0",
+    "build": "101",
+    "hostSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "cdhash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "teamID": "ZB9D4T66QB",
+    "signature": "verified: deep, strict",
+    "stapler": "The validate action worked!",
+    "gatekeeper": "accepted",
+    "gatekeeperSource": "Notarized Developer ID"
+  },
+  "installedApp": {
+    "version": "0.0.0",
+    "build": "101",
+    "hostSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "cdhash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "teamID": "ZB9D4T66QB",
+    "signature": "verified: deep, strict",
+    "stapler": "The validate action worked!",
+    "gatekeeper": "accepted",
+    "gatekeeperSource": "Notarized Developer ID"
+  },
+  "installedPath": "/Applications/Nearpane.app",
+  "runningHostCount": 1,
+  "runningHostPath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+  "sameAppTree": {
+    "exactEquality": true,
+    "entries": 219,
+    "sha256": "dfe581566836a63f14a44af589e6e39fa189045e1bfaa8783c11dfcaf9a2f8cf",
+    "includes": "relative paths, file contents, directories, symlink destinations"
+  },
+  "websiteReadback": "website-browser-download-51e81b8-verified.json",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "releaseGate": "GO",
+  "acceptanceSHA256": "f9771a9e415df0e02e83295f8b35044705671ec0f9ac2a2b8d488775617e7011",
+  "passedChecks": [
+    "application_automatic_update",
+    "clean_install",
+    "combined_modules",
+    "first_launch_no_unrelated_permissions",
+    "four_edges_light_dark",
+    "host_avoidance_disable_and_exit_restore",
+    "module_disable_delete_reinstall",
+    "multiple_attachments_and_drag",
+    "no_unreleased_services_and_resource_health",
+    "permission_deny_reauthorize_recover",
+    "real_artwork_and_lyrics",
+    "real_browser_attachment",
+    "real_music_pause_resume_seek_switch_exit",
+    "real_music_playback",
+    "restart_and_data_preservation",
+    "riftlet_download_install",
+    "system_screenshot_collection",
+    "website_download_readback"
+  ]
+}

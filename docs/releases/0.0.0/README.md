@@ -1,4 +1,15 @@
-# Nearpane 0.0.0 首次公开发行
+# Nearpane 0.0.0（101）正式发行
+
+**发行状态为 GO。** 正式包适用于 macOS 26.0 或更高版本的 Apple 芯片 Mac。打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0)
+
+发行源码为 `51e81b81f07c683ff26b2f68cb7abdf07932e38e`。从官网实际下载的 DMG 为 28,538,711 字节，SHA-256 为 `a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e`。自动更新使用签名清单和签名 ZIP。[官网下载与本机核对](../../verification/public-release-0.0.0/automatic-update/2026-11-30/public-release-and-install-51e81b8-verified.json) · [官网发行清单](https://nearpane.com/release.json) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
+
+Microsoft Edge 158.0.4370.45 中的 ChatGPT 临时草稿通过了两张截图连续点按追加和单张拖拽验收。草稿分别显示两张和一张图片预览，对话消息数保持为零。[点按回执](../../verification/public-release-0.0.0/automatic-update/2026-11-30/browser-click-51e81b8-verified.json) · [拖拽回执](../../verification/public-release-0.0.0/automatic-update/2026-11-30/browser-drag-51e81b8-verified.json)
+
+音乐验收覆盖 Apple Music 与已核对的本地歌词片段。LRCLIB 记录 `10481852` 的在线歌词仍有已知正文错误。
+
+<details>
+<summary>展开正式发行前的候选、验收和交接记录</summary>
 
 **发行裁决：HOLD。唯一当前自动更新候选为 `51e81b81f07c683ff26b2f68cb7abdf07932e38e`，版本 0.0.0（101）；7f 手动候选已退役。** 构建、Developer ID 签名、App/DMG Apple Accepted、附票与 Gatekeeper 已通过。真实自动检查/下载、正常退出安装、普通重开及资料保持已通过；最终同包干净安装 CI `46276536647` 和本机 `/Applications/Nearpane.app` 安装、启动及重启也已通过。
 
@@ -53,3 +64,5 @@
 归档前原文完整保留于 [旧 README](README.historical-before-7f-20261129.md) 与 [旧交接说明](CODEX_REMAINDER.historical-before-7f-20261129.md)，其中 b0 候选、重新生成 101 或“101 模块尚未公开”等指示已经失效。b0、88d、9e 的包及收据仍保留原源码范围，不能改署 7f；e8 的 [主动取消记录](../../verification/public-release-0.0.0/native/2026-11-29/ci-e8c44b2.json)不产生新候选。
 
 历史 [Good To Go 在线来源错配](../../verification/public-release-0.0.0/native/2026-11-29/real-music-lyrics-source-mismatch-9e53cd4.json)继续保留；本地导入或另一首歌成功不覆盖该失败。“导入后一直旧词”的推测已被 [原始哈希回读](../../verification/public-release-0.0.0/native/2026-11-29/real-music-reading-9e53cd4.json)纠正，不交接为待修问题。
+
+</details>

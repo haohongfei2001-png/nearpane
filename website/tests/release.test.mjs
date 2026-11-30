@@ -4,7 +4,17 @@ const source = await readFile(new URL('../assets/release.js', import.meta.url), 
 const { qualifiedRelease, displayRelease } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const checked = ['signed','notarized','gatekeeper','cleanInstall','realMusicPlayback','realScreenshotAttachment'];
 const good = {schemaVersion:1,product:'Nearpane',version:'0.0.0',build:101,status:'GO',publishedAt:'2026-11-29T12:00:00Z',sourceCommit:'a'.repeat(40),minimumMacOS:'26.0',architecture:'arm64',releaseURL:'https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0',download:{url:'https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg',bytes:24680000,sha256:'b'.repeat(64)},verification:Object.fromEntries(checked.map(name=>[name,true])),compatibility:{players:['Apple Music (local tracks)'],browsers:['Chrome'],aiDestinations:['ChatGPT']}};
-assert.equal(qualifiedRelease(JSON.parse(await readFile(new URL('../release.json',import.meta.url),'utf8'))),null,'Checked-in HOLD must not expose a package');
+const manifest = JSON.parse(await readFile(new URL('../release.json', import.meta.url), 'utf8'));
+assert(['HOLD', 'READY_FOR_PUBLIC_READBACK', 'GO'].includes(manifest.status), 'Unknown checked-in release status');
+if (manifest.status === 'HOLD') {
+  assert.equal(manifest.download, null);
+  assert.equal(qualifiedRelease(manifest), null);
+} else {
+  const published = qualifiedRelease(manifest);
+  assert(published, 'Checked-in public manifest must qualify');
+  assert.equal(published.download.url, manifest.download.url);
+  assert.equal(published.download.filename, `Nearpane-${manifest.version}-${manifest.build}-arm64.dmg`);
+}
 for (const status of ['HOLD','READY','DRAFT','go','',null,undefined]) {
   assert.equal(qualifiedRelease({...good,status}),null,`Unqualified status: ${status}`);
 }

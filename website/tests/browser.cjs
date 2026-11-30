@@ -5,6 +5,24 @@ const os = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
+const manifest = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../release.json'), 'utf8'));
+assert(['HOLD', 'READY_FOR_PUBLIC_READBACK', 'GO'].includes(manifest.status));
+
+async function assertRelease(page, expected) {
+  const dmgs = await page.$$eval('a[href$=".dmg"]', links => links.map(link => link.href));
+  const status = await page.$eval('[data-release-status]', node => node.textContent);
+  if (expected.status === 'HOLD') {
+    assert.deepEqual(dmgs, []);
+    assert.match(status, /正在准备/);
+    return;
+  }
+  const target = expected.download.url;
+  const ctas = await page.$$eval('a[data-download-link]', links => links.map(link => link.href));
+  assert(ctas.length > 0 && ctas.every(url => url === target));
+  assert(dmgs.length > 0 && dmgs.every(url => url === target));
+  assert.equal(status, `Nearpane ${expected.version} · ${expected.status === 'GO' ? '正式发行' : '发布验证中'}`);
+}
+
 (async () => {
   const out = process.env.WEBSITE_EVIDENCE_DIR || path.resolve(__dirname, '../../../website-verification');
   fs.mkdirSync(out, { recursive: true });
@@ -24,8 +42,7 @@ const assert = require('node:assert/strict');
       page.on('pageerror', error => report.errors.push(String(error)));
       await page.goto(report.baseURL, { waitUntil: 'networkidle0' });
       assert.equal(await page.$eval('main > section:nth-child(2)', el => el.id), 'music');
-      assert.equal((await page.$$('a[href$=".dmg"]')).length, 0);
-      assert((await page.$eval('[data-release-status]', el => el.textContent)).includes('正在准备'));
+      await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
@@ -40,8 +57,11 @@ const assert = require('node:assert/strict');
       await (await page.$('.music-showcase')).screenshot({ path: path.join(out, viewport.name + '-reading.png') });
       report.screenshots.push(viewport.name + '-reading.png');
       await page.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
-      assert.equal((await page.$$('a[href$=".dmg"]')).length, 0);
-      assert(await page.$eval('.release-integrity', el => el.hidden));
+      await assertRelease(page, manifest);
+      assert.equal(await page.$eval('.release-integrity', el => el.hidden), manifest.status === 'HOLD');
+      if (manifest.status !== 'HOLD') {
+        assert.equal(await page.$eval('[data-release-sha256]', el => el.textContent), manifest.download.sha256);
+      }
       await page.screenshot({ path: path.join(out, viewport.name + '-release.png') });
       report.screenshots.push(viewport.name + '-release.png');
       for (const file of ['help.html', 'privacy.html', 'credits.html']) {
@@ -55,8 +75,26 @@ const assert = require('node:assert/strict');
           report.screenshots.push('desktop-help.png');
         }
       }
-      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, realImagesLoaded: true, modeSwitchPassed: true, HOLDExposesNoDownload: true, allHelpPagesLoadWithoutOverflow: true });
+      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
       await page.close();
+    }
+    // Preserve a browser-level HOLD case when the deployed manifest advances.
+    if (manifest.status !== 'HOLD') {
+      const holdPage = await browser.newPage();
+      const hold = { ...manifest, status: 'HOLD', download: null };
+      const manifestURL = new URL('release.json', report.baseURL).href;
+      await holdPage.setRequestInterception(true);
+      holdPage.on('request', request => {
+        if (request.url() === manifestURL) {
+          return request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(hold) });
+        }
+        return request.continue();
+      });
+      await holdPage.goto(report.baseURL + 'release-notes.html', { waitUntil: 'networkidle0' });
+      await assertRelease(holdPage, hold);
+      assert(await holdPage.$eval('.release-integrity', el => el.hidden));
+      await holdPage.close();
+      report.checks.push({ releaseState: 'HOLD', fixtureManifest: true, exposesNoDownload: true });
     }
     assert.equal(report.errors.length, 0);
     fs.writeFileSync(path.join(out, 'verification.json'), JSON.stringify(report, null, 2) + '\n');
