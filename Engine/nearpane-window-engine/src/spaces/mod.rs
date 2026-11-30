@@ -225,6 +225,9 @@ trait Platform {
     fn returned_owner_focus(&self, _token: &Self::OwnerReturn) -> Check<(Self::MinimizedFocus, MinimizedHandoffEndpoint)> {
         Err(unknown(Why::MinimizedFocus))
     }
+    fn confirm_original_receiver(&self, _focus: &Self::MinimizedFocus, _window: Window, _witness: &Self::Witness) -> Check<()> {
+        Err(unknown(Why::MinimizedFocus))
+    }
     fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn observe_owner_return(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
     fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
@@ -937,6 +940,16 @@ impl<P: Platform> State<P> {
         let (focus, endpoint) = if let Some(hid) = origin {
             if sibling.is_some() { return Err(fail(Why::Conflict)); }
             let (focus, endpoint) = self.handoff_original_owner(request, &hid, a)?;
+            if let Some((pid, birth, number)) = endpoint.window_identity() {
+                let receiver = Window { pid, birth, number };
+                let saved = self.visible.get(&receiver).filter(|saved|
+                    saved.lease.slot.home == lease.slot.home && saved.lease.generation == lease.generation
+                    && !self.owned.contains_key(&receiver)).ok_or(unknown(Why::MinimizedFocus))?;
+                if !self.view(c, saved.lease, &saved.witness, 0, false)?.visible {
+                    return Err(unknown(Why::MinimizedFocus));
+                }
+                self.sys.confirm_original_receiver(&focus, receiver, &saved.witness)?;
+            }
             (focus, Some(endpoint))
         } else {
             (self.sys.minimized_focus(lease.window)

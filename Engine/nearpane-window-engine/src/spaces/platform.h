@@ -80,6 +80,7 @@ int32_t np_stage_adopt_minimized(void *handle,uint32_t number,int32_t pid,uint64
 // other missing/invalid observations return -1 and never imply false.
 int32_t np_stage_is_minimized(void *handle);
 void *np_stage_minimized_focus(uint32_t number,int32_t pid,uint64_t birth);
+int32_t np_stage_original_receiver_matches(void *focus,void *ax,uint32_t number,int32_t pid,uint64_t birth);
 int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t number,int32_t pid,uint64_t birth);
 int32_t np_stage_clear_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth,void *focus,
     const void *authority,int32_t (*allowed)(const void *));

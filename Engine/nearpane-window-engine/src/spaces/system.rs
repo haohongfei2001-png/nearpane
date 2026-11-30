@@ -68,6 +68,7 @@ mod mac {
         fn np_stage_complete_owner_return(token: *mut c_void, first: i32) -> i32;
         fn np_stage_is_minimized(witness: *mut c_void) -> i32;
         fn np_stage_minimized_focus(w: u32, pid: i32, birth: u64) -> *mut c_void;
+        fn np_stage_original_receiver_matches(focus: *mut c_void, ax: *mut c_void, number: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_confirm_minimized_focus(focus: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_input_counts(out: *mut u32);
         fn np_stage_sibling_focus(focus: *mut c_void, target: *mut c_void, sibling: *mut c_void, scope: *const SiblingScope) -> i32;
@@ -294,6 +295,12 @@ mod mac {
             let endpoint = if number == 0 { MinimizedHandoffEndpoint::finder_desktop(pid, birth) }
                 else { MinimizedHandoffEndpoint::window(pid, birth, number) };
             Ok((focus, endpoint))
+        }
+        fn confirm_original_receiver(&self, focus: &Reference, w: Window, witness: &Witness) -> Check<()> {
+            let (Witness::Document(ax) | Witness::Minimized(ax)) = witness else { return Err(unknown(Why::Identity)); };
+            if unsafe { np_stage_original_receiver_matches(focus.0.as_ptr(), ax.0.as_ptr(), w.number, w.pid, w.birth) } == 1 {
+                Ok(())
+            } else { Err(unknown(Why::MinimizedFocus)) }
         }
         fn abort_unsent_owner_return(&self, token:&Reference) -> Check<()> {
             if unsafe { np_stage_abort_unsent_owner_return(token.0.as_ptr()) }==1 { Ok(()) } else { Err(unknown(Why::RestoreFirst)) }

@@ -266,6 +266,9 @@ impl MinimizedHandoffEndpoint {
     pub fn finder_desktop(pid: i32, birth: u64) -> Self {
         Self { kind: 2, pid, birth, number: 0, reserved: 0 }
     }
+    pub(crate) fn window_identity(self) -> Option<(i32, u64, u32)> {
+        (self.kind == 1).then_some((self.pid, self.birth, self.number))
+    }
     pub fn accepts(&self, original: &Request) -> bool {
         self.pid > 1 && self.pid != original.pid && self.birth != 0 && self.reserved == 0 &&
             ((self.kind == 1 && self.number != 0 && self.number != original.window) ||

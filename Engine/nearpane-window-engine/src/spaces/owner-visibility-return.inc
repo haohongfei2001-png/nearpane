@@ -260,6 +260,15 @@ int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t 
 @end
 @implementation NPRetainedOwnerFocus
 @end
+int32_t np_stage_original_receiver_matches(void *focus,void *ax,uint32_t number,int32_t pid,uint64_t started) {
+    @autoreleasepool {
+        if(!focus||!ax||!number||![(__bridge id)focus isKindOfClass:NPRetainedOwnerFocus.class])return 0;
+        NSArray *receiver=((__bridge NPRetainedOwnerFocus *)focus)->receiver;
+        if(receiver.count!=4||[receiver[0] intValue]!=pid||[receiver[1] unsignedLongLongValue]!=started||
+           [receiver[2] unsignedIntValue]!=number||!CFEqual((CFTypeRef)ax,(__bridge CFTypeRef)receiver[3]))return 0;
+        return np_stage_check_bound(ax,number,pid,started,1)==1 && np_stage_is_minimized(ax)==0;
+    }
+}
 void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *started,uint32_t *number) {
     @autoreleasepool {
         if(!handle||!pid||!started||!number)return NULL;

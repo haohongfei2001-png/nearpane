@@ -71,6 +71,7 @@ impl Authority for MoveAuthority {
 #[derive(Default)]
 struct Fake {
     owner_marker: Cell<bool>,
+    owner_window_receiver: Option<(Window, u64)>,
     owner_prepare_durable: bool,
     owner_peer: Cell<Option<(Lease,u64)>>,
     owner_unhides: Cell<u32>,
@@ -208,7 +209,16 @@ impl Platform for Fake {
     }
     fn returned_owner_focus(&self, token: &u64) -> Check<(u32,MinimizedHandoffEndpoint)> {
         if self.observe_owner_return(token, OwnerReturnRead::Transaction)? != OwnerReturnObservation::Visible { return Err(unknown(Why::MinimizedFocus)); }
-        Ok((3,MinimizedHandoffEndpoint::window(800,1200,3)))
+        let endpoint = match self.owner_window_receiver {
+            Some((w, _)) => MinimizedHandoffEndpoint::window(w.pid, w.birth, w.number),
+            None => MinimizedHandoffEndpoint::finder_desktop(800, 1200),
+        };
+        Ok((3, endpoint))
+    }
+    fn confirm_original_receiver(&self, focus: &u32, w: Window, witness: &u64) -> Check<()> {
+        if *focus == w.number && self.owner_window_receiver == Some((w, *witness)) {
+            Ok(())
+        } else { Err(unknown(Why::MinimizedFocus)) }
     }
     fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> {
         if self.owner_hide_sent.get() { return Err(unknown(Why::RestoreFirst)); }
@@ -2721,12 +2731,51 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
         assert_eq!(result.minimization_handoff.is_some(),retired);
         assert_eq!(state.sys.minimize_writes.len(),usize::from(retired));
         if retired {
-            assert_eq!(result.minimization_handoff,Some(MinimizedHandoffEndpoint::window(800,1200,3)));
+            assert_eq!(result.minimization_handoff,Some(MinimizedHandoffEndpoint::finder_desktop(800,1200)));
             assert!(result.native_id!=10&&!state.owes_owner_visibility());
         }
     }
 }
 
+
+#[test]
+fn original_handoff_checks_the_natural_window_receiver_before_acquiring_a_parking_space() {
+    // A visible window number alone cannot authorize the move or the clear.
+    for (register, retained_ax, same_generation, passes) in [
+        (true, 42, true, true), (false, 42, true, false),
+        (true, 43, true, false), (true, 42, false, false),
+    ] {
+        let (mut state, mut guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        let mut receiver = request(3, READBACK, 2);
+        receiver.pid = 800;
+        receiver.birth = 1200;
+        if !same_generation { receiver.generation = [61; 16]; }
+        state.sys.add(&receiver);
+        if register { assert_eq!(state.run(&receiver, &guard).status, PASS); }
+        state.sys.owner_window_receiver = Some((Lease::from(&receiver).unwrap().window, retained_ax));
+        state.sys.owner_prepare_durable = true;
+        guard.original_ticket = Some((22, 1));
+        guard.origin_input = Some([7; 5]);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        *state.sys.owner_return_reads.borrow_mut() = [3, 3, 1, 1, 1].into();
+        let mut r = request(1, HIDE_MINIMIZED, 3);
+        r.epoch = 1;
+        r.timeout_ms = 3000;
+        let moves_before = state.sys.moved.len();
+        let next_before = state.sys.next;
+        let result = state.run(&r, &guard);
+        assert_eq!(result.status == PASS, passes);
+        assert_eq!(state.sys.minimize_writes.len(), usize::from(passes));
+        assert!(!state.owes_owner_visibility());
+        if passes {
+            assert_eq!(result.minimization_handoff, Some(MinimizedHandoffEndpoint::window(800, 1200, 3)));
+        } else {
+            assert_eq!(state.sys.moved.len(), moves_before);
+            assert_eq!(state.sys.next, next_before);
+        }
+    }
+}
 
 #[test]
 fn held_owner_scope_requires_the_original_worker_lease_and_preserves_it_until_visibility_returns() {
