@@ -13,6 +13,7 @@ import sys
 import uuid
 
 import overview_admission
+import r4_bootstrap
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[3]
@@ -105,7 +106,16 @@ def run(args):
     try:
         image = scope.identity(scope.DAILY)
         result["installedImage"] = image
-        require(signed_image(image, args.revision, args.cdhash), "installedSignedCandidateMismatch")
+        r4 = getattr(args, "r4_candidate", None)
+        if r4:
+            require(cycle and args.r4_profile, "r4RequiresEnrolledSpacesCycle")
+            release = module("pair_r4_release", ROOT / "scripts/public-release.py")
+            r4_subject = r4_bootstrap.subject(release, scope.DAILY, r4, args.r4_profile, image)
+            require(args.revision == image["source"] and (not args.cdhash or args.cdhash == image["CDHash"]),
+                    "r4InstalledCandidateMismatch")
+        else:
+            require(not getattr(args, "r4_profile", None), "r4CandidateRequired")
+            require(signed_image(image, args.revision, args.cdhash), "installedSignedCandidateMismatch")
         if cycle:
             result["reviewedOwners"] = reviewed_owners(args.kit)
             p0, digest = overview_admission.load_receipt(args.p0_receipt)
@@ -135,7 +145,8 @@ def run(args):
             result["fixture"] = signature
             result["bystander"] = bystander
             scope.publish(directory, "fixture.json", json.dumps(
-                {"kind": "interactiveWindowPair", "challenge": nonce, "cdhash": signature["cdhash"], "bystanderCDHash": bystander["cdhash"]}).encode())
+                {"kind": "interactiveWindowPair", "challenge": nonce, "cdhash": signature["cdhash"], "bystanderCDHash": bystander["cdhash"],
+                 **({"r4Profile": str(args.r4_profile)} if r4 else {})}).encode())
             version = scope.command("/usr/bin/sw_vers", "-productVersion").strip()
             build = scope.command("/usr/bin/sw_vers", "-buildVersion").strip()
             sip = scope.command("/usr/bin/csrutil", "status").strip()
@@ -169,6 +180,8 @@ def run(args):
                         "exclusiveInstalledHostNotConfirmed")
                 exit_subject = {"pid":launch["pid"],"birth":launch["birth"]}
                 scope.publish(directory, "launched")
+                if r4:
+                    r4_bootstrap.approve(scope, directory, args.output, nonce, launch, r4_subject, args.r4_profile, result["reviewedOwners"])
                 pre, _ = scope.response(directory, "preflight.json", 12)
                 scope.validate(pre, nonce, image, launch, scope.DAILY, build, version, sip)
                 raw, digest = scope.response(directory, "response.json", 84)
@@ -186,7 +199,15 @@ def run(args):
                     result["safeToRollback"] = native.get("safeToRollback")
                     result["physicalHitTesting"] = pair["physicalMouseHit"]
                     result["actualSystemKeyboardRouting"] = pair["physicalKeyboardRouting"]
-                    if native.get("fixture", {}).get("dispatchAttempts", {}).get("hide", 0) or native.get("status") == "PASS":
+                    if r4:
+                        try:
+                            result["independentArchive"] = r4_bootstrap.archive(scope, args.output, args.r4_profile, nonce,
+                                                                              launch, r4_subject, native)
+                        except (ValueError, OSError, KeyError, TypeError, IndexError) as error:
+                            result["independentArchive"] = {"status": "UNKNOWN", "reason": str(error)[:250]}
+                            if native.get("status") == "PASS":
+                                result["safeToRollback"] = False
+                    elif native.get("fixture", {}).get("dispatchAttempts", {}).get("hide", 0) or native.get("status") == "PASS":
                         audit = module("interactive_membership_trace", HERE / "sample-membership.py")
                         owner = json.loads(scope.read_private(workspace / "interactive-windows.json", 4096))
                         target = next(w for w in owner["windows"] if w["role"] == "target")
@@ -251,6 +272,8 @@ if __name__ == "__main__":
     p.add_argument("--revision", default=subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip())
     p.add_argument("--cdhash", help="expected installed candidate CDHash")
     p.add_argument("--spaces-cycle", action="store_true", help="run the installed interactive migration once after physical P0")
+    p.add_argument("--r4-candidate", type=Path, help="exact signed/stapled R4 release candidate directory")
+    p.add_argument("--r4-profile", type=Path, help="fresh private profile created by qualification-stage")
     p.add_argument("--p0-receipt", type=Path)
     p.add_argument("--p0-sha256")
     p.add_argument("--preflight-only", action="store_true", help="no Host or fixture launch")

@@ -44,6 +44,14 @@ package struct OrdinaryProcessImage: Equatable, Sendable {
         self.inode = inode
     }
 
+    // Foundation rewrites /private/tmp and /private/var to display aliases even
+    // after resolving links. The worker receives a kernel pathname; compare real paths.
+    package static func canonicalPath(_ file: URL) -> String? {
+        guard let value = realpath(file.path, nil) else { return nil }
+        defer { free(value) }
+        return String(cString: value)
+    }
+
     package static func read(_ pid: pid_t) throws -> Self {
         var info = proc_bsdinfo()
         let size = Int32(MemoryLayout.size(ofValue: info))

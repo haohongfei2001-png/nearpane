@@ -18,9 +18,11 @@ package enum SpacesWorkerLifecycle {
     struct ProcessStamp: Codable, Equatable, Sendable {
         let pid: Int32, birth: UInt64, executable: String
 
-        static func read(_ pid: Int32) throws -> Self {
+        static func read(_ pid: Int32, installed: Bool = false) throws -> Self {
             let image = try OrdinaryProcessImage.read(pid)
-            return .init(pid: pid, birth: image.launch, executable: image.executable.path)
+            let path = installed ? OrdinaryProcessImage.canonicalPath(image.executable) : image.executable.path
+            guard let path else { throw StageSwitchError.ownership }
+            return .init(pid: pid, birth: image.launch, executable: path)
         }
     }
 
@@ -72,7 +74,7 @@ package enum SpacesWorkerLifecycle {
                             diagnostic: "spaces-worker-" + nonce.uuidString.lowercased() + ".jsonl",
                             installedWorkerSHA256: installedWorkerSHA256)
         guard valid(record, owner: owner, profile: profile), host == (try ProcessStamp.read(getpid())),
-              worker == (try ProcessStamp.read(worker.pid)) else { throw StageSwitchError.ownership }
+              worker == (try ProcessStamp.read(worker.pid, installed: installedWorkerSHA256 != nil)) else { throw StageSwitchError.ownership }
         try ProfileLease.checkPath(profile)
         let destination = location(owner: owner, profile: profile)
         let temporary = profile.appendingPathComponent(".spaces-lifecycle-" + UUID().uuidString.lowercased() + ".tmp")
@@ -147,6 +149,17 @@ package enum SpacesWorkerLifecycle {
                   try read(location(owner: owner, profile: profile), maximum: 64 * 1024) == bytes else { return nil }
             return .init(record: record, previousBoot: false)
         } catch { return nil }
+    }
+
+    static func liveHostWorkerReturned(owner: StageEngineOwner, profile: URL) -> Bool {
+        do {
+            let data = try read(location(owner: owner, profile: profile), maximum: 64 * 1024)
+            let record = try JSONDecoder().decode(Record.self, from: data)
+            guard record.schema == 2, valid(record, owner: owner, profile: profile), record.bootID == bootID(),
+                  record.host == (try ProcessStamp.read(getpid())), exited(record.worker) else { return false }
+            let log = try read(profile.appendingPathComponent(record.diagnostic), maximum: 64 * 1024, tail: true)
+            return terminal(log, for: record) && exited(record.worker)
+        } catch { return false }
     }
 
     // Tested with independent receipts: a ready/pending/error line cannot stand

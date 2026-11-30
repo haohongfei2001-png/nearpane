@@ -54,6 +54,14 @@ import NearpaneOrdinaryWindowRuntime
         guard AXValueGetValue(a as! AXValue,.cgPoint,&point), AXValueGetValue(b as! AXValue,.cgSize,&size) else { return nil }
         return CGRect(origin:point,size:size)
     }
+    static func retains(_ bound: Bound, pid: Int32) -> Bool {
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(bound.element, &owner) == .success, owner == pid,
+              NearpaneOrdinaryWindowRuntime.number(bound.element) == bound.row.window,
+              attr(bound.element, kAXMinimizedAttribute) as? Bool == false,
+              let frame = axFrame(bound.element) else { return false }
+        return equalFrame(frame, bound.ax)
+    }
     init(raw: Any?, pid: Int32, previous: Self? = nil, bystander: Bool = false) throws {
         let local = try Self.decoded(raw, bystander: bystander)
         let application = AXUIElementCreateApplication(pid)

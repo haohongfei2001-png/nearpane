@@ -544,14 +544,18 @@ struct OfficialModulesTests {
         let key = P256.Signing.PrivateKey()
         let fingerprint = fixture.music.sha256
         let catalog = OfficialModuleCatalog(format: 1, hostBuild: 103, modules: fixture.successorModules())
-        func store(_ profile: URL, expected: String) throws -> OfficialModuleStore {
-            let authority = try #require(StageR4ReleaseAuthority(metadata: [
+        let evidenceID = UUID()
+        func issuer(_ expected: String) throws -> StageR4ReleaseAuthority {
+            try #require(StageR4ReleaseAuthority(metadata: [
                 "CFBundleIdentifier": "com.holdsnow.nearpane.alpha", "NearpaneReleasePreset": "0.1.0",
                 "CFBundleVersion": "103", "CFBundleShortVersionString": "0.1.0", "NearpaneStageEngineABI": 1,
                 "NearpaneSourceRevision": String(repeating: "a", count: 40),
                 "NearpaneSpacesEngineSHA256": expected, "NearpaneR4QualificationPin": [
-                    "evidenceID": UUID().uuidString, "publicKeyDER": key.publicKey.derRepresentation.base64EncodedString()
+                    "evidenceID": evidenceID.uuidString, "publicKeyDER": key.publicKey.derRepresentation.base64EncodedString()
                 ]]))
+        }
+        func store(_ profile: URL, expected: String) throws -> OfficialModuleStore {
+            let authority = try issuer(expected)
             return OfficialModuleStore(root: profile.appendingPathComponent("Modules"), catalog: catalog,
                 hostBuild: 103, r4Authority: authority, verifySignature: { _, _ in },
                 fetch: { _ in throw OfficialModuleError.unavailable }, extract: { input, dir, item in
@@ -572,6 +576,24 @@ struct OfficialModulesTests {
         let worker = try await installer.stageSpacesQualificationArchive(archive)
         #expect(try Data(contentsOf: worker) == fixture.archiveBytes)
         #expect(!installer.permitsStart(BuiltinCatalog.desktop))
+        let pin = try issuer(fingerprint)
+        let nonce = UUID()
+        func request(_ nonce: UUID, birth: UInt64 = 99) throws -> StageR4FixtureAdmission.Request {
+            try StageR4FixtureAdmission.challenge(nonce, pin: pin, profile: profile, pid: 12, birth: birth,
+                hostHash: String(repeating: "e", count: 40), fixture: String(repeating: "c", count: 40),
+                bystander: String(repeating: "d", count: 40))
+        }
+        let original = try request(nonce)
+        let data = try JSONEncoder().encode(original)
+        let signature = try key.signature(for: data).derRepresentation
+        let admitted = try #require(StageR4FixtureAdmission.verify(data, signature: signature, expected: original, authority: pin))
+        #expect(try installer.enrolledFixtureWorker(admitted) == worker)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: signature, expected: request(UUID()), authority: pin) == nil)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: signature, expected: request(nonce, birth: 100), authority: pin) == nil)
+        #expect(StageR4FixtureAdmission.verify(data + Data([10]), signature: signature, expected: original, authority: pin) == nil)
+        #expect(try StageR4FixtureAdmission.verify(data, signature: P256.Signing.PrivateKey().signature(for: data).derRepresentation,
+                    expected: original, authority: pin) == nil)
+        #expect(try pin.verify(JSONEncoder().encode(StageR4ReleaseAuthority.Envelope(payload: data, signature: signature))) == nil)
         await installer.prepare()
         #expect(!installer.permitsStart(BuiltinCatalog.desktop))
         await #expect(throws: OfficialModuleError.unsafePath) { try await installer.stageSpacesQualificationArchive(archive) }
@@ -581,6 +603,10 @@ struct OfficialModulesTests {
         let differentHost = try store(mismatch, expected: String(repeating: "b", count: 64))
         await #expect(throws: OfficialModuleError.integrity) { try await differentHost.stageSpacesQualificationArchive(archive) }
         #expect(!FileManager.default.fileExists(atPath: mismatch.path))
+        try FileManager.default.moveItem(at: profile, to: mismatch)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        #expect(!admitted.matchesLiveProfile())
+        #expect(throws: OfficialModuleError.integrity) { try installer.enrolledFixtureWorker(admitted) }
     }
 
     @Test func spacesInstallationRejectsSignedButUnqualifiedMeasurementsAndCleansDownload() async throws {

@@ -590,7 +590,7 @@ def arm64_cdhash(path):
     return match[1]
 
 
-def qualification_operation(output, operation, *args):
+def qualification_subject(output):
     require(R4, "R4 evidence requires the successor preset")
     app = output / "Nearpane.app"
     package = json.loads((output / "package-verification.json").read_bytes())
@@ -607,11 +607,16 @@ def qualification_operation(output, operation, *args):
             metadata.get("NearpaneSpacesEngineSHA256") == package["app"]["spacesWorkerSHA256"],
             "Evidence candidate differs from the sealed package")
     bundle_signature(app, HOST_ID, distribution=True)
-    digest = arm64_cdhash(app)
+    return {"evidenceID": pin["evidenceID"], "hostCDHash": arm64_cdhash(app), "workerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+
+
+def qualification_operation(output, operation, *args):
+    subject = qualification_subject(output)
+    app = output / "Nearpane.app"
     subprocess.run(["/usr/bin/swift", "run", "--disable-sandbox", "--build-system", "native",
-                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", digest, *args],
+                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", subject["hostCDHash"], *args],
                    check=True, cwd=ROOT, env={**os.environ, "NEARPANE_FOUNDATION_ONLY": "1"})
-    return {"evidenceID": pin["evidenceID"], "hostCDHash": digest, "workerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+    return subject
 
 
 def verify_r4_host_abi(app):

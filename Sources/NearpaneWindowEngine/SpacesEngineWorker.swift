@@ -160,7 +160,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         guard (installed || IndependentStagePolicy.candidateHasScope),
               bundle.executableURL?.resolvingSymlinksInPath() == host,
               executable.path == expected.path,
-              executable.resolvingSymlinksInPath() == executable,
+              (installed ? OrdinaryProcessImage.canonicalPath(executable) == executable.path :
+                  executable.resolvingSymlinksInPath() == executable),
               let seal = bundle.object(forInfoDictionaryKey: "NearpaneSpacesEngineSHA256") as? String,
               seal.count == 64, let bytes = try? Data(contentsOf: executable, options: .mappedIfSafe),
               SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == seal,
@@ -169,7 +170,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         var directory = stat()
         // The profile URL can be constructed before createDirectory(), without a
         // directory URL hint. Compare canonical paths, not that representation bit.
-        guard profile.resolvingSymlinksInPath().path == profile.path,
+        guard (installed ? OrdinaryProcessImage.canonicalPath(profile) == profile.path :
+                   profile.resolvingSymlinksInPath().path == profile.path),
               lstat(profile.path, &directory) == 0, directory.st_uid == getuid(),
               directory.st_mode & S_IFMT == S_IFDIR else {
             SpacesWorkerLifecycle.trace("worker-profile-rejected"); throw Failure.unavailable
@@ -201,7 +203,7 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         // These copies must not keep either direction artificially alive after exit.
         try? input.fileHandleForReading.close(); try? output.fileHandleForWriting.close()
         do {
-            let child = try SpacesWorkerLifecycle.ProcessStamp.read(process.processIdentifier)
+            let child = try SpacesWorkerLifecycle.ProcessStamp.read(process.processIdentifier, installed: installed)
             guard child.executable == executable.path, try OrdinaryProcessImage.signingDigest(child.pid) == workerCDHash else { throw Failure.unavailable }
             try SpacesWorkerLifecycle.publish(owner: owner, profile: profile, nonce: nonce,
                                               host: hostStamp, worker: child, installedWorkerSHA256: installed ? seal : nil)

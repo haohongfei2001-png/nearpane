@@ -25,3 +25,19 @@ python3 scripts/public-release.py qualification-envelope "$candidate" --payload 
 工具验证签名后在候选目录产生 `Nearpane-0.1.0-103-r4-evidence.json`。仅将此 sidecar 与对应三个模块 ZIP 发布到 `nearpane-modules-0.1.0-103`。Host 的 ZIP 与 DMG 保持签发前的成品字节。普通用户显式下载 Spaces 时会自动验证并原子写入当前资料的 `StageEngineEvidence/<UUID>.json`，卸装保留此凭证以支持旧所有者归还和同产品重开。重新启动仍核查签名、所装 Host、已签 worker 与实际环境。用户在其他硬件或拓扑上安装分发模块，不会因此取得调度资格。
 
 预发布门禁验证同一候选的本地 sidecar。完整 GO 和更新准备还要求从固定模块标签匿名回读完全一致的 sidecar。该凭证仅代表其中绑定的物理配置；发行工具同时检查其余独立的 Host、模块与升级验收。
+
+### 首次已签 worker 的单窗实体会话
+
+在受控登录环境中将同一公证成品置于其标准安装位置。安装位置由 worker 对正在运行的父 Host 进行复核。已有日常安装的系统可以另用受控系统卷。准备一个权限为 0700 的只属于验收账户的目录，暂存受控 profile。在同一构建上取得已有的实体 P0 观察收据和已审核签名的双应用夹具包。以下命令在该候选的精确干净源码运行。
+
+```sh
+export NEARPANE_PUBLIC_PRESET=spaces-r4
+python3 scripts/public-release.py qualification-stage "$candidate" --profile "$profile"
+python3 scripts/acceptance/window-engine/host/interactive-pair.py "$session_output" \
+  --spaces-cycle --r4-candidate "$candidate" --r4-profile "$profile" --kit "$signed_fixture_kit" \
+  --p0-receipt "$physical_p0" --p0-sha256 "$p0_sha256"
+```
+
+监督器核对标准安装和原包的签名、整树与已装模块，在原 Host 启动后写出 `$session_output/r4-fixture-request.json`。独立验收签发方在 165 秒内核对真实的 Host PID、进程出生时间、CDHash、源码及 worker 指纹、profile 设备与 inode、夹具身份和 nonce，对文件原始字节（含末尾换行）生成 ECDSA P-256 / SHA-256 DER 签名。以 0600 权限在同目录内原子交回 `r4-fixture-signature.der`。过期或失败的会话保留原始收据，重测使用新的受控 profile 及新的授权。
+
+原 Host 和独立监督器均核对精确原窗、双向归属、隐藏与归还，以及同一 worker 的终态。两侧保留本次权威的请求、签名和收据在私有验收目录。该会话只覆盖一个已注册夹具普通窗，后续全部 StageEngineCheck、真实更新与发行门禁仍按上节完成。正式资格证据沿用原签发流程。

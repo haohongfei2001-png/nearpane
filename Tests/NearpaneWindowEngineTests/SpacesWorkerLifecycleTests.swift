@@ -31,6 +31,29 @@ struct SpacesWorkerLifecycleTests {
         return data
     }
 
+    @Test func firstFixtureSessionIsOneBoundedSequence() throws {
+        var sequence = EnrolledSpacesTrial.Sequence()
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.hide) }
+        try sequence.take(.launch)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.launch) }
+        sequence.received(0)
+        try sequence.take(.hide)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.read) }
+        sequence.received(0)
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.show) }
+        for operation: EnrolledSpacesTrial.Sequence.Operation in [.read, .read, .show, .read, .read] {
+            try sequence.take(operation)
+            sequence.received(0)
+        }
+        #expect(throws: StageSwitchError.ownership) { try sequence.take(.hide) }
+        var refused = EnrolledSpacesTrial.Sequence()
+        try refused.take(.launch)
+        refused.received(2)
+        #expect(throws: StageSwitchError.ownership) { try refused.take(.hide) }
+        refused.stop()
+        #expect(throws: StageSwitchError.ownership) { try refused.take(.launch) }
+    }
+
     @Test func aHomeWindowAndAnEmptyWALCannotSubstituteForTheExactWorkerTerminal() throws {
         let record = record(owner: owner()), good = try terminal(record)
         #expect(Lifecycle.terminal(good, for: record))

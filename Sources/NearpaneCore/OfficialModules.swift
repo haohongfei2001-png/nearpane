@@ -354,13 +354,28 @@ public final class OfficialModuleStore {
             if !complete { try? FileManager.default.removeItem(at: profile) }
         }
         try await installArchive(archive, item: item)
+        let worker = try validatedFixtureWorker(item, authority: authority)
+        complete = true
+        return worker
+    }
+
+    package func enrolledFixtureWorker(_ admission: StageR4FixtureAdmission) throws -> URL {
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              admission.matchesLiveProfile(), admission.issuerKeyDER == authority.publicKeyDER,
+              root.deletingLastPathComponent().path == admission.request.profile,
+              admission.request.evidenceID == authority.evidence,
+              admission.request.workerSHA256 == authority.workerSHA256,
+              admission.request.sourceRevision == authority.revision, try !hasQualification(authority) else { throw OfficialModuleError.integrity }
+        return try validatedFixtureWorker(item, authority: authority)
+    }
+
+    private func validatedFixtureWorker(_ item: OfficialModuleArtifact, authority: StageR4ReleaseAuthority) throws -> URL {
         try validateInstalled(item)
         let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")
         let bytes = try Data(contentsOf: worker, options: .mappedIfSafe)
         guard SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == authority.workerSHA256 else {
             throw OfficialModuleError.integrity
         }
-        complete = true
         return worker
     }
 

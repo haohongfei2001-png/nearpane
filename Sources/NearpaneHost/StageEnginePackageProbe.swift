@@ -128,7 +128,15 @@ enum StageEnginePackageProbe {
                 guard let channel, !awaitRegistration, !enrolledSpacesCycle, !ownSpacesCanary,
                       initialFixture == nil, subject["atDailyInstallPath"] as? Bool == true,
                       bundle.bundleIdentifier == "com.holdsnow.nearpane.alpha" else { return 2 }
-                let final = try await StageInteractivePair.run(challenge, channel: channel, spacesCycle: interactiveSpaces, observe: observation)
+                let admission: StageR4FixtureAdmission?
+                if interactiveSpaces && PublicReleasePreset.isActive {
+                    guard PublicReleasePreset.isR4, let metadata = bundle.infoDictionary,
+                          let pin = StageR4ReleaseAuthority(metadata: metadata) else { return 3 }
+                    admission = try await StageSignedWorkerTrial.admit(challenge, channel: channel,
+                        pin: pin, hostBirth: before.launch, hostCDHash: signer.digest.map { String(format: "%02x", $0) }.joined())
+                } else { admission = nil }
+                let final = try await StageInteractivePair.run(challenge, channel: channel, spacesCycle: interactiveSpaces,
+                                                              admission: admission, observe: observation)
                 try channel.finish(JSONSerialization.data(withJSONObject: final, options: [.sortedKeys]) + Data([10]))
                 return 0
             }
