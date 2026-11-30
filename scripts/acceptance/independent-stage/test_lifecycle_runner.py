@@ -34,9 +34,12 @@ class LifecycleRunnerTests(unittest.TestCase):
                      start=10, clearEnded=10.04, hideBegan=10.12, hideEnded=10.2, readbackEnded=10.3,
                      lastInBudgetEnd=12.98, deadline=13, keyboardExperiment="NOT_RUN", outcome="sameFrontOwnerNoKeyAfterOrdinaryHide")
         self.assertTrue(home_hide_observed(trial))
-        key = dict(sent=True, verified=True, timestamp=13.1, receiverWindows=[13])
+        key = dict(sent=True, verified=True, appDeliveries=1, appUnassignedDeliveries=0, timestamp=13.1, receiverWindows=[13])
         received = dict(trial, keyboardExperiment="ATTEMPTED", outcome="hiddenOriginalReceivedKeyAfterOrdinaryHide", independentRouting=key)
         self.assertTrue(home_hide_observed(received))
+        self.assertTrue(home_hide_observed(dict(received, independentRouting=dict(key, verified=1))))
+        for bad in (dict(verified="1"), dict(verified=1.0), dict(appDeliveries=0), dict(appUnassignedDeliveries=1)):
+            self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, **bad))))
         self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, receiverWindows=[14]))))
         self.assertFalse(home_hide_observed(dict(received, independentRouting=dict(key, timestamp=12.999))))
         for change in ({"hideParking": 7}, {"onscreenReappearance": False}, {"originalReturnConfirmed": False},

@@ -169,9 +169,10 @@ static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,BOOL noFocus
     BOOL stable=[closing[hidden?@"complete":@"verified"] boolValue];
     if(hidden)stable=stable&&(yellowKeyFront(closing[@"front"],target,noFocusedWindow)||
         (noFocusedWindow&&yellowKeyFront(closing[@"front"],target,NO)));
+    BOOL verified=sent&&fresh&&stable&&appHits==1&&received.count<=1;
     return @{@"sent":@(sent),@"timestamp":@(posted),@"before":before,@"after":after?:@[],@"receiverWindows":received,
         @"appDeliveries":@(appHits),@"appUnassignedDeliveries":@(unassigned),@"preInputPhysical":endpoint,@"postInputPhysical":closing,
-        @"verified":@(sent&&fresh&&stable&&appHits==1&&received.count<=1)};
+        @"verified":@(verified)};
 }
 
 static NSDictionary *yellowAXMain(AXUIElementRef receiver) {

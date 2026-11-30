@@ -521,13 +521,18 @@ def home_hide_observed(trial):
     key = trial.get("independentRouting") or {}
     if outcome == "sameFrontOwnerNoKeyAfterOrdinaryHide":
         return trial.get("keyboardExperiment") == "NOT_RUN" and not key
-    if not (key.get("sent") is True and key.get("verified") is True and number(key.get("timestamp")) and key["timestamp"] >= clocks[-1]):
+    # Older Objective-C captures box the C conjunction as the integer 1.
+    # Require its underlying delivery count for either representation.
+    flag = key.get("verified")
+    if not (type(flag) in (int, bool) and flag == 1 and key.get("sent") is True
+            and type(key.get("appDeliveries")) is int and key["appDeliveries"] == 1
+            and number(key.get("timestamp")) and key["timestamp"] >= clocks[-1]):
         return False
     target = trial.get("target")
     if type(target) is not int or target <= 0:
         return False
     if outcome == "hiddenOriginalReceivedKeyAfterOrdinaryHide":
-        return key.get("receiverWindows") == [target]
+        return key.get("receiverWindows") == [target] and key.get("appUnassignedDeliveries") == 0
     positive = trial.get("visiblePositiveControl") or {}
     return (outcome == "originalOwnerReceivedKeyWithoutDocumentAfterOrdinaryHide" and key.get("receiverWindows") == []
             and key.get("appUnassignedDeliveries") == 1 and positive.get("verified") is True and positive.get("receiverWindows") == [target])

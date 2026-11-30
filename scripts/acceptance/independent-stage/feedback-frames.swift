@@ -70,7 +70,14 @@ func dashPolarity(_ pixel: (Int) -> Int) -> Int {
 private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
     let panel: Panel, strip: CGRect, nonce: String, factor: Double, offsetLow: Double, offsetHigh: Double
     let queue = DispatchQueue(label: "nearpane.acceptance.presented-frames")
+    private var callbacks = 0, stablePanelSamples = 0, completeFrames = 0, emittedFrames = 0
     var lastTicks: UInt64 = 0
+    func reportCounts() {
+        queue.sync {
+            emit(["status":"CAPTURE_ENDED","callbacks":callbacks,"stablePanelSamples":stablePanelSamples,
+                  "completeFrames":completeFrames,"emittedFrames":emittedFrames])
+        }
+    }
     private var priorBounds: CGRect?
     private var priorScopeUptime = Double.infinity
     init?(panel: Panel, strip: CGRect, nonce: String) {
@@ -87,13 +94,16 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         emit(["status":"UNAVAILABLE","reason":"captureStopped","code":(error as NSError).code])
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        callbacks += 1
         let before = priorBounds, readStart = priorScopeUptime
         priorBounds = panel.unobscured(strip)
         priorScopeUptime = ProcessInfo.processInfo.systemUptime
-        guard type == .screen, let frame = priorBounds, before == frame, sample.isValid,
-              let meta = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo:Any]])?.first,
-              let status = meta[.status] as? Int, status == SCFrameStatus.complete.rawValue,
-              let ticks = meta[.displayTime] as? UInt64, ticks > lastTicks, sample.presentationTimeStamp.isNumeric,
+        guard type == .screen, let frame = priorBounds, before == frame, sample.isValid else { return }
+        stablePanelSamples += 1
+        guard let meta = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo:Any]])?.first,
+              let status = meta[.status] as? Int, status == SCFrameStatus.complete.rawValue else { return }
+        completeFrames += 1
+        guard let ticks = meta[.displayTime] as? UInt64, ticks > lastTicks, sample.presentationTimeStamp.isNumeric,
               let image = sample.imageBuffer, CVPixelBufferGetWidth(image) == Int(strip.width),
               CVPixelBufferGetHeight(image) == Int(strip.height),
               CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
@@ -124,6 +134,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         let hid = [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.keyDown,.scrollWheel].map {
             CGEventSource.counterForEventType(.hidSystemState, eventType:$0)
         }
+        emittedFrames += 1
         emit(["status":"FRAME", "nonce":nonce,"pid":panel.pid,"birth":panel.generation,"number":panel.number,
               "panel":numbers(frame),"strip":numbers(strip),"top":top,"bottom":bottom,
               "lightTop":lightTop,"lightBottom":lightBottom,"hid":hid,
@@ -156,10 +167,15 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         guard let bundle = Bundle(url: expected), bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
               bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageAcceptance") as? Int == 1,
               bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageWorkspace") == nil,
-              let exe = bundle.executableURL else { return }
+              let exe = bundle.executableURL else {
+            emit(["status":"UNAVAILABLE","reason":"originalAcceptanceBundleUnconfirmed"]); return
+        }
         var path = [CChar](repeating: 0, count: 4096)
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
-              URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath() == exe.resolvingSymlinksInPath() else { return }
+              URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath() == exe.resolvingSymlinksInPath() else {
+            emit(["status":"UNAVAILABLE","reason":"originalExecutableUnconfirmed"]); return
+        }
+        emit(["status":"AWAITING_ENROLLED_PANEL"])
         var enrollment: Panel?
         while birth(pid) == generation && enrollment == nil && !Task.isCancelled {
             let files = (try? FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys:nil)) ?? []
@@ -173,11 +189,19 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             if enrollment == nil { try? await Task.sleep(for:.milliseconds(40)) }
         }
         do {
-            guard let panel = enrollment, let bounds = panel.unobscured(nil), bounds.width >= 96 else { return }
+            guard let panel = enrollment else {
+                emit(["status":"UNAVAILABLE","reason":"hostEndedBeforePanelEnrollment"]); return
+            }
+            guard let bounds = panel.unobscured(nil), bounds.width >= 96 else {
+                emit(["status":"UNAVAILABLE","reason":"enrolledPanelBoundsUnavailable"]); return
+            }
             let available = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
             guard available.displays.count == 1, let display = available.displays.first,
                   available.windows.contains(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
-                  display.frame.contains(bounds) else { return }
+                  display.frame.contains(bounds) else {
+                emit(["status":"UNAVAILABLE","reason":"singleDisplayPanelNotInCaptureInventory",
+                      "displayCount":available.displays.count]); return
+            }
             // A fixed crop around the first two typical vertical cards avoids
             // moving a capture region during a timed input. The classifier below
             // still requires actual AX bounds. Off-strip targets stay unknown.
@@ -185,8 +209,12 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             let limit = min(1024, ceil(cardHeight * 2) + 8)
             let strip = CGRect(x:floor(bounds.midX)-30, y:ceil(bounds.minY), width:60,
                               height:min(limit,floor(bounds.maxY)-ceil(bounds.minY)))
-            guard strip.height >= 64, panel.unobscured(strip) == bounds,
-                  let sink = Frames(panel:panel,strip:strip,nonce:nonce) else { return }
+            guard strip.height >= 64, panel.unobscured(strip) == bounds else {
+                emit(["status":"UNAVAILABLE","reason":"enrolledPanelStripObscuredOrTooSmall"]); return
+            }
+            guard let sink = Frames(panel:panel,strip:strip,nonce:nonce) else {
+                emit(["status":"UNAVAILABLE","reason":"presentationClockCalibrationFailed"]); return
+            }
             let config = SCStreamConfiguration()
             config.sourceRect = strip.offsetBy(dx:-display.frame.minX, dy:-display.frame.minY)
             config.width = Int(strip.width); config.height = Int(strip.height)
@@ -195,11 +223,15 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             let stream = SCStream(filter:SCContentFilter(display:display,excludingWindows:[]),configuration:config,delegate:sink)
             try stream.addStreamOutput(sink,type:.screen,sampleHandlerQueue:sink.queue)
             try await stream.startCapture()
+            emit(["status":"CAPTURE_STARTED","panel":panel.number])
             while birth(pid) == generation && !Task.isCancelled {
-                if panel.unobscured(strip) == nil { break }
+                if panel.unobscured(strip) == nil {
+                    emit(["status":"CAPTURE_STOPPING","reason":"panelNoLongerProvenUnobscured"]); break
+                }
                 try await Task.sleep(for:.milliseconds(100))
             }
             try await stream.stopCapture()
+            sink.reportCounts()
         } catch { emit(["status":"UNAVAILABLE","reason":"observerFailed","code":(error as NSError).code]) }
         #endif
     }
