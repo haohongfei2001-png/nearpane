@@ -1,0 +1,60 @@
+{
+  "run": 46413437203,
+  "head": "066f0df177622e202d12ec91b6701d3922f3bf56",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 21936,
+      "sha256": "e5002bbd9a1034c81421b54e7dafa45c889302698723327350f6376ba7db9ea1"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 16944,
+      "sha256": "2ae2d70bf5298eb1202f742c6ada1f054211cfde223f46d82df535d6e036470e"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 17336,
+      "sha256": "eaa7ec30eba811093128b814a58a505f697bbee81cd3138a41f53ef6eff5a5dd"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 181493,
+      "sha256": "c607ed2964719d8c92ec070622569fd564fa2114dd4a45e3895d88ac210bf1bf"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "3ee75f809649570d6c454b5da799fec6cba57e4fb1d91169b584ad5ca3151dfd"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "e59049d8c90fbba79dff6300ee78932bebb4e1f3b2363928002c7d1522000969"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 859,
+      "sha256": "b7107909c2229106a32a50b659efc57897a3ad6352e2b0527fbca895be586325"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 643,
+      "sha256": "28ce619c2d5711ea7027f788abe0497c4816d9193453d1098a3ad084580717dc"
+    }
+  ]
+}

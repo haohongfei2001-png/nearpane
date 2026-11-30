@@ -27,6 +27,14 @@
 
 [run 46411329539](https://github.com/haohongfei2001-png/nearpane/actions/runs/46411329539) 在隐藏窗确实收到 F18 后，单次对原应用写 AXFrontmost=false 返回 -25201。归还原窗后，另起一次原生黄色最小化，在原 AXFocusedWindow 明确 noValue 时写同一属性也返回 -25201。两次均读出 settable=true、原应用仍在前台。未指定其他前台，写后没有发送键盘事件；原三窗及 Space 清理完成。[两阶段逐样本收据](../verification/independent-stage/yellow-focus-46411329539/manifest.json)。
 
+**黄色安全防护已在原生专项实际命中。** [run 46413437203](https://github.com/haohongfei2001-png/nearpane/actions/runs/46413437203) 的 `066f0df1` 系列在原应用前台、最后原窗已最小化且无新焦点时返回 UNKNOWN/detail 231。原窗两次在原 home，frame、双向 membership、minimized、原身份、key/main=false 全部读回，11 个 Space 前后一致，原 2 个其他窗的既有 ownership 保留。没有发 clear-min。独立收尾归还三窗、两个应用与 CI 桌面。这里实测的是保护性拒绝，原“立即退休再恢复”仍未合格。[原始收据](../verification/independent-stage/yellow-focus-46413437203/manifest.json)。
+
+Swift 在 WAL 前与派发前识别原前台有证 noValue；worker 在取 slot 前保留真实 AX 接收者，在 move 前及 clear-min 原生写前再次验证，并在两次完整完成观察中确认原接收者。待证焦点、写前拒绝和成功退休有独立收据。精确候选已覆盖原生 Spaces 85 项；合并后的 `066f0df1` 在完整宿主配置下 54 项/4 suites 通过。[定向回归](../verification/independent-stage/r4-guard-and-release-integration/manifest.json)。
+
+实体快速输入使用含 rapid 专项的 `279eefe1` Release。原现场已转入全屏 Space；重取基线后，独立系统 add 派发前发现真实 HID 改变。未创建桌面，三个输入和验收 Host 都未启动；原 current、前台焦点、Space inventory、原生台前调度状态全部回读恢复。该项现场未执行。[实体前置与清理](../verification/independent-stage/target-rapid-279eefe1/manifest.json)。
+
+后续发行工具预设为 0.1.0（102）。Spaces 通过独立签名模块分发可删除的 worker，宿主核验实际安装模块的 ABI、SHA 和签名。已有模块迁移、私有管道父子关联、原 profile 旧账本兼容及删除前归还进入原 PR。正式 pin 在签名前绑定独立 P-256 公钥和 evidence UUID；完整实体资格只可在对同一最终 Host 和 worker 实测后签发。未创建 102 正式成品、tag、Release 或 appcast。[工程预设及门禁](../../docs/release/0.1.0/ENGINEERING.md)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16

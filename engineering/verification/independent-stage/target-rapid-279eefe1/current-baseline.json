@@ -1,0 +1,23 @@
+{
+  "activeDisplays": 1,
+  "attempt": "current-baseline",
+  "created": 0,
+  "currentFullscreen": 1,
+  "currentOrdinary": 0,
+  "finalStageManager": "1",
+  "initialStageManager": "1",
+  "outstanding": 0,
+  "privateRawSHA256": {
+    "actions.jsonl": "cf4a9759fbbe6ebcef586fdc8b945b7adffa903a5a3e316e9c3c6d1b7f207dd4",
+    "context-after.json": "210bd21d540b43bd4891011d61cfcc115ef658064ea2a0a4e70bf1c798f6508a",
+    "context-before.json": "b0c564349aa1abf38ecfbea832232bf79b370565e7eb76a8e21652665adfe9af",
+    "execution.json": "5a29e549cb0139d7a49de5a08f89a7327603503b9c571596a355d2e94a27c588"
+  },
+  "reason": "physical input, focus or Space changed before system dispatch",
+  "removed": 0,
+  "sameCurrent": true,
+  "sameFocus": true,
+  "sameInventory": true,
+  "sameOrdinary": true,
+  "sameTopology": true
+}
