@@ -96,14 +96,14 @@ class AppcastGates(unittest.TestCase):
         public = dict(expected, url=metadata['assets'][0]['browser_download_url'])
         signature = base64.b64encode(bytes(range(64))).decode()
         xml = (f'<rss version="2.0" xmlns:sparkle="{appcast.SPARKLE_NS}"><channel><item>'
-               f'<sparkle:version>101</sparkle:version><sparkle:shortVersionString>0.0.0</sparkle:shortVersionString>'
+               f'<sparkle:version>{appcast.release.BUILD}</sparkle:version><sparkle:shortVersionString>{appcast.release.VERSION}</sparkle:shortVersionString>'
                f'<sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>'
                f'<enclosure url="{public["url"]}" length="{public["byteCount"]}" sparkle:edSignature="{signature}"/>'
                '</item></channel></rss>')
         with tempfile.TemporaryDirectory() as work:
             feed = Path(work) / 'appcast.xml'; feed.write_text(xml)
             self.assertEqual(appcast.validate_feed(feed, public), signature)
-            for old, new in (('>101<', '>100<'), ('>0.0.0<', '>1.0<'), ('>26.0<', '>14.0<'),
+            for old, new in ((f'>{appcast.release.BUILD}<', '>0<'), (f'>{appcast.release.VERSION}<', '>invalid<'), ('>26.0<', '>14.0<'),
                              (public['url'], 'https://example.org/different.zip'), (signature, 'invalid')):
                 feed.write_text(xml.replace(old, new))
                 with self.assertRaises(ValueError): appcast.validate_feed(feed, public)

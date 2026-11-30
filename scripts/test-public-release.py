@@ -111,6 +111,7 @@ class PublicReleaseGates(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different host build/tag"):
                     release.requires_published_riftlet()
 
+    @patch.multiple(release, BUILD=101, VERSION="0.0.0", MODULE_TAG="nearpane-modules-0.0.0-101")
     def test_all_published_101_modules_keep_their_original_source_and_bytes(self):
         value = catalog()
         for item in value['modules']:

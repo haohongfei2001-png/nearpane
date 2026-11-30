@@ -112,7 +112,7 @@ import RiftletCapture
             let animation = Task { @MainActor in try await animationFrames(panel, output: output) }
             try await Task.sleep(for: .milliseconds(35))
             try await click("tray-capture-mode-region", in: panel)
-            pictures.append(contentsOf: try await animation.value)
+            pictures.append(contentsOf: try await animation.value.map(\.json))
             try require("cancel-cover-switches-mode", modules.tray.captureSelection == .region)
             try await picture("05-region-cancel", panel)
             try await click("tray-capture-cancel", in: panel)
@@ -197,21 +197,29 @@ import RiftletCapture
         let x = pixels(first), y = pixels(second)
         return (true, Double(zip(x, y).filter { abs(Int($0) - Int($1)) > 8 }.count) / Double(x.count))
     }
-    private static func animationFrames(_ window: NSWindow, output: URL) async throws -> [[String: Any]] {
+    private struct AnimationFrame: Sendable {
+        let file: String
+        let elapsedMS: Double
+        let sha256: String
+        var json: [String: Any] {
+            ["file": file, "method": "WindowServer SCScreenshotManager", "elapsedMS": elapsedMS, "sha256": sha256]
+        }
+    }
+    private static func animationFrames(_ window: NSWindow, output: URL) async throws -> [AnimationFrame] {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let source = content.windows.first(where: { $0.windowID == UInt32(window.windowNumber) }) else { throw Failure("Animation window not shareable") }
         let filter = SCContentFilter(desktopIndependentWindow: source), configuration = SCStreamConfiguration()
         configuration.width = Int(window.frame.width * window.backingScaleFactor)
         configuration.height = Int(window.frame.height * window.backingScaleFactor); configuration.showsCursor = false
         let began = ProcessInfo.processInfo.systemUptime
-        var frames: [[String: Any]] = []
+        var frames: [AnimationFrame] = []
         for index in 0..<8 {
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
             guard let bytes = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw Failure("Animation PNG failed") }
             let name = "animation-\(index).png"
             try bytes.write(to: output.appendingPathComponent(name), options: .atomic)
-            frames.append(["file": name, "method": "WindowServer SCScreenshotManager", "elapsedMS": (ProcessInfo.processInfo.systemUptime - began) * 1000,
-                "sha256": SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()])
+            frames.append(.init(file: name, elapsedMS: (ProcessInfo.processInfo.systemUptime - began) * 1000,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()))
             try await Task.sleep(for: .milliseconds(12))
         }
         return frames

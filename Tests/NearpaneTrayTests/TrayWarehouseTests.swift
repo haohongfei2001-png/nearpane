@@ -92,6 +92,11 @@ struct TrayWarehouseTests {
         #expect(original.anchor(at: 0) == nil && original.anchor(at: 8.25) != original.anchor(at: 16.5))
     }
 
+    @Test func nativeWarehouseCellDoesNotActivateThePanelBeforePinningTheBrowserDraft() {
+        let item = TrayWarehouseScroll.WarehouseItem()
+        #expect(!item.view.needsPanelToBecomeKey && item.view.acceptsFirstMouse(for: nil))
+    }
+
     @Test func savedDurationsAndExplicitOffSurviveWithoutOverwritingLegacyOrUnreadableSettings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-warehouse-settings-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

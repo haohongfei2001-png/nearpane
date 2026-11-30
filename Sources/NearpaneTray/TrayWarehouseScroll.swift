@@ -142,15 +142,19 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { slots.count }
         func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
             let item = collectionView.makeItem(withIdentifier: WarehouseItem.identifier, for: indexPath)
-            if let item = item as? WarehouseItem, indexPath.item < slots.count { item.configure(builder(slots[indexPath.item])) }
+            if let item = item as? WarehouseItem, indexPath.item < slots.count { item.representedObject = String(describing: slots[indexPath.item]); item.configure(builder(slots[indexPath.item])) }
             return item
         }
+    }
+    @MainActor final class WarehouseHostingView: NSHostingView<AnyView> {
+        override var needsPanelToBecomeKey: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
     @MainActor final class WarehouseItem: NSCollectionViewItem {
         static let identifier = NSUserInterfaceItemIdentifier("NearpaneWarehouseCell")
         private var host: NSHostingView<AnyView>!
         override func loadView() {
-            host = NSHostingView(rootView: AnyView(EmptyView()))
+            host = WarehouseHostingView(rootView: AnyView(EmptyView()))
             view = host
         }
         func configure(_ content: AnyView) { _ = view; host.rootView = content }

@@ -40,7 +40,7 @@ def main():
     info["NearpaneUnifiedWorkbenchCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
     subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
-    executable = app / "Contents/MacOS/Nearpane"
+    executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
     env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token)
     session = ROOT / "build/native-acceptance" / token
     result = 3
