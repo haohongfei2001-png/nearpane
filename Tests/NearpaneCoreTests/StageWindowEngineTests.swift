@@ -81,6 +81,11 @@ import Testing
     var attestsMetadataScope = true
     var metadataEvents = [(phase: String, scope: StageMetadataReadScope?)]()
     var afterMetadataBegin: (() -> Void)?, beforeMetadataEnd: ((StageMetadataReadScope) -> Void)?
+    var focusBoundary: (@MainActor (StageWindowCommand, StageMetadataReadScope, @escaping @MainActor () -> Bool) -> Void)?
+    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
+        focusBoundary?(command, metadata, current)
+    }
     var coordinatedOpenings = 0
     var onCoordinatedOpening: (@MainActor (CoordinatedOpeningProbe) async throws -> Void)?
     var minimizationArea: SurfaceRect?
@@ -1298,8 +1303,12 @@ import Testing
         try await activate(groups[0], controller, fixture)
         try await activate(groups[1], controller, fixture)
         let scopes = fixture.metadataEvents.filter { $0.phase == "begin" }.compactMap(\.scope)
-        #expect(scopes.count == 3 && Set(scopes).count == 3 && sealed == 3 && fixture.metadataActive.isEmpty)
-        for scope in scopes {
+        let focus = try #require(scopes.first { $0.purpose == .focusConfirmation })
+        #expect(scopes.filter { $0.purpose == .focusConfirmation }.count == 1)
+        #expect(fixture.metadataEvents.filter { $0.scope == focus }.map(\.phase) == ["begin", "read", "read", "end"])
+        let visibility = scopes.filter { $0.purpose == .show || $0.purpose == .hide }
+        #expect(visibility.count == 3 && Set(scopes).count == 4 && sealed == 3 && fixture.metadataActive.isEmpty)
+        for scope in visibility {
             let phases = fixture.metadataEvents.filter { $0.scope == scope }.map(\.phase)
             #expect(phases.first == "begin" && phases.last == "end")
             #expect(phases.filter { $0 == "op6" }.count == 1 && phases.filter { $0 == "op2" }.count == 1)
@@ -1313,6 +1322,44 @@ import Testing
         fixture.beforeMetadataEnd = nil
         try await controller.release()
         #expect(fixture.metadataActive.isEmpty)
+    }
+
+    @Test(arguments: ["newSelection", "focus", "memberFrame", "generation"])
+    func theSecondPostFocusReadsEveryMemberAndRequiresTheOriginalSelection(_ change: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(2)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(groups[0], controller, fixture)
+        let target = groups[1].members[0].windowHint, bystander = try #require(fixture.windows.keys.first { $0.number == 3 })
+        var current = true, reads = 0
+        var permitsBoundary: (@MainActor () -> Bool)?
+        fixture.focusBoundary = { [unowned fixture] command, scope, matches in
+            #expect(scope.purpose == .focusConfirmation && fixture.metadataActive == [scope])
+            #expect(command.action == .focus && command.before.window == target && fixture.ordinaryCommands.last == command)
+            #expect(matches())
+            permitsBoundary = matches
+        }
+        fixture.beforeRead = { [unowned fixture, unowned controller] in
+            guard fixture.metadataActive.first?.purpose == .focusConfirmation else { return }
+            reads += 1
+            guard reads == 2 else { return }
+            switch change {
+            case "newSelection": current = false
+            case "focus": fixture.focus = bystander
+            case "memberFrame": fixture.windows[bystander]?.frame.x += 8
+            default: controller.invalidate()
+            }
+            if change == "newSelection" || change == "generation" { #expect(permitsBoundary?() == false) }
+        }
+        await #expect(throws: (any Error).self) {
+            try await controller.activate(groups[1].id, member: groups[1].members[0].id, in: fixture.scope,
+                                          consent: true, current: { current }, newerChoice: { !current })
+        }
+        #expect(permitsBoundary != nil && reads == 2 && fixture.metadataActive.isEmpty)
+        #expect(fixture.ordinaryCommands.filter { $0.action == .focus && $0.before.window == target }.count == 1)
+        #expect(store.activeGroup(in: fixture.scope) != groups[1].id)
+        fixture.beforeRead = nil; fixture.focusBoundary = nil
     }
 
     @Test(arguments: [false, true])

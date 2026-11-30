@@ -40,9 +40,9 @@ import Testing
 }
 
 @MainActor struct StageHostDirectoryBoundaryTests {
-    @Test(.timeLimit(.minutes(1)))
-    func oneCompletedClosingDirectoryCanBoundTheNextFreshPhysicalPass() async throws {
-        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: .hide)
+    @Test(.timeLimit(.minutes(1)), arguments: [StageMetadataReadScope.Purpose.hide, .focusConfirmation])
+    func oneCompletedClosingDirectoryCanBoundTheNextFreshPhysicalPass(_ purpose: StageMetadataReadScope.Purpose) async throws {
+        let harness = DirectoryBoundaryFeed(), scope = StageMetadataReadScope(purpose: purpose)
         defer { harness.finish(scope) }
         try await harness.start(scope)
         let opening = try await harness.sample(scope)

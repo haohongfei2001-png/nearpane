@@ -745,7 +745,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private func directoryBoundaryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity,
         within metadata: StageMetadataReadScope) -> Bool {
         let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
-        guard !Task.isCancelled, metadata.purpose == .hide || metadata.purpose == .show,
+        guard !Task.isCancelled, metadata.purpose == .hide || metadata.purpose == .show || metadata.purpose == .focusConfirmation,
               hasMetadataReadScope(metadata), events != nil, observationRequested, sessionAvailable(),
               pending == nil, admittedObserver == nil, managementPendingReadID == nil,
               identity.epoch == epoch, identity.revision == revision, identity == latestReadIdentity,

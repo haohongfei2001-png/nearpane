@@ -87,19 +87,34 @@ import NearpaneOrdinaryWindowRuntime
     }
     private var closingDirectory: ClosingDirectory?
     private var postWriteScope: (metadata: StageMetadataReadScope, owner: StageEngineOwner)?
+    private var postFocusCurrent: (@MainActor () -> Bool)?
     private var activeDirectoryReads = 0
 
     private func discardDirectoryBoundary() {
-        closingDirectory = nil; postWriteScope = nil
+        closingDirectory = nil; postWriteScope = nil; postFocusCurrent = nil
         feed?.discardClosingDirectory()
     }
 
     func willWrite(_ command: StageWindowCommand) { discardDirectoryBoundary() }
 
+    func armFocusDirectoryBoundary(after command: StageWindowCommand, owner: StageEngineOwner,
+                                   within metadata: StageMetadataReadScope, current: @escaping @MainActor () -> Bool) {
+        discardDirectoryBoundary()
+        guard metadata.purpose == .focusConfirmation, hasMetadataReadScope(metadata, owner: owner),
+              owner.backend == .spaces, self.owner == .spaces, owner.generation == generation,
+              command.scope == scope, command.generation == generation, command.action == .focus,
+              !command.restoring, command.before.visibility == .visible, let home, command.nativeID == UInt64(home.record),
+              bindings[command.before.window]?.lifetime == command.before.lifetime,
+              lastStates[command.before.window] == command.before, current() else { return }
+        postWriteScope = (metadata, owner)
+        postFocusCurrent = current
+    }
+
     private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope) -> DirectoryReadState? {
         guard !Task.isCancelled, activeDirectoryReads == 1, owner.backend == .spaces, self.owner == .spaces, releaseInput == nil,
               minimizationProof == nil, postWriteScope?.metadata == metadata, postWriteScope?.owner == owner,
-              hasMetadataReadScope(metadata, owner: owner), metadata.purpose == .hide || metadata.purpose == .show,
+              hasMetadataReadScope(metadata, owner: owner),
+              metadata.purpose == .hide || metadata.purpose == .show || (metadata.purpose == .focusConfirmation && postFocusCurrent?() == true),
               let home, let snapshot = lastSnapshot, let sample = lastSample,
               sequence > 0, sample.sequence == sequence, sample.windows == lastStates,
               sample.scope == scope, sample.generation == generation, owner.generation == generation,

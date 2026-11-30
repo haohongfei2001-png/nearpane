@@ -1528,7 +1528,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         return targetLayouts[member.id].map { matches(state.frame, absolute($0, work: first.workArea)) } ?? true
                     }
                 }
-                for confirmation in 0..<2 {
+                func confirmPost(_ confirmation: Int, within metadata: StageMetadataReadScope?) async throws {
                     // Only the second post-read of a positively completed HIDE
                     // can encounter the observed minimize animation here. A
                     // missing native receipt or first complete post never enters
@@ -1578,6 +1578,19 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         }
                         throw error
                     }
+                }
+                if action == .focus, let prepared, let engine = session as? StageEngineSession {
+                    let recorded = bytes
+                    try await engine.withFocusConfirmations(after: prepared, current: { [self] in
+                        busy && epoch == token && current() && !journalCommitUnconfirmed &&
+                            recorded != nil && bytes == recorded && ledger.pending?.intent == intent &&
+                            ledger.pending?.entries.last?.intent == primitive && ledger.pending?.entries.last?.after == nil &&
+                            directory.hasSameWindowGroups(as: store.directory, in: scope)
+                    }) { postScope in
+                        for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
+                    }
+                } else {
+                    for confirmation in 0..<2 { try await confirmPost(confirmation, within: metadata) }
                 }
                 let confirmed = last.windows[id]!
                 try update {
