@@ -68,12 +68,13 @@ public struct StageWindowSample: Sendable {
         return !windows.values.contains { $0.visibility == .visible && app.owns($0.window) }
     }
 
-    @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow) throws {
+    @MainActor func requireMinimizationHandoff(for window: NativeSpaceWindow, originalOwnerMeasured: Bool = false) throws {
         // Clearing AXMinimized off-desktop can make this last window key again,
         // even though AXFocusedWindow correctly had no value after the yellow click.
         if windows[window]?.visibility == .minimized, focus == nil, foreignFocusScope == nil,
            let app = focuslessApplication, app.owns(window),
            !windows.values.contains(where: { $0.visibility == .visible && app.owns($0.window) }) {
+            if originalOwnerMeasured && hasMinimizedFocuslessOwner(window) { return }
             StageEngineLifecycleTrace.record("minimization-kept-native", [
                 "window": window.number, "frontPID": app.pid, "frontBirth": app.birth,
                 "sampleSequence": sequence, "generation": generation.uuidString, "home": nativeID ?? 0,
@@ -526,15 +527,17 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   let layout = StageGroupWindow.relativeFrame(before.frame, in: first.workArea),
                   existing.members.count == 1 || !ledger.owned.contains(where: { $0.group == existing.id })
             else { throw StageSwitchError.ownership }
-            try first.requireMinimizationHandoff(for: window)
             var origin: StageWindowCommand.MinimizationOrigin?
             if let notice = originalNotice ?? transition?.intent, first.hasMinimizedFocuslessOwner(window) {
                 guard current(), notice.window == window, notice.lifetime == before.lifetime, notice.expectedSibling == nil,
                       transition == nil || transition?.intent == notice, let engine = session as? StageEngineSession,
                       engine.minimizationIsCurrent(notice), let input = engine.minimizationInputCounters(notice), input.count == 5
                 else { throw StageSwitchError.interrupted }
-                origin = .init(notice: notice, inputCounters: input)
+                if engine.observesSingleMinimizedOwner(window, home: native) {
+                    origin = .init(notice: notice, inputCounters: input)
+                }
             }
+            try first.requireMinimizationHandoff(for: window, originalOwnerMeasured: origin != nil)
             var sibling: StageWindowCommand.MinimizationSibling?
             if let transition, let focused = first.focus, focused != window,
                focused.pid == window.pid, focused.birth == window.birth, first.foreignFocusScope == nil,

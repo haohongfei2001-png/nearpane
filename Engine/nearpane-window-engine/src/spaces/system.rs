@@ -58,6 +58,9 @@ mod mac {
         fn np_stage_prepare_owner_return(request: *const Request, ticket: u64, c: i32, original: *mut c_void,
                                          hid: *const u32, durable: *mut i32) -> *mut c_void;
         fn np_stage_seal_owner_return(token: *mut c_void) -> i32;
+        fn np_stage_hide_original_owner(token: *mut c_void, authority: *const c_void,
+            allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
+        fn np_stage_copy_owner_return_focus(token: *mut c_void, pid: *mut i32, birth: *mut u64, number: *mut u32) -> *mut c_void;
         fn np_stage_abort_unsent_owner_return(token: *mut c_void) -> i32;
         fn np_stage_unhide_original_owner(token: *mut c_void, authority: *const c_void,
             allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
@@ -270,6 +273,18 @@ mod mac {
         }
         fn seal_owner_return(&self, token:&Reference) -> Check<()> {
             if unsafe { np_stage_seal_owner_return(token.0.as_ptr()) }==1 { Ok(()) } else { Err(unknown(Why::Conflict)) }
+        }
+        fn hide_original_owner<A: Authority>(&self, token: &Reference, a: &A) -> Check<()> {
+            if unsafe { np_stage_hide_original_owner(token.0.as_ptr(), std::ptr::from_ref(a).cast(), mini_write_allowed::<A>) } == 1 { Ok(()) }
+            else { Err(unknown(Why::MinimizedFocus)) }
+        }
+        fn returned_owner_focus(&self, token: &Reference) -> Check<(Reference, MinimizedHandoffEndpoint)> {
+            let (mut pid, mut birth, mut number) = (0, 0, 0);
+            let raw = unsafe { np_stage_copy_owner_return_focus(token.0.as_ptr(), &mut pid, &mut birth, &mut number) };
+            let focus = std::ptr::NonNull::new(raw).map(Reference).ok_or(unknown(Why::MinimizedFocus))?;
+            let endpoint = if number == 0 { MinimizedHandoffEndpoint::finder_desktop(pid, birth) }
+                else { MinimizedHandoffEndpoint::window(pid, birth, number) };
+            Ok((focus, endpoint))
         }
         fn abort_unsent_owner_return(&self, token:&Reference) -> Check<()> {
             if unsafe { np_stage_abort_unsent_owner_return(token.0.as_ptr()) }==1 { Ok(()) } else { Err(unknown(Why::RestoreFirst)) }

@@ -15,6 +15,8 @@ int32_t np_stage_owner_return_guarded(void);
 void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t connection,void *receiver,
                                     const uint32_t hid[5],int32_t *durable);
 int32_t np_stage_seal_owner_return(void *handle);
+int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t (*allowed)(const void *));
+void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *birth,uint32_t *number);
 int32_t np_stage_abort_unsent_owner_return(void *handle);
 int32_t np_stage_observe_owner_return(void *handle);
 int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_t (*allowed)(const void *));

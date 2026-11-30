@@ -26,6 +26,10 @@ import NearpaneCore
         return current
     }
 
+    func observesSingleMinimizedOwner(_ window: NativeSpaceWindow, home: UInt64) -> Bool {
+        (try? epoch(for: owner)) != nil && np_spaces_single_minimized_owner(window.number, window.pid, window.birth, home) == 1
+    }
+
     func start(_ owner: StageEngineOwner, nativeID: UInt64) async throws {
         guard nativeID > 0 else { throw StageSwitchError.incomplete }
         let expected = try epoch(for: owner)

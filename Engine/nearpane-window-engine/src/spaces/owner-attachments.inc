@@ -162,3 +162,15 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
         return 1;
     } @catch (NSException *e) { return -7; } }
 }
+
+// Pre-WAL read used by the Host and rechecked by the original worker.  The
+// native owner must have exactly one materialized surface across all sources.
+int32_t np_spaces_single_minimized_owner(uint32_t number,int32_t pid,uint64_t started,uint64_t home) {
+    int32_t connection=np_stage_connection();
+    NPStageOwnerAttachments scope={0};
+    if(!home||connection<=0||np_stage_owner_attachments(connection,number,pid,started,&scope)!=1||
+       scope.surface_count!=1)return 0;
+    const NPStageOwnerSurface *only=&scope.surfaces[0];
+    return only->number==number&&!only->onscreen&&only->layer==0&&
+        only->membership_count==1&&only->membership[0]==home;
+}

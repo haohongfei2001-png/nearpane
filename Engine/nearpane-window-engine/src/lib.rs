@@ -9,6 +9,10 @@ mod runtime;
 #[cfg(feature = "spaces")]
 mod spaces;
 
+#[cfg(not(all(feature = "spaces", target_os = "macos")))]
+#[unsafe(no_mangle)]
+pub extern "C" fn np_spaces_single_minimized_owner(_window:u32,_pid:i32,_birth:u64,_home:u64) -> i32 { 0 }
+
 // Optional backend builds expose the same ABI and never dereference caller storage here.
 #[cfg(not(all(feature = "spaces", target_os = "macos")))]
 #[unsafe(no_mangle)]

@@ -2,6 +2,9 @@
 #define NEARPANE_SPACES_WORKER_H
 #include "nearpane_window_engine.h"
 
+/* Read-only Host admission. A positive result alone cannot dispatch any operation. */
+int32_t np_spaces_single_minimized_owner(uint32_t window,int32_t pid,uint64_t birth,uint64_t home);
+
 /* Anonymous-pipe IPC for the one session-owning Spaces worker. Requests and
  * receipts preserve the shipping C ABI. There is no window-ID recovery service. */
 enum { NP_SW_MAGIC = 0x4e505357, NP_SW_VERSION = 1 };

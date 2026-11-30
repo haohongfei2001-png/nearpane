@@ -195,11 +195,11 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
-enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3 }
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4 }
 impl OwnerReturnObservation {
     fn from_read(value: i32) -> Check<Self> {
         match value {
-            1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden),
+            1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
             _ => Err(unknown(Why::RestoreFirst)),
         }
     }
@@ -212,6 +212,10 @@ trait Platform {
     fn prepare_owner_return(&self, _request: &Request, _ticket: u64, _c: i32, _original: &Self::Witness,
                             _hid: &[u32; 5]) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
     fn seal_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn hide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
+    fn returned_owner_focus(&self, _token: &Self::OwnerReturn) -> Check<(Self::MinimizedFocus, MinimizedHandoffEndpoint)> {
+        Err(unknown(Why::MinimizedFocus))
+    }
     fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn observe_owner_return(&self, _token: &Self::OwnerReturn) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
     fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
@@ -886,7 +890,9 @@ impl<P: Platform> State<P> {
         self.visible.remove(&lease.window);
         self.moved(c, lease, sid, true, route, &top, a)
     }
-    fn hide_minimized(&mut self, c: i32, lease: Lease, expected: [f64; 4], route: Route, a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<()> {
+    fn hide_minimized(&mut self, c: i32, request: &Request, lease: Lease, route: Route,
+                      a: &impl Authority, sibling: Option<&MinimizedSibling>) -> Check<Option<MinimizedHandoffEndpoint>> {
+        let expected = [request.frame.x, request.frame.y, request.frame.width, request.frame.height];
         let top = self.topology(c, lease.slot.home)?;
         if !top.iter().any(|d| d.id == lease.slot.home.id && d.current == 1)
             || self.owned.len() >= LIMIT || self.owned.contains_key(&lease.window)
@@ -916,8 +922,20 @@ impl<P: Platform> State<P> {
                 target: lease.window.number, receiver: named.window.number, target_rect: before.rect, receiver_rect: frame, hid,
             }))
         } else { None };
-        let focus = self.sys.minimized_focus(lease.window)
-            .inspect_err(|&fault| trace_fault("minimized-focus-before-slot", lease, 0, fault))?;
+        let origin = a.minimized_origin_input();
+        let (focus, endpoint) = if let Some(hid) = origin {
+            if sibling.is_some() { return Err(fail(Why::Conflict)); }
+            let (focus, endpoint) = self.handoff_original_owner(request, &hid, a)?;
+            (focus, Some(endpoint))
+        } else {
+            (self.sys.minimized_focus(lease.window)
+                .inspect_err(|&fault| trace_fault("minimized-focus-before-slot", lease, 0, fault))?, None)
+        };
+        let original_input = |sys: &P| -> Check<()> {
+            if let Some(hid) = origin && sys.physical_input()? != hid { return Err(unknown(Why::MinimizedFocus)); }
+            Ok(())
+        };
+        original_input(&self.sys)?;
         if let Some((_, receiver, proof)) = &sibling
             && self.sys.sibling_focus(&focus, &witness, receiver, proof)? != SiblingFocus::Receiver {
             return Err(unknown(Why::MinimizedFocus));
@@ -927,6 +945,7 @@ impl<P: Platform> State<P> {
         self.sys.confirm_minimized_focus(lease.window, &focus)
             .inspect_err(|&fault| trace_fault("minimized-focus-before-move", lease, sid, fault))?;
         a.active()?;
+        original_input(&self.sys)?;
         self.owned.insert(lease.window, Bound { lease, witness, original: before.rect,
             pending_target: std::cell::Cell::new(None) });
         self.visible.remove(&lease.window);
@@ -946,6 +965,7 @@ impl<P: Platform> State<P> {
         // Clearing Dock minimization is safe only after exclusive hidden-Space
         // membership is independently observed. Never reveal first and hide later.
         a.active()?;
+        original_input(&self.sys)?;
         let sibling = sibling.map(|(named, receiver, mut proof)| { proof.hidden = sid; (named, receiver, proof) });
         if let Some((named, receiver, proof)) = &sibling {
             if self.view(c, *named, receiver, sid, false)?.rect != proof.receiver_rect ||
@@ -1063,7 +1083,10 @@ impl<P: Platform> State<P> {
                     lease.window.number,self.sys.now().saturating_duration_since(started).as_millis(),MINIMIZE_COMPLETION_BUDGET.as_millis());
             }
             if expired { return Err(last); }
-            if consecutive == 2 { return Ok(()); }
+            if consecutive == 2 {
+                original_input(&self.sys)?;
+                return Ok(endpoint);
+            }
             self.sys.wait(Duration::from_millis(4).min(until.saturating_duration_since(self.sys.now())));
         }
     }
@@ -1477,6 +1500,49 @@ impl<P: Platform> State<P> {
         a.active()
     }
 
+    fn handoff_original_owner(&mut self, r: &Request, hid: &[u32; 5], a: &impl Authority)
+        -> Check<(P::MinimizedFocus, MinimizedHandoffEndpoint)> {
+        let (ticket, epoch) = a.original_ticket().ok_or(unknown(Why::Conflict))?;
+        if epoch != r.epoch { return Err(fail(Why::Stale)); }
+        self.prepare_original_owner_return(r, ticket, hid, a)?;
+        self.seal_original_owner_return(r, ticket, a)?;
+        let debt = self.owner_return.as_mut().ok_or(unknown(Why::RestoreFirst))?;
+        self.sys.hide_original_owner(&debt.token, a)?;
+        // Wait only while both physical readers positively describe the
+        // pre-write state. A missing owner, new input or failed AX read stops.
+        let deadline = self.sys.now() + Duration::from_millis(450);
+        loop {
+            self.sys.wait(Duration::from_millis(25));
+            a.active()?;
+            match self.sys.observe_owner_return(&debt.token)? {
+                OwnerReturnObservation::Hidden => break,
+                OwnerReturnObservation::OriginalStillFront if self.sys.now() < deadline => continue,
+                _ => return Err(unknown(Why::MinimizedFocus)),
+            }
+        }
+        self.sys.unhide_original_owner(&debt.token, a)?;
+        debt.unhide_sent = true;
+        let deadline = self.sys.now() + Duration::from_millis(450);
+        loop {
+            self.sys.wait(Duration::from_millis(25));
+            a.active()?;
+            match self.sys.observe_owner_return(&debt.token)? {
+                OwnerReturnObservation::Visible => break,
+                OwnerReturnObservation::Hidden if self.sys.now() < deadline => continue,
+                _ => return Err(unknown(Why::RestoreFirst)),
+            }
+        }
+        self.sys.wait(Duration::from_millis(20));
+        a.active()?;
+        let (focus, endpoint) = self.sys.returned_owner_focus(&debt.token)?;
+        if !endpoint.accepts(r) || self.sys.physical_input()? != *hid { return Err(unknown(Why::MinimizedFocus)); }
+        self.sys.complete_owner_return(&debt.token, OwnerReturnObservation::Visible)?;
+        self.owner_return = None;
+        if self.sys.owner_return_marker() { return Err(unknown(Why::RestoreFirst)); }
+        a.active()?;
+        Ok((focus, endpoint))
+    }
+
     fn reconcile_owner_return(&mut self, a: &impl Authority) -> Check<()> {
         let Some(debt) = self.owner_return.as_mut() else {
             return if self.sys.owner_return_marker() { Err(unknown(Why::RestoreFirst)) } else { Ok(()) };
@@ -1494,7 +1560,7 @@ impl<P: Platform> State<P> {
                 a.observation()?;
                 first = self.sys.observe_owner_return(&debt.token)?;
             }
-            if first == OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
+            if !matches!(first, OwnerReturnObservation::Visible | OwnerReturnObservation::Exited) { return Err(unknown(Why::RestoreFirst)); }
             self.sys.wait(Duration::from_millis(20));
             a.observation()?;
             self.sys.complete_owner_return(&debt.token, first)?;
@@ -1680,7 +1746,7 @@ impl<P: Platform> State<P> {
                 }
                 match r.operation {
                     HIDE | HIDE_MINIMIZED => {
-                        if r.operation == HIDE_MINIMIZED { self.hide_minimized(c, lease, requested, route, a, sibling)?; }
+                        if r.operation == HIDE_MINIMIZED { out.minimization_handoff = self.hide_minimized(c, r, lease, route, a, sibling)?; }
                         else { self.hide(c, lease, requested, route, a)?; }
                         detail = Why::HideVerified;
                         out.flags = HIDDEN | OWNED;

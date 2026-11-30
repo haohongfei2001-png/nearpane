@@ -5,12 +5,14 @@ use std::rc::Rc;
 
 struct Guard {
     original_ticket:Option<(u64,u64)>,
+    origin_input: Option<[u32; 5]>,
     ok: Cell<bool>,
     approved: Option<Route>,
     lose_companion_while_hidden: bool,
     input_observed: bool,
 }
 impl Authority for Guard {
+    fn minimized_origin_input(&self) -> Option<[u32;5]> { self.origin_input }
     fn original_ticket(&self) -> Option<(u64,u64)> { self.original_ticket }
     fn fixture_companions(&self, _home: u64, hidden: bool) -> Check<()> {
         if hidden && self.lose_companion_while_hidden { Err(unknown(Why::Readback)) } else { Ok(()) }
@@ -69,6 +71,7 @@ struct Fake {
     owner_marker: Cell<bool>,
     owner_prepare_durable: bool,
     owner_unhides: Cell<u32>,
+    owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
     clock: Cell<Option<Instant>>,
@@ -186,6 +189,16 @@ impl Platform for Fake {
         Ok((*original,self.owner_prepare_durable))
     }
     fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
+    fn hide_original_owner<A: Authority>(&self, _: &u64, guard: &A) -> Check<()> {
+        guard.active()?;
+        assert!(self.owner_marker.get());
+        self.owner_hides.set(self.owner_hides.get()+1);
+        Ok(())
+    }
+    fn returned_owner_focus(&self, token: &u64) -> Check<(u32,MinimizedHandoffEndpoint)> {
+        if self.observe_owner_return(token)? != OwnerReturnObservation::Visible { return Err(unknown(Why::MinimizedFocus)); }
+        Ok((3,MinimizedHandoffEndpoint::window(800,1200,3)))
+    }
     fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> { self.owner_marker.set(false);Ok(()) }
     fn observe_owner_return(&self, _: &u64) -> Check<OwnerReturnObservation> {
         OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))
@@ -748,6 +761,7 @@ fn setup() -> (State<Fake>, Guard) {
         s,
         Guard {
             original_ticket:None,
+            origin_input:None,
             ok: Cell::new(true),
             approved: None,
             lose_companion_while_hidden: false,
@@ -2594,4 +2608,35 @@ fn host_loss_may_undo_one_hidden_original_only_and_keeps_the_debt_on_uncertain_d
     let released=state.run(&launch_request(RELEASE_SPACES),&guard);
     assert_eq!((released.status,released.owned,state.sys.owner_unhides.get()),(PASS,0,1));
     assert!(state.sys.minimize_writes.is_empty()&&!state.owes_owner_visibility());
+}
+
+#[test]
+fn original_handoff_requires_the_measured_external_receiver_before_clearing_minimization() {
+    for (reads, hid, hides, unhides, retired) in [
+        (vec![4,3,3,3,1,1,1], [7;5], 1, 1, true),
+        (vec![4,0,3], [7;5], 1, 0, false),
+        (vec![3,3,0,1], [7;5], 1, 1, false),
+        (vec![3,3,1,1,0], [7;5], 1, 1, false),
+        (vec![], [8;5], 0, 0, false),
+    ] {
+        let (mut state, mut guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        guard.original_ticket=Some((22,1));
+        guard.origin_input=Some(hid);
+        state.sys.owner_prepare_durable=true;
+        state.sys.windows.get_mut(&1).unwrap().3=true;
+        *state.sys.owner_return_reads.borrow_mut()=reads.into();
+        let mut r=request(1,HIDE_MINIMIZED,2);
+        r.epoch=1; r.timeout_ms=3000;
+        let result=state.run(&r,&guard);
+        assert_eq!(state.sys.owner_hides.get(),hides);
+        assert_eq!(state.sys.owner_unhides.get(),unhides);
+        assert_eq!(result.status==PASS,retired);
+        assert_eq!(result.minimization_handoff.is_some(),retired);
+        assert_eq!(state.sys.minimize_writes.len(),usize::from(retired));
+        if retired {
+            assert_eq!(result.minimization_handoff,Some(MinimizedHandoffEndpoint::window(800,1200,3)));
+            assert!(result.native_id!=10&&!state.owes_owner_visibility());
+        }
+    }
 }
