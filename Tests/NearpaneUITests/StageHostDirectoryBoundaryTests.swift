@@ -28,7 +28,14 @@ import Testing
         held?.resume(); held = nil
     }
     func sample(_ scope: StageMetadataReadScope) async throws -> DesktopSnapshot {
-        try #require(await feed.readAfterAction(within: scope))
+        let sample = try #require(await feed.readAfterAction(within: scope))
+        // The fixture tests identity/reservation changes, not the concurrent
+        // suite's MainActor scheduling delay. Pin this sample's boundary age;
+        // the age/future cases explicitly replace this clock and still exercise
+        // the production 100 ms limit.
+        let boundaryNow = try #require(sample.native?.endedUptime) + 0.01
+        feed.directoryBoundaryClock = { boundaryNow }
+        return sample
     }
 }
 
