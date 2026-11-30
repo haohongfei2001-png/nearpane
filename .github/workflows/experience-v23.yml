@@ -21,6 +21,7 @@ jobs:
         with:
           path: |
             .build/native
+            .build/app-native
             .build/cache
             .build/domain-cache-v1
             .build/update-runtime
@@ -40,7 +41,7 @@ jobs:
           mkdir -p build/experience-v23
           set -o pipefail
           python3 -B scripts/test-dependencies.py 2>&1 | tee build/experience-v23/dependencies.log
-          bash scripts/test.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|WorkbenchVisual|DisplayPresentation|IntegratedHostTests|MenuBarIconTests|PublicReleasePresetTests|PublicBoundaryPolicyTests' 2>&1 | tee build/experience-v23/tests.log
+          bash scripts/test.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|WorkbenchVisual|DisplayPresentation|IntegratedHostTests|MenuBarIconTests|PublicReleasePresetTests|PublicBoundaryPolicyTests|OfficialModulesTests' 2>&1 | tee build/experience-v23/tests.log
       - name: Build the isolated candidate
         if: ${{ !cancelled() }}
         run: |
@@ -56,6 +57,7 @@ jobs:
         with:
           path: |
             .build/native
+            .build/app-native
             .build/cache
             .build/domain-cache-v1
             .build/update-runtime

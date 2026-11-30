@@ -13,6 +13,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,20 +41,40 @@ def main():
     info["NearpaneUnifiedWorkbenchCommit"] = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
     subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
-    executable = app / "Contents/MacOS/Nearpane"
-    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token)
+    executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
+    target_binary = stage / "experience-targets"
+    subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v23-targets.swift"),
+                    "-o", str(target_binary)], check=True)
+    target_manifest = stage / "targets.json"
+    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token,
+               NEARPANE_EXPERIENCE_TARGETS=str(target_manifest))
     session = ROOT / "build/native-acceptance" / token
     result = 3
     error = None
+    targets = None
     try:
         with (output / "native.log").open("wb") as log:
             subprocess.run([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
                            cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
+            targets = subprocess.Popen([str(target_binary), str(target_manifest), token],
+                                       stdout=log, stderr=subprocess.STDOUT)
+            deadline = time.monotonic() + 15
+            while not target_manifest.exists() and targets.poll() is None and time.monotonic() < deadline:
+                time.sleep(0.05)
+            if not target_manifest.exists():
+                raise RuntimeError("Independent native target windows did not open")
             result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
-                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=180).returncode
-    except (subprocess.SubprocessError, OSError) as exc:
+                                    cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=300).returncode
+    except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
         error = str(exc)
     finally:
+        if targets is not None:
+            targets.terminate()
+            try:
+                targets.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                targets.kill()
+                targets.wait(timeout=5)
         evidence = session / "experience-v23"
         if evidence.is_dir():
             for item in evidence.iterdir():

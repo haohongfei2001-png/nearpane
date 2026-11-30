@@ -1,11 +1,40 @@
 --- a/InteractiveScreenshotController.swift
 +++ b/InteractiveScreenshotController.swift
-@@ -72 +72 @@
+@@ -57,0 +58 @@
++    private var windowHighlightTask: Task<Void, Never>?
+@@ -72 +73 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
-@@ -300,0 +301 @@
+@@ -118 +119,23 @@
+-        if presentsPanels { rebuildPanels() }
++        if presentsPanels {
++            rebuildPanels()
++            // A window can move, resize or change stacking while the pointer is
++            // stationary. Refresh the visible highlight during selection only;
++            // a mouse-down/up still performs its own synchronous identity read.
++            windowHighlightTask = Task { @MainActor [weak self] in
++                while !Task.isCancelled {
++                    do { try await Task.sleep(nanoseconds: 100_000_000) } catch { return }
++                    guard let self, self.session.isActive, self.session.id == sessionID else { return }
++                    guard self.session.mode == .window, !self.interactionSuspended,
++                          !self.isCapturing, self.gesture == nil else { continue }
++                    let point = NSEvent.mouseLocation
++                    // The real in-place cancel control owns this pointer area.
++                    // Do not highlight an underlying window through that board.
++                    if NSApp.windows.contains(where: {
++                        $0.isVisible && $0.alphaValue > 0 &&
++                        $0.level == Self.controlsWindowLevel && $0.frame.contains(point)
++                    }) { self.setHighlight(nil); continue }
++                    self.refreshWindowCache(force: true)
++                    self.pointerMoved(point)
++                }
++            }
++        }
+@@ -174,0 +198 @@
++        windowHighlightTask?.cancel(); windowHighlightTask = nil
+@@ -300,0 +325 @@
 +        var selectedWindow = selected.window
-@@ -308,2 +309,5 @@
+@@ -308,2 +333,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -13,12 +42,12 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-@@ -321 +325 @@
+@@ -321 +349 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-@@ -352,0 +357 @@
+@@ -352,0 +381 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -367 +372,6 @@
+@@ -367 +396,6 @@
 -                self.onCapture?(result)
 +                guard let onCapture = self.onCapture else { return }
 +                // There is no suspension or state callback between admission
@@ -26,22 +55,30 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -390 +400 @@
+@@ -390 +424 @@
 -            guard windows().contains(selected) else {
 +            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
-@@ -400 +410,2 @@
+@@ -400 +434,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window && !capturer.excludesHostWindows
 +        if hideHost {
-@@ -410 +421 @@
+@@ -410 +445 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -462 +473 @@
+@@ -459,14 +494,2 @@
+-        let ownPID = ProcessInfo.processInfo.processIdentifier
+-        return info.compactMap { value in
+-            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
 -                  let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ownPID,
-+                  let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
-@@ -466,0 +478,5 @@
-+            // Exclude our selection/control panels, not the user's ordinary
-+            // Nearpane main window. Native window capture can select that too.
-+            if pid == ownPID && !NSApp.windows.contains(where: {
-+                UInt32(exactly: $0.windowNumber) == id && $0.canBecomeMain && $0.styleMask.contains(.titled)
-+            }) { return nil }
+-                  let layer = (value[kCGWindowLayer as String] as? NSNumber)?.intValue,
+-                  layer >= 0, layer <= NSWindow.Level.floating.rawValue,
+-                  ((value[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1) > 0.001,
+-                  let dictionary = value[kCGWindowBounds as String] as? [String: Any] else { return nil }
+-            var bounds = CGRect.zero
+-            guard CGRectMakeWithDictionaryRepresentation(dictionary as CFDictionary, &bounds),
+-                  InteractiveScreenshotGeometry.isUsable(bounds) else { return nil }
+-            return InteractiveScreenshotWindow(id: id, ownerPID: pid,
+-                rect: InteractiveScreenshotGeometry.appKitRect(fromQuartz: bounds, primaryScreenTop: top))
+-        }
++        return InteractiveScreenshotWindowDiscovery.windows(from: info, primaryScreenTop: top,
++            excludingPID: ProcessInfo.processInfo.processIdentifier)

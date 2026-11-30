@@ -1,0 +1,190 @@
+import Foundation
+import Testing
+@testable import LyricCore
+@testable import LyricServices
+@testable import LyricPlayback
+@testable import LyricUI
+
+private actor ContentRecoveryTransport: LyricsHTTPTransport {
+    private var revision = 1
+    private var suspendNext = false
+    private var suspended: CheckedContinuation<Void, Never>?
+    private var observers: [CheckedContinuation<Void, Never>] = []
+
+    func correctContent() { revision = 2 }
+    func suspendNextRequest() { suspendNext = true }
+    func waitUntilSuspended() async {
+        if suspended != nil { return }
+        await withCheckedContinuation { observers.append($0) }
+    }
+    func resume() { suspended?.resume(); suspended = nil }
+
+    func get(_ request: URLRequest) async throws -> LyricsHTTPResponse {
+        if suspendNext {
+            suspendNext = false
+            await withCheckedContinuation { continuation in
+                suspended = continuation
+                observers.forEach { $0.resume() }; observers.removeAll()
+            }
+        }
+        let record: [String: Any] = ["id": 41, "trackName": "Content Recovery Fixture",
+            "artistName": "Fixture Artist", "albumName": "Fixture Album", "duration": 180.0,
+            "instrumental": false,
+            "syncedLyrics": "[00:00.00]Original fixture content revision \(revision)\n[00:05.00]Second authored fixture line"]
+        let object: Any = request.url?.path == "/api/search" ? [record] : record
+        return .init(status: 200, headers: ["content-type": "application/json"],
+                     body: try JSONSerialization.data(withJSONObject: object))
+    }
+}
+
+struct LyricContentRecoveryTests {
+    private func recording(_ fingerprint: String = "test-player:content-41") -> LyricDomain.RecordingIdentity {
+        .init(fingerprint: fingerprint, platformIDs: [], isrc: nil, title: "Content Recovery Fixture",
+              artists: ["Fixture Artist"], album: "Fixture Album", durationMS: 180_000, versionTags: [])
+    }
+    private func selection(_ fingerprint: String = "test-player:content-41") -> LyricDomain.Selection {
+        .init(playerBundleID: PlayerID.appleMusic.bundleID, sessionID: UUID(), generation: 1,
+              recording: recording(fingerprint))
+    }
+    private func repository(_ root: URL, transport: ContentRecoveryTransport,
+                            online: Bool = true) -> LyricRepository {
+        .init(storageURL: root, onlineEnabled: online,
+              provider: .init(configuration: .init(minimumRequestIntervalMS: 0), transport: transport))
+    }
+    private func resolve(_ repository: LyricRepository, _ selection: LyricDomain.Selection) async throws -> LyricDomain.Document {
+        guard case .document(let document) = try await repository.resolve(selection) else {
+            throw CocoaError(.coderReadCorrupt)
+        }
+        return document
+    }
+    private func expectMissing(_ repository: LyricRepository, _ selection: LyricDomain.Selection) async throws {
+        guard case .notFound = try await repository.resolve(selection) else {
+            Issue.record("Rejected lyrics reappeared"); return
+        }
+    }
+    private func temporaryRoot() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-lyric-content-" + UUID().uuidString)
+    }
+
+    @Test func rejectionSurvivesRestartAndCacheClearWithoutDeletingSavedFilesOrOffsets() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        let original = try await resolve(store, song)
+        try await store.bind(original, to: song.recording)
+        try await store.setAdvance(500, for: song.recording, document: original)
+        let bindings = root.appendingPathComponent("Bindings")
+        let savedFiles = try FileManager.default.contentsOfDirectory(atPath: bindings.path)
+        #expect(savedFiles.count == 1)
+
+        try await store.reject(original, for: song.recording)
+        try await store.clearCache()
+        let restored = repository(root, transport: transport, online: false)
+        try await expectMissing(restored, song)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: bindings.path) == savedFiles)
+        #expect(await restored.adjustment(for: song.recording, document: original)?.userAdvanceMS == 500)
+        await restored.setOnlineEnabled(true)
+        try await expectMissing(restored, song)
+        #expect(try await restored.searchCandidates(for: song).isEmpty)
+
+        // Rejection belongs to the recording, not every song or player that
+        // happens to have been matched to the same provider record.
+        let otherSong = selection("another-player:content-41")
+        #expect(try await resolve(restored, otherSong).contentHash == original.contentHash)
+    }
+
+    @Test func correctedPayloadAtTheSameSourceIDCanBeChosenAndImportedLyricsRemainAvailable() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        let original = try await resolve(store, song)
+        try await store.reject(original, for: song.recording)
+        await transport.correctContent()
+        let candidates = try await store.searchCandidates(for: song)
+        let candidate = try #require(candidates.first)
+        #expect(candidate.providerRecordID == original.source.providerRecordID)
+        let corrected = try await store.fetch(candidate)
+        #expect(corrected.contentHash != original.contentHash)
+        try await store.bind(corrected, to: song.recording)
+        #expect(try await resolve(store, song).contentHash == corrected.contentHash)
+
+        let imported = try await store.importLyrics(Data("[00:00.00]A user supplied fixture".utf8), format: .lrc, for: song)
+        try await store.clearCache()
+        let restored = repository(root, transport: transport, online: false)
+        #expect(try await resolve(restored, song).contentHash == imported.contentHash)
+        #expect(!LyricContentPolicy.rejects(imported))
+    }
+
+    @Test func rejectionInvalidatesAnAlreadySuspendedAutomaticLookup() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let transport = ContentRecoveryTransport()
+        let store = repository(root, transport: transport)
+        let song = selection()
+        let original = try await resolve(store, song)
+        try await store.clearCache()
+        await transport.suspendNextRequest()
+        let pending = Task { try await store.resolve(song) }
+        await transport.waitUntilSuspended()
+        try await store.reject(original, for: song.recording)
+        await transport.resume()
+        await #expect(throws: (any Error).self) { _ = try await pending.value }
+        await store.setOnlineEnabled(false)
+        try await expectMissing(store, song)
+    }
+
+    @Test func knownWrongBodiesAreQuarantinedWithoutBanningCorrectedRevisionsOrLocalImports() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let document = try await resolve(repository(root, transport: ContentRecoveryTransport()), selection())
+        func version(provider: String, id: String, hash: String) -> LyricDomain.Document {
+            .init(id: document.id, schemaVersion: 1, contentHash: hash, recording: document.recording,
+                source: .init(providerID: provider, providerRecordID: id, sourceURL: nil,
+                              fetchedAt: Date(), revisionOrETag: nil, contributorCredit: nil, rights: document.source.rights),
+                originalFormat: document.originalFormat, timingLevel: document.timingLevel,
+                sourceTiming: document.sourceTiming, lanes: document.lanes, instrumental: false,
+                matchedRecording: document.matchedRecording)
+        }
+        let known = "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319"
+        #expect(LyricContentPolicy.rejects(version(provider: "lrclib", id: "10481852", hash: known)))
+        #expect(!LyricContentPolicy.rejects(version(provider: "lrclib", id: "10481852", hash: document.contentHash)))
+        #expect(!LyricContentPolicy.rejects(version(provider: "lrclib", id: "41", hash: known)))
+        #expect(!LyricContentPolicy.rejects(version(provider: "local", id: "10481852", hash: known)))
+        let source = version(provider: "lrclib", id: "10481852", hash: known)
+        let store = repository(root, transport: ContentRecoveryTransport())
+        await #expect(throws: (any Error).self) { try await store.bind(source, to: source.recording) }
+    }
+
+    @Test @MainActor func dismissingWrongLyricsImmediatelyPreservesPausedSongAndPlaybackSurface() async throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "nearpane-lyric-content-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = repository(root, transport: ContentRecoveryTransport())
+        let model = LyricAppModel(repository: store, defaults: defaults)
+        let song = selection()
+        let anchor = LyricDomain.PlaybackAnchor(selection: song, positionMS: 3_000, observedAt: PlaybackClock.now(),
+            playbackRate: 0, state: .paused, quality: .verifiedSourceAnchor, expectedErrorMS: 0)
+        model.receive(.init(player: .appleMusic, selection: song, anchor: anchor, state: .paused))
+        await model.lyricTask?.value
+        #expect(model.currentCue != nil && model.canRejectCurrentLyrics)
+        let before = model.snapshot
+        model.rejectCurrentLyrics()
+        #expect(model.document == nil && model.currentCue == nil)
+        #expect(model.panelContent == .compact)
+        #expect(model.snapshot.selection == before.selection && model.snapshot.state == .paused)
+        #expect(model.playbackPositionMS == 3_000 && model.hasRejectedLyrics)
+        await model.lyricTask?.value
+        model.retryLyrics()
+        await model.lyricTask?.value
+        #expect(model.document == nil && model.snapshot.selection == song)
+        #expect(model.snapshot.player == .appleMusic && model.panelContent == .compact)
+        model.receive(.empty)
+        #expect(!model.hasRejectedLyrics && model.snapshot.selection == nil)
+    }
+}

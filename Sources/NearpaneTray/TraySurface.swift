@@ -24,17 +24,16 @@ public struct TraySurface: View {
             let gap = settings.points(.columnGap, in: outer.size.width)
             let rowGap = settings.points(.rowGap, in: outer.size.height)
             let slots = module.slots
-            let rows = module.rowCount
-            let room = CGSize(width: max(1, outer.size.width - 2 * pad - gap),
-                              height: max(1, outer.size.height - 2 * pad - CGFloat(rows - 1) * rowGap))
-            let width = max(1, room.width / 2)
+            let width = max(1, (outer.size.width - 2 * pad - gap) / 2)
             // Pressure clips/reduces visible rows; it never scales the actual
             // thumbnail or the mode/cancel hit targets down to fit the viewport.
-            let cell = CGSize(width: width, height: rows > 1 ? 63 : (width < 80 ? 57 : 40))
+            let cell = CGSize(width: width, height: 63)
+            let entryHeight: CGFloat? = module.hasCompactLatestRow ? (width < 80 ? 57 : 40) : nil
             TrayWarehouseScroll(module: module, slots: slots, viewport: outer.size, cell: cell,
                                 columnGap: gap, rowGap: rowGap, padding: pad,
-                                captureActive: module.captureSelection != nil) { slot in
-                AnyView(slotView(slot, cell: cell, unit: outer.size.width / 246))
+                                compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
+                                captureActive: module.captureSelection != nil) { slot, itemSize in
+                AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
@@ -199,16 +198,7 @@ struct TrayCaptureControls: View {
             if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
                 let frame = layout.frame(at: index)
                 Button { module.collapseMenu() } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: frame.width, height: frame.height)
-                        .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
-                        }
-                        .contentShape(Rectangle())
+                    TrayCancelCover(size: frame.size)
                 }
                 .buttonStyle(TrayEntryStyle(radius: 6))
                 .accessibilityLabel("退出截图").help("退出截图")
@@ -223,6 +213,41 @@ struct TrayCaptureControls: View {
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
         .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+    }
+}
+
+/// The cover keeps travelling gently within its current mode slot. Its visual
+/// face moves, while the full normal-sized mouse target stays fixed and usable.
+enum TrayCancelCoverMotion {
+    static func offset(at seconds: TimeInterval, reduceMotion: Bool) -> CGFloat {
+        reduceMotion ? 0 : 2 * sin(seconds * 2 * .pi / 1.6)
+    }
+}
+
+private struct TrayCancelCover: View {
+    let size: CGSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            ZStack {
+                RoundedRectangle(cornerRadius: 7, style: .continuous).fill(.primary.opacity(0.035))
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: max(0, size.width - 6), height: max(0, size.height - 2))
+                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.20), lineWidth: 1)
+                    }
+                    .offset(x: TrayCancelCoverMotion.offset(at: timeline.date.timeIntervalSinceReferenceDate,
+                                                           reduceMotion: reduceMotion))
+            }
+            .frame(width: size.width, height: size.height)
+            .contentShape(Rectangle())
+        }
     }
 }
 

@@ -11,8 +11,8 @@ struct TrayWarehouseTests {
               sha256: String(repeating: "a", count: 64), byteCount: 10, pixelWidth: 40, pixelHeight: 20,
               mediaType: "image/png", firstSeenAt: date, importedAt: date, origin: .synthetic)
     }
-    private func module(_ root: URL, store: QueueStore) -> TrayModule {
-        TrayModule { changed, report in
+    private func module(_ root: URL, store: QueueStore, files: (any TrayFileStorage)? = nil) -> TrayModule {
+        TrayModule(fileStore: files) { changed, report in
             TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                       pin: { throw LibraryError.incompatible }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
@@ -90,6 +90,66 @@ struct TrayWarehouseTests {
             cell: original.cell, gap: 6, padding: 6)
         #expect(expired.anchor(at: try #require(expired.offset(for: anchor)))?.slot == anchor.slot)
         #expect(original.anchor(at: 0) == nil && original.anchor(at: 8.25) != original.anchor(at: 16.5))
+    }
+
+    @Test func singleHistoricalImageKeepsItsSizeAndScrollPositionWhenTheEmptyBoardExpands() throws {
+        let shot = TrayContentSlot.shot(UUID())
+        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .folder, shot],
+            cell: .init(width: 111, height: 63), gap: 6, padding: 6, compactEntryHeight: 40)
+        let scrolled: CGFloat = 12.5
+        let anchor = try #require(geometry.anchor(at: scrolled))
+        let expandedHeight = geometry.documentHeight(viewport: 144, hasOverflow: true)
+        #expect(expandedHeight - 144 >= scrolled)
+        #expect(geometry.offset(for: anchor) == scrolled)
+        #expect(geometry.size(at: 0).height == 40 && geometry.size(at: 2).height == 63)
+        let historyOffset = expandedHeight - 144
+        #expect(geometry.rowTop(1) - historyOffset == 6)
+        #expect(geometry.rowTop(0) + geometry.firstRowHeight <= historyOffset)
+        // With no history, the compact board has no phantom extra page.
+        let empty = TrayWarehouseScrollGeometry(slots: [.camera, .folder], cell: geometry.cell,
+            gap: 6, padding: 6, compactEntryHeight: 40)
+        #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
+    }
+
+    @Test func activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() throws {
+        let slots = (0..<3).map { _ in TrayContentSlot.shot(UUID()) } + [.camera]
+        let geometry = TrayWarehouseScrollGeometry(slots: slots, cell: .init(width: 111, height: 63), gap: 6, padding: 6)
+        let offset = geometry.captureOffset(viewport: 76)
+        #expect(offset > 0)
+        #expect(geometry.rowTop(1) - offset >= 0)
+        #expect(geometry.rowTop(1) - offset + geometry.size(at: 3).height <= 76)
+        let clip = TrayWarehouseScroll.CaptureAwareClipView(frame: CGRect(x: 0, y: 0, width: 240, height: 76))
+        clip.captureOffset = offset
+        let attemptedHistoryScroll = clip.constrainBoundsRect(CGRect(x: 0, y: 600, width: 240, height: 76))
+        #expect(attemptedHistoryScroll.minY == offset)
+        clip.captureOffset = nil
+    }
+
+    @Test func moreThanThreeFilesRemainReachableWithoutAdoptingScreenshotExpiry() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-overflow-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
+        let files = TrayFileStore(root: root.appendingPathComponent("files"))
+        let tray = module(root, store: store, files: files)
+        try tray.start(); await tray.connect()
+        let originals = (0..<7).map { root.appendingPathComponent("item-\($0).txt") }
+        for file in originals { try Data(file.lastPathComponent.utf8).write(to: file) }
+        await tray.importFiles(originals)
+        #expect(tray.files.count == 7)
+        let reachable = tray.slots.compactMap { if case .file(let id) = $0 { return id }; return nil }
+        #expect(reachable.count == 7 && Set(reachable).count == 7)
+        #expect(tray.hasScrollableOverflow)
+        let now = Date().addingTimeInterval(90)
+        tray.visibilityNow = { now }
+        tray.setScreenshotDisplaySeconds(30)
+        #expect(tray.files.count == 7)
+        tray.setFileDisplaySeconds(60)
+        for _ in 0..<50 where !tray.files.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(tray.files.isEmpty)
+        let preserved = try await files.recent(now: now)
+        #expect(preserved.count == 7)
+        for file in preserved { #expect(try Data(contentsOf: file.url) == Data(file.url.lastPathComponent.utf8)) }
+        tray.stop(); await tray.finishStopping()
     }
 
     @Test func savedDurationsAndExplicitOffSurviveWithoutOverwritingLegacyOrUnreadableSettings() throws {

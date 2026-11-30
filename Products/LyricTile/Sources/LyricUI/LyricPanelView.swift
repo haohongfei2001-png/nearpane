@@ -241,6 +241,7 @@ public struct LyricPanelView: View {
 
     private var compactCaption: String {
         if model.snapshot.state == .paused { return LyricLocalization.text("已暂停", "Paused") }
+        if model.hasRejectedLyrics && !model.isResolving { return LyricLocalization.text("已停用这份歌词", "Lyric version dismissed") }
         return switch model.frame.phase {
         case .resolving: LyricLocalization.text("正在查找歌词", "Finding lyrics…")
         case .instrumental: LyricLocalization.text("纯音乐", "Instrumental")

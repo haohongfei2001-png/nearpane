@@ -51,6 +51,10 @@ public actor LRCLIBProvider: LyricSourceProviding {
     }
 
     public func exact(_ request: LyricDomain.Request) async throws -> LyricDomain.Candidate? {
+        try await exact(request, excluding: [])
+    }
+
+    func exact(_ request: LyricDomain.Request, excluding: Set<LyricContentRejection>) async throws -> LyricDomain.Candidate? {
         let recording = request.selection.recording
         if let platformID = recording.platformIDs.first(where: { $0.namespace == "lrclib" }),
            let id = Int64(platformID.value), id > 0 {
@@ -59,7 +63,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
                 let record = try decodeRecord(data)
                 guard record.id == id else { throw invalid("The lyric service returned a different record.") }
                 remember(record)
-                return candidate(record, request: request)
+                if !record.isExcluded(by: excluding) { return candidate(record, request: request) }
             } catch LyricDomain.SourceFailure.notFound { /* Continue with full metadata. */ }
         }
         guard let title = recording.title, !title.isEmpty, let artist = recording.artists.first, !artist.isEmpty else { return nil }
@@ -72,11 +76,15 @@ public actor LRCLIBProvider: LyricSourceProviding {
             let data = try await perform(path: "/api/get", query: items)
             let record = try decodeRecord(data)
             remember(record)
-            return candidate(record, request: request)
+            return record.isExcluded(by: excluding) ? nil : candidate(record, request: request)
         } catch LyricDomain.SourceFailure.notFound { return nil }
     }
 
     public func search(_ request: LyricDomain.Request) async throws -> [LyricDomain.Candidate] {
+        try await search(request, excluding: [])
+    }
+
+    func search(_ request: LyricDomain.Request, excluding: Set<LyricContentRejection>) async throws -> [LyricDomain.Candidate] {
         let recording = request.selection.recording
         guard let title = recording.title, !title.isEmpty else { return [] }
         var items = [URLQueryItem(name: "track_name", value: title)]
@@ -85,13 +93,17 @@ public actor LRCLIBProvider: LyricSourceProviding {
         let records: [Record]
         do { records = try JSONDecoder().decode([Record].self, from: data) }
         catch { throw invalid("The lyric service returned invalid search data.") }
-        return records.prefix(40).map { record in
+        return records.prefix(40).filter { !$0.isExcluded(by: excluding) }.map { record in
             remember(record)
             return candidate(record, request: request)
         }.sorted { rank($0) > rank($1) }
     }
 
     public func fetch(_ candidate: LyricDomain.Candidate) async throws -> LyricDomain.Document {
+        try await fetch(candidate, excluding: [])
+    }
+
+    func fetch(_ candidate: LyricDomain.Candidate, excluding: Set<LyricContentRejection>) async throws -> LyricDomain.Document {
         try Task.checkCancellation()
         guard candidate.providerID == "lrclib", let id = Int64(candidate.providerRecordID), id > 0 else {
             throw LyricDomain.SourceFailure.accessUnavailable
@@ -103,6 +115,7 @@ public actor LRCLIBProvider: LyricSourceProviding {
             record = try decodeRecord(data)
         }
         guard record.id == id else { throw invalid("The lyric service returned a different record.") }
+        guard !record.isExcluded(by: excluding) else { throw LyricContentError.rejected }
         let evidence = matcher.evidence(for: record.identity, against: candidate.recording)
         guard evidence.titleSimilarity == 1, !evidence.mainArtistConflict, !evidence.versionConflict,
               evidence.durationDeltaMS.map({ $0 <= 2_000 }) ?? true else {
@@ -266,6 +279,15 @@ public actor LRCLIBProvider: LyricSourceProviding {
         let plainLyrics: String?
         let syncedLyrics: String?
         let lyricsfile: String?
+        func isExcluded(by exclusions: Set<LyricContentRejection>) -> Bool {
+            let denied = LyricContentPolicy.knownMismatches.union(exclusions)
+            guard denied.contains(where: { $0.providerID == "lrclib" && $0.recordID == String(id) }) else { return false }
+            let payloads = instrumental ? ["lrclib:\(id):instrumental"]
+                : [lyricsfile, syncedLyrics, plainLyrics].compactMap { $0 }.filter { !$0.isEmpty }
+            return payloads.contains { text in
+                denied.contains(.init(providerID: "lrclib", recordID: String(id), contentHash: ContentDigest.sha256(Data(text.utf8))))
+            }
+        }
         var payloadBytes: Int {
             (lyricsfile?.utf8.count ?? 0) + (syncedLyrics?.utf8.count ?? 0) + (plainLyrics?.utf8.count ?? 0)
         }

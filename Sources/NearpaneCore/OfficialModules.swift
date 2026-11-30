@@ -140,10 +140,17 @@ public final class OfficialModuleStore {
         for item in catalog.modules {
             do {
                 try safeDirectory(root)
+                try checkPath(tombstone(item))
+                if FileManager.default.fileExists(atPath: tombstone(item).path) {
+                    // Deletion intent is written before removal. A crash in
+                    // between must not let leftover files resurrect the module.
+                    states[item.id] = .notInstalled
+                    continue
+                }
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
                     do {
-                        try validateInstalled(item)
-                        states[item.id] = .installed(version: item.version)
+                        let installed = try validateInstalled(item)
+                        states[item.id] = .installed(version: installed.version)
                     } catch OfficialModuleError.integrity where item.preinstalled &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
                         // A new Host seals a different module archive. Refresh the
@@ -179,10 +186,15 @@ public final class OfficialModuleStore {
                 try Task.checkCancellation()
                 try await installArchive(downloaded, item: item)
             }
-            try? FileManager.default.removeItem(at: tombstone(item))
+            try checkPath(tombstone(item))
+            if FileManager.default.fileExists(atPath: tombstone(item).path) {
+                try FileManager.default.removeItem(at: tombstone(item))
+            }
         } catch {
             // A failed update must leave the previous valid installation usable.
-            if (try? validateInstalled(item)) != nil { states[id] = .installed(version: item.version) }
+            if !FileManager.default.fileExists(atPath: tombstone(item).path), let installed = try? validateInstalled(item) {
+                states[id] = .installed(version: installed.version)
+            }
             else { states[id] = .failed(error.localizedDescription) }
             throw error
         }
@@ -205,7 +217,13 @@ public final class OfficialModuleStore {
     /// Recheck the sealed content before each start, not just the cached UI state.
     public func permitsStart(_ id: String) -> Bool {
         guard isInstalled(id), let item = artifact(id), !busy.contains(id) else { return false }
-        do { try validateInstalled(item); return true }
+        do {
+            try checkPath(tombstone(item))
+            guard !FileManager.default.fileExists(atPath: tombstone(item).path) else {
+                states[id] = .notInstalled; return false
+            }
+            try validateInstalled(item); return true
+        }
         catch { states[id] = .failed(error.localizedDescription); return false }
     }
 
@@ -222,15 +240,39 @@ public final class OfficialModuleStore {
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
     }
 
-    private func validateInstalled(_ item: OfficialModuleArtifact) throws {
+    @discardableResult
+    private func validateInstalled(_ item: OfficialModuleArtifact) throws -> OfficialModuleArtifact {
         let installed = installedURL(item)
         try checkPath(installed)
         let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
+        try checkPath(receiptURL)
         let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
-        guard receipt.format == 1, receipt.id == item.id, receipt.archiveSHA256 == item.sha256,
-              receipt.version == item.version else { throw OfficialModuleError.integrity }
-        try Self.checkManifest(installed, item)
-        try verifySignature(installed, item)
+        guard receipt.format == 1, receipt.id == item.id else { throw OfficialModuleError.integrity }
+        let accepted: OfficialModuleArtifact
+        if receipt.archiveSHA256 == item.sha256, receipt.version == item.version {
+            accepted = item
+        } else if let previous = compatibleInstalledArtifact(item),
+                  receipt.archiveSHA256 == previous.sha256, receipt.version == previous.version {
+            accepted = previous
+        } else { throw OfficialModuleError.integrity }
+        try Self.checkManifest(installed, accepted)
+        try verifySignature(installed, accepted)
+        return accepted
+    }
+
+    /// 0.0.1 changes the Host's tray/capture code; the resource-only Riftlet
+    /// adapter interface remains compatible with the immutable public 101 ZIP.
+    /// This narrow, Host-sealed pin preserves an already installed module offline.
+    /// It neither downloads an old package nor grants arbitrary old versions trust.
+    /// New installation/reinstallation still uses this Host's current catalog.
+    private func compatibleInstalledArtifact(_ item: OfficialModuleArtifact) -> OfficialModuleArtifact? {
+        guard catalog?.hostBuild == 103, item.version == "0.0.1",
+              item.id == BuiltinCatalog.screenshots, !item.preinstalled else { return nil }
+        return .init(id: item.id, bundleIdentifier: item.bundleIdentifier, version: "0.0.0",
+            bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
+            sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81", byteCount: 284_533,
+            url: URL(string: "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip")!,
+            teamID: PublicReleasePreset.teamID, minimumHostBuild: 101, maximumHostBuild: 103, preinstalled: false)
     }
 
     /// A retry cannot repair the same archive sealed into the app. Preserve the

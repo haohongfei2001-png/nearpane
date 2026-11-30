@@ -45,6 +45,7 @@ struct LyricSongMenu: NSViewRepresentable {
             add(LyricLocalization.text("时间校准…", "Adjust timing…"), "timing", to: menu, enabled: model.document != nil)
             add(LyricLocalization.text("导入歌词…", "Import lyrics…"), "import", to: menu)
             add(LyricLocalization.text("查看来源…", "View source…"), "source", to: menu, enabled: model.document != nil)
+            add(LyricLocalization.text("歌词不对，停用这份歌词", "Wrong lyrics — stop using this version"), "reject", to: menu, enabled: model.canRejectCurrentLyrics)
             menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.maxY + 3), in: sender)
         }
         private func add(_ title: String, _ key: String, to menu: NSMenu, enabled: Bool = true) {
@@ -62,6 +63,7 @@ struct LyricSongMenu: NSViewRepresentable {
             case "timing": model.show(.adjustment)
             case "import": model.importLyrics()
             case "source": model.show(.source)
+            case "reject": model.rejectCurrentLyrics()
             default: break
             }
         }

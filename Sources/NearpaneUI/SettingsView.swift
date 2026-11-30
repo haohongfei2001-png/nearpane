@@ -427,9 +427,9 @@ public struct SettingsView: View {
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
                         } else if domains?.candidate != true || tray.productAttachments {
-                            Text("按 ⌘⇧5 →「选项」确认系统截图的保存位置，再选择同一文件夹。开启后照常使用 macOS 截图。")
+                            Text("托盘内拍摄的截图会自动收录。若还想收录 macOS 系统截图，请选择系统截图工具「选项」中设置的保存文件夹。")
                                 .font(.callout).foregroundStyle(.secondary)
-                            Button("选择当前系统截图目录并收录…") {
+                            Button("选择系统截图保存文件夹…") {
                                 let picker = NSOpenPanel()
                                 picker.canChooseDirectories = true; picker.canChooseFiles = false
                                 picker.canCreateDirectories = false; picker.allowsMultipleSelection = false

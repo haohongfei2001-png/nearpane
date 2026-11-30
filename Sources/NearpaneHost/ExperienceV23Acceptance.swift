@@ -15,6 +15,31 @@ import RiftletCapture
         let errorDescription: String?
         init(_ text: String) { errorDescription = text }
     }
+    private struct TargetManifest: Decodable {
+        struct Window: Decodable {
+            let index: Int
+            let windowID: Int
+            let ownerPID: Int32
+            let visible: Bool
+            let frame: [Double]
+            let scale: Double
+            let displayID: UInt32
+            let level: Int
+            var rect: CGRect { CGRect(x: frame[0], y: frame[1], width: frame[2], height: frame[3]) }
+        }
+        let nonce: String
+        let pid: Int32
+        let command: String
+        let windows: [Window]
+    }
+    private struct AnimationFrame: Sendable {
+        let file: String
+        let elapsedMS: Double
+        let sha256: String
+        var receipt: [String: Any] {
+            ["file": file, "method": "WindowServer SCScreenshotManager", "elapsedMS": elapsedMS, "sha256": sha256]
+        }
+    }
     static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules, mainWindow: NSWindow) async throws {
         guard ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent,
               let screen = SystemScreens.geometry().first, let nativeScreen = NSScreen.screens.first else { throw Failure("Isolated fixture/display missing") }
@@ -22,6 +47,10 @@ import RiftletCapture
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
         let library = session.support.appendingPathComponent("Riftlet")
         let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        guard let targetPath = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_TARGETS"] else {
+            throw Failure("Independent target manifest missing")
+        }
+        let targetURL = URL(fileURLWithPath: targetPath)
         var pictures: [[String: Any]] = [], checks: [[String: Any]] = [], targets: [NSWindow] = []
         let edge = EdgeWindowController(host: host, modules: modules), pointer = NSEvent.mouseLocation
         defer {
@@ -32,7 +61,7 @@ import RiftletCapture
             var value: [String: Any] = ["schema": 1, "status": status, "checks": checks, "pictures": pictures,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "capturePermission": CGPreflightScreenCaptureAccess(), "moduleScope": ["screenshots", "lyrics"],
-                "nativeUI": "Production EdgeWindowController/TraySurface; actual AppKit input; raw WindowServer images",
+                "nativeUI": "Production EdgeWindowController/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
                 "playbackScope": "Authored lyric fixture, not real-player or online-content qualification",
                 "profile": "Disposable NativeAcceptanceSession only; installed app and user profile untouched"]
             if let error { value["error"] = error }
@@ -57,6 +86,21 @@ import RiftletCapture
             try require(name + "-real-pixels", item["method"] as? String == "WindowServer screencapture")
             pictures.append(item)
         }
+        func readTargets() throws -> TargetManifest {
+            let value = try JSONDecoder().decode(TargetManifest.self, from: Data(contentsOf: targetURL))
+            guard value.nonce == session.directory.lastPathComponent, value.pid != getpid(),
+                  value.windows.allSatisfy({ $0.ownerPID == value.pid && $0.frame.count == 4 && $0.frame.allSatisfy(\.isFinite) }) else {
+                throw Failure("Target identity invalid")
+            }
+            return value
+        }
+        func targetCommand(_ action: String, index: Int = 0) async throws {
+            let id = UUID().uuidString
+            let bytes = try JSONSerialization.data(withJSONObject: ["id": id, "nonce": session.directory.lastPathComponent,
+                "action": action, "index": index])
+            try bytes.write(to: targetURL.deletingLastPathComponent().appendingPathComponent("targets-command.json"), options: .atomic)
+            try await settle { try readTargets().command == id }
+        }
         func target(_ name: String, rect: CGRect, color: NSColor, backdrop: Bool = false) -> NSWindow {
             let result = NSWindow(contentRect: rect, styleMask: backdrop ? [.borderless] : [.titled], backing: .buffered, defer: false)
             result.title = name; result.isReleasedWhenClosed = false; result.backgroundColor = color; result.isOpaque = true
@@ -74,7 +118,9 @@ import RiftletCapture
             modules.tray.setDefaultCapture(.window); modules.tray.setScreenshotDisplaySeconds(120)
             mainWindow.orderOut(nil)
             let safe = nativeScreen.visibleFrame
-            _ = target("Opaque evidence backdrop", rect: safe, color: .windowBackgroundColor, backdrop: true)
+            for display in NSScreen.screens {
+                _ = target("Opaque evidence backdrop", rect: display.frame, color: .windowBackgroundColor, backdrop: true)
+            }
             _ = modules.installLyricsVerificationState("playing")
             edge.place(on: screen, primary: screen.id, content: .toolsOnly); edge.presentIfNeeded()
             guard let panel = edge.window else { throw Failure("Production panel missing") }
@@ -83,19 +129,27 @@ import RiftletCapture
             try require("only-two-modules", Set(host.registry.preferences.filter(\.enabled).map(\.id)) == PublicReleasePreset.moduleIDs)
             try require("safe-edge-position", abs(safe.maxX - panel.frame.maxX - WorkbenchVisualPolicy.outerEdgeInset) <= 1,
                         detail: ["panel": NSStringFromRect(panel.frame), "safeFrame": NSStringFromRect(safe)])
+            try require("safe-top-position", abs(safe.maxY - panel.frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 1)
             _ = modules.installLyricsVerificationState("paused")
             try await settle { modules.lyricsVerificationHeight > 0 }
             try await picture("02-paused-retained", panel)
             _ = modules.installLyricsVerificationState("playing")
             guard CGPreflightScreenCaptureAccess() else { throw Failure("Screen capture permission unavailable; no synthetic PASS or permission bypass") }
-            let a = target("Window A", rect: CGRect(x: safe.minX + 65, y: safe.midY - 110, width: 420, height: 240), color: .systemYellow)
-            let b = target("Window B", rect: CGRect(x: safe.minX + 300, y: safe.midY - 25, width: 320, height: 200), color: .systemTeal)
+            guard CGPreflightPostEventAccess() else { throw Failure("Desktop input permission unavailable; no direct window dispatch substituted") }
+            try await targetCommand("front")
+            let external = try readTargets()
             panel.orderFrontRegardless()
             try await click("tray-camera-entry", in: panel)
             try await settle { modules.tray.captureSelection == .window }
             try await picture("03-default-window-cancel", panel)
-            for (index, item) in [a, b, a].enumerated() {
-                let point = CGPoint(x: item.frame.minX + 45, y: item.frame.minY + 60)
+            let captures = external.windows.map(\.index) + [0]
+            for (index, targetIndex) in captures.enumerated() {
+                if index == external.windows.count { try await targetCommand("move", index: targetIndex) }
+                guard let item = try readTargets().windows.first(where: { $0.index == targetIndex && $0.visible }) else { throw Failure("Target disappeared") }
+                let observed = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
+                try require("independent-target-\(index)", observed.contains { ($0[kCGWindowNumber as String] as? Int) == item.windowID &&
+                    ($0[kCGWindowOwnerPID as String] as? Int32) == item.ownerPID })
+                let point = CGPoint(x: item.rect.minX + 35, y: item.rect.minY + 40)
                 guard let overlay = NSApp.windows.first(where: { $0.isVisible && $0.frame.contains(point) && String(describing: type(of: $0)).contains("Selection") }) else { throw Failure("Actual selection overlay missing") }
                 try await mouse(in: overlay, at: point)
                 try await settle { try await store.assets(includeUsed: true).count == index + 1 }
@@ -103,16 +157,24 @@ import RiftletCapture
                 guard let row = try await store.assets(includeUsed: true).max(by: { $0.sequence < $1.sequence }) else { throw Failure("Captured asset missing") }
                 let actual = library.appendingPathComponent("media").appendingPathComponent(row.image.fileName)
                 let reference = output.appendingPathComponent("window-\(index + 1)-system-reference.png")
-                try systemCapture(number: item.windowNumber, to: reference)
+                try systemCapture(number: item.windowID, to: reference)
                 let match = try compare(actual, reference)
                 try require("window-\(index + 1)-native-match", match.sameSize && match.difference < 0.015,
-                    detail: ["windowID": item.windowNumber, "sameSize": match.sameSize, "pixelDifferenceFraction": match.difference])
+                    detail: ["windowID": item.windowID, "ownerPID": item.ownerPID, "displayID": item.displayID,
+                             "backingScale": item.scale, "windowLevel": item.level,
+                             "sameSize": match.sameSize, "pixelDifferenceFraction": match.difference])
                 try await picture("04-shot-\(index + 1)-natural-layout", panel)
             }
-            let animation = Task { @MainActor in try await animationFrames(panel, output: output) }
-            try await Task.sleep(for: .milliseconds(35))
-            try await click("tray-capture-mode-region", in: panel)
-            pictures.append(contentsOf: try await animation.value)
+            guard let regionFrame = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-region", in: panel) else {
+                throw Failure("Region mode hit frame missing")
+            }
+            _ = await UnifiedWorkbenchAcceptance.movePointer(to: NSPoint(x: regionFrame.midX, y: regionFrame.midY))
+            let frames = try await animationFrames(panel, output: output) {
+                try await mouse(in: panel, at: NSPoint(x: regionFrame.midX, y: regionFrame.midY), movePointer: false, settle: false)
+            }
+            pictures.append(contentsOf: frames.map(\.receipt))
+            try require("cancel-cover-has-changing-native-frames", Set(frames.map(\.sha256)).count >= 3,
+                        detail: ["frames": frames.count, "elapsedMS": frames.last?.elapsedMS ?? 0])
             try require("cancel-cover-switches-mode", modules.tray.captureSelection == .region)
             try await picture("05-region-cancel", panel)
             try await click("tray-capture-cancel", in: panel)
@@ -134,8 +196,13 @@ import RiftletCapture
             }
             await modules.tray.refresh(); try await Task.sleep(for: .milliseconds(250))
             guard let scroll = collectionScroll(panel.contentView) else { throw Failure("Real warehouse scroll missing") }
+            let scrollPoint = panel.convertPoint(toScreen: scroll.convert(NSPoint(x: scroll.bounds.midX, y: scroll.bounds.midY), to: nil))
+            _ = await UnifiedWorkbenchAcceptance.movePointer(to: scrollPoint)
             for _ in 0..<5 {
-                if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -43, wheel2: 0, wheel3: 0), let native = NSEvent(cgEvent: event) { scroll.scrollWheel(with: native) }
+                if let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -43, wheel2: 0, wheel3: 0) {
+                    event.location = CGPoint(x: scrollPoint.x, y: nativeScreen.frame.maxY - scrollPoint.y)
+                    event.post(tap: .cghidEventTap)
+                }
                 try await Task.sleep(for: .milliseconds(40))
             }
             try require("native-continuous-history", scroll.contentView.bounds.minY > 20, detail: ["offset": scroll.contentView.bounds.minY])
@@ -148,7 +215,7 @@ import RiftletCapture
             modules.tray.setScreenshotDisplaySeconds(10)
             try await settle { modules.tray.visibleIDs.isEmpty }
             let retained = try await store.assets(includeUsed: true).count
-            try require("expiry-keeps-data-and-history", retained == 16 && scroll.contentView.bounds.minY > 20)
+            try require("expiry-keeps-data-and-history", retained == captures.count + 13 && scroll.contentView.bounds.minY > 20)
             try await picture("08-expired-history-retained", panel)
             receipt("PASS")
         } catch {
@@ -160,16 +227,27 @@ import RiftletCapture
         guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window), frame.width >= 20, frame.height >= 20 else { throw Failure("Missing hit frame: " + identifier) }
         try await mouse(in: window, at: NSPoint(x: frame.midX, y: frame.midY))
     }
-    private static func mouse(in window: NSWindow, at point: NSPoint) async throws {
-        _ = await UnifiedWorkbenchAcceptance.movePointer(to: point)
+    private static func mouse(in window: NSWindow, at point: NSPoint, movePointer: Bool = true, settle: Bool = true) async throws {
+        if movePointer { _ = await UnifiedWorkbenchAcceptance.movePointer(to: point) }
         let local = window.convertPoint(fromScreen: point)
         guard let content = window.contentView, content.bounds.contains(content.convert(local, from: nil)) else { throw Failure("Hit outside window") }
-        for kind in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: kind, location: local, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { throw Failure("Mouse event unavailable") }
-            NSApp.postEvent(event, atStart: false)
+        var delivered = false
+        let observer = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            MainActor.assumeIsolated {
+                if event.windowNumber == window.windowNumber { delivered = true }
+            }
+            return event
         }
-        try await Task.sleep(for: .milliseconds(100))
+        defer { if let observer { NSEvent.removeMonitor(observer) } }
+        let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+        for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+            guard let event = CGEvent(mouseEventSource: nil, mouseType: kind,
+                mouseCursorPosition: quartz, mouseButton: .left) else { throw Failure("Mouse event unavailable") }
+            event.post(tap: .cghidEventTap)
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        if settle { try await Task.sleep(for: .milliseconds(100)) }
+        guard delivered else { throw Failure("Desktop mouse event did not reach the intended visible window") }
     }
     private static func systemCapture(number: Int, to url: URL) throws {
         let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
@@ -197,21 +275,23 @@ import RiftletCapture
         let x = pixels(first), y = pixels(second)
         return (true, Double(zip(x, y).filter { abs(Int($0) - Int($1)) > 8 }.count) / Double(x.count))
     }
-    private static func animationFrames(_ window: NSWindow, output: URL) async throws -> [[String: Any]] {
+    private static func animationFrames(_ window: NSWindow, output: URL,
+        switchMode: @MainActor () async throws -> Void) async throws -> [AnimationFrame] {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let source = content.windows.first(where: { $0.windowID == UInt32(window.windowNumber) }) else { throw Failure("Animation window not shareable") }
         let filter = SCContentFilter(desktopIndependentWindow: source), configuration = SCStreamConfiguration()
         configuration.width = Int(window.frame.width * window.backingScaleFactor)
         configuration.height = Int(window.frame.height * window.backingScaleFactor); configuration.showsCursor = false
         let began = ProcessInfo.processInfo.systemUptime
-        var frames: [[String: Any]] = []
+        var frames: [AnimationFrame] = []
         for index in 0..<8 {
             let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
             guard let bytes = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { throw Failure("Animation PNG failed") }
             let name = "animation-\(index).png"
             try bytes.write(to: output.appendingPathComponent(name), options: .atomic)
-            frames.append(["file": name, "method": "WindowServer SCScreenshotManager", "elapsedMS": (ProcessInfo.processInfo.systemUptime - began) * 1000,
-                "sha256": SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()])
+            frames.append(.init(file: name, elapsedMS: (ProcessInfo.processInfo.systemUptime - began) * 1000,
+                sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()))
+            if index == 0 { try await switchMode() }
             try await Task.sleep(for: .milliseconds(12))
         }
         return frames

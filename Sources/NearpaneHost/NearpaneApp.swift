@@ -1076,6 +1076,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NearpaneMenuBarIcon.image()
         item.button?.toolTip = "Nearpane"
+        item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
         item.isVisible = host?.configuration.showsMenuBarIcon ?? true

@@ -67,17 +67,24 @@ public final class TrayModule: HostModule {
     }
     var slots: [TrayContentSlot] {
         var result = latestSlots
-        let visible = Set(result.compactMap { if case .shot(let id) = $0 { return id }; return nil })
-        let older = warehouseRows.filter { !visible.contains($0.id) }
-        if !older.isEmpty, result.count % 2 != 0 { result.append(.spacer) }
-        return result + older.map { .shot($0.id) }
+        let visible = Set(result)
+        // File drops retain their separate lifetime and operation semantics,
+        // but overflow must remain reachable in the same physical board.
+        let overflowFiles = files.map { TrayContentSlot.file($0.id) }.filter { !visible.contains($0) }
+        let older = warehouseRows.map { TrayContentSlot.shot($0.id) }.filter { !visible.contains($0) }
+        if !(older.isEmpty && overflowFiles.isEmpty), result.count % 2 != 0 { result.append(.spacer) }
+        return result + overflowFiles + older
     }
+    var hasCompactLatestRow: Bool {
+        latestSlots.count <= 2 && !latestSlots.contains { if case .shot = $0 { return true }; return false }
+    }
+    var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { warehouseRows.count > rows.count }
-    public var rowCount: Int { browsingWarehouse || latestSlots.count > 2 ? 2 : 1 }
+    public var rowCount: Int { browsingWarehouse || !hasCompactLatestRow ? 2 : 1 }
     func recordScrollOffset(_ value: CGFloat) {
         historyScrollOffset = max(0, value)
-        browsingWarehouse = historyScrollOffset > 0.5
+        browsingWarehouse = captureSelection == nil && historyScrollOffset > 0.5
     }
 
     public var savedFilesDirectory: URL? { fileStore?.root }
@@ -105,14 +112,15 @@ public final class TrayModule: HostModule {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         do {
-            let recent = try await fileStore.recent(now: .now)
+            let now = visibilityNow()
+            let recent = try await fileStore.recent(now: now)
             guard active, generation == fileGeneration else { return }
             files = recent.filter { file in
-                displayPreferences.fileSeconds.map { file.savedAt.addingTimeInterval($0) > .now } ?? true
+                displayPreferences.fileSeconds.map { file.savedAt.addingTimeInterval($0) > now } ?? true
             }
             expiry?.cancel()
             if let duration = displayPreferences.fileSeconds, let oldest = files.last {
-                let delay = max(0.02, oldest.savedAt.addingTimeInterval(duration).timeIntervalSinceNow)
+                let delay = max(0.02, min(60, oldest.savedAt.addingTimeInterval(duration).timeIntervalSince(now)))
                 expiry = Task {
                     do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                     await refreshFiles()
@@ -397,7 +405,10 @@ public final class TrayModule: HostModule {
             }
             owner = value; connected = true; captureEntry = value.captureEntry
             do { displayPreferences = try TrayDisplayPreferences.load(in: value.root) }
-            catch { issue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。" }
+            catch {
+                displayPreferences = .init()
+                issue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。"
+            }
             observeVisibilityClock()
             Task { await refreshFiles() }
             // The preference chooses the initial one of exactly three modes.
@@ -613,6 +624,7 @@ public final class TrayModule: HostModule {
             else {
                 expanded = true
                 owner?.capture(defaultCapture)
+                if captureSelection == nil { expanded = false }
             }
             acceptanceEvent?("trayButton")
         }
@@ -773,9 +785,9 @@ public final class TrayModule: HostModule {
             case .nativeEventFailed(-1744):
                 notice = "请在 Nearpane 的截图与文件设置中允许附加到浏览器草稿。截图仍在本机。"
             case .nativeEventFailed(12):
-                notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，再从最近截图重试；也可拖入原图。"
+                notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，然后在托盘向下滚动查找截图重试；也可拖入原图。"
             default:
-                notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，再从「最近截图」重试；也可拖入原图。"
+                notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，然后在托盘向下滚动查找截图重试；也可拖入原图。"
             }
             issue = notice
             guard productAttachments else { return nil }

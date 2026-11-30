@@ -1,39 +1,99 @@
---- InteractiveScreenshotSystemCapture.swift
-+++ InteractiveScreenshotSystemCapture.swift
-@@ -22,12 +22,20 @@
-     let pixelWidth: Int
-     let pixelHeight: Int
-     let hasSystemScreenshotMetadata: Bool
-+    // Only the filtered backend uses provisional publication. The original
-+    // window capture keeps its existing completion/recovery semantics.
+--- a/InteractiveScreenshotSystemCapture.swift
++++ b/InteractiveScreenshotSystemCapture.swift
+@@ -24,0 +25,3 @@
++    // Every backend publishes provisionally until the controller admits this
++    // exact request. Cancellation cannot leave a recoverable late screenshot.
 +    var pendingOutput: FilteredScreenshotPendingOutput? = nil
- }
- 
- @MainActor
- protocol InteractiveScreenshotCapturing: AnyObject {
+@@ -28,0 +32 @@
 +    var excludesHostWindows: Bool { get }
-     func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile
-     func cancel()
+@@ -30,0 +35,4 @@
 +}
 +
 +extension InteractiveScreenshotCapturing {
 +    var excludesHostWindows: Bool { false }
- }
- 
- /// No shell, interactive system capture, image conversion or manufactured xattr.
-@@ -277,7 +285,7 @@
- /// A single capture owns these descriptors until its awaited reader finishes.
- /// Creation and cleanup are serial with publishing; the unchecked conformance
- /// only transfers that exclusive ownership into the detached storage task.
+@@ -45,0 +54 @@
++    private var captureCancellation: FilteredScreenshotCancellation?
+@@ -67 +76,14 @@
+-        defer { output.removeOwnedEmptyEntries() }
++        let cancellation = FilteredScreenshotCancellation()
++        captureCancellation = cancellation
++        var transferred = false
++        defer {
++            if captureCancellation === cancellation { captureCancellation = nil }
++            if !transferred {
++                // The owned child has terminated, or the awaited reader has
++                // completed. Its private stage cannot still have an active writer.
++                if let signature = try? output.adoptCompletedSystemOutput() {
++                    output.removeUnacknowledgedEntries(matching: signature)
++                }
++            }
++            output.removeOwnedEmptyEntries()
++        }
+@@ -70,2 +92,3 @@
+-        try await run(arguments: arguments)
+-        try Task.checkCancellation()
++        try await run(arguments: arguments, cancellation: cancellation)
++        let signature = try output.adoptCompletedSystemOutput()
++        try cancellation.check()
+@@ -73 +96,4 @@
+-            try Task.checkCancellation()
++            try cancellation.check()
++            let pending = FilteredScreenshotPendingOutput(output: output, signature: signature, cancellation: cancellation)
++            var delivered = false
++            defer { if !delivered { pending.discardUnlessAcknowledged() } }
+@@ -77 +103 @@
+-            let result = try Self.readOriginal(at: published.url, expectedSignature: published.signature)
++            var result = try Self.readOriginal(at: published.url, expectedSignature: published.signature)
+@@ -78,0 +105,4 @@
++            try Self.validatePixelDimensions(result, for: request)
++            try cancellation.check()
++            result.pendingOutput = pending
++            delivered = true
+@@ -84,2 +114,2 @@
+-        try Task.checkCancellation()
+-        try Self.validatePixelDimensions(result, for: request)
++        try cancellation.check()
++        transferred = true
+@@ -89,0 +120,3 @@
++        // A process may already have exited while its file is being read. The
++        // same token still cancels that storage/admission phase.
++        captureCancellation?.cancel(timedOut: false)
+@@ -105 +138 @@
+-    func run(arguments: [String]) async throws {
++    func run(arguments: [String], cancellation: FilteredScreenshotCancellation? = nil) async throws {
+@@ -113,0 +147 @@
++        try cancellation?.check()
+@@ -280 +314 @@
 -private final class InteractiveScreenshotOwnedOutput: @unchecked Sendable {
 +final class InteractiveScreenshotOwnedOutput: @unchecked Sendable {
-     let stagedURL: URL
-     private let directoryURL: URL
-     private let directoryDescriptor: Int32
-@@ -372,6 +380,80 @@
-         }
-     }
- 
+@@ -290 +324,4 @@
+-    private let reservation: FileSignature
++    // Written once after the native child acknowledges termination, before a
++    // detached storage reader owns this object. The system tool may atomically
++    // replace its empty reservation; bind cleanup to that exact resulting inode.
++    private var reservation: FileSignature
+@@ -374,0 +412,95 @@
++    /// Called only after our capture child has terminated. It accepts no links,
++    /// foreign directory or replacement path; cleanup subsequently requires this
++    /// exact inode/device/birth plus its observed size/mtime signature.
++    func adoptCompletedSystemOutput() throws -> FileSignature {
++        try requireCurrentDirectories()
++        let descriptor = openat(stageDescriptor, filename, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
++        guard descriptor >= 0 else { throw InteractiveScreenshotError.invalidOutput }
++        defer { Darwin.close(descriptor) }
++        var info = stat()
++        guard fstat(descriptor, &info) == 0, info.st_uid == geteuid() else {
++            throw InteractiveScreenshotError.unsafeOutputDirectory
++        }
++        let signature = try FileSignature.read(descriptor: descriptor)
++        guard (try? screenshotSignature(directoryDescriptor: stageDescriptor, name: filename)) == signature else {
++            throw InteractiveScreenshotError.unsafeOutputDirectory
++        }
++        try requireCurrentDirectories()
++        reservation = signature
++        return signature
++    }
++
 +    /// The filtered frame encoder owns this already-reserved descriptor. No
 +    /// path-based replace/truncate is permitted, and no screenshot xattr is made.
 +    @discardableResult
@@ -108,6 +168,3 @@
 +        removeOwnedEmptyEntries()
 +    }
 +
-     func publishWithoutReplacing() throws -> (url: URL, signature: FileSignature) {
-         try Task.checkCancellation()
-         try requireCurrentDirectories()

@@ -112,6 +112,13 @@ class PublicReleaseGates(unittest.TestCase):
                     release.requires_published_riftlet()
 
     def test_all_published_101_modules_keep_their_original_source_and_bytes(self):
+        # This is a historical immutable seal, independent of the version being built.
+        pin = release.PUBLISHED_MODULES
+        with patch.multiple(release, VERSION="0.0.0", BUILD=pin["hostBuild"], MODULE_TAG=pin["moduleTag"],
+                            DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + pin["moduleTag"]):
+            self.check_all_published_101_modules_keep_their_original_source_and_bytes()
+
+    def check_all_published_101_modules_keep_their_original_source_and_bytes(self):
         value = catalog()
         for item in value['modules']:
             item.update(release.PUBLISHED_MODULES['modules'][item['id']])

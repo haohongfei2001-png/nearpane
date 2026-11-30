@@ -15,7 +15,8 @@ private actor IdentityLyricsTransport: LyricsHTTPTransport {
             "albumName": "Fixture Album", "duration": 180.0, "instrumental": false,
             "syncedLyrics": "[00:00.00]A deliberately authored fixture line\n[00:04.00]A second fixture line"]
         let object: Any = request.url?.path == "/api/search" ? [record] : record
-        return .init(status: 200, body: try JSONSerialization.data(withJSONObject: object))
+        return .init(status: 200, headers: ["content-type": "application/json"],
+                     body: try JSONSerialization.data(withJSONObject: object))
     }
 }
 
