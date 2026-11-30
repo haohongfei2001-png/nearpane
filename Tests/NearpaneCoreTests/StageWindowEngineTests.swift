@@ -25,9 +25,11 @@ import Testing
         guard scope == self.scope && nativeID == 22 else { throw StageSwitchError.unavailable }
     }
     var observedOwnerPeers: [StageWindowCommand.HeldOwnerPeer?] = []
+    var measuredHeldOwnerPeer: StageWindowState?
     func observesEnrolledMinimizedOwner(_ source: StageWindowState, home: UInt64, held: StageWindowCommand.HeldOwnerPeer?) -> Bool {
         observedOwnerPeers.append(held)
-        return held == nil && observesSingleMinimizedOwner(source.window, home: home)
+        if let held { return held.state == measuredHeldOwnerPeer && observesSingleMinimizedOwner(source.window, home: home) }
+        return observesSingleMinimizedOwner(source.window, home: home)
     }
     var canManage = true
     func mayManage(_ state: StageWindowState) -> Bool { canManage }
@@ -2632,14 +2634,16 @@ import Testing
         }
     }
 
-    @Test(arguments: ["returned", "noReceipt", "differentReceiver", "scopeMissing"])
+    @Test(arguments: ["returned", "heldPeer", "noReceipt", "differentReceiver", "scopeMissing"])
     func soleOriginalOwnerRequiresItsOwnScopeAndTwoMatchingPostHideReads(_ caseName: String) async throws {
-        let (profile, store, _, fixture, groups) = try setup(2)
+        let (profile, store, _, fixture, groups) = try setup(3)
         defer { try? FileManager.default.removeItem(at: profile) }
         let controller = try await spacesController(profile, store, fixture)
-        try await activate(groups[0], controller, fixture)
+        let selectedNumber: UInt32 = caseName == "heldPeer" ? 1 : 3
+        let selected = try #require(groups.first { $0.members[0].windowHint.number == selectedNumber })
+        try await activate(selected, controller, fixture)
         let session = try #require(controller.session)
-        let target = groups[0].members[0].windowHint, before = try #require(fixture.windows[target])
+        let target = selected.members[0].windowHint, before = try #require(fixture.windows[target])
         let notice = StageWindowMinimization(event: UUID(), window: target, lifetime: before.lifetime)
         let source = StageFocuslessApplication(pid: target.pid, birth: target.birth)
         let finder = StageNativeFocusEndpoint.finderDesktop(pid: 77, birth: 770)
@@ -2648,6 +2652,9 @@ import Testing
         fixture.focus = nil
         fixture.focuslessApplication = source
         fixture.nativeFocusEndpoint = .noFocusedWindow(source)
+        if caseName == "heldPeer" {
+            fixture.measuredHeldOwnerPeer = try #require(fixture.windows.values.first { $0.window.number == 2 && $0.visibility == .stageSpace })
+        }
         fixture.singleMinimizedOwner = caseName == "scopeMissing" ? nil : target
         fixture.originalHandoffEndpoint = caseName == "noReceipt" ? nil : finder
         fixture.minimizationObservationDeadline = 102
@@ -2663,7 +2670,7 @@ import Testing
             command.minimizationOrigin?.notice == notice ? notice : nil
         }
         let count = fixture.writeIntents.count
-        if caseName == "returned" {
+        if caseName == "returned" || caseName == "heldPeer" {
             try await controller.retireMinimized(target, in: fixture.scope, originalNotice: notice, current: { true })
             #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
             #expect(fixture.windows[target]?.visibility == .stageSpace && fixture.writeIntents.count == count + 1)
