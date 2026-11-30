@@ -53,6 +53,8 @@
 
 Mac CLT 6.4 未提供 SwiftUIMacros 插件，统一宿主新增视图已统一采用既有公开 `State<T>` 属性包装器别名；这是等价编译兼容修复，没有变更第三方 pin 或视图行为。
 
+最终生产路径复核还修复了横向 `DesktopSurface.windowList` 将多张可见组错误限制为单卡宽的问题。共用 `SpacePreviewCardStrip` 后，横向按完整 HStack 自然宽进入外部滚动，纵向继续固定单卡宽；新增测试直接挂载该生产容器并附加 held 卡，检查四边 1/2/3 个可见组的真实 fitting size。
+
 ## 3. 已有真实性能证据
 
 原生 run https://github.com/haohongfei2001-png/nearpane/actions/runs/46307261266 已完成；此前 PR 中“尚无代码提速结果”的说法已过时。
@@ -76,7 +78,8 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 本节由本轮最终回执补齐。源码与原生结论必须绑定确切 SHA；禁止把旧 475 项或旧 15/15 写成新增代码的 PASS。
 
 - `c219dd34` 加精确 `69e6967d` package 访问级别修复：Mac 定向 115 项通过，覆盖 warm 准备与首两批最小化修复。
-- `80ad3ed2` 集成编译失败于上述缺失 SwiftUIMacros，未执行测试；修复位于 `26797d09`，正在重新验证。
+- `80ad3ed2` 集成编译失败于上述缺失 SwiftUIMacros，未执行测试；`26797d09` 修复后编译通过并运行 179 项／13 suites，其中两项参数化测试产生 25 条问题：浮点精确相等，以及并发测试调度导致测试时钟越过生产 100ms。测试修复为 `18a169a7` 和 `fb70968e`，没有放松生产几何或有效期。
+- `f6a0493e` 的 CI Rust/FFI/R4 source step 已通过，full Release 构建与独立 ABBA 运行中；本机完整宿主模块编译进行中。运行：[full](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390443757)、[ABBA](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701)。
 - Python：分段计时 8、受控比较 14、生命周期 runner 18 项通过；旧证据重放核实 40 个间隔和每版本 18 个 warm 样本。
 - 测量专用 control：`test/r4-control-20261130` / `37efb713b2935ae16ada042007b4a77f0d72cf09`，为原 `0c4ec763` 加相同精确成员选择修复和测量代码，不是新产品开发分支。与本轮候选的 `IndependentStageAcceptance.swift` blob 均为 `c3999823348a4e4e8f502e746106850161420683`。
 
