@@ -83,6 +83,8 @@ static NSDictionary *yellowReceiver(NSDictionary *target,AXUIElementRef receiver
     BOOL miniKnown=minRead==kAXErrorSuccess&&min&&CFGetTypeID(min)==CFBooleanGetTypeID();
     BOOL mini=miniKnown&&CFBooleanGetValue(min);
     NSDictionary *row=@{@"pidRead":@(pidRead),@"pid":@(pid),@"numberRead":@(numberRead),@"number":@(number),
+        @"originalIdentity":@(pidRead==kAXErrorSuccess&&pid==[target[@"pid"] intValue]&&numberRead==kAXErrorSuccess&&
+            number==[target[@"number"] unsignedIntValue]&&ownerMatches(target)),
         @"process":yellowProcess([target[@"pid"] intValue]),@"positionRead":@(posRead),@"sizeRead":@(sizeRead),@"frame":(hasFrame&&isfinite(point.x)&&isfinite(point.y)&&isfinite(dims.width)&&isfinite(dims.height))?f:NSNull.null,@"frameMatches":@(frameOK),
         @"minimizedRead":@(minRead),@"minimized":miniKnown?@(mini):NSNull.null,
         @"verified":@(pidRead==kAXErrorSuccess&&pid==[target[@"pid"] intValue]&&numberRead==kAXErrorSuccess&&
@@ -165,6 +167,36 @@ static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,AXUIElementR
         @"verified":@(sent&&fresh&&stable&&appHits==1&&received.count<=1)};
 }
 
+// The full Host trace placed the HIDE submit 616.7ms after the actual
+// minimize notice. Preserve that pre-submit observation interval separately
+// from the original operation budget. Both endpoints must prove the same
+// native minimize, home, original receiver and process.
+static NSDictionary *yellowAtHomeMinimized(NSDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
+    double start=yellowNow();
+    NSDictionary *front=yellowFront(target,receiver,reader),*original=yellowReceiver(target,receiver,reader);
+    uint64_t spaces[128],members[8192];uint32_t wid=[target[@"number"] unsignedIntValue];
+    int forward=np_stage_membership(connection,wid,spaces,128),reverse=np_stage_occupants(connection,home.id,members,8192);
+    BOOL listed=NO;for(int i=0;i<reverse;i++)if(members[i]==wid)listed=YES;
+    NPStageWindow cg={0};int read=np_stage_window(wid,&cg);BOOL surface=read==0;
+    if(read==1){
+        surface=cg.pid==[target[@"pid"] intValue]&&cg.birth==[target[@"birth"] unsignedLongLongValue]&&cg.layer_zero==1&&!cg.onboard;
+        for(NSUInteger i=0;i<4;i++)surface=surface&&isfinite(cg.rect[i])&&fabs(cg.rect[i]-[target[@"frame"][i] doubleValue])<=1;
+    }
+    NSDictionary *fixture=yellowFixture(target);
+    BOOL valid=surface&&forward==1&&spaces[0]==home.id&&listed&&[original[@"originalIdentity"] boolValue]&&
+        [original[@"frameMatches"] boolValue]&&[original[@"minimized"] isEqual:@YES]&&[fixture[@"miniaturized"] isEqual:@YES];
+    return @{@"start":@(start),@"end":@(yellowNow()),@"front":front,@"originalReceiver":original,@"fixture":fixture?:NSNull.null,
+             @"cgRead":@(read),@"cgOnScreen":read==1?@(cg.onboard):NSNull.null,@"homeListsWindow":@(listed),
+             @"homeOccupantCount":@(reverse),@"windowSpaceCount":@(forward),@"space":forward==1?@(spaces[0]):NSNull.null,@"verified":@(valid)};
+}
+
+static NSDictionary *yellowHeartbeat(NSDictionary *target) {
+    NSDictionary *s=readJSON([target[@"directory"] stringByAppendingPathComponent:@"state.json"]);
+    BOOL bound=[s[@"nonce"] isEqual:runNonce]&&[s[@"pid"] isEqual:target[@"pid"]]&&[s[@"birth"] isEqual:target[@"birth"]];
+    return @{@"read":@(yellowNow()),@"process":yellowProcess([target[@"pid"] intValue]),@"boundFile":@(bound),
+             @"fixtureUptime":(bound?s[@"uptime"]:nil)?:NSNull.null,@"commandSequence":(bound?s[@"commandSequence"]:nil)?:NSNull.null};
+}
+
 static BOOL yellowOwnedReceipt(const NPRequest *request,const NPReceipt *receipt,uint32_t flags,uint64_t parking) {
     return receipt->epoch==epoch&&!memcmp(receipt->intent,request->intent,16)&&receipt->owned>0&&
         (receipt->flags&flags)==flags&&!(receipt->flags&NP_VISIBLE)&&receipt->native_id!=0&&receipt->native_id!=home.id&&
@@ -173,15 +205,32 @@ static BOOL yellowOwnedReceipt(const NPRequest *request,const NPReceipt *receipt
 static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
     NPRequest r=windowRequest(target);NPReceipt receipt={0};
     r.timeout_ms=3000;target[@"attempted"]=@YES;writeCount++;
+    NSMutableArray *heartbeats=[NSMutableArray array];__block double next=0;
+    yellowPollHeartbeat=^{
+        if(yellowNow()>=next){[heartbeats addObject:yellowHeartbeat(target)];next=yellowNow()+.100;}
+    };
     double began=yellowNow(),deadline=began+(double)r.timeout_ms/1000;
     BOOL hidden=requestBefore(&r,NP_HIDE_MINIMIZED,@"yellow-focus/original-hide",&receipt,deadline)&&
         yellowOwnedReceipt(&r,&receipt,NP_HIDDEN|NP_OWNED,0);
+    yellowPollHeartbeat=nil;
     uint64_t park=receipt.native_id;NSString *intent=[[NSUUID alloc] initWithUUIDBytes:r.intent].UUIDString;
     NSMutableDictionary *record=[@{@"began":@(began),@"deadline":@(deadline),@"originalIntent":intent,
         @"generation":generation.UUIDString,@"epoch":@(epoch),@"target":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
         @"lifetime":target[@"lifetime"],@"group":target[@"group"],@"member":target[@"member"],@"parking":@(park),
-        @"originalHome":@(home.id),@"naturalConvergence":@NO,@"retainedToDeadline":@NO} mutableCopy];
-    if(!hidden){record[@"outcome"]=@"originalHideUnconfirmed";return record;}
+        @"originalHome":@(home.id),@"inFlightOwnerHeartbeats":heartbeats,@"hideStatus":@(receipt.status),@"hideDetail":@(receipt.detail),@"naturalConvergence":@NO,@"retainedToDeadline":@NO} mutableCopy];
+    if(!hidden){
+        record[@"outcome"]=@"originalHideUnconfirmed";
+        // Diagnose the observed original AX transport failure once, only while
+        // its process identity and original budget are still verifiable. A
+        // failed native receipt is terminal irrespective of this observation.
+        if(lastRequestFinished&&receipt.status==NP_UNKNOWN&&receipt.detail==230&&ownerMatches(target)&&yellowNow()<deadline-.7) {
+            double start=yellowNow();
+            NSDictionary *original=yellowReceiver(target,receiver,reader);
+            record[@"failedHideDiagnostic"]=@{@"start":@(start),@"end":@(yellowNow()),@"originalReceiver":original,
+                @"ownerHeartbeat":yellowHeartbeat(target),@"sameOriginalOwner":@(ownerMatches(target)),@"usedForAuthorization":@NO};
+        }
+        return record;
+    }
     target[@"parking"]=@(park);target[@"hidden"]=@YES;
     NPRequest read=windowRequest(target);double remaining=deadline-yellowNow();
     if(remaining<=.001){record[@"outcome"]=@"noOriginalBudget";return record;}
@@ -218,8 +267,8 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
             double heartbeat=[s[@"fixture"][@"uptime"] doubleValue];
             clear=same?(heartbeat>previousClearHeartbeat?clear+1:clear):1;
             previousClearHeartbeat=heartbeat;
-            if(clear>=2){
-                record[@"outcome"]=retained?@"retainedFocusNaturallyClearedTwice":@"retainedFocusNotReproduced";
+            if(clear>=2&&retained){
+                record[@"outcome"]=@"retainedFocusNaturallyClearedTwice";
                 record[@"naturalConvergence"]=@(retained>0);return record;
             }
         }
@@ -233,7 +282,7 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
         }
         pump(MIN(.040,MAX(0,deadline-yellowNow()-.008)));
     }
-    if(!record[@"outcome"])record[@"outcome"]=@"deadlineWithoutContinuousProof";
+    if(!record[@"outcome"])record[@"outcome"]=!retained&&clear>=2?@"retainedFocusNotReproduced":@"deadlineWithoutContinuousProof";
     return record;
 }
 static NSDictionary *runYellowFocus(NSDictionary *config) {
@@ -254,7 +303,16 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         CFRelease(receiver);result[@"outcome"]=@"originalVisibleFocusUnconfirmed";return result;
     }
     BOOL minimized=ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
+    BOOL prepared=NO;
     if(minimized){
+        double detected=yellowNow();
+        NSDictionary *first=yellowAtHomeMinimized(target,receiver,reader);
+        if([first[@"verified"] boolValue])pump(MAX(0,detected+.617-yellowNow()));
+        NSDictionary *second=[first[@"verified"] boolValue]?yellowAtHomeMinimized(target,receiver,reader):nil;
+        prepared=[second[@"verified"] boolValue]&&[second[@"fixture"][@"uptime"] doubleValue]>[first[@"fixture"][@"uptime"] doubleValue];
+        result[@"beforeHide"]=@{@"detected":@(detected),@"first":first,@"second":second?:NSNull.null,@"verified":@(prepared)};
+    }
+    if(prepared){
         NSDictionary *record=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=record;result[@"outcome"]=record[@"outcome"];
         result[@"observed"]=record[@"naturalConvergence"];
@@ -272,7 +330,14 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
                 if(returned&&[hidden[@"sent"] boolValue]&&prepareFixtureFocus(target,@"yellow-focus/positive-control")){
                     NSDictionary *positive=sendYellowKey(target,NO,receiver,reader);result[@"visiblePositiveControl"]=positive;
                     NSArray *original=@[target[@"number"]],*received=hidden[@"receiverWindows"];
-                    BOOL control=[positive[@"verified"] boolValue]&&[positive[@"receiverWindows"] isEqual:original];
+                    BOOL countsContinuous=YES;NSArray *afterHidden=hidden[@"after"],*beforeControl=positive[@"before"];
+                    for(NSUInteger i=0;i<targets.count;i++){
+                        if(i>=afterHidden.count||i>=beforeControl.count){countsContinuous=NO;break;}
+                        for(NSString *k in @[@"pid",@"birth",@"number",@"appCount",@"unassignedCount",@"windowCount"])
+                            countsContinuous=countsContinuous&&[afterHidden[i][k] isEqual:beforeControl[i][k]];
+                    }
+                    result[@"betweenExperimentCountsUnchanged"]=@(countsContinuous);
+                    BOOL control=countsContinuous&&[positive[@"verified"] boolValue]&&[positive[@"receiverWindows"] isEqual:original];
                     if(control&&[hidden[@"verified"] boolValue]){
                         if([received isEqual:original])result[@"outcome"]=@"hiddenOriginalReceivedKeyboard";
                         else if(received.count==1)result[@"outcome"]=@"keyboardReceivedByOtherFixtureWindow";
@@ -282,7 +347,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
                 }
             } else result[@"outcome"]=@"keyboardExperimentRequiresDisposableHostedRunner";
         }
-    } else result[@"outcome"]=@"nativeYellowNotConfirmed";
+    } else result[@"outcome"]=minimized?@"originalMinimizedHomeUnconfirmed":@"nativeYellowNotConfirmed";
     if([target[@"hidden"] boolValue]&&!show(target,@"yellow-focus/return-original")){
         result[@"observed"]=@NO;result[@"outcome"]=@"targetReturnUnconfirmed";
     }

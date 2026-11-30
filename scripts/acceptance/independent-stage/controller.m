@@ -24,6 +24,7 @@ static NSUUID *generation;
 static NSMutableArray<NSMutableDictionary *> *targets;
 static NSUInteger writeCount, setupAXWrites, fixtureFocusCommands;
 static BOOL lastRequestFinished;
+static void (^yellowPollHeartbeat)(void);
 
 static void pump(double seconds) {
     if(NSThread.isMainThread)[NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
@@ -88,7 +89,7 @@ static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPRece
     uint32_t submitted=np_engine_submit(engine,r,&ticket),polled=NP_INVALID;
     *result=(NPReceipt){.size=sizeof(*result),.version=NP_ENGINE_ABI};
     double started=NSProcessInfo.processInfo.systemUptime,end=MIN(started+7,deadline);
-    if(submitted==NP_OK)do {polled=np_engine_poll(engine,ticket,result);if(polled==NP_PENDING)pump(.005);}
+    if(submitted==NP_OK)do {polled=np_engine_poll(engine,ticket,result);if(polled==NP_PENDING){if(yellowPollHeartbeat)yellowPollHeartbeat();pump(.005);}}
         while(polled==NP_PENDING&&NSProcessInfo.processInfo.systemUptime<end);
     lastRequestFinished=submitted==NP_OK&&polled==NP_OK;
     BOOL passed=lastRequestFinished&&result->status==NP_PASS;
