@@ -301,6 +301,8 @@ class PhaseLauncher:
 
 
 def disposable_mode(scenario):
+    if scenario in ("sidebarPairGeometry","sidebarOverlapGeometry"):
+        return "signed-cohort-geometry","geometry"
     return {"lastVisibleYellow":("signed-cohort-yellow-observe","yellow-observe"),
             "naturalSibling":("signed-cohort-sibling-count","sibling-count")}.get(scenario,("signed-cohort","ordinary"))
 
@@ -313,7 +315,7 @@ def validate_scenario(config,plan,observer,initial_hid):
         fields.add("operatorRapid")
     require(set(config) == fields and type(config["schema"]) is int and config["schema"] == 1
             and type(config["iterations"]) is int and config["iterations"] == 10 and config["purpose"] in PHASES
-            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures")),
+            and (scenario == "full" or config["purpose"] == "product" and scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry")),
             "unexpected product scenario or configuration fields")
     if rapid:
         expected = {"nonce":config["nonce"],"home":plan["cohort"]["home"],"pair":plan["cohort"]["pair"],
@@ -527,10 +529,17 @@ def run(args):
                                        "display":plan["opening"]["display"],"input":list(hid)}
         measurement = args.scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling")
         gesture = args.scenario == "physicalGestures"
+        geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
+        sidebar_observer = None
         gesture_observation = None
         frame_stack = files.enter_context(ExitStack())
         folder = None
         def capture(child,folder):
+            nonlocal sidebar_observer
+            if geometry:
+                from signed_sidebar_geometry import Observer
+                sidebar_observer = Observer(child,folder,args.observer,subject["hostCDHash"],HOST,env,frame_stack)
+                return
             import feedback_capture
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
         try:
@@ -542,7 +551,7 @@ def run(args):
             # Building/staging can take time. Recheck both empty desktops immediately before opening fixtures.
             fresh, fresh_hid = quiet_enrollment(args.operator,args.observer)
             require(fresh_hid == hid and fresh["opening"] == plan["opening"], "console changed during staging")
-            for role,count,offset in (("A",2,0),("B",1,560)):
+            for role,count,offset in (("A",2,0),("B",1,125 if args.scenario == "sidebarOverlapGeometry" else 560)):
                 directory = session/role
                 directory.mkdir(mode=0o700)
                 name = "Fixture"+role
@@ -566,10 +575,12 @@ def run(args):
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
             launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
-                                     children,engine,hid,release,args.observer,capture if args.scenario == "mixedSelection" else None)
+                                     children,engine,hid,release,args.observer,capture if geometry or args.scenario == "mixedSelection" else None)
             fixture_closure_safe = False
             with (session/"host.log").open("x") as out,(session/"host.stderr.log").open("x") as err:
                 child, folder = launcher(config,out,err)
+                if geometry:
+                    sidebar_observer.collect(args.scenario == "sidebarOverlapGeometry",profile,lambda:hardware() == hid)
                 if gesture:
                     gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
                                                                          dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
@@ -579,7 +590,10 @@ def run(args):
             product = json.loads(raw_file(folder/"product-result.json",limit=16*1024*1024))
             require(product.get("hostPID") == child.pid and product.get("hostBirth") == launcher.history[0]["hostBirth"],
                     "returned Host differs from authorized child")
-            if gesture:
+            if geometry:
+                from signed_sidebar_geometry import finish
+                finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
+            elif gesture:
                 require(result == 0 and product.get("nonce") == nonce and product.get("productScenario") == "physicalGestures"
                         and product.get("purpose") == "product" and product.get("profile") == config["profile"]
                         and product.get("cleanup") is True,"signed gesture Host did not finish normally")
@@ -654,7 +668,10 @@ def run(args):
                                 len(report["fixtureExit"]) == 2 and len(report.get("returnedDesktops",[])) == 2)
             if report["status"] == "PASS" or gesture_returned:
                 try:
-                    if gesture:
+                    if geometry:
+                        from signed_sidebar_geometry import archive
+                        archive(session,folder,report,release)
+                    elif gesture:
                         signed_gesture_session.finalize(session,folder,gesture_observation,product,report,package,release)
                     elif measurement:
                         from signed_selection import archive_arm
@@ -673,7 +690,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures"),default="full")
+    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry"),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
     run(parser.parse_args())

@@ -71,7 +71,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures }
+    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling, lastVisibleYellow, physicalGestures, sidebarPairGeometry, sidebarOverlapGeometry }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -165,6 +165,10 @@ import Security
         }
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
+        }
+        let geometry = [.sidebarPairGeometry, .sidebarOverlapGeometry].contains(productScenario)
+        if geometry, cohort?.grant.request.phase != .product {
+            report["reason"] = "signedSidebarGeometryCohortRequired"; save(); return 2
         }
         if productScenario == .physicalGestures {
             guard cohort?.grant.request.phase == .product, metrics != nil else {
@@ -275,6 +279,7 @@ import Security
         var naturalSiblingReturned = false
         var siblingCleanupProbe: NaturalYellowSibling?
         var mixedReturned = false
+        var geometryReturned = false
         var switchingMeasured = false
         var rapidSelectionMeasured = false
         var gestureSessionReleased = false
@@ -423,13 +428,20 @@ import Security
             }
             let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
-                                    exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false) async throws {
+                                    exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false, heldMember: UUID? = nil) async throws {
                 guard config.operatorRapid?.permits(config) != false else { throw Failure(reason: "operatorInputOrOriginalDesktopChanged") }
                 let target = targets[index]
                 var ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
                     verifiedDisplay: r4Display, verifiedHome: target.home, group: group, exactMember: exactMember)
                 if groupButtonOnly {
                     ids = ["native-held-group:" + group.uuidString, "stage-group-select:" + group.uuidString]
+                }
+                if let heldMember {
+                    guard geometry, let card = feed.stageEngine.heldGroups.first(where: { $0.id == group }),
+                          feed.groups.groups(in: card.scope).contains(where: { $0.id == group && $0.members.contains(where: {
+                              $0.id == heldMember && $0.windowHint == target.key
+                          }) }) else { throw Failure(reason: "heldMemberBindingLost") }
+                    ids = ["held-window:" + heldMember.uuidString]
                 }
                 controller.window?.contentView?.layoutSubtreeIfNeeded()
                 controller.window?.contentView?.displayIfNeeded()
@@ -543,6 +555,44 @@ import Security
                         "originalDeadlineUptime": until])
                     guard settled else { throw Failure(reason: "R4SelectionNotSettled") }
                 }
+            }
+            if geometry {
+                guard let cohort, let firstGroup = groupIDs[targets[0].window.number],
+                      let other = groupIDs[targets[1].window.number], let third = groupIDs[targets[2].window.number] else {
+                    throw Failure(reason: "geometryOriginalGroupsMissing")
+                }
+                let observer = SignedSidebarGeometry(cohort)
+                let target = targets[0], partner = targets[2]
+                func measure(_ label: String, group: UUID, chosen: Target, index: Int, visible: Set<UInt32>) async throws {
+                    guard let owner = feed.stageEngine.heldGroups.first?.owner,
+                          let member = feed.groups.groups(in: cohort.grant.request.scope).first(where: { $0.id == group })?
+                              .members.first(where: { $0.windowHint == chosen.key }) else { throw Failure(reason: "geometryMemberUnavailable") }
+                    func sample(_ step: String) async throws {
+                        guard feed.stageEngine.heldGroups.allSatisfy({ $0.owner == owner }), !feed.stageEngine.heldGroups.isEmpty else {
+                            throw Failure(reason: "geometryOwnerChanged")
+                        }
+                        try await observer.read(label: label, step: step, group: group, selected: member.id, generation: owner.generation)
+                    }
+                    try await sample("visible")
+                    try await selectR4(1, group: other, visible: [targets[1].window.number], phase: label + "/hide", requireSettlement: true)
+                    try await sample("held")
+                    try await selectR4(index, group: group, visible: visible, phase: label + "/memberTile", requireSettlement: true, heldMember: member.id)
+                    try await sample("restored1")
+                    try await sample("restored2")
+                }
+                try await selectR4(0, group: firstGroup, visible: [target.window.number], phase: "geometry/start", requireSettlement: true)
+                try await measure("singleton", group: firstGroup, chosen: target, index: 0, visible: [target.window.number])
+                guard let held = feed.stageEngine.heldGroups.first(where: { $0.id == third }) else { throw Failure(reason: "geometryPartnerNotHeld") }
+                try await IndependentStageGroupEditing.enqueue(.joinCurrent, held: held, in: feed, current: admitted).value()
+                guard let pair = feed.groups.groups(in: cohort.grant.request.scope).first(where: {
+                    Set($0.members.map(\.windowHint)) == [target.key, partner.key]
+                }), await waitForState(targets, visible: [target.window.number, partner.window.number], focus: target, seconds: 8) != nil else {
+                    throw Failure(reason: "geometryOriginalPairNotJoined")
+                }
+                try await measure(productScenario == .sidebarPairGeometry ? "pair" : "overlap", group: pair.id, chosen: partner,
+                                  index: 2, visible: [target.window.number, partner.window.number])
+                geometryReturned = true
+                break scenario
             }
             let cycles = min(50, max(1, config.iterations))
             if config.purpose == "hostCrash" {
@@ -1416,6 +1466,10 @@ import Security
             report["status"] = productScenario == .rapidTakeover ? "RAPID_TAKEOVER_HOST_RETURNED" : "RAPID_SELECTION_COMPLETE"
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
+        if geometryReturned && clean {
+            report["status"] = "SIDEBAR_GEOMETRY_HOST_RETURNED"
+            report["reason"] = "originalMemberSelectionsReturnedAwaitingIndependentGeometry"
+        }
         if gestureSessionReleased && clean {
             report["status"] = "PHYSICAL_GESTURE_HOST_RETURNED"
             report["reason"] = "originalHostReturnedAwaitingIndependentGestureAndWorkerEvidence"
@@ -1427,7 +1481,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {

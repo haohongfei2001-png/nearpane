@@ -80,6 +80,7 @@ static BOOL r4HostSignature(NSDictionary *host, NSString *phase, NSString *nonce
 }
 static BOOL r4Identifier(NSString *value) {
     if(![value isKindOfClass:NSString.class] || !value.length || value.length>320)return NO;
+    if([value hasPrefix:@"held-window:"]) return [[NSUUID alloc] initWithUUIDString:[value substringFromIndex:@"held-window:".length]] != nil;
     for(NSString *prefix in @[@"current-desktop-window:",@"native-space-window:",@"stage-group-select:",@"native-held-group:"])
         if([value hasPrefix:prefix] && value.length>prefix.length)return YES;
     return NO;

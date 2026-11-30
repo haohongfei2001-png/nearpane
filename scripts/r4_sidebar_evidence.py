@@ -330,6 +330,58 @@ def group_return(before, held, restored, ledger, group, selected):
                             "returned original window geometry")
 
 
+def verify_geometry_cases(geometry, root, paths, package, verify_installed_worker):
+    from r4_lifecycle_gate import verify_worker_archive, check_readback
+
+    kinds = set()
+    for case in geometry["cases"]:
+        # prepareHeldGroupEdit -> prepareForGroupEdit returns the previous worker
+        # before the product changes membership. Within a case every observation
+        # belongs to one live owner, and its own terminal and home pair are required.
+        worker, nonce = case["worker"], uuid(case["nonce"])
+        samples = [bound_sample(indexed(root, paths, path), worker, nonce)
+                   for path in (case["visible"],case["held"],*case["restored"])]
+        before, held, *restored = samples
+        members = {member_identity(r):r for r in before["members"]}
+        raw = verify_worker_archive(worker,paths,root,package,verify_installed_worker,nonce=nonce,phase="product",windows=members)
+        owner = raw["owner"]
+        require(uuid(owner["generation"]) == uuid(case["generation"]), "different original owner generation")
+        points = case["checkpoints"]
+        require(len(points) == len(samples) == 4, "missing original case boundary")
+        for stage,point,sample,path in zip(("visible","held","restored1","restored2"),points,samples,
+                                           (case["visible"],case["held"],*case["restored"]),strict=True):
+            request = indexed(root,paths,point["request"])
+            wal = indexed(root,paths,point["wal"])
+            require(point["sample"] == path and wal["owner"] == owner and wal.get("pending") is None
+                    and request["hostPID"] == sample["hostPID"] and request["hostBirth"] == sample["hostBirth"]
+                    and uuid(request["nonce"]) == nonce and uuid(request["generation"]) == uuid(owner["generation"])
+                    and uuid(request["group"]) == uuid(case["group"]) and uuid(request["selected"]) == uuid(case["selectedMember"])
+                    and request["step"] == stage, "different live worker, group or member inside one case")
+        ledger = indexed(root,paths,case["ledger"])
+        require(case["ledger"] == points[1]["wal"], "captured ledger differs from actual held observation")
+        group, selected = uuid(case["group"]), uuid(case["selectedMember"])
+        kind = group_layout(before,held,ledger,group)
+        require(all(indexed(root,paths,p["request"])["case"] == kind for p in points),"physical layout differs from measured case")
+        if kind != "singleton":
+            enrolled = [members[member_identity(r["original"]["window"])] for r in ledger["owned"] if uuid(r["group"]) == group]
+            require(len({rect(m["frame"])[2:] for m in enrolled}) == 2, "no real unequal-size pair")
+        kinds.add(kind)
+        press, request = [indexed(root,paths,case[k]) for k in ("press","pressRequest")]
+        expected = "held-window:"+selected
+        require(press["status"] == "ISSUED" and press["issued"] is True and press["axError"] == 0
+                and press["selectedIdentifier"].lower() == expected and uuid(press["nonce"]) == nonce
+                and [x.lower() for x in request["identifiers"]] == [expected] and uuid(request["nonce"]) == nonce
+                and (request["host"]["pid"],request["host"]["birth"]) == (worker["hostPID"],worker["hostBirth"])
+                and held["end"] < press["actionStartedUptime"] <= press["actionReturnedUptime"] < restored[0]["start"],
+                "missing actual exact member AX input between original held and restored reads")
+        group_return(before,held,restored,ledger,group,selected)
+        _, returned = check_readback(indexed(root,paths,case["homeRead"]),nonce,worker,"home")
+        require(set(returned) == set(members) and all(row[1] == before["home"] and row[2] is True and
+                all(abs(a-b) <= 1 for a,b in zip(row[0],rect(members[key]["frame"]))) for key,row in returned.items()),
+                "original worker and three home windows did not return")
+    require(kinds == {"singleton","pair","overlap"}, "missing actual singleton, unequal-size pair or stacked pair")
+
+
 def verify_sidebar_groups(name, data, root, paths, package, verify_installed_worker):
     from r4_lifecycle_gate import verify_worker_archive
     facts = data["observations"]
@@ -355,17 +407,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
         worker, nonce = session(run)
         group_selection(signed_raw(run["product"], worker, nonce))
         geometry = observation("geometryAndOrder")
-        worker, nonce = session(geometry)
-        kinds = set()
-        for case in geometry["cases"]:
-            before, held = [bound_sample(indexed(root, paths, case[k]), worker, nonce) for k in ("visible", "held")]
-            ledger = indexed(root, paths, case["ledger"])
-            require(uuid(ledger["owner"]["generation"]) == uuid(worker["generation"]), "different original ledger owner")
-            group = uuid(case["group"])
-            kinds.add(group_layout(before, held, ledger, group))
-            restored = [bound_sample(indexed(root, paths, path), worker, nonce) for path in case["restored"]]
-            group_return(before, held, restored, ledger, group, case["selectedMember"])
-        require(kinds == {"singleton", "pair", "overlap"}, "missing actual singleton, nonoverlapping pair or stacked pair")
+        verify_geometry_cases(geometry, root, paths, package, verify_installed_worker)
         mutual = observation("nativeMutualExclusion")
         worker, nonce = session(mutual)
         off, on, again = [bound_sample(indexed(root, paths, mutual[k]), worker, nonce) for k in ("off", "on", "offAgain")]

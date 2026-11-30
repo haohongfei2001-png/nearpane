@@ -1,0 +1,104 @@
+"""Exercise the offline geometry join. Cryptographic and worker raw replay have their own tests."""
+import copy
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+sys.path.insert(0,str(Path(__file__).parent/"acceptance/independent-stage"))
+from signed_cohort import disposable_mode, validate_scenario
+from r4_sidebar_evidence import verify_geometry_cases
+
+
+class GeometryCases(unittest.TestCase):
+    def test_signed_scope_requires_product_phase_with_original_fields(self):
+        base = dict(schema=1,nonce=str(uuid4()),purpose="product",iterations=10,profile="profile",output="phase",
+                    fixtures=[],r4Controller="Controller",systemHelper="SplitViewHelper")
+        for name in ("sidebarPairGeometry","sidebarOverlapGeometry"):
+            self.assertEqual(disposable_mode(name),("signed-cohort-geometry","geometry"))
+            config = dict(base,productScenario=name)
+            validate_scenario(config,{},None,())
+            for bad in (dict(config,purpose="restartLifecycle"),dict(config,stageWriter=True)):
+                with self.assertRaises(ValueError):
+                    validate_scenario(bad,{},None,())
+
+    def test_original_case_owner_press_and_geometry(self):
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        indexed = {}
+        def add(name, content):
+            indexed[name] = copy.deepcopy(content)
+            (root/name).write_text(json.dumps(content))
+            return name
+        cases = []
+        returned = {}
+        def check_home(raw, nonce, worker, mode):
+            return [10], returned[worker["generation"]]
+        for kind in ("singleton","pair","overlap"):
+            nonce, group, generation = map(str,(uuid4(),uuid4(),uuid4()))
+            ids = [str(uuid4()) for _ in range(3)]
+            worker = dict(hostPID=30,hostBirth=31,hostExecutable="/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+                          hostCDHash="1"*40,generation=generation)
+            owner = dict(generation=generation)
+            boxes = [[0,0,35,40], [14 if kind=="overlap" else 50,12,44,50], [5,62,20,30]]
+            members = [dict(pid=101+i,birth=80+i,number=21+i,frame=r,cgFrame=r,visible=True,atHome=True,
+                            minimized=False,space=10) for i,r in enumerate(boxes)]
+            selected = 0 if kind=="singleton" else 1
+            parked = {i for i in range(selected+1)}
+            records, tiles = [], []
+            for i in parked:
+                window = {k:members[i][k] for k in ("pid","birth","number")}
+                life = str(uuid4())
+                records.append(dict(group=group,member=ids[i],original=dict(lifetime=life,window=window),
+                                    hidden=dict(lifetime=life,window=window,hiddenSpaceID=13)))
+                tiles.append(dict(panel=9,identifier="held-window:"+ids[i],frame=boxes[i]))
+            ledger = dict(owner=owner,pending=None,owned=records)
+            base = dict(schema=1,event="sidebarGroupRead",nonce=nonce,home=10,stageManagerEnabled=False,
+                        display=[0,0,100,100],**{k:v for k,v in worker.items() if k!="generation"})
+            before = dict(base,start=1,end=2,members=members,frontToBack=[21,22,23])
+            held = dict(base,start=3,end=4,frontToBack=[],members=[
+                dict(m,visible=i not in parked,atHome=i not in parked,space=13 if i in parked else 10) for i,m in enumerate(members)],
+                cards=[dict(panel=9,identifier="native-held-group:"+group,frame=[0,0,100,100]),*tiles],intersections=[
+                    dict(members=["held-window:"+m for m in ids[:2]],point=[20,20],axStatus=0,receiver="held-window:"+ids[0])])
+            restored = dict(base,start=7,end=8,frontToBack=[members[selected]["number"],21] if selected else [21],
+                            members=[dict(m,focused=i==selected,visible=i in parked,atHome=i in parked) for i,m in enumerate(members)])
+            restored2 = dict(restored,start=9,end=10)
+            case = dict(nonce=nonce,group=group,selectedMember=ids[selected],generation=generation,worker=worker,checkpoints=[])
+            for step,row in zip(("visible","held","restored1","restored2"),(before,held,restored,restored2),strict=True):
+                prefix = kind+"-"+step
+                request = dict(hostPID=30,hostBirth=31,nonce=nonce,generation=generation,group=group,selected=ids[selected],step=step,
+                               **{"case":kind})
+                file = add(prefix+".json",row)
+                point = dict(sample=file,request=add(prefix+".request",request),wal=add(prefix+".wal",ledger))
+                case["checkpoints"].append(point)
+                if step in ("visible","held"):
+                    case[step] = file
+                else:
+                    case.setdefault("restored",[]).append(file)
+                if step == "held":
+                    case["ledger"] = point["wal"]
+            target = "held-window:"+ids[selected]
+            case.update(homeRead=add(kind+"home",{}),
+                        press=add(kind+"press",dict(status="ISSUED",issued=True,axError=0,nonce=nonce,selectedIdentifier=target,
+                                                    actionStartedUptime=5,actionReturnedUptime=6)),
+                        pressRequest=add(kind+"pressRequest",dict(nonce=nonce,identifiers=[target],host=dict(pid=30,birth=31))))
+            returned[generation] = {(m["pid"],m["birth"],m["number"]):(tuple(m["frame"]),10,True) for m in members}
+            cases.append(case)
+        def replay():
+            verify_geometry_cases({"cases":cases},root,set(indexed),{},None)
+        with patch("r4_lifecycle_gate.verify_worker_archive",side_effect=lambda w,*a,**kw:{"owner":{"generation":w["generation"]}}), \
+             patch("r4_lifecycle_gate.check_readback",side_effect=check_home):
+            replay()
+            for key,field,value in ((cases[1]["checkpoints"][0]["wal"],"owner",{"generation":cases[0]["generation"]}),
+                                    (cases[2]["press"],"actionStartedUptime",3),(cases[0]["press"],"issued",False)):
+                with self.subTest(field=field):
+                    original = indexed[key]
+                    (root/key).write_text(json.dumps(dict(original,**{field:value})))
+                    with self.assertRaises(ValueError): replay()
+                    (root/key).write_text(json.dumps(original))
+
+
+if __name__ == "__main__":
+    unittest.main()

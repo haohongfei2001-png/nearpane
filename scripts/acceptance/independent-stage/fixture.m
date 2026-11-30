@@ -8,7 +8,7 @@
 #import <unistd.h>
 
 static NSString *directory, *nonce;
-static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount;
+static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount, signedGeometry;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
@@ -149,7 +149,7 @@ static void writeState(void) {
         @"applicationActive":@(NSApp.isActive),@"lastFocusSequence":@(lastFocusSequence),
         @"focusActivationRequested":@(lastActivationRequested),
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
-    if(signedCohort)state[@"signedFixtureMode"]=signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
+    if(signedCohort)state[@"signedFixtureMode"]=signedGeometry?@"geometry":signedSiblingCount?@"sibling-count":(signedYellowObserve?@"yellow-observe":@"ordinary");
     if (yellowFocusProbe) {
         state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
         if (applicationHideProbe) {
@@ -366,7 +366,8 @@ int main(int argc,const char **argv) {
         physicalGestureReceipt=argc==6 && strcmp(argv[5],"physical-gesture")==0;
         signedYellowObserve=argc==6 && strcmp(argv[5],"signed-cohort-yellow-observe")==0;
         signedSiblingCount=argc==6 && strcmp(argv[5],"signed-cohort-sibling-count")==0;
-        signedCohort=signedYellowObserve || signedSiblingCount || (argc==6 && strcmp(argv[5],"signed-cohort")==0);
+        signedGeometry=argc==6 && strcmp(argv[5],"signed-cohort-geometry")==0;
+        signedCohort=signedGeometry || signedYellowObserve || signedSiblingCount || (argc==6 && strcmp(argv[5],"signed-cohort")==0);
         if(argc!=5 && !physicalGestureReceipt && !signedCohort) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
@@ -410,7 +411,7 @@ int main(int argc,const char **argv) {
         [NSApp finishLaunching];
         documents=[NSMutableArray array];fields=[NSMutableArray array];
         for(NSInteger i=0;i<count;i++) {
-            appendDocument(NSMakeRect(120+offset+i*280,180,250,170),
+            appendDocument(NSMakeRect(120+offset+i*280,180,signedGeometry && count==1 ? 326 : 250,signedGeometry && count==1 ? 206 : 170),
                 i==0?(offset==0?NSColor.systemRedColor:NSColor.systemGreenColor):NSColor.systemBlueColor);
         }
         if(applicationHideProbe){
