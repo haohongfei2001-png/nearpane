@@ -49,6 +49,8 @@ Swift 在 WAL 前与派发前识别原前台有证 noValue；worker 在取 slot 
 
 生命周期验收现在将常规产品、仅终止原 Host 子进程、原 worker 归还和同资料重启串在一起；到达、关闭及原 fixture 应用退出继续由同一重启 Host 测量。完整产品、原窗口双读与清理仍是运行前置。独立分组测量另用三个原窗测跨应用双窗组、单窗组与各指定成员，程序接线合并后 61 项 runner 回归通过。实际性能与实际生命周期按每次原始运行另记。
 
+同版 `279eefe1` Release 在实体 Mac 完成另一轮快速选择。三次点击相隔 155.240 / 155.128 ms，三次实际排队 1.665 / 68.794 / 34.204 ms；A/B 完结时仍保留新请求，最终 C 的原成员和焦点双确认。C 的首次变化 732.892 ms、整组可用 924.625 ms、双确认 995.236 ms、保留任务结束 1038.881 ms、事务结束 1038.918 ms；本次无可归属的呈帧读数。三窗双归还、两 fixture 退出 0、原完整 Space 目录及台前调度开关恢复，外部控制台原前台 PID 和 AX 窗口与结尾读数不匹配。前一次未派发的 HID 阻断记录仍保留。[实体快速选择证据](../verification/independent-stage/target-rapid-279eefe1/completed/manifest.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16

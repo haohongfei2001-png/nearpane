@@ -1,0 +1,126 @@
+{
+  "actualR4Inputs": 3,
+  "allOriginalsHomeTwice": true,
+  "candidateCDHash": "c566e3c96837c9b4ebd85546c01ec2503ae8247f",
+  "candidateHostSHA256": "e704d30a351d54f8ebe24153afa0506894439b7115d22184337049513fefb32f",
+  "caseMetricsMS": [
+    {
+      "completePhysicalConfirmation": null,
+      "feedbackPresented": null,
+      "firstWindowChangeObserved": null,
+      "inputQueueWait": 1.665,
+      "targetGroupUsableObserved": null,
+      "transactionWorkFinished": 224.399
+    },
+    {
+      "completePhysicalConfirmation": null,
+      "feedbackPresented": null,
+      "firstWindowChangeObserved": null,
+      "inputQueueWait": 68.794,
+      "targetGroupUsableObserved": null,
+      "transactionWorkFinished": 189.643
+    },
+    {
+      "completePhysicalConfirmation": 995.236,
+      "feedbackPresented": null,
+      "firstWindowChangeObserved": 732.892,
+      "inputQueueWait": 34.204,
+      "targetGroupUsableObserved": 924.625,
+      "transactionWorkFinished": 1038.918
+    }
+  ],
+  "compressedObservationsSHA256": "eb7773f58cd20184dca915488851ad91807abade7df56ce2330f6a18f3949304",
+  "distinctEpochs": 1,
+  "distinctGroups": 3,
+  "distinctRequests": 3,
+  "engineResult": "FOREIGN_ENGINE_PASS",
+  "feedbackFrameRecords": 0,
+  "finalGroupBindingTwice": true,
+  "fixtureQuitExitCodes": [
+    0,
+    0
+  ],
+  "inputIntervalMS": [
+    155.24,
+    155.128
+  ],
+  "originalEvidenceSHA256": {
+    "context-after.json": {
+      "bytes": 2182,
+      "sha256": "eafc8843783765d3954157fcf92f28db6ff0c33485bf076af267697cb4e5c5a1"
+    },
+    "context-before.json": {
+      "bytes": 2182,
+      "sha256": "cb65b1ba7642058f546316936ada287c48401d95f33a63e7af50f1b064d239a6"
+    },
+    "desktop/actions.jsonl": {
+      "bytes": 3944,
+      "sha256": "84e785c1af2db2078cd62945e64c95fe90d830417ebefb4531d10753558b8cb2"
+    },
+    "execution.json": {
+      "bytes": 2448,
+      "sha256": "c8eef84a4a4811f927227b980a6403f72cd9ec8340cd84aa0ce5aff20d13f630"
+    },
+    "runtime/engine-result.json": {
+      "bytes": 4624,
+      "sha256": "f5c4ef596ade9dcbd2dd6c87e8a7ae4e4dbb5569b43556311f3c313f8addd5e7"
+    },
+    "runtime/fixture-cleanup.json": {
+      "bytes": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    "runtime/product.stderr.log": {
+      "bytes": 331587,
+      "sha256": "23490058c4262ad8a1b31db67bc4ea9d2a79f3b75f3ea6b82a6f6a65c6ec7bda"
+    },
+    "runtime/product/feedback-frames.jsonl": {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "runtime/product/product-result.json": {
+      "bytes": 71894,
+      "sha256": "8d5b0f5a0dc6b982221fbb8d0dbe4b779ae0cbc822438ea1594b84be1d572e4d"
+    },
+    "runtime/product/r4-press-47fdff16-ad31-47f5-8982-3f62d3cfe6f0.result.json": {
+      "bytes": 4113,
+      "sha256": "209426d916caa30358b774f7df69df416aa7fe1dce1ac052a5c832f88edebbf3"
+    },
+    "runtime/product/r4-press-71a5901f-a0a5-4991-b35d-af59af3e5c25.result.json": {
+      "bytes": 4114,
+      "sha256": "f7615933224aa01a666bf83f92dc1f5fc458b159d1cd5945632c6a3fb52c2449"
+    },
+    "runtime/product/r4-press-81275196-caf5-46c1-922d-cf8b79d5f1b2.result.json": {
+      "bytes": 4117,
+      "sha256": "ebb13e5d9d570c4e643b8fd150dfb6df696e89aa407435cdc56c99d217879a4c"
+    },
+    "runtime/product/selection-timing.json": {
+      "bytes": 7149,
+      "sha256": "682854960093613517a8cf51fa5c2999530c98f82f24b34c3b8d52dc9a679d3a"
+    },
+    "runtime/summary.json": {
+      "bytes": 88962,
+      "sha256": "205fd652e472ede9a79a60134e96c49f3090afab7992f97069096027b99c9cbb"
+    }
+  },
+  "predecessorsPreservedNextPending": true,
+  "productResult": "RAPID_SELECTION_COMPLETE",
+  "qualificationGranted": false,
+  "scope": {
+    "completeInventoryRestored": true,
+    "desktopCleanupErrors": [],
+    "desktopsCreated": 1,
+    "desktopsRemoved": 1,
+    "externalConsoleFocusRestored": false,
+    "foreignApplicationActivationRequested": false,
+    "managedDisplayAndCurrentRestored": true,
+    "nativeStage": [
+      "1",
+      "0",
+      "1"
+    ],
+    "nativeStageRestoredBeforeReturningDesktop": true,
+    "outstanding": []
+  },
+  "sourceSHA": "279eefe16db6281918224fd5b881f67f45be4083",
+  "system": "Mac17,3/macOS 27.0/26A428"
+}
