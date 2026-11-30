@@ -61,6 +61,55 @@ import NearpaneOrdinaryWindowRuntime
         }
     }
     private var minimizationProof: MinimizationReadProof?
+    struct DirectoryBindingIdentity: Equatable {
+        var lifetime: UUID, receiver: ObjectIdentifier, readOnly: Bool
+    }
+    struct DirectoryReadState: Equatable {
+        var owner: StageEngineOwner, metadata: StageMetadataReadScope
+        var scope: StageGroupScope, sequence: UInt64, topology: String
+        var snapshot: DesktopSnapshot, windows: [NativeSpaceWindow: StageWindowState]
+        var bindings: [NativeSpaceWindow: DirectoryBindingIdentity]
+        var claims: [NativeSpaceWindow: VisibilityClaim], leases: [NativeSpaceWindow: ObjectIdentifier]
+        var home: OrdinaryDesktopIdentity, input: [UInt32]
+    }
+    @MainActor final class ClosingDirectory {
+        let token: CurrentDesktopWindows.DirectoryBoundary, state: DirectoryReadState
+        private var consumed = false
+        init(token: CurrentDesktopWindows.DirectoryBoundary, state: DirectoryReadState) {
+            self.token = token; self.state = state
+        }
+        func take(matching current: DirectoryReadState?, from feed: CurrentDesktopWindows) -> DesktopSnapshot? {
+            guard !consumed else { return nil }
+            consumed = true
+            guard current == state else { feed.discardClosingDirectory(); return nil }
+            return feed.consumeClosingDirectory(token, within: state.metadata)
+        }
+    }
+    private var closingDirectory: ClosingDirectory?
+    private var postWriteScope: (metadata: StageMetadataReadScope, owner: StageEngineOwner)?
+    private var activeDirectoryReads = 0
+
+    private func discardDirectoryBoundary() {
+        closingDirectory = nil; postWriteScope = nil
+        feed?.discardClosingDirectory()
+    }
+
+    func willWrite(_ command: StageWindowCommand) { discardDirectoryBoundary() }
+
+    private func directoryReadState(owner: StageEngineOwner, within metadata: StageMetadataReadScope) -> DirectoryReadState? {
+        guard !Task.isCancelled, activeDirectoryReads == 1, owner.backend == .spaces, self.owner == .spaces, releaseInput == nil,
+              minimizationProof == nil, postWriteScope?.metadata == metadata, postWriteScope?.owner == owner,
+              hasMetadataReadScope(metadata, owner: owner), metadata.purpose == .hide || metadata.purpose == .show,
+              let home, let snapshot = lastSnapshot, let sample = lastSample,
+              sequence > 0, sample.sequence == sequence, sample.windows == lastStates,
+              sample.scope == scope, sample.generation == generation, owner.generation == generation,
+              snapshot.topologyFingerprint == topology, snapshot.sessionID == session else { return nil }
+        return .init(owner: owner, metadata: metadata, scope: scope, sequence: sequence, topology: topology,
+            snapshot: snapshot, windows: lastStates,
+            bindings: bindings.mapValues { .init(lifetime: $0.lifetime, receiver: ObjectIdentifier($0.monitor), readOnly: $0.readOnly) },
+            claims: claims, leases: leases.mapValues { ObjectIdentifier($0) }, home: home,
+            input: NativeSelectionPermit.inputCounters())
+    }
 
     func preparePictures(leavingFor target: UUID) { pendingDeparture = (target, sequence) }
     func endPicturePreparation() { pendingDeparture = nil }
@@ -179,6 +228,7 @@ import NearpaneOrdinaryWindowRuntime
     func contains(pid: pid_t) -> Bool { bindings.keys.contains(where:{ $0.pid == pid }) }
     func hasVisibilityClaim(_ window: NativeSpaceWindow) -> Bool { claims[window] != nil }
     func discard(_ departure: StageWindowDeparture) {
+        discardDirectoryBoundary()
         guard claims[departure.window] == nil, bindings[departure.window]?.lifetime == departure.lifetime else { return }
         feed?.stageGallery?.cancelPendingPicture(departure.window, lifetime: departure.lifetime)
         bindings.removeValue(forKey: departure.window)
@@ -186,6 +236,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func closedWindows() async throws -> [StageWindowDeparture] {
+        discardDirectoryBoundary()
         guard let feed, let snapshot = await feed.readAfterAction(), let access = hostAccess else { return [] }
         let (_, present) = try await roster(snapshot, access: access) {
             !Task.isCancelled && (self.available() || self.restoreAvailable())
@@ -218,7 +269,7 @@ import NearpaneOrdinaryWindowRuntime
             authorizedLifetimes[state.window] == state.lifetime && leases[state.window] != nil
     }
 
-    func beginRelease() { releaseInput = NativeSelectionPermit.inputCounters() }
+    func beginRelease() { discardDirectoryBoundary(); releaseInput = NativeSelectionPermit.inputCounters() }
 
     func endedOwnership() {
         cancelMetadataReadScopes()
@@ -1131,6 +1182,7 @@ import NearpaneOrdinaryWindowRuntime
     func readMinimizationTransition(_ requested: StageGroupScope, owner: StageEngineOwner,
                                     intent: StageWindowMinimization, baseline: StageWindowSample,
                                     within metadata: StageMetadataReadScope?) async throws -> StageWindowSample {
+        discardDirectoryBoundary()
         guard requested == scope, owner.backend == .spaces, releaseInput == nil,
               minimizationContextCurrent(intent, owner), baseline.scope == scope, baseline.generation == generation,
               let current = minimizationTopology(intent, owner),
@@ -1223,15 +1275,18 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func endMetadataReadScope(_ metadata: StageMetadataReadScope) {
+        if postWriteScope?.metadata == metadata || closingDirectory?.state.metadata == metadata { discardDirectoryBoundary() }
         guard metadataScopes.removeValue(forKey: metadata) != nil else { return }
         feed?.endMetadataReadScope(metadata)
     }
 
     func cancelMetadataReadScopes() {
+        discardDirectoryBoundary()
         for metadata in Array(metadataScopes.keys) { endMetadataReadScope(metadata) }
     }
 
     func readBystanders(of command: StageWindowCommand, measured: SurfaceRect, owner: StageEngineOwner) async throws -> StageWindowSample {
+        discardDirectoryBoundary()
         guard command.action == .hide, !command.restoring, command.generation == generation,
               let binding = bindings[command.before.window], binding.lifetime == command.before.lifetime,
               !binding.readOnly, claims[command.before.window] == nil else { throw StageSwitchError.ownership }
@@ -1245,9 +1300,11 @@ import NearpaneOrdinaryWindowRuntime
                       coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil,
                       transition: MinimizationReadProof? = nil) async throws -> StageWindowSample {
         let metadata: StageMetadataReadScope?
+        if supplied == nil || supplied != postWriteScope?.metadata || candidate != nil || measured != nil ||
+            transition != nil || heldPreparationCurrent != nil || coordinatedOpening != nil { discardDirectoryBoundary() }
         if let supplied {
             guard metadataScopes[supplied] == owner, feed?.hasMetadataReadScope(supplied) == true
-            else { throw StageSwitchError.interrupted }
+            else { discardDirectoryBoundary(); throw StageSwitchError.interrupted }
             metadata = supplied
         } else { metadata = try await beginMetadataReadScope(owner: owner) }
         defer { if supplied == nil, let metadata { endMetadataReadScope(metadata) } }
@@ -1269,6 +1326,23 @@ import NearpaneOrdinaryWindowRuntime
         let readStarted = ProcessInfo.processInfo.systemUptime
         let tracing = ProcessInfo.processInfo.environment["NP_SPACES_LAUNCH_TRACE"] != nil
         let initialAttempt = sequence == 0 && bindings.isEmpty && claims.isEmpty && self.owner == nil
+        activeDirectoryReads += 1
+        if activeDirectoryReads > 1 { discardDirectoryBoundary() }
+        defer { activeDirectoryReads -= 1 }
+        // Consume before the first suspension. D1-P1-D2 / D2-P2-D3 share only
+        // D2's directory boundary; P2 still reads every original AX receiver,
+        // membership, focus and physical state, then requires a new closing D3.
+        let boundary = closingDirectory
+        closingDirectory = nil
+        let allowsBoundary = !initialAttempt && candidate == nil && measured == nil && transition == nil &&
+            heldPreparationCurrent == nil && coordinatedOpening == nil && releaseInput == nil
+        let sharedOpening: DesktopSnapshot?
+        if allowsBoundary, let boundary, let metadata, let feed {
+            sharedOpening = boundary.take(matching: directoryReadState(owner: owner, within: metadata), from: feed)
+        } else {
+            feed?.discardClosingDirectory()
+            sharedOpening = nil
+        }
         var step = "fresh-directory", reading: NativeSpaceWindow?, completed = false
         var guardRejection: [String: Any]?, observationPhase: String?
         var rosterRejection: [String: Any]?, rejectedRoster: DesktopSnapshot?
@@ -1305,6 +1379,7 @@ import NearpaneOrdinaryWindowRuntime
              "physicalSessionPhaseIncludesQueueAndActorResume": true, "asynchronousPermitDurationsMayOverlap": true]
         }
         defer {
+            if !completed { discardDirectoryBoundary() }
             // This predicate belongs to one initial selection, not the lifetime
             // of the subsequently enrolled owner or any later selection.
             if initialAttempt { initialSelectionCurrent = nil }
@@ -1415,7 +1490,9 @@ import NearpaneOrdinaryWindowRuntime
             coordinatedStaging = token; staging = token
         }
         let openingRead: DesktopSnapshot?
-        if let staging {
+        if let sharedOpening {
+            openingRead = sharedOpening
+        } else if let staging {
             let cancellation = staging.cancellation
             openingRead = await withTaskCancellationHandler {
                 await feed.readAfterAction(staging: staging, within: metadata)
@@ -1740,6 +1817,10 @@ import NearpaneOrdinaryWindowRuntime
             }
             lastSnapshot = last; lastStates = states; lastSample = sample
         }
+        if allowsBoundary, let metadata, let state = directoryReadState(owner: owner, within: metadata),
+           let token = feed.retainClosingDirectory(last, within: metadata) {
+            closingDirectory = .init(token: token, state: state)
+        }
         IndependentStageTrace.record("witness-read-completed", ["sequence": sequence, "windows": states.count,
             "managed": states.values.filter(mayManage).count, "roster": keys.count,
             "focusPID": focus?.pid ?? 0, "focusWindow": focus?.number ?? 0,
@@ -1748,6 +1829,7 @@ import NearpaneOrdinaryWindowRuntime
             "unchangedPermitTiming": unchangedPermitTiming(),
             "openingRosterMetrics": openingRosterMetrics ?? [:], "closingRosterMetrics": closingRosterMetrics ?? [:],
             "openingDirectoryMS": (directoryReady - readStarted) * 1000,
+            "sharedOpeningDirectory": sharedOpening != nil,
             "bindingMS": (bindingsReady - directoryReady) * 1000,
             "physicalWindowsMS": (physicalReady - bindingsReady) * 1000,
             "closingDirectoryMS": (ProcessInfo.processInfo.systemUptime - physicalReady) * 1000])
@@ -1756,6 +1838,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func cancelArrivals(unlessFocusedPID pid: Int32? = nil) {
+        discardDirectoryBoundary()
         if let pid, arrivalAttempt?.pid == pid { return }
         arrivalEpoch &+= 1
         arrivalAttempt = nil
@@ -1769,6 +1852,7 @@ import NearpaneOrdinaryWindowRuntime
     /// start a read-only creation subscription. Unsupported AX notifications give no admission.
     func armArrivals(in store: StageGroupStore, authorized: [NativeSpaceWindow: UUID],
                      current: @MainActor () -> Bool) async {
+        discardDirectoryBoundary()
         guard current(), let sample = lastSample, let baseline = store.arrivalBaseline(sample),
               let source = bindings[baseline.source], !source.readOnly, authorized[baseline.source] == source.lifetime else {
             cancelArrivals(); return
@@ -1790,6 +1874,7 @@ import NearpaneOrdinaryWindowRuntime
 
     /// Called only from the idle read lane. Provisional reads cannot authorize or publish a target.
     func consumeArrival(in store: StageGroupStore, owner: StageEngineOwner, current: @MainActor () -> Bool) async throws -> Bool {
+        discardDirectoryBoundary()
         guard let watch = arrivalWatch, current(), let feed, let before = lastSample,
               let baseline = store.arrivalBaseline(before), baseline.group == watch.group,
               baseline.source == watch.source, store.directory.hasSameWindowGroups(as: watch.directory, in: scope) else { return false }
@@ -1845,12 +1930,20 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func expectVisibility(_ c: StageWindowCommand, nativeID: UInt64, frame: SurfaceRect?) {
+        discardDirectoryBoundary()
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], b.lifetime == c.before.lifetime,
               let owner, let frame else { return }
         if c.action == .hide { claims[c.before.window] = .init(backend:owner,frame:frame,member:nativeID) }
         if c.action == .show {
             claims.removeValue(forKey:c.before.window)
             feed?.stageGallery?.cancelPendingPicture(c.before.window, lifetime: c.before.lifetime)
+        }
+        if owner == .spaces, !c.restoring,
+           (c.action == .hide && c.before.visibility == .visible) || (c.action == .show && c.before.visibility == .stageSpace) {
+            let expectedPurpose: StageMetadataReadScope.Purpose = c.action == .hide ? .hide : .show
+            let scopes = metadataScopes.filter { $0.key.purpose == expectedPurpose &&
+                $0.value.generation == c.generation && hasMetadataReadScope($0.key, owner: $0.value) }
+            if scopes.count == 1, let active = scopes.first { postWriteScope = (active.key, active.value) }
         }
     }
 
@@ -1930,6 +2023,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) async throws {
+        discardDirectoryBoundary()
         guard c.scope == scope, c.generation == generation, let b = bindings[c.before.window], !b.readOnly, b.lifetime == c.before.lifetime,
               lastStates[c.before.window] == c.before, c.before.visibility == .visible, let home, let snapshot = lastSnapshot,
               let order = snapshot.scopes.first(where: { $0.displayID == display })?.records,

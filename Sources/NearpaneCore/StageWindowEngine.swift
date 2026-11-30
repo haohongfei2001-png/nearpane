@@ -52,6 +52,9 @@ public struct StageMetadataReadScope: Hashable, Sendable {
     func permits(_ owner: StageEngineOwner, restoring: Bool) -> Bool
     func mayManage(_ state: StageWindowState) -> Bool
     func beginRelease()
+    /// Revoke any shared observation boundary before native preparation or an
+    /// ordinary writer can suspend and admit a new operation.
+    func willWrite(_ command: StageWindowCommand)
     func expectVisibility(_ command: StageWindowCommand, nativeID: UInt64, frame: SurfaceRect?)
     func confirmsSystemReturn(_ window: StageWindowReturn) async -> Bool
 }
@@ -85,6 +88,7 @@ public extension StageEngineWindowWitness {
         throw StageSwitchError.unavailable
     }
     func beginRelease() {}
+    func willWrite(_ command: StageWindowCommand) {}
     func expectVisibility(_ command: StageWindowCommand, nativeID: UInt64, frame: SurfaceRect?) {}
     func confirmsSystemReturn(_ window: StageWindowReturn) async -> Bool { false }
 }
@@ -670,6 +674,7 @@ struct PreparedStageActivation {
             try requireUnsentIntent()
             lastReadSequence = checked.sequence
         }
+        witness.willWrite(c)
         switch c.action {
         case .place, .focus:
             try await witness.ordinary(c,valid:{ [weak self] in

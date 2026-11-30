@@ -41,6 +41,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     private func revokeManagementObservation() {
+        directoryBoundary = nil
         discardForegroundDisplay()
         managementPendingReadID = nil
         managementSnapshot = nil
@@ -708,6 +709,50 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     @ObservationIgnored private var foregroundDisplay: ForegroundDisplay?
     @ObservationIgnored private var latestReadIdentity: ReadIdentity?
     @ObservationIgnored private var displayedReadIdentity: ReadIdentity?
+    /// A closing directory may be the next observation's opening boundary. The
+    /// token carries no physical state or write permission and can be consumed
+    /// once, synchronously, only in the original ready metadata reservation.
+    struct DirectoryBoundary: Equatable { fileprivate let id: UUID }
+    private struct ClosingDirectory {
+        let token: DirectoryBoundary, metadata: StageMetadataReadScope
+        let identity: ReadIdentity, snapshot: DesktopSnapshot
+    }
+    @ObservationIgnored private var directoryBoundary: ClosingDirectory?
+    @ObservationIgnored var directoryBoundaryClock: (@MainActor () -> TimeInterval)?
+
+    func retainClosingDirectory(_ value: DesktopSnapshot, within metadata: StageMetadataReadScope) -> DirectoryBoundary? {
+        directoryBoundary = nil
+        guard let identity = latestReadIdentity, identity.producer != nil,
+              directoryBoundaryIsCurrent(value, identity: identity, within: metadata) else { return nil }
+        let token = DirectoryBoundary(id: UUID())
+        directoryBoundary = .init(token: token, metadata: metadata, identity: identity, snapshot: value)
+        return token
+    }
+
+    func consumeClosingDirectory(_ token: DirectoryBoundary, within metadata: StageMetadataReadScope) -> DesktopSnapshot? {
+        let closing = directoryBoundary
+        directoryBoundary = nil
+        guard let closing, closing.token == token, closing.metadata == metadata,
+              directoryBoundaryIsCurrent(closing.snapshot, identity: closing.identity, within: metadata) else { return nil }
+        return closing.snapshot
+    }
+
+    func discardClosingDirectory() { directoryBoundary = nil }
+
+    private func directoryBoundaryIsCurrent(_ value: DesktopSnapshot, identity: ReadIdentity,
+        within metadata: StageMetadataReadScope) -> Bool {
+        let now = directoryBoundaryClock?() ?? ProcessInfo.processInfo.systemUptime
+        guard !Task.isCancelled, metadata.purpose == .hide || metadata.purpose == .show,
+              hasMetadataReadScope(metadata), events != nil, observationRequested, sessionAvailable(),
+              pending == nil, admittedObserver == nil, managementPendingReadID == nil,
+              identity.epoch == epoch, identity.revision == revision, identity == latestReadIdentity,
+              managementSnapshot == value, value.sessionID == session, value.revision == revision,
+              value.isStructurallyValid, value.topologyConsistent, let native = value.native,
+              native.catalogComplete == true, !native.windowLimitReached,
+              native.endedUptime.isFinite, now.isFinite,
+              now >= native.endedUptime, now - native.endedUptime <= 0.1 else { return false }
+        return true
+    }
 
     /// Publishing a real sample is not successful selection or window authority.
     /// In particular, a late good result cannot overwrite a newer nil failure at
@@ -920,6 +965,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// Close ordinary admission first. Every already-admitted producer and the
     /// exact observer publication turn finish normally before foreground reads.
     func acquireMetadataReadScope(_ scope: StageMetadataReadScope, current: @MainActor () -> Bool) async throws {
+        directoryBoundary = nil
         discardForegroundDisplay()
         let expected = epoch, started = ProcessInfo.processInfo.systemUptime
         func valid() -> Bool {
@@ -953,6 +999,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     }
 
     func endMetadataReadScope(_ scope: StageMetadataReadScope) {
+        if directoryBoundary?.metadata == scope { directoryBoundary = nil }
         if let reservation = metadataReservation, reservation.scope == scope {
             if var candidate = foregroundDisplay, candidate.metadata == scope {
                 if !Task.isCancelled, reservation.epoch == epoch, reservation.ready, pending == nil,
@@ -1338,6 +1385,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     /// A gesture cannot use a coalesced inventory that started before its input or before its AX write.
     func readAfterAction(staging: InitialDirectoryStaging? = nil,
                          within metadata: StageMetadataReadScope? = nil) async -> DesktopSnapshot? {
+        directoryBoundary = nil
         let enteringEpoch = epoch
         while metadata == nil && metadataReservation != nil {
             guard !Task.isCancelled, enteringEpoch == epoch else { return nil }
@@ -1459,6 +1507,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
     private func readOutcome(staging: InitialDirectoryStaging? = nil, within metadata: StageMetadataReadScope? = nil,
                              observer: UUID? = nil, idleAttempt: IdleObserverReadAttempt? = nil,
                              publication: ObserverReadReceipt? = nil) async -> ReadOutcome? {
+        directoryBoundary = nil
         let readCallStarted = ProcessInfo.processInfo.systemUptime
         let enteringEpoch = epoch, enteringRevision = revision
         publication?.identity = .init(epoch: enteringEpoch, revision: enteringRevision, producer: nil)

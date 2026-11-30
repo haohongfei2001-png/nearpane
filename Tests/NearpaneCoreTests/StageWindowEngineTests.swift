@@ -47,6 +47,7 @@ import Testing
     var withdrawal: Withdrawal = .denied
     var loseHideTransportAfterAdmission: Bool?
     var afterPrepare: ((StageWindowCommand) -> Void)?
+    var beforeWrite: ((StageWindowCommand) -> Void)?
     var onPrimitiveHealth: ((StageWindowCommand) -> Void)?
     var beforeHealth: (() -> Void)?
     var duringHealth: (@MainActor () async throws -> Void)?
@@ -129,6 +130,7 @@ import Testing
         return .init(scope:self.scope,generation:epoch,sequence:sequence,workArea:displayArea,windows:windows,focus:focus,nativeID:22,
                      frontToBack: stacking.filter { windows[$0]?.visibility == .visible })
     }
+    func willWrite(_ c: StageWindowCommand) { beforeWrite?(c) }
     func ordinary(_ c: StageWindowCommand, valid: @escaping @MainActor () -> Bool) throws {
         guard valid() else { throw StageSwitchError.interrupted }
         ordinaryEffects.append(c.action)
@@ -518,6 +520,37 @@ import Testing
             scope: fixture.scope, nativeID: pre.nativeID, action: .focus, before: try #require(pre.windows[keys[1]]),
             restoring: false, restoreFrame: nil)
         return (session, fixture, pre, command)
+    }
+
+    @Test(arguments: ["hide", "show", "place", "focus"])
+    func everyWriterRevokesSharedDirectoryBeforeNativeAdmission(_ operation: String) async throws {
+        let (session, fixture, _, focus) = try await focusPreflight()
+        let action: StageWindowAction
+        var before = focus.before
+        switch operation {
+        case "hide": action = .hide
+        case "show":
+            action = .show
+            fixture.visible[before.window] = before
+            before.visibility = .stageSpace; before.hiddenSpaceID = 60
+            fixture.windows[before.window] = before
+        case "place": action = .place(.init(x: 100, y: 100, width: 120, height: 80))
+        default: action = .focus
+        }
+        let command = StageWindowCommand(intent: UUID(), group: focus.group, member: focus.member,
+            generation: focus.generation, scope: focus.scope, nativeID: focus.nativeID, action: action,
+            before: before, restoring: false, restoreFrame: action == .show ? before.frame : nil)
+        var revoked = [StageWindowCommand]()
+        fixture.beforeWrite = { [unowned fixture] c in
+            #expect(fixture.prepared.isEmpty && fixture.writeIntents.isEmpty && fixture.ordinaryCommands.isEmpty)
+            revoked.append(c)
+        }
+        fixture.afterPrepare = { _ in #expect(revoked == [command]) }
+        fixture.afterVisibilityWrite = { #expect(revoked == [command]) }
+        try await session.dispatch(command)
+        #expect(revoked == [command])
+        if operation == "place" || operation == "focus" { #expect(fixture.ordinaryCommands == [command]) }
+        else { #expect(fixture.writeIntents.contains(command.intent)) }
     }
 
     @Test(arguments: [false, true])
