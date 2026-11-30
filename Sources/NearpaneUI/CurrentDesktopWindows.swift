@@ -1150,7 +1150,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
                 "pendingRead": pending != nil, "admittedObserver": admittedObserver != nil,
                 "reservedMetadata": metadataReservation != nil, "revision": revision,
                 "capturesPending": gate.pendingCount, "capturesSuspended": gate.suspended,
-                "permitsCapture": gate.permitsCapture]
+                "permitsCapture": gate.permitsCapture, "lastUnconfirmedStop": WindowFrameStream.lastUnconfirmedStop as Any? ?? NSNull()]
     }
     #endif
     func changed() { events?.yield(()) }

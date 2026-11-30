@@ -100,6 +100,29 @@ import Testing
         next.resume()
     }
 
+    @Test func lateNativeTerminationReleasesOnlyItsOriginalFailedCapture() async throws {
+        let gate = StagePreviewCaptureGate()
+        let first = try #require(gate.begin()), second = try #require(gate.begin())
+        let hold = gate.suspend()
+        var one: (@MainActor @Sendable () -> Void)?
+        var two: (@MainActor @Sendable () -> Void)?
+        gate.finish(first, stopped: false, observeStop: { one = $0 })
+        gate.finish(second, stopped: false, observeStop: { two = $0 })
+        #expect(await hold.drain() == false)
+        hold.resume()
+        one?()
+        one?()
+        #expect(!gate.permitsCapture)
+        let next = gate.suspend()
+        #expect(await next.drain() == false)
+        two?()
+        #expect(!gate.permitsCapture)
+        #expect(await next.drain())
+        next.resume()
+        #expect(gate.permitsCapture)
+        #expect(!gate.sameEpoch(as: first))
+    }
+
     @Test func nestedAndEarlyReleaseCannotReopenAdmissionOverPendingWork() async throws {
         let gate = StagePreviewCaptureGate()
         let live = try #require(gate.begin())

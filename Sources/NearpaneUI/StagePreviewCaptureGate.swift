@@ -28,7 +28,10 @@ import Foundation
     private var holds = [UUID: Hold]()
     private var waiters = [UUID: [CheckedContinuation<Bool, Never>]]()
     private var timeouts = [UUID: Task<Void, Never>]()
-    private var failedTeardown = false
+    typealias StopObservation = (@escaping @MainActor @Sendable () -> Void) -> Void
+    private struct UnconfirmedStop { let observe: StopObservation? }
+    private var unconfirmed = [Ticket: UnconfirmedStop]()
+    private var failedTeardown: Bool { !unconfirmed.isEmpty }
     private let drainTimeout: Duration
     private var resumeObservers = [ObjectIdentifier: ResumeObserver]()
 
@@ -78,9 +81,16 @@ import Foundation
     /// Called only after the original framework work and, if started, its actual
     /// stop acknowledgement. An uncertain stop remains a failed drain even when
     /// its Swift object has gone away; it never licenses a window transaction.
-    func finish(_ ticket: Ticket, stopped: Bool = true) {
+    func finish(_ ticket: Ticket, stopped: Bool = true, observeStop: StopObservation? = nil) {
         guard entries.removeValue(forKey: ticket) != nil else { return }
-        if !stopped { failedTeardown = true }
+        if !stopped {
+            unconfirmed[ticket] = UnconfirmedStop(observe: observeStop)
+            observeStop? { [weak self] in
+                guard let self, unconfirmed.removeValue(forKey: ticket) != nil, permitsCapture else { return }
+                epoch = UUID()
+                notifyResumeObservers()
+            }
+        }
         completeDrainsIfReady()
     }
 
@@ -155,10 +165,13 @@ import Foundation
         holds = holds.filter { !$0.value.releaseRequested }
         if wasSuspended && holds.isEmpty {
             epoch = UUID()
-            resumeObservers = resumeObservers.filter { $0.value.owner != nil }
-            if !failedTeardown {
-                for observer in Array(resumeObservers.values) { observer.resume() }
-            }
+            if !failedTeardown { notifyResumeObservers() }
         }
     }
+
+    private func notifyResumeObservers() {
+        resumeObservers = resumeObservers.filter { $0.value.owner != nil }
+        for observer in Array(resumeObservers.values) { observer.resume() }
+    }
+
 }

@@ -68,9 +68,32 @@ import os
             var published: UInt64?
         }
         private let delivery = OSAllocatedUnfairLock(initialState: Delivery())
-        private let terminal = OSAllocatedUnfairLock(initialState: false)
+        private struct Terminal {
+            var stopped = false
+            var notify: (@Sendable () -> Void)?
+        }
+        private let terminal = OSAllocatedUnfairLock(initialState: Terminal())
         var epoch: UInt64 { delivery.withLock { $0.epoch } }
-        var stopped: Bool { terminal.withLock { $0 } }
+        var stopped: Bool { terminal.withLock { $0.stopped } }
+
+        func onTerminal(_ notify: @escaping @Sendable () -> Void) {
+            let alreadyStopped = terminal.withLock { state in
+                if state.stopped { return true }
+                state.notify = notify
+                return false
+            }
+            if alreadyStopped { notify() }
+        }
+
+        private func markStopped() {
+            let notify = terminal.withLock { state in
+                state.stopped = true
+                let notify = state.notify
+                state.notify = nil
+                return notify
+            }
+            notify?()
+        }
         func published(_ frame: Frame) {
             delivery.withLock {
                 if $0.epoch == frame.epoch { $0.published = frame.sequence }
@@ -117,7 +140,7 @@ import os
             case .idle:
                 idle(now)
             case .stopped:
-                terminal.withLock { $0 = true }
+                markStopped()
                 unavailable(.stopped, now: now)
                 events.finish()
             case .blank: unavailable(.blank, now: now)
@@ -135,7 +158,7 @@ import os
             events.yield(.idle(state.epoch))
         }
         func stream(_ stream: SCStream, didStopWithError error: any Error) {
-            terminal.withLock { $0 = true }
+            markStopped()
             unavailable(.streamError)
             events.finish()
         }
@@ -145,6 +168,14 @@ import os
     let logicalSize: CGSize
     private let output: Output
     private let lifetime: Lifetime
+    private let nativeStream: SCStream
+    #if DEBUG
+    private(set) static var lastUnconfirmedStop: [String: Any]?
+    private final class StartReadback {
+        var domain: String?
+        var code: Int?
+    }
+    #endif
 
     /// The original native start is never abandoned when its consumer is
     /// cancelled. Stop joins that exact call before invoking native teardown,
@@ -258,14 +289,38 @@ import os
         logicalSize = ready.size
         updates = ready.updates
         output = ready.output
-        lifetime = Lifetime(start: { [stream = ready.stream] in try await stream.startCapture() },
+        nativeStream = ready.stream
+        #if DEBUG
+        let startReadback = StartReadback()
+        #endif
+        lifetime = Lifetime(start: { [stream = ready.stream] in
+            do { try await stream.startCapture() }
+            catch {
+                #if DEBUG
+                startReadback.domain = (error as NSError).domain
+                startReadback.code = (error as NSError).code
+                #endif
+                throw error
+            }
+        },
             stop: { [stream = ready.stream, output = ready.output] attempted in
                 var stopped = !attempted
                 if attempted {
                     do { try await stream.stopCapture(); stopped = true }
-                    catch { stopped = output.stopped }
+                    catch {
+                        stopped = output.stopped
+                        #if DEBUG
+                        if !stopped && ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] != nil {
+                            let failure = error as NSError
+                            Self.lastUnconfirmedStop = ["domain": failure.domain, "code": failure.code,
+                                "sourceWindow": target.key.number, "sourcePID": target.key.pid,
+                                "startErrorDomain": startReadback.domain as Any? ?? NSNull(),
+                                "startErrorCode": startReadback.code as Any? ?? NSNull()]
+                        }
+                        #endif
+                    }
                 }
-                try? stream.removeStreamOutput(output, type: .screen)
+                if stopped { try? stream.removeStreamOutput(output, type: .screen) }
                 return stopped
             }, finishOutput: { [output = ready.output] in output.events.finish() })
     }
@@ -274,6 +329,19 @@ import os
         try await lifetime.start()
     }
     func finishOutput() { output.events.finish() }
+
+    /// stopCapture can reject before its independent WindowServer termination callback.
+    /// Keep this exact stream/output together until either native terminal witness arrives.
+    func whenNativeStopped(_ notify: @escaping @MainActor @Sendable () -> Void) {
+        output.onTerminal { [weak self] in
+            Task { @MainActor in
+                guard let self, self.output.stopped else { return }
+                try? self.nativeStream.removeStreamOutput(self.output, type: .screen)
+                notify()
+            }
+        }
+    }
+
     func stop() async -> Bool {
         await lifetime.stop()
     }

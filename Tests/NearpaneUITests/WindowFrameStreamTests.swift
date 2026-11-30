@@ -36,6 +36,24 @@ import Testing
         return try #require(out)
     }
 
+    @Test func nativeTerminalNotifiesOnlyItsOwnOutputIncludingLateRegistration() throws {
+        let callbacks = OSAllocatedUnfairLock(initialState: 0)
+        let (_, aEvents) = AsyncStream<WindowFrameStream.Update>.makeStream()
+        let (_, bEvents) = AsyncStream<WindowFrameStream.Update>.makeStream()
+        let a = WindowFrameStream.Output(aEvents, width: 4, height: 4)
+        let b = WindowFrameStream.Output(bEvents, width: 4, height: 4)
+        let frame = try sample(12)
+        a.onTerminal { callbacks.withLock { $0 += 1 } }
+        b.receive(frame, status: .stopped, now: 1)
+        a.receive(frame, status: .suspended, now: 2)
+        #expect(callbacks.withLock { $0 } == 0)
+        a.receive(frame, status: .stopped, now: 3)
+        a.receive(frame, status: .stopped, now: 4)
+        #expect(callbacks.withLock { $0 } == 1)
+        a.onTerminal { callbacks.withLock { $0 += 1 } }
+        #expect(callbacks.withLock { $0 } == 2)
+    }
+
     @Test func requestedColorSpaceSurvivesVideoToolboxAndTheProductionCard() throws {
         let config = WindowFrameStream.sRGBConfiguration()
         #expect(config.pixelFormat == kCVPixelFormatType_32BGRA)

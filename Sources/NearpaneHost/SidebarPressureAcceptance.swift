@@ -386,7 +386,8 @@ import SaytileKit
                 }
             }
             let movement = try await scroll(panel: panel, session: wheelSession, at: try required(hit),
-                viewport: .init(scroll: outer, frame: bounds, anchors: []), horizontal: false)
+                viewport: .init(scroll: outer, frame: bounds, anchors: []), horizontal: false,
+                pageLength: min(bounds.height, groups.scroll.contentView.bounds.height))
             sample = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: files, cards: cards)
             turns.append(["wheel": movement, "visibleGroupRegion": sample.spaces.map { NSStringFromRect($0.frame) } ?? ""])
             try record(turns)
@@ -394,7 +395,7 @@ import SaytileKit
         throw Rejected("Outer sidebar wheel could not expose a whole original group card")
     }
 
-    private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool) async throws -> [String: Any] {
+    private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool, pageLength: CGFloat? = nil) async throws -> [String: Any] {
         let region = expected.frame
         guard let content = panel.contentView else { throw Rejected("Missing native panel content") }
         var point = NSPoint(x: item.midX, y: item.midY)
@@ -418,8 +419,10 @@ import SaytileKit
         let overflow = horizontal ? document.bounds.width - clip.bounds.width : document.bounds.height - clip.bounds.height
         guard overflow > 1 else { throw Rejected("Native scroll overflow is \(overflow) points") }
         let origin = clip.bounds.origin
-        let targetDistance = max(30, min(horizontal ? viewport.width : viewport.height,
-                                         horizontal ? item.width : item.height) * 0.85)
+        // The outer hit is a one-point gap between real controls. Its extent
+        // determines where the event lands, not how far a normal page may turn.
+        let page = pageLength ?? min(horizontal ? viewport.width : viewport.height, horizontal ? item.width : item.height)
+        let targetDistance = max(30, 0.85 * page)
         let line = horizontal ? scroll.horizontalLineScroll : scroll.verticalLineScroll
         let distance = Int32(max(1, min(32, (targetDistance / max(10, line)).rounded(.down))))
         let marker = Int64.random(in: 1...Int64.max)

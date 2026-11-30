@@ -1159,7 +1159,7 @@ struct DesktopWindowTarget: Equatable {
                     // This construction ticket existed before the await. A Stage
                     // hold can revoke it even though no Live stream was published.
                     guard captureGate.current(ticket), currentRun() else {
-                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped)
+                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
                     // Construction may cross a click, hide, close, display change or
@@ -1174,7 +1174,7 @@ struct DesktopWindowTarget: Equatable {
                           currentlyHidden || cards[display]?[key] != nil,
                           currentlyHidden || (target.present(in: before) && target.present(in: snapshot())),
                           let app = target.liveOwner(), currentlyHidden || (offstage ? target.sharedSurface(visible: false, matchFrame: true) : target.isVisibleSurface()) else {
-                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped)
+                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
                     let screen = content.displays.first { $0.frame.contains(window.frame) }
@@ -1182,7 +1182,7 @@ struct DesktopWindowTarget: Equatable {
                                     captureTicket: ticket, needsMembership: offstage,
                                     app: app, window: window, screen: screen)
                     if let currentPending, !currentPending.bind(live.identity, started: live.acquired) {
-                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped)
+                        let stopped = await pipe.stop(); captureGate.finish(ticket, stopped: stopped, observeStop: pipe.whenNativeStopped)
                         continue
                     }
                     audit?.record(key, .lifecycle, .created, epoch: pipe.epoch, sequence: 0)
@@ -1371,6 +1371,6 @@ struct DesktopWindowTarget: Equatable {
             changes[target.display]?.yield(())
         }
         live.task = nil
-        captureGate.finish(live.captureTicket, stopped: stopped)
+        captureGate.finish(live.captureTicket, stopped: stopped, observeStop: pipe.whenNativeStopped)
     }
 }

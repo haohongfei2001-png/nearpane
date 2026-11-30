@@ -43,6 +43,8 @@ PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1
 
 `8ca1e032` 将滚轮与真实面板分派、原文件或窗口组 clip 及位移关联。五模块右边和底边全场景通过。顶边实际到达八张卡但末尾没有新的目录发布。左边有七次组内位移后下一事件未到原面板；六模块右边七次外层滚动使可见区域从 15pt 到达完整卡，第一轮组内输入未移动。原桌面与显示模式归还。仅对左边、原六模块和顶边运行 `sidebar-scroll-remainder`；该续测源码在 `3a26b18a`，构建和定向回归通过，尚待对应云端收据。实体三指与正式签名资格仍为独立门禁。[原生路由和各边收据](../verification/independent-stage/sidebar-differences-8ca1e032/README.md)
 
+`f8107b04` 的顶边 0→3→8→0 和末卡已通过。五模块左边八张卡全部滚达；六模块右边外层从 15pt 打开至 135pt。两者在返回 0 时原预览流未取得停止确认，目录观察没有发布新快照。仅左边与六模块右边仍待该专项复验。[运行和原始回执](../verification/independent-stage/sidebar-differences-f8107b04/README.md)
+
 侧栏 `641873db` 的两轴运行完成 Quick Notes 23 项并验证可操作的暂停语音／复制控件。布局观察寻找不存在的 tray-content AX 节点，在 0 组时停止。实际文件控件的可访问性父链可分辨模块内滚动区与宿主滚动区。[原始 JSON 与日志](../verification/independent-stage/sidebar-differences-641873db/raw-receipts.zip) · [控件父链](../verification/independent-stage/sidebar-differences-641873db/control-ancestry.json)。实体手势的只读观察器已接入原 fixture，真手指输入仍待执行。
 
 工程发行预设 `a826df52` 已顺延至 0.1.0（103）。已公开的 101 可直接升级。对 0.0.1（102），打包工具可以从同一团队已签名、公证装订的前版 Host 封存两模块 catalog，核对源、原安装收据、包签名及资源后升级已安装的 Riftlet。单测覆盖缺少封存目录时保留原包；两版本的实际资料升级仍需相应正式成品。模块与场景配置 32 项通过；Python 的 R4、首发、appcast、更新运行时回归分别 7／12／9／7 项通过。[定向原始回归](../verification/independent-stage/r4-103-upgrade-a826df52/module-tests.xml)。
