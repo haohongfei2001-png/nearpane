@@ -108,10 +108,11 @@ static NSDictionary *yellowSample(NSDictionary *target,AXUIElementRef receiver,Y
     }
     NSDictionary *original=yellowReceiver(target,receiver,reader),*fixture=yellowFixture(target);
     NSDictionary *front=yellowFront(target,receiver,reader);
-    BOOL valid=np_engine_epoch(engine,&e)==NP_OK&&e==epoch&&current==1&&homeCurrent&&occupants>=0&&allHidden&&
-        [original[@"verified"] boolValue]&&fixture&&[front[@"known"] boolValue];
+    BOOL physical=np_engine_epoch(engine,&e)==NP_OK&&e==epoch&&current==1&&homeCurrent&&occupants>=0&&allHidden&&
+        [original[@"verified"] boolValue]&&fixture;
+    BOOL valid=physical&&[front[@"known"] boolValue];
     return @{@"start":@(start),@"end":@(yellowNow()),@"epoch":@(e),@"physical":rows,@"homeCurrent":@(homeCurrent&&current==1),
-             @"homeOccupantCount":@(occupants),@"originalReceiver":original,@"fixture":fixture?:NSNull.null,@"front":front,@"complete":@(valid)};
+             @"physicalComplete":@(physical),@"homeOccupantCount":@(occupants),@"originalReceiver":original,@"fixture":fixture?:NSNull.null,@"front":front,@"complete":@(valid)};
 }
 
 static NSArray *yellowCounts(void) {
@@ -257,6 +258,90 @@ static NSDictionary *yellowAtHomeMinimized(NSDictionary *target,AXUIElementRef r
              @"homeOccupantCount":@(reverse),@"windowSpaceCount":@(forward),@"space":forward==1?@(spaces[0]):NSNull.null,@"verified":@(valid)};
 }
 
+// App-level accessibility setter. Both phases use the original nonce-bound
+// application; no destination is supplied to an activation API.
+static NSDictionary *yellowAppState(NSDictionary *target,AXUIElementRef app,AXUIElementRef original,YellowNumberReader reader) {
+    CFTypeRef value=NULL,focused=NULL;
+    pid_t pid=0;CGWindowID number=0;
+    AXError appPID=AXUIElementGetPid(app,&pid);
+    AXError active=AXUIElementCopyAttributeValue(app,kAXFrontmostAttribute,&value);
+    BOOL known=active==kAXErrorSuccess&&value&&CFGetTypeID(value)==CFBooleanGetTypeID();
+    AXError focusRead=AXUIElementCopyAttributeValue(app,kAXFocusedWindowAttribute,&focused);
+    BOOL element=focusRead==kAXErrorSuccess&&focused&&CFGetTypeID(focused)==AXUIElementGetTypeID();
+    AXError numberRead=element?reader((AXUIElementRef)focused,&number):kAXErrorFailure;
+    NSDictionary *row=@{@"appPIDRead":@(appPID),@"appPID":@(pid),
+        @"originalOwner":@(appPID==kAXErrorSuccess&&pid==[target[@"pid"] intValue]&&ownerMatches(target)),
+        @"frontmostRead":@(active),@"frontmost":known?@(CFBooleanGetValue(value)):NSNull.null,
+        @"focusedWindowRead":@(focusRead),@"focusedNumberRead":@(numberRead),@"focusedWindow":numberRead==kAXErrorSuccess?@(number):NSNull.null,
+        @"sameOriginalAXObject":@(element&&CFEqual(original,focused))};
+    if(value)CFRelease(value);if(focused)CFRelease(focused);return row;
+}
+static NSDictionary *yellowRelinquishSnapshot(NSDictionary *target,BOOL mini,AXUIElementRef app,AXUIElementRef receiver,YellowNumberReader reader) {
+    NSDictionary *physical=mini?yellowAtHomeMinimized(target,receiver,reader):yellowSample(target,receiver,reader);
+    NSMutableArray *bystanders=[NSMutableArray array];
+    BOOL valid=[physical[mini?@"verified":@"physicalComplete"] boolValue];
+    if(mini)for(NSDictionary *other in targets)if(target!=other){
+        NSDictionary *otherState=observe(other,[other[@"parking"] unsignedLongLongValue],NO);
+        [bystanders addObject:otherState];valid=valid&&[otherState[@"verified"] boolValue];
+    }
+    NSDictionary *owner=yellowAppState(target,app,receiver,reader);
+    NSDictionary *close=yellowProcess(frontmostApplication().processIdentifier);
+    NSDictionary *workspace=physical[@"front"][@"closingProcess"];
+    BOOL stable=[workspace[@"birth"] unsignedLongLongValue]>0&&
+        [workspace[@"pid"] isEqual:close[@"pid"]]&&[workspace[@"birth"] isEqual:close[@"birth"]]&&
+        [workspace[@"pid"] isEqual:physical[@"front"][@"openingProcess"][@"pid"]]&&
+        [workspace[@"birth"] isEqual:physical[@"front"][@"openingProcess"][@"birth"]];
+    return @{@"physical":physical,@"bystanders":bystanders,@"originalOwnerAX":owner,@"workspace":close,
+        @"valid":@(valid&&stable&&[owner[@"originalOwner"] boolValue]),@"end":@(yellowNow())};
+}
+static NSDictionary *yellowRelinquish(NSDictionary *target,BOOL mini,AXUIElementRef receiver,YellowNumberReader reader) {
+    NSMutableDictionary *test=[@{@"phase":mini?@"separateFreshMinimizeBeforeClear":@"afterExpiredTicketAndHiddenKey",
+        @"outcome":@"preconditionUnconfirmed",@"observed":@NO,@"issued":@NO,@"usedForRetirement":@NO,
+        @"destinationSelected":@NO,@"afterWriteKeyboardEvents":@0} mutableCopy];
+    AXUIElementRef raw=AXUIElementCreateApplication([target[@"pid"] intValue]);
+    if(!raw)return test;
+    __attribute__((objc_precise_lifetime)) id retained=CFBridgingRelease(raw);
+    AXUIElementRef app=(__bridge AXUIElementRef)retained;
+    if(AXUIElementSetMessagingTimeout(app,.15)!=kAXErrorSuccess)return test;
+    Boolean writable=false;AXError permission=AXUIElementIsAttributeSettable(app,kAXFrontmostAttribute,&writable);
+    NSDictionary *before=yellowRelinquishSnapshot(target,mini,app,receiver,reader);
+    test[@"before"]=before;test[@"settableRead"]=@(permission);test[@"settable"]=@(writable);
+    if(![before[@"valid"] boolValue]||!yellowKeyFront(before[@"physical"][@"front"],target,mini)||
+       ![before[@"physical"][@"fixture"][@"active"] isEqual:@YES]||!fixtureConsoleAvailable())return test;
+    if(permission==kAXErrorAttributeUnsupported||(permission==kAXErrorSuccess&&!writable)||
+       [before[@"originalOwnerAX"][@"frontmostRead"] intValue]==kAXErrorAttributeUnsupported){
+        test[@"outcome"]=@"originalAppAXFrontmostNotWritable";test[@"observed"]=@YES;return test;
+    }
+    if(permission!=kAXErrorSuccess||![before[@"originalOwnerAX"][@"frontmost"] isEqual:@YES]||
+       !ownerMatches(target)||frontmostApplication().processIdentifier!=[target[@"pid"] intValue])return test;
+    test[@"issued"]=@YES;test[@"start"]=@(yellowNow());
+    AXError write=AXUIElementSetAttributeValue(app,kAXFrontmostAttribute,kCFBooleanFalse);
+    double end=yellowNow();test[@"writeCode"]=@(write);test[@"end"]=@(end);
+    NSMutableArray *samples=[NSMutableArray array];test[@"after"]=samples;
+    // Passive, fixed observations of the system-selected destination. Never
+    // send keyboard events, raise a replacement or clear the original focus.
+    for(NSUInteger i=0;i<3;i++){pump(.15);[samples addObject:yellowRelinquishSnapshot(target,mini,app,receiver,reader)];}
+    BOOL unchanged=YES,relinquished=YES;double heartbeat=end;
+    for(NSDictionary *sample in samples){
+        NSDictionary *fixture=sample[@"physical"][@"fixture"];
+        if(![sample[@"valid"] boolValue]||[fixture[@"uptime"] doubleValue]<=heartbeat){
+            test[@"outcome"]=@"postWriteEvidenceIncomplete";return test;
+        }
+        heartbeat=[fixture[@"uptime"] doubleValue];
+        BOOL original=[sample[@"workspace"][@"pid"] isEqual:target[@"pid"]]&&[sample[@"workspace"][@"birth"] isEqual:target[@"birth"]];
+        unchanged=unchanged&&original&&[fixture[@"active"] isEqual:@YES]&&[sample[@"originalOwnerAX"][@"frontmost"] isEqual:@YES];
+        relinquished=relinquished&&!original&&[fixture[@"active"] isEqual:@NO]&&[sample[@"originalOwnerAX"][@"frontmost"] isEqual:@NO]&&
+            [sample[@"workspace"][@"pid"] isEqual:samples.lastObject[@"workspace"][@"pid"]]&&
+            [sample[@"workspace"][@"birth"] isEqual:samples.lastObject[@"workspace"][@"birth"]];
+    }
+    if(write!=kAXErrorSuccess){
+        test[@"outcome"]=unchanged?@"setterReturnedErrorWithOriginalAppStillFront":@"setterReturnedErrorWithStateChange";
+        test[@"observed"]=@(unchanged&&write!=kAXErrorCannotComplete);return test;
+    }
+    test[@"observed"]=@(unchanged||relinquished);
+    test[@"outcome"]=unchanged?@"setterSucceededOriginalAppStillFront":(relinquished?@"systemSelectedAnotherFrontApplication":@"frontHandoffUnconfirmed");
+    return test;
+}
 static NSDictionary *yellowHeartbeat(NSDictionary *target) {
     NSDictionary *s=readJSON([target[@"directory"] stringByAppendingPathComponent:@"state.json"]);
     BOOL bound=[s[@"nonce"] isEqual:runNonce]&&[s[@"pid"] isEqual:target[@"pid"]]&&[s[@"birth"] isEqual:target[@"birth"]];
@@ -416,29 +501,50 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             if(allowed){
                 NSDictionary *hidden=sendYellowKey(target,YES,NO,receiver,reader);result[@"hiddenRoutingExperiment"]=hidden;
                 result[@"outcome"]=@"keyboardRoutingUnknown";
-                NSDictionary *lastRouting=hidden;
-                if([hidden[@"verified"] boolValue]&&[hidden[@"receiverWindows"] isEqual:@[target[@"number"]]]) {
-                    NSDictionary *main=yellowResignMain(target,receiver,reader);
-                    result[@"hiddenAXMainExperiment"]=main;
-                    if([main[@"afterWriteRouting"][@"sent"] boolValue])lastRouting=main[@"afterWriteRouting"];
-                }
-                BOOL returned=show(target,@"yellow-focus/post-experiment-return");
-                if(returned&&[hidden[@"sent"] boolValue]&&prepareFixtureFocus(target,@"yellow-focus/positive-control")){
-                    NSDictionary *positive=sendYellowKey(target,NO,NO,receiver,reader);result[@"visiblePositiveControl"]=positive;
-                    NSArray *original=@[target[@"number"]],*received=hidden[@"receiverWindows"];
-                    BOOL countsContinuous=YES;NSArray *afterHidden=lastRouting[@"after"],*beforeControl=positive[@"before"];
-                    for(NSUInteger i=0;i<targets.count;i++){
-                        if(i>=afterHidden.count||i>=beforeControl.count){countsContinuous=NO;break;}
-                        for(NSString *k in @[@"pid",@"birth",@"number",@"appCount",@"unassignedCount",@"windowCount"])
-                            countsContinuous=countsContinuous&&[afterHidden[i][k] isEqual:beforeControl[i][k]];
+                if([config[@"yellowHandoffExperiment"] isEqual:@"appFrontmost"]){
+                    // The original ticket and its read-only samples have closed.
+                    // A positive window dispatch suffices to establish this
+                    // experiment's starting state; no post-handoff key is sent.
+                    BOOL hit=[hidden[@"verified"] boolValue]&&[hidden[@"receiverWindows"] isEqual:@[target[@"number"]]];
+                    result[@"observed"]=@NO;
+                    result[@"outcome"]=@"hiddenDeliveryNotConfirmedForFrontmostExperiment";
+                    if(hit){
+                        NSDictionary *post=yellowRelinquish(target,NO,receiver,reader);result[@"postClearFrontmost"]=post;
+                        if(show(target,@"yellow-focus/return-before-fresh-minimize")&&
+                           prepareFixtureFocus(target,@"yellow-focus/fresh-original-visible")&&
+                           ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES)){
+                            // Fresh yellow after the previous target returned.
+                            // This phase issues no HIDE, no clear-min, no key.
+                            NSDictionary *pre=yellowRelinquish(target,YES,receiver,reader);result[@"preClearFrontmost"]=pre;
+                            result[@"observed"]=@([post[@"observed"] boolValue]&&[pre[@"observed"] boolValue]);
+                            result[@"outcome"]=[result[@"observed"] boolValue]?@"pairedFrontmostSetterObserved":@"pairedFrontmostSetterIncomplete";
+                        } else result[@"outcome"]=@"freshVisibleMinimizeSetupFailed";
                     }
-                    result[@"betweenExperimentCountsUnchanged"]=@(countsContinuous);
-                    BOOL control=countsContinuous&&[positive[@"verified"] boolValue]&&[positive[@"receiverWindows"] isEqual:original];
-                    if(control&&[hidden[@"verified"] boolValue]){
-                        if([received isEqual:original])result[@"outcome"]=@"hiddenOriginalReceivedKeyboard";
-                        else if(received.count==1)result[@"outcome"]=@"keyboardReceivedByOtherFixtureWindow";
-                        else if([hidden[@"appUnassignedDeliveries"] integerValue]==1)result[@"outcome"]=@"fixtureApplicationReceivedWithoutDocumentWindow";
-                        result[@"observed"]=@(![result[@"outcome"] isEqual:@"keyboardRoutingUnknown"]);
+                } else {
+                    NSDictionary *lastRouting=hidden;
+                    if([hidden[@"verified"] boolValue]&&[hidden[@"receiverWindows"] isEqual:@[target[@"number"]]]) {
+                        NSDictionary *main=yellowResignMain(target,receiver,reader);
+                        result[@"hiddenAXMainExperiment"]=main;
+                        if([main[@"afterWriteRouting"][@"sent"] boolValue])lastRouting=main[@"afterWriteRouting"];
+                    }
+                    BOOL returned=show(target,@"yellow-focus/post-experiment-return");
+                    if(returned&&[hidden[@"sent"] boolValue]&&prepareFixtureFocus(target,@"yellow-focus/positive-control")){
+                        NSDictionary *positive=sendYellowKey(target,NO,NO,receiver,reader);result[@"visiblePositiveControl"]=positive;
+                        NSArray *original=@[target[@"number"]],*received=hidden[@"receiverWindows"];
+                        BOOL countsContinuous=YES;NSArray *afterHidden=lastRouting[@"after"],*beforeControl=positive[@"before"];
+                        for(NSUInteger i=0;i<targets.count;i++){
+                            if(i>=afterHidden.count||i>=beforeControl.count){countsContinuous=NO;break;}
+                            for(NSString *k in @[@"pid",@"birth",@"number",@"appCount",@"unassignedCount",@"windowCount"])
+                                countsContinuous=countsContinuous&&[afterHidden[i][k] isEqual:beforeControl[i][k]];
+                        }
+                        result[@"betweenExperimentCountsUnchanged"]=@(countsContinuous);
+                        BOOL control=countsContinuous&&[positive[@"verified"] boolValue]&&[positive[@"receiverWindows"] isEqual:original];
+                        if(control&&[hidden[@"verified"] boolValue]){
+                            if([received isEqual:original])result[@"outcome"]=@"hiddenOriginalReceivedKeyboard";
+                            else if(received.count==1)result[@"outcome"]=@"keyboardReceivedByOtherFixtureWindow";
+                            else if([hidden[@"appUnassignedDeliveries"] integerValue]==1)result[@"outcome"]=@"fixtureApplicationReceivedWithoutDocumentWindow";
+                            result[@"observed"]=@(![result[@"outcome"] isEqual:@"keyboardRoutingUnknown"]);
+                        }
                     }
                 }
             } else result[@"outcome"]=@"keyboardExperimentRequiresDisposableHostedRunner";

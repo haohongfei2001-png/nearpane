@@ -551,6 +551,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if yellow_focus:
         config["engineScenario"] = "yellow-focus"
         config["hostedKeyboardProbe"] = True
+        config["yellowHandoffExperiment"] = "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if original_desktop_diagnostic:
         workspace = {"status": "NOT_RUN", "reason": "hostedPlatformMechanismUsesOriginalDesktop",
