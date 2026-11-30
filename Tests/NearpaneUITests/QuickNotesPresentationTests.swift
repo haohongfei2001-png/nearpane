@@ -117,6 +117,7 @@ import Testing
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("notes-disclosure-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let notebook = SidebarNotebook(directory: root)
+        #expect(!notebook.isUsingBoard)
         let idleHeight = notebook.sidebarHeight(width: 240)
         let task = try #require(notebook.createTask(body: "继续昨天的想法"))
         #expect(!notebook.isTaskListExpanded && notebook.sidebarMinimumHeight == 80)
@@ -128,17 +129,21 @@ import Testing
         let saved = try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json"))
         let records = notebook.records
         notebook.toggleTaskList()
+        #expect(notebook.isUsingBoard)
         #expect(notebook.isTaskListExpanded && notebook.sidebarMinimumHeight == 144)
         #expect(notebook.sidebarHeight(width: 240) > idleHeight)
         #expect(notebook.records == records)
         #expect(try Data(contentsOf: root.appendingPathComponent("sidebar-notebook.json")) == saved)
         let reopened = SidebarNotebook(directory: root)
-        #expect(!reopened.isTaskListExpanded)
+        #expect(!reopened.isTaskListExpanded && !reopened.isUsingBoard)
         #expect(reopened.records == records)
         #expect(reopened.record(task)?.body == "继续昨天的想法")
         #expect(reopened.record(note)?.kind == .task)
         notebook.toggleTaskList()
         #expect(!notebook.isTaskListExpanded)
+        #expect(notebook.records == records)
+        notebook.finishBoardUse()
+        #expect(!notebook.isUsingBoard && !notebook.isTaskListExpanded)
         #expect(notebook.records == records)
     }
 

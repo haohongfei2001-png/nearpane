@@ -1,6 +1,33 @@
 import Foundation
 import NearpaneCore
 
+/// Closing a row/column changes only the viewport. All existing items, controls
+/// and cell metrics remain at the board's natural two-column geometry.
+struct TrayBoardViewport {
+    let naturalSize: CGSize
+    let padding, columnGap, rowGap: CGFloat
+    let cell: CGSize
+    let overflows: Bool
+    let visibleRows, visibleColumns: Int
+
+    init(size: CGSize, naturalRows: Int, horizontal: Bool, settings: DisplaySettings) {
+        let rows = min(2, max(1, naturalRows))
+        let natural = CGSize(width: horizontal ? 216 : max(1, size.width),
+                             height: horizontal ? max(1, size.height) : (rows > 1 ? 144 : 76))
+        naturalSize = natural
+        padding = settings.points(.trayPadding, in: natural.width)
+        columnGap = settings.points(.columnGap, in: natural.width)
+        rowGap = settings.points(.rowGap, in: natural.height)
+        let room = CGSize(width: max(1, natural.width - 2 * padding - columnGap),
+                          height: max(1, natural.height - 2 * padding - CGFloat(rows - 1) * rowGap))
+        cell = CGSize(width: max(1, min(room.width / 2, settings.measures[.cellWidth]?.points(in: room.width) ?? room.width)),
+                      height: max(1, min(room.height / CGFloat(rows), settings.measures[.cellHeight]?.points(in: room.height) ?? room.height)))
+        overflows = horizontal ? natural.width > size.width + 0.5 : natural.height > size.height + 0.5
+        visibleRows = min(rows, max(1, Int((size.height - 2 * padding + rowGap) / (cell.height + rowGap))))
+        visibleColumns = min(2, max(1, Int((size.width - 2 * padding + columnGap) / (cell.width + columnGap))))
+    }
+}
+
 /// Tray coordinates use logical points from the top left. A camera slot never enters QueueStore.
 public enum TraySlot: Hashable { case asset(UUID), camera }
 public struct TrayCell: Equatable { public let slot: TraySlot; public let frame: CGRect }

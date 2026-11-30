@@ -48,7 +48,8 @@ public struct EdgeSurfaceView: View {
                 notesHeight: notesHeight, notesMinimumHeight: modules?.notebook.sidebarMinimumHeight ?? 80, voiceMinimumHeight: modules?.voiceMinimumHeight ?? 80,
                 toolOrder: host.registry.preferences.filter(\.enabled).map(\.id),
                 edge: selectedEdge, spaceCount: display?.spaceCountResolved == true ? (display?.spaceCount ?? 0) : 0,
-                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0)
+                displayAspectRatio: display?.displayAspectRatio ?? 16.0 / 9.0,
+                usage: modules?.sidebarUsage ?? .init())
             let overflows = horizontal ? layout.contentWidth > geometry.size.width + 0.5
                 : layout.contentHeight > geometry.size.height + 0.5
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
@@ -223,7 +224,7 @@ public struct EdgeSurfaceView: View {
     @ViewBuilder private var screenshots: some View {
         #if canImport(NearpaneTray)
         if let tray = modules?.tray, host.registry.states[BuiltinCatalog.screenshots] == .resident {
-            TraySurface(tray, left: selectedEdge == .left, settings: settings)
+            TraySurface(tray, left: selectedEdge == .left, settings: settings, horizontal: selectedEdge.isHorizontal)
         } else { unavailableTray }
         #else
         unavailableTray

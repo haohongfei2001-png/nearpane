@@ -9,75 +9,77 @@ private typealias ViewState<T> = State<T>
 public struct TraySurface: View {
     let module: TrayModule
     let left: Bool
+    let horizontal: Bool
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Namespace private var morph
     let settings: DisplaySettings
     public init(_ module: TrayModule, left: Bool) { self.init(module,left:left,settings:.init()) }
-    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings) {
-        self.module = module; self.left = left; self.settings = settings
+    public init(_ module: TrayModule, left: Bool, settings: DisplaySettings, horizontal: Bool = false) {
+        self.module = module; self.left = left; self.settings = settings; self.horizontal = horizontal
     }
 
     public var body: some View {
         GeometryReader { outer in
-            let pad = settings.points(.trayPadding, in: outer.size.width)
-            let gap = settings.points(.columnGap, in: outer.size.width)
-            let rowGap = settings.points(.rowGap, in: outer.size.height)
+            let viewport = TrayBoardViewport(size: outer.size, naturalRows: module.rowCount,
+                                             horizontal: horizontal, settings: settings)
+            let pad = viewport.padding, gap = viewport.columnGap, rowGap = viewport.rowGap
             let slots = module.slots
-            let rows = module.rowCount
-            let room = CGSize(width: max(1, outer.size.width - 2 * pad - gap),
-                              height: max(1, outer.size.height - 2 * pad - CGFloat(rows - 1) * rowGap))
-            let cell = CGSize(width: max(1, min(room.width / 2, settings.measures[.cellWidth]?.points(in: room.width) ?? room.width)),
-                              height: max(1, min(room.height / CGFloat(rows), settings.measures[.cellHeight]?.points(in: room.height) ?? room.height)))
-            LazyVGrid(columns: [GridItem(.fixed(cell.width), spacing: gap), GridItem(.fixed(cell.width))], spacing: rowGap) {
-                ForEach(slots, id: \.self) { slot in
-                    Group {
-                        switch slot {
-                        case .shot(let id):
-                            if let row = module.rows.first(where: { $0.id == id }) {
-                                thumbnail(row, cell: cell, unit: outer.size.width / 246)
-                            }
-                        case .camera:
-                            if module.expanded {
-                                captureMenu(cell: cell)
-                            } else {
-                                Button {
-                                    Task {
-                                        if !module.connected { await module.connect() }
-                                        module.toggleMenu()
-                                    }
-                                } label: {
-                                    TrayCameraGlyph(width: 20)
-                                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                                }.buttonStyle(TrayEntryStyle()).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
-                            }
-                        case .folder:
-                            Image(systemName: "folder").font(.system(size: 18, weight: .regular))
-                                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .accessibilityLabel("文件拖放区").accessibilityIdentifier("tray-file-drop")
-                        case .file(let id):
-                            if let file = module.files.first(where: { $0.id == id }) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                    .resizable().scaledToFit().padding(6)
+            let cell = viewport.cell
+            ScrollView(horizontal ? .horizontal : .vertical) {
+                LazyVGrid(columns: [GridItem(.fixed(cell.width), spacing: gap), GridItem(.fixed(cell.width))], spacing: rowGap) {
+                    ForEach(slots, id: \.self) { slot in
+                        Group {
+                            switch slot {
+                            case .shot(let id):
+                                if let row = module.rows.first(where: { $0.id == id }) {
+                                    thumbnail(row, cell: cell, unit: viewport.naturalSize.width / 246)
+                                }
+                            case .camera:
+                                if module.expanded {
+                                    captureMenu(cell: cell)
+                                } else {
+                                    Button {
+                                        Task {
+                                            if !module.connected { await module.connect() }
+                                            module.toggleMenu()
+                                        }
+                                    } label: {
+                                        TrayCameraGlyph(width: 20)
+                                            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                                            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                                    }.buttonStyle(TrayEntryStyle()).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
+                                }
+                            case .folder:
+                                Image(systemName: "folder").font(.system(size: 18, weight: .regular))
+                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .onDrag { NSItemProvider(object: file.url as NSURL) }
-                                    .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
-                                    .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
+                                    .accessibilityLabel("文件拖放区").accessibilityIdentifier("tray-file-drop")
+                            case .file(let id):
+                                if let file = module.files.first(where: { $0.id == id }) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                                        .resizable().scaledToFit().padding(6)
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                        .onDrag { NSItemProvider(object: file.url as NSURL) }
+                                        .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
+                                        .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
+                                }
                             }
                         }
-                    }
-                    .frame(width: cell.width, height: cell.height)
-                    .background {
-                        // A screenshot already owns a fitted rim. Its unused
-                        // slot stays clear instead of becoming a second card.
-                        if case .shot = slot { Color.clear }
-                        else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
+                        .frame(width: cell.width, height: cell.height)
+                        .background {
+                            // A screenshot already owns a fitted rim. Its unused
+                            // slot stays clear instead of becoming a second card.
+                            if case .shot = slot { Color.clear }
+                            else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
+                        }
                     }
                 }
+                .padding(pad)
+                .frame(width: viewport.naturalSize.width, height: viewport.naturalSize.height, alignment: .top)
             }
-            .padding(pad)
+            .scrollDisabled(!viewport.overflows)
+            .scrollIndicators(.hidden)
             .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
             .contentShape(Rectangle())
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in

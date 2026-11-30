@@ -89,13 +89,18 @@ struct VoiceTests {
         })
         try module.start()
         await module.waitForTransition()
+        #expect(!module.sidebarInUse)
         await module.toggle(requestPermission: false)
         let device = try #require(devices.first)
         #expect(device.permissionRequests == [false] && module.capture == .listening)
+        #expect(module.sidebarInUse)
         device.update(.speaking, 0.6, nil)
         #expect(module.control.state == .recognizing)
         await module.toggle(requestPermission: false)
         #expect(module.capture == .paused && !device.closed)
+        #expect(module.sidebarInUse) // current result stays readable after pause
+        module.finishBoardResultUse()
+        #expect(!module.sidebarInUse)
         await module.toggle()
         #expect(devices.count == 1 && device.permissionRequests == [false, true])
         module.stop()
@@ -198,6 +203,7 @@ struct VoiceTests {
         let restored = VoiceModule(directory: dir)
         try restored.start(); await restored.waitForTransition()
         #expect(restored.transcript == expected)
+        #expect(!restored.sidebarInUse) // saved text alone is not current usage
         #expect(restored.control.state == .paused)
         restored.stop(); await restored.waitForTransition()
     }

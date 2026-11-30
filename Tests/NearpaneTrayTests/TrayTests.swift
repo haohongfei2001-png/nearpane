@@ -3,6 +3,22 @@ import Testing
 @testable import NearpaneTray
 
 struct TrayLayoutTests {
+    @Test func collapsingTrayRetainsCellAndMenuGeometryAndOnlyChangesAccessibleViewport() {
+        for horizontal in [false, true] {
+            let natural = CGSize(width: horizontal ? 216 : 240, height: horizontal ? 192 : 144)
+            let closed = CGSize(width: horizontal ? 111 : 240, height: horizontal ? 192 : 76)
+            let full = TrayBoardViewport(size: natural, naturalRows: 2, horizontal: horizontal, settings: .init())
+            let compact = TrayBoardViewport(size: closed, naturalRows: 2, horizontal: horizontal, settings: .init())
+            let restored = TrayBoardViewport(size: natural, naturalRows: 2, horizontal: horizontal, settings: .init())
+            #expect(full.cell == compact.cell && compact.cell == restored.cell)
+            #expect(full.naturalSize == compact.naturalSize && compact.naturalSize == restored.naturalSize)
+            #expect(!full.overflows && compact.overflows && !restored.overflows)
+            #expect(horizontal ? compact.visibleColumns == 1 : compact.visibleRows == 1)
+            #expect(TrayCaptureMenuLayout(cell: full.cell, count: 4).itemSize
+                    == TrayCaptureMenuLayout(cell: compact.cell, count: 4).itemSize)
+        }
+    }
+
     @Test func captureModesKeepUsableTargetsInBothPressuredBoardDirections() {
         // The real two-column tray leaves 6pt outside and between cells. At
         // minimum horizontal width, four actions in one cell were only 17pt
