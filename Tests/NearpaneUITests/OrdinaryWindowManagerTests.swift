@@ -686,10 +686,10 @@ private let fixtureDisplayID = "7AE8A89E-A767-4F89-9303-85AE9A867EDD"
         anchor.nextCreation = eligible
         await manager.checkNewWindows()
         #expect(manager.activeIDs == [anchor.id, eligible.id] && eligible.writes == 1)
-        // A new V2 profile reserves 240pt plus the 16pt screen-edge inset.
-        // New-window admission still divides the remaining 744pt equally.
-        #expect(anchor.frame == SurfaceRect(width: 372, height: 800))
-        #expect(eligible.frame == SurfaceRect(x: 372, width: 372, height: 800))
+        // A new V2.3 profile reserves 240pt plus the 6pt screen-edge inset.
+        // New-window admission divides the remaining 754pt equally.
+        #expect(anchor.frame == SurfaceRect(width: 377, height: 800))
+        #expect(eligible.frame == SurfaceRect(x: 377, width: 377, height: 800))
         await manager.checkNewWindows()
         #expect(eligible.writes == 1)
         try manager.pause()
