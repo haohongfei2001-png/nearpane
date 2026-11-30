@@ -1,0 +1,57 @@
+name: Nearpane website visual regression
+
+on:
+  pull_request:
+    paths:
+      - "website/**"
+      - ".github/workflows/website-visual-regression.yml"
+  push:
+    branches: [main]
+    paths:
+      - "website/**"
+      - ".github/workflows/website-visual-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  visual-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install CJK fonts for faithful screenshot rendering
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Install isolated browser test dependencies
+        run: |
+          npm install --no-save puppeteer
+          npx puppeteer browsers install chrome
+      - name: Validate release manifest
+        run: node website/tests/release.test.mjs
+      - name: Serve authored website
+        run: |
+          python3 -m http.server 4173 --directory website > /tmp/nearpane-website.log 2>&1 &
+          echo $! > /tmp/nearpane-website.pid
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/nearpane-website.log
+          exit 1
+      - name: Run desktop and mobile browser regression
+        env:
+          WEBSITE_EVIDENCE_DIR: ${{ runner.temp }}/nearpane-website-evidence
+          NEARPANE_WEBSITE_SOURCE_COMMIT: ${{ github.sha }}
+        run: node website/tests/browser.cjs
+      - name: Upload visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nearpane-website-visual-evidence
+          path: ${{ runner.temp }}/nearpane-website-evidence/
+          if-no-files-found: warn

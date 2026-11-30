@@ -77,16 +77,32 @@
                 <button class="thumb thumb-add" type="button" aria-label="查看截图取用演示" id="tray-action">⌗</button>
               </div>
               <div class="space-stack" id="space-stack" aria-label="演示工作空间">
-                <button class="space-row is-selected" data-space="0" type="button" aria-label="切换到研究工作空间" aria-pressed="true"><span class="space-visual mode-study"><i></i><i></i></span></button>
-                <button class="space-row" data-space="1" type="button" aria-label="切换到写作工作空间" aria-pressed="false"><span class="space-visual mode-write"><i></i><i></i></span></button>
-                <button class="space-row" data-space="2" type="button" aria-label="切换到设计工作空间" aria-pressed="false"><span class="space-visual mode-design"><i></i><i></i><i></i></span></button>
-                <button class="space-row" data-space="3" type="button" aria-label="切换到开发工作空间" aria-pressed="false"><span class="space-visual mode-build"><i></i><i></i></span></button>
+                <button class="space-row is-selected" data-space="0" type="button" aria-label="切换到研究工作空间" aria-pressed="true">
+                  <span class="space-visual mode-study" aria-hidden="true">
+                    <span class="mini-window study-main"><span class="mini-titlebar"><i></i><i></i><i></i><b>Research · Notes</b></span><span class="mini-document"><strong>从观察到判断</strong><small>Research / 2026</small><i class="mini-paragraph"></i><i class="mini-paragraph short"></i><svg viewBox="0 0 120 35"><path d="M2 30H118M2 18H118M2 6H118" stroke="#edf0f5"/><path d="M3 28C20 26 25 20 42 21S68 11 83 13 103 7 117 3" fill="none" stroke="#8c84d8" stroke-width="2"/></svg></span></span>
+                    <span class="mini-window study-side"><span class="mini-titlebar"><i></i><i></i><i></i><b>Results</b></span><span class="mini-sidebar-content"><em></em><em></em><em></em><em></em><em></em></span></span>
+                  </span></button>
+                <button class="space-row" data-space="1" type="button" aria-label="切换到写作工作空间" aria-pressed="false">
+                  <span class="space-visual mode-write" aria-hidden="true">
+                    <span class="mini-window write-main"><span class="mini-titlebar"><i></i><i></i><i></i><b>Draft · Untitled</b></span><span class="mini-writing"><strong>一段尚未完成的文字</strong><i></i><i></i><i class="wide"></i><i></i><i class="short"></i><i></i></span></span>
+                    <span class="mini-window write-side"><span class="mini-titlebar"><i></i><i></i><i></i><b>Reading List</b></span><span class="mini-reading"><b></b><i></i><i></i><i></i><i></i></span></span>
+                  </span></button>
+                <button class="space-row" data-space="2" type="button" aria-label="切换到设计工作空间" aria-pressed="false">
+                  <span class="space-visual mode-design" aria-hidden="true">
+                    <span class="mini-window design-main"><span class="mini-titlebar"><i></i><i></i><i></i><b>Design · Board</b></span><span class="mini-canvas"><i></i><i></i><i></i><b></b></span></span>
+                    <span class="mini-window design-side"><span class="mini-titlebar"><i></i><i></i><i></i><b>Layers</b></span><span class="mini-layers"><i></i><i></i><i></i><i></i></span></span>
+                  </span></button>
+                <button class="space-row" data-space="3" type="button" aria-label="切换到开发工作空间" aria-pressed="false">
+                  <span class="space-visual mode-build" aria-hidden="true">
+                    <span class="mini-window build-main"><span class="mini-titlebar"><i></i><i></i><i></i><b>Workspace.swift</b></span><span class="mini-code"><i>import AppKit</i><i>struct Workspace {</i><i>&nbsp;&nbsp;let windows: [Window]</i><i>}</i><i>restoreGroup()</i></span></span>
+                    <span class="mini-window build-side"><span class="mini-titlebar"><i></i><i></i><i></i><b>Console</b></span><span class="mini-terminal"><i>Build succeeded</i><i>Tests passed</i><i>Ready.</i></span></span>
+                  </span></button>
               </div>
             </div>
           </div>
           <div class="hero-device-link"><button type="button" id="try-space">↗&nbsp; 试试切换一个空间</button><span id="demo-feedback">点击右侧任一空间预览</span></div>
         </div>
-        <div class="hero-media-bottom"><span>完整产品演示 · 空间与语音尚未公开</span><a href="#spaces">查看完整桌面 ↗</a></div>
+        <div class="hero-media-bottom"><span>官网交互示意 · 窗口内容为设计制作的演示画面；Spaces 与语音尚未公开</span><a href="#spaces">查看完整桌面 ↗</a></div>
       </div>
     </section>
 
