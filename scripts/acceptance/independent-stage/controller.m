@@ -756,7 +756,7 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
             }
             valid=valid&&inventory!=nil&&(!homeMode||inventoryRestored)&&hostUnchanged&&workerConfirmed;
             last=@{@"uptime":@(NSProcessInfo.processInfo.systemUptime),@"windows":rows,
-                   @"originalInventoryRestored":@(inventoryRestored),@"hostUnchanged":@(hostUnchanged),
+                   @"observedSpaceInventory":inventory?:NSNull.null,@"originalInventoryRestored":@(inventoryRestored),@"hostUnchanged":@(hostUnchanged),
                    @"worker":workerState,@"verified":@(valid)};
             if(valid)[samples addObject:last];else [samples removeAllObjects];
             if(samples.count==2){matched=YES;break;}

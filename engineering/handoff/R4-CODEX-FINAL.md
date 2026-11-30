@@ -23,11 +23,17 @@
 
 正式 103 首次资格入口 `10e0be01` 接通既有受审夹具。一次独立签名挑战绑定原 Host PID/birth/CDHash、原模块 worker 摘要、资料目录设备号/inode、双夹具签名和 nonce。只允许单个原窗按顺序隐藏、双读、归还和 worker 终态验证；常规 Spaces 启动仍由正式资格记录控制。完整 Host 配置 42 项、Python 26 项定向回归通过。正式成品写入尚未执行。
 
-修复 `95f6db46` 在原事务静止、相同前台应用有两扇已确认成员且屏幕只有原允许的可用区扩张时，在通知这一轮各读一次原接收器。原选中窗须已最小化且不在屏上，另一个原窗须仍可见并确实接到原生 AX focus。只在这时提交给原有两次完整物理读回；两个样本都必须是同一 sibling，原 WAL、health 和 HIDE 后双读继续生效。29 项／3 suites 定向回归通过，含第二次失焦与其他 owner 拒绝。该路径的实际 Host 证据由单项 run 46440946756 提供。
+修复 `95f6db46` 在原事务静止、相同前台应用有两扇已确认成员且屏幕只有原允许的可用区扩张时，在通知这一轮各读一次原接收器。原选中窗须已最小化且不在屏上，另一个原窗须仍可见并确实接到原生 AX focus。只在这时提交给原有两次完整物理读回；两个样本都必须是同一 sibling，原 WAL、health 和 HIDE 后双读继续生效。29 项／3 suites 定向回归通过，含第二次失焦与其他 owner 拒绝。云端 run 46440946756 随后测到了这一分支。
 
 `6df2a1a1` 的目标机混合选择 Release 先后两次止于准备期。第二次静默 6.188 秒后，系统 add 之前收到一次真实滚轮输入，issued=false。没有创建 Space 或发出产品输入；原桌面、全部 Space、设置与原前台焦点均读回相同。[两次原始准备与归还摘要](../verification/independent-stage/target-mixed-6df2a1a1/receipt.json)。PR #35 在 `6a445b73` 的实际 Info.plist 已将 0.0.1 改为 103；R4 的旧 103 预设不能作为正式候选冻结。
 
 首次真宿主同应用双窗黄色测试，源码 `a826df52`。原生按黄后 66 个配对读数中有 62 个同时证实 A0 最小化、原 Dock 项存在、A1 自然得到 AX focus 与 AppKit key/main。Host 在收到屏幕参数通知时发现唯一显示器的 usable height 679→680 pt，其余几何、缩放、方向、Space 模式和标识相同。此时 pending 为 0，原观察器随接管被卸载。op14 未执行；三个原窗、worker、fixture 与桌面完成归还。该次证明同应用可自然接焦，R4 退休仍失败。[原始 12 份收据与轨迹](../verification/independent-stage/natural-sibling-46434855923/manifest.json)。
+
+在 `95f6db46` 的真宿主中，A0（52）按黄后有 5 次实读证明 A1（54）自然得到焦点。屏幕通知上的原窗检查成功。Core 完成双读并且只派发了一次 op14。AX clear 后，A0 位于 hidden 19、已非最小化、Dock 项为零，却重新获得原应用的 AX focus 和 AppKit key/main。worker 因 `minimized-focus-after-clear`、status 2/detail 231 拒绝。最终独立读数中，三扇原窗的原身份、原 frame、可见性及双向 home 全部正确，最后一次全 Space 清单相等检查为 false，该项返回 UNKNOWN。两 worker 均有 closed＋pendingDrained＋owned 0，两个夹具正常退出，外层临时桌面 12 已清理；运行未记录导致全清单不符的具体差集。[原 Host、worker、外部归还和桌面收据](../verification/independent-stage/natural-sibling-46440946756/manifest.json)。
+
+B 为唯一原窗的应用级对照，源码 `b39a0a8e`。外部 hide 返回 false，连续观察到 B 实际 hidden，系统自然选择了 PID 364。原应用 unhideWithoutActivation 后仍保持后台，原窗口仍按黄色状态最小化且有 Dock 项。新前台 AX 对象的窗口号返回 -25201。本次未发新的 op14 或按键，三扇原窗、Space 与两个夹具均归还。[应用前后台变更与原窗读回](../verification/independent-stage/yellow-focus-46441528459/manifest.json)。
+
+R4 已在 `9caedb93` 统一使用工程预设 0.1.0（104）。实读冻结清单为 main 已发 101、PR #35（`0719d74a`）待发 103。正式工具封存来源 SHA、清单哈希与最高 build，在 GO 和 appcast 再读；前序模块路径按已签名并装订的实际成品核验。Swift 27 项、Python 37 项定向回归通过。104 尚未正式签发。[只读发行清单](../verification/independent-stage/r4-104-release-tracks/readback.json)。
 
 连续成员选择修复 `ccd678cf` 只允许接续已封印焦点并清除 verifiedActive 标记的旧任务。相同会话、所有者、请求 UUID、成员和布局是必要条件。专项 7 项通过，覆盖真实 Core 目录和 WAL；既有 33 项亦通过。实体前次缺少目录字段差分记录，不能归为已验证的唯一原因。
 
