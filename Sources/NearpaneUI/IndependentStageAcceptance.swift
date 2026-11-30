@@ -872,7 +872,7 @@ import Security
                             "restoreRequested": ProcessInfo.processInfo.systemUptime])
                 }
                 try await selectR4(0, group: group, visible: [first.window.number], phase: "yellowButtonRestore",
-                                   groupButtonOnly: probe != nil, requireSettlement: probe != nil)
+                                   groupButtonOnly: probe != nil, requireSettlement: true)
                 report["yellowButtonRouting"] = "PASS"
                 record("yellowButtonRouting", ["retiredIntoHiddenSpace": true, "restored": true])
             }
@@ -1130,13 +1130,16 @@ import Security
             productPassed = true
             report["status"] = "PRODUCT_R4_PASS"
             report["reason"] = "realR4ButtonsDispatchedAndReadBack"
-            try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopReveal")
+            try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeDesktopReveal", requireSettlement: true)
             let reveal = await exerciseDesktopReveal(targets, nonce: config.nonce, feed: feed, panels: panels)
             report["nativeDesktopReveal"] = reveal["status"]
             record("nativeDesktopReveal", reveal)
             if reveal["status"] as? String == "PASS", let sibling = groupIDs[targets[1].window.number] {
                 try await selectR4(1, group: sibling, visible: [targets[1].window.number], phase: "afterDesktopRevealHeldCard")
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "returnAfterDesktopReveal")
+            }
+            if reveal["inputIssued"] as? Bool == true, reveal["ordinaryGroupReturned"] as? Bool != true {
+                throw Failure(reason: "ordinaryGroupUnconfirmedAfterDesktopReveal")
             }
             // The ordinary system overview must receive restored real windows, never corner proxies.
             if CGPreflightPostEventAccess() {
@@ -1577,6 +1580,24 @@ import Security
         let mouse = CGEvent(source: nil)?.location
         guard clickBlankDesktop(at: point) else { return ["status": "BLOCKED", "reason": "blankDesktopChangedBeforeClick"] }
         var entered = false, heldContinuously = true, samples = 0
+        var raw = [[String: Any]](), stablePhysical = 0
+        func sampleReveal() -> Bool {
+            let hit = physicalWindow(at: activePoint)
+            let isDesktop = WallpaperRevealMonitor.isBlankDesktop(at: activePoint, windowNumber: hit)
+            let state = cg(active.window.number)
+            let atHome = currentDesktop()?.id == active.home &&
+                (NPReadWindowSpacesIncludingHidden(active.window.number) as? [UInt64]) == [active.home]
+            let sameOwner = state?.pid == active.fixture.pid &&
+                (try? NearpaneCore.OrdinaryProcessImage.read(active.fixture.pid))?.launch == active.fixture.birth
+            let physical = isDesktop && hit != Int(active.window.number) && sameOwner && atHome
+            raw.append(["uptime": ProcessInfo.processInfo.systemUptime, "originalWindow": active.window.number,
+                        "originalAtHome": atHome, "originalOwner": sameOwner, "blankAtOriginalCenter": isDesktop,
+                        "centerStillHitsOriginal": hit == Int(active.window.number),
+                        "originalFrame": state.map { [$0.frame.minX,$0.frame.minY,$0.frame.width,$0.frame.height] } as Any? ?? NSNull(),
+                        "originalOnscreen": state?.visible as Any? ?? NSNull(),
+                        "disposition": String(describing: panels.stageDisposition), "wallpaperPaused": feed.stageEngine.wallpaperPaused])
+            return physical
+        }
         let enterDeadline = ContinuousClock.now.advanced(by: .seconds(4))
         while ContinuousClock.now < enterDeadline {
             for (number, space) in hidden {
@@ -1584,8 +1605,8 @@ import Security
                     && cg(number)?.visible == false
             }
             samples += 1
-            let revealed = WallpaperRevealMonitor.isBlankDesktop(at: activePoint, windowNumber: physicalWindow(at: activePoint))
-            if revealed, panels.stageDisposition == .wallpaper, feed.stageEngine.wallpaperPaused { entered = true; break }
+            stablePhysical = sampleReveal() ? stablePhysical + 1 : 0
+            if stablePhysical >= 2, panels.stageDisposition == .wallpaper, feed.stageEngine.wallpaperPaused { entered = true; break }
             try? await Task.sleep(for: .milliseconds(80))
         }
         if entered {
@@ -1601,7 +1622,7 @@ import Security
         }
         // A second confirmed background click asks the OS to restore its own view.
         // If this preference is disabled, the original active window remains in place.
-        let returnClick = entered && clickBlankDesktop(at: point)
+        let returnClick = stablePhysical >= 2 && sampleReveal() && clickBlankDesktop(at: point)
         if entered && !returnClick { _ = await ownerCommand(active, action: "focus", nonce: nonce) }
         var returned = false
         let returnDeadline = ContinuousClock.now.advanced(by: .seconds(8))
@@ -1622,8 +1643,9 @@ import Security
         return ["status": !entered ? "BLOCKED" : (heldContinuously && returnClick && returned ? "PASS" : "FAIL"),
             "reason": !entered ? "clickWallpaperDidNotProduceConfirmedNativeReveal" : "nativeDesktopRevealMeasured",
             "input": "synthetic click on AX/WindowServer-confirmed blank desktop; no preference change",
+            "inputIssued": true,
             "nativeRevealObserved": entered, "originalHiddenSpacesPreserved": heldContinuously,
-            "membershipSamples": samples, "returnClickIssued": returnClick, "ordinaryGroupReturned": returned,
+            "membershipSamples": samples, "physicalObservations": raw, "returnClickIssued": returnClick, "ordinaryGroupReturned": returned,
             "physicalTrackpadGestureClaimed": false]
     }
 

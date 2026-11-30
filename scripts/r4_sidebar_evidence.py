@@ -180,7 +180,7 @@ def external_pressure(run, edge, read, file_witness):
             docs = {f"{r['pid']}:{r['number']}" for r in sample["documents"] if r["onscreen"] and not r["minimized"]
                     and r["spaces"] == [sample["home"]]}
             require(len(docs) == n == len(sample["documents"]), "fixture window count")
-            controls = {r["identifier"]: r for r in sample["controls"]}
+            controls = {r["identifier"].lower(): r for r in sample["controls"]}
             require(len(controls) == len(sample["controls"]), "duplicate controls")
             require(not any(key.startswith(("voice-", "quick-notes-")) for key in controls),
                     "unexpected control outside the three-module release preset")
@@ -374,6 +374,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
                 and off["cards"] and not on["cards"] and again["cards"], "native/installed sidebar mutual exclusion")
     elif name == "r4_sidebar_pressure_and_native_gestures":
         from r4_sidebar_controls_evidence import verify_controls
+
         def controls(kind, packet):
             return verify_controls(kind, packet, root, paths, package, verify_installed_worker)
 
@@ -385,7 +386,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
         for edge, run in edges.items():
             worker, nonce = session(run)
             tray = controls("release-files", run)
-            file_ids = {"tray-saved-file-" + row["id"] for row in tray["tray"]["files"]}
+            file_ids = {"tray-saved-file-" + uuid(row["id"]) for row in tray["tray"]["files"]}
             external_pressure(run, edge, lambda path: bound_sample(indexed(root, paths, path), worker, nonce, "sidebarControlRead"),
                               file_ids)
             edge_pressure(controls("workspace-pressure", run["workspace"]), edge)

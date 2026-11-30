@@ -10,6 +10,7 @@
 #import <math.h>
 #import <errno.h>
 #import "nearpane_window_engine.h"
+#import "nearpane_spaces_worker.h"
 #import "platform.h"
 
 // The candidate is deliberately distinct from np_engine_create_qualified.
@@ -85,20 +86,38 @@ static BOOL verify(NSDictionary *target,uint64_t space,BOOL visible,NSString *ph
     emit(@{@"event":@"independentReadback",@"phase":phase,@"observations":@(consecutive),@"read":row?:@{}});
     return consecutive==2;
 }
-static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline) {
+static BOOL witnessedRequestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline,
+                                  NPRequest *peer,const uint32_t *originalInput) {
     r->operation=operation;r->epoch=epoch;[NSUUID.UUID getUUIDBytes:r->intent];uint64_t ticket=0;
-    uint32_t submitted=np_engine_submit(engine,r,&ticket),polled=NP_INVALID;
+    uint32_t submitted=NP_INVALID,polled=NP_INVALID;
+    if(peer && originalInput && operation==NP_HIDE_MINIMIZED) {
+        memcpy(peer->intent,r->intent,sizeof(peer->intent));
+        submitted=peer->operation==NP_READBACK
+            ? np_engine_submit_minimized_with_sibling(engine,r,peer,originalInput,&ticket)
+            : np_engine_submit_minimized_with_held_peer(engine,r,peer,originalInput,&ticket);
+    } else if(originalInput && operation==NP_HIDE_MINIMIZED) {
+        submitted=np_engine_submit_minimized_with_original_input(engine,r,originalInput,&ticket);
+    } else if(!originalInput && !peer) { submitted=np_engine_submit(engine,r,&ticket); }
     *result=(NPReceipt){.size=sizeof(*result),.version=NP_ENGINE_ABI};
     double started=NSProcessInfo.processInfo.systemUptime,end=MIN(started+7,deadline);
-    if(submitted==NP_OK)do {polled=np_engine_poll(engine,ticket,result);if(polled==NP_PENDING){if(yellowPollHeartbeat)yellowPollHeartbeat();pump(.005);}}
-        while(polled==NP_PENDING&&NSProcessInfo.processInfo.systemUptime<end);
+    NPMinimizedHandoffEndpoint endpoint={0};
+    if(submitted==NP_OK)do {
+        polled=originalInput && operation==NP_HIDE_MINIMIZED
+            ? np_engine_poll_minimized_handoff(engine,ticket,r,result,&endpoint) : np_engine_poll(engine,ticket,result);
+        if(polled==NP_PENDING){if(yellowPollHeartbeat)yellowPollHeartbeat();pump(.005);}
+    }while(polled==NP_PENDING&&NSProcessInfo.processInfo.systemUptime<end);
     lastRequestFinished=submitted==NP_OK&&polled==NP_OK;
     BOOL passed=lastRequestFinished&&result->status==NP_PASS;
     emit(@{@"event":@"engineReceipt",@"phase":phase,@"operation":@(operation),@"submit":@(submitted),@"poll":@(polled),
         @"ticket":@(ticket),@"intent":[[NSUUID alloc] initWithUUIDBytes:r->intent].UUIDString,
+        @"originalInputBound":@(originalInput!=NULL),@"peerWindow":peer?@(peer->window):NSNull.null,
+        @"handoffEndpoint":@{@"kind":@(endpoint.kind),@"pid":@(endpoint.pid),@"birth":@(endpoint.birth),@"number":@(endpoint.number)},
         @"status":@(result->status),@"detail":@(result->detail),@"flags":@(result->flags),@"owned":@(result->owned),
         @"nativeSpace":@(result->native_id),@"seconds":@(NSProcessInfo.processInfo.systemUptime-started),@"verified":@(passed)});
     return passed;
+}
+static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result,double deadline) {
+    return witnessedRequestBefore(r,operation,phase,result,deadline,NULL,NULL);
 }
 static BOOL request(NPRequest *r,uint32_t operation,NSString *phase,NPReceipt *result) {
     return requestBefore(r,operation,phase,result,INFINITY);
@@ -115,16 +134,20 @@ static NPRequest windowRequest(NSDictionary *target) {
     NSArray *f=target[@"frame"];r.frame=(NPRect){[f[0] doubleValue],[f[1] doubleValue],[f[2] doubleValue],[f[3] doubleValue]};
     return r;
 }
-static BOOL hideOperation(NSMutableDictionary *target,NSString *phase,uint32_t operation) {
+static BOOL hideOperationWithWitness(NSMutableDictionary *target,NSString *phase,uint32_t operation,
+                                     NPRequest *peer,const uint32_t *originalInput) {
     if([target[@"hidden"] boolValue])return YES;
     if(!ownerMatches(target))return NO;
     NPRequest r=windowRequest(target);NPReceipt receipt;writeCount++;
-    BOOL accepted=request(&r,operation,phase,&receipt);
+    BOOL accepted=witnessedRequestBefore(&r,operation,phase,&receipt,INFINITY,peer,originalInput);
     // Keep the attempted target even after an uncertain receipt; cleanup reads actual membership.
     target[@"attempted"]=@YES;
     if(receipt.native_id && receipt.native_id!=home.id)target[@"parking"]=@(receipt.native_id);
     BOOL verified=accepted&&receipt.native_id!=home.id&&receipt.native_id&&verify(target,receipt.native_id,NO,phase);
     target[@"hidden"]=@(verified);return verified;
+}
+static BOOL hideOperation(NSMutableDictionary *target,NSString *phase,uint32_t operation) {
+    return hideOperationWithWitness(target,phase,operation,NULL,NULL);
 }
 static BOOL hide(NSMutableDictionary *target,NSString *phase) { return hideOperation(target,phase,NP_HIDE); }
 static BOOL show(NSMutableDictionary *target,NSString *phase) {
@@ -362,8 +385,29 @@ static void check(NSString *name,BOOL passed,NSString *scope) {
     emit(@{@"event":@"check",@"name":name,@"status":passed?@"PASS":@"FAIL",@"scope":scope});
 }
 static BOOL yellowCycle(NSMutableDictionary *target,NSString *phase) {
+    // Capture the same original HID boundary as the product notice. The engine
+    // independently rebinds a proposed sibling or held lease before using it.
+    uint32_t input[5],current[5];
+    np_stage_input_counts(input);
+    NSDictionary *sibling=nil;
+    for(NSDictionary *other in targets) {
+        if(other==target || ![other[@"pid"] isEqual:target[@"pid"]] || ![other[@"birth"] isEqual:target[@"birth"]])continue;
+        if(sibling || !ownerMatches(other))return NO;
+        sibling=other;
+    }
+    BOOL held=[sibling[@"hidden"] boolValue];
+    uint64_t space=held?[sibling[@"parking"] unsignedLongLongValue]:home.id;
+    if(sibling && (!space || ![observe(sibling,space,!held)[@"verified"] boolValue]))return NO;
     BOOL minimized=ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
-    BOOL retired=minimized&&hideOperation(target,[phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED)&&
+    NPRequest peer={0};NPRequest *proof=NULL;
+    if(minimized && sibling && [observe(sibling,space,!held)[@"verified"] boolValue] &&
+       (held || [foregroundFocusSample(sibling)[@"verified"] boolValue])) {
+        peer=windowRequest(sibling);peer.native_id=space;peer.operation=held?NP_HIDE_MINIMIZED:NP_READBACK;
+        proof=&peer;
+    }
+    np_stage_input_counts(current);
+    BOOL retired=minimized&&!memcmp(input,current,sizeof(input))&&hideOperationWithWitness(target,
+        [phase stringByAppendingString:@"-retire"],NP_HIDE_MINIMIZED,proof,input)&&
         waitOwnerState(target,@"miniaturized",NO);
     BOOL restored=retired&&show(target,[phase stringByAppendingString:@"-return"])&&waitOwnerState(target,@"miniaturized",NO);
     if(!retired)(void)ownerCommand(target,@"restore");

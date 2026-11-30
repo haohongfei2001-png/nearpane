@@ -224,7 +224,7 @@ struct TranscriptEditor: View {
 
 /// AppKit supplies the selection menu for selectable text. Add the row's edit action to that same menu.
 struct TranscriptLine: NSViewRepresentable {
-    let recordID: UUID
+    var recordID: UUID? = nil
     let text: String
     var fontSize: Double? = nil
     var lineSpacing: Double? = nil
@@ -269,7 +269,7 @@ struct TranscriptLine: NSViewRepresentable {
     }
 
     func updateNSView(_ view: TextView, context: Context) {
-        view.setAccessibilityIdentifier("voice-transcript-" + recordID.uuidString)
+        view.setAccessibilityIdentifier(recordID.map { "voice-transcript-" + $0.uuidString })
         if let ink = NSColor(cgColor: Color.accentColor.resolve(in: context.environment).cgColor) {
             view.insertionPointColor = ink
             let highContrast = context.environment.colorSchemeContrast == .increased
