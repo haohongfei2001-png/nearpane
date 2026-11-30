@@ -15,6 +15,10 @@
 
 托管 46446589270 第一次没有获分 runner。第二次在两个独立、仅一扇文档窗的 B 应用会话中，外部 NSRunningApplication 的 hide 与 unhide 都返回 false，连续原生物理读取均证明应用已按序改变实际 hidden 状态。B 未被再次激活，原窗进入 hidden，非最小化，Dock 项为 0，原票双确认、三窗及目录归还。在只有 B 可见的臂，系统自然选中已验签 Finder 桌面，未投键；另有可见 A0 的臂，唯一实验键只由 A0 收到。源应用自身未执行取消隐藏。正式 Host、同应用还有已隐藏 A1 的情况和进程级异常归还仍需独立证实。[两臂原始物理证据](../verification/independent-stage/yellow-focus-46446589270/manifest.json)。
 
+同一应用还有已持有 A1 的托管测试 46454257130 停在外部取消隐藏前。A0（53）是最后一扇可见原窗。按黄并从外部隐藏应用后，两次 AXWindows 成功返回一项，均缺少已持有的 A1（55）。A1 的原 AX receiver、窗口号、frame 和非最小化状态仍可读，原 worker 两次确认它归属 hidden Space 14，原 key/main 均为 false，HID 计数未动。该次没有记录列表中剩余项的身份。外部 unhide、op14 及投键均未执行。收尾由原应用取消隐藏，随后原三窗、Space 清单和两个夹具全部归还。此场景的立即退休仍为 UNKNOWN。[原件与哈希](../verification/independent-stage/yellow-focus-46454257130/manifest.json) · [逐次原 sibling 读数](../verification/independent-stage/yellow-focus-46454257130/observation.json)。
+
+后继独立入口 `yellow-external-held` 会同时记录原 A0 与 A1 的 AXWindows 列表命中数、各自独立取得的完整 CG 目录以及原 A1 的直接读回。应用已确认隐藏时，只有剩余 AX 项与原 A0 完全相同且 A1 仍有独立证据，才可继续观察外部取消隐藏。进入 op14 前仍须连续两次看到完整原双窗。此入口尚待托管原始读回，正式 Host 的写入边界保持原资格要求。
+
 快速选择原始 Host 轨迹按“下一输入已接受且前笔已出队，其保留活动仍在运行”再计算，云端 46406981053 两段重叠 99.611 / 627.363 ms，实体 `279eefe1` 两段 68.711 / 34.122 ms。`fe119bc3` 增加限于独立 hosted 夹具的接管验收：最终 C 双确认后，只让 C 的原窗进入原生全屏，再检查原 owner、worker、WAL 与三窗归还。后段实测待原始收据。
 
 目标 Mac17,3 / 26A428 / SIP enabled，干净 Release `45150b0d`。同应用 A0（129507）按黄色后 A1（129509）自然接焦；worker 观察到已隐藏的 A0 在 clear 后夺焦，向原可见 A1 单次 AXRaise，返回 0，随后连续两次读到原 A1。Host 的 HIDE、READBACK、两次独立物理确认均在原 3 秒票内，原 owner、成员、frame 和双向 membership 正确。独立 F18 仅 A1 收 1 次，A0 和另一应用为 0，点击原 held 组后 A0 可用。用户 Dock 原设为最小化到应用图标，因此此机实测范围为应用图标模式。三个原窗和完整 Space 清单两读归还、两 worker 终结、两夹具正常退出，自建桌面已删除、原台前调度开关和当前桌面恢复。外层桌面回切后的前台焦点与开场不相等。最后单窗不在该次场景。[实体原票和归还](../verification/independent-stage/target-sibling-45150b0d/receipt.json) · [原 worker 焦点读数](../verification/independent-stage/target-sibling-45150b0d/worker-focus.json)。
