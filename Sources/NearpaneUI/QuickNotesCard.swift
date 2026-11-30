@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 import NearpaneCore
 
+private typealias ViewState<Value> = State<Value>
+
 /// Notes owns its text layout. The host owns the material, radius and allocated
 /// frame; even under pressure this remains the same directly editable board.
 private enum QuickNotesMetrics {
@@ -30,7 +32,7 @@ private enum QuickNotesMetrics {
 }
 
 private struct QuickNotesControlStyle: ButtonStyle {
-    @State private var hovered = false
+    @ViewState private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -93,13 +95,13 @@ extension SidebarNotebook {
 struct QuickNotesCard: View {
     let notebook: SidebarNotebook
     let openLibrary: (UUID?) -> Void
-    @State private var hovered = false
-    @State private var noteFocus = 0
-    @State private var focusedTask: UUID?
-    @State private var taskFocus = 0
-    @State private var completedFeedback: UUID?
-    @State private var calculationResult: String?
-    @State private var conversionFeedback = false
+    @ViewState private var hovered = false
+    @ViewState private var noteFocus = 0
+    @ViewState private var focusedTask: UUID?
+    @ViewState private var taskFocus = 0
+    @ViewState private var completedFeedback: UUID?
+    @ViewState private var calculationResult: String?
+    @ViewState private var conversionFeedback = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var visibleTasks: [SidebarNotebook.Record] {

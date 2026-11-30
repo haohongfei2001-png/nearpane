@@ -5,12 +5,14 @@ import NearpaneVoice
 import NearpaneTray
 #endif
 
+private typealias ViewState<Value> = State<Value>
+
 public struct EdgeSurfaceView: View {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display: SurfaceDisplay?
     private let openManagement: ((String, String?) -> Void)?
-    @State private var scrollOffset = 0.0
+    @ViewState private var scrollOffset = 0.0
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     public init(host: HostSession, modules: EmbeddedModules? = nil,

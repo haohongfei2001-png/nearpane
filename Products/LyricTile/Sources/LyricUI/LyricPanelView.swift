@@ -3,6 +3,8 @@ import LyricCore
 import LyricPlayback
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 public struct LyricPanelView: View {
     @ObservedObject private var model: LyricAppModel
     private let inheritsHostAppearance: Bool
@@ -11,10 +13,10 @@ public struct LyricPanelView: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOverEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @State private var pointerInside = false
-    @State private var hoverTask: Task<Void, Never>?
-    @State private var isSeeking = false
-    @State private var previousMotionPosition: MotionPosition?
+    @ViewState private var pointerInside = false
+    @ViewState private var hoverTask: Task<Void, Never>?
+    @ViewState private var isSeeking = false
+    @ViewState private var previousMotionPosition: MotionPosition?
     @FocusState private var controlsFocused: Bool
 
     public init(model: LyricAppModel, inheritsHostAppearance: Bool = false) {

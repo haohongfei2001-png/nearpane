@@ -1,13 +1,15 @@
 import NearpaneCore
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 /// Screen placement and fullscreen presentation share one destination.
 struct DisplayPlacementSettings: View {
     let host: HostSession, screens: [ScreenGeometry]
     let request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let placementChanged: () -> Void
-    @State private var chosen = ""
+    @ViewState private var chosen = ""
 
     var body: some View {
         ScrollView {

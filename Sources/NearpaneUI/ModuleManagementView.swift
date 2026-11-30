@@ -1,6 +1,8 @@
 import NearpaneCore
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 /// Management lives here, leaving the desktop surface entirely about its content.
 struct ModuleManagementView: View {
     let host: HostSession
@@ -82,7 +84,7 @@ private struct ModuleManagementRow: View {
     let enabled: Bool
     let movable: Bool
     let open: (String) -> Void
-    @State private var targeted = false
+    @ViewState private var targeted = false
 
     var body: some View {
         HStack(spacing: 14) {

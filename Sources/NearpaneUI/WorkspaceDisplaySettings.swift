@@ -1,6 +1,8 @@
 import NearpaneCore
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 /// User-facing controls are deliberately narrower than internal layout tokens.
 public enum DisplaySettingsScope: Equatable, Sendable {
     case global, voice, tray, spaces
@@ -18,7 +20,7 @@ public struct WorkspaceDisplaySettings: View {
     let host: HostSession, screens: [ScreenGeometry], request: (String) -> Void, dismiss: (String) -> Void
     let stillCurrent: (ScreenGeometry) -> Bool
     let scope: DisplaySettingsScope
-    @State private var chosen = ""
+    @ViewState private var chosen = ""
 
     // Historical acceptance callers remain source-compatible; old element-size
     // arguments no longer expose controls or override product defaults.
@@ -114,7 +116,7 @@ public struct WorkspaceDisplaySettings: View {
 struct ModuleTextSizeSettings: View {
     let host: HostSession, screens: [ScreenGeometry], scope: DisplaySettingsScope
     var stillCurrent: (ScreenGeometry) -> Bool = { _ in true }
-    @State private var chosen = ""
+    @ViewState private var chosen = ""
 
     var body: some View {
         if let metric = scope.metrics.first, scope == .voice || scope == .spaces,

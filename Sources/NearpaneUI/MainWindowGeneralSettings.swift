@@ -3,12 +3,14 @@ import NearpaneCore
 import ServiceManagement
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 struct MainWindowGeneralSettings: View {
     let host: HostSession
     let menuVisibilityChanged: (Bool) -> Void
-    @State private var loginStatus = SMAppService.mainApp.status
-    @State private var loginChanging = false
-    @State private var loginIssue: String?
+    @ViewState private var loginStatus = SMAppService.mainApp.status
+    @ViewState private var loginChanging = false
+    @ViewState private var loginIssue: String?
 
     var body: some View {
         ScrollView {
