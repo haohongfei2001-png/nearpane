@@ -1,0 +1,236 @@
+{
+  "format": 1,
+  "status": "PASS_REAL_MODULE_INSTALL_RECEIPT_AND_PAYLOAD_VERIFIED",
+  "observedAtUTC": "2026-11-30T09:02:01.031653+00:00",
+  "host": {
+    "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "version": "0.0.0",
+    "build": "101",
+    "bundlePath": "/Applications/Nearpane.app",
+    "actionPID": 48517,
+    "actionProcessBirth": 1795965747008950
+  },
+  "personalProfile": {
+    "normalProfile": true,
+    "activeGenerationUnchangedDuringReadback": true,
+    "installedContainerRelativePath": "Nearpane/Modules/Installed/com.holdsnow.nearpane.riftlet",
+    "userContentReadOrModified": false
+  },
+  "module": {
+    "id": "com.holdsnow.nearpane.riftlet",
+    "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+    "version": "0.0.0",
+    "build": "101",
+    "minimumHostBuild": 101,
+    "maximumHostBuild": 101,
+    "minimumMacOS": "26.0",
+    "installedAtUTC": "2026-11-30T08:56:49.785890+00:00",
+    "installerReceiptFormat": 1,
+    "installerReceiptArchiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+    "upstream": {
+      "repository": "haohongfei2001-png/Riftlet",
+      "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
+      "treeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
+      "notices": [
+        "ThirdPartyNotices/Screenshoss/LICENSE",
+        "ThirdPartyNotices/Sukurini/LICENSE",
+        "ThirdPartyNotices/Sukurini/NOTICE",
+        "ThirdPartyNotices/Tendedero/LICENSE"
+      ],
+      "releaseTag": "v1.0.12",
+      "upstreamBuild": {
+        "version": "1.0.12",
+        "build": 69,
+        "channel": "release"
+      },
+      "latestStableRelease": {
+        "releaseID": 462210575,
+        "prerelease": false,
+        "tag": "v1.0.12",
+        "version": "1.0.12",
+        "build": 69,
+        "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f"
+      },
+      "resourceRouting": {
+        "addedSource": "riftlet-module-resources.swift",
+        "addedSHA256": "3b90387c94fe2b5f43f31ed607264332b5b6eb7de9d54684b4b8c5023abbdfac",
+        "files": {
+          "ChatGPTWebPageProgram.swift": {
+            "patch": "riftlet-resources-ChatGPTWebPageProgram.patch",
+            "patchSHA256": "544b08b974cf8a124a9d22dfeb2972ec35facc165858a3c159d656ebd6a06cb2",
+            "compiledSHA256": "0b5eb5bc1f1e67c3a265b5244f2119346def14a4705058df7cb8b5885eaa47a0"
+          },
+          "LegacyWebObservationProgram.swift": {
+            "patch": "riftlet-resources-LegacyWebObservationProgram.patch",
+            "patchSHA256": "71d231cfc451af3b642403a5fff2485f9ddfb29bedcbd65f4e31f811c3ba0498",
+            "compiledSHA256": "811183a74bfa549e50ad3eeb3b0f4eb5725a8432e31800df0445939af3019ba7"
+          },
+          "ArchivedObservationCompatibility.swift": {
+            "patch": "riftlet-resources-ArchivedObservationCompatibility.patch",
+            "patchSHA256": "e56a5a6f4519c30536b26c9c1ac3e0acbff805cabb3b97a94f10772d135de388",
+            "compiledSHA256": "21c9a453f28ab416cbefdbc50aab7c51e8bf1f68755cbb8660016283523ed865"
+          }
+        },
+        "compiledSHA256": "73263335941522f47609e36fd6c75d2d2305fdb5e4388b01974aa7feda4c63d8"
+      }
+    }
+  },
+  "catalog": {
+    "sha256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+    "hostBuild": 101,
+    "preinstalled": false,
+    "archiveName": "Nearpane-0.0.0-101-riftlet.zip",
+    "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+    "archiveByteCount": 284533,
+    "archiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+    "minimumHostBuild": 101,
+    "maximumHostBuild": 101
+  },
+  "archiveEvidence": {
+    "installerTempArchiveIndependentlyRead": false,
+    "installerRemovesDownloadAfterInstall": true,
+    "originalTempArchivePathNotRecorded": true,
+    "noBroadTempScanPerformed": true,
+    "independentComparisonArchiveOrigin": "preexisting frozen public 101 module archive retained in final candidate output",
+    "independentComparisonArchivePath": "/private/tmp/nearpane-auto-update-20261129/public-0.0.0-101-51e81b8/Nearpane-0.0.0-101-riftlet.zip",
+    "independentComparisonArchiveByteCount": 284533,
+    "independentComparisonArchiveSHA256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+    "downloadPerformedByReviewer": false
+  },
+  "payloadVerification": {
+    "regularFileCount": 19,
+    "allInstalledFileBytesMatchComparisonArchive": true,
+    "missingFiles": 0,
+    "extraFiles": 0,
+    "mismatchedFiles": 0,
+    "fileManifestCanonicalSHA256": "4087b6e95bad30b1a92a44539b256e9c009663b6f33bd47b0dba5a816f2ac8ab",
+    "coverage": "relative regular-file paths, byte sizes and SHA256 including code seal; not filesystem timestamps or extended attributes"
+  },
+  "signature": {
+    "verified": true,
+    "codesignExitCode": 0,
+    "deep": true,
+    "strict": true,
+    "requiredBundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+    "requiredTeamID": "ZB9D4T66QB",
+    "requiresDeveloperIDApplicationCertificate": true
+  },
+  "downloadUIEvidence": [
+    {
+      "file": "riftlet-download-action.json",
+      "pid": 48517,
+      "processBirth": 1795965747008950,
+      "command": "press",
+      "issued": true,
+      "ok": true,
+      "identifier": "module-download-com.holdsnow.nearpane.riftlet",
+      "moduleControls": []
+    },
+    {
+      "file": "riftlet-download-observe-00.json",
+      "pid": 48517,
+      "processBirth": 1795965747008950,
+      "command": "tree",
+      "issued": false,
+      "ok": true,
+      "identifier": null,
+      "moduleControls": [
+        {
+          "identifier": "module-open-com.holdsnow.nearpane.riftlet",
+          "role": "AXButton",
+          "enabled": true,
+          "title": "",
+          "description": "截图, Riftlet, 收录截图，点按附加或拖入正在使用的应用。"
+        }
+      ]
+    },
+    {
+      "file": "riftlet-download-observe-01.json",
+      "pid": 48517,
+      "processBirth": 1795965747008950,
+      "command": "tree",
+      "issued": false,
+      "ok": true,
+      "identifier": null,
+      "moduleControls": [
+        {
+          "identifier": "module-open-com.holdsnow.nearpane.riftlet",
+          "role": "AXButton",
+          "enabled": true,
+          "title": "",
+          "description": "截图, Riftlet, 收录截图，点按附加或拖入正在使用的应用。"
+        }
+      ]
+    },
+    {
+      "file": "riftlet-download-observe-02.json",
+      "pid": 48517,
+      "processBirth": 1795965747008950,
+      "command": "tree",
+      "issued": false,
+      "ok": true,
+      "identifier": null,
+      "moduleControls": [
+        {
+          "identifier": "module-open-com.holdsnow.nearpane.riftlet",
+          "role": "AXButton",
+          "enabled": true,
+          "title": "",
+          "description": "截图, Riftlet, 收录截图，点按附加或拖入正在使用的应用。"
+        }
+      ]
+    },
+    {
+      "file": "riftlet-download-observe-03.json",
+      "pid": 48517,
+      "processBirth": 1795965747008950,
+      "command": "tree",
+      "issued": false,
+      "ok": true,
+      "identifier": null,
+      "moduleControls": [
+        {
+          "identifier": "module-open-com.holdsnow.nearpane.riftlet",
+          "role": "AXButton",
+          "enabled": true,
+          "title": "",
+          "description": "截图, Riftlet, 收录截图，点按附加或拖入正在使用的应用。"
+        },
+        {
+          "identifier": "module-enabled-com.holdsnow.nearpane.riftlet",
+          "role": "AXCheckBox",
+          "enabled": true,
+          "value": 0,
+          "title": "",
+          "description": "启用模块"
+        },
+        {
+          "identifier": "module-delete-com.holdsnow.nearpane.riftlet",
+          "role": "AXLink",
+          "enabled": true,
+          "title": "",
+          "description": "删除模块"
+        }
+      ]
+    }
+  ],
+  "installedDisabledObservedIn": [
+    "riftlet-download-observe-03.json"
+  ],
+  "enabledStateAfterRootContinues": "NOT_ASSERTED_BY_THIS_READBACK",
+  "rawSHAIndex": {
+    "file": "riftlet-install-51e81b8-raw-sha-index.json",
+    "byteCount": 6639,
+    "sha256": "0a03260a818711307548a4cad7f4091a10a2140eb8dcbe2f13445b0b921370ea"
+  },
+  "scopeExcludes": [
+    "module enable or screenshot business success",
+    "browser draft attachment or drag acceptance",
+    "screen recording permission denial and recovery",
+    "direct reread of the transient ZIP downloaded by this install"
+  ],
+  "productChanges": false,
+  "profileWrites": false,
+  "UIActions": 0,
+  "remoteWrites": false
+}

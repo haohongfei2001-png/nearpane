@@ -1,0 +1,190 @@
+{
+  "format": 1,
+  "observedAt": "2026-11-29T12:33:07.899820+00:00",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "sourceTree": "57f329f45bccf1a30e0608970080c4c6aea0bd18",
+  "decision": "HOLD",
+  "scope": "Read-only review of existing source-test, optimized-compilation and incremental Mac records. No new build, GUI input, capture or application launch was performed.",
+  "conclusions": {
+    "fullSourceSuite": "PASS_ON_IDENTICAL_TREE_PR_MERGE",
+    "exactHeadModuleRegression": "PASS",
+    "exactHeadOptimizedApplicationCompilation": "PASS",
+    "publicWorkflowOverall": "CANCELLED",
+    "quickNotesWorkflowOverall": "CANCELLED",
+    "nativeUIAcceptanceInTheseRuns": "NOT_RUN",
+    "realUpgradeFromOlderInstalledApp": "NOT_ESTABLISHED_BY_SOURCE_TESTS"
+  },
+  "exactTreeBridge": {
+    "candidateCommit": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "testedPRMergeCommit": "6619b66bd7fff88463b7c3c102ad259c0b88617f",
+    "candidateTree": "57f329f45bccf1a30e0608970080c4c6aea0bd18",
+    "testedTree": "57f329f45bccf1a30e0608970080c4c6aea0bd18",
+    "aheadBy": 1,
+    "behindBy": 0,
+    "changedFiles": 0,
+    "comparisonURL": "https://api.github.com/repos/haohongfei2001-png/nearpane/compare/7f1a3166a0b5c5536fc07c0d0c6be726f16a2822...6619b66bd7fff88463b7c3c102ad259c0b88617f",
+    "candidateCommitURL": "https://api.github.com/repos/haohongfei2001-png/nearpane/commits/7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "testedCommitURL": "https://api.github.com/repos/haohongfei2001-png/nearpane/commits/6619b66bd7fff88463b7c3c102ad259c0b88617f"
+  },
+  "ciEnvironment": {
+    "macOS": "26.7.2",
+    "osBuild": "25G332",
+    "runnerImage": "macos-26-arm64",
+    "runnerImageVersion": "20261123.0526.1",
+    "swiftDriver": "1.148.6",
+    "testingLibrary": "1902"
+  },
+  "quickNotes": {
+    "runID": 46260925097,
+    "jobID": 141340184003,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46260925097",
+    "conclusion": "cancelled",
+    "actualCheckout": "6619b66bd7fff88463b7c3c102ad259c0b88617f",
+    "sourceSuite": {
+      "result": "PASS",
+      "tests": 1149,
+      "suites": 182,
+      "durationSeconds": 57.686,
+      "compileSeconds": 289.04,
+      "finishedAt": "2026-11-29T12:18:11.7350170Z",
+      "summary": "Test run with 1149 tests in 182 suites passed after 57.686 seconds.",
+      "focusedObservations": [
+        {
+          "test": "newHostRefreshesPreviouslyInstalledBundledMusicOffline",
+          "result": "PASS",
+          "durationSeconds": 0.026
+        },
+        {
+          "suite": "OfficialModulesTests",
+          "result": "PASS",
+          "durationSeconds": 1.646
+        },
+        {
+          "suite": "FilteredScreenshotCaptureTests",
+          "result": "PASS",
+          "durationSeconds": 0.027
+        },
+        {
+          "suite": "TrayCaptureSessionTests",
+          "result": "PASS",
+          "durationSeconds": 1.766
+        },
+        {
+          "suite": "NotebookLayoutIsolationTests",
+          "result": "PASS",
+          "durationSeconds": 0.056
+        }
+      ]
+    },
+    "cancelledStep": "Compile and verify complete packaged Host",
+    "cancelledAt": "2026-11-29T12:21:07.1353400Z",
+    "nativeWorkbench": "SKIPPED",
+    "nativeDesktop": "SKIPPED",
+    "quickNotesNativeInputAndRecovery": "SKIPPED",
+    "artifacts": [
+      {
+        "id": 15310003819,
+        "name": "Nearpane-quick-notes-evidence",
+        "byteCount": 441721,
+        "githubDigest": "sha256:63b756c7e2d5bd7ea77ca7e651176e24c59aea6ed58dedcaae01d1ea955c8201",
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15310003819"
+      },
+      {
+        "id": 15309998467,
+        "name": "Nearpane-quick-notes-source-diagnostics",
+        "byteCount": 430869,
+        "githubDigest": "sha256:b9022a0aa036c09bd7241b38c9b0df6195f412add11716482daeae892a57cf52",
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15309998467"
+      }
+    ]
+  },
+  "publicCandidate": {
+    "runID": 46260925166,
+    "jobID": 141340184262,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46260925166",
+    "conclusion": "cancelled",
+    "actualCheckout": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "rejectionTests": {
+      "result": "PASS",
+      "tests": 9,
+      "durationSeconds": 0.039
+    },
+    "optimizedApplicationCompilation": {
+      "result": "PASS",
+      "durationSeconds": 327.63,
+      "finishedAt": "2026-11-29T12:17:51.7805390Z"
+    },
+    "sourceSuite": "CANCELLED",
+    "cancelledAt": "2026-11-29T12:21:07.4307010Z",
+    "completeNativeApplication": "SKIPPED",
+    "nativeBuildInputArtifact": "ABSENT",
+    "artifacts": [
+      {
+        "id": 15309904250,
+        "name": "Nearpane-0.0.0-101-engineering-only",
+        "byteCount": 18073,
+        "githubDigest": "sha256:f45c03414e80893b6924cca43f5c47c5c3e3bf433d829433bc9e38b40c933e3e",
+        "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15309904250"
+      }
+    ]
+  },
+  "macExactHead": {
+    "driver": {
+      "path": "/private/tmp/nearpane-public-000-20261129/run-final101-incremental.py",
+      "sha256": "46d8a15002ff1aaea5f1e5cdbf58d68377ba4bff2e25a593b684e56bbe646a0b",
+      "initialHEADAssertion": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk"
+    },
+    "sourceTests": {
+      "command": "/bin/bash scripts/test.sh --no-parallel --sdk /Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk --filter OfficialModulesTests",
+      "result": "PASS",
+      "tests": 23,
+      "suites": 1,
+      "durationSeconds": 0.589,
+      "compileSeconds": 33.14,
+      "testingLibrary": "2084",
+      "finishedAt": "2026-11-29T12:13:14.228156+00:00",
+      "newHostRefreshesPreviouslyInstalledBundledMusicOffline": {
+        "result": "PASS",
+        "durationSeconds": 0.035
+      },
+      "receiptPath": "/private/tmp/nearpane-public-000-20261129/incremental-source-tests-7f1a316.json",
+      "receiptSHA256": "7ed57d6e0de31c320561d5fa86d0ebb10747ce9aa025e1a732be440431d33cf0",
+      "logPath": "/private/tmp/nearpane-public-000-20261129/incremental-source-tests-7f1a316.log",
+      "logSHA256": "8b9d28e7eee900699e8fa8d70b570efdd3d26ec2df049b15bb881aa5cab8dc2f"
+    },
+    "websiteTest": {
+      "result": "PASS",
+      "tests": 1,
+      "failures": 0,
+      "durationMilliseconds": 232.4565,
+      "receiptPath": "/private/tmp/nearpane-public-000-20261129/website-tests-7f1a316.json",
+      "receiptSHA256": "2634d202a8b4553d33ae2907b03bff9a033c6cad0983d5cc5bd7b20788f51cbd",
+      "logSHA256": "dfee719bb3141d41f7e3864dcc87288d1ae23e0a6db70bf7761c738cbf89acc5"
+    },
+    "signedBuild": {
+      "result": "EXISTING_LOG_EXIT_ZERO",
+      "incrementalCompileSeconds": 94.01,
+      "finishedAt": "2026-11-29T12:16:01.454818+00:00",
+      "receiptPath": "/private/tmp/nearpane-public-000-20261129/signed-build-7f1a316.json",
+      "receiptSHA256": "6dd8f19549e2bb97a2e2e74643d7b9b485b645772483f39362937b7a0e862fe4",
+      "logSHA256": "0679e06c8eeebbad3eac025a8a72df6f4703d7f464572babfc5b210ded54bd2d"
+    },
+    "separateNotarizationReceipt": {
+      "path": "/private/tmp/nearpane-public-000-20261129/native-notarization-7f1a316.json",
+      "sha256": "78c93fab54d4e745690ae3dde213fc8e2bdd2b011f2fe1fd5c870670b0a08c54",
+      "claimedExecutableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+      "boundary": "Existing receipt inspected. Artifact authentication and final package qualification are maintained by release engineering, not rerun by this review."
+    }
+  },
+  "limitations": [
+    "No b0 results were substituted for the new 7f upgrade regression or full suite.",
+    "The new offline refresh regression is a source-level installer test, not an ordinary user's old-version-to-new-version installation rehearsal.",
+    "Cancelled workflow conclusions remain cancelled even though completed steps retain their observed PASS results.",
+    "No new native fixture, real SCK capture, browser attachment, drag-and-drop, final installation, first TCC consent or website download acceptance is established here.",
+    "No available 1cd pull-request runs were returned by the commit workflow wrapper; this is not a claim that no other 1cd execution exists."
+  ]
+}

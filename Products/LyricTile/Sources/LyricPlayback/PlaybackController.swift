@@ -33,6 +33,7 @@ public actor PlaybackController {
     private var streamFailures = 0
     private var inTick = false
     private var commandBusy = false
+    private var reconnectID: UUID?
     private var deniedCommands: Set<String> = []
     private var artworkAttempts: [String: TimeInterval] = [:]
     private var artworkRequest: String?
@@ -42,9 +43,12 @@ public actor PlaybackController {
     private var commandTrace: [TransportTrace] = []
     private var remoteClocks: [PlayerID: RemoteClockContinuity] = [:]
 
-    public init() { remote = MediaRemoteClient() }
-    // Inject only a local pinned helper layout for tests/development, never a command string.
-    init(helperDirectory: URL) { remote = MediaRemoteClient(directory: helperDirectory) }
+    // Host supplies its installed, signature-checked official package directory.
+    // Standalone builds keep their bundled helper layout.
+    public init(helperDirectory: URL? = nil) { remote = MediaRemoteClient(directory: helperDirectory) }
+
+    /// Does not run during polling. The Host invokes it after the user chooses a player.
+    public func authorize(_ player: PlayerID) async -> Int32 { await apple.authorize(player) }
 
     public func updates() -> AsyncStream<PlaybackSnapshot> {
         let id = UUID()
@@ -75,6 +79,7 @@ public actor PlaybackController {
     }
     public func stop() async {
         running = false; lifecycle = UUID()
+        reconnectID = nil
         observationEpoch &+= 1; sourceRevision &+= 1
         let epoch = lifecycle
         let oldObserver = observer; observer = nil
@@ -95,6 +100,39 @@ public actor PlaybackController {
         currentReadDue = 0
         await reconcile()
         if running { await tick(epoch: lifecycle) }
+    }
+    /// Rebuilds observation endpoints after an explicit user request. Preserve
+    /// automatic source selection and the established paused song while the
+    /// connection is checked again. This never retries a transport command.
+    public func reconnect() async throws {
+        guard running, !sleeping else {
+            throw PlaybackError.unavailable(LyricLocalization.text("播放器连接未运行", "The player connection is not running."))
+        }
+        guard !commandBusy, reconnectID == nil else { throw PlaybackError.commandInProgress }
+        let request = UUID(); reconnectID = request
+        defer { if reconnectID == request { reconnectID = nil } }
+        let epoch = lifecycle
+        transportDiagnostic("reconnect_begin")
+        observationEpoch &+= 1; sourceRevision &+= 1
+        streamTask?.cancel(); streamTask = nil
+        artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil; artworkRequestID = nil
+        currentSource = nil; sourcePIDStart = 0
+        remoteClocks.removeAll(); artworkAttempts.removeAll()
+        for id in observations.keys {
+            observations[id]?.quality = .stale; observations[id]?.capabilities = .init()
+        }
+        await reconcile()
+        guard running, lifecycle == epoch, !sleeping, reconnectID == request else { throw CancellationError() }
+        await remote.stop()
+        guard running, lifecycle == epoch, !sleeping, reconnectID == request else { throw CancellationError() }
+        await apple.release()
+        guard running, lifecycle == epoch, !sleeping, reconnectID == request else { throw CancellationError() }
+        try Task.checkCancellation()
+        deniedCommands.removeAll(); errors.removeAll(); due.removeAll()
+        currentReadDue = 0; streamRetryAt = 0; streamFailures = 0
+        reconnectID = nil
+        await tick(epoch: epoch)
+        transportDiagnostic("reconnect_observation_requested")
     }
     public func openPlayer(_ player: PlayerID) async { await PlayerEnvironment.open(player) }
     private func pollDelay() -> Double { processes.isEmpty ? 5 : 1 }
@@ -153,7 +191,7 @@ public actor PlaybackController {
     }
 
     private func tick(epoch: UUID) async {
-        guard running, lifecycle == epoch, !sleeping, !inTick, !commandBusy else { return }
+        guard running, lifecycle == epoch, !sleeping, !inTick, !commandBusy, reconnectID == nil else { return }
         inTick = true; defer { inTick = false }
         let sampleEpoch = observationEpoch
         let discovered = await PlayerEnvironment.running()
@@ -185,6 +223,7 @@ public actor PlaybackController {
                     guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
                     await acceptCurrent(value)
                 } catch {
+                    guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
                     await acceptCurrent(nil)
                     for id in found.keys where !id.usesAppleEvents { errors[id] = playbackError(error) }
                 }
@@ -203,6 +242,7 @@ public actor PlaybackController {
                 guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch, processes[id] == process else { return }
                 accept(observation)
             } catch {
+                guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
                 errors[id] = playbackError(error)
                 // A sparse read or transient media-source mismatch does not prove
                 // the selected player has quit. The process census above is the
@@ -219,10 +259,10 @@ public actor PlaybackController {
     }
 
     private func read(_ process: PlayerProcess, artwork: Bool = false, forceCurrent: Bool = false) async throws -> PlayerObservation {
-        guard await PlayerEnvironment.processStart(process.pid) == process.startMicros, process.startMicros != 0 else { throw PlaybackError.playerExited }
+        try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "before_read")
         if process.player.usesAppleEvents {
             let result = try await apple.read(process, artwork: artwork)
-            guard await PlayerEnvironment.processStart(process.pid) == process.startMicros else { throw PlaybackError.playerExited }
+            try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "after_apple_read")
             return result
         }
         let values = try await remote.read(target: forceCurrent ? nil : process.player, artwork: artwork)
@@ -238,7 +278,7 @@ public actor PlaybackController {
         if forceCurrent { await acceptCurrent(payload) }
         guard let pid = payload.pid else { throw PlaybackError.malformedPayload }
         let start = await PlayerEnvironment.processStart(pid)
-        guard await PlayerEnvironment.processStart(process.pid) == process.startMicros else { throw PlaybackError.playerExited }
+        try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "after_remote_read")
         let isCurrent = payload.player == currentSource?.player && payload.pid == currentSource?.pid && start != 0 && start == sourcePIDStart
         guard let result = remoteObservation(payload, process: process, mediaStart: start, isCurrent: isCurrent) else { throw PlaybackError.malformedPayload }
         return result
@@ -288,6 +328,7 @@ public actor PlaybackController {
         }
     }
     private func beginStream(epoch: UUID) {
+        let sampleEpoch = observationEpoch
         streamTask = Task { [weak self] in
             guard let self else { return }
             do {
@@ -296,26 +337,27 @@ public actor PlaybackController {
                 for try await chunk in bytes {
                     try Task.checkCancellation()
                     for line in try framer.append(chunk) {
-                        if let fields = try reducer.consume(line) { await self.streamUpdate(MediaRemotePayload(fields: fields), epoch: epoch) }
+                        if let fields = try reducer.consume(line) { await self.streamUpdate(MediaRemotePayload(fields: fields), epoch: epoch, sampleEpoch: sampleEpoch) }
                     }
                 }
             } catch {
-                if !Task.isCancelled { await self.streamEnded(error, epoch: epoch) }
+                if !Task.isCancelled { await self.streamEnded(error, epoch: epoch, sampleEpoch: sampleEpoch) }
             }
         }
     }
-    private func streamUpdate(_ payload: MediaRemotePayload, epoch: UUID) async {
-        guard running, lifecycle == epoch, !sleeping else { return }
+    private func streamUpdate(_ payload: MediaRemotePayload, epoch: UUID, sampleEpoch: UInt64) async {
+        guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         streamFailures = 0
         await acceptCurrent(payload)
+        guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         if let id = payload.player, !id.usesAppleEvents, let process = processes[id],
            let observation = remoteObservation(payload, process: process, mediaStart: sourcePIDStart, isCurrent: sourcePIDStart != 0) {
             accept(observation)
         }
         await reconcile()
     }
-    private func streamEnded(_ error: any Error, epoch: UUID) async {
-        guard running, lifecycle == epoch else { return }
+    private func streamEnded(_ error: any Error, epoch: UUID, sampleEpoch: UInt64) async {
+        guard running, lifecycle == epoch, observationEpoch == sampleEpoch else { return }
         streamTask = nil; streamFailures = min(streamFailures + 1, 6)
         streamRetryAt = ProcessInfo.processInfo.systemUptime + min(30, pow(2, Double(streamFailures)))
         for id in processes.keys where !id.usesAppleEvents { errors[id] = playbackError(error) }
@@ -430,8 +472,11 @@ public actor PlaybackController {
         let traceID = UUID(); let began = PlaybackClock.now()
         let ownerBefore = currentSource?.fields["bundleIdentifier"]?.string
         let ownerPIDBefore = currentSource?.pid
+        let traceProcess = PlayerID(bundleID: expected.playerBundleID).flatMap { processes[$0] }
+        transportDiagnostic("command_\(command.name)_begin", process: traceProcess)
         var traceOutcome = "rejected_before_dispatch"
         defer {
+            transportDiagnostic("command_\(command.name)_\(traceOutcome)", process: traceProcess)
             commandTrace.append(TransportTrace(id: traceID, intent: command.name,
                 seekMS: { if case .seek(let ms) = command { return ms }; return nil }(),
                 targetBundleID: expected.playerBundleID, sessionID: expected.sessionID, generation: expected.generation,
@@ -442,7 +487,7 @@ public actor PlaybackController {
             if commandTrace.count > 64 { commandTrace.removeFirst(commandTrace.count - 64) }
         }
         guard running, !sleeping else { throw PlaybackError.unavailable(LyricLocalization.text("播放器连接未运行", "The player connection is not running.")) }
-        guard !commandBusy else { throw PlaybackError.commandInProgress }
+        guard !commandBusy, reconnectID == nil else { throw PlaybackError.commandInProgress }
         guard PlaybackSelectionTracker.matches(snapshot.selection, expected), let id = snapshot.player,
               let process = processes[id] else { throw PlaybackError.selectionChanged }
         guard snapshot.capabilities.allows(command) else { throw PlaybackError.unsupported }

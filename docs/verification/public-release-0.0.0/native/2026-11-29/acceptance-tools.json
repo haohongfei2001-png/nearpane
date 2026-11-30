@@ -1,0 +1,28 @@
+{
+  "format": 1,
+  "scope": "acceptance_tool_readiness_not_product_acceptance",
+  "observedAtUTC": "2026-11-29T06:15:27.938015+00:00",
+  "sourceRevision": "5f1b57f77ffeed2fdc15f5e94510a8bd2c9acdcd",
+  "sdk": "MacOSX26.5.sdk",
+  "tools": [
+    {
+      "name": "public-000-ui",
+      "executablePresent": true,
+      "sha256": "000c72f36a03a3e88cf035ecf538e76baff3bd36990e35633b3d705dc234386d",
+      "byteCount": 164016
+    },
+    {
+      "name": "capture-panel",
+      "executablePresent": true,
+      "sha256": "9921df094e265c543bb9d7526f4e479249dd36c239b754797224c49f19c6dc1f",
+      "byteCount": 156832
+    }
+  ],
+  "readOnlyPreflight": {
+    "issued": false,
+    "ok": false,
+    "reason": "unlockedConsoleRequired",
+    "schema": 1
+  },
+  "target": "Existing 5.22 (90) application; no 0.0.0 product acceptance was performed"
+}

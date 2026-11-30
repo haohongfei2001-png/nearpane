@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "version": "0.0.0",
+  "build": 101,
+  "decision": "HOLD",
+  "appPath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane.app",
+  "hostExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+  "hostCDHash": "4fb4bde6fdddc2c10882d683384e876ce745cb49",
+  "teamID": "ZB9D4T66QB",
+  "moduleTag": "nearpane-modules-0.0.0-101",
+  "riftlet": {
+    "hostBuild": 101,
+    "moduleTag": "nearpane-modules-0.0.0-101",
+    "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "hostExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+    "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+    "byteCount": 284540
+  },
+  "archivePath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-riftlet.zip",
+  "archiveURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+  "resourceReceiptSHA256": "4616b7a3c684e10f30ed283b73ea464cd24ab0f6cfc8305326dc4eb3a4d8c032",
+  "publication": "NOT_PUBLISHED",
+  "observedAt": "2026-11-29T12:07:59.072331+00:00"
+}

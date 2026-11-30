@@ -41,26 +41,29 @@ struct TestTargetBindingTests {
         #expect(throws: WebAdapterError.self) { try binding.check(session: UUID().uuidString, now: 101) }
         let original = try ChatGPTWebPageProgram.load()
         let result = try binding.program(original, guardSource: "function(){ throw Error('TARGET_INVALID'); }")
-        #expect(result.functionSource.contains("const receiver = nearpaneCheck(true, op.binding,"))
+        #expect(result.functionSource.contains("const nearpaneReceiver = nearpaneCheck(true, op.binding,"))
         #expect(result.functionSource.contains("""
-        if (!receiver.ready(input)) return retire('targetInvalidBeforeInput', 'picker', 'targetChanged');
-              op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;
-              op.blobSerialBeforeInput = registry.blobSerial ?? 0;
-              registry.blobWindowUntil = op.inputTime + 10000;
-              diag.stage = 'setter'; diag.setterEntered = true;
-              Reflect.apply(setter, input, [transfer.files]);
+        if (!nearpaneReceiver.ready(input)) { handoffRefused = true; return; }
+                op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;
+                op.blobSerialBeforeInput = registry.blobSerial ?? 0;
+                registry.blobWindowUntil = op.inputTime + 10000;
+                diag.stage = 'setter'; diag.setterEntered = true;
+                Reflect.apply(setter, this, [files]);
         """))
-        #expect(result.functionSource.contains("receiver.require(input);\n      input.dispatchEvent(new Event('input'"))
-        #expect(result.functionSource.contains("receiver.require(input);\n      input.dispatchEvent(new Event('change'"))
+        #expect(result.functionSource.contains("(nearpaneReceiver.require(input), notifyInput(new Event('input'"))
+        #expect(result.functionSource.contains("(nearpaneReceiver.require(input), notifyChange(new Event('change'"))
         #expect(!original.functionSource.contains("nearpaneCheck"))
         #expect(throws: WebAdapterError.self) {
             try binding.program(WebPageProgram(sourceID: "changed", functionSource: "function(){}"), guardSource: "function(){}")
         }
         // Even an added, unreviewed path that leaves every injection anchor intact must be refused.
-        let drift = original.functionSource.replacingOccurrences(of: "op.binding.input = input;",
-            with: "op.binding.input = input; input.dispatchEvent(new Event('change'));")
+        let anchor = "op.inputCount = 1; op.inputSequence = tick(); op.inputTime = performance.now();"
+        let drift = original.functionSource.replacingOccurrences(of: anchor,
+            with: anchor + " input.dispatchEvent(new Event('change'));")
+        #expect(drift != original.functionSource)
         #expect(throws: WebAdapterError.self) {
-            try binding.program(WebPageProgram(sourceID: original.sourceID, functionSource: drift), guardSource: "function(){}")
+            try binding.program(WebPageProgram(sourceID: original.sourceID, functionSource: drift,
+                pinSource: original.pinSource), guardSource: "function(){}")
         }
     }
     @Test func aRestartedObserverCanOnlyReadTheOriginalClaim() throws {

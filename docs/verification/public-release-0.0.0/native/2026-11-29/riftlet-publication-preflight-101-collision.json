@@ -1,0 +1,76 @@
+{
+  "format": 1,
+  "recordedAt": "2026-11-29T12:24:54Z",
+  "scope": "read_only_resource_publication_preflight_and_candidate_catalog_comparison_not_business_acceptance",
+  "status": "BLOCKED_CONCURRENT_BUILD_101_ARCHIVE_IDENTITY_COLLISION",
+  "publicApplicationDecision": "HOLD",
+  "repository": "haohongfei2001-png/nearpane",
+  "resourceTag": "nearpane-modules-0.0.0-101",
+  "resourceURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-101/Nearpane-0.0.0-101-riftlet.zip",
+  "preflight": {
+    "releaseByTagHTTPStatus": 404,
+    "tagRefHTTPStatus": 404,
+    "repositoryImmutability": {
+      "enabled": false,
+      "enforced_by_owner": false
+    },
+    "latestObserved": {
+      "id": 460855402,
+      "tag_name": "lyrictile-v1.0.0-build49"
+    },
+    "freezeCommittedAt": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+    "committedPackagerBlob": "8a745cb2f847f8f73b1e16dbf8d86f9267e3ae50",
+    "committedPinMatchesOriginalArchive": true,
+    "originalQualificationReceipt": {
+      "name": "riftlet-resource-only-verification.json",
+      "byteCount": 3213,
+      "sha256": "4616b7a3c684e10f30ed283b73ea464cd24ab0f6cfc8305326dc4eb3a4d8c032",
+      "repositoryReceipt": "riftlet-resource-only-b0f2deb.json",
+      "matchesRepositoryReceipt": true
+    }
+  },
+  "frozenOriginal": {
+    "sourceRevision": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+    "hostExecutableSHA256": "a678459cdc7b5d00c7d0c6dc57afa3c4da360358d710e61c2e0c6270c85c71b6",
+    "archivePath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-b0f2deb/Nearpane-0.0.0-101-riftlet.zip",
+    "byteCount": 284540,
+    "sha256": "d790aceab3ec4d5f716f9129c9cf52867413c4e81b01cd14a6c80c06bc237161",
+    "actualArchiveBytesVerified": true
+  },
+  "concurrentCandidate": {
+    "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "hostBuildFromInfoPlist": "101",
+    "appPath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-7f1a316/Nearpane.app",
+    "catalogRelativePath": "Contents/Resources/OfficialModules.json",
+    "catalogSHA256": "b1568b364a89f15e28dcd2edf5095c0a66d31fc3ce29f3133e1c1545cf12db35",
+    "riftlet": {
+      "archiveName": "Nearpane-0.0.0-101-riftlet.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "byteCount": 284533,
+      "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "sameResourceURLAsFrozenOriginal": true,
+      "minimumHostBuild": 101,
+      "maximumHostBuild": 101,
+      "teamID": "ZB9D4T66QB"
+    },
+    "localArchive": {
+      "byteCount": 284533,
+      "sha256": "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+      "matchesOwnCatalog": true
+    },
+    "matchesFrozen101": false,
+    "signatureAndRuntimeNotReassessedByThisReadOnlyProbe": true
+  },
+  "actions": {
+    "publicationPausedBeforeMutation": true,
+    "releaseCreated": false,
+    "tagCreatedOrMoved": false,
+    "assetsUploadedOrReplaced": false,
+    "candidatePackagesModified": false,
+    "sourceCheckoutsChanged": false,
+    "runningApplicationsTouched": false,
+    "GUIActionsIssued": false
+  },
+  "implication": "The concurrent 7f candidate requests the same build-101 URL but expects different archive bytes. Publishing the frozen b0 asset would make that candidate fail its integrity check. No asset was published or replaced.",
+  "nextAction": "The release owner must align the subsequent candidate with the already committed frozen resource before resuming this publication. Preserve both observed archive identities and never patch the running signed App or overwrite a public URL to hide the mismatch."
+}

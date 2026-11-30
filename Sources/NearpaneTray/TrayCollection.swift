@@ -12,10 +12,11 @@ private final class FolderGrant: @unchecked Sendable {
     let scoped: Bool
     init(_ url: URL) throws {
         let scoped = url.startAccessingSecurityScopedResource()
-        var info = stat()
-        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+        let info: stat
+        do { info = try CaptureFolderFailure.directoryIdentity(url) }
+        catch {
             if scoped { url.stopAccessingSecurityScopedResource() }
-            throw CocoaError(.fileReadNoPermission)
+            throw error
         }
         self.scoped = scoped; directory = url; device = info.st_dev; inode = info.st_ino
     }
@@ -33,7 +34,7 @@ final class TrayCollection {
     let binding: CaptureSourceBinding
     private let service: CaptureService
     init(owner: TrayOwner, selected: URL, provider: any CaptureLocationProviding, consent: CaptureFolderConsent? = nil,
-         invalidated: @escaping @MainActor @Sendable () -> Void = {}) throws {
+         invalidated: @escaping @MainActor @Sendable (String) -> Void = { _ in }) throws {
         let grant = try FolderGrant(selected)
         let root = owner.root.standardizedFileURL.path
         let source = selected.resolvingSymlinksInPath().path
@@ -52,9 +53,21 @@ final class TrayCollection {
                     await arrival(.init(id: row.id, ready: observation.readyUptime, source: .system(metadata)))
                 }
             },
-            onDiagnostic: { diagnostic in await report(diagnostic.userMessage) })
+            onDiagnostic: { diagnostic in
+                if [.sourceUnavailable, .sourcePreferenceUnreadable, .sourceVolumeUnidentified].contains(diagnostic.code) {
+                    await invalidated(diagnostic.code == .sourceUnavailable
+                        ? CaptureFolderFailure.unavailableNotice(for: selected) : diagnostic.userMessage)
+                } else { await report(diagnostic.userMessage) }
+            })
         binding = CaptureSourceBinding(service: service, provider: provider, permitsSource: { grant.permits($0) && consent?.resolves($0) != false },
-            onIssue: { _ in await invalidated() })
+            onIssue: { await invalidated($0) })
+    }
+
+    func start() async throws {
+        try await binding.start()
+        let status = await service.statusSnapshot()
+        // A file-event subscription alone cannot prove folder/TCC access.
+        guard status.isRunning, status.sourceAccessible else { throw CaptureFolderFailure.accessDenied }
     }
 
     func finish() async {

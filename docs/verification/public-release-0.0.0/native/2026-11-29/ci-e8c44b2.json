@@ -1,0 +1,84 @@
+{
+  "format": 1,
+  "observedAt": "2026-11-29T12:33:07.899185+00:00",
+  "sourceRevision": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+  "sourceTree": "7b5a6aec84469b61585f6ec9b7c292accefcede4",
+  "scope": "Read-only final CI and artifact inspection; cancelled duplicate source is not the final frozen product candidate.",
+  "decision": "HOLD",
+  "aggregateResult": "CANCELLED",
+  "candidateDisposition": "SUPERSEDED_BY_FROZEN_7f1a316",
+  "cancellation": {
+    "reason": "Duplicate e8 candidate builds explicitly cancelled after the signed 7f package was frozen.",
+    "operatorReceipt": "/private/tmp/nearpane-public-000-20261129/publication-7f1a316/duplicate-ci-cancellation.json",
+    "operatorReceiptSHA256": "ab339ff78e5176d76e0073549c69740a039370147f413a3cabb8f4739e86a7fe",
+    "requestedAt": "2026-11-29T12:26:09.312845+00:00",
+    "bothCancellationRequestsExitCode": 0,
+    "reviewerDidNotCancelOrRerun": true
+  },
+  "publicCandidate": {
+    "runID": 46261788034,
+    "jobID": 141343002021,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46261788034",
+    "conclusion": "cancelled",
+    "actualCheckout": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+    "rejectionTests": {
+      "result": "PASS",
+      "tests": 9,
+      "durationSeconds": 0.056
+    },
+    "optimizedApplicationCompilation": "CANCELLED",
+    "sourceTests": "SKIPPED",
+    "completeNativeApplication": "SKIPPED",
+    "preserveExactNativeInput": "SKIPPED",
+    "nativeBuildInputArtifact": "ABSENT",
+    "cancellationLog": "2026-11-29T12:26:20.8541860Z ##[error]The operation was canceled.",
+    "inputUploadLog": "2026-11-29T12:26:23.0819440Z ##[warning]No files were found with the provided path: build/public-000-native-input. No artifacts will be uploaded.",
+    "artifacts": [
+      {
+        "id": 15309999819,
+        "name": "Nearpane-0.0.0-101-engineering-only",
+        "byteCount": 4685,
+        "githubDigest": "sha256:0598c23d23d2c395224fb49351e394b7598cf9c85d3f3437585e1a6ae0f0b414",
+        "sourceRevision": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15309999819"
+      }
+    ]
+  },
+  "quickNotes": {
+    "runID": 46261788033,
+    "jobID": 141342984349,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46261788033",
+    "conclusion": "cancelled",
+    "requestedHead": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+    "actualCheckout": "35b8aa285004e94d9ea97255f586440ee03fa345",
+    "checkoutRelation": {
+      "aheadBy": 1,
+      "changedFiles": 0,
+      "comparison": "https://api.github.com/repos/haohongfei2001-png/nearpane/compare/e8c44b2c159341f6ee8ee36722bdfb213dc41ce0...35b8aa285004e94d9ea97255f586440ee03fa345"
+    },
+    "sourceSuite": "CANCELLED_DURING_COMPILATION",
+    "observedTestTotal": null,
+    "observedSuiteTotal": null,
+    "sourceSummaryFound": false,
+    "nativeWorkbench": "SKIPPED",
+    "nativeDesktop": "SKIPPED",
+    "quickNotesNativeInputAndRecovery": "SKIPPED",
+    "cancellationLog": "2026-11-29T12:26:18.2881210Z ##[error]The operation was canceled.",
+    "artifacts": [
+      {
+        "id": 15310641520,
+        "name": "Nearpane-quick-notes-evidence",
+        "byteCount": 12724,
+        "githubDigest": "sha256:377f6b3f90d1a7142704df5fce291e13899e942472cf07b78a7a28be60a8dc62",
+        "sourceRevision": "e8c44b2c159341f6ee8ee36722bdfb213dc41ce0",
+        "url": "https://api.github.com/repos/haohongfei2001-png/nearpane/actions/artifacts/15310641520"
+      }
+    ]
+  },
+  "limitations": [
+    "Successful always/upload cleanup steps do not establish that a native application ZIP exists.",
+    "The surviving artifacts are diagnostics, not native signing inputs or installable candidates.",
+    "No e8 source-test PASS, real business acceptance, signing or publication qualification is inferred.",
+    "Workflow-dispatch installation smoke runs are separately recorded by release engineering; they are not these two PR runs."
+  ]
+}

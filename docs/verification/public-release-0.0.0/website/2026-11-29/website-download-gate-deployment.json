@@ -1,0 +1,162 @@
+{
+  "schemaVersion": 1,
+  "status": "PASS_DEPLOYMENT_AND_HOLD_READBACK",
+  "observedAt": "2026-11-29T13:41:23.417644Z",
+  "scope": "PR34 GitHub Pages deployment and four anonymous HTTP byte/content readbacks; no browser rendering or App acceptance performed.",
+  "pullRequest": {
+    "number": 34,
+    "url": "https://github.com/haohongfei2001-png/nearpane/pull/34",
+    "headCommit": "4d4b8128e1645e1c809846ba1af55d5c8e06b9e5",
+    "baseCommit": "68bd69fc8c2f3e6cf8a2c1b3a8d2dfa54a20d415",
+    "mergeCommit": "cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f",
+    "merged": true,
+    "mergedAt": "2026-11-29T13:39:09Z"
+  },
+  "workflow": {
+    "id": 46268589016,
+    "name": "Publish Nearpane website",
+    "path": ".github/workflows/publish-nearpane-website.yml",
+    "html_url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46268589016",
+    "event": "push",
+    "head_sha": "cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f",
+    "run_attempt": 1,
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-11-29T13:39:11Z",
+    "updated_at": "2026-11-29T13:39:32Z"
+  },
+  "jobs": [
+    {
+      "id": 141364111184,
+      "name": "publish",
+      "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46268589016/job/141364111184",
+      "status": "completed",
+      "conclusion": "success",
+      "startedAt": "2026-11-29T13:39:16Z",
+      "completedAt": "2026-11-29T13:39:31Z",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Configure GitHub Pages",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload website",
+          "conclusion": "success"
+        },
+        {
+          "name": "Publish",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Checkout",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "httpReadback": [
+    {
+      "url": "https://nearpane.com/",
+      "finalUrl": "https://nearpane.com/",
+      "httpStatus": 200,
+      "bytes": 19084,
+      "sha256": "b534de3b191f657aeb6e321e2fe5310dd9aea1b3126eb759595e33738696fc86",
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "url": "https://nearpane.com/assets/release.js",
+      "finalUrl": "https://nearpane.com/assets/release.js",
+      "httpStatus": 200,
+      "bytes": 5011,
+      "sha256": "9f406898d39bcb9fe96c8e9111c69e60269dfae535f48300ed46c7eb2b9efe9d",
+      "contentType": "application/javascript; charset=utf-8"
+    },
+    {
+      "url": "https://nearpane.com/release.json",
+      "finalUrl": "https://nearpane.com/release.json",
+      "httpStatus": 200,
+      "bytes": 530,
+      "sha256": "efa729d8e615d4068a7f6fbc66e7940c58741faeb84b95fd2cd63f8a2658512f",
+      "contentType": "application/json; charset=utf-8"
+    },
+    {
+      "url": "https://nearpane.com/release-notes.html",
+      "finalUrl": "https://nearpane.com/release-notes.html",
+      "httpStatus": 200,
+      "bytes": 6471,
+      "sha256": "80e8513b5deb028d06a950fc5a34d1f9eb7acdecfeb104970576ebf498115fee",
+      "contentType": "text/html; charset=utf-8"
+    }
+  ],
+  "manifest": {
+    "schemaVersion": 1,
+    "product": "Nearpane",
+    "version": "0.0.0",
+    "build": 101,
+    "status": "HOLD",
+    "publishedAt": null,
+    "sourceCommit": null,
+    "minimumMacOS": null,
+    "architecture": "arm64",
+    "releaseURL": null,
+    "download": null,
+    "verification": {
+      "signed": false,
+      "notarized": false,
+      "gatekeeper": false,
+      "cleanInstall": false,
+      "realMusicPlayback": false,
+      "realScreenshotAttachment": false
+    },
+    "compatibility": {
+      "players": [],
+      "browsers": [],
+      "aiDestinations": []
+    }
+  },
+  "homepage": {
+    "firstTwoSections": [
+      "hero",
+      "music"
+    ],
+    "musicUrl": "https://nearpane.com/#music",
+    "unchangedBaselineReceipt": "current-site-hold-readback.json"
+  },
+  "releaseNotes": {
+    "newHoldWording": "点击图片附加到网页草稿仍在进行真实集成验收，支持范围暂未公布。",
+    "matchesSourceCommit": "cd75dfd3f0d9ffa37b97cd16452585a5a94ec12f",
+    "priorMainChangeRetained": true
+  },
+  "checks": {
+    "pagesCompletedSuccessfullyForExactMerge": true,
+    "publishJobCompletedSuccessfully": true,
+    "allFourAnonymousHttpReads200": true,
+    "liveReleaseScriptMatchesApprovedFix": true,
+    "manifestUnchangedHold101NoDownload": true,
+    "homepageMatchesApprovedBaseline": true,
+    "musicIsFirstProductSectionAfterHero": true,
+    "releaseNotesMatchExactMergeBytes": true,
+    "newAiAttachmentHoldWordingPreserved": true,
+    "formalNoticeRemainsHiddenInHold": true
+  },
+  "boundaries": {
+    "websiteOrManifestModifiedByThisVerification": false,
+    "appPublished": false,
+    "downloadEnabled": false,
+    "browserOrGuiUsed": false,
+    "productBusinessAcceptanceClaimed": false
+  },
+  "rawReadbackDirectory": "/private/tmp/nearpane-public-000-20261129/website-download-gate-pr34-0vlrej5_"
+}

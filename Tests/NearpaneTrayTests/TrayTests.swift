@@ -29,12 +29,12 @@ struct TrayLayoutTests {
                                 .init(width: 240, height: 76)]
         for board in boards {
             let cell = CGSize(width: (board.width - 18) / 2, height: (board.height - 18) / 2)
-            let menu = TrayCaptureMenuLayout(cell: cell, count: TrayCapture.allCases.count)
+            let menu = TrayCaptureMenuLayout(cell: cell, count: TrayCapture.menuCases.count)
             #expect(menu.itemSize.width >= 24)
             #expect(menu.itemSize.height >= 26)
             #expect(CGFloat(menu.columns) * menu.itemSize.width + CGFloat(menu.columns - 1) * menu.spacing <= cell.width)
             #expect(CGFloat(menu.rows) * menu.itemSize.height + CGFloat(menu.rows - 1) * menu.spacing <= cell.height)
-            #expect(menu.columns * menu.rows == TrayCapture.allCases.count)
+            #expect(menu.columns * menu.rows == TrayCapture.menuCases.count)
         }
         #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 4).columns == 2)
         #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 4).rows == 1)

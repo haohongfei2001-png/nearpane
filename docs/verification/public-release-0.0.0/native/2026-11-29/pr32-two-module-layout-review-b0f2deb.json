@@ -1,0 +1,154 @@
+{
+  "format": 1,
+  "recordedAt": "2026-11-29T12:00:10.617174+00:00",
+  "scope": "read_only_source_review_of_public_two_module_layout_not_native_acceptance",
+  "reviewedApplicationSource": "b0f2deb54e66e85d14d3871fcbb7d8aef3fbc5eb",
+  "newAuthoritySource": "1d8a8c372ce4600a388f0d7c33485b2ac2da793a",
+  "newAuthorityPR": "https://github.com/haohongfei2001-png/nearpane/pull/32",
+  "decision": "NO_PRODUCT_CODE_CHANGE_REQUIRED_FOR_PUBLIC_TWO_MODULE_PATH",
+  "releaseDecision": "HOLD",
+  "productCodeModified": false,
+  "testsRunForThisReview": false,
+  "nativeGUIOperated": false,
+  "findings": [
+    {
+      "result": "SOURCE_CONFIRMED",
+      "claim": "The public catalog registers only lyrics and Riftlet; unavailable desktop observation and zero resolved Spaces prevent the Spaces-pressure reduction path.",
+      "locations": [
+        "Sources/NearpaneCore/HostSession.swift:79",
+        "Sources/NearpaneCore/Modules.swift:128",
+        "Sources/NearpaneHost/NearpaneApp.swift:754",
+        "Sources/NearpaneUI/EdgeWindowController.swift:260",
+        "Sources/NearpaneUI/EdgeSurfaceView.swift:52"
+      ]
+    },
+    {
+      "result": "SOURCE_CONFIRMED",
+      "claim": "Tray length reduction occurs only under hasWindows and total > available. The no-Spaces horizontal reduction affects voice/notes, neither present in the public two-module sequence.",
+      "locations": [
+        "Sources/NearpaneCore/Layout.swift:167",
+        "Sources/NearpaneCore/Layout.swift:175",
+        "Sources/NearpaneCore/Layout.swift:183"
+      ]
+    },
+    {
+      "result": "SOURCE_CONFIRMED",
+      "claim": "Oversized two-module content uses the existing outer along-axis scroll view. Fullscreen tool layout explicitly composes toolsOnly with spaceCount 0.",
+      "locations": [
+        "Sources/NearpaneUI/EdgeSurfaceView.swift:54",
+        "Sources/NearpaneUI/EdgeSurfaceView.swift:59",
+        "Sources/NearpaneCore/FullscreenToolSettings.swift:49"
+      ]
+    },
+    {
+      "result": "EXISTING_NATURAL_LAYOUT_RETAINED",
+      "claim": "Tray rowCount follows visible slot count. A file plus camera, or a single screenshot with capture entry off, can naturally form one row. This is not compaction caused by music. Do not force two rows or introduce empty slots.",
+      "locations": [
+        "Sources/NearpaneTray/TrayModule.swift:54",
+        "Sources/NearpaneTray/TrayModule.swift:63",
+        "Sources/NearpaneTray/TrayFiles.swift:68"
+      ],
+      "scopeRuling": "Parent confirmed preserving the established Riftlet natural layout; PR32 changes the trigger for pressure compaction."
+    }
+  ],
+  "minimalProtectionTestProposal": {
+    "file": "Tests/NearpaneCoreTests/SidebarVisualV2LayoutTests.swift",
+    "implemented": false,
+    "inputs": {
+      "edges": [
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ],
+      "toolOrders": [
+        "screenshots, lyrics",
+        "lyrics, screenshots"
+      ],
+      "content": [
+        "full",
+        "toolsOnly"
+      ],
+      "voiceEnabled": false,
+      "spaceCount": 0,
+      "trayRows": [
+        1,
+        2
+      ],
+      "lyricsHeight": [
+        0,
+        104,
+        192
+      ],
+      "availableLength": "ample, one point below natural total, substantially below natural total"
+    },
+    "predicate": "For identical trayRows and settings, along-axis tray length under pressure equals its ample-space natural length; no collapsed-tool entry, no Spaces region, and no hidden lyric placeholder when lyricsHeight is zero. Overflow may retain natural content length for scrolling.",
+    "excluded": "Do not impose 144pt on every nonempty one-row tray, add new tray forms, or claim Voice/Spaces usage-priority implementation."
+  },
+  "mergeGuidance": {
+    "PRODUCT_CONSTITUTION.md": [
+      "Keep main PR32 section 4.1 and its use-state priority, section 13 qualification, historical-scope note and latest appended ruling.",
+      "Keep release-branch section 14 public preset, build101/new immutable module destination/HOLD gates, and all four practical-feedback corrections.",
+      "Treat naturally single-row content separately from pressure reduction; do not reintroduce unconditional Spaces-first wording as current authority."
+    ],
+    "design/NEARPANE-VISUAL-AUTHORITY.md": [
+      "Keep main revised section 3 and the caveat that tray compaction form is unresolved.",
+      "Keep release-branch local-lyrics continuity correction, fixed capture slots and reachable cancellation-cover behavior, and section 8 menu-bar design requirements.",
+      "The new camera paragraph qualification and the release capture-cancellation paragraph are additive."
+    ],
+    "AGENTS.md": "Retain both release practical-feedback line and PR32 use-state-priority line."
+  },
+  "remainingScope": "Full active-voice/Spaces priority implementation and native validation remain independent work. This review does not promote old tests or images to evidence for the new full-product policy.",
+  "sourceFiles": [
+    {
+      "path": "Sources/NearpaneCore/Layout.swift",
+      "byteCount": 13131,
+      "sha256": "e01dbd89fb8d4d958d262b2c56d43843912b4ca340404efaff7a686fb6095d68"
+    },
+    {
+      "path": "Sources/NearpaneCore/HostSession.swift",
+      "byteCount": 20309,
+      "sha256": "5f1bebb5ca1e6ccc1be0c3955fc4693d442dddf21c7179209209dc3d2afd145d"
+    },
+    {
+      "path": "Sources/NearpaneCore/Modules.swift",
+      "byteCount": 13417,
+      "sha256": "2abe1a99e8051e45779a3ffc0531467d71081759877ed436aaa5eb52ae116b21"
+    },
+    {
+      "path": "Sources/NearpaneCore/FullscreenToolSettings.swift",
+      "byteCount": 5282,
+      "sha256": "130481429d8890a432b18926e0178dcfad912a9afab217b9e1d197ae594587f7"
+    },
+    {
+      "path": "Sources/NearpaneUI/EdgeSurfaceView.swift",
+      "byteCount": 21664,
+      "sha256": "52d6d741f4fc6026db19ef4dd0eb433f663676ba1f846e43075fb5bc4ca65b52"
+    },
+    {
+      "path": "Sources/NearpaneUI/EdgeWindowController.swift",
+      "byteCount": 27766,
+      "sha256": "674557d3d13faedc7f8339d29a07c0bea59072a161f5008f551b2e1ab1825a47"
+    },
+    {
+      "path": "Sources/NearpaneUI/PanelSizeLayout.swift",
+      "byteCount": 2780,
+      "sha256": "b7e60ea74f1beb3e8dd702ff8d0cb166c3d14f1b6ec5091640a4022cadbd5a7a"
+    },
+    {
+      "path": "Sources/NearpaneTray/TrayModule.swift",
+      "byteCount": 43949,
+      "sha256": "08122e8b66ec89c729b047fc55d3e1ecadaef6042f84af5668c4e39283924e5f"
+    },
+    {
+      "path": "Sources/NearpaneTray/TrayFiles.swift",
+      "byteCount": 4386,
+      "sha256": "d2d00e5a2ff2fea9cd3ac31c2e5d0f42309690e3c4656ee23b6793fb5fa45d09"
+    },
+    {
+      "path": "Tests/NearpaneCoreTests/SidebarVisualV2LayoutTests.swift",
+      "byteCount": 15515,
+      "sha256": "389018f8c0a8792652fd86a1997da8447567921f5f512973c02ac3f2d2be42d4"
+    }
+  ]
+}

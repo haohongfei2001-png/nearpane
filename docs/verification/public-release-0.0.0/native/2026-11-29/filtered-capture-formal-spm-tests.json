@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-11-29T11:20:46.923540+00:00",
+  "scope": "Exact checked-in FilteredScreenshotCaptureTests.swift run with Swift Testing and the frozen capture sources in an isolated minimal SwiftPM package; not full Nearpane test target/application acceptance.",
+  "command": [
+    "/usr/bin/swift",
+    "test",
+    "--package-path",
+    "/tmp/nearpane-public-000-20261129/sck-filter-prototype/formal-spm-validation",
+    "--scratch-path",
+    "/tmp/nearpane-public-000-20261129/sck-filter-prototype/formal-spm-validation/.build",
+    "-j",
+    "2",
+    "-Xswiftc",
+    "-sdk",
+    "-Xswiftc",
+    "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+    "--filter",
+    "FilteredScreenshotCaptureTests"
+  ],
+  "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+  "exitCode": 0,
+  "seconds": 187.7895261249505,
+  "testSourceSHA256": "3b5d0869e0f00990d433565df9344f4984a445eb8fe57de994d3f034bedad4c3",
+  "captureSources": {
+    "InteractiveScreenshotController.swift": "cdc94943f0fc948e4b449c525365566d63181b60d16048768217cf180d06dca0",
+    "InteractiveScreenshotSystemCapture.swift": "a0a293202b06a34a95111c71dcc9f8aa6cc3047e91e025104655be78a7109e57",
+    "InteractiveScreenshotFilteredCapture.swift": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516"
+  },
+  "logSHA256": "4ed795ee8878bfa97c7814c2ae3181bfe16981af479ac7a978ae19538ed2a009",
+  "summary": [
+    "\u2714 Test geometry() passed after 0.001 seconds.",
+    "\u2714 Test mixedScaleParameter() passed after 0.001 seconds.",
+    "\u2714 Test gapsAndBadGeometry() passed after 0.001 seconds.",
+    "\u2714 Test cancelledDiscoveryRejectsLateResult() passed after 0.001 seconds.",
+    "\u2714 Test teardownIsARealBarrier() passed after 0.001 seconds.",
+    "\u25c7 Test failedStopRetainsOwnership() started.",
+    "\u2714 Test failedStopRetainsOwnership() passed after 0.001 seconds.",
+    "\u2714 Test descriptorPublication() passed after 0.008 seconds.",
+    "\u2714 Test publishedCancellationBeforeDelivery() passed after 0.003 seconds.",
+    "\u2714 Test admissionAndOwnedCleanupBoundaries() passed after 0.021 seconds.",
+    "\u2714 Suite FilteredScreenshotCaptureTests passed after 0.041 seconds.",
+    "\u2714 Test run with 9 tests in 1 suite passed after 0.042 seconds."
+  ],
+  "realCapture": "NOT_RUN",
+  "guiActions": 0,
+  "tccRequests": 0,
+  "productionCheckoutChanged": false
+}

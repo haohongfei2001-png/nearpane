@@ -1,0 +1,220 @@
+{
+  "format": 1,
+  "scope": "second licensed real song file and exact online provider verification; not Music or Nearpane UI acceptance",
+  "preparedAt": "2026-11-29T09:24:35.554114+00:00",
+  "status": "READY_FOR_SCOPED_REAL_TEST_WITH_UPSTREAM_LYRIC_LIMITATION",
+  "publicReleaseDecision": "HOLD",
+  "sourceAudio": {
+    "url": "https://www.joshwoodward.com/mp3/TheSimpleLife/JoshWoodward-TheSimpleLife-102-Go.mp3",
+    "sha256": "77aa25eb0064b2f5efe5b8b95ea360183eb202959e1c4de7176a1a116738acf2",
+    "byteCount": 5030016,
+    "authorURL": "https://www.joshwoodward.com/song/Go",
+    "license": "CC BY 4.0",
+    "licenseURL": "https://creativecommons.org/licenses/by/4.0/",
+    "downloadedAudioCandidateCount": 1
+  },
+  "sourceMetadata": {
+    "audioFrames": 9986592,
+    "channels": 2,
+    "durationSeconds": 226.45333333333335,
+    "metadata": {
+      "albumName": "The Simple Life, Part 1",
+      "artist": "Josh Woodward",
+      "creator": "Josh Woodward",
+      "title": "Go"
+    },
+    "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/source-assets/second-go-original.mp3",
+    "sampleRate": 44100
+  },
+  "finalFileMetadataReadback": {
+    "audioFrames": 9986592,
+    "channels": 2,
+    "durationSeconds": 226.45333333333335,
+    "metadata": {
+      "albumName": "The Simple Life, Part 1",
+      "artist": "Josh Woodward",
+      "title": "Go"
+    },
+    "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/Second-Go-Josh-Woodward.m4a",
+    "sampleRate": 44100
+  },
+  "nativeFileVerification": {
+    "audio": {
+      "channels": 2,
+      "codec": "alac",
+      "decodedFloat32PCMBlockSHA256": "5718f96e63390009578f8148933abf76cf3f5b9111a503a421c8949e5cc8c452",
+      "decodedFrames": 9986592,
+      "durationSeconds": 226.45333333333335,
+      "metadataExportPreservesDecodedAudio": true,
+      "sampleRate": 44100
+    },
+    "format": 1,
+    "metadata": {
+      "album": "The Simple Life, Part 1",
+      "albumArtist": "Josh Woodward",
+      "artist": "Josh Woodward",
+      "embeddedCoverMatchesOriginal": true,
+      "embeddedCoverSHA256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+      "embeddedLyricsAbsent": true,
+      "title": "Go"
+    },
+    "musicLibraryModified": false,
+    "nativeConversion": "afconvert author-original MP3 to ALAC; AVFoundation passthrough export to M4A",
+    "output": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/Second-Go-Josh-Woodward.m4a",
+    "outputByteCount": 63901113,
+    "outputSHA256": "88598b70f546073da7fc1d5f2e9b4d370d553eec6a9cd89be7eee3115a401685",
+    "playbackPerformed": false,
+    "playerLaunched": false,
+    "scope": "Local real audio file preparation and metadata/decode verification; no Music import, playback or UI",
+    "status": "PASS_FILE_PREPARATION",
+    "TCCRequested": false
+  },
+  "metadataPolicy": {
+    "titleArtistAlbumAndDurationRetainedFromOriginalFile": true,
+    "titleOrDurationAlteredToMatchProvider": false,
+    "embeddedLyricsAbsent": true,
+    "LRCImportedIntoNearpane": false
+  },
+  "cover": {
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/ba/Josh_Wooward_-_The_Simple_Life.jpg",
+    "descriptionURL": "https://commons.wikimedia.org/wiki/File:Josh_Wooward_-_The_Simple_Life.jpg",
+    "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+    "license": "CC BY 3.0 US",
+    "licenseURL": "https://creativecommons.org/licenses/by/3.0/us/",
+    "author": "Josh Woodward",
+    "reusedOriginalArtwork": true
+  },
+  "exactOnlineQuery": {
+    "url": "https://lrclib.net/api/get?track_name=Go&artist_name=Josh+Woodward&album_name=The+Simple+Life%2C+Part+1&duration=226.45333333333335",
+    "httpStatus": 200,
+    "recordID": 28963053,
+    "trackName": "Go",
+    "artistName": "Josh Woodward",
+    "albumName": "The Simple Life, Part 1",
+    "providerDurationSeconds": 227,
+    "actualFileDurationSeconds": 226.45333333333335,
+    "responseSHA256": "ec0eacf3822e19a92a2845a29294195e3a5a741f70be55b6492a14caa1554ca6",
+    "plainSHA256": "c5a65bf3dc43d732f6ab870a0d7f1ed31f4d649c761c98f7c877c701ac08a177",
+    "syncedSHA256": "18402b8e1ece5dff6ce67c880219a86491ecafd62a77979e666439fb63bc8cdd",
+    "titleArtistAlbumMatch": true
+  },
+  "authorTextComparison": {
+    "method": "Normalize capitalization, whitespace and punctuation, then require each nonempty supplied text line to occur in the author lyric section; chorus expansion is separately assessed. No provider lyrics were edited.",
+    "authorURL": "https://www.joshwoodward.com/song/Go",
+    "authorPageSHA256": "a549d88432f2dc68b97fb53841f3812b61ed906f737be0de34e14e869723ae56",
+    "authorLyricsSHA256": "8be433c191f2d85a238b9465b1bab541fb37297e0265f5c724de294b83199cfb",
+    "singingTimedRows": 28,
+    "unknownSingingRows": 0,
+    "nonemptyTimedRows": 29,
+    "totalTimedRows": 30,
+    "monotonicTimestamps": true,
+    "timestampsWithinActualDuration": true
+  },
+  "knownLimitations": {
+    "unexpandedChorusMarkers": [
+      {
+        "atSeconds": 169.77,
+        "kind": "unexpanded_chorus"
+      }
+    ],
+    "fullTrackSynchronizedLyrics": "INCOMPLETE_UPSTREAM_NOT_A_PASS",
+    "actualVocalTimingAlignment": "NOT_RUN",
+    "defaultNearpaneOnlineFetch": "NOT_RUN",
+    "boardNextPrevious": "NOT_RUN",
+    "explicitTestUse": "Can support real two-song controls and verification of the supplied early online lyric rows. It does not qualify a complete, accurate whole-track synchronized-lyric experience."
+  },
+  "alternativesCheckedWithoutAudioDownload": [
+    {
+      "title": "Morning Blue",
+      "authorURL": "https://www.joshwoodward.com/song/MorningBlue",
+      "recordID": 15105172,
+      "decision": "NOT_SELECTED",
+      "reasons": [
+        "Timed words differ from author transcription beyond line wrapping",
+        "Exact Commons 244.871859s metadata query returned404"
+      ]
+    },
+    {
+      "title": "My Favorite Regret",
+      "authorURL": "https://www.joshwoodward.com/song/MyFavoriteRegret",
+      "recordID": 10481878,
+      "decision": "NOT_SELECTED",
+      "reason": "Provider timed body includes a promotional vocalist-credit line outside the author lyric section"
+    }
+  ],
+  "conversionCommand": [
+    "/usr/bin/afconvert",
+    "-f",
+    "m4af",
+    "-d",
+    "alac",
+    "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/source-assets/second-go-original.mp3",
+    "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/second-go-converted-alac.m4a"
+  ],
+  "metadataCommand": [
+    "AVFoundation AVAssetExportPresetPassthrough",
+    "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/tag-second-go.swift"
+  ],
+  "supportingFiles": [
+    {
+      "name": "second-go-author-page.html",
+      "byteCount": 53032,
+      "sha256": "a549d88432f2dc68b97fb53841f3812b61ed906f737be0de34e14e869723ae56"
+    },
+    {
+      "name": "second-go-author-lyrics.txt",
+      "byteCount": 1184,
+      "sha256": "8be433c191f2d85a238b9465b1bab541fb37297e0265f5c724de294b83199cfb"
+    },
+    {
+      "name": "second-go-text-verification.json",
+      "byteCount": 720,
+      "sha256": "d9cbfd3c35cbc829deeb9cb4ddb97cf4796e4c5a59ad8c341ee9de6d02b872c0"
+    },
+    {
+      "name": "second-go-lrclib-selected.json",
+      "byteCount": 7015,
+      "sha256": "7854e5bbb144c95039ea422f520870ab3b9353840434be8227a0daba72eba0cf"
+    },
+    {
+      "name": "second-go-exact-get-final.json",
+      "byteCount": 6986,
+      "sha256": "ec0eacf3822e19a92a2845a29294195e3a5a741f70be55b6492a14caa1554ca6"
+    },
+    {
+      "name": "second-go-stage1.json",
+      "byteCount": 2614,
+      "sha256": "312aa635c4cbdc804b7e9068374a70e41076dbb0af426ff8c69232f3728ce71a"
+    },
+    {
+      "name": "second-go-native-verification.json",
+      "byteCount": 1286,
+      "sha256": "93d0632d27eb7366c210cfa0d4b684027f7e996d9f46d147f15cc1e93c9901eb"
+    },
+    {
+      "name": "inspect-second-audio.swift",
+      "byteCount": 914,
+      "sha256": "964e4553ec45f77c6aa60a5c26f8578cb052add8605c3597578ae1a6c43b8289"
+    },
+    {
+      "name": "prepare-second-go.py",
+      "byteCount": 3903,
+      "sha256": "f2c280de8b3449bb8c2b071890749b9012d9b422b8d29e63034e50a35454f496"
+    },
+    {
+      "name": "tag-second-go.swift",
+      "byteCount": 6981,
+      "sha256": "01265bdca6323faec4f8fa41116d5ed6cfdf56af64f33cc9cec54ef9d232f6c0"
+    }
+  ],
+  "lyricTextCopiedIntoRepository": false,
+  "musicLibraryModified": false,
+  "GUIUsed": false,
+  "playbackPerformed": false,
+  "TCCRequested": false,
+  "hostCandidateSourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "remoteReceipt": {
+    "path": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/media/second-go-provenance.json",
+    "sha256": "21bde3e265cdca6189bbe59f6c7fa03b9a673e6f2d47ae5632be9702f279f09a"
+  }
+}

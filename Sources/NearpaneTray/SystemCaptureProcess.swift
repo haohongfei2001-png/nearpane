@@ -39,5 +39,6 @@ import Foundation
     // Remains installed while the child has exited but its import/notification is suspended.
     var owner: TrayOwner?
     var completing = false
+    var cancelRequested = false
     init(_ process: any SystemCaptureProcess) { self.process = process }
 }

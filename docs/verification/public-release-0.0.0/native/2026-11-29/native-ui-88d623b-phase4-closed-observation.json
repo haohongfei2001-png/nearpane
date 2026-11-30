@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "status": "SESSION_CLOSED_WITH_UNATTRIBUTED_PROCESS_ABSENCE",
+  "releaseDecision": "HOLD",
+  "sourceRevision": "88d623b0176aa87e29d0d401d295e7b12362fe95",
+  "candidate": {
+    "executableSHA256": "85f3528a6124d18e9ff2fecb47d6d2c1fe3f48eecff1fc44cf9645121fbc035b",
+    "pid": 65308,
+    "processBirthMicros": 1795948884593230,
+    "CDHash": "2b6075990b3feb7d60e3a1cc5463afc49b9f7e33"
+  },
+  "earlierReceipt": {
+    "file": "native-ui-88d623b-phase4-early.json",
+    "bytes": 31570,
+    "sha256": "673e86d59ffa1aad7727a6bc809d9a7a3aba8b37a033622937f1d54367d334f3",
+    "unchanged": true
+  },
+  "closeObservation": {
+    "provenance": "Read-only operation results reported by the parent release operator; this collector did not repeat process or GUI inspection.",
+    "observations": [
+      {
+        "atUTC": "2026-11-29T11:12:00Z",
+        "timePrecision": "minute",
+        "result": "A read-only bound operation returned Bound candidate identity changed."
+      },
+      {
+        "atUTC": "2026-11-29T11:13:28Z",
+        "result": "Session inspect for PID 65308 returned reason processOwnerOrBirth; pgrep -x NearpaneHost found no process."
+      }
+    ],
+    "operatorReportedCandidateQuitOrKillIssued": false,
+    "cause": "UNATTRIBUTED",
+    "normalExitAcceptance": "NOT_PASSED",
+    "crashConfirmed": false,
+    "limits": "Process absence is an observation, not proof of a normal shutdown, a crash mechanism or a product-caused exit. No new process command was issued by this collector.",
+    "crashReportObservation": {
+      "result": "no_matching_user_crash_report_observed",
+      "provenance": "Parent release operator read-only query; collector did not read diagnostic reports",
+      "directory": "~/Library/Logs/DiagnosticReports",
+      "filenamePattern": "NearpaneHost*.ips",
+      "modifiedSinceCandidateBirth": true,
+      "parsedPID": 65308,
+      "matchingReports": 0,
+      "limit": "Absence of a matching user crash report proves neither absence of a crash nor normal termination."
+    }
+  },
+  "preferencesRestoration": {
+    "sourceRoot": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/88d623b-20261129T1033",
+    "sourceReceipt": {
+      "file": "preferences-restore.json",
+      "bytes": 747,
+      "sha256": "10a065ad5000be2343dec0eaaab2f9156acce49de21ff8a4d826d8fa43f2b751"
+    },
+    "directReadback": {
+      "atomicCrossProcessCAS": false,
+      "command": "restore",
+      "counts": {
+        "changedConsidered": 5,
+        "conflicts": 0,
+        "failed": 0,
+        "restored": 5,
+        "unchanged": 2,
+        "writesIssued": 5
+      },
+      "domain": "com.holdsnow.nearpane.alpha",
+      "exitStatus": 0,
+      "finishedAt": "2026-11-29T11:14:33Z",
+      "ok": true,
+      "results": [
+        {
+          "key": "NSNavPanelExpandedSizeForOpenMode",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        },
+        {
+          "key": "NSOSPLastRootDirectory",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        },
+        {
+          "key": "NSWindow Frame GoToSheet",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        },
+        {
+          "key": "NSWindow Frame NearpaneMainWindow",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        },
+        {
+          "key": "NearpanePublicWelcomeShown",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        }
+      ],
+      "schema": 1,
+      "startedAt": "2026-11-29T11:14:33Z",
+      "writesIssued": 5
+    },
+    "beforeAfterSummary": {
+      "provenance": "Parent operator's saved-snapshot comparison; raw plist values were not read by this collector.",
+      "beforeKeyCount": 2,
+      "afterKeyCount": 7,
+      "newKeyCount": 5,
+      "originalKeysRetained": 2
+    },
+    "result": "PASS_SCOPED_COMPARE_AND_RESTORE",
+    "atomicCrossProcessCAS": false,
+    "scope": "Only the five recorded candidate-created keys were restored to absence. No blanket defaults reset; unchanged original keys preserved and no conflicts/failed writes reported."
+  },
+  "placementObservationUpdate": {
+    "originalKey": "NSWindow Frame NearpaneMainWindow",
+    "originalKeyWasAbsent": true,
+    "evidence": "preferences-restore.json reports restoredAbsence for this key; the parent operator independently confirms it was absent in the before snapshot.",
+    "implication": "The first off-screen placement cannot be explained as restoration of an already-present same-name frame from the recorded pre-session domain.",
+    "cause": "NOT_ESTABLISHED",
+    "codeReview": "NearpaneApp.showSettings constructs a 920x660 content window and centers it without an explicit final-size/visible-area clamp; subsequent showing and screen-change handling also lack a main-window clamp. PublicBoundaryAvoidance excludes getpid(). These source facts do not alone reconstruct the exact observed -891 coordinate or the file-panel movement."
+  },
+  "collectionScope": {
+    "GUIActions": false,
+    "targetProcessActions": false,
+    "preferencesPlistValuesRead": false,
+    "privateCaptureOrMediaFilesRead": false,
+    "preferenceWritesByCollector": false,
+    "earlierReceiptEdited": false
+  },
+  "continuation": {
+    "status": "HOLD",
+    "pending": "Use the next exact signed candidate to diagnose the unexplained disappearance, verify normal quit and early-failure exit, repeat affected Music/Riftlet controls, and verify main-window visibility. Historical scoped successes and failures remain unchanged."
+  }
+}

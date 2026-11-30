@@ -2,6 +2,8 @@
 """Offline regressions for exact updater input verification; no application launch."""
 import hashlib
 import importlib.util
+import copy
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -13,6 +15,49 @@ spec.loader.exec_module(runtime)
 
 
 class UpdateRuntimeTests(unittest.TestCase):
+    def test_production_key_and_automatic_defaults_are_required(self):
+        channel = runtime.load_channel_config()
+        metadata = {'NearpaneManualUpdateURL': 'https://nearpane.com/#download',
+                    'SUFeedURL': 'https://old.invalid/feed', 'SUAllowsAutomaticUpdates': False}
+        runtime.configure_info(metadata)
+        runtime.validate_configuration(metadata)
+        self.assertEqual(metadata['SUPublicEDKey'], channel['ed25519PublicKey'])
+        self.assertTrue(metadata['SUEnableAutomaticChecks'])
+        self.assertTrue(metadata['SUAllowsAutomaticUpdates'])
+        self.assertTrue(metadata['SUAutomaticallyUpdate'])
+        self.assertNotIn('NearpaneManualUpdateURL', metadata)
+
+    def test_cannot_relax_signed_feed_or_substitute_channel(self):
+        valid = {}; runtime.configure_info(valid)
+        for key, value in (
+            ('SUFeedURL', 'http://nearpane.com/updates/nearpane/appcast.xml'),
+            ('SUPublicEDKey', 'A' * 43 + '='), ('SURequireSignedFeed', False),
+            ('SUVerifyUpdateBeforeExtraction', False), ('SUSignedFeedFailureExpirationInterval', 1728000),
+            ('SUSignedFeedFailureExpirationInterval', False), ('SUEnableAutomaticChecks', False),
+            ('SUAllowsAutomaticUpdates', False), ('SUAutomaticallyUpdate', False),
+            ('SUEnableSystemProfiling', True), ('SUEnableJavaScript', True),
+            ('SUUnreviewedSetting', True), ('NearpaneUpdateMode', 'manual'),
+            ('NearpaneManualUpdateURL', 'https://nearpane.com/#download'),
+        ):
+            with self.subTest(key=key, value=value), self.assertRaises(ValueError):
+                runtime.validate_configuration(dict(valid, **{key: value}))
+        for key in ('SUPublicEDKey', 'SUSignedFeedFailureExpirationInterval', 'SUAutomaticallyUpdate'):
+            missing = dict(valid); missing.pop(key)
+            with self.subTest(missing=key), self.assertRaises(ValueError):
+                runtime.validate_configuration(missing)
+
+    def test_channel_rejects_placeholder_key_or_unreviewed_endpoint(self):
+        channel = runtime.load_channel_config()
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / 'channel.json'
+            for change in ({'ed25519PublicKey': ''}, {'ed25519PublicKey': 'A' * 43 + '='},
+                           {'ed25519PublicKey': 'not-a-key'}, {'feedURL': 'https://other.example/appcast.xml'},
+                           {'keychainAccount': 'ed25519'}, {'schemaVersion': True}, {'privateKey': 'forbidden'}):
+                changed = copy.deepcopy(channel); changed.update(change)
+                path.write_text(json.dumps(changed))
+                with self.subTest(change=change), self.assertRaises(ValueError):
+                    runtime.load_channel_config(path)
+
     def test_offline_missing_never_downloads(self):
         with tempfile.TemporaryDirectory() as work, patch.object(runtime, 'CACHE', Path(work)), \
                 patch.object(runtime.urllib.request, 'urlopen') as download:

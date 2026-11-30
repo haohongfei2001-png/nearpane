@@ -4,14 +4,17 @@ import Testing
 @testable import NearpaneCore
 
 struct ProfileLeaseTests {
-    private func fixture() throws -> (URL, URL) {
+    private func fixture(publicRelease: Bool = false) throws -> (URL, URL) {
         let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
         let generation = root.appendingPathComponent("generations/" + UUID().uuidString.lowercased())
         for leaf in ["Nearpane/Voice/Saytile.sqlite", "Nearpane/Voice/.writer-lock", "Nearpane/host-configuration.json",
                      "Riftlet/instance.lock", "Riftlet/queue.sqlite", "profile.version"] {
+            if publicRelease && ["Nearpane/Voice/Saytile.sqlite", "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite"].contains(leaf) { continue }
             let file = generation.appendingPathComponent(leaf)
             try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try (leaf == "profile.version" ? ProfileLease.marker : Data()).write(to: file)
+            let data = leaf == "profile.version" ? ProfileLease.marker
+                : (leaf == "Nearpane/host-configuration.json" ? try JSONEncoder().encode(HostConfiguration()) : Data())
+            try data.write(to: file)
         }
         try index(root, generation.lastPathComponent)
         return (root, generation)
@@ -20,6 +23,29 @@ struct ProfileLeaseTests {
     private func index(_ root: URL, _ active: String, format: Int = 1) throws {
         let obj: [String: Any] = ["format": format, "active": active, "previous": NSNull(), "imports": [String: String]()]
         try JSONSerialization.data(withJSONObject: obj).write(to: root.appendingPathComponent("profile-index.json"), options: .atomic)
+    }
+
+    @Test func firstRunCreatesMissingApplicationSupportParentAndLeavesExistingDataIntact() throws {
+        let home = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent(UUID().uuidString)
+        let fm = FileManager.default
+        try fm.createDirectory(at: home, withIntermediateDirectories: false)
+        defer { try? fm.removeItem(at: home) }
+        let parent = home.appendingPathComponent("Library/Application Support")
+        #expect(!fm.fileExists(atPath: parent.path))
+        try ProfileLease.ensureProfileParent(parent)
+        var isDirectory: ObjCBool = false
+        #expect(fm.fileExists(atPath: parent.path, isDirectory: &isDirectory))
+        #expect(isDirectory.boolValue)
+        let marker = parent.appendingPathComponent("existing-data")
+        let data = Data("preserved".utf8)
+        try data.write(to: marker)
+        try ProfileLease.ensureProfileParent(parent)
+        #expect(try Data(contentsOf: marker) == data)
+        #expect(throws: (any Error).self) { try ProfileLease.ensureProfileParent(marker) }
+        let redirected = home.appendingPathComponent("redirected")
+        try fm.createSymbolicLink(at: redirected, withDestinationURL: parent)
+        #expect(throws: (any Error).self) { try ProfileLease.ensureProfileParent(redirected) }
     }
 
     @Test func anotherHostCanOpenOnlyAfterTheFirstLeaseEnds() throws {
@@ -79,5 +105,76 @@ struct ProfileLeaseTests {
         #expect(throws: (any Error).self) { try lease.activeGeneration() }
         try FileManager.default.createSymbolicLink(at: database, withDestinationURL: generation.appendingPathComponent("profile.version"))
         #expect(throws: (any Error).self) { try lease.activeGeneration() }
+    }
+
+    @Test func publicFirstRunOpensAndReopensWithoutUnshippedOrUninstalledStores() throws {
+        // This is the file set produced by CandidateProfile.seed for the signed
+        // public preset: host configuration, marker and Riftlet instance lock.
+        let (root, generation) = try fixture(publicRelease: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        do {
+            let first = try ProfileLease(root: root)
+            #expect(try first.activeGeneration(publicRelease: true).path == generation.path)
+            #expect(throws: (any Error).self) { try first.activeGeneration(publicRelease: false) }
+            #expect(throws: (any Error).self) { try ProfileLease(root: root) }
+        }
+        let reopened = try ProfileLease(root: root)
+        #expect(try reopened.activeGeneration(publicRelease: true).path == generation.path)
+        #expect(!FileManager.default.fileExists(atPath: generation.appendingPathComponent("Nearpane/Voice").path))
+        #expect(!FileManager.default.fileExists(atPath: generation.appendingPathComponent("Riftlet/queue.sqlite").path))
+    }
+
+    @Test(arguments: ["Nearpane/Voice/Saytile.sqlite", "Nearpane/Voice/.writer-lock", "Riftlet/queue.sqlite"])
+    func publicExistingOptionalFilesMustRemainRegularAndUnlinked(_ path: String) throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lease = try ProfileLease(root: root)
+        let file = generation.appendingPathComponent(path), fm = FileManager.default
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: file)
+        #expect(try lease.activeGeneration(publicRelease: true).path == generation.path)
+        try fm.removeItem(at: file)
+        try fm.createDirectory(at: file, withIntermediateDirectories: false)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: file)
+        try fm.createSymbolicLink(at: file, withDestinationURL: generation.appendingPathComponent("profile.version"))
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: file)
+        try fm.createSymbolicLink(at: file, withDestinationURL: generation.appendingPathComponent("absent"))
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: file)
+        let other = root.appendingPathComponent("other-file")
+        try Data().write(to: other)
+        try fm.linkItem(at: other, to: file)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+    }
+
+    @Test(arguments: ["profile.version", "Nearpane/host-configuration.json", "Riftlet/instance.lock"])
+    func publicFirstRunStillRequiresHostAndLibraryIdentity(_ path: String) throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lease = try ProfileLease(root: root)
+        try FileManager.default.removeItem(at: generation.appendingPathComponent(path))
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+    }
+
+    @Test func publicMissingStoreDoesNotHideLinkedAncestorsOrOrphanedJournal() throws {
+        let (root, generation) = try fixture(publicRelease: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lease = try ProfileLease(root: root), fm = FileManager.default
+        let voice = generation.appendingPathComponent("Nearpane/Voice")
+        let target = root.appendingPathComponent("absent-voice")
+        try fm.createSymbolicLink(at: voice, withDestinationURL: target)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.createDirectory(at: target, withIntermediateDirectories: false)
+        #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+        try fm.removeItem(at: voice)
+        for suffix in ["-wal", "-shm", "-journal"] {
+            let companion = generation.appendingPathComponent("Riftlet/queue.sqlite" + suffix)
+            try Data().write(to: companion)
+            #expect(throws: (any Error).self) { try lease.activeGeneration(publicRelease: true) }
+            try fm.removeItem(at: companion)
+        }
+        #expect(try lease.activeGeneration(publicRelease: true).path == generation.path)
     }
 }

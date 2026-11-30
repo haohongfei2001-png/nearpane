@@ -1,0 +1,397 @@
+{
+  "format": 1,
+  "scope": "Historical first native GUI observations for source 5df2029; not clean-OS, first-TCC, final installer, real music, or screenshot-attachment acceptance",
+  "recordedAtUTC": "2026-11-29 08:21:46 UTC",
+  "sourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "sourceState": "clean",
+  "candidateStatus": "HISTORICAL_SUPERSEDED",
+  "supersededBySourceRevisionAtRecording": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "releaseDecision": "HOLD",
+  "executableSHA256": "c5df1181887b3b1eeb8a392e3b5ca0ce63601a2eea1fa310e8f539823b5a3f15",
+  "identity": {
+    "packageReceipt": "package-verification-5df2029.json",
+    "packageReceiptSHA256": "7814d81ca041f0bef23df8b0a90eda9c9731a51a9e454238d377ce5aa900a96d",
+    "sourceAndExecutableHashMatchExpected": true,
+    "observedBundleID": "com.holdsnow.nearpane.alpha",
+    "observedBundlePath": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-5df2029/Nearpane.app",
+    "pid": 41145,
+    "processBirthSeconds": 1795938629,
+    "processBirthMicros": 516154,
+    "liveCDHash": "2125e436829a4d9b1f8fa4e9f00336768babed38",
+    "liveSignatureValid": true,
+    "bindingMethod": "Source revision/executable digest verified against existing package receipt; explicit initial-process receipt binds the running candidate path, PID/birth and live signature. This audit did not reread the application executable."
+  },
+  "environment": {
+    "consoleUnlocked": true,
+    "sameConsoleUser": true,
+    "isolatedTaskProfileLockObserved": true,
+    "cleanOperatingSystem": false,
+    "freshSystemTCCNotEstablished": true,
+    "firstProcessSnapshot": {
+      "rootPID": 41145,
+      "processCount": 1,
+      "scope": "A single point-in-time process snapshot, not continuous background-service or resource-health acceptance"
+    }
+  },
+  "observed": {
+    "normalCandidateLaunch": {
+      "status": "OBSERVED",
+      "mainWindowID": 123165,
+      "mainWindowBounds": [
+        500,
+        209,
+        920,
+        692
+      ],
+      "mainWindowAccessible": true,
+      "displayedVersion": "版本 0.0.0（100）",
+      "evidence": [
+        "candidate-first-process.json",
+        "first-main.json"
+      ]
+    },
+    "initialPublicCatalog": {
+      "status": "OBSERVED",
+      "musicInstalledAndEnabled": true,
+      "riftletInitiallyDownloadable": true,
+      "visibleModuleIDs": [
+        "com.holdsnow.nearpane.lyrictile",
+        "com.holdsnow.nearpane.riftlet"
+      ],
+      "unreleasedModulesNotInObservedCatalog": true,
+      "scope": "Initial module-page observation only; does not imply later music state or full lifecycle passed",
+      "evidence": [
+        "first-main.json"
+      ]
+    },
+    "normalRiftletDownload": {
+      "status": "OBSERVED",
+      "actionIssued": true,
+      "actionAXError": 0,
+      "installedAndDisabledInReadback": true,
+      "deleteControlPresentInReadback": true,
+      "moduleResourceReleaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-modules-0.0.0-100",
+      "publicationEvidence": "riftlet-publication-readback-5df2029.json",
+      "scope": "Operator-reported real network download through the candidate's normal module manager; issued action and subsequent installed/disabled UI independently observed in authorized receipts. Does not qualify screenshot collection, attachment or reinstallation.",
+      "evidence": [
+        "riftlet-download-action.json",
+        "riftlet-download-readback.json"
+      ]
+    }
+  },
+  "actionsWithoutProductPass": {
+    "musicAuthorization": {
+      "actionIssued": true,
+      "actionOK": true,
+      "requestedControl": "允许访问 Apple Music…",
+      "permissionOutcome": "NOT_VERIFIED",
+      "evidence": [
+        "music-authorization-click.json",
+        "music-authorization-readback.json"
+      ]
+    },
+    "initialSidebar": {
+      "status": "OBSERVED_METADATA_ONLY",
+      "bounds": [
+        1664,
+        46,
+        240,
+        192
+      ],
+      "nodeCount": 6,
+      "lyricTextRetained": false,
+      "imageReadOrCopied": false,
+      "doesNotEstablishRealPlayback": true,
+      "evidence": [
+        "first-sidebar.json"
+      ]
+    }
+  },
+  "failuresAndUnresolved": [
+    {
+      "case": "riftlet-late-enable",
+      "status": "FAILED_OBSERVATION",
+      "enableActionIssued": true,
+      "enabledInSettings": true,
+      "observedMessage": "暂时无法读取截图仓库，原有截图已保留。",
+      "evidence": [
+        "riftlet-enable-action.json",
+        "riftlet-settings-first.json"
+      ],
+      "followup": "A real late-enable auto-connect omission was diagnosed and a newer source fix was initiated. This historical source is not marked fixed or passed."
+    },
+    {
+      "case": "music-hover",
+      "status": "NOT_ISSUED",
+      "issued": false,
+      "ok": false,
+      "reason": "hoverTargetOrPointerChanged",
+      "schema": 1,
+      "evidence": [
+        "music-hover-action.json"
+      ]
+    },
+    {
+      "case": "riftlet-reconnect",
+      "status": "NOT_ISSUED",
+      "issued": false,
+      "ok": false,
+      "reason": "processOwner",
+      "schema": 1,
+      "evidence": [
+        "riftlet-reconnect-action.json"
+      ]
+    },
+    {
+      "case": "music-module-disappeared",
+      "status": "UNEXPECTED_OBSERVATION",
+      "laterModulePageShowsMusicRedownload": true,
+      "downloadErrorText": "暂时无法下载模块，请检查网络后重试。",
+      "operatorTimeline": {
+        "musicRemovedLogTime": "08:00:37",
+        "nextNavigationLogTime": "08:00:40",
+        "source": "Operator-provided chronology; original log was outside this audit's authorized file list"
+      },
+      "causation": "The earlier removal cannot be explained by the later navigation; no removal cause or successful lifecycle is asserted.",
+      "evidence": [
+        "riftlet-download-readback.json"
+      ]
+    },
+    {
+      "case": "unattributed-captured-items",
+      "status": "EXCLUDED",
+      "operatorReportedItemCount": 5,
+      "operatorReportedTime": "after 08:05",
+      "initiatedByAcceptanceOperator": false,
+      "contentsRead": false,
+      "imagesCopied": false,
+      "countsAsScreenshotBusinessPass": false,
+      "source": "Operator-provided observation; capture/media directories were not accessed by this audit"
+    },
+    {
+      "case": "candidate-exit",
+      "status": "UNEXPLAINED_EXIT",
+      "candidateExited": true,
+      "newCrashReportObservedByOperator": false,
+      "cause": "UNDETERMINED",
+      "countsAsStableOrGracefulShutdownPass": false,
+      "source": "Operator-provided outcome; no additional process, crash-report or GUI investigation performed by this audit"
+    }
+  ],
+  "restoration": {
+    "preferences": {
+      "ok": true,
+      "exitStatus": 0,
+      "counts": {
+        "changedConsidered": 2,
+        "conflicts": 0,
+        "failed": 0,
+        "restored": 2,
+        "unchanged": 2,
+        "writesIssued": 2
+      },
+      "results": [
+        {
+          "key": "NSWindow Frame NearpaneMainWindow",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        },
+        {
+          "key": "NearpanePublicWelcomeShown",
+          "result": "restoredAbsence",
+          "scope": "anyHost"
+        }
+      ],
+      "atomicCrossProcessCAS": false,
+      "finishedAt": "2026-11-29T08:09:41Z",
+      "preferencePlistValuesRead": false,
+      "evidence": [
+        "preferences-before.json",
+        "preferences-after-phase1.json",
+        "preferences-restored-phase1.json"
+      ]
+    },
+    "dailyApplications": {
+      "restoredToOriginalCDHashesReportedByOperator": true,
+      "readback": [
+        {
+          "name": "NearpaneHost",
+          "ok": true,
+          "bundleID": "com.holdsnow.nearpane.alpha",
+          "bundlePath": "/Applications/Nearpane.app",
+          "liveCDHash": "cefff1e30ec9c0e51c52c91197b92d22e39737bf",
+          "liveSignatureValid": true,
+          "dailyProfileLockPresent": true
+        },
+        {
+          "name": "LyricTile",
+          "ok": true,
+          "bundleID": "com.holdsnow.lyrictile",
+          "bundlePath": "/Users/hhf/Applications/LyricTile.app",
+          "liveCDHash": "a6dec535997859b14a3fde98ad6c9d1098807811",
+          "liveSignatureValid": true,
+          "dailyProfileLockPresent": true
+        }
+      ],
+      "scope": "Post-restoration live signature and daily lock receipts are retained; equality to the pre-session original CDHashes is the operator's recorded comparison.",
+      "evidence": [
+        "daily-apps-restored-phase1.json"
+      ]
+    }
+  },
+  "notQualified": {
+    "cleanInstall": "NOT_RUN",
+    "firstLaunchFreshTCC": "NOT_RUN",
+    "realMusicPlaybackAndControl": "NOT_RUN",
+    "realArtworkAndSynchronizedLyrics": "NOT_RUN",
+    "systemScreenshotAcceptance": "NOT_RUN",
+    "realBrowserAttachment": "NOT_RUN",
+    "multipleAttachmentsAndDrag": "NOT_RUN",
+    "moduleDeleteReinstallAndRestart": "NOT_RUN",
+    "combinedModuleStability": "NOT_RUN",
+    "fourEdgesLightDark": "NOT_RUN",
+    "hostAvoidanceAndExitRestore": "NOT_RUN",
+    "unreleasedServicesAndResourceHealth": "NOT_RUN",
+    "finalNotarizedPackage": "NOT_RUN"
+  },
+  "retainedArtifacts": {
+    "screenshot": {
+      "file": "first-main-5df2029-phase1.png",
+      "sourceFile": "first-main.png",
+      "sha256": "59b25d75d8494e9c68f843af9432915bfb5a26d8d8a5d078f6fa383ee2be742a",
+      "byteCount": 174558,
+      "pixelWidth": 1840,
+      "pixelHeight": 1384,
+      "copy": "byte-identical",
+      "review": "Empty-data product module page only; no music, captures, user documents or private content visible"
+    },
+    "rawReceipts": {
+      "file": "native-ui-5df2029-phase1-raw.json",
+      "sha256": "b97a9c30cfd6f0684f25bb56e7022824ddb434f1a6262a1f02a024811aff7bc0",
+      "byteCount": 28579,
+      "count": 9,
+      "encoding": "Original UTF-8 bytes preserved as contentUTF8 strings; each exact digest independently checked"
+    },
+    "authorizedSourceIndex": [
+      {
+        "file": "candidate-first-process.json",
+        "sha256": "4633085c1241e49f65a52edebd02995781ecc05befcb61fb2d8fb813740e9a51",
+        "byteCount": 1697,
+        "rawRetained": true
+      },
+      {
+        "file": "first-main.json",
+        "sha256": "80d89297d3acfea5b152c57831ef7a518664b2fe141486e3083ae7b6ffde74df",
+        "byteCount": 6285,
+        "rawRetained": true
+      },
+      {
+        "file": "first-sidebar.json",
+        "sha256": "004685f168756107945ace313f001b64b1ef81d93b5d557546ae8577be599c4d",
+        "byteCount": 1430,
+        "rawRetained": false
+      },
+      {
+        "file": "music-settings-first.json",
+        "sha256": "de131e05281080459538759639faebf574169a24cba6384137516f0236eaf20e",
+        "byteCount": 9074,
+        "rawRetained": false
+      },
+      {
+        "file": "music-authorization-click.json",
+        "sha256": "1daa921094fb493ce618ebdc3ac52caa643383075024311d820a02298ec11f03",
+        "byteCount": 469,
+        "rawRetained": false
+      },
+      {
+        "file": "music-authorization-readback.json",
+        "sha256": "d33e9278eadc84998a6e7f7cace359064f72e9bbeae3a9916132993cca79f5a6",
+        "byteCount": 8940,
+        "rawRetained": false
+      },
+      {
+        "file": "music-hover-action.json",
+        "sha256": "2bc52dba464a5be6e21d646eb2c15aaa0c46d85fde80a488371a930ba921a3dd",
+        "byteCount": 78,
+        "rawRetained": true
+      },
+      {
+        "file": "riftlet-download-action.json",
+        "sha256": "543d6a713406782b5f91e40176c825c90f0b41db121c33a03a822966557e026b",
+        "byteCount": 500,
+        "rawRetained": true
+      },
+      {
+        "file": "riftlet-download-readback.json",
+        "sha256": "9b0ff936b1086708b285cb0f301a7a8a09b0ad8dff6f94b8fe7da42e4b58f148",
+        "byteCount": 7982,
+        "rawRetained": true
+      },
+      {
+        "file": "riftlet-enable-action.json",
+        "sha256": "6189748f31b70cd7f1b98df0262de9e016e397d78d666e9952bd373a886ea4dc",
+        "byteCount": 507,
+        "rawRetained": false
+      },
+      {
+        "file": "riftlet-settings-first.json",
+        "sha256": "9992b0a304896721af84a3d22f604baaac20eac1c035b2fe99638ce0cdaedeaa",
+        "byteCount": 5198,
+        "rawRetained": true
+      },
+      {
+        "file": "riftlet-reconnect-action.json",
+        "sha256": "3ca3ad27b6f4474f0445fb15d79e3ef8e9440cc5b71b148c29633bc8bceaaf27",
+        "byteCount": 63,
+        "rawRetained": true
+      },
+      {
+        "file": "preferences-before.json",
+        "sha256": "fc03ae640d258f2dcbf5cec895fc877e3b5d7d306b7155776c2a0270423c6475",
+        "byteCount": 536,
+        "rawRetained": false
+      },
+      {
+        "file": "preferences-after-phase1.json",
+        "sha256": "ac144f48dd29bab8bdb26928c03a1ac6c046c52bacad9d430f752ec5d2ced494",
+        "byteCount": 607,
+        "rawRetained": false
+      },
+      {
+        "file": "preferences-restored-phase1.json",
+        "sha256": "c2e71a713d1d76a0efeed8d2d625a0e4335dbd19693138643c047eb6bad96d64",
+        "byteCount": 500,
+        "rawRetained": true
+      },
+      {
+        "file": "daily-apps-restored-phase1.json",
+        "sha256": "e066ebaa3db815011085891ec201c0c83222231bb167404e8cd5f70906666446",
+        "byteCount": 1000,
+        "rawRetained": true
+      },
+      {
+        "file": "first-launch-process-tree.json",
+        "sha256": "c724a2d1c25a5ed607140d906183bd209a0778217cd06c15e4e112549783e715",
+        "byteCount": 195,
+        "rawRetained": false
+      }
+    ]
+  },
+  "privacy": {
+    "readScope": "Only the 17 explicitly named JSON receipts and first-main.png in the authorized task root; plus existing repository package identity receipt",
+    "excludedDirectories": [
+      "profile/Riftlet/captures",
+      "media"
+    ],
+    "excludedArtifacts": [
+      "sidebar PNG",
+      "complete private Music AX tree",
+      "preference plist contents"
+    ],
+    "sidebarLyricTextNotRetained": true,
+    "musicSettingsAXTreesNotCopied": true,
+    "personalScreenshotContentsNotReadOrCopied": true,
+    "guiActionsPerformedByThisAudit": false,
+    "publicationOrCommitPerformed": false
+  }
+}

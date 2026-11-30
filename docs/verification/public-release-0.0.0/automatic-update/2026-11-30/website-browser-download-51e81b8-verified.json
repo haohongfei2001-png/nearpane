@@ -1,0 +1,60 @@
+{
+  "at": "2026-11-30T11:09:46.121Z",
+  "page": "https://nearpane.com/",
+  "mode": "ready",
+  "linkLabel": "下载 Nearpane 0.0.0 ↗",
+  "href": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg",
+  "statusText": "Nearpane 0.0.0 · 发布验证中",
+  "browser": "158.0.4370.45",
+  "httpStatus": 200,
+  "manifest": {
+    "schemaVersion": 1,
+    "product": "Nearpane",
+    "version": "0.0.0",
+    "build": 101,
+    "status": "READY_FOR_PUBLIC_READBACK",
+    "publishedAt": "2026-11-30T11:08:41Z",
+    "sourceCommit": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+    "minimumMacOS": "26.0",
+    "architecture": "arm64",
+    "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0",
+    "download": {
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg",
+      "bytes": 28538711,
+      "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e"
+    },
+    "verification": {
+      "signed": true,
+      "notarized": true,
+      "gatekeeper": true,
+      "cleanInstall": true,
+      "realMusicPlayback": true,
+      "realScreenshotAttachment": true
+    },
+    "compatibility": {
+      "players": [
+        "Apple Music"
+      ],
+      "browsers": [
+        "Microsoft Edge 158.0.4370.45"
+      ],
+      "aiDestinations": [
+        "ChatGPT（chatgpt.com）"
+      ]
+    }
+  },
+  "manifestHTTP": 200,
+  "downloadHTTP": [
+    {
+      "host": "github.com",
+      "status": 302
+    },
+    {
+      "host": "release-assets.githubusercontent.com",
+      "status": 200
+    }
+  ],
+  "sha256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+  "bytes": 28538711,
+  "name": "Nearpane-0.0.0-101-arm64.dmg"
+}

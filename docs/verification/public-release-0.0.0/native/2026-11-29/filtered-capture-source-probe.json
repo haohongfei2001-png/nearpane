@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "recordedAt": "2026-11-29T11:08:05.705475+00:00",
+  "sourceBase": "88d623b0",
+  "upstreamPin": "2598c0004d1f897880951e6c8a38c7503eb61948",
+  "sdk": "/Library/Developer/CommandLineTools/SDKs/MacOSX26.5.sdk",
+  "compiler": "Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)\nTarget: arm64-apple-macosx27.0.0",
+  "languageMode": "5 (unchanged production RiftletCapture target mode)",
+  "strictConcurrency": "complete",
+  "compile": {
+    "exitCode": 0,
+    "seconds": 24.49053658405319,
+    "logSHA256": "c70acd1b0ee989def9199b32b97e3922c4fac0c45e7c880b1e581c3e3a25cc32",
+    "warnings": [
+      "/tmp/nearpane-public-000-20261129/source/.build/domain-cache-v1/2598c0004d1f897880951e6c8a38c7503eb61948-26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83/Sources/RiftletCapture/FolderWatcher.swift:74:46: warning: 'weak' ownership of capture 'self' differs from implicitly-captured strong reference in outer scope [#ImplicitStrongCapture]",
+      "/tmp/nearpane-public-000-20261129/sck-filter-prototype/InteractiveScreenshotController.swift:189:51: warning: 'activateIgnoringOtherApps' was deprecated in macOS 14.0: ignoringOtherApps is deprecated in macOS 14 and will have no effect. [#DeprecatedDeclaration]",
+      "/tmp/nearpane-public-000-20261129/sck-filter-prototype/InteractiveScreenshotSystemCapture.swift:517:24: warning: static property 'names' is not concurrency-safe because it is nonisolated global shared mutable state; this is an error in the Swift 6 language mode [#MutableGlobalVariable]"
+    ],
+    "newFilteredSourceDiagnostics": 0
+  },
+  "files": {
+    "InteractiveScreenshotSystemCapture.swift": "a0a293202b06a34a95111c71dcc9f8aa6cc3047e91e025104655be78a7109e57",
+    "InteractiveScreenshotController.swift": "cdc94943f0fc948e4b449c525365566d63181b60d16048768217cf180d06dca0",
+    "InteractiveScreenshotFilteredCapture.swift": "f457a705d5a083977c0e582c82502f5d312a7c4788daa4e2782875bc6d975516",
+    "FilteredScreenshotNativeProbe.swift": "a1f5ee61b592226c0103b059a92ea63de56b2b0e4e12e000b133a2f6154f18ed"
+  },
+  "realCapture": "NOT_RUN",
+  "nativeApplicationBuild": "NOT_RUN",
+  "sourceTreeModified": false,
+  "guiActions": 0,
+  "tccRequests": 0,
+  "captureRequests": 0,
+  "binarySHA256": "3b9446a43fc08e8958015e2055abf81a6851010d61cdbe22700c4969b33e9433",
+  "probeExitCode": 0,
+  "probe": {
+    "mixedScaleHardwareAcceptance": "NOT_RUN",
+    "passed": [
+      "same-2x-cross-display-and-fullscreen-geometry",
+      "explicit-mixed-scale-policy-with-full-region",
+      "desktop-gap-preservation-and-invalid-rect-refusal",
+      "cancelled-discovery-late-result-and-timeout",
+      "concurrent-stop-acknowledgement-and-late-registration",
+      "failed-stop-retains-resource-until-retry",
+      "owned-descriptor-publication-cancellation-and-link-refusal",
+      "actual-published-file-cancel-before-delivery-removes-owned-inode",
+      "acknowledged-file-survives-cancel-and-substituted-paths-remain-untouched"
+    ],
+    "realSCKCaptureAcceptance": "NOT_RUN",
+    "result": "PASS",
+    "scope": "native Swift source regression probes; no display capture, no GUI, no TCC requests"
+  },
+  "probeStderrBytes": 0
+}

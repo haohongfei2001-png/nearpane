@@ -1,0 +1,235 @@
+{
+  "build": 101,
+  "cleanMacOS26Installation": {
+    "evidence": "clean-install-46266578227-verified.json",
+    "status": "PASS_CLEAN_INSTALL_START_RESTART",
+    "workflowRun": 46266578227
+  },
+  "conditionalPublication": "After truthful hash-bound validation of the original 17 gates, publish the same frozen package; website_download_readback remains NOT_RUN until real public download readback",
+  "dmgSHA256": "0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df",
+  "environmentRestoration": {
+    "countsOnly": {
+      "changedConsidered": 5,
+      "conflicts": 0,
+      "failed": 0,
+      "restored": 5,
+      "unchanged": 2,
+      "writesIssued": 5
+    },
+    "legacyTrialLocksKept": 31,
+    "noOldInstalledAppsFound": true,
+    "oldAppCleanupCandidates": [],
+    "preferencesRestoreSucceeded": true,
+    "privatePreferenceValuesIncluded": false
+  },
+  "executableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "historicalSingleFileDrag": {
+    "build": 90,
+    "evidenceCommit": "abb2eab6038b324ab737a2a3f58d440682f4de6d",
+    "excluded": [
+      "browser or AI draft",
+      "no-auto-send",
+      "multiple attachments",
+      "screenshot click or thumbnail drag",
+      "other receivers"
+    ],
+    "identitySidecars": {
+      "RESULTS.md": "a19bed2385ef8be93397150ab2bab607abbb84b63b2934ee7ee1bf94750c0050",
+      "package.json": "b68bd8b31084723f8c728d50b6c4f75a942307438e66d7716743647c5aba2102"
+    },
+    "inheritanceBasis": "file URL onDrop block, file-card onDrag block, TrayFileStore body and TrayContentSlot unchanged through 7f; import-generation/stop protection and public root path changed",
+    "qualifiesMultipleAttachmentsAndDragGate": false,
+    "receipt": "engineering/verification/native-spaces/5.22-90-r4/file-tray.json",
+    "receiptSHA256": "08c5bbbf2cda2fafb8169cd23d63d1b4e3fe0358264895a49b5630ee2b4b34fc",
+    "samePackage101Retested": false,
+    "scope": "one owned text file, real AppKit import/export to an owned AppKit receiver; byte preservation, saved copy after card expiry, focus retained",
+    "sourceRevision": "374ab3769d0e2a124eefddedb7f99fc1d55e9c48",
+    "status": "HISTORICAL_SCOPED_REUSE",
+    "version": "5.22"
+  },
+  "hostAvoidance": {
+    "checks": {
+      "disableRestored": true,
+      "normalHostQuitRestored": true,
+      "ownedFixtureNormalQuitObserved": true,
+      "ownedWindowAvoided": true,
+      "reenableAvoidedAgain": true
+    },
+    "fixtureExitCodeObserved": false,
+    "framesAppKit": {
+      "afterHostQuit": [
+        1650,
+        180,
+        250,
+        202
+      ],
+      "disabledRestored": [
+        1650,
+        180,
+        250,
+        202
+      ],
+      "firstAvoided": [
+        1414,
+        180,
+        250,
+        202
+      ],
+      "original": [
+        1650,
+        180,
+        250,
+        202
+      ],
+      "secondAvoided": [
+        1414,
+        180,
+        250,
+        202
+      ]
+    },
+    "hostAndFixtureAbsent": true,
+    "hostExitCodeObserved": false,
+    "normalQuitAccepted": true,
+    "scope": "one task-owned ordinary NSWindow; actual avoidance, disable restoration, reenable and normal Host termination restoration; no broader window compatibility claim",
+    "status": "PASS_SCOPED"
+  },
+  "inheritedSidebarVisualEvidence": {
+    "notClaimed": "final-package replay, ordinary-window reservation, or every display configuration",
+    "receipt": "docs/verification/sidebar-v22/1f37dd89/verification-summary.json",
+    "scope": "DEBUG native NSPanel four-edge geometry and 36 visual scenes including light/dark; relevant sidebar rendering files unchanged through 7f",
+    "sourceRevision": "5b0c60a26ac50d2bcd94790616770d92f8447339"
+  },
+  "localInstallation": {
+    "allPackageChecksPassed": true,
+    "destination": "/Applications/Nearpane.app",
+    "homeOverrideUsedForPersonalLaunch": false,
+    "initialInstalledWindowObservedOnScreen": true,
+    "installationReceiptStatus": "INSTALLED_VERIFIED_NOT_LAUNCHED",
+    "normalPersonalProfileLaunch": "PASS_SCOPED",
+    "personalData": {
+      "byteIdentical": 56,
+      "existingFilesChecked": 57,
+      "existingModuleChoicesPreserved": true,
+      "expectedHostConfigurationMigrationFilesChanged": 1,
+      "missing": 0,
+      "privateBackupIncluded": false,
+      "sameActiveGeneration": true
+    },
+    "restartWindowExists": true,
+    "restartWindowOnScreen": false,
+    "restartWindowVisibilityScope": "Window exists but user has hidden it in the background; foreground visibility is not claimed",
+    "sameFrozenDmgAndApp": true,
+    "singleNearpaneProcess": true,
+    "status": "PASS_INSTALLED_NORMAL_LAUNCH_RESTART",
+    "subsequentRestart": "PASS_SCOPED"
+  },
+  "music": {
+    "allComparedHashesUnchanged": true,
+    "existingAssetsUnchanged": true,
+    "limits": [
+      "One observed real Music session on the authorized Mac",
+      "No claim for every player, lyric source, seek mode, or repeated reconnection"
+    ],
+    "lyricsFilesCompared": 3,
+    "observed": [
+      "real pause",
+      "paused board retained",
+      "real resume",
+      "real next-track change",
+      "one playing-state seek",
+      "real player normal quit",
+      "delete music module",
+      "reinstall original module",
+      "explicit re-enable"
+    ],
+    "status": "PASS_SCOPED"
+  },
+  "preparationStatus": "READY_FOR_METADATA_PERSISTENCE",
+  "privacy": {
+    "homeDirectoriesIncluded": false,
+    "lyricsOrAXTextIncluded": false,
+    "plistsIncluded": false,
+    "privatePreferenceValuesIncluded": false,
+    "rawNativeReceiptsKeptLocal": true,
+    "screenshotsIncluded": false
+  },
+  "publicationDecision": "HOLD",
+  "recordedAt": "2026-11-29T13:42:49.941940+00:00",
+  "remaining": [
+    "One controlled product screenshot succeeds, is actually collected, and excludes Nearpane; reuse sufficient continuous/cancel evidence and fill any uncovered part within that same short flow",
+    "One allowed same-Mac real browser AI draft receives two attachments without sending; verify basic drag in that environment",
+    "One necessary real permission denial followed by normal reauthorization and recovery"
+  ],
+  "riftlet": {
+    "downloadInstallEnable": "PASS_SCOPED",
+    "laterApplicationScreenshot": {
+      "imageIncluded": false,
+      "metadataOnly": {
+        "byteCount": 845454,
+        "origin": "applicationScreenshot",
+        "pixelHeight": 1566,
+        "pixelWidth": 3616,
+        "sha256": "bfa1d774e6ba14cd144786b1a02b2641cdd227706c7c968cd3309421ea0f0904"
+      },
+      "plannedSelectionPoints": [
+        300,
+        400
+      ],
+      "reason": "3616x1566 output does not establish the planned region or Host exclusion",
+      "status": "NOT_QUALIFIED"
+    },
+    "physicalSelectionCancel": {
+      "assetsUnchangedForBoundedObservation": true,
+      "mouseDownAndUpPosted": true,
+      "scope": "one region-selection waiting phase, about 147.7 seconds follow-up; not in-flight SCK cancellation",
+      "selectionWindowsDisappeared": true,
+      "status": "PASS_SCOPED"
+    },
+    "realBrowserDraftAttachment": {
+      "noAutoSendVerified": false,
+      "reason": "host tool access policy",
+      "samePackageDragVerified": false,
+      "status": "BLOCKED"
+    },
+    "systemScreenshotCollection": {
+      "count": 2,
+      "metadata": [
+        {
+          "byteCount": 343160,
+          "origin": "systemScreenshot",
+          "pixelHeight": 1476,
+          "pixelWidth": 1932,
+          "sha256": "d543353255e6b687c0caec34146d59c5f740d27448a20fb6862bb2a8aba9ae49"
+        },
+        {
+          "byteCount": 72740,
+          "origin": "systemScreenshot",
+          "pixelHeight": 688,
+          "pixelWidth": 480,
+          "sha256": "75d4ec937ff70f3492a3dfc2e1817a56a0ddf3a6f25e4824d7e48cb6e3070778"
+        }
+      ],
+      "scope": "system screencapture of owned candidate windows into the selected task folder; default keyboard shortcut not tested",
+      "status": "PASS_SCOPED"
+    }
+  },
+  "schema": 1,
+  "scope": "Incremental observations only; not a replacement for the existing production gate",
+  "sourceAudit": {
+    "changedFiles": 49,
+    "from": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "runtimeProductChanges": 0,
+    "scope": "Root independently compared docs, acceptance tooling, workflow and public resource pin changes; frozen package unchanged",
+    "through": "9a9f9b224ebfbca6380f81407c5972425bf2067d"
+  },
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "version": "0.0.0",
+  "website": {
+    "download": null,
+    "mainCommit": "68bd69fc8c2f3e6cf8a2c1b3a8d2dfa54a20d415",
+    "releaseStatus": "HOLD",
+    "status": "PASS_WEBSITE_HOLD_COPY_CORRECTION",
+    "workflowRun": 46268295436
+  }
+}

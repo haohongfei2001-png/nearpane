@@ -1,0 +1,50 @@
+import Foundation
+import CoreGraphics
+import Testing
+@testable import NearpaneHost
+
+struct MainWindowGeometryTests {
+    @Test func validRestoredPlacementIsNotRecenteredOrResized() throws {
+        let visible = CGRect(x: -1200, y: 40, width: 1200, height: 1000)
+        let restored = CGRect(x: -1110, y: 230, width: 920, height: 692)
+        let result = try #require(MainWindowGeometry.fitting(restored, in: visible))
+        #expect(result == restored)
+    }
+
+    @Test func actualPortraitOverflowFitsWithoutChangingUsableSize() throws {
+        let visible = CGRect(x: -800, y: 0, width: 800, height: 1100)
+        let observed = CGRect(x: -891, y: 240, width: 800, height: 692)
+        let result = try #require(MainWindowGeometry.fitting(observed, in: visible))
+        #expect(result == CGRect(x: -800, y: 240, width: 800, height: 692))
+        #expect(visible.contains(result))
+    }
+
+    @Test func completeFrameIncludesTitleBarAndRespectsDockAndMenuBar() throws {
+        let visible = CGRect(x: 0, y: 48, width: 800, height: 652)
+        let fullNativeFrame = CGRect(x: -60, y: 20, width: 920, height: 692)
+        let result = try #require(MainWindowGeometry.fitting(fullNativeFrame, in: visible))
+        #expect(result == visible)
+        #expect(visible.contains(result))
+    }
+
+    @Test func removedDisplayPlacementMovesIntoRemainingWorkArea() throws {
+        let remaining = CGRect(x: 0, y: 36, width: 1440, height: 839)
+        let oldDisplay = CGRect(x: -1000, y: 1000, width: 800, height: 600)
+        let result = try #require(MainWindowGeometry.fitting(oldDisplay, in: remaining))
+        #expect(result == CGRect(x: 0, y: 275, width: 800, height: 600))
+        #expect(remaining.contains(result))
+        #expect(MainWindowGeometry.fitting(result, in: remaining) == result)
+    }
+
+    @Test func smallerWorkAreaCapsOuterSizeAndKeepsTitleBarAccessible() throws {
+        let visible = CGRect(x: 80, y: -300, width: 640, height: 480)
+        let result = try #require(MainWindowGeometry.fitting(CGRect(x: 60, y: -400, width: 740, height: 552), in: visible))
+        #expect(result == visible)
+    }
+
+    @Test func invalidScreenGeometryDoesNotProduceAWindowMutation() {
+        let frame = CGRect(x: 10, y: 10, width: 920, height: 692)
+        #expect(MainWindowGeometry.fitting(frame, in: .zero) == nil)
+        #expect(MainWindowGeometry.fitting(frame, in: .infinite) == nil)
+    }
+}

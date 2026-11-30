@@ -1,0 +1,133 @@
+{
+  "artifact": {
+    "bytes": 302735,
+    "id": 15311658588,
+    "sha256": "a423aff997ed3daffe25f989bc62982e7a37442d7408464b54c9d79a41de9805"
+  },
+  "browserDownloadTested": false,
+  "checks": {
+    "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+    "GatekeeperEnabledOnRunner": "PASS",
+    "authenticatedFixedAssetBytes": "PASS",
+    "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+    "firstNormalExitAndWriterRelease": "PASS",
+    "noPriorProductState": "PASS",
+    "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+    "restartNormalExitAndWriterRelease": "PASS",
+    "restartProfileAndModulePersistence": "PASS",
+    "usableWindowServerSession": "PASS"
+  },
+  "download": {
+    "assetID": 808295704,
+    "byteCount": 28689560,
+    "name": "Nearpane-0.0.0-101-arm64.dmg",
+    "releaseID": 462329518,
+    "sha256": "0acf5faad0756e67e5517aaaf1a60cc8e24d11cb62fef0d2eb8df1141f6758df"
+  },
+  "driverRevision": "11694c141d928d20c432e46406a363829c5651d3",
+  "executableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+  "freshDefaultModuleChoices": [
+    {
+      "enabled": true,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "pinned": true
+    },
+    {
+      "enabled": false,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "pinned": true
+    }
+  ],
+  "freshGenerationCount": 1,
+  "nativeWindowObservations": [
+    {
+      "finishedLaunching": true,
+      "nativeWindowBounds": [
+        {
+          "height": 674,
+          "width": 920,
+          "x": 52,
+          "y": 31
+        }
+      ],
+      "receipt": "first-launch-observation.json"
+    },
+    {
+      "finishedLaunching": true,
+      "nativeWindowBounds": [
+        {
+          "height": 674,
+          "width": 920,
+          "x": 52,
+          "y": 31
+        }
+      ],
+      "receipt": "restart-bound-observation.json"
+    }
+  ],
+  "normalExitKernelResults": [
+    {
+      "pid": 2809,
+      "receipt": "first-normal-exit-kernel.json",
+      "waitStatus": 0
+    },
+    {
+      "pid": 3727,
+      "receipt": "restart-normal-exit-kernel.json",
+      "waitStatus": 0
+    }
+  ],
+  "notTested": [
+    "real_music",
+    "screenshots",
+    "browser_attachment",
+    "permission_denial_and_reauthorization",
+    "website_download"
+  ],
+  "preservedHistoricalRuns": [
+    {
+      "id": 46262166102,
+      "receiptStatus": "BLOCKED",
+      "scope": "draft asset visibility",
+      "workflowConclusion": "failure"
+    },
+    {
+      "id": 46262693805,
+      "receiptStatus": "FAIL",
+      "scope": "30-second ordinary open timeout without post-timeout diagnostics",
+      "workflowConclusion": "failure"
+    },
+    {
+      "id": 46263468731,
+      "receiptStatus": "FAIL",
+      "scope": "ordinary first-open confirmation observed awaiting interaction",
+      "workflowConclusion": "failure"
+    }
+  ],
+  "profileMetadataIdenticalAfterRestart": true,
+  "publicationDecision": "HOLD",
+  "schema": 1,
+  "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
+  "security": {
+    "fixtureFlagsUsed": false,
+    "forceTerminationUsed": false,
+    "gatekeeperEnabled": true,
+    "homeOverrideUsed": false,
+    "quarantineRemoved": false,
+    "tccModified": false,
+    "testDownloadQuarantineAdded": true
+  },
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "standardOpen": {
+    "accepted": true,
+    "exactInstalledAndTranslocatedCopiesValidated": true,
+    "original30SecondTimeoutPreserved": true,
+    "sameOpenProcessCompletedAfterConfirmation": true,
+    "singleRequest": true,
+    "systemAgentSignatureValidated": true
+  },
+  "status": "PASS_CLEAN_INSTALL_START_RESTART",
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "workflowRun": 46266578227,
+  "workflowURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46266578227"
+}

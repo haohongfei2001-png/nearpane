@@ -43,10 +43,11 @@ enum GuardedDraftProgram {
     static func compose(_ original: WebPageProgram, guardSource: String, binding: String, product: Bool = false) throws -> WebPageProgram {
         // The digest covers *all* paths in the reviewed source, including future unanchored side effects.
         let digest = SHA256.hash(data: Data(original.functionSource.utf8)).map { String(format: "%02x", $0) }.joined()
-        guard digest == "50b0d16d10f38c688ce33189df55ad3da6588b4c7006b710777f30340dc55ed7",
+        guard digest == "72a7f8174d5eefa3cdcbd466408ebd5a35d236e585bcfc14b330eb3a95bbf995",
               !guardSource.isEmpty else { throw WebAdapterError.programUnavailable }
         let sections = original.functionSource.components(separatedBy: "\n  // RIFTLET_CLICK_PIN_END\n")
-        guard sections.count == 2, original.pinSource == sections[0] + "\n  return 'refused';\n}" else {
+        guard sections.count == 2, original.pinSource == sections[0].split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.drop(while: { $0 == " " }) }.joined(separator: "\n") + "\n  return 'refused';\n}" else {
             throw WebAdapterError.programUnavailable
         }
         var source = original.functionSource
@@ -66,41 +67,41 @@ enum GuardedDraftProgram {
 
         let prepare = "  let file, transfer, setter;"
         try replace(prepare, """
-          const receiver = nearpaneCheck(true, op.binding, () => op.discoveryDeadline,
+          const nearpaneReceiver = nearpaneCheck(true, op.binding, () => op.discoveryDeadline,
             (input, own) => !usableInput(input) || otherOwner(input, op.binding, own));
         """ + "\n" + prepare)
-        try replace("const run = () => {", "const run = () => receiver.monitor(() => {")
-        try replace("return discoverThroughEntry(op, entries, execute, retire);\n  };",
-                    "return discoverThroughEntry(op, entries, execute, retire);\n  });")
-        try replace("const entries = entryControls(op.binding);", "const entries = receiver.bind(entryControls(op.binding));")
-        try replace("entries = entryControls(binding);", "entries = receiver.entries(entryControls(binding));")
+        try replace("const run = () => {", "const run = () => nearpaneReceiver.monitor(() => {")
+        try replace("return discoverThroughEntry(op, prepared ? [prepared.opener] : entries, execute, retire);\n  };",
+                    "return discoverThroughEntry(op, prepared ? [prepared.opener] : entries, execute, retire);\n  });")
+        try replace("const entries = entryControls(op.binding);", "const entries = nearpaneReceiver.bind(entryControls(op.binding));")
+        try replace("entries = entryControls(binding);", "entries = nearpaneReceiver.entries(entryControls(binding));")
         let activate = "const activated = await activate(next);"
         let refused = "return retire('targetInvalidBeforeInput', 'picker', 'targetChanged');"
-        try replace(activate, "if (!receiver.activate(next)) " + refused + "\n          " + activate)
-        try replace("try { return callback(control); }", "try { return receiver.fire(control, callback); }")
+        try replace(activate, "if (!nearpaneReceiver.activate(next)) " + refused + "\n          " + activate)
+        try replace("return callback(control);", "return nearpaneReceiver.fire(control, callback);")
         let owned = "const owned = insideControl ||"
-        try replace(owned, "if (!receiver.capture(input)) return false;\n      " + owned)
+        try replace(owned, "if (!nearpaneReceiver.capture(input)) return false;\n      " + owned)
         let fallback = "if (!intercept(this, method)) return Reflect.apply(original, this, args);"
         try replace(fallback, """
                 if (!intercept(this, method)) {
-                  if (this.type === 'file') { receiver.refuse(); return; }
+                  if (this.type === 'file') { nearpaneReceiver.refuse(); return; }
                   return Reflect.apply(original, this, args);
                 }
         """)
         try replace("if (!event.defaultPrevented && capture(node, 'event')) event.preventDefault();",
-                    "if (!event.defaultPrevented) { if (!capture(node, 'event')) receiver.refuse(); event.preventDefault(); }")
+                    "if (!event.defaultPrevented) { if (!capture(node, 'event')) nearpaneReceiver.refuse(); event.preventDefault(); }")
         let ended = "const ended = Date.now() >= deadline;"
-        try replace(ended, "if (receiver.denied) " + refused + "\n        " + ended)
+        try replace(ended, "if (nearpaneReceiver.denied) " + refused + "\n        " + ended)
         let confirm = "op.oldErrorMembers = failureShellBeforeInput(op.name);"
-        try replace(confirm, "if (!receiver.choose(input, invoked)) " + refused + "\n    " + confirm)
+        try replace(confirm, "if (!nearpaneReceiver.choose(input, invoked)) " + refused + "\n    " + confirm)
         let count = "op.inputCount = 1; op.inputSequence = tick(); op.inputTime = performance.now();"
         // Only internal bookkeeping separates this last proof from the native setter. If it fails,
         // the domain still reports zero inputs. Once entered, a rejected event must remain UNKNOWN.
-        try replace(count, "const inputTime = performance.now();\n      if (!receiver.ready(input)) " + refused +
-                    "\n      op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;")
-        for effect in ["input.dispatchEvent(new Event('input', {bubbles: true, composed: true}));",
-                       "input.dispatchEvent(new Event('change', {bubbles: true}));"] {
-            try replace(effect, "receiver.require(input);\n      " + effect)
+        try replace(count, "const inputTime = performance.now();\n        if (!nearpaneReceiver.ready(input)) { handoffRefused = true; return; }" +
+                    "\n        op.inputCount = 1; op.inputSequence = tick(); op.inputTime = inputTime;")
+        for effect in ["notifyInput(new Event('input', {bubbles: true, composed: true}))",
+                       "notifyChange(new Event('change', {bubbles: true}))"] {
+            try replace(effect, "(nearpaneReceiver.require(input), " + effect + ")")
         }
         // Install our source last so none of the upstream anchors can match inside the guard.
         let checkEntry = product ? "if (command.action !== 'discard') nearpaneCheck(false);" :
@@ -124,13 +125,13 @@ struct TestInputClaim: Codable {
 }
 
 /// Ordinary product clicks use ChromeAppleEventsExecutor directly. This wrapper is installed only for a marked fixture.
-@MainActor final class BoundTestExecutor: WebClickTargetPinning {
+@MainActor final class BoundTestExecutor: LegacyDraftTargetPinning {
     let directory: URL
-    private let base: any WebClickTargetPinning
+    private let base: any LegacyDraftTargetPinning
     private let guardSource: String
     private var bound: TestTargetBinding?
     private var pinned: TargetLease?
-    init(directory: URL, base: any WebClickTargetPinning, guardSource: String) {
+    init(directory: URL, base: any LegacyDraftTargetPinning, guardSource: String) {
         self.directory = directory; self.base = base; self.guardSource = guardSource
     }
     private func binding() throws -> TestTargetBinding {

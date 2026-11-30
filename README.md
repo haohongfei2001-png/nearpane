@@ -1,10 +1,12 @@
 # Nearpane
 
-Nearpane 是可自由组合的 macOS 桌面伴随式工作台：在同一应用中使用语音、截图、歌词、空间调度及其他工具。官网：[nearpane.com](https://nearpane.com)。
+Nearpane 是 macOS 桌面工作台。首个公开版本提供 V2.2 侧栏、预装音乐板，以及可按需下载的截图与文件板。
 
 **唯一产品开发主线：`main`。** 本分支保存最新集成产品；不是对正式发行资格的承诺。产品规格只以 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) 为准，开发遵守 [AGENTS.md](AGENTS.md)。
 
-**0.0.0（101）首次公开发行：HOLD。** 唯一当前候选为自动更新宿主 `51e81b8`：默认每天自动检查、后台下载、正常退出时安装。Developer ID 签名、公证、附票、Gatekeeper、真实自动升级、最终同包干净安装 CI 及本机安装/重启已通过；三个原生业务验收缺口继续保留，正式 App/DMG 下载尚未开放。音乐与 Riftlet 的 101 模块资源已公开并保持原字节。当前源码、成品哈希、准确证据范围及有限剩余操作见 [0.0.0 发行专项](docs/releases/0.0.0/README.md)。
+**0.0.0（101）已正式发行。** 在运行 macOS 26.0 或更高版本的 Apple 芯片 Mac 上，打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
+
+本版支持将截图连续追加到 Microsoft Edge 中的 ChatGPT 草稿，也支持拖拽附加。图片进入待发消息后，由用户发送。[发行验收与文件校验](docs/releases/0.0.0/README.md)
 
 ## 当前开发与验收
 

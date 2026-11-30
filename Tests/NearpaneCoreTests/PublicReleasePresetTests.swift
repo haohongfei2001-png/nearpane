@@ -1,0 +1,83 @@
+import Testing
+@testable import NearpaneCore
+
+@MainActor struct PublicReleasePresetTests {
+    @Test func freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice() async {
+        let store = MemoryConfigurationStore()
+        let music = PublicPresetModule(), tray = PublicPresetModule(), unreleased = PublicPresetModule()
+        var unreleasedFactories = 0
+        let host = HostSession(store: store, includeSampleModules: false, coreFactories: [
+            BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray },
+            BuiltinCatalog.voice: { unreleasedFactories += 1; return unreleased },
+            BuiltinCatalog.desktop: { unreleasedFactories += 1; return unreleased }
+        ], publicRelease: true)
+        await host.start()
+        #expect(Set(host.registry.manifests.map(\.id)) == [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
+        #expect(music.starts == 1 && tray.starts == 0 && unreleasedFactories == 0)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, false)) == .accepted)
+        host.stop()
+        await host.start()
+        #expect(music.starts == 1)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        #expect(unreleasedFactories == 0)
+        host.stop()
+    }
+
+    @Test func installedGateIsCheckedBeforeAnyRuntimeIsConstructed() async {
+        var available = false
+        var constructions = 0
+        let music = PublicPresetModule()
+        let host = HostSession(store: MemoryConfigurationStore(), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { constructions += 1; return music }],
+            publicRelease: true, moduleMayStart: { _ in available })
+        await host.start()
+        #expect(constructions == 0 && music.starts == 0)
+        #expect(host.registry.preferences.first { $0.id == BuiltinCatalog.lyrics }?.enabled == true)
+        #expect(host.registry.states[BuiltinCatalog.lyrics] == .degraded)
+        available = true
+        #expect(host.handle(.setEnabled(BuiltinCatalog.lyrics, true)) == .accepted)
+        #expect(constructions == 1 && music.starts == 1)
+        host.stop()
+    }
+
+    @Test func upgradeKeepsRetiredAndFutureModulePreferencesWithoutStartingThem() async {
+        var configuration = HostConfiguration()
+        let hidden = ModulePreference(id: BuiltinCatalog.voice, enabled: true, pinned: false)
+        let future = ModulePreference(id: "com.holdsnow.nearpane.future", enabled: true, pinned: false)
+        configuration.modules = [hidden, .init(id: BuiltinCatalog.lyrics, enabled: false), future,
+                                 .init(id: BuiltinCatalog.screenshots, enabled: true)]
+        let store = MemoryConfigurationStore(configuration)
+        let music = PublicPresetModule(), tray = PublicPresetModule()
+        let host = HostSession(store: store, includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { music }, BuiltinCatalog.screenshots: { tray }], publicRelease: true)
+        await host.start()
+        #expect(music.starts == 0 && tray.starts == 1)
+        #expect(host.registry.states[BuiltinCatalog.voice] == nil)
+        #expect(host.handle(.setEnabled(BuiltinCatalog.screenshots, false)) == .accepted)
+        #expect(store.value.modules[0] == hidden && store.value.modules[2] == future)
+        #expect(store.value.modules.first { $0.id == BuiltinCatalog.lyrics }?.enabled == false)
+        host.stop()
+    }
+
+    @Test func olderProfileWithoutMusicDoesNotAcquireAnEnabledModuleOnUpgrade() async {
+        var configuration = HostConfiguration()
+        configuration.modules = [.init(id: BuiltinCatalog.screenshots, enabled: false)]
+        let music = PublicPresetModule()
+        let host = HostSession(store: MemoryConfigurationStore(configuration), includeSampleModules: false,
+            coreFactories: [BuiltinCatalog.lyrics: { music }], publicRelease: true)
+        await host.start()
+        #expect(music.starts == 0)
+        #expect(host.registry.preferences.allSatisfy { !$0.enabled })
+        host.stop()
+    }
+}
+
+@MainActor private final class PublicPresetModule: HostModule {
+    var starts = 0
+    func start() throws { starts += 1 }
+    func stop() {}
+    func suspend() {}
+    func resume() throws {}
+    func perform(_ action: ModuleAction) throws {}
+    func snapshot() throws -> ModuleProjection { .init(message: "lifecycle-only test") }
+}

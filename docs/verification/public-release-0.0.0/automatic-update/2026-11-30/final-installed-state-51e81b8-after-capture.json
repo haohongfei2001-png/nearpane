@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "observedAt": "2026-11-30T09:46:52.444311+00:00",
+  "completedAt": "2026-11-30T09:46:52.792272+00:00",
+  "releaseSourceCommit": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "scope": "Final post-capture file/process metadata snapshot. No UI or app lifecycle action; no PNG read or decoding; no preference/profile mutation; signature/notarization/Gatekeeper evidence is reused from the frozen final artifact.",
+  "installedApp": {
+    "path": "/Applications/Nearpane.app",
+    "version": "0.0.0",
+    "build": "101",
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "hostExecutableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "hostExecutableBytes": 49162896,
+    "matchesRecordedFrozenFinalHostHash": true
+  },
+  "installedAppInventory": [
+    {
+      "locationClass": "systemApplications",
+      "name": "Nearpane.app",
+      "version": "0.0.0",
+      "build": "101",
+      "bundleID": "com.holdsnow.nearpane.alpha",
+      "symlink": false
+    }
+  ],
+  "onlyOneStandardInstalledNearpane": true,
+  "activeNearpaneHosts": [
+    {
+      "pid": 48517,
+      "birthSeconds": 1795965747,
+      "birthMicros": 8950,
+      "sameUser": true,
+      "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "metadataStatus": [
+        0,
+        0,
+        0
+      ],
+      "cdHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+      "stableAcrossObservation": true,
+      "installedPathMatches": true,
+      "liveCDHashMatchesFinal": true
+    }
+  ],
+  "onlyExpectedFinalHostActive": true,
+  "ownedAcceptanceProcesses": {
+    "fixtureActive": false,
+    "inflightObserverActive": false,
+    "activeTaskPIDs": [],
+    "noneAtBeginningOrEnd": true
+  },
+  "personalProfile": {
+    "activeGenerationSHA256": "d96569ed40ee92b2c626e57759b0223c96a03fa547fe1ad95015f10fef5d926f",
+    "matchesPreviouslyAuthorizedGeneration": true,
+    "profileSelectorSHA256": "2bebbc54052f3f008053447a0652fe6d49029a77bfbad763b30aca39b3fbadce",
+    "hostConfigurationSHA256": "4ea8c972028024bae06866f08d68bc7dec87faba8a63722384799006c296637c",
+    "modules": {
+      "music": {
+        "moduleID": "com.holdsnow.nearpane.lyrictile",
+        "enabled": true,
+        "pinned": true
+      },
+      "screenshotAndFiles": {
+        "moduleID": "com.holdsnow.nearpane.riftlet",
+        "enabled": true,
+        "pinned": true
+      }
+    },
+    "riftletAssetCount": 8,
+    "riftletStatusCounts": {
+      "pending": 8
+    },
+    "riftletIndexSnapshot": {
+      "queue.sqlite": {
+        "bytes": 86016,
+        "sha256": "09291da39e94ca176ed2c02b99b1673fb1e0ed335bd1413d2e29b74ee4f1ecc2"
+      },
+      "queue.sqlite-wal": {
+        "bytes": 284312,
+        "sha256": "bcc9105c5b322fb090fc7fee9435f4294a7a27dc5b60d11916d7c5a7fcc27990"
+      }
+    },
+    "privateIdentifiersAndPathsIncluded": false
+  },
+  "lastCaptureCleanupEvidence": {
+    "record": "cancel-attempt-03/result.json",
+    "sha256": "18c648b2ce4bb1949065ef87fafe6ec3424e7cfa1534e1552fee8c8da5ccb492",
+    "reportedBusinessResult": "PASS_SCOPED_REAL_INFLIGHT_CANCEL",
+    "assetIDsAndHashesUnchanged": true,
+    "selectionWindowsGone": true,
+    "normalSidebarRestored": true,
+    "watchExit": 0,
+    "captureOverlayRemaining": false,
+    "fixtureNoLongerRunning": true,
+    "completedAt": "2026-11-30T09:43:25.689672+00:00"
+  },
+  "intentionalState": {
+    "musicEnabled": true,
+    "screenshotAndFilesEnabled": true,
+    "personalPreferencesPreserved": true,
+    "earlierPrivateSnapshotPreservedUnchanged": true,
+    "noAppOrHelperStartedOrStoppedByThisObservation": true
+  }
+}

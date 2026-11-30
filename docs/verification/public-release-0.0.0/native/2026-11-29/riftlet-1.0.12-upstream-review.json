@@ -1,0 +1,187 @@
+{
+  "format": 1,
+  "recordedAt": "2026-11-29T11:40:02.790453+00:00",
+  "decision": "ADOPT_UPSTREAM_1_0_12_NEARPANE_ACCEPTANCE_PENDING",
+  "scope": "Read-only upstream source, release, native outer DMG verification and existing Nearpane UI mapping. This is not a Nearpane final-package or business acceptance receipt.",
+  "nearpaneBaseline": {
+    "commit": "c2715c8276286b70157228354c96c50e640836c6",
+    "nextVersion": "0.0.0",
+    "nextBuild": 101,
+    "nextModuleTag": "nearpane-modules-0.0.0-101"
+  },
+  "upstream": {
+    "repository": "haohongfei2001-png/Riftlet",
+    "releaseID": 462210575,
+    "tag": "v1.0.12",
+    "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
+    "version": "1.0.12",
+    "build": 69,
+    "publishedAt": "2026-11-29T09:07:38Z",
+    "draft": false,
+    "prerelease": false,
+    "tagObjectType": "commit",
+    "releaseURL": "https://github.com/haohongfei2001-png/Riftlet/releases/tag/v1.0.12",
+    "infoPlistPath": "Resources/Info.plist"
+  },
+  "sourceComparison": {
+    "previousCommit": "2598c0004d1f897880951e6c8a38c7503eb61948",
+    "aheadCommits": 7,
+    "changedFileCount": 22,
+    "changedProductionSwiftFiles": [
+      "Sources/RiftletApp/ScreenshotEntryHost.swift",
+      "Sources/RiftletUI/RiftPanelController.swift",
+      "Sources/RiftletUI/RiftTraySurfaceView.swift"
+    ],
+    "selectedFileCount": 103,
+    "selectedAddedPaths": [],
+    "selectedRemovedPaths": [],
+    "selectedChangedPaths": [],
+    "selectedInvalidFileTypes": [],
+    "selectedTreeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
+    "resourceFileCount": 8,
+    "resourceBytesChanged": false,
+    "method": "Validate each cached original against the locked SHA-256, compute its Git blob SHA-1 and compare against the immutable v1.0.12 recursive tree; also check full selected-path inventory, regular-file modes and untruncated tree.",
+    "treeTruncated": false,
+    "capturePatchOverlap": false,
+    "existingResourceRoutingPreserved": true,
+    "filteredCapturePreserved": true,
+    "filteredCaptureDigest": "2fa1694efc41e3022c61248a91beb63daf5364638151bae6b016560dbfa9bbc2"
+  },
+  "existingHostBehaviorMapping": [
+    {
+      "upstream": "ScreenshotEntryHost.swift passes actual current mode to tray",
+      "host": [
+        "Sources/NearpaneTray/TrayOwner.swift",
+        "Sources/NearpaneTray/TrayModule.swift"
+      ],
+      "assessment": "Existing selectedCapture and captureSessionChanged track the physical clicked slot; currentMode does not replace the saved default."
+    },
+    {
+      "upstream": "RiftPanelController.swift preserves expanded cancellation and blocks history while active",
+      "host": [
+        "Sources/NearpaneTray/TrayModule.swift",
+        "Sources/NearpaneTray/TraySurface.swift"
+      ],
+      "assessment": "dismissCaptureMenuIfIdle preserves active controls; showRecentHistory rejects active capture; context menu is disabled. Nearpane history displays no camera slot, so entering its four-slot capture from history is not an exposed route. The separate compact system-capture path is outside this four-slot mapping."
+    },
+    {
+      "upstream": "RiftTraySurfaceView.swift provides one movable passive cancel cover, stable keys and immediate activation",
+      "host": [
+        "Sources/NearpaneTray/TraySurface.swift",
+        "Sources/NearpaneTray/TrayOwner.swift"
+      ],
+      "assessment": "Stable physical slot buttons retain hit targets; selected slot owns the only cancel AX identifier; overlay disallows hit testing; reduced motion honored; explicit Escape invokes session cancellation."
+    }
+  ],
+  "existingRegressionTests": [
+    "TrayCaptureSessionTests.activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots",
+    "TrayCaptureSessionTests.cancelDiscardsLateOutputWithoutEndingTheNextSession",
+    "TrayCaptureSessionTests.exitDuringCountdownPreventsExposureAndPreservesSavedDefault",
+    "TrayCaptureSessionTests.passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget",
+    "TrayCaptureSessionTests.cancelControlIsReachableInTheNativeBoardAndRestoresItsWindowLevel"
+  ],
+  "upstreamCI": {
+    "exactProductTagChecks": "Initial tag jobs were not all successful: feedback source admission failed; native run included admission/Intel failure and ARM cancellation. Do not report exact-tag CI as all passed.",
+    "initialRuns": [
+      46242346203,
+      46242346204
+    ],
+    "testOnlyCorrectionCommit": "735034d02e4af598faf3d2bfa28d7effd966d054",
+    "correction": "The existing host test now expects Cancel Current Capture on the selected physical favorite key instead of the saved-default camera key; cancellation/session assertions remain.",
+    "verifiedPR": 142,
+    "verifiedHead": "88591597860b2ce178edff34b7c93471013a83f9",
+    "mergedAt": "2026-11-29T09:07:29Z",
+    "checks": [
+      {
+        "name": "Feedback native and service",
+        "conclusion": "success",
+        "url": "https://github.com/haohongfei2001-png/Riftlet/actions/runs/46243789126/job/141286407484"
+      },
+      {
+        "name": "Feedback source admission",
+        "conclusion": "success",
+        "url": "https://github.com/haohongfei2001-png/Riftlet/actions/runs/46243789126/job/141286407221"
+      },
+      {
+        "name": "Native source admission",
+        "conclusion": "success",
+        "url": "https://github.com/haohongfei2001-png/Riftlet/actions/runs/46243789128/job/141286354932"
+      },
+      {
+        "name": "Native Intel",
+        "conclusion": "success",
+        "url": "https://github.com/haohongfei2001-png/Riftlet/actions/runs/46243789128/job/141286354907"
+      },
+      {
+        "name": "Native ARM64",
+        "conclusion": "success",
+        "url": "https://github.com/haohongfei2001-png/Riftlet/actions/runs/46243789128/job/141286354650"
+      }
+    ],
+    "laterMainReviewed": "6aaa4aa020460446bdf222af98512f52ad95e6d7",
+    "productionSwiftChangesAfterProductTag": []
+  },
+  "upstreamReportedVerification": {
+    "source": "https://github.com/haohongfei2001-png/Riftlet/blob/6aaa4aa020460446bdf222af98512f52ad95e6d7/docs/releases/1.0.12/VERIFICATION.md",
+    "sha256": "7f45162126b6329bb3c8a00c0cc648760905f2a00cad65393a9840e4a76a2b6e",
+    "claimedResults": [
+      "45 isolated AppKit capture-control assertions passed using the release objects",
+      "Universal arm64/x86_64 app and DMG signed, notarized, stapled and accepted",
+      "Mounted DMG app inventory matches signed app"
+    ],
+    "boundary": "These are upstream-reported results; only the separately listed outer DMG checks were independently performed here.",
+    "notNewlyValidated": [
+      "Real ChatGPT service attachment",
+      "Fresh macOS account installation",
+      "Actual 1.0.11 to 1.0.12 install-and-restart upgrade"
+    ]
+  },
+  "independentAssetVerification": {
+    "asset": "Riftlet-1.0.12.dmg",
+    "assetID": 807725565,
+    "bytes": 13943253,
+    "sha256": "15c6960db879ccfc2f23fc26434deeef6b9bbf959d9652be3a1af2a4be713773",
+    "recordedAt": "2026-11-29T11:35:10.324800+00:00",
+    "codeSignature": "PASS codesign --verify --strict",
+    "teamIdentifier": "ZB9D4T66QB",
+    "cdhash": "8823cddc36baec2e93aa746237c8876cbe320b7d",
+    "stapler": "PASS",
+    "gatekeeper": "PASS spctl --assess --type open --context context:primary-signature; Notarized Developer ID",
+    "applicationExecuted": false,
+    "dmgMounted": false,
+    "rawReceiptSHA256": "6e46faba040e70b437f9865452f5e55a53c36aace08179e51d9b4a5ab3f626b0"
+  },
+  "distribution": {
+    "browserResourceBytesUnchanged": true,
+    "upstreamSourceMetadataChanges": true,
+    "resourceArchiveMustBeNew": true,
+    "oldBuild100Immutable": true,
+    "newResourceTag": "nearpane-modules-0.0.0-101",
+    "reason": "The module contains Upstream/riftlet/source.json; truthful v1.0.12 provenance changes the signed archive even though JavaScript/resource payload bytes match."
+  },
+  "localValidation": {
+    "dependencyTests": {
+      "command": "python3 -B scripts/test-dependencies.py",
+      "result": "PASS",
+      "tests": 14,
+      "seconds": 0.039
+    },
+    "lockValidation": "PASS validate(), 103-file inventory and all adaptation objects unchanged from c2715c8",
+    "fullNativeHostTests": "PENDING next exact source",
+    "finalNearpanePackage": "PENDING next exact source",
+    "diffCheck": "PASS git diff --check"
+  },
+  "remainingActualAcceptance": [
+    "Nearpane build 101 final App, module installation and source receipts",
+    "Filtered region/fullscreen capture, visible clickable cancel, output exclusion, cancellation/drain and continuous mode switching",
+    "Real mixed 1x/2x displays are not available and are not claimed verified",
+    "AI draft attachment and clean-OS installation retain their independent gates"
+  ],
+  "evidenceSnapshots": {
+    "latest.json": "947f3c7500d17a72291fe87067590b3efb34760bbe6e5ff8cfa4d3206932e8d4",
+    "tree.json": "199462e523e876789e1ed88d610b1380ade81feeb1bf627ad905ee2b604c20ec",
+    "compare.json": "0449d6fbf8c95a9ae89e07c14f93de98a7d55b894e325b28f0f67781439a301a",
+    "post-release-main.json": "071325248308f6fca8ccdafca0f8d644446ca0c83fb9da19bb83bdae8cfb66c0",
+    "pull142-checks.json": "e0342c78ca7e960036ef688dae7169b684089cc2243cd5529c5d5fb04a68b939"
+  }
+}

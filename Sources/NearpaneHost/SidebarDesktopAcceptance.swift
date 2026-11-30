@@ -378,7 +378,7 @@ import SaytileKit
 
     private static func verifyCaptureMenu(in panel: NSWindow, modules: EmbeddedModules,
                                           output: URL, name: String) async throws -> [String: Any] {
-        let identifiers = ["region", "window", "fullScreen", "system"].map { "tray-capture-mode-" + $0 }
+        let identifiers = ["region", "window", "fullScreen", "defaultMode"].map { "tray-capture-mode-" + $0 }
         guard try await UnifiedWorkbenchAcceptance.press("tray-camera-entry", in: panel, diagnostics: output),
               try await UnifiedWorkbenchAcceptance.visibleAccessibilityControls(identifiers, in: panel,
                   diagnostics: output, name: name + "-controls") else {

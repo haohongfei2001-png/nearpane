@@ -1,0 +1,52 @@
+--- InteractiveScreenshotController.swift
++++ InteractiveScreenshotController.swift
+@@ -69,7 +69,7 @@
+ 
+     public convenience init(outputDirectory: URL, isEnabled: Bool = true) {
+         self.init(outputDirectory: outputDirectory, permission: InteractiveScreenshotPermission(),
+-                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
++                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
+                   windows: Self.currentWindows, presentsPanels: true, isEnabled: isEnabled)
+     }
+ 
+@@ -350,6 +350,7 @@
+                 guard self.session.owns(request) else { return }
+                 try self.validateTarget(request.target)
+                 let file = try await self.capturer.capture(request, outputDirectory: self.outputDirectory)
++                defer { file.pendingOutput?.discardUnlessAcknowledged() }
+                 try Task.checkCancellation()
+                 guard self.session.owns(request) else { return }
+                 try self.validateTarget(request.target)
+@@ -364,7 +365,12 @@
+                     displayIDs: request.target.displays.map(\.id), windowID: request.target.window?.id,
+                     pixelWidth: file.pixelWidth, pixelHeight: file.pixelHeight, options: request.options,
+                     hasSystemScreenshotMetadata: file.hasSystemScreenshotMetadata)
+-                self.onCapture?(result)
++                guard let onCapture = self.onCapture else { return }
++                // There is no suspension or state callback between admission
++                // and delivery. Cancellation before here discards only our own
++                // provisional file; cancellation afterward retains this result.
++                try file.pendingOutput?.acknowledge()
++                onCapture(result)
+                 if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
+             } catch {
+                 guard self.session.complete(request) else { return }
+@@ -397,7 +403,8 @@
+         guard presentsPanels else { return [] }
+         let ownIDs = Set(panels.compactMap { UInt32(exactly: $0.windowNumber) })
+         var expectedHidden = ownIDs
+-        if request.mode != .window {
++        let hideHost = request.mode != .window && !capturer.excludesHostWindows
++        if hideHost {
+             for window in NSApp.windows where window.isVisible && window.alphaValue > 0 && window.frame.intersects(request.target.rect) {
+                 if let id = UInt32(exactly: window.windowNumber) { expectedHidden.insert(id) }
+             }
+@@ -407,7 +414,7 @@
+         selectionHidden = true
+         panels.forEach { $0.alphaValue = 0 }
+         NSCursor.arrow.set()
+-        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
++        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
+         CATransaction.flush()
+         return expectedHidden
+     }

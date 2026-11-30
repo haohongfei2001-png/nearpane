@@ -1,0 +1,248 @@
+{
+  "artifact": {
+    "byteCount": 298286,
+    "downloadedArchiveMatchesGitHubDigest": true,
+    "id": 15316121840,
+    "name": "Nearpane-0.0.0-clean-install-46276536647",
+    "sha256": "5f6f4ae76fc3dc05345f48df697c4d1e4494231203836bad8e31da7bc70e0e42"
+  },
+  "candidate": {
+    "appInstallationScope": "fresh_runner_task_owned_Applications_not_user_Mac_system_Applications",
+    "build": 101,
+    "dmgAssetID": 808710804,
+    "dmgByteCount": 28538711,
+    "dmgName": "Nearpane-0.0.0-101-arm64.dmg",
+    "dmgSHA256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+    "engineeringReleaseID": 462419585,
+    "hostExecutableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "runtimeCopy": "Apple_AppTranslocation_with_full_resource_seal_and_same_source_executable_CDHash",
+    "teamID": "ZB9D4T66QB",
+    "version": "0.0.0"
+  },
+  "checks": {
+    "DeveloperIDStapleGatekeeperAndInstalledSource": "PASS",
+    "GatekeeperEnabledOnRunner": "PASS",
+    "authenticatedFixedAssetBytes": "PASS",
+    "exactStandardAppleFirstOpenConfirmationRequest": "ACCEPTED_OBSERVE_LAUNCH_SEPARATELY",
+    "firstNormalExitAndWriterRelease": "PASS",
+    "noPriorProductState": "PASS",
+    "normalFirstLaunchAndBundledMusicInstallation": "PASS",
+    "restartNormalExitAndWriterRelease": "PASS",
+    "restartProfileAndModulePersistence": "PASS",
+    "usableWindowServerSession": "PASS"
+  },
+  "decision": "HOLD",
+  "driverRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "driverSHA256": "8c8f0fcf0fcf7750e12961bc5f7b36a0f1f9da977e3b3b26647f8657ee5e69fa",
+  "evidence": [
+    {
+      "artifactMember": "installation-smoke.json",
+      "byteCount": 4245,
+      "sha256": "ef8f5f9ba20747b822ec8167393c5ac58cf7d9842c791194c89352e380696e09"
+    },
+    {
+      "artifactMember": "fresh-runner.json",
+      "byteCount": 712,
+      "sha256": "2240918c45bf182d6b56d9232b2663b4eca9640f32d6dbbc7374fe1f2aa8a98d"
+    },
+    {
+      "artifactMember": "first-launch-open-request.json",
+      "byteCount": 528,
+      "sha256": "8ca14f242392808c52db659718a810ab202dfeb9cba09f14c9cb51a89974ae37"
+    },
+    {
+      "artifactMember": "first-launch-standard-confirmation.json",
+      "byteCount": 3944,
+      "sha256": "a39099fe6aa97250de52f8339a10b56a6f31d0edcbfdb6ce1e605aba190b81d9"
+    },
+    {
+      "artifactMember": "first-launch-observation.json",
+      "byteCount": 1151,
+      "sha256": "7c1e364f4c2175dfd3536c0235f9d2c596eccd9880a010deac9620986e79bfea"
+    },
+    {
+      "artifactMember": "first-launch-profile.json",
+      "byteCount": 581,
+      "sha256": "378bf3946a7db7802407dfcfecb84666e19a64f76de5351d991e51de1e841c6a"
+    },
+    {
+      "artifactMember": "first-normal-exit.json",
+      "byteCount": 2042,
+      "sha256": "8f23e903d06c389f81c4609320157f783c4bb995b9df1a98e2b73b76be932a7c"
+    },
+    {
+      "artifactMember": "first-normal-exit-kernel.json",
+      "byteCount": 147,
+      "sha256": "404de72cd537eb744f3dd315ebfd5be5177ee8bfd494353b2893e2b03710e8cb"
+    },
+    {
+      "artifactMember": "first-normal-exit-after.json",
+      "byteCount": 660,
+      "sha256": "28057fe67514e9fd232735b8991e3de756ee01969152d3a252ce8c9103b5c103"
+    },
+    {
+      "artifactMember": "restart-open-request.json",
+      "byteCount": 449,
+      "sha256": "483539fb67af75eb4fd5b1959903c67d70e77b7d17d973308a6e9e71d796ed66"
+    },
+    {
+      "artifactMember": "restart-bound-observation.json",
+      "byteCount": 1151,
+      "sha256": "62bef4ce4471f32df3e9cbcd388093f4026df6498b237380eabf620033841a61"
+    },
+    {
+      "artifactMember": "restart-profile.json",
+      "byteCount": 581,
+      "sha256": "378bf3946a7db7802407dfcfecb84666e19a64f76de5351d991e51de1e841c6a"
+    },
+    {
+      "artifactMember": "restart-normal-exit.json",
+      "byteCount": 2024,
+      "sha256": "dc61127516d3400456ba213197416a15b28e98043a630c162c509330c90f7c3f"
+    },
+    {
+      "artifactMember": "restart-normal-exit-kernel.json",
+      "byteCount": 147,
+      "sha256": "15121d0544c16f72569c780abf1a7d4f4f4e9796bb9d7d21466f45864e9e0ce8"
+    },
+    {
+      "artifactMember": "restart-normal-exit-after.json",
+      "byteCount": 660,
+      "sha256": "7900074e09eb56cba815627a64077d1a49c9ec4bcb31bf5b99f6991e662d5f1f"
+    }
+  ],
+  "finishedAt": "2026-11-29T15:08:26.987660+00:00",
+  "format": 1,
+  "freshProfile": {
+    "comparisonBoundary": "fresh_profile_generation_module_choices_and_music_install_receipt_only; no_existing_personal_profile_migration_or_real_user_file_content_test",
+    "fullRecordedProfileMetadataEqualAfterRestart": true,
+    "generationCount": 1,
+    "installedModules": [
+      "com.holdsnow.nearpane.lyrictile"
+    ],
+    "moduleChoices": [
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      },
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      }
+    ],
+    "musicArchiveSHA256": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+    "musicInstallReceiptSHA256": "212fc2f453312ff239fe5efe9e0488165549ee08c966c6fe36c541507bb5dbd0",
+    "riftletInstalled": false,
+    "sameActiveGenerationAfterRestart": true,
+    "sameMusicInstallReceiptAfterRestart": true
+  },
+  "normalExits": {
+    "first": {
+      "kernelWaitStatus": 0,
+      "pid": 1990,
+      "productProcessesAfter": 0,
+      "terminateRequestAccepted": true,
+      "writerReleased": true
+    },
+    "restart": {
+      "kernelWaitStatus": 0,
+      "pid": 2767,
+      "productProcessesAfter": 0,
+      "terminateRequestAccepted": true,
+      "writerReleased": true
+    }
+  },
+  "notTested": [
+    "application_automatic_update_download_install_cycle",
+    "real_music",
+    "screenshots",
+    "browser_attachment",
+    "permission_denial_and_reauthorization",
+    "website_download",
+    "user_Mac_final_installation",
+    "existing_personal_profile_upgrade"
+  ],
+  "observedLaunches": {
+    "first": {
+      "finishedLaunching": true,
+      "initial30SecondOpenWaitTimedOut": true,
+      "normalOpenExitCode": 0,
+      "pid": 1990,
+      "sameOpenUtilityContinuedAfterOneStandardConfirmation": true,
+      "visibleNativeWindows": [
+        {
+          "bounds": {
+            "height": 674,
+            "width": 920,
+            "x": 52,
+            "y": 31
+          },
+          "id": 35,
+          "layer": 0,
+          "onScreen": true,
+          "pid": 1990
+        }
+      ]
+    },
+    "restart": {
+      "finishedLaunching": true,
+      "normalOpenExitCode": 0,
+      "observationBoundary": "initial_restart_observation_was_unfinished_with_no_window; subsequent_bound_observation_proves_completed_launch_and_visible_window",
+      "pid": 2767,
+      "visibleNativeWindows": [
+        {
+          "bounds": {
+            "height": 674,
+            "width": 920,
+            "x": 52,
+            "y": 31
+          },
+          "id": 40,
+          "layer": 0,
+          "onScreen": true,
+          "pid": 2767
+        }
+      ]
+    }
+  },
+  "publicationPrivacy": {
+    "payloadContainsOnlySafeVerificationMetadata": true,
+    "rawProfileFilesIncluded": false,
+    "rawScreenshotsIncluded": false,
+    "userHomeOrPreferencesIncluded": false
+  },
+  "rawReceipt": {
+    "artifactMember": "installation-smoke.json",
+    "byteCount": 4245,
+    "macPath": "/private/tmp/nearpane-auto-update-20261129/acceptance/installation-smoke-51e81b8/original-installation-smoke.json",
+    "sha256": "ef8f5f9ba20747b822ec8167393c5ac58cf7d9842c791194c89352e380696e09"
+  },
+  "scope": "same_final_51e_DMG_fresh_macos_install_normal_open_two_normal_exits_restart_profile_and_module_state_only",
+  "security": {
+    "fixtureFlagsUsed": false,
+    "forceTerminationUsed": false,
+    "gatekeeperEnabled": true,
+    "homeOverrideUsed": false,
+    "normalStandardAppleOpenConfirmationCount": 1,
+    "quarantineRemoved": false,
+    "tccModified": false,
+    "testQuarantinePreserved": true,
+    "testQuarantineSource": "explicit_attribute_on_authenticated_CI_download_not_browser_download"
+  },
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "status": "PASS_CLEAN_INSTALL_START_RESTART_INDEPENDENTLY_VERIFIED",
+  "verifiedAt": "2026-11-29T15:12:24.047829+00:00",
+  "workflow": {
+    "candidateJobConclusion": "skipped",
+    "dispatchCount": 1,
+    "installationConclusion": "success",
+    "installationJobID": 141388942001,
+    "runID": 46276536647,
+    "runnerImage": "20261123.0526.1",
+    "systemVersion": "Version 26.7.2 (Build 25G332)",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46276536647"
+  }
+}

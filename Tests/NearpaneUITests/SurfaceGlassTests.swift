@@ -184,6 +184,9 @@ import NearpaneCore
         panel.isReleasedWhenClosed = false
         panel.isOpaque = false
         panel.backgroundColor = .clear
+        // Exact encoded-channel assertions require an explicit window color
+        // space, independent of the connected display's HDR/P3 profile.
+        panel.colorSpace = .sRGB
         defer { panel.close() }
         let hosting = NSHostingView(rootView: content.frame(width: size.width, height: size.height))
         panel.contentView = hosting

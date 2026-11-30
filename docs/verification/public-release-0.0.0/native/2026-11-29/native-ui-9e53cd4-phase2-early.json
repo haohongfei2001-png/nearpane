@@ -1,0 +1,502 @@
+{
+  "format": 1,
+  "scope": "Early readback of immutable phase-2 ordinary-candidate and real-player observations; incomplete real-product acceptance, not clean-OS or final-DMG installation acceptance",
+  "observedAtUTC": "2026-11-29 09:03:10 UTC",
+  "phaseStatus": "IN_PROGRESS",
+  "releaseDecision": "HOLD",
+  "acceptanceGatesModified": false,
+  "sourceBinding": {
+    "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+    "appExecutableSHA256": "337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8",
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "version": "0.0.0",
+    "build": 100,
+    "packagedSourceAndExecutableMatch": "PASS",
+    "liveIdentity": {
+      "pid": 53696,
+      "birthSeconds": 1795941475,
+      "birthMicros": 253891,
+      "bundlePath": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4/Nearpane.app",
+      "executablePath": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-9e53cd4/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "liveCDHash": "25e70ba146ea94a3940d2fa1500560938b012cd4",
+      "liveSignatureValid": true
+    },
+    "bindingEvidence": [
+      {
+        "file": "package-verification-9e53cd4.json",
+        "sha256": "70c2f5892488096c9f7f3876d97d4190c0db363675eb3d1e96bfd1d2828881ec",
+        "byteCount": 5715,
+        "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+        "appExecutableSHA256": "337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8",
+        "executableUnchanged": null,
+        "scope": "package_integrity_not_product_acceptance",
+        "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+        "signing": "DEVELOPER_ID",
+        "preparedAudioSHA256": null
+      },
+      {
+        "file": "native-notarization-9e53cd4.json",
+        "sha256": "6fc49971799c35f368f1d5970964d961c8c4053e5b4a6e2717bb11cb73e11ba0",
+        "byteCount": 3053,
+        "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+        "appExecutableSHA256": "337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8",
+        "executableUnchanged": true,
+        "scope": "Apple_notarization_stapling_Gatekeeper_and_container_readback_not_real_product_acceptance",
+        "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+        "signing": null,
+        "preparedAudioSHA256": null
+      },
+      {
+        "file": "final-artifact-readback-9e53cd4.json",
+        "sha256": "6c9d12b019dadb61bc5217be3f57ac74c33f918de3beaf34f0e8a929d9c6c12c",
+        "byteCount": 3387,
+        "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+        "appExecutableSHA256": "337c4c08e6b0b97d97aca1729a015f2a2beded7110e52313d51c99d5a47434f8",
+        "executableUnchanged": null,
+        "scope": "final_stapled_archive_readback_not_user_install_or_business_acceptance",
+        "notarization": null,
+        "signing": null,
+        "preparedAudioSHA256": null
+      },
+      {
+        "file": "licensed-music-preparation-9e53cd4.json",
+        "sha256": "e45181f310e702d2dc8ca21ffb588355e37eef295075750ad5cf6137577967e5",
+        "byteCount": 7319,
+        "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+        "appExecutableSHA256": null,
+        "executableUnchanged": null,
+        "scope": "licensed_real_music_asset_preparation_only_not_player_or_Nearpane_business_acceptance",
+        "notarization": null,
+        "signing": null,
+        "preparedAudioSHA256": "94127c1fd32590335b38aa905b9f8ad83fdffe82d8a8993d91f8f8e45d668ffc"
+      }
+    ],
+    "scopeNote": "The allowlisted launch record identifies this source and application path; process inspection establishes live PID/birth/CDHash. Executable SHA-256 is bound through existing same-source package and notarization receipts, which report unchanged executable bytes. This audit did not read the live executable or take a new GUI observation."
+  },
+  "launch": {
+    "status": "OBSERVED_NORMAL_LAUNCH_WITH_TASK_HOME",
+    "source": "candidate-launch.json",
+    "at": "2026-11-29T08:37:55.291466+00:00",
+    "ordinaryLaunch": true,
+    "fixtureFlags": false,
+    "returnCode": 0,
+    "taskHome": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/9e53cd4-20261129T0836/home",
+    "mainWindow": {
+      "windowID": 124234,
+      "bounds": [
+        500,
+        209,
+        920,
+        692
+      ],
+      "title": "Nearpane",
+      "onScreen": true
+    },
+    "consoleAtInspect": {
+      "unlocked": true,
+      "screenLocked": false
+    },
+    "toolPermissionPreflight": {
+      "accessibility": true,
+      "screenCapture": true,
+      "candidateTCCInferredFromToolPermissions": false
+    },
+    "cleanOSInstall": "NOT_RUN",
+    "finalDMGInstall": "NOT_RUN",
+    "leaseHeld": {
+      "status": "OPERATOR_REPORTED",
+      "independentlyEstablishedByAllowedReceipts": false
+    },
+    "note": "Ordinary launch occurred at 08:37:55 UTC, before final notarization/stapling finished. Later same-executable package acceptance does not turn this into an installation test of the final DMG."
+  },
+  "initialModuleCatalog": {
+    "status": "OBSERVED",
+    "source": "first-main.json",
+    "music": {
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "enabledCheckboxValue": 1,
+      "deleteControlPresent": true,
+      "preinstalledCopyInUI": true
+    },
+    "riftlet": {
+      "id": "com.holdsnow.nearpane.riftlet",
+      "downloadControlPresent": true,
+      "enabledControlPresent": false
+    },
+    "moduleRowsObserved": 2,
+    "unreleasedModuleControlsObserved": [],
+    "scope": "Initial visible module catalog only; not a complete backend-service audit."
+  },
+  "musicAuthorization": {
+    "status": "OBSERVED_UI_REPORTS_ALLOWED",
+    "sources": [
+      "music-authorization-action.json",
+      "music-authorization-readback.json"
+    ],
+    "action": {
+      "identifier": "nearpane-lyrics-authorize-apple-music",
+      "issued": true,
+      "ok": true,
+      "axError": 0
+    },
+    "reportedStatusText": "上次检查：已允许访问 Apple Music。播放一首歌后，音乐板会自动出现。",
+    "freshOSAuthorizationPrompt": "NOT_ESTABLISHED",
+    "denialAndReauthorization": "NOT_RUN",
+    "note": "The product's per-player permission feedback reported allowed. This is not evidence of fresh-account TCC consent, a denial path or an authorization reset."
+  },
+  "musicRealPlayer": {
+    "status": "OBSERVED_ACTUAL_MUSIC_PLAYING_DEDICATED_TRACK",
+    "initialStopped": {
+      "source": "music-player-state-no-track.json",
+      "at": "2026-11-29T08:42:18.040817+00:00",
+      "returnCode": 0,
+      "state": "stopped",
+      "currentTrackAbsence": "OPERATOR_REPORTED_PREPARATION_CONTEXT"
+    },
+    "importedTrack": {
+      "source": "music-imported-track-verification.json",
+      "at": "2026-11-29T08:48:19.488939+00:00",
+      "playlistName": "Nearpane 0.0.0 Acceptance 2026-11-29 9e53cd4",
+      "playlistID": 4664,
+      "trackID": 4671,
+      "persistentID": "C15C802CB78DE1D0",
+      "title": "Good To Go",
+      "artist": "Josh Woodward",
+      "durationSeconds": 187.45100402832,
+      "stateBeforePlay": "stopped"
+    },
+    "playAction": {
+      "source": "music-real-play-action.json",
+      "returnCode": 1,
+      "appleScriptError": -1700,
+      "result": "ERROR_REPORTED_BY_ACTION_SCRIPT",
+      "detail": "The action script reported a persistent-ID-to-text conversion failure; its return code is retained. Later independent readbacks establish actual playback, not a successful end-to-end action return."
+    },
+    "readbacks": [
+      {
+        "source": "music-real-play-state.json",
+        "returnCode": 0,
+        "state": "playing",
+        "positionSeconds": 62.057998657227
+      },
+      {
+        "source": "music-real-playing-track-readback.json",
+        "at": "2026-11-29T08:50:47.003527+00:00",
+        "returnCode": 0,
+        "state": "playing",
+        "positionSeconds": 135.363998413086,
+        "title": "Good To Go",
+        "artist": "Josh Woodward",
+        "durationSeconds": 187.45100402832
+      }
+    ],
+    "nearPaneBoardControl": "NOT_RUN",
+    "titleArtworkAndSynchronizedLyricsInBoard": "NOT_VERIFIED",
+    "multiPlayerSelection": "NOT_VERIFIED"
+  },
+  "sidebarDuringMusic": {
+    "status": "OBSERVED_LAYOUT_AND_NONEMPTY_TEXT_ONLY",
+    "source": "sidebar-during-real-play.json",
+    "pid": 53696,
+    "processBirth": 1795941475253891,
+    "windowID": 124331,
+    "bounds": [
+      1664,
+      46,
+      240,
+      276
+    ],
+    "uptime": 906768.2323743751,
+    "truncated": false,
+    "nodeCount": 10,
+    "riftletTrayBounds": [
+      1664,
+      46,
+      240,
+      76
+    ],
+    "musicCardBounds": [
+      1664,
+      130,
+      240,
+      192
+    ],
+    "lyricNode": {
+      "characterCount": 51,
+      "textSHA256": "53e364d1a8b22e6850710373de085f6f7f835c888a4b9c1e4d23f51432aa4258",
+      "textRetainedInRepository": false,
+      "nonEmpty": true,
+      "matchesPreparedSongFullTranscript": false,
+      "matchesPreparedSelectedLRC": false
+    },
+    "trackAssociation": "UNVERIFIED",
+    "synchronization": "NOT_VERIFIED",
+    "causeOfTextMismatch": "UNDETERMINED",
+    "note": "Concurrent actual Apple Music playback plus a nonempty lyric-like node does not prove that Nearpane selected the same track. Neither automatic player competition nor a provider mismatch is assigned as the cause. No unknown lyric content or sidebar image is published."
+  },
+  "riftletInstallEnable": {
+    "status": "OBSERVED_DOWNLOAD_INSTALL_DISABLE_STATE_THEN_ENABLE_AND_DATABASE_CONNECTION",
+    "downloadAction": {
+      "source": "riftlet-download-action.json",
+      "issued": true,
+      "ok": true,
+      "identifier": "module-download-com.holdsnow.nearpane.riftlet"
+    },
+    "afterDownload": {
+      "source": "riftlet-download-readback.json",
+      "enabledCheckboxValue": 0,
+      "deleteControlPresent": true,
+      "musicStillEnabledCheckboxValue": 1
+    },
+    "enableAction": {
+      "source": "riftlet-enable-action.json",
+      "issued": true,
+      "ok": true,
+      "identifier": "module-enabled-com.holdsnow.nearpane.riftlet"
+    },
+    "settingsReadback": {
+      "source": "riftlet-settings-first.json",
+      "enabledCheckboxValue": 1,
+      "databaseControl": "断开资料库",
+      "screenshotFolderControl": "选择当前系统截图目录并收录…",
+      "previousConnectionFailureTextPresent": false
+    },
+    "independentQueue": {
+      "source": "phase2-runtime-profile-facts.json",
+      "pathRelativeToTaskHome": "Library/Application Support/Nearpane Alpha Profiles/generations/d9001482-9dc7-4679-abc2-409ac85aa4fc/Riftlet/queue.sqlite",
+      "observedInTaskProfile": true,
+      "databaseContentsReadByThisAudit": false
+    },
+    "scope": "Normal module-manager action and subsequent installed/disabled/enabled/connected UI plus an independent queue file are observed. No screenshot capture, watcher operation, queue content, attachment, disable/delete/redownload or restart qualification follows from this.",
+    "publishedAssetReference": "riftlet-publication-readback-5df2029.json",
+    "runtimeInstalledAssetHash": "NOT_READ_BY_THIS_AUDIT"
+  },
+  "resourceSnapshot": {
+    "source": "phase2-runtime-profile-facts.json",
+    "at": "2026-11-29T08:47:33.454727+00:00",
+    "pid": 53696,
+    "cpuPercentText": "3.0",
+    "rssKiB": 106144,
+    "listedProcessCount": 1,
+    "independentProductOpenFileDependencies": [],
+    "moduleResourcePathsObserved": [],
+    "scope": "Point-in-time process/profile facts; not long-running resource, dependency, inactive-module or background-service qualification."
+  },
+  "latestOperatorContext": {
+    "source": "Release operator task brief; not independently re-observed in this audit",
+    "folderPickerStillPending": true,
+    "screenshotWatcherStarted": false,
+    "systemScreenshotCaptureStarted": false,
+    "unknownPlayerObservedLater": "Excluded later context; not used as a passing result or a root-cause conclusion."
+  },
+  "outstandingProductChecks": {
+    "correctTrackArtworkAndSynchronizedLyrics": "NOT_VERIFIED",
+    "musicBoardPlayPauseResumeSeekSkipHover": "NOT_RUN",
+    "noSongHidePausedRetentionPlayerExit": "NOT_RUN",
+    "supportedPlayerSelectionAndSwitching": "NOT_VERIFIED",
+    "screenshotFolderSelectionAndWatcher": "IN_PROGRESS_OPERATOR_REPORTED",
+    "realSystemScreenshotContinuousCaptureHistoryAndRecovery": "NOT_RUN",
+    "browserDraftAttachmentWithoutSendAndDrag": "NOT_RUN",
+    "firstUseTCCDenialReauthorizationAndRecovery": "NOT_RUN",
+    "moduleDisableDeleteRedownloadRetryAndRestartPersistence": "NOT_RUN",
+    "fourEdgeLightDarkPressureLayouts": "NOT_RUN",
+    "hostAvoidanceDisableExitRestoration": "NOT_RUN",
+    "cleanOSAndFinalDMGInstallation": "NOT_RUN",
+    "sustainedResourceAndUnreleasedServiceAudit": "NOT_RUN",
+    "finalWebsiteInstallerDownload": "NOT_RUN"
+  },
+  "preservation": {
+    "rawBundle": {
+      "name": "native-ui-9e53cd4-phase2-early-raw.json",
+      "sha256": "989142e24ef9cd3ae125895ccdcce8f9c02167952fff5588d7529cd692abe9c0",
+      "byteCount": 35785,
+      "originalReceiptCount": 14,
+      "allOriginalContentHashesMatch": true
+    },
+    "screenshot": {
+      "name": "first-main-9e53cd4-phase2.png",
+      "sourceName": "first-main.png",
+      "sha256": "6e959db82a85a95b17e20d2ab5770a8b5a373e39a9875721893a661b7f383598",
+      "byteCount": 174562,
+      "pixels": [
+        1840,
+        1384
+      ],
+      "copy": "EXACT_BYTES",
+      "visualReview": "Initial empty-data product module page only; no personal document, player library, desktop or screenshot capture contents.",
+      "edited": false
+    },
+    "originalFileIndex": [
+      {
+        "name": "candidate-launch.json",
+        "sha256": "3547bccb3b3b456fcf15addbdf73891a29cda810ae76dad8d2601dc6e5f66fa4",
+        "byteCount": 393,
+        "modifiedAtUTC": "2026-11-29T08:37:55.294Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "candidate-first-process.json",
+        "sha256": "73794008e19cbedcf33fb450cc4221a85d937c6dff71144b0e99b1153a33d254",
+        "byteCount": 1205,
+        "modifiedAtUTC": "2026-11-29T08:38:09.304Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "candidate-first-preflight.json",
+        "sha256": "c46dd231b6c4e0cbb9d4ad829b79a9338c2cc20436a0afa8bc244a46832ec27b",
+        "byteCount": 321,
+        "modifiedAtUTC": "2026-11-29T08:38:09.737Z",
+        "rawContentRetained": false
+      },
+      {
+        "name": "candidate-first-windows.json",
+        "sha256": "e5aed3a18db100543a20788a67fe8df5f1034a7fe9b573b0806789d1efe46cc6",
+        "byteCount": 379,
+        "modifiedAtUTC": "2026-11-29T08:38:10.244Z",
+        "rawContentRetained": false
+      },
+      {
+        "name": "first-main.json",
+        "sha256": "efad0c3bf9f732559edb0d09a0ccabdab471db63b525efcf07a4f795702a0b8b",
+        "byteCount": 6285,
+        "modifiedAtUTC": "2026-11-29T08:38:42.657Z",
+        "rawContentRetained": false
+      },
+      {
+        "name": "music-authorization-action.json",
+        "sha256": "0efbb957943e9774432ed01ee9bb7e73da500fe85a5e60f5a7b7b2c34b56b234",
+        "byteCount": 513,
+        "modifiedAtUTC": "2026-11-29T08:39:27.511Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-authorization-readback.json",
+        "sha256": "3f0c3eb57cd05918fadbb6aa4396596fd00270f279acbf09cd67d7077e7f95b8",
+        "byteCount": 10272,
+        "modifiedAtUTC": "2026-11-29T08:39:47.751Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-player-state-no-track.json",
+        "sha256": "566c05801669283578c8b248ec8f66f8f1904c45da276ab7a0195641d1dde6a8",
+        "byteCount": 140,
+        "modifiedAtUTC": "2026-11-29T08:42:18.043Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-imported-track-verification.json",
+        "sha256": "9a9dcbfb336b8e5dfbfe84fc1bf0fda79608a2c109bfeae7fb1a9d53f222e824",
+        "byteCount": 299,
+        "modifiedAtUTC": "2026-11-29T08:48:19.497Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-real-play-action.json",
+        "sha256": "d32ba53a108666adeb4b76df1f8ce5c75e36b8f8812e7000b6de3db1c64b2c21",
+        "byteCount": 343,
+        "modifiedAtUTC": "2026-11-29T08:48:30.860Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-real-play-state.json",
+        "sha256": "4428435dd365567509545ce447f4a7356f8cdb4f48b158ce9b954702ba6d3102",
+        "byteCount": 69,
+        "modifiedAtUTC": "2026-11-29T08:49:33.670Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "music-real-playing-track-readback.json",
+        "sha256": "fae9a5039a04c4403a57bde03b883dd66c1133224e2ac16210d6954f6b81dba4",
+        "byteCount": 196,
+        "modifiedAtUTC": "2026-11-29T08:50:47.006Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "sidebar-during-real-play.json",
+        "sha256": "d25ab09843cdfb970a9efddc08690d33d29c21353d31cfd7bf06fc040299cfda",
+        "byteCount": 2264,
+        "modifiedAtUTC": "2026-11-29T08:50:33.101Z",
+        "rawContentRetained": false
+      },
+      {
+        "name": "riftlet-download-action.json",
+        "sha256": "90b830bd5be4d27a6186f6dbba5238c82947f9955e81727561d5b38230b5fac6",
+        "byteCount": 500,
+        "modifiedAtUTC": "2026-11-29T08:42:25.372Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "riftlet-download-readback.json",
+        "sha256": "92bd8a381ec44bae49f47950e3dd27027b352604bd2e616781c83388c5ffdb03",
+        "byteCount": 6515,
+        "modifiedAtUTC": "2026-11-29T08:42:35.707Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "riftlet-enable-action.json",
+        "sha256": "5e78d3fb2bce8f0219c6db3323b9290aa6600879c1f3bdbba2b97f5198f034a7",
+        "byteCount": 507,
+        "modifiedAtUTC": "2026-11-29T08:42:43.752Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "riftlet-settings-first.json",
+        "sha256": "43377524cf848dc35c46e2c60222b82d38304eb6937c049db668171932d2c341",
+        "byteCount": 6518,
+        "modifiedAtUTC": "2026-11-29T08:43:17.606Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "phase2-runtime-profile-facts.json",
+        "sha256": "dce3c01d6c9743c0b4b53568e4bf60f41be2f4a113e1c297bd7384cfefcc5792",
+        "byteCount": 729,
+        "modifiedAtUTC": "2026-11-29T08:47:33.455Z",
+        "rawContentRetained": true
+      },
+      {
+        "name": "first-main.png",
+        "sha256": "6e959db82a85a95b17e20d2ab5770a8b5a373e39a9875721893a661b7f383598",
+        "byteCount": 174562,
+        "modifiedAtUTC": "2026-11-29T08:38:52.993Z",
+        "rawContentRetained": false
+      }
+    ],
+    "modifiedTimePrecision": "milliseconds; original-file identity is established by SHA-256 and byte count"
+  },
+  "privacyAndActions": {
+    "macReadAllowlist": [
+      "candidate-launch.json",
+      "candidate-first-process.json",
+      "candidate-first-preflight.json",
+      "candidate-first-windows.json",
+      "first-main.json",
+      "music-authorization-action.json",
+      "music-authorization-readback.json",
+      "music-player-state-no-track.json",
+      "music-imported-track-verification.json",
+      "music-real-play-action.json",
+      "music-real-play-state.json",
+      "music-real-playing-track-readback.json",
+      "sidebar-during-real-play.json",
+      "riftlet-download-action.json",
+      "riftlet-download-readback.json",
+      "riftlet-enable-action.json",
+      "riftlet-settings-first.json",
+      "phase2-runtime-profile-facts.json",
+      "first-main.png"
+    ],
+    "readOnlyAudit": true,
+    "guiActionsPerformed": false,
+    "newScreenCapturesTaken": false,
+    "privateMediaRead": false,
+    "profileDatabaseContentsRead": false,
+    "userPreferencePlistRead": false,
+    "currentDesktopOrSidebarRead": false,
+    "excludedFileNotReadHashedOrCopied": "sidebar-after-real-song-ended.json",
+    "onlyApprovedFirstMainImagePreserved": true,
+    "unknownLyricsPublished": false,
+    "acceptanceTemplateOrGatesEdited": false,
+    "READMEEdited": false,
+    "commitOrPushPerformed": false
+  }
+}

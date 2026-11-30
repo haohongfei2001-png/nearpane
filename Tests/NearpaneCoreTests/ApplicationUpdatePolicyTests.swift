@@ -9,11 +9,12 @@ struct ApplicationUpdatePolicyTests {
          "SUFeedURL": ApplicationUpdatePolicy.feedURL,
          "SUPublicEDKey": Data(repeating: 3, count: 32).base64EncodedString(),
          "SURequireSignedFeed": true, "SUVerifyUpdateBeforeExtraction": true,
-         "SUSignedFeedFailureExpirationInterval": 0, "SUAllowsAutomaticUpdates": false,
-         "SUAutomaticallyUpdate": false, "SUScheduledCheckInterval": 86_400.0]
+         "SUSignedFeedFailureExpirationInterval": 0, "SUEnableAutomaticChecks": true,
+         "SUAllowsAutomaticUpdates": true, "SUAutomaticallyUpdate": true,
+         "SUScheduledCheckInterval": 86_400.0]
     }
 
-    @Test func exactIndependentChannelAndConsentPolicy() {
+    @Test func signedProductConfigurationSuppliesAutomaticDefaults() {
         #expect(ApplicationUpdatePolicy.configurationProblem(info) == nil)
         let changes: [(String, Any)] = [
             ("CFBundleIdentifier", "com.riftlet.app"),
@@ -21,7 +22,8 @@ struct ApplicationUpdatePolicyTests {
             ("SUPublicEDKey", Data(repeating: 0, count: 32).base64EncodedString()),
             ("SURequireSignedFeed", false), ("SUVerifyUpdateBeforeExtraction", false),
             ("SUSignedFeedFailureExpirationInterval", 86400),
-            ("SUAllowsAutomaticUpdates", true), ("SUAutomaticallyUpdate", true),
+            ("SUEnableAutomaticChecks", false),
+            ("SUAllowsAutomaticUpdates", false), ("SUAutomaticallyUpdate", false),
             ("SUScheduledCheckInterval", 3600.0)
         ]
         for (key, value) in changes {
@@ -32,16 +34,30 @@ struct ApplicationUpdatePolicyTests {
         #expect(ApplicationUpdatePolicy.configurationProblem(missing) != nil)
     }
 
-    @Test func signedVersionAndBuildMustBothAdvance() {
+    @Test func signedBuildAdvancesWithoutDowngradingMarketingVersion() {
         #expect(ApplicationUpdatePolicy.accepts(currentVersion: "5.9", currentBuild: "59",
             candidateVersion: "5.10", candidateBuild: "60", feedSignatureValid: true))
         #expect(ApplicationUpdatePolicy.accepts(currentVersion: "5.9", currentBuild: "59",
             candidateVersion: "5.9.1", candidateBuild: "60", feedSignatureValid: true))
-        for (version, build, signed) in [("5.10", "60", false), ("5.9", "60", true),
+        #expect(ApplicationUpdatePolicy.accepts(currentVersion: "0.0.0", currentBuild: "100",
+            candidateVersion: "0.0.0", candidateBuild: "101", feedSignatureValid: true))
+        #expect(ApplicationUpdatePolicy.accepts(currentVersion: "5.9", currentBuild: "59",
+            candidateVersion: "5.9.0", candidateBuild: "60", feedSignatureValid: true))
+        for (version, build, signed) in [("5.10", "60", false), ("5.9", "59", true),
+            ("5.9", "58", true),
             ("5.8.9", "100", true), ("5.10", "59", true), ("05.10", "60", true),
             ("5.10", "060", true), ("5.10-beta", "60", true), ("5.10.0.1", "60", true)] {
             #expect(!ApplicationUpdatePolicy.accepts(currentVersion: "5.9", currentBuild: "59",
                 candidateVersion: version, candidateBuild: build, feedSignatureValid: signed))
+        }
+    }
+
+    @Test func updateLinksRequireAnAbsoluteHTTPSOrigin() {
+        #expect(ApplicationUpdatePolicy.isSecureUpdateURL(URL(string: "https://nearpane.com/updates/nearpane/Nearpane.zip")))
+        #expect(!ApplicationUpdatePolicy.isSecureUpdateURL(nil))
+        for text in ["http://nearpane.com/Nearpane.zip", "file:///tmp/Nearpane.zip", "/Nearpane.zip",
+                     "https:Nearpane.zip", "https://user:password@nearpane.com/Nearpane.zip"] {
+            #expect(!ApplicationUpdatePolicy.isSecureUpdateURL(URL(string: text)))
         }
     }
 

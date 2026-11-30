@@ -1,0 +1,162 @@
+{
+  "schema": 1,
+  "recordedAt": "2026-11-29T10:20:59.856676+00:00",
+  "scope": "normal signed 35be candidate startup in an actually absent Library/Application Support path; not a clean OS/TCC account",
+  "sourceRevision": "35be86cb9c1ebded96dbe3a7fba26dbbe730e064",
+  "releaseDecision": "HOLD",
+  "result": "FAIL_FIRST_PROFILE_AND_FATAL_ERROR_EXIT",
+  "launch": {
+    "at": "2026-11-29T10:09:58.018965+00:00",
+    "sourceRevision": "35be86cb9c1ebded96dbe3a7fba26dbbe730e064",
+    "app": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-35be86c/Nearpane.app",
+    "hostSHA256": "cdee1034a2d8af8c9ffc5ccdb8db00a96af11a605b424fb04ae4159bb5351697",
+    "cdhash": "30a1e2655347094add72b9e479b1ef92492f3a51",
+    "signatureVerifyExit": 0,
+    "launchExit": 0,
+    "stderr": "",
+    "profileHome": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/35be86c-20261129T0957/home",
+    "launch": "ordinary open, no fixture/native-verification flags",
+    "transportDiagnosticOptIn": true,
+    "preexistingNearpaneAndStandaloneProcesses": [],
+    "notarization": "NOT_YET_NOTARIZED_ENGINEERING_CANDIDATE"
+  },
+  "nativeAlert": {
+    "windowID": 125212,
+    "bounds": [
+      830,
+      237,
+      260,
+      224
+    ],
+    "message": [
+      "The file “.nearpane-alpha-70A8F54E-C866-4DF7-A379-0BD0FB3FE311” doesn’t exist."
+    ]
+  },
+  "profileBeforeAndAfter": "Only Downloads directory exists; no Library, Application Support or app generation was precreated or manually repaired",
+  "firstFailure": {
+    "cause": "CandidateProfile.open attempted intermediateDirectories=false for staging below missing applicationSupportDirectory",
+    "productionEffect": "Also fails for a real user if the standard Application Support parent is absent",
+    "rootChangedDirectoryToMaskFailure": false
+  },
+  "termination": {
+    "normalRequestAccepted": true,
+    "stillAliveAfterNormalRequest": true,
+    "sampleSeconds": 1,
+    "sampleSHA256": "241fb2c36dc11f6c6d085c49e187ec4f16762f662a5c119fe046970059222cd1",
+    "confirmedMainThreadStack": [
+      "Swift startupTask",
+      "HostAppDelegate.openHost:715",
+      "NSApplication.terminate",
+      "NSApplication._shouldTerminate",
+      "nested event wait"
+    ],
+    "presentErrorInSample": false,
+    "cause": "startup MainActor job synchronously waits in terminate while terminateLater depends on another MainActor task; host/modules are not yet built",
+    "normalExitPassed": false,
+    "cleanup": {
+      "at": "2026-11-29T10:19:07.993991+00:00",
+      "action": "SIGTERM_once_for_task_owned_failed_startup",
+      "target": {
+        "birthMicros": 877718,
+        "birthSeconds": 1795946997,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-35be86c/Nearpane.app",
+        "executablePath": "/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-100-35be86c/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "30a1e2655347094add72b9e479b1ef92492f3a51",
+        "liveSignatureValid": true,
+        "pid": 32020,
+        "uid": 501
+      },
+      "reason": "Normal termination was accepted but startup MainActor is blocked in synchronous AppKit terminate while awaiting deferred termination task; exact one-second sample recorded. No host/modules/profile were constructed.",
+      "sampleSHA256": "241fb2c36dc11f6c6d085c49e187ec4f16762f662a5c119fe046970059222cd1",
+      "profileEntriesBefore": [
+        "Downloads"
+      ],
+      "openProfileFilesBefore": [],
+      "normalExitAcceptanceClaimed": false,
+      "issued": true,
+      "after": {
+        "ok": false,
+        "reason": "processOwnerOrBirth",
+        "finishedAt": "2026-11-29T10:19:08Z"
+      },
+      "profileEntriesAfter": [
+        "Downloads"
+      ]
+    }
+  },
+  "preferencesRestore": {
+    "atomicCrossProcessCAS": false,
+    "command": "restore",
+    "counts": {
+      "changedConsidered": 0,
+      "conflicts": 0,
+      "failed": 0,
+      "restored": 0,
+      "unchanged": 2,
+      "writesIssued": 0
+    },
+    "domain": "com.holdsnow.nearpane.alpha",
+    "exitStatus": 0,
+    "finishedAt": "2026-11-29T10:19:26Z",
+    "ok": true,
+    "results": [],
+    "schema": 1,
+    "startedAt": "2026-11-29T10:19:26Z",
+    "writesIssued": 0
+  },
+  "sourceReceipts": [
+    {
+      "name": "normal-launch.json",
+      "bytes": 723,
+      "sha256": "1fd696b6d81f8bd514409c0c0f22b00a23a0fad86de00317bcb6f8e697195767"
+    },
+    {
+      "name": "initial-windows.json",
+      "bytes": 500,
+      "sha256": "4cda6f218d8a278c8801cb4e0c843a542702a278c017d1c46680c21bbe3a0725"
+    },
+    {
+      "name": "initial-window-content.json",
+      "bytes": 2100,
+      "sha256": "a59e9eefaa3434af4a1de4916d9312c9a804e4c5ba9e41854cfd6ef8ac82d840"
+    },
+    {
+      "name": "initial-alert-followup.json",
+      "bytes": 831,
+      "sha256": "92834e6fe30ae7e492a277d799e4769b0fe41974c51c91e8f2632f971051b352"
+    },
+    {
+      "name": "failed-startup-normal-termination.json",
+      "bytes": 1544,
+      "sha256": "75bdb412c608af41f5d141c9084a897bff00f14842ada528d5db0aa45ff8e78a"
+    },
+    {
+      "name": "failed-startup-process-after-termination.json",
+      "bytes": 1202,
+      "sha256": "73d08c5a8811ae830733644f2874839f3fac41b41ec14b7c51dc91c8a6fb5aa0"
+    },
+    {
+      "name": "failed-startup-targeted-cleanup.json",
+      "bytes": 1216,
+      "sha256": "1510720f3aaf72fabe2195771a2cb318b1ae7df93cd21b8f4401dbb108f827a0"
+    },
+    {
+      "name": "preferences-restore.json",
+      "bytes": 330,
+      "sha256": "61ab160137623613eac03129b69b3f61365f08ad1315f2c2a230c48a8fdda610"
+    }
+  ],
+  "screenshot": {
+    "result": "NOT_CAPTURED",
+    "reason": "Target alert window was no longer on screen when the guarded capture ran; no image fabricated"
+  },
+  "notCovered": [
+    "music controls on 35be",
+    "Riftlet on 35be",
+    "first TCC authorization",
+    "clean OS installation",
+    "final installer release"
+  ],
+  "repairStatus": "Source fixes in progress; this failing result remains bound to 35be. A later successful sample must have its own revision and receipt."
+}

@@ -6,16 +6,30 @@ import CPlayerBridge
 #endif
 
 final class AppleEventClient: @unchecked Sendable {
-    static let revision = "holdsnow-appleevents-v1"
+    static let revision = "holdsnow-appleevents-v3"
     private let queue = DispatchQueue(label: "com.holdsnow.lyrictile.apple-events", qos: .utility)
+    func authorize(_ player: PlayerID) async -> Int32 {
+        #if os(macOS)
+        guard player == .appleMusic || player == .spotify else { return 0 }
+        return await withCheckedContinuation { continuation in
+            // The system prompt may remain open while the user decides. Keep it
+            // off both the main thread and the bounded observation queue.
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: LTPAuthorizePlayer(player == .spotify))
+            }
+        }
+        #else
+        return -600
+        #endif
+    }
     func read(_ process: PlayerProcess, artwork: Bool = false) async throws -> PlayerObservation {
         #if os(macOS)
         let data: Data = await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: LTPReadPlayer(process.pid, process.player == .spotify, artwork)) }
+            queue.async { continuation.resume(returning: LTPReadPlayer(process.pid, process.startMicros, process.player == .spotify, artwork)) }
         }
         let received = PlaybackClock.now()
         let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
-        try response.checkError()
+        try response.checkError(phase: "bridge_read_response", process: process)
         let state = LyricDomain.PlaybackState(rawValue: response.state ?? "unknown") ?? .unknown
         let duration = process.player == .spotify
             ? response.duration.flatMap { MediaTime.clampedMilliseconds($0) }
@@ -48,16 +62,16 @@ final class AppleEventClient: @unchecked Sendable {
     }
     func send(_ command: TransportCommand, to process: PlayerProcess) async throws {
         #if os(macOS)
-        guard process.startMicros != 0, LTPProcessStartMicros(process.pid) == process.startMicros else { throw PlaybackError.playerExited }
+        try NativePlayerIdentityPolicy.validate(process, observedStart: LTPProcessStartMicros(process.pid), phase: "before_command")
         let seconds: Double
         if case .seek(let milliseconds) = command {
             guard milliseconds >= 0 else { throw PlaybackError.unsupported }; seconds = Double(milliseconds) / 1000
         } else { seconds = 0 }
         let data: Data = await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: LTPCommandPlayer(process.pid, process.player == .spotify, command.name, seconds)) }
+            queue.async { continuation.resume(returning: LTPCommandPlayer(process.pid, process.startMicros, process.player == .spotify, command.name, seconds)) }
         }
         let response = try JSONDecoder().decode(BridgeResponse.self, from: data)
-        try response.checkError()
+        try response.checkError(phase: "bridge_command_response", process: process)
         guard response.accepted == true else { throw PlaybackError.notConfirmed(LyricLocalization.text("播放器没有确认接收", "The player did not confirm the command.")) }
         #else
         throw PlaybackError.unavailable(LyricLocalization.text("Apple Events 需要 macOS。", "Apple Events requires macOS."))
@@ -70,6 +84,47 @@ final class AppleEventClient: @unchecked Sendable {
         }
         #endif
     }
+}
+
+/// An unavailable kernel identity is not proof that a player exited. Both an
+/// unavailable identity and a reused PID still reject every control command.
+enum NativePlayerIdentityPolicy {
+    static func failure(expectedStart: UInt64, observedStart: UInt64) -> PlaybackError? {
+        guard expectedStart != 0, observedStart != 0 else {
+            return .unavailable(LyricLocalization.text("暂时无法确认播放器连接，请重新连接后再试。", "The player connection could not be verified. Reconnect and try again."))
+        }
+        return expectedStart == observedStart ? nil : .playerExited
+    }
+    static func validate(_ process: PlayerProcess, observedStart: UInt64, phase: String) throws {
+        guard let failure = failure(expectedStart: process.startMicros, observedStart: observedStart) else { return }
+        transportDiagnostic(phase, process: process, observedStart: observedStart)
+        throw failure
+    }
+}
+
+/// procNotFound can also come from ScriptingBridge's cached endpoint. Only the
+/// process census / kernel birth check establishes that the selected instance
+/// exited; a raw Apple Event -600 must not assert that a live player has quit.
+enum AppleEventFailurePolicy {
+    static func failure(code: Int, description: String?) -> PlaybackError {
+        switch code {
+        case -1743: .authorizationDenied
+        case -600: .unavailable(LyricLocalization.text("暂时无法连接播放器，请点击“重新连接”后再试。", "The player could not be reached. Choose Reconnect and try again."))
+        case -1712: .timeout
+        case -1708: .unsupported
+        case -10001: .selectionChanged
+        default: .unavailable(description ?? "Apple Events error \(code)")
+        }
+    }
+}
+
+/// All callers pass source-defined stage names. No song, lyric, path or raw
+/// error description enters the optional system log.
+func transportDiagnostic(_ phase: String, process: PlayerProcess? = nil,
+                         observedStart: UInt64 = 0, status: Int32 = 0) {
+    #if os(macOS)
+    LTPRecordTransportDiagnostic(phase, process?.pid ?? 0, process?.startMicros ?? 0, observedStart, status)
+    #endif
 }
 
 private struct BridgeResponse: Decodable, Sendable {
@@ -88,16 +143,10 @@ private struct BridgeResponse: Decodable, Sendable {
     var spotifyURL: String?
     var artworkURL: String?
     var artworkBase64: String?
-    func checkError() throws {
+    func checkError(phase: String, process: PlayerProcess) throws {
         guard let errorCode else { return }
-        switch errorCode {
-        case -1743: throw PlaybackError.authorizationDenied
-        case -600: throw PlaybackError.playerExited
-        case -1712: throw PlaybackError.timeout
-        case -1708: throw PlaybackError.unsupported
-        case -10001: throw PlaybackError.selectionChanged
-        default: throw PlaybackError.unavailable(error ?? "Apple Events error \(errorCode)")
-        }
+        transportDiagnostic(phase, process: process, status: Int32(clamping: errorCode))
+        throw AppleEventFailurePolicy.failure(code: errorCode, description: error)
     }
 }
 

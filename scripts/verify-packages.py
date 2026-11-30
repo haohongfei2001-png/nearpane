@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 
-from domain_resources import source_receipt, verify_resources
+from domain_resources import source_receipt, host_capture_receipt, verify_resources
 
 ROOT = Path(__file__).resolve().parents[1]
 _icon_spec = importlib.util.spec_from_file_location("app_icon", ROOT / "scripts/prepare-app-icon.py")
@@ -214,6 +214,11 @@ def verify(app, lock, sandbox, *, execute=True):
             bundled = root / "Profile" / name
             if bundled.resolve() != bundled or digest(bundled) != digest(ROOT / "scripts" / name):
                 raise ValueError("Unexpected profile migration resource: " + name)
+    capture = host_capture_receipt(lock["domains"]["riftlet"])
+    if capture is not None:
+        path = root / "Upstream/riftlet-capture/source.json"
+        if path.resolve() != path or json.loads(path.read_text()) != capture:
+            raise ValueError("Incorrect packaged Host capture provenance")
     for name,pin in lock["domains"].items():
         provenance = json.loads((root/"Upstream"/name/"source.json").read_text())
         expected = source_receipt(pin)

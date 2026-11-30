@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "recordedAtUTC": "2026-11-29T06:04:39Z",
+  "scope": "authorized_macos_environment_preflight_not_product_acceptance",
+  "system": "macOS 27.0 (26A428), arm64",
+  "interactiveAcceptance": "BLOCKED",
+  "reason": "The authorized Mac is screen-locked and both online displays are asleep. The captured image is black and is not product UI evidence.",
+  "observed": {
+    "CGSSessionScreenIsLocked": true,
+    "kCGSessionLoginDoneKey": true,
+    "displays": [
+      {"id": 3, "active": 0, "asleep": 1, "width": 1920, "height": 1080},
+      {"id": 2, "active": 0, "asleep": 1, "width": 800, "height": 1280}
+    ]
+  },
+  "measurement": "CGSessionCopyCurrentDictionary, CGGetOnlineDisplayList, CGDisplayIsActive, CGDisplayIsAsleep; no permission request or user-window mutation",
+  "unaffectedWork": ["source_build", "unit_and_integration_tests", "packaging", "existing_identity_signing_if_keychain_available", "website_headless_browser_verification"],
+  "notEstablished": ["real_music_playback", "real_screenshot_attachment", "drag_and_drop", "first_permission_flow", "final_package_installation", "window_avoidance_and_restore"],
+  "userFilesAndExistingApps": "unchanged"
+}

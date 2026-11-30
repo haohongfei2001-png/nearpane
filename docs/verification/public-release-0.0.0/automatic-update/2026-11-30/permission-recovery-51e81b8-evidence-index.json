@@ -1,0 +1,135 @@
+{
+  "format": 1,
+  "scope": "private_original_permission_receipts_hash_index_only",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "evidenceRootAlias": "native-resume-20261130",
+  "verifiedAtUTC": "2026-11-30T08:31:18.490891+00:00",
+  "rawContentsIncluded": false,
+  "receipts": [
+    {
+      "name": "permission-baseline-check.json",
+      "bytes": 451,
+      "sha256": "f07db4c8af6ff73a044134023da64fc5563238281220833afe436b25927f18d3"
+    },
+    {
+      "name": "permission-baseline-feedback.json",
+      "bytes": 10090,
+      "sha256": "571a8c5f89f193856af49e05fc6a3cb146205b7e6f2734c93581de5571628588"
+    },
+    {
+      "name": "permission-before-tree.json",
+      "bytes": 8747,
+      "sha256": "605fa9be25f4fe4b7d7579100eb49d941b1589a02c6f567474ea8567e91f550c"
+    },
+    {
+      "name": "permission-business-before.json",
+      "bytes": 143,
+      "sha256": "a3e68a172a8c6ad68f345041af8e5adf16a25b5660ca4d4aece0f6251d9b7bba"
+    },
+    {
+      "name": "permission-business-hover.json",
+      "bytes": 422,
+      "sha256": "d4c2406e2f40f6e0b0051b49e371eed6fb70950de066f85eca0c0dd1549d86ce"
+    },
+    {
+      "name": "permission-business-pause.json",
+      "bytes": 414,
+      "sha256": "344cf4736d68519ab11532712792d5cad85f76ffc77fcd11d9c348a139bc5ae7"
+    },
+    {
+      "name": "permission-business-paused-tree.json",
+      "bytes": 3242,
+      "sha256": "c53300ac13cda8ccca0f3489ad209429acbaae935644e4b06db40934c4e7ec02"
+    },
+    {
+      "name": "permission-business-paused.json",
+      "bytes": 143,
+      "sha256": "44461443c602e98f17ffb288a29034ed08b762c96f5422c1abacc483de12e38b"
+    },
+    {
+      "name": "permission-business-play.json",
+      "bytes": 414,
+      "sha256": "0a5bd9189f8bbf4907e87da6a806b839ef6aa2fcb5cfb29b29987837c804fc57"
+    },
+    {
+      "name": "permission-business-playing-tree.json",
+      "bytes": 3186,
+      "sha256": "c0bbe85b1b9b36bc486111e231d96ef75a9aff8602f372e0b6ce359b06dab8b0"
+    },
+    {
+      "name": "permission-business-playing.json",
+      "bytes": 144,
+      "sha256": "2db1a9ed99319361a3962a20054aeb6b75d30950ecb8d86304dc4abcd9858093"
+    },
+    {
+      "name": "permission-business-restored.json",
+      "bytes": 143,
+      "sha256": "9aca9b4f1b6dbf6de28b0a89be3498f3cfa777baf5e87102b87dd302ff1c7a8f"
+    },
+    {
+      "name": "permission-denial-check.json",
+      "bytes": 451,
+      "sha256": "83a8df6fa1ed3c31b9e1bd41a2638fe0602b42e4ae9f8c9cc2474ebf88566f44"
+    },
+    {
+      "name": "permission-denial-feedback.json",
+      "bytes": 10456,
+      "sha256": "f2a16cae1acc1a1877bff3f8d152aa8b0bf4dfa87b4f2f7862bd004eeb3fb3ce"
+    },
+    {
+      "name": "permission-open-system-settings.json",
+      "bytes": 445,
+      "sha256": "3e3939df902fb19d9d78194c39e93a5206770076362e4d068d2adc9bb35f1a0f"
+    },
+    {
+      "name": "permission-recovery-result.json",
+      "bytes": 4844,
+      "sha256": "0c77f5835380c7594901595bc542413fb0c05aa1b8ce9a2595e97a6f1e95115e"
+    },
+    {
+      "name": "permission-regrant-check.json",
+      "bytes": 450,
+      "sha256": "1571471b1392b646fe41173316d97fbe0fa0d9883daec70507de02f03785b6b5"
+    },
+    {
+      "name": "permission-regrant-feedback.json",
+      "bytes": 10090,
+      "sha256": "8dc92eaa63203af353f4b1ae291da56d74bc19253c782d532ce071eabfb8abdc"
+    },
+    {
+      "name": "permission-reopen-system-settings.json",
+      "bytes": 445,
+      "sha256": "73b954382bc4f19f00499a6f3bdf876114f98c2ed23d19cc90af93a7380201ba"
+    },
+    {
+      "name": "permission-restore-action.json",
+      "bytes": 420,
+      "sha256": "b0318271692b043ba84146efffb87d02b7786af2a780532a2823adf6ce758715"
+    },
+    {
+      "name": "permission-restore-after.json",
+      "bytes": 32006,
+      "sha256": "b649850dbf49ccece7d6956ab3ac3fccb6946a7a527742caa51784c42d08f24b"
+    },
+    {
+      "name": "permission-restore-before.json",
+      "bytes": 31870,
+      "sha256": "1f3910cc1a34eadebbbec6ea928b710cd2c1f54febb85a710310891e953ffc58"
+    },
+    {
+      "name": "permission-revoke-action.json",
+      "bytes": 420,
+      "sha256": "db19570a18a612525f47ac83f8eb2ce1a316db4e793a4013c08e6641e913b220"
+    },
+    {
+      "name": "permission-revoke-after.json",
+      "bytes": 32005,
+      "sha256": "307b4e52f0f3606fd6ae73a5494569313fd40cb36b540b39458b529c48d5144c"
+    },
+    {
+      "name": "permission-revoke-before.json",
+      "bytes": 31872,
+      "sha256": "429294491e09ab2cba2f34c6ee64a93217615ca8111856f8c63276ce30f0f8ca"
+    }
+  ]
+}

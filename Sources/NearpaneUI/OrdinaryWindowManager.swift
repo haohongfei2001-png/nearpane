@@ -489,8 +489,11 @@ enum OrdinaryRefusal: String, LocalizedError {
         let samePair = cohort == [left.id, right.id]
         var originals = [ManagedWindowID: SurfaceRect]()
         func member(_ h: any OrdinaryWindowObserving) async throws -> ManagedMember {
-            guard current(), h.desktopBinding == nil || h.desktopBinding == desktop,
-                  cohort.contains(h.id) ? handles[h.id] === h : h.desktopBinding == desktop else { throw OrdinaryRefusal.stale }
+            guard current() else { throw OrdinaryRefusal.stale }
+            if h.desktopBinding != nil {
+                guard h.desktopBinding == desktop else { throw OrdinaryRefusal.stale }
+            }
+            guard cohort.contains(h.id) ? handles[h.id] === h : h.desktopBinding == desktop else { throw OrdinaryRefusal.stale }
             try checkedScope(context, grant: h, explicitDesktop: desktop)
             let pair: AdmissionPair
             if let entry = entries[h.id] {

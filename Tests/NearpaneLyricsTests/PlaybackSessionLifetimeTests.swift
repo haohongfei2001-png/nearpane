@@ -150,6 +150,68 @@ struct PlaybackSessionLifetimeTests {
         #expect(Set(NSApplication.shared.windows.map(\.windowNumber)) == windowNumbers)
     }
 
+    @Test @MainActor func explicitAuthorizationResultsSurviveSongAndLyricUpdatesIndependently() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "nearpane-lyrics-authorization-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        var settings = LyricSettings()
+        settings.onlineLyrics = false
+        settings.save(to: defaults)
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        #expect(model.playerAuthorizationResults.isEmpty)
+
+        // Exercise the native result-consumption boundary with supplied statuses.
+        // This is a model regression, not a TCC request or real-player acceptance.
+        model.recordPlayerAuthorizationResult(-1743, for: .appleMusic)
+        model.recordPlayerAuthorizationResult(0, for: .spotify)
+        let expected: [PlayerID: Int32] = [.appleMusic: -1743, .spotify: 0]
+        var tracker = PlaybackSelectionTracker()
+        let source = observation(title: "Authorization regression track", id: "authorization-regression")
+        let selected = tracker.update(source)
+        let selection = try #require(selected)
+        model.receive(snapshot(source, selection: selection))
+        #expect(model.actionMessage == nil)
+        #expect(model.playerAuthorizationResults == expected)
+        await model.lyricTask?.value
+
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let lyrics = root.appendingPathComponent("authorization-regression.lrc")
+        try Data("[00:00.00]First test line\n[00:10.00]Second test line\n".utf8).write(to: lyrics)
+        model.actionMessage = "Older operation feedback"
+        model.importLyrics(from: lyrics, for: selection)
+        #expect(model.actionMessage == nil)
+        await model.lyricTask?.value
+        #expect(model.document != nil)
+        #expect(model.playerAuthorizationResults == expected)
+        model.receive(.empty)
+        #expect(model.playerAuthorizationResults == expected)
+
+        model.recordPlayerAuthorizationResult(0, for: .appleMusic)
+        #expect(model.playerAuthorizationResults[.appleMusic] == 0)
+        #expect(model.playerAuthorizationResults[.spotify] == 0)
+        model.recordPlayerAuthorizationResult(-600, for: .spotify)
+        #expect(model.playerAuthorizationResults[.appleMusic] == 0)
+        #expect(model.playerAuthorizationResults[.spotify] == -600)
+    }
+
+    @Test @MainActor func playbackSnapshotsNeverInventExplicitAuthorizationResults() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let suite = "nearpane-lyrics-no-inferred-authorization-" + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = LyricAppModel(storageURL: root, defaults: defaults)
+        model.receive(.init(player: .appleMusic, selection: nil, anchor: nil, state: .stopped,
+                            requiresAuthorization: true))
+        #expect(model.playerAuthorizationResults.isEmpty)
+        model.receive(.empty)
+        #expect(model.playerAuthorizationResults.isEmpty)
+        model.recordPlayerAuthorizationResult(0, for: .qqMusic)
+        #expect(model.playerAuthorizationResults.isEmpty)
+    }
+
     #if DEBUG
     @Test @MainActor func confirmedPausedProgressDoesNotVanishOnIncompletePollOrAdvanceOverTime() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

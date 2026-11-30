@@ -2,6 +2,7 @@
 import AppKit
 import Combine
 import Foundation
+import NearpaneCore
 import Sparkle
 import SwiftUI
 
@@ -10,6 +11,16 @@ import SwiftUI
 @MainActor
 final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver {
     enum Phase: Equatable { case idle, permission, checking, available, downloading, extracting, ready, installing, result }
+    struct Offer {
+        let version: String
+        let build: String
+        let stage: SPUUserUpdateStage
+        let userInitiated: Bool
+        var informationOnly = false
+        var notes: String?
+        var informationURL: URL?
+        var label: String { "\(version)（\(build)）" }
+    }
     @Published private(set) var phase = Phase.idle
     @Published private(set) var progress: Double?
     @Published private(set) var primaryTitle: String?
@@ -24,9 +35,16 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     private var downloaded: UInt64 = 0
     private var expected: UInt64 = 0
     private var stopped = false
+    private var userInitiatedSession = false
 
-    func performPrimary() { let action = primaryAction; clearActions(); action?() }
-    func performSecondary() { let action = secondaryAction; clearActions(); action?() }
+    func performPrimary() {
+        guard !stopped, let action = primaryAction else { return }
+        userInitiatedSession = true; clearActions(); action()
+    }
+    func performSecondary() {
+        guard !stopped, let action = secondaryAction else { return }
+        userInitiatedSession = true; clearActions(); action()
+    }
     func stop() { stopped = true; clearActions(); progress = nil }
 
     private func clearActions() {
@@ -40,15 +58,17 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func show(_ request: SPUUpdatePermissionRequest, reply: @escaping (SUUpdatePermissionResponse) -> Void) {
         guard !stopped else { reply(.init(automaticUpdateChecks: false, sendSystemProfile: false)); return }
-        transition(.permission, "是否每天自动检查 Nearpane 更新？安装前仍会请你确认。")
-        primaryTitle = "允许自动检查"; secondaryTitle = "仅手动检查"
-        primaryAction = { reply(.init(automaticUpdateChecks: true, sendSystemProfile: false)) }
-        secondaryAction = { reply(.init(automaticUpdateChecks: false, sendSystemProfile: false)) }
+        userInitiatedSession = true
+        transition(.permission, "是否每天自动检查并下载 Nearpane 更新，在正常退出时安装？需要系统授权时会请你确认。")
+        primaryTitle = "允许自动更新"; secondaryTitle = "仅手动更新"
+        primaryAction = { reply(.init(automaticUpdateChecks: true, automaticUpdateDownloading: NSNumber(value: true), sendSystemProfile: false)) }
+        secondaryAction = { reply(.init(automaticUpdateChecks: false, automaticUpdateDownloading: NSNumber(value: false), sendSystemProfile: false)) }
         requestManagement?()
     }
 
     func showUserInitiatedUpdateCheck(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
+        userInitiatedSession = true
         transition(.checking, "正在检查 Nearpane 更新…")
         secondaryTitle = "取消检查"; secondaryAction = cancellation
         requestManagement?()
@@ -56,26 +76,61 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
 
     func showUpdateFound(with appcastItem: SUAppcastItem, state: SPUUserUpdateState,
                          reply: @escaping (SPUUserUpdateChoice) -> Void) {
+        present(Offer(version: appcastItem.displayVersionString, build: appcastItem.versionString,
+            stage: state.stage, userInitiated: state.userInitiated,
+            informationOnly: appcastItem.isInformationOnlyUpdate, notes: appcastItem.itemDescription,
+            informationURL: appcastItem.infoURL), reply: reply)
+    }
+
+    func present(_ offer: Offer, reply: @escaping (SPUUserUpdateChoice) -> Void) {
         guard !stopped else { reply(.dismiss); return }
-        let version = appcastItem.displayVersionString
-        reportOffer?(version)
-        // A background finding is a quiet badge, not a new window or a retained
-        // update session that would unnecessarily block profile switching.
-        if !state.userInitiated {
-            reportStatus?("Nearpane \(version) 可用，可在此查看并确认安装。")
+        userInitiatedSession = offer.userInitiated
+        reportOffer?(offer.label)
+        releaseNotes = UpdateReleaseNotesText.plain(offer.notes)
+        informationURL = ApplicationUpdatePolicy.isSecureUpdateURL(offer.informationURL) ? offer.informationURL : nil
+        // Sparkle performs automatic download/install preparation before this UI.
+        // Dismissing an un-downloaded reminder does not start a download. Keep the
+        // reminder quiet and release its UI session until the user asks to view it.
+        if !offer.userInitiated && offer.stage == .notDownloaded {
+            transition(.idle, "Nearpane \(offer.label) 可用，可在此查看更新详情。")
             reply(.dismiss)
             return
         }
-        transition(.available, "Nearpane \(version) 可用。")
-        releaseNotes = UpdateReleaseNotesText.plain(appcastItem.itemDescription)
-        informationURL = appcastItem.infoURL.flatMap { $0.scheme == "https" ? $0 : nil }
-        if !appcastItem.isInformationOnlyUpdate {
-            primaryTitle = state.stage == .notDownloaded ? "下载更新" : "安装并重新打开"
+        switch offer.stage {
+        case .notDownloaded:
+            transition(.available, "Nearpane \(offer.label) 可用。")
+        case .downloaded:
+            transition(.available, "Nearpane \(offer.label) 已下载，请继续安装；如需系统授权，会请你确认。")
+        case .installing:
+            transition(.ready, "Nearpane \(offer.label) 已准备好，将在正常退出时安装，也可现在安装并重新打开。")
+        @unknown default:
+            transition(.idle, "更新状态暂不可用，请稍后重新检查。")
+            reply(.dismiss)
+            return
+        }
+        if !offer.informationOnly {
+            switch offer.stage {
+            case .notDownloaded: primaryTitle = "下载更新"
+            case .downloaded: primaryTitle = "继续安装…"
+            case .installing: primaryTitle = "安装并重新打开"
+            @unknown default: break
+            }
+            // Only an explicit button action replies Install. Automatic updates
+            // must use Sparkle's SUAutomaticallyUpdate machinery instead.
             primaryAction = { [weak self] in self?.reportOffer?(nil); reply(.install) }
         }
-        secondaryTitle = "稍后"
-        secondaryAction = { reply(.dismiss) }
-        requestManagement?()
+        secondaryTitle = offer.stage == .installing && !offer.informationOnly ? "退出时安装" : "稍后"
+        secondaryAction = { [weak self] in
+            if offer.stage == .installing && !offer.informationOnly {
+                self?.reportStatus?("更新已准备好，将在正常退出 Nearpane 后安装。")
+            } else if offer.stage == .downloaded && !offer.informationOnly {
+                self?.reportStatus?("更新已下载，稍后可继续安装；尚未安排退出时安装。")
+            }
+            reply(.dismiss)
+        }
+        // Background authorization/installation states remain visible in the main
+        // window without stealing focus; the menu badge lets the user return here.
+        if offer.userInitiated { requestManagement?() }
     }
 
     func showUpdateReleaseNotes(with downloadData: SPUDownloadData) {
@@ -96,7 +151,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
         guard !stopped else { acknowledgement(); return }
         transition(.result, "更新未完成。" + error.localizedDescription)
         primaryTitle = "知道了"; primaryAction = acknowledgement
-        requestManagement?()
+        if userInitiatedSession { requestManagement?() }
     }
     func showDownloadInitiated(cancellation: @escaping () -> Void) {
         guard !stopped else { cancellation(); return }
@@ -128,11 +183,15 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     }
     func showReady(toInstallAndRelaunch reply: @escaping (SPUUserUpdateChoice) -> Void) {
         guard !stopped else { reply(.dismiss); return }
-        transition(.ready, "更新已准备好。安装前会保存状态，并等待当前任务结束。")
+        transition(.ready, "更新已准备好，将在正常退出时安装。现在安装会先保存状态，并等待当前任务结束。")
         primaryTitle = "安装并重新打开"
         primaryAction = { reply(.install) }
-        secondaryTitle = "稍后安装"; secondaryAction = { reply(.dismiss) }
-        requestManagement?()
+        secondaryTitle = "退出时安装"
+        secondaryAction = { [weak self] in
+            self?.reportStatus?("更新已准备好，将在正常退出 Nearpane 后安装。")
+            reply(.dismiss)
+        }
+        if userInitiatedSession { requestManagement?() }
     }
     func showInstallingUpdate(withApplicationTerminated applicationTerminated: Bool,
                               retryTerminatingApplication: @escaping () -> Void) {
@@ -150,6 +209,7 @@ final class EmbeddedUpdateUserDriver: NSObject, ObservableObject, SPUUserDriver 
     }
     func dismissUpdateInstallation() {
         clearActions(); phase = .idle; progress = nil; releaseNotes = nil; informationURL = nil
+        userInitiatedSession = false
     }
     func showUpdateInFocus() { if !stopped { requestManagement?() } }
 }

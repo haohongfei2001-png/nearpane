@@ -1,0 +1,16 @@
+{
+  "archiveCopy": "PASS_EXACT_BYTES",
+  "archiveName": "Nearpane-0.0.0-100-riftlet.zip",
+  "byteCount": 284535,
+  "currentStagePayload": "PASS_EXACT_BYTES_EXCLUDING_ONLY_CODE_SIGNATURES",
+  "currentUpstreamLock": "PASS",
+  "format": 1,
+  "moduleDeveloperIDSeal": "PASS",
+  "moduleID": "com.holdsnow.nearpane.riftlet",
+  "payloadTreeSHA256": "d5f913ad52db58b96feaa138ec4385baf7b6adbfea77f8911182ddbf41d92cea",
+  "publishedSourceRevision": "5df2029d0c7882cf87e8d8734d2b174609906e34",
+  "publishedURL": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.0-100/Nearpane-0.0.0-100-riftlet.zip",
+  "resigned": false,
+  "sha256": "0be451f6f9b6e835493377f31909252d2b9a32c8d677e6c9c9878d1ebacff792",
+  "sourceHostSeal": "PASS"
+}

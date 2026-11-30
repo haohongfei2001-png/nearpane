@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "scope": "read_only_recheck_of_the_single_previously_configured_notary_profile",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "observedAt": "2026-11-29T08:20:10.079950+00:00",
+  "profile": "Riftlet-Notary",
+  "exitCode": 0,
+  "reason": "Recheck after the console became unlocked; no other credential locations searched",
+  "secretValuesExported": false,
+  "submissionAttempted": false,
+  "status": "PROFILE_AVAILABLE",
+  "historyCount": 100,
+  "teamVerification": "NOT_YET_VERIFIED",
+  "notarization": "AWAITING_TEAM_AND_CANDIDATE_ACCEPTANCE"
+}

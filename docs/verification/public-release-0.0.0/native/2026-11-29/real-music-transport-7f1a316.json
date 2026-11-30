@@ -1,0 +1,267 @@
+{
+  "format": 1,
+  "reviewedAt": "2026-11-29T12:34:52.003410+00:00",
+  "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+  "version": "0.0.0",
+  "build": 101,
+  "decision": "HOLD",
+  "scope": "Read-only independent review of existing real Nearpane controls and Apple Music readbacks in the authorized final101 task. This review performed no GUI or player action.",
+  "taskEvidenceDirectory": "/Users/hhf/Library/Caches/NearpanePublicAcceptance/final101-7f1a316",
+  "identity": {
+    "hostBundleID": "com.holdsnow.nearpane.alpha",
+    "hostPID": 38070,
+    "kernelBirthMicroseconds": 1795954730213276,
+    "liveCDHashAtInitialInspect": "6d02d33909e84b9409d3cc7314cfbe123a1aeadb",
+    "initialLiveSignatureValid": true,
+    "executableSHA256": "725ead0904eee8848521223a1142dda50dc92da3a27dbd18c44d5d0ab26567f1",
+    "executableByteCount": 49132688,
+    "executableCurrentReadbackAt": "2026-11-29T12:34:52.003410+00:00",
+    "executableCurrentHashMatchesLaunchAndNotarizationReceipt": true,
+    "appPath": "/private/tmp/nearpane-public-000-20261129/source/build/public-0.0.0-101-7f1a316/Nearpane.app",
+    "observedSidebarWindowID": 125871,
+    "observedSidebarBounds": [
+      1664,
+      46,
+      240,
+      276
+    ],
+    "allFiveHostActionsAndRetainedTreeMatchPIDBirthAndBundlePath": true
+  },
+  "launch": {
+    "at": "2026-11-29T12:18:50.317289+00:00",
+    "recordedMethod": "ordinary open with task-owned copied profile; no fixture flags",
+    "launchExitCode": 0,
+    "recordedCodesignExitCode": 0,
+    "recordedGatekeeperExitCode": 0,
+    "cleanInstall": false,
+    "profileWasCopied": true,
+    "firstOSAccountOrFirstTCCConsent": false,
+    "preflightAccessibility": true,
+    "preflightScreenCapture": true
+  },
+  "prerequisite": {
+    "ownedPlaylistID": 4664,
+    "ownedTrackPersistentIDs": [
+      "C15C802CB78DE1D0",
+      "3960A29D13DC1058"
+    ],
+    "externalPreparation": {
+      "at": "2026-11-29T12:20:21.816785+00:00",
+      "exitCode": 1,
+      "errorCode": -1728,
+      "result": "FAILED_TO_READ_CURRENT_TRACK_AT_THAT_INSTANT",
+      "notNearpaneControl": true
+    },
+    "laterIndependentReadback": {
+      "at": "2026-11-29T12:20:33.950217+00:00",
+      "exitCode": 0,
+      "state": "playing",
+      "persistentID": "C15C802CB78DE1D0",
+      "positionSeconds": 10.260000228882
+    },
+    "boundary": "The failed external preparation invocation is retained. Subsequent successful Music playback/readbacks are separate observations."
+  },
+  "checks": [
+    {
+      "name": "host_pause",
+      "result": "PASS_WITHIN_OBSERVED_SEQUENCE",
+      "actionFile": "music-pause-action.json",
+      "command": "press",
+      "identifier": "lyric-playback-toggle",
+      "description": "暂停",
+      "actionUptime": 919401.1407539167,
+      "issued": true,
+      "axError": 0,
+      "readbackFile": "music-pause-readback.json",
+      "readbackAt": "2026-11-29T12:21:07.294869+00:00",
+      "readbackState": "paused",
+      "persistentID": "C15C802CB78DE1D0",
+      "positionSeconds": 42.404998779297
+    },
+    {
+      "name": "paused_board_retention",
+      "result": "PASS_AT_SAVED_SAMPLE",
+      "evidenceFile": "music-paused-retention.json",
+      "observedAt": "2026-11-29T12:22:11.530225+00:00",
+      "sampleAfterPauseActionSeconds": 65.46357825,
+      "lyricPanelPresent": true,
+      "lyricPanelBounds": [
+        1664,
+        130,
+        240,
+        192
+      ],
+      "playbackToggleDescription": "播放",
+      "playbackToggleEnabled": true,
+      "sliderValueMilliseconds": 42404,
+      "boundary": "A saved native AX observation after approximately 65.46 seconds, not continuous or unlimited-duration visual monitoring."
+    },
+    {
+      "name": "host_resume",
+      "result": "PASS_WITHIN_OBSERVED_SEQUENCE",
+      "actionFile": "music-resume.json",
+      "identifier": "lyric-playback-toggle",
+      "description": "播放",
+      "observedActionAt": "2026-11-29T12:22:11.803156+00:00",
+      "issued": true,
+      "axError": 0,
+      "readbackFile": "music-resume-readback.json",
+      "readbackAt": "2026-11-29T12:22:12.986440+00:00",
+      "readbackState": "playing",
+      "persistentID": "C15C802CB78DE1D0",
+      "positionSeconds": 43.451999664307
+    },
+    {
+      "name": "host_next_track",
+      "result": "PASS_WITHIN_OWNED_TWO_TRACK_QUEUE",
+      "actionFile": "music-next.json",
+      "identifier": "forward.end.fill",
+      "description": "下一首",
+      "observedActionAt": "2026-11-29T12:22:33.310138+00:00",
+      "issued": true,
+      "axError": 0,
+      "previousPersistentID": "C15C802CB78DE1D0",
+      "readbackFile": "music-next-readback.json",
+      "readbackAt": "2026-11-29T12:22:34.388414+00:00",
+      "readbackState": "playing",
+      "persistentID": "3960A29D13DC1058",
+      "positionSeconds": 0.737999975681,
+      "laterReadback": {
+        "file": "music-next-later.json",
+        "at": "2026-11-29T12:22:58.818975+00:00",
+        "state": "playing",
+        "persistentID": "3960A29D13DC1058",
+        "positionSeconds": 25.162000656128
+      },
+      "panelTitleMatchedOwnedTrackAtSavedSample": true,
+      "panelSampleFile": "music-go-controls.json"
+    },
+    {
+      "name": "host_progress_mouse_seek",
+      "result": "PASS_FOR_OBSERVED_JUMP_WHILE_PLAYING",
+      "actionFile": "music-seek-playing-action.json",
+      "delivery": "physicalMouseEvents",
+      "axActionUsed": false,
+      "issued": true,
+      "mouseMovedPosted": true,
+      "mouseDownPosted": true,
+      "mouseUpPosted": true,
+      "description": "歌曲进度",
+      "controlBounds": [
+        1708,
+        297,
+        152,
+        12
+      ],
+      "fractionOfFreshAXBounds": 0.6,
+      "oldSliderValueMilliseconds": 82276,
+      "readbackFile": "music-seek-playing-readback.json",
+      "readbackAt": "2026-11-29T12:23:57.124641+00:00",
+      "readbackState": "playing",
+      "persistentID": "3960A29D13DC1058",
+      "positionSeconds": 139.462997436523,
+      "durationSeconds": 226.453002929688,
+      "boundary": "226.453002929688 is the track duration, not a second seek position. The observation verifies a real seek response, not exact point-to-time calibration or every progress endpoint."
+    },
+    {
+      "name": "host_pause_after_next_and_seek",
+      "result": "PASS_WITHIN_OBSERVED_SEQUENCE",
+      "actionFile": "music-later-pause.json",
+      "identifier": "lyric-playback-toggle",
+      "description": "暂停",
+      "observedActionAt": "2026-11-29T12:24:05.999202+00:00",
+      "issued": true,
+      "axError": 0,
+      "readbackFile": "music-later-pause-readback.json",
+      "readbackAt": "2026-11-29T12:24:07.213645+00:00",
+      "readbackState": "paused",
+      "persistentID": "3960A29D13DC1058",
+      "positionSeconds": 148.348007202148
+    }
+  ],
+  "rawEvidence": [
+    {
+      "file": "normal-launch.json",
+      "sha256": "12d4bb07edff181d183491de3cdef1565cb00c87a477705954a25df0f65623d8"
+    },
+    {
+      "file": "session-initial.json",
+      "sha256": "8b14781f2912e5c7f055cc33509442e7219e854d512fb7b3e60e31e794f4785f"
+    },
+    {
+      "file": "preflight-initial.json",
+      "sha256": "44fd2a1bb5b1458c195dc132a7bba589c14b0494dbcc102441f9a2299692e662"
+    },
+    {
+      "file": "music-owned-queue-before.json",
+      "sha256": "aaced3a4274900f23bf004deb7d7cd2573d327f1eeb0dc4106a085d623b36e6f"
+    },
+    {
+      "file": "music-prepare.json",
+      "sha256": "a3a84b32b727c21c38ba5afd12d6101655c6b71f94f7fa57c16f38d47747af4b"
+    },
+    {
+      "file": "music-after-prepare.json",
+      "sha256": "a6e1257df40d3fa221aede768e1b1c393c8b8ac8ababa73be86000d5c1b41891"
+    },
+    {
+      "file": "music-pause-action.json",
+      "sha256": "fb719b65223022241d4f20fbb17b9960fa5e8d9f01b34e512b13ae9a8f5b0115"
+    },
+    {
+      "file": "music-pause-readback.json",
+      "sha256": "dbcb963c6c6cd4d687dca692f719aabf61a9c0216c71889470343a6629efa300"
+    },
+    {
+      "file": "music-paused-retention.json",
+      "sha256": "1eaf1a425b724f26fe6c843595c1c0d5d5ab5bc958a4f46e01b8c85c07bed2df"
+    },
+    {
+      "file": "music-resume.json",
+      "sha256": "3061f31b76e895c0a538bd57d0938861c2b5a47cc912e8af016215ef8de30624"
+    },
+    {
+      "file": "music-resume-readback.json",
+      "sha256": "d2d030f1d5464634e8066d0e9da3db26b8f9c729bd41d31bd7e5958069603b5f"
+    },
+    {
+      "file": "music-next.json",
+      "sha256": "795bbed88182aaff82a86965a6bce388f41e0fc13b322173bfc4b92d538e5bf7"
+    },
+    {
+      "file": "music-next-readback.json",
+      "sha256": "e6999519e5cd88058e138b5c4d407e23ea7b4b5ff2112c63fae04d209e0a34e2"
+    },
+    {
+      "file": "music-next-later.json",
+      "sha256": "0180aca62233c4413c8b0a9d1dcef232498751f5b39c634d75d0448074d79f2b"
+    },
+    {
+      "file": "music-go-controls.json",
+      "sha256": "6f65d903a201bcbdcb1a6b73416cc93f90d694826802edccce7a1c231cd4da95"
+    },
+    {
+      "file": "music-seek-playing-action.json",
+      "sha256": "fc47c17f80115c7699d6d93af0d6253706949d4ba0200cd52d282ff9a2688774"
+    },
+    {
+      "file": "music-seek-playing-readback.json",
+      "sha256": "70dd84a44c097799dd9dad26c7cf4085ff419b383b5b53d0597edef879450410"
+    },
+    {
+      "file": "music-later-pause.json",
+      "sha256": "b001e4f5604c01ce7ee25d6c21cf89e73d4c9db3e91c677045bd85db475eabbc"
+    },
+    {
+      "file": "music-later-pause-readback.json",
+      "sha256": "71f8c472bf5800133d078a581c968356844d6bc1ff059273b2ec59e5a79ca631"
+    }
+  ],
+  "limitations": [
+    "The source-specific observed transport successes do not retroactively change the 9e resume failure or 88d next-track failure records.",
+    "This sequence does not establish previous-track behavior, reconnect recovery, every playlist/player configuration, player exit, ordinary Host quit/restart, all permission outcomes or full music release eligibility.",
+    "No lyrics correctness, full-song time alignment, artwork fidelity, auditory quality or other-player compatibility is inferred from these transport records.",
+    "No private browser content, unapproved track cache, screenshot pixels or full native AX tree is copied into this receipt.",
+    "The copied task profile and existing permissions do not constitute a clean account or first-launch authorization test."
+  ]
+}

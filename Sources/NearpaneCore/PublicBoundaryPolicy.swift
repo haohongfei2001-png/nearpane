@@ -1,0 +1,143 @@
+import Foundation
+
+/// Host-only edge reservation. It does not create groups, tile siblings, switch
+/// Spaces, resize fullscreen windows, or depend on a visible module card.
+public struct PublicBoundaryReservation: Equatable, Sendable {
+    public let displayID: String
+    public let screen: SurfaceRect
+    public let usable: SurfaceRect
+    public let ordinary: SurfaceRect
+
+    public init(displayID: String, screen: SurfaceRect, usable: SurfaceRect, ordinary: SurfaceRect) {
+        self.displayID = displayID; self.screen = screen; self.usable = usable; self.ordinary = ordinary
+    }
+}
+
+public enum PublicBoundaryPolicy {
+    /// Old compatibility management wrote mode=off on a first ordinary quit as
+    /// well as on explicit disable. Only a previous display/session establishes
+    /// that an off value followed an actual management choice.
+    public static func legacyEnabled(from data: Data) throws -> Bool? {
+        guard data.count <= 64 * 1024,
+              let values = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let mode = values["mode"] as? String, ["off", "active", "paused"].contains(mode) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if values["pendingStop"] as? String == "disable" { return false }
+        if mode == "paused" { return false }
+        if mode == "active" { return true }
+        if values["display"] as? String != nil || values["session"] as? String != nil { return false }
+        return nil
+    }
+
+    public static func reservation(configuration: HostConfiguration, screens: [ScreenGeometry]) throws -> PublicBoundaryReservation? {
+        guard let first = screens.first,
+              let selected = screens.first(where: { $0.id == configuration.preferredDisplayID }) ?? screens.first else { return nil }
+        func quartz(_ rect: SurfaceRect) -> SurfaceRect {
+            .init(x: rect.x, y: first.frame.y + first.frame.height - rect.y - rect.height, width: rect.width, height: rect.height)
+        }
+        let screen = quartz(selected.frame), usable = quartz(selected.visibleFrame)
+        let settings = (configuration.displays[selected.id] ?? .init()).applyingWorkbenchVisualPolicy()
+        let work = try DesktopWorkArea(display: selected.id, screen: screen, usable: usable, primary: true,
+                                       settings: settings, fallbackEdge: configuration.edge)
+        return .init(displayID: selected.id, screen: screen, usable: usable, ordinary: work.ordinary.integralInterior)
+    }
+
+    public static func close(_ a: SurfaceRect, _ b: SurfaceRect, tolerance: Double = 1) -> Bool {
+        abs(a.x - b.x) <= tolerance && abs(a.y - b.y) <= tolerance &&
+            abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+    }
+
+    public static func correction(_ frame: SurfaceRect, reservation: PublicBoundaryReservation,
+                                  minimum: SurfaceRect = .init(width: 1, height: 1)) throws -> SurfaceRect? {
+        let cx = frame.x + frame.width / 2, cy = frame.y + frame.height / 2
+        let centeredHere = cx >= reservation.screen.x && cx < reservation.screen.x + reservation.screen.width &&
+            cy >= reservation.screen.y && cy < reservation.screen.y + reservation.screen.height
+        if centeredHere { return try ManagedWindowBoundary.correction(frame: frame, in: reservation.ordinary, minimum: minimum) }
+        // A window spanning two displays must also leave the reserved strip clear.
+        // Move it toward the nearest side of that strip, preserving its size and
+        // its owning display instead of pulling it into the primary display.
+        let usable = reservation.usable, ordinary = reservation.ordinary
+        let strip: SurfaceRect, horizontal: Bool
+        if ordinary.x > usable.x + 1 {
+            strip = .init(x: usable.x, y: usable.y, width: ordinary.x - usable.x, height: usable.height); horizontal = false
+        } else if ordinary.x + ordinary.width < usable.x + usable.width - 1 {
+            strip = .init(x: ordinary.x + ordinary.width, y: usable.y,
+                          width: usable.x + usable.width - ordinary.x - ordinary.width, height: usable.height); horizontal = false
+        } else if ordinary.y > usable.y + 1 {
+            strip = .init(x: usable.x, y: usable.y, width: usable.width, height: ordinary.y - usable.y); horizontal = true
+        } else {
+            strip = .init(x: usable.x, y: ordinary.y + ordinary.height,
+                          width: usable.width, height: usable.y + usable.height - ordinary.y - ordinary.height); horizontal = true
+        }
+        guard frame.geometry.intersection(strip.geometry) != nil else { return nil }
+        if horizontal {
+            let before = strip.y - frame.height, after = strip.y + strip.height
+            return .init(x: frame.x, y: abs(before - frame.y) < abs(after - frame.y) ? before : after, width: frame.width, height: frame.height)
+        }
+        let before = strip.x - frame.width, after = strip.x + strip.width
+        return .init(x: abs(before - frame.x) < abs(after - frame.x) ? before : after, y: frame.y, width: frame.width, height: frame.height)
+    }
+
+    public static func recoveryTarget(_ original: SurfaceRect, visibleAreas: [SurfaceRect]) -> SurfaceRect? {
+        let usable = visibleAreas.filter { $0.geometry.isValid }
+        guard let fallback = usable.first else { return nil }
+        if usable.contains(where: { area in
+            guard let common = area.geometry.intersection(original.geometry) else { return false }
+            return common.width >= min(64, original.width) && common.height >= min(48, original.height)
+        }) { return original }
+        // A disconnected monitor is never a valid restoration destination.
+        let width = min(original.width, fallback.width), height = min(original.height, fallback.height)
+        return .init(x: min(max(original.x, fallback.x), fallback.x + fallback.width - width),
+                     y: min(max(original.y, fallback.y), fallback.y + fallback.height - height), width: width, height: height)
+    }
+}
+
+/// No window titles or document contents are persisted. Process birth and the
+/// WindowServer number prevent a recycled PID from inheriting a recovery record.
+public enum PublicBoundaryWindowLookup: Equatable, Sendable {
+    case unavailable
+    case absent
+    case present(owner: Int32)
+}
+
+public struct PublicBoundaryRecord: Codable, Equatable, Sendable, Identifiable {
+    public let pid: Int32
+    public let launch: UInt64
+    public let window: UInt32
+    public let bundle: String
+    public var original: SurfaceRect
+    public var applied: SurfaceRect
+    public var pendingFrames: [SurfaceRect]
+    public var id: String { "\(pid):\(launch):\(window)" }
+
+    public init(pid: Int32, launch: UInt64, window: UInt32, bundle: String,
+                original: SurfaceRect, applied: SurfaceRect, pendingFrames: [SurfaceRect] = []) {
+        self.pid = pid; self.launch = launch; self.window = window; self.bundle = bundle
+        self.original = original; self.applied = applied; self.pendingFrames = pendingFrames
+    }
+
+    public func owns(_ current: SurfaceRect) -> Bool {
+        PublicBoundaryPolicy.close(current, applied) || pendingFrames.contains { PublicBoundaryPolicy.close(current, $0) }
+    }
+
+    /// A successful absence or a different owner proves the original window is
+    /// gone. An unreadable WindowServer response must preserve recovery data.
+    public func isClosed(_ lookup: PublicBoundaryWindowLookup) -> Bool {
+        switch lookup {
+        case .unavailable: false
+        case .absent: true
+        case .present(let owner): owner > 0 && owner != pid
+        }
+    }
+
+    public mutating func prepareRecovery(from current: SurfaceRect, to target: SurfaceRect) {
+        pendingFrames = [current, .init(x: current.x, y: current.y, width: target.width, height: target.height), target]
+    }
+
+    public var valid: Bool {
+        pid > 0 && launch > 0 && window > 0 && !bundle.isEmpty && bundle.count <= 255 &&
+        original.geometry.isValid && applied.geometry.isValid && pendingFrames.count <= 4 &&
+        pendingFrames.allSatisfy { $0.geometry.isValid }
+    }
+}

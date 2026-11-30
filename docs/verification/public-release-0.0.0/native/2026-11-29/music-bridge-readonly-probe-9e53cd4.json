@@ -1,0 +1,242 @@
+{
+  "format": 1,
+  "at": "2026-11-29T09:29:33.896821+00:00",
+  "sourceRevision": "9e53cd496fe1151f2936622b28b5d6e7d3d6e37d",
+  "exitCode": 0,
+  "sourceSHA256": "e6376fadb52c69d60a5c4483b4879c6c1a980a4aabce954dc177a6808cfe63d8",
+  "binarySHA256": "62aad5d858ab30ea73809c42a87c40f9b139b47b4d6693a8a14884a1ac969d54",
+  "stderr": "",
+  "result": {
+    "before": {
+      "bundleID": "com.apple.Music",
+      "procInfoBytes": 136,
+      "birthMicrosProduction": 1795796950919740,
+      "runningApplicationFound": 1,
+      "terminated": false,
+      "expectedProcInfoBytes": 136,
+      "birthMicrosDirect": 1795796950919740,
+      "launchEpoch": 1795796950.899554,
+      "errno": 0,
+      "pid": 75625
+    },
+    "musicControlEventsSent": 0,
+    "permissionPreflightStatus": 0,
+    "rawReadsSkippedIfUnauthorized": true,
+    "scope": "isolated_production_bridge_read_only_probe_not_host_memory_or_transport",
+    "cachedSamples": [
+      {
+        "scriptingClass": "SBScriptableApplication",
+        "identity": {
+          "bundleID": "com.apple.Music",
+          "procInfoBytes": 136,
+          "birthMicrosProduction": 1795796950919740,
+          "runningApplicationFound": 1,
+          "terminated": false,
+          "expectedProcInfoBytes": 136,
+          "birthMicrosDirect": 1795796950919740,
+          "launchEpoch": 1795796950.899554,
+          "errno": 0,
+          "pid": 75625
+        },
+        "scriptingBridgeRunning": true,
+        "entryFound": 1,
+        "selectorInspectionOnlyNoInvocation": {
+          "pause": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerState": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerPosition": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playOnce:": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          }
+        },
+        "productionReadResponse": {
+          "artist": "Josh Woodward",
+          "positionSeconds": 68.6449966430664,
+          "persistentID": "C15C802CB78DE1D0",
+          "title": "Good To Go",
+          "duration": 187.4510040283203,
+          "album": "The Simple Life",
+          "sampleEpochMicros": 1795944573699667,
+          "state": "paused",
+          "pid": 75625
+        }
+      },
+      {
+        "scriptingClass": "SBScriptableApplication",
+        "identity": {
+          "bundleID": "com.apple.Music",
+          "procInfoBytes": 136,
+          "birthMicrosProduction": 1795796950919740,
+          "runningApplicationFound": 1,
+          "terminated": false,
+          "expectedProcInfoBytes": 136,
+          "birthMicrosDirect": 1795796950919740,
+          "launchEpoch": 1795796950.899554,
+          "errno": 0,
+          "pid": 75625
+        },
+        "scriptingBridgeRunning": true,
+        "entryFound": 1,
+        "selectorInspectionOnlyNoInvocation": {
+          "pause": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerState": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerPosition": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playOnce:": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          }
+        },
+        "productionReadResponse": {
+          "artist": "Josh Woodward",
+          "positionSeconds": 68.6449966430664,
+          "persistentID": "C15C802CB78DE1D0",
+          "title": "Good To Go",
+          "duration": 187.4510040283203,
+          "album": "The Simple Life",
+          "sampleEpochMicros": 1795944573741411,
+          "state": "paused",
+          "pid": 75625
+        }
+      },
+      {
+        "scriptingClass": "SBScriptableApplication",
+        "identity": {
+          "bundleID": "com.apple.Music",
+          "procInfoBytes": 136,
+          "birthMicrosProduction": 1795796950919740,
+          "runningApplicationFound": 1,
+          "terminated": false,
+          "expectedProcInfoBytes": 136,
+          "birthMicrosDirect": 1795796950919740,
+          "launchEpoch": 1795796950.899554,
+          "errno": 0,
+          "pid": 75625
+        },
+        "scriptingBridgeRunning": true,
+        "entryFound": 1,
+        "selectorInspectionOnlyNoInvocation": {
+          "pause": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerState": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playerPosition": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          },
+          "playOnce:": {
+            "encoding": "",
+            "responds": true,
+            "methodPresent": 0
+          }
+        },
+        "productionReadResponse": {
+          "artist": "Josh Woodward",
+          "positionSeconds": 68.6449966430664,
+          "persistentID": "C15C802CB78DE1D0",
+          "title": "Good To Go",
+          "duration": 187.4510040283203,
+          "album": "The Simple Life",
+          "sampleEpochMicros": 1795944573783326,
+          "state": "paused",
+          "pid": 75625
+        }
+      }
+    ],
+    "freshOwnCacheSample": {
+      "scriptingClass": "SBScriptableApplication",
+      "identity": {
+        "bundleID": "com.apple.Music",
+        "procInfoBytes": 136,
+        "birthMicrosProduction": 1795796950919740,
+        "runningApplicationFound": 1,
+        "terminated": false,
+        "expectedProcInfoBytes": 136,
+        "birthMicrosDirect": 1795796950919740,
+        "launchEpoch": 1795796950.899554,
+        "errno": 0,
+        "pid": 75625
+      },
+      "scriptingBridgeRunning": true,
+      "entryFound": 1,
+      "selectorInspectionOnlyNoInvocation": {
+        "pause": {
+          "encoding": "",
+          "responds": true,
+          "methodPresent": 0
+        },
+        "playerState": {
+          "encoding": "",
+          "responds": true,
+          "methodPresent": 0
+        },
+        "playerPosition": {
+          "encoding": "",
+          "responds": true,
+          "methodPresent": 0
+        },
+        "playOnce:": {
+          "encoding": "",
+          "responds": true,
+          "methodPresent": 0
+        }
+      },
+      "productionReadResponse": {
+        "artist": "Josh Woodward",
+        "positionSeconds": 68.6449966430664,
+        "persistentID": "C15C802CB78DE1D0",
+        "title": "Good To Go",
+        "duration": 187.4510040283203,
+        "album": "The Simple Life",
+        "sampleEpochMicros": 1795944573875001,
+        "state": "paused",
+        "pid": 75625
+      }
+    },
+    "permissionPromptRequested": false,
+    "after": {
+      "bundleID": "com.apple.Music",
+      "procInfoBytes": 136,
+      "birthMicrosProduction": 1795796950919740,
+      "runningApplicationFound": 1,
+      "terminated": false,
+      "expectedProcInfoBytes": 136,
+      "birthMicrosDirect": 1795796950919740,
+      "launchEpoch": 1795796950.899554,
+      "errno": 0,
+      "pid": 75625
+    }
+  }
+}

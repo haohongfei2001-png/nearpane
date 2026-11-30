@@ -81,19 +81,19 @@ public final class LyricAppModel: ObservableObject {
     // This is presentation-only: the repository result is still accepted normally.
     var pausedPanelContent: LyricPanelContent?
 
-    public convenience init(storageURL: URL? = nil, defaults: UserDefaults = .standard) {
+    public convenience init(storageURL: URL? = nil, defaults: UserDefaults = .standard, helperDirectory: URL? = nil) {
         let settings = LyricSettings.load(from: defaults)
         let directory = storageURL ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("HOLDSNOW/LyricTile", isDirectory: true)
-        self.init(repository: LyricRepository(storageURL: directory, onlineEnabled: settings.onlineLyrics), defaults: defaults)
+        self.init(repository: LyricRepository(storageURL: directory, onlineEnabled: settings.onlineLyrics), defaults: defaults, helperDirectory: helperDirectory)
     }
 
     // Internal composition keeps async regression tests on the real repository without
     // starting a player or acquiring the production session lease.
-    init(repository: LyricRepository, defaults: UserDefaults) {
+    init(repository: LyricRepository, defaults: UserDefaults, helperDirectory: URL? = nil) {
         self.defaults = defaults
         settings = LyricSettings.load(from: defaults)
-        playback = PlaybackController()
+        playback = PlaybackController(helperDirectory: helperDirectory)
         self.repository = repository
         lease = TileSessionLease(moduleID: "lyrics")
     }
@@ -258,8 +258,27 @@ public final class LyricAppModel: ObservableObject {
         Task { await playback.openPlayer(player) }
     }
     public func reconnect() {
-        guard ownsSession else { return }
-        Task { await playback.select(snapshot.player ?? settings.player) }
+        guard ownsSession, !stopping, !isPerformingCommand else { return }
+        let reconnectRun = runID
+        isPerformingCommand = true
+        actionMessage = nil
+        // The same barrier drains before stop releases the session. A late
+        // result may clear its busy state, but cannot update a later run.
+        commandTask = Task { [weak self, playback] in
+            guard let self else { return }
+            defer {
+                self.isPerformingCommand = false
+                self.commandTask = nil
+                if !self.stopping, self.runID == reconnectRun { self.refreshFrame() }
+            }
+            guard self.ownsSession, !self.stopping, self.runID == reconnectRun else { return }
+            do { try await playback.reconnect() }
+            catch {
+                if !Task.isCancelled, self.ownsSession, !self.stopping, self.runID == reconnectRun {
+                    self.actionMessage = error.localizedDescription
+                }
+            }
+        }
     }
     // Explicit native verification only. Reuse the production actor's bounded
     // diagnostic snapshot; ordinary operation does not record player metadata.
@@ -268,6 +287,37 @@ public final class LyricAppModel: ObservableObject {
     }
     public func openAutomationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") { NSWorkspace.shared.open(url) }
+    }
+    @Published public private(set) var requestingPlayerAuthorization = false
+    @Published public private(set) var authorizingPlayer: PlayerID?
+    // Last explicit native authorization result, not a conclusion from playback.
+    // Keep this separate from song-scoped actionMessage and do not persist stale
+    // permission assumptions across launches or replace another player's result.
+    @Published public private(set) var playerAuthorizationResults: [PlayerID: Int32] = [:]
+    public func requestPlayerAuthorization(_ player: PlayerID) {
+        guard player == .appleMusic || player == .spotify,
+              ownsSession, !requestingPlayerAuthorization else { return }
+        requestingPlayerAuthorization = true
+        authorizingPlayer = player
+        Task { [weak self, playback] in
+            let result = await playback.authorize(player)
+            guard let self else { return }
+            requestingPlayerAuthorization = false
+            authorizingPlayer = nil
+            recordPlayerAuthorizationResult(result, for: player)
+            if result == 0 { reconnect() }
+        }
+    }
+    func recordPlayerAuthorizationResult(_ result: Int32, for player: PlayerID) {
+        guard player == .appleMusic || player == .spotify else { return }
+        playerAuthorizationResults[player] = result
+        // Preserve the standalone product's existing message presentation.
+        switch result {
+        case 0: actionMessage = "已允许访问播放器。播放一首歌后，音乐板会自动出现。"
+        case -600: actionMessage = "请先打开这个播放器，再点击允许访问。"
+        case -1743: actionMessage = "播放器访问未获允许。其他功能仍可使用；可在系统设置的「隐私与安全性 → 自动化」中重新允许。"
+        default: actionMessage = "暂时无法连接播放器（\(result)）。请打开播放器后重试。"
+        }
     }
     public func perform(_ command: TransportCommand) {
         guard ownsSession, !stopping, !isPerformingCommand, let expected = snapshot.selection else { return }
@@ -486,7 +536,8 @@ public final class LyricAppModel: ObservableObject {
         }
     }
     private func rebuildLeadCues() {
-        let cues = document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? []
+        let cues = (document?.lanes.filter { $0.kind == .lead }.flatMap(\.cues) ?? [])
+            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         let timedCues = document?.lanes.filter { $0.kind == .lead || $0.kind == .background }.flatMap(\.cues) ?? []
         cueBoundaryCache = Array(Set(timedCues.flatMap {
             [$0.sourceStartMS, $0.sourceEndMS].compactMap { $0 }

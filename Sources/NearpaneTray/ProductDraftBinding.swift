@@ -162,7 +162,7 @@ struct ProductDraftBinding: Codable, Equatable, Sendable {
 
 enum ImportedAttachmentError: Error { case previousAttempt }
 
-@MainActor final class ProductDraftExecutor: WebClickTargetPinning {
+@MainActor final class ProductDraftExecutor: LegacyDraftTargetPinning {
     typealias Arm = @MainActor (ImportedAsset) throws -> ProductDraftBinding
     typealias Selected = @MainActor (ProductDraftBinding) throws -> Void
     typealias Inspect = @MainActor (CandidateDraftRoute) throws -> Task<Bool, Error>
@@ -176,7 +176,7 @@ enum ImportedAttachmentError: Error { case previousAttempt }
         let binding: ProductDraftBinding, identity: ObservationIdentity, invocation: UUID
     }
     private let claims: URL
-    private let base: any WebClickTargetPinning
+    private let base: any LegacyDraftTargetPinning
     private let guardSource: String
     private let arm: Arm, selected: Selected
     private let inspect: Inspect
@@ -185,7 +185,7 @@ enum ImportedAttachmentError: Error { case previousAttempt }
     private var generation = UUID()
     private var cached: (original: String, program: WebPageProgram)?
 
-    init(root: URL, base: any WebClickTargetPinning, guardSource: String,
+    init(root: URL, base: any LegacyDraftTargetPinning, guardSource: String,
          arm: Arm? = nil, selected: Selected? = nil, inspect: Inspect? = nil) {
         claims = root.appendingPathComponent("draft-input-claims", isDirectory: true)
         self.base = base
@@ -193,8 +193,8 @@ enum ImportedAttachmentError: Error { case previousAttempt }
         self.arm = arm ?? { try ProductDraftBinding.arm($0, guardSource: guardSource) }
         self.selected = selected ?? { try $0.requireSelected() }
         self.inspect = inspect ?? { route in
-            guard let browser = base as? ChromeAppleEventsExecutor else { throw WebAdapterError.invalidTarget }
-            return try browser.inspectOriginalEntry(session: route.session, window: route.window, tab: route.tab, url: route.url)
+            // Discovery-only experiments are not a public attachment platform.
+            throw WebAdapterError.invalidTarget
         }
     }
 
@@ -264,12 +264,7 @@ enum ImportedAttachmentError: Error { case previousAttempt }
         try selected(b)
         let current = generation
         let capture: Task<TargetLease, Error>
-        if let browser = base as? ChromeAppleEventsExecutor {
-            guard let nonce = UUID(uuidString: b.nonce) else { throw WebAdapterError.invalidTarget }
-            capture = try browser.targetForClick(program: program, witnessID: nonce)
-        } else {
-            capture = try base.targetForClick(program: program)
-        }
+        capture = try base.targetForClick(program: program)
         return Task {
             let target = try await withTaskCancellationHandler { try await capture.value } onCancel: { capture.cancel() }
             try Task.checkCancellation()

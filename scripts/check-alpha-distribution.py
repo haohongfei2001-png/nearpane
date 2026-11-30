@@ -139,7 +139,7 @@ def inspect(app):
                               designatedRequirement=requirement(sign))
     if "MacOS/" + info["CFBundleExecutable"] not in inventory:
         raise ValueError("Host missing from inventory")
-    if version(info["CFBundleShortVersionString"]) >= (5, 9, 0):
+    if info.get("NearpaneUpdateMode") == "automatic" or version(info["CFBundleShortVersionString"]) >= (5, 9, 0):
         update_runtime.validate_layout(app)
         for relative, identifier in update_runtime.COMPONENTS:
             signature = cmd("/usr/bin/codesign", "-dv", str(app / relative))
@@ -157,11 +157,7 @@ def inspect(app):
         runpaths = set(re.findall(r"cmd LC_RPATH\s+cmdsize \d+\s+path (.+?) \(offset", load))
         if "@executable_path/../Frameworks" not in runpaths or runpaths - {"@executable_path/../Frameworks", "/usr/lib/swift"}:
             raise ValueError("Host contains a development framework runpath")
-        for key, expected in {"SURequireSignedFeed": True, "SUVerifyUpdateBeforeExtraction": True,
-                              "SUSignedFeedFailureExpirationInterval": 0, "SUAllowsAutomaticUpdates": False,
-                              "SUAutomaticallyUpdate": False, "SUScheduledCheckInterval": 86400}.items():
-            if info.get(key) != expected:
-                raise ValueError("Unsafe update setting: " + key)
+        update_runtime.validate_configuration(info)
     automation = contents / "Helpers/NearpaneAutomation"
     if version(info["CFBundleShortVersionString"]) >= (5, 8, 0):
         bound = info.get("NearpaneAutomationSHA256", {})

@@ -1,0 +1,140 @@
+{
+  "automaticUpdateSettings": {
+    "automaticChecks": true,
+    "automaticDownloads": true,
+    "engineeringMarkerAbsent": true,
+    "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "statusText": "每天自动检查并在后台下载更新，准备完成后在正常退出时安装；不会为更新主动中断当前任务。",
+    "updateMode": "automatic",
+    "version": "版本 0.0.0（101）"
+  },
+  "candidate": {
+    "build": 101,
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "bundleTreeSHA256": "706c2c15f737eae0de5073751014ee5aa672c4c47ead509c4cc9de1a8472c036",
+    "dmgSHA256": "a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+    "gatekeeper": "ACCEPTED_NOTARIZED_DEVELOPER_ID",
+    "hostExecutableSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "installedPath": "/Applications/Nearpane.app",
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "previousManualBackupRecorded": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/previous-manual-7f1a316.app",
+    "previousManualCandidate": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+    "staple": "VALID",
+    "version": "0.0.0"
+  },
+  "completedAt": "2026-11-29T15:22:29.464979+00:00",
+  "decision": "HOLD",
+  "format": 1,
+  "nativeLifecycle": {
+    "exitEvidenceBoundary": "normal terminate accepted + subsequent original-process absence + separately identified restart; no kernel exit status observed and no CI exit code inherited",
+    "firstBirthMicros": 402551,
+    "firstBirthSeconds": 1795965610,
+    "firstPID": 48421,
+    "homeOverride": false,
+    "nativeExitCode": "NOT_OBSERVED",
+    "normalTerminateAccepted": true,
+    "oldProcessObservedAbsent": true,
+    "restartedBirthMicros": 8950,
+    "restartedBirthSeconds": 1795965747,
+    "restartedPID": 48517,
+    "sameFirstIdentityBoundToQuitRequest": true,
+    "sameInstalledPathAndLiveCodeAfterRestart": true
+  },
+  "notTestedByThisReceipt": [
+    "automatic_update_delivery_and_install_cycle",
+    "controlled_product_screenshot_capture_collection_and_self_exclusion",
+    "real_browser_two_attachments_no_send_and_drag",
+    "permission_deny_reauthorize_recover",
+    "website_host_download"
+  ],
+  "observedRestartWindows": [
+    {
+      "bounds": [
+        500,
+        209,
+        920,
+        692
+      ],
+      "layer": 0,
+      "number": 126164,
+      "onScreen": true
+    },
+    {
+      "bounds": [
+        1664,
+        46,
+        240,
+        192
+      ],
+      "layer": 3,
+      "number": 126165,
+      "onScreen": true
+    }
+  ],
+  "privacy": {
+    "lyricsIncluded": false,
+    "privatePreferencesRead": false,
+    "privateTestURLsIncluded": false,
+    "rawProfilesCopied": false,
+    "screenshotsIncluded": false,
+    "verificationControlledUIOrProcesses": false
+  },
+  "profileReadback": {
+    "activeGenerationUnchanged": true,
+    "comparisonBasis": "installed-final-readback.json from the native verifier; private profile/preferences were not copied or re-read here",
+    "comparisonBoundary": "active generation and existing module choices only; no claim that every personal file was independently compared",
+    "modulePreferencesUnchanged": true,
+    "musicEnabled": true
+  },
+  "rawEvidence": [
+    {
+      "byteCount": 2984,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installation.json",
+      "sha256": "c6bc99026d7b10b7ea1c8f08dc98e1ddd6026ef927f2cff39551421aaa5278dd"
+    },
+    {
+      "byteCount": 376,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-automatic-settings.json",
+      "sha256": "028771551dd6e6c28d8130d245abd6d0f8b4187e6e0c56026ead6330b4ee6253"
+    },
+    {
+      "byteCount": 904,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-final-readback.json",
+      "sha256": "f5adbaf6f733d8f00c58ba18adde8db631b555080f08ede7235cf1325aad4046"
+    },
+    {
+      "byteCount": 1277,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-live-session.json",
+      "sha256": "f7d66d1a140d598a8b2d7355dd9c16e94e5caa2627e62b87c70c858bdcc683dc"
+    },
+    {
+      "byteCount": 1679,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-normal-quit.json",
+      "sha256": "8b95fe731847c47a406ea6ae8701e419015c42a01c74e29754a792dedcc74e04"
+    },
+    {
+      "byteCount": 1271,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-restarted-session.json",
+      "sha256": "a6dad685cc12e2d964edc968a598e3f7866c21e3012e94a37ca490000a4d5cb4"
+    },
+    {
+      "byteCount": 625,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/installed-restarted-windows.json",
+      "sha256": "200738b0292a2305bf23b43d3c3e0799aa83ecd8fae130f80fb63487c16b75b9"
+    },
+    {
+      "byteCount": 67,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/gatekeeper.txt",
+      "sha256": "f1407b50fc8447eae18a88319a82b0daf1f99366b32bf324b0dac0f4c70fd208"
+    },
+    {
+      "byteCount": 67,
+      "path": "/private/tmp/nearpane-auto-update-20261129/acceptance/installed-final-51e81b8/staple.txt",
+      "sha256": "0186b22573df2e38f2210b44ed7fddf5befb65084e88ef744dc90478212927a3"
+    }
+  ],
+  "scope": "read_only_cross_check_of_final_local_installation_automatic_settings_normal_restart_and_recorded_profile_choices; not_a_new_UI_execution_or_automatic_update_cycle_test",
+  "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+  "status": "PASS_INSTALLED_NORMAL_RESTART_AND_CHOICES_INDEPENDENTLY_VERIFIED",
+  "verifiedAt": "2026-11-29T15:27:56.059799+00:00"
+}

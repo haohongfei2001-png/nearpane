@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "kind": "live-website-deployment-verification",
+  "url": "https://nearpane.com/",
+  "releaseStatus": "HOLD",
+  "source": {
+    "commit": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+    "websiteTree": "8b72e19cc7478dce4719de24b9c285d2c45fd774",
+    "pullRequest": "https://github.com/haohongfei2001-png/nearpane/pull/28",
+    "merged": true,
+    "mergeCommit": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5"
+  },
+  "deployment": {
+    "workflow": ".github/workflows/publish-nearpane-website.yml",
+    "runID": 46232466099,
+    "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46232466099",
+    "event": "workflow_dispatch",
+    "status": "completed",
+    "conclusion": "success",
+    "completedAt": "2026-11-29T06:13:13Z",
+    "environmentURL": "https://nearpane.com/",
+    "deploymentID": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+    "initialRun": {
+      "runID": 46232281183,
+      "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46232281183",
+      "conclusion": "failure",
+      "attempt1": "Uploaded artifact was not yet discoverable by deploy-pages.",
+      "attempt2": "Rerun produced two artifacts named github-pages; deploy-pages rejected ambiguity."
+    },
+    "recovery": "A new workflow_dispatch run used the unchanged existing GitHub Pages workflow."
+  },
+  "http": {
+    "kind": "live-website-http-source-verification",
+    "checkedAt": "2026-11-29T06:13:12.216975+00:00",
+    "url": "https://nearpane.com/",
+    "sourceCommit": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+    "websiteTree": "8b72e19cc7478dce4719de24b9c285d2c45fd774",
+    "checks": [
+      {
+        "path": "index.html",
+        "url": "https://nearpane.com/",
+        "expectedSHA256": "b534de3b191f657aeb6e321e2fe5310dd9aea1b3126eb759595e33738696fc86",
+        "expectedBytes": 19084,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/",
+        "contentType": "text/html; charset=utf-8",
+        "sha256": "b534de3b191f657aeb6e321e2fe5310dd9aea1b3126eb759595e33738696fc86",
+        "bytes": 19084,
+        "matchesSource": true
+      },
+      {
+        "path": "help.html",
+        "url": "https://nearpane.com/help.html",
+        "expectedSHA256": "01797618405fef6c6f3b6ec221a201c1b5f13f628ec4804e2a2298d92a364188",
+        "expectedBytes": 8150,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/help.html",
+        "contentType": "text/html; charset=utf-8",
+        "sha256": "01797618405fef6c6f3b6ec221a201c1b5f13f628ec4804e2a2298d92a364188",
+        "bytes": 8150,
+        "matchesSource": true
+      },
+      {
+        "path": "release-notes.html",
+        "url": "https://nearpane.com/release-notes.html",
+        "expectedSHA256": "a1115c6bc543ff0927f7eac1a0cce8611169f9732a2ae1038a367ff0d472b0c1",
+        "expectedBytes": 6272,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/release-notes.html",
+        "contentType": "text/html; charset=utf-8",
+        "sha256": "a1115c6bc543ff0927f7eac1a0cce8611169f9732a2ae1038a367ff0d472b0c1",
+        "bytes": 6272,
+        "matchesSource": true
+      },
+      {
+        "path": "privacy.html",
+        "url": "https://nearpane.com/privacy.html",
+        "expectedSHA256": "229e2f3d18bba519425ee07cd69d22976202eb86dbc23181eabf339b12f348c1",
+        "expectedBytes": 5410,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/privacy.html",
+        "contentType": "text/html; charset=utf-8",
+        "sha256": "229e2f3d18bba519425ee07cd69d22976202eb86dbc23181eabf339b12f348c1",
+        "bytes": 5410,
+        "matchesSource": true
+      },
+      {
+        "path": "credits.html",
+        "url": "https://nearpane.com/credits.html",
+        "expectedSHA256": "eb7042f253a9dffcb770ac99a322de13241466ee4210acdfab9910c8d2652cc1",
+        "expectedBytes": 4612,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/credits.html",
+        "contentType": "text/html; charset=utf-8",
+        "sha256": "eb7042f253a9dffcb770ac99a322de13241466ee4210acdfab9910c8d2652cc1",
+        "bytes": 4612,
+        "matchesSource": true
+      },
+      {
+        "path": "release.json",
+        "url": "https://nearpane.com/release.json",
+        "expectedSHA256": "a6b37927cf0a2df2c8ff98d84c3c7be62a5be5c99b01106eb29a637a9bfd4835",
+        "expectedBytes": 530,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/release.json",
+        "contentType": "application/json; charset=utf-8",
+        "sha256": "a6b37927cf0a2df2c8ff98d84c3c7be62a5be5c99b01106eb29a637a9bfd4835",
+        "bytes": 530,
+        "matchesSource": true,
+        "releaseStatus": "HOLD",
+        "download": null,
+        "noReleaseArtifact": true
+      },
+      {
+        "path": "assets/styles.css",
+        "url": "https://nearpane.com/assets/styles.css",
+        "expectedSHA256": "88e4389618c0e633d0df695e825902470d7bb120ef4deea287b8dca3618d6b7b",
+        "expectedBytes": 30610,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/styles.css",
+        "contentType": "text/css; charset=utf-8",
+        "sha256": "88e4389618c0e633d0df695e825902470d7bb120ef4deea287b8dca3618d6b7b",
+        "bytes": 30610,
+        "matchesSource": true
+      },
+      {
+        "path": "assets/app.js",
+        "url": "https://nearpane.com/assets/app.js",
+        "expectedSHA256": "7b9666136ed58e8e1abec1635ea20860397a81a633c1b2b6924f0baddfeab256",
+        "expectedBytes": 8008,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/app.js",
+        "contentType": "application/javascript; charset=utf-8",
+        "sha256": "7b9666136ed58e8e1abec1635ea20860397a81a633c1b2b6924f0baddfeab256",
+        "bytes": 8008,
+        "matchesSource": true
+      },
+      {
+        "path": "assets/release.js",
+        "url": "https://nearpane.com/assets/release.js",
+        "expectedSHA256": "5b4c9e3ef30b9e7f632f03337440846fe770061e940f58230fec358af79a623b",
+        "expectedBytes": 4359,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/release.js",
+        "contentType": "application/javascript; charset=utf-8",
+        "sha256": "5b4c9e3ef30b9e7f632f03337440846fe770061e940f58230fec358af79a623b",
+        "bytes": 4359,
+        "matchesSource": true
+      },
+      {
+        "path": "assets/music/provenance.json",
+        "url": "https://nearpane.com/assets/music/provenance.json",
+        "expectedSHA256": "2fabfa9af0bbbe6bfa659c97e01eac926198d75f3ac1c220845c1a4111482313",
+        "expectedBytes": 2366,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/music/provenance.json",
+        "contentType": "application/json; charset=utf-8",
+        "sha256": "2fabfa9af0bbbe6bfa659c97e01eac926198d75f3ac1c220845c1a4111482313",
+        "bytes": 2366,
+        "matchesSource": true
+      },
+      {
+        "path": "assets/music/desktop-controls.webp",
+        "url": "https://nearpane.com/assets/music/desktop-controls.webp",
+        "expectedSHA256": "d629d0d575a45878b92f3f535ee98159b30218ee6d009fbba82a5e11cc761995",
+        "expectedBytes": 1745668,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/music/desktop-controls.webp",
+        "contentType": "image/webp",
+        "sha256": "d629d0d575a45878b92f3f535ee98159b30218ee6d009fbba82a5e11cc761995",
+        "bytes": 1745668,
+        "matchesSource": true
+      },
+      {
+        "path": "assets/music/desktop-reading.webp",
+        "url": "https://nearpane.com/assets/music/desktop-reading.webp",
+        "expectedSHA256": "9127137ab41fb2b80855f4e88a116312cd90e0f85e9c9de9eb1c7d6536838d01",
+        "expectedBytes": 1736904,
+        "httpStatus": 200,
+        "finalURL": "https://nearpane.com/assets/music/desktop-reading.webp",
+        "contentType": "image/webp",
+        "sha256": "9127137ab41fb2b80855f4e88a116312cd90e0f85e9c9de9eb1c7d6536838d01",
+        "bytes": 1736904,
+        "matchesSource": true
+      }
+    ],
+    "passed": true
+  },
+  "browser": {
+    "kind": "isolated-static-site-browser-test",
+    "sourceCommit": "e90db0fe9a2caa432af81c71d4fec69c5e8f3ea5",
+    "browser": "Chrome/158.0.8127.38",
+    "baseURL": "https://nearpane.com/",
+    "date": "2026-11-29T06:14:10.171Z",
+    "checks": [
+      {
+        "viewport": "desktop",
+        "size": [
+          1440,
+          1000
+        ],
+        "musicImmediatelyAfterHero": true,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "HOLDExposesNoDownload": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      },
+      {
+        "viewport": "mobile",
+        "size": [
+          390,
+          844
+        ],
+        "musicImmediatelyAfterHero": true,
+        "realImagesLoaded": true,
+        "modeSwitchPassed": true,
+        "HOLDExposesNoDownload": true,
+        "allHelpPagesLoadWithoutOverflow": true
+      }
+    ],
+    "screenshots": [
+      {
+        "file": "desktop-hero.png",
+        "sha256": "953970a7691bfdaa3871f2b9214b25859ed3cc9b3b38ecca1c46ee0ece370fbd",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "desktop-music.png",
+        "sha256": "686d3bdc8d71bfe2f9e94fe38bf60000ba0bd5d51d27de830dcb49e4f2a0a974",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "desktop-reading.png",
+        "sha256": "6c87b7e2d7303a93ee3ae88b9ef8f2bf7c4b5a9d840af79c4c7cf699a8244c94",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "desktop-release.png",
+        "sha256": "a647c1d7ce7f5a674daffa56642b537c7c39dd48e1a7e169e8e8bd12f2f9042c",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "desktop-help.png",
+        "sha256": "f55ddbb7f46e7f2b8dc1c6f09fc21945017a2b646b42eed560e2211a9ca1d6e8",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "mobile-hero.png",
+        "sha256": "4d74eedb436cf2b9738fd04ac2110e31d72ea1afc8e7091272f1c8d33c74bb58",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "mobile-music.png",
+        "sha256": "742ecf7af4573a291cb081d24c637c13816d97755d04db79432df88e862e7ff3",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "mobile-reading.png",
+        "sha256": "d33df2f8b670657c9e04de48625656f66b1610f27cc4a878b969fe35ac9a8480",
+        "matchesLocalPreview": true
+      },
+      {
+        "file": "mobile-release.png",
+        "sha256": "da05aef3daef9d80c70a5b275a8616142a52192d7e48b5c227044248bf2101f2",
+        "matchesLocalPreview": true
+      }
+    ],
+    "errors": [],
+    "passed": true,
+    "testSHA256": "497210b2f93c7fdffd724139cfd1870896647f23f36f0bf6cdf772ec66f3d8d0",
+    "exitCode": 0
+  },
+  "branchCleanup": {
+    "branch": "release/0.0.0-website-20261129",
+    "mergedPR": 28,
+    "deleted": true,
+    "readback": "GitHub ref GET returned 404 after gh api DELETE exited 0; no open PR used this branch."
+  },
+  "scope": "Live static website only. Does not certify Nearpane app functionality, native product UI, permissions, signing, notarization, Gatekeeper, or an installable release package.",
+  "screenshotStorage": "All nine online screenshots are byte-identical to the previously recorded local preview; no duplicate screenshots added.",
+  "passed": true
+}
