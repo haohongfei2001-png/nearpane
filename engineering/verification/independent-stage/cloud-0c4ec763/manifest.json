@@ -92,7 +92,7 @@
       "storedSHA256": "aa6ecb949218f9f680aea7dc61e19b42200a66ee256e01bca7a2bbb74be9886c"
     },
     {
-      "path": "abba/01-A-d9031822/worker-lifecycle.json.gz",
+      "path": "abba/01-A-d9031822/spaces-lifecycle-69c1afda-9724-4701-84b9-ace8b13578f6.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/01-A-d9031822/product/profile/Nearpane/spaces-lifecycle-69c1afda-9724-4701-84b9-ace8b13578f6.json",
       "sourceBytes": 1103,
@@ -146,7 +146,7 @@
       "storedSHA256": "50f6f4e6e01bc524a2af781b68d9f6420b132e52fb7d4c7fdbbdfaf47ccde993"
     },
     {
-      "path": "abba/02-B-0c4ec763/worker-lifecycle.json.gz",
+      "path": "abba/02-B-0c4ec763/spaces-lifecycle-fab4a245-87d9-4bce-a137-b5f86316032a.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/02-B-0c4ec763/product/profile/Nearpane/spaces-lifecycle-fab4a245-87d9-4bce-a137-b5f86316032a.json",
       "sourceBytes": 1103,
@@ -200,7 +200,7 @@
       "storedSHA256": "da794c47b18c8b75449fc7aa98bfd663295f2b160fae482c2eeef6b308fac744"
     },
     {
-      "path": "abba/03-B-0c4ec763/worker-lifecycle.json.gz",
+      "path": "abba/03-B-0c4ec763/spaces-lifecycle-62803231-8a1d-4099-8780-1d98dfb9fccb.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/03-B-0c4ec763/product/profile/Nearpane/spaces-lifecycle-62803231-8a1d-4099-8780-1d98dfb9fccb.json",
       "sourceBytes": 1103,
@@ -209,7 +209,7 @@
       "storedSHA256": "444b7568f8d21481ff3f47162fd10c689b5c16d8417313595fc726748dbccbcd"
     },
     {
-      "path": "abba/03-B-0c4ec763/worker-lifecycle.json.gz",
+      "path": "abba/03-B-0c4ec763/spaces-lifecycle-79f36cc2-1030-4f92-9ddc-fd2671788e2d.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/03-B-0c4ec763/product/profile/Nearpane/spaces-lifecycle-79f36cc2-1030-4f92-9ddc-fd2671788e2d.json",
       "sourceBytes": 1103,
@@ -218,7 +218,7 @@
       "storedSHA256": "c3973f3a9b20702eaf325764f27d990014531f7dcc688a954aa04a5c70d9d6fb"
     },
     {
-      "path": "abba/03-B-0c4ec763/worker-lifecycle.json.gz",
+      "path": "abba/03-B-0c4ec763/spaces-lifecycle-69fc425d-402b-4821-a3fc-1997e5ba6e45.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/03-B-0c4ec763/product/profile/Nearpane/spaces-lifecycle-69fc425d-402b-4821-a3fc-1997e5ba6e45.json",
       "sourceBytes": 1103,
@@ -272,7 +272,7 @@
       "storedSHA256": "97146ddc41803e11e8370554fcc5f69d02a8791277880c2caaa3ad17dc8e46d8"
     },
     {
-      "path": "abba/04-A-d9031822/worker-lifecycle.json.gz",
+      "path": "abba/04-A-d9031822/spaces-lifecycle-e913196d-0b41-4bd5-b99a-e9468ccc7198.json.gz",
       "artifactID": 15329485666,
       "sourceMember": "independent-comparison/04-A-d9031822/product/profile/Nearpane/spaces-lifecycle-e913196d-0b41-4bd5-b99a-e9468ccc7198.json",
       "sourceBytes": 1103,
