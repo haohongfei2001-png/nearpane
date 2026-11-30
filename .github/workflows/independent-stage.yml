@@ -84,7 +84,17 @@ jobs:
             python3 -B scripts/acceptance/independent-stage/run.py "$root/parked" "${args[@]}" "$second_flag" --archive "$archive"
             exit "$first_exit"
           fi
-          if [[ "$APPLICATION_HIDE" == true ]]; then args+=(--application-hide); fi
+          if [[ "$APPLICATION_HIDE" == true ]]; then
+            root="$RUNNER_TEMP/yellow-focus"
+            mkdir -p "$root"
+            first_exit=0
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/only" "${args[@]}" --application-hide || first_exit=$?
+            python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1]))["runtime"].get("diagnosticCleanupConfirmed") is not True)' "$root/only/summary.json"
+            archive=$(tail -n 1 "$root/only/build-engine.log")
+            test -f "$archive"
+            python3 -B scripts/acceptance/independent-stage/run.py "$root/visible" "${args[@]}" --application-hide --application-hide-visible --archive "$archive"
+            exit "$first_exit"
+          fi
           if [[ "$VISIBLE_RECEIVER" == true ]]; then args+=(--visible-receiver); fi
           if [[ "$OWNER_VISIBILITY" == true ]]; then args+=(--owner-visibility); fi
           if [[ "$PARKED_OWNER" == true ]]; then args+=(--parked-owner); fi

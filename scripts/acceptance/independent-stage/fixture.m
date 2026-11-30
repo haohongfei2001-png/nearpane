@@ -215,13 +215,18 @@ static void command(void) {
             [w orderFront:nil];
         }
         [CATransaction flush];
-    } else if ([action isEqual:@"probeUnhideWithoutActivation"]) {
+    } else if ([action isEqual:@"probeUnhideWithoutActivation"] || [action isEqual:@"probeHideSingletonOwner"]) {
         // Only this singleton fixture can undo its process-wide hide.
         double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
         if (!applicationHideProbe || documents.count!=1 || index!=0 || w!=applicationHideOriginal || !isfinite(deadline) ||
             now>=deadline || deadline-now>3 || ![request[@"pid"] isEqual:@(getpid())] ||
             ![request[@"birth"] isEqual:@(birth())] || ![request[@"number"] isEqual:@(applicationHideOriginalNumber)]) return;
-        [NSApp unhideWithoutActivation];
+        if([action isEqual:@"probeHideSingletonOwner"]) {
+            if(!w.isMiniaturized || !NSApp.isActive || NSApp.isHidden || NSApp.keyWindow || NSApp.mainWindow)return;
+            for(NSWindow *other in NSApp.windows)
+                if(other!=w&&(other.isVisible||other.isMiniaturized||other.isKeyWindow||other.isMainWindow))return;
+            [NSApp hide:nil];
+        } else [NSApp unhideWithoutActivation];
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
     } else if ([action isEqual:@"fullscreen"]) {

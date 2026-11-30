@@ -646,6 +646,7 @@ static int runScenario(NSString *configuration) {
            ![config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"]&&
+           ![config[@"yellowHandoffExperiment"] isEqual:@"applicationHideVisible"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"parkedOwner"]&&
            ![config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"]&&

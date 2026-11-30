@@ -400,7 +400,8 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
             pump(.100);
             NSDictionary *second=yellowAtHomeMinimized(target,receiver,reader);
             NSArray *afterInventory=allSpaces();
-            BOOL protected=receipt.owned==targets.count-1 && [beforeInventory isEqual:afterInventory] &&
+            NSUInteger expectedOwned=0;for(NSDictionary *other in targets)if(other!=target&&[other[@"hidden"] isEqual:@YES])expectedOwned++;
+            BOOL protected=receipt.owned==expectedOwned && [beforeInventory isEqual:afterInventory] &&
                 [first[@"verified"] boolValue] && [second[@"verified"] boolValue] &&
                 yellowKeyFront(first[@"front"],target,YES) && yellowKeyFront(second[@"front"],target,YES) &&
                 [second[@"fixture"][@"uptime"] doubleValue]>[first[@"fixture"][@"uptime"] doubleValue];
@@ -411,7 +412,8 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
             }
             NSMutableArray *bystanders=[NSMutableArray array];
             for(NSDictionary *other in targets)if(other!=target) {
-                NSDictionary *row=observe(other,[other[@"parking"] unsignedLongLongValue],NO);
+                BOOL visible=![other[@"hidden"] boolValue];
+                NSDictionary *row=observe(other,visible?home.id:[other[@"parking"] unsignedLongLongValue],visible);
                 [bystanders addObject:row];protected=protected && [row[@"verified"] boolValue];
             }
             record[@"guardedReturn"]=@{@"first":first,@"second":second,@"otherWindows":bystanders,
@@ -598,7 +600,8 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
-    BOOL applicationHide=[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
+    BOOL naturalVisible=[config[@"yellowHandoffExperiment"] isEqual:@"applicationHideVisible"];
+    BOOL applicationHide=naturalVisible||[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
     NSMutableDictionary *target=targets[applicationHide?2:0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
@@ -613,8 +616,9 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
            !fixtureConsoleAvailable()) {result[@"outcome"]=@"requiresDisposableHostedFixture";return result;}
     }
-    NSArray *visibleIndices=positive?@[@0,@2]:(applicationHide?@[@2]:@[@0]);
+    NSArray *visibleIndices=(positive||naturalVisible)?@[@0,@2]:(applicationHide?@[@2]:@[@0]);
     if(!selectOnly(visibleIndices,positive?@"yellow-visible/prepare-three-windows":@"yellow-focus/last-visible")||
+       (naturalVisible&&!prepareFixtureFocus(targets[0],@"application-hide/prior-visible-before-yellow"))||
        !prepareFixtureFocus(target,@"yellow-focus/pre-yellow"))return result;
     AXUIElementRef app=AXUIElementCreateApplication([target[@"pid"] intValue]);
     AXUIElementRef receiver=copyFixtureAXWindow(app,target);if(app)CFRelease(app);
@@ -656,7 +660,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         if(visible)CFRelease(visible);
     } else if(prepared&&applicationHide){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
-        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,ticket);result[@"applicationHide"]=trial;
+        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,ticket,naturalVisible);result[@"applicationHide"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;

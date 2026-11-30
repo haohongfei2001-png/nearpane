@@ -94,7 +94,8 @@ static NSDictionary *yellowVisibilitySample(NSDictionary *target,AXUIElementRef 
     NSInteger tiles=yellowOriginalDockTiles(target);
     NSMutableArray *others=[NSMutableArray array];BOOL bystanders=YES;
     for(NSDictionary *other in targets)if(other!=target){
-        NSDictionary *row=observe(other,[other[@"parking"] unsignedLongLongValue],NO);
+        BOOL visible=![other[@"hidden"] boolValue];
+        NSDictionary *row=observe(other,visible?home.id:[other[@"parking"] unsignedLongLongValue],visible);
         [others addObject:row];bystanders=bystanders&&[row[@"verified"] boolValue];
     }
     NSDictionary *closing=yellowFront(target,receiver,reader);
@@ -102,9 +103,10 @@ static NSDictionary *yellowVisibilitySample(NSDictionary *target,AXUIElementRef 
         [fixture[@"active"] isEqual:@YES]&&[fixture[@"key"] isEqual:@NO]&&[fixture[@"main"] isEqual:@NO];
     BOOL originalFocus=yellowKeyFront(opening,target,NO)&&yellowKeyFront(closing,target,NO)&&
         [fixture[@"active"] isEqual:@YES]&&[fixture[@"key"] isEqual:@YES];
+    BOOL currentEpoch=np_engine_epoch(engine,&e)==NP_OK&&e==epoch;
     BOOL bound=(noFocus||originalFocus)&&[binding[@"originalIdentity"] boolValue]&&[binding[@"frameMatches"] boolValue]&&
         [binding[@"minimized"] isKindOfClass:NSNumber.class]&&[binding[@"minimized"] isEqual:fixture[@"miniaturized"]]&&
-        np_engine_epoch(engine,&e)==NP_OK&&e==epoch&&current==1&&same&&bystanders&&validCG;
+        currentEpoch&&current==1&&same&&bystanders&&validCG;
     BOOL known=bound&&forward==1&&spaces[0]==home.id&&reverse>=0&&matches==1;
     BOOL removed=bound&&forward==0&&reverse>=0&&matches==0;
     return @{@"start":@(start),@"end":@(yellowNow()),@"known":@(known),@"confirmedMissingMembership":@(removed),@"noFocus":@(noFocus),@"originalFocus":@(originalFocus),

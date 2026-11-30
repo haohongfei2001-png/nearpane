@@ -716,7 +716,7 @@ def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "mixedSelection", "naturalSibling"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -731,6 +731,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if application_hide_visible and not application_hide:
+        raise ValueError("visible application control requires the isolated app hide arm")
     if application_hide and (not yellow_focus or any((fresh_parked_owner, original_dock, original_raise, parked_owner, home_then_hide, owner_visibility, visible_receiver))):
         raise ValueError("application hide requires its own hosted diagnostic")
     if fresh_parked_owner and (not yellow_focus or original_dock or original_raise or parked_owner or home_then_hide or owner_visibility or visible_receiver):
@@ -787,7 +789,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["yellowHandoffExperiment"] = "visibleReceiver" if visible_receiver else "appFrontmost"
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
         if application_hide:
-            config["yellowHandoffExperiment"] = "applicationHide"
+            config["yellowHandoffExperiment"] = "applicationHideVisible" if application_hide_visible else "applicationHide"
             env["NEARPANE_YELLOW_APPLICATION_HIDE"] = "1"
         if original_dock:
             config["yellowHandoffExperiment"] = "originalDockRestore"
@@ -1052,13 +1054,25 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             observed = (observed and focus.get("applicationHideReturn", {}).get("confirmed") is True
                         and trial.get("observed") is True and trial.get("hideAttempts") == trial.get("unhideAttempts") == 1
                         and trial.get("appHideConfirmed") is True and trial.get("unhideAcknowledged") is True
-                        and trial.get("keyEvents") == 0 and trial.get("usedForRetirement") is False
-                        and trial.get("explicitExternalActivation") is False and trial.get("keyboardIsolation") == "UNKNOWN"
-                        and ((trial.get("independentOp14Attempts") == 0 and trial.get("nativeFocusGuard") is False
-                              and trial.get("outcome") == "originalRemainsMinimizedWithoutNativeFocusAuthority")
-                             or (trial.get("independentOp14Attempts") == 1 and trial.get("nativeFocusGuard") is True
-                                 and trial.get("outcome") == "originalParkedAfterNaturalApplicationHandoff"
-                                 and len(trial.get("hiddenReadbacks", [])) == 2)))
+                        and trial.get("usedForRetirement") is False and trial.get("explicitExternalActivation") is False
+                        and trial.get("ownerHideAcknowledged") is True and trial.get("visibleFixtureControl") is application_hide_visible)
+            if trial.get("independentOp14Attempts") == 0:
+                observed = (observed and trial.get("keyEvents") == 0 and trial.get("keyboardIsolation") == "UNKNOWN"
+                            and (trial.get("outcome") == "originalRemainsMinimizedWithoutNativeFocusAuthority"
+                                 and trial.get("nativeFocusGuard") is False or application_hide_visible
+                                 and trial.get("outcome") == "systemSelectedAnotherForegroundProcess"))
+            else:
+                observed = (observed and trial.get("independentOp14Attempts") == 1 and trial.get("nativeFocusGuard") is True
+                            and len(trial.get("hiddenReadbacks", [])) == 2)
+                if application_hide_visible:
+                    key = trial.get("independentKeyboard", {})
+                    observed = (observed and trial.get("outcome") == "naturallySelectedVisibleFixtureReceivedKey"
+                                and trial.get("keyboardIsolation") == "onlyEnrolledVisibleFixtureReceived" and trial.get("keyEvents") == 1
+                                and key.get("verified") is True and key.get("appDeliveries") == 1 and key.get("appUnassignedDeliveries") == 0
+                                and key.get("receiverWindows") == [engine.get("enrolledWindows", [{}])[0].get("number")])
+                else:
+                    observed = (observed and trial.get("outcome") == "originalParkedAfterNaturalApplicationHandoff"
+                                and trial.get("keyboardIsolation") == "UNKNOWN" and trial.get("keyEvents") == 0)
         if original_dock:
             observed = observed and original_dock_observed(engine.get("yellowFocus", {}).get("originalDockRestore", {}))
         if original_raise:
@@ -1066,7 +1080,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -1087,6 +1101,7 @@ def main():
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
+    p.add_argument("--application-hide-visible", action="store_true", help="leave the pre-yellow enrolled prior app visible during the application hide arm")
     p.add_argument("--application-hide", action="store_true", help="hide only the singleton fixture process, then unhide its own windows without activation")
     p.add_argument("--fresh-parked-owner", action="store_true", help="start a fresh ordinary-HIDE/owner diagnostic without a native minimize or clear")
     p.add_argument("--original-dock", action="store_true", help="measure the public original-window relationship of its Dock miniature before any action")
@@ -1100,6 +1115,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.application_hide_visible and not a.application_hide:
+        p.error("--application-hide-visible requires --application-hide")
     if a.application_hide and (not a.yellow_focus or any((a.fresh_parked_owner, a.original_dock, a.original_raise, a.parked_owner, a.home_then_hide, a.owner_visibility, a.visible_receiver))):
         p.error("--application-hide requires its own --yellow-focus run")
     if a.fresh_parked_owner and (not a.yellow_focus or a.original_dock or a.original_raise or a.parked_owner or a.home_then_hide or a.owner_visibility or a.visible_receiver):
@@ -1156,7 +1173,7 @@ def main():
                                                   product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus,
                                                   visible_receiver=a.visible_receiver, owner_visibility=a.owner_visibility, home_then_hide=a.home_then_hide,
                                                   original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock,
-                                                  fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide)
+                                                  fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide, application_hide_visible=a.application_hide_visible)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
