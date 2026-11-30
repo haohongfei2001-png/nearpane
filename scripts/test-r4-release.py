@@ -30,19 +30,28 @@ class SuccessorTests(unittest.TestCase):
 
     def test_trackpad_gate_binds_round_trips_to_the_signed_candidate(self):
         import copy
-        package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64}}
+        package = {"sourceRevision": "a" * 40, "app": {"executableSHA256": "b" * 64, "hostCDHash": "c" * 40,
+                                                    "spacesWorkerSHA256": "d" * 64}}
         actions = ("desktopSwitch", "missionControl", "appExpose")
         witness = dict(origin=10, systemTransition=11, windowsReturned=12, selectionAndFocusRestored=13)
         raw = dict(status="PASS", hostPID=801, hostBirth=123456, physicalContactSource="operatorAfterEachRoundTrip", syntheticInputs=0,
                    systemPreferenceWrites=0, preferencesUnchanged=True,
                    hostCurrentPermissions=dict(screenCapture=True, accessibility=True),
                    host=dict(bundle=release.HOST_ID, team=release.TEAM, version=release.VERSION, build=str(release.BUILD),
-                             sha256="b" * 64, source="a" * 40),
+                             sha256="b" * 64, source="a" * 40, cdhash="c" * 40),
                    platform=dict(model="Mac17,3", os="27.0", build="26A428", SIP="System Integrity Protection status: enabled."),
                    plan=dict.fromkeys(actions, "THREE"), operatorSettings=dict.fromkeys(actions, "three"),
                    cases={f"{origin}/{action}": dict(status="PASS", operatorConfirmed=True, witness=dict(witness))
                           for origin in ("desktop", "sidebar") for action in actions})
-        raw["return"] = {"physicalTwice": True, "ledgerAndWorkers": {"workers": [{"pid": 42, "hostPID": 801, "hostBirth": 123456, "ownerVisibilityReturned": True}]}}
+        worker = {"pid": 42, "hostPID": 801, "hostBirth": 123456, "ownerVisibilityReturned": True,
+                  "lifecycleSchema": 2, "sourceRevision": "a" * 40, "hostCDHash": "c" * 40,
+                  "installedWorkerSHA256": "d" * 64, "measuredWorkerSHA256": "d" * 64,
+                  "hostExecutable": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+                  "workerExecutable": "/private/profile/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"}
+        raw["return"] = {"physicalTwice": True, "ledgerAndWorkers": {"workers": [worker]}}
+        for changes in (dict(lifecycleSchema=1), dict(measuredWorkerSHA256=None), dict(hostCDHash="e" * 40)):
+            with patch.dict(worker, changes), self.assertRaises(ValueError):
+                release.verify_physical_gestures(raw, package)
         release.verify_physical_gestures(raw, package)
         for field, value in (("status", "INCOMPLETE"), ("syntheticInputs", 1), ("preferencesUnchanged", False),
                              ("return", {"physicalTwice": True, "ledgerAndWorkers": {"neverStarted": True}}),

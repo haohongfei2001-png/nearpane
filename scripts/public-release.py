@@ -935,6 +935,7 @@ def verify_app(app, *, distribution):
     signing.gate.app_icon.verify(app)
     if R4 and distribution:
         stage["signedHostABIProbe"] = verify_r4_host_abi(app)
+        stage["hostCDHash"] = arm64_cdhash(app)
     return {"bundleIdentifier": HOST_ID, "version": VERSION, "build": BUILD,
             "executableSHA256": sha(app / "Contents/MacOS/NearpaneHost"), "bundleTreeSHA256": inventory_digest(app),
             "binaries": binaries, **stage, "scope": "package_integrity_not_product_acceptance"}
@@ -1101,6 +1102,19 @@ def inspect_installer(dmg, expected_app):
             cmd("/usr/bin/hdiutil", "detach", mount)
 
 
+def verify_installed_worker(worker, package):
+    app = package["app"]
+    require(isinstance(worker, dict) and worker.get("lifecycleSchema") == 2
+            and worker.get("hostExecutable") == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+            and isinstance(worker.get("workerExecutable"), str) and worker["workerExecutable"].startswith("/")
+            and worker["workerExecutable"].endswith("/Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine")
+            and worker.get("sourceRevision") == package["sourceRevision"]
+            and worker.get("hostCDHash") == app["hostCDHash"]
+            and worker.get("installedWorkerSHA256") == worker.get("measuredWorkerSHA256") == app["spacesWorkerSHA256"]
+            and worker.get("ownerVisibilityReturned") is True,
+            "Missing original installed worker, measured executable or visibility return")
+
+
 def verify_physical_gestures(raw, package):
     host = raw.get("host", {})
     platform = raw.get("platform", {})
@@ -1111,6 +1125,9 @@ def verify_physical_gestures(raw, package):
             and type(w.get("hostPID")) is int and w["hostPID"] > 1 and w["hostPID"] == raw.get("hostPID")
             and type(w.get("hostBirth")) is int and w["hostBirth"] > 0 and w["hostBirth"] == raw.get("hostBirth")
             and w.get("ownerVisibilityReturned") is True for w in workers), "Missing original worker visibility return")
+    for worker in workers:
+        verify_installed_worker(worker, package)
+    require(host.get("cdhash") == package["app"]["hostCDHash"], "Gesture observer did not measure the signed Host CDHash")
     require(raw.get("status") == "PASS" and raw.get("physicalContactSource") == "operatorAfterEachRoundTrip"
             and type(raw.get("syntheticInputs")) is int and raw["syntheticInputs"] == 0
             and type(raw.get("systemPreferenceWrites")) is int and raw["systemPreferenceWrites"] == 0

@@ -14,7 +14,7 @@ import sys
 import time
 import uuid
 
-from profile_return import digest, worker_returns
+from profile_return import digest, installed_worker_binding, worker_returns
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
@@ -256,6 +256,10 @@ def active_generation(profile, ready, row, executable):
         if (record["owner"] != owner or host["pid"] != ready["pid"] or host["birth"] != ready["birth"]
                 or Path(host["executable"]).resolve() != executable):
             return None
+        if record.get("schema") == 2:
+            binding = installed_worker_binding(record, paths[0].parent)
+            if binding["measuredWorkerSHA256"] != binding["installedWorkerSHA256"]:
+                return None
         return generation
     except (KeyError, OSError, ValueError, TypeError):
         return None

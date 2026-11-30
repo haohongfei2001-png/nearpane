@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import time
 
-from profile_return import digest, profile_return, worker_returns
+from profile_return import digest, installed_worker_binding, profile_return, worker_returns
 
 
 def atomic(path, value):
@@ -53,19 +53,22 @@ def retained_profile(profile, checkpoint, executable, directory):
         raise ValueError("crashedHostRetainedOwnerMissing")
     expected_host = {"pid": checkpoint["hostPID"], "birth": checkpoint["hostBirth"],
                      "executable": str(Path(executable).resolve())}
-    expected_worker = Path(executable).resolve().parent.parent / "Helpers/NearpaneSpacesEngine"
+    bundled_worker = Path(executable).resolve().parent.parent / "Helpers/NearpaneSpacesEngine"
     matches = []
     for path in profile.rglob("spaces-lifecycle-*.json"):
         if path.is_symlink() or not path.resolve().is_relative_to(profile.resolve()):
             continue
         data = path.read_bytes()
         value = json.loads(data)
-        if value.get("schema") != 1 or value.get("owner") != owner or value.get("host") != expected_host:
+        if value.get("owner") != owner or value.get("host") != expected_host:
             continue
+        binding = installed_worker_binding(value, path.parent)
         worker = value.get("worker", {})
+        path_matches = (binding["measuredWorkerSHA256"] == binding["installedWorkerSHA256"] if binding
+                        else worker.get("executable") == str(bundled_worker))
         if (type(worker.get("pid")) is int and worker["pid"] > 1
                 and type(worker.get("birth")) is int and worker["birth"] > 0
-                and worker.get("executable") == str(expected_worker)):
+                and path_matches):
             matches.append((path, data, worker))
     if len(matches) != 1:
         raise ValueError("crashedHostWorkerLifecycleUnconfirmed")

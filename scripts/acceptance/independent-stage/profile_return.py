@@ -1,6 +1,8 @@
 """Read the persisted R4 journal and the exact final records of its original workers."""
 import hashlib
 import json
+from pathlib import Path
+import re
 import uuid
 
 
@@ -10,6 +12,45 @@ def digest(path):
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             value.update(chunk)
     return value.hexdigest()
+
+
+PUBLIC_HOST_EXECUTABLE = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+INSTALLED_WORKER = Path("Modules/Installed/com.holdsnow.nearpane.desktop/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine")
+
+
+def installed_worker_binding(record, profile):
+    """Separate an installed module record from the historical same-bundle helper."""
+    schema = record.get("schema")
+    if type(schema) is int and schema == 1 and record.get("installedWorkerSHA256") is None:
+        return {}
+    if type(schema) is not int or schema != 2:
+        raise ValueError("unsupportedWorkerLifecycleSchema")
+    host, worker = record["host"], record["worker"]
+    environment = record["owner"]["environment"]
+    pin = record["installedWorkerSHA256"]
+    expected_path = profile.resolve(strict=True) / INSTALLED_WORKER
+    if (host["executable"] != PUBLIC_HOST_EXECUTABLE or worker["executable"] != str(expected_path)
+            or host["pid"] == worker["pid"] or uuid.UUID(record["bootID"]).int == 0
+            or not re.fullmatch(r"[0-9a-f]{64}", pin)
+            or not re.fullmatch(r"[0-9a-f]{40}", environment["engineRevision"])
+            or not re.fullmatch(r"[0-9a-fA-F]{40}", environment["hostCDHash"])):
+        raise ValueError("installedWorkerOrHostMismatch")
+    # A completed older worker can have been uninstalled. Preserve its original
+    # seal, but a physical release gate also needs the current matching bytes.
+    measured = None
+    try:
+        resolved = expected_path.resolve(strict=True)
+    except FileNotFoundError:
+        if expected_path.is_symlink():
+            raise ValueError("installedWorkerSymlink")
+    else:
+        if resolved != expected_path or not expected_path.is_file():
+            raise ValueError("installedWorkerPathChanged")
+        measured = digest(expected_path)
+        if measured != pin:
+            raise ValueError("installedWorkerBytesChanged")
+    return dict(lifecycleSchema=2, installedWorkerSHA256=pin, measuredWorkerSHA256=measured,
+                sourceRevision=environment["engineRevision"], hostCDHash=environment["hostCDHash"].lower())
 
 
 def worker_returns(directory, lifecycles, required=True):
@@ -26,11 +67,12 @@ def worker_returns(directory, lifecycles, required=True):
             generation = str(uuid.UUID(record["owner"]["generation"]))
             diagnostic = path.parent / ("spaces-worker-" + nonce + ".jsonl")
             if (path.is_symlink() or not path.resolve().is_relative_to(directory.resolve())
-                    or record.get("schema") != 1 or record["owner"].get("backend") != "spaces"
+                    or record["owner"].get("backend") != "spaces"
                     or path.name != "spaces-lifecycle-" + generation + ".json"
                     or record.get("diagnostic") != diagnostic.name or diagnostic.is_symlink()
                     or not diagnostic.resolve().is_relative_to(directory.resolve())):
                 raise ValueError("workerLifecycleIdentity")
+            binding = installed_worker_binding(record, path.parent)
             with diagnostic.open("rb") as source:
                 source.seek(max(0, diagnostic.stat().st_size - 65536))
                 tail = source.read()
@@ -62,7 +104,7 @@ def worker_returns(directory, lifecycles, required=True):
                             "diagnostic": str(diagnostic.relative_to(directory)), "diagnosticSHA256": digest(diagnostic),
                             "nonce": nonce, "pid": worker["pid"], "birth": worker["birth"],
                             "hostPID": host["pid"], "hostBirth": host["birth"], "hostExecutable": host.get("executable"),
-                            "workerExecutable": worker.get("executable"), "ownerVisibilityReturned": True})
+                            "workerExecutable": worker.get("executable"), "ownerVisibilityReturned": True, **binding})
         except (OSError, ValueError, TypeError, KeyError, IndexError):
             failures.append("workerTerminalUnconfirmed:" + str(path.relative_to(directory)))
     return failures, workers
