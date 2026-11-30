@@ -33,7 +33,7 @@ async function assertRelease(page, expected) {
       ...(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {}),
       headless: true,
       userDataDir: profile,
-      args: ['--no-first-run', '--disable-extensions']
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions']
     });
     const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
     for (const viewport of [{ name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
