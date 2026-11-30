@@ -54,6 +54,9 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertIsNone(first["fixtureCDHash"])
         self.assertIsNone(first["frame"])
 
+    def test_owner_surface_census_requires_every_unfiltered_surface_and_matching_inventories(self):
+        self.assertEqual(self.issue("owner-census"), 0)
+
     def test_fullscreen_inventory_corroborates_each_repeated_id_and_preserves_both_entries(self):
         self.assertEqual(self.issue("inventory"), 0)
 

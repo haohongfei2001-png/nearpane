@@ -8,6 +8,27 @@ int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc != 4)
       return 2;
+    if (!strcmp(argv[2], "owner-census")) {
+      NPStageOwnerCensus result={0};
+      NSSet *ids=[NSSet setWithArray:@[@12,@24]];
+      NSDictionary *original=@{(id)kCGWindowNumber:@12,(id)kCGWindowOwnerPID:@100};
+      NSDictionary *other=@{(id)kCGWindowNumber:@24,(id)kCGWindowOwnerPID:@200};
+      NSDictionary *auxiliary=@{(id)kCGWindowNumber:@24,(id)kCGWindowOwnerPID:@100,(id)kCGWindowLayer:@42};
+      if (ownerCensusRows(ids,@[other,original],ids,12,100,&result)!=1 ||
+          result.owner_surfaces!=1 || !result.original_present) return 3;
+      if (ownerCensusRows(ids,@[original,auxiliary],ids,12,100,&result)!=0 ||
+          result.owner_surfaces!=2 || !result.original_present) return 4;
+      if (ownerCensusRows(ids,@[original,other],ids,24,100,&result)!=0 || result.original_present) return 5;
+      if (ownerCensusRows(ids,@[original,other],[NSSet setWithObject:@12],12,100,&result)!=-3 ||
+          ownerCensusRows(ids,@[original],ids,12,100,&result)!=-4 ||
+          ownerCensusRows(ids,@[original,original],ids,12,100,&result)!=-5 ||
+          ownerCensusRows(ids,@[original,@{(id)kCGWindowNumber:@24}],ids,12,100,&result)!=-5) return 6;
+      const void *duplicates[] = {(void *)12,(void *)12};
+      CFArrayRef raw=CFArrayCreate(NULL,duplicates,2,NULL);
+      BOOL rejected=ownerCensusIDs(raw)==nil;
+      CFRelease(raw);
+      return rejected?0:7;
+    }
     if (!strcmp(argv[2], "inventory")) {
       NPStageDesktop managed[] = {{.id=6, .kind=0}, {.id=7, .kind=4}};
       uint64_t valid[] = {7, 8, 6, 7}, ordinary[] = {6, 6, 7}, unknown[] = {6, 7, 8, 8};

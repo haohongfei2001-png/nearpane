@@ -1,7 +1,7 @@
 // Process-wide diagnostic for the single-document disposable fixture B. Never
 // send events to an app selected by macOS, or activate one to permit a write.
 #include "yellow-held-application-peer.inc"
-static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef original,YellowNumberReader reader,NSDictionary *held) {
+static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef original,YellowNumberReader reader,NSDictionary *held,BOOL measureSurfaces) {
     pid_t pid=[t[@"pid"] intValue];NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
     BOOL bound=ownerMatches(t)&&[app.bundleIdentifier isEqual:(held?@"com.holdsnow.stage-engine-fixture-a":@"com.holdsnow.stage-engine-fixture-b")];
     NSDictionary *s=readJSON([t[@"directory"] stringByAppendingPathComponent:@"state.json"]);
@@ -23,7 +23,12 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
         if(held&&CFEqual(w,(__bridge CFTypeRef)held[@"receiver"])&&number==[held[@"identity"][@"number"] unsignedIntValue])peerMatches++;
     }
     BOOL complete=originalMatches==1&&peerMatches==(held?1u:0u)&&windows.count==(held?2u:1u);
-    NSDictionary *result=@{@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
+    NPStageOwnerCensus census={0};
+    int ownerScope=measureSurfaces&&bound?np_stage_owner_surface_census([t[@"number"] unsignedIntValue],pid,[t[@"birth"] unsignedLongLongValue],&census):-1;
+    NSDictionary *result=@{@"externalOwnerSurfaces":measureSurfaces?@{@"status":@(ownerScope),@"openingCount":@(census.opening_count),
+        @"descriptionCount":@(census.description_count),@"closingCount":@(census.closing_count),
+        @"ownerSurfaceCount":ownerScope>=0?@(census.owner_surfaces):NSNull.null,
+        @"originalPresent":ownerScope>=0?@(census.original_present!=0):NSNull.null}:NSNull.null,@"axWindowsRead":@(rc),@"ownerAXCount":windows?@(windows.count):NSNull.null,
         @"allOriginalAXWindows":@(complete),@"allFixtureDocuments":@(fixture),@"primaryAXOccurrences":@(originalMatches),@"peerAXOccurrences":@(peerMatches),
         @"singletonAXWindow":@(complete&&!held),@"singletonFixture":@(fixture&&!held),@"appKitDocumentCount":@(docs.count),
         @"otherInteractiveWindows":s[@"otherInteractiveWindowCount"]?:NSNull.null,@"fixtureUptime":s[@"uptime"]?:NSNull.null,
@@ -80,11 +85,11 @@ static NSDictionary *applicationHideNaturalFront(NSDictionary *target,YellowNumb
     if(parent)CFRelease(parent);if(containing)CFRelease(containing);if(roster)CFRelease(roster);
     if(app)CFRelease(app);return r;
 }
-static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory,NSDictionary *held,BOOL duringExternalHide) {
+static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumberReader reader,NSArray *inventory,NSDictionary *held,BOOL duringExternalHide,BOOL measureSurfaces) {
     NSMutableArray *samples=[NSMutableArray array];
     for(int i=0;i<2;i++){
         pump(.10);
-        NSDictionary *s=yellowVisibilitySample(t,w,reader),*o=applicationHideOwner(t,w,reader,held);
+        NSDictionary *s=yellowVisibilitySample(t,w,reader),*o=applicationHideOwner(t,w,reader,held,measureSurfaces);
         BOOL bystanders=[s[@"bystanders"] count]==2;
         for(NSDictionary *other in s[@"bystanders"])bystanders=bystanders&&[other[@"verified"] isEqual:@YES];
         NSDictionary *peer=held?applicationHidePeer(held,reader,NO,@"application-hide/held-peer-read"):nil;
@@ -134,7 +139,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         if(!visible||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)visible,.10)!=kAXErrorSuccess)return r;
     }
     NSArray *inventory=allSpaces();if(!inventory)return r;
-    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory,held,NO);r[@"before"]=before;
+    double start=yellowNow(),deadline=start+3;NSArray *before=applicationHidePair(t,w,reader,inventory,held,NO,NO);r[@"before"]=before;
     r[@"beforeHandoffOp14Attempts"]=@0;r[@"start"]=@(start);r[@"outcome"]=@"originalApplicationScopeUnconfirmed";
     if(!applicationHidePhase(before,start,deadline,NO)||!fixtureConsoleAvailable())return r;
     for(NSDictionary *row in before){
@@ -152,7 +157,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
     if(external)r[@"externalHideBoolResult"]=@([app hide]);
     else r[@"ownerHideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeHideSingletonOwner",deadline));
     double sent=yellowNow();
-    NSArray *hidden=applicationHidePair(t,w,reader,inventory,held,external);r[@"afterHide"]=hidden;
+    NSArray *hidden=applicationHidePair(t,w,reader,inventory,held,external,NO);r[@"afterHide"]=hidden;
     BOOL hiddenConfirmed=applicationHidePhase(hidden,sent,deadline,YES);r[@"appHideConfirmed"]=@(hiddenConfirmed);
     r[@"outcome"]=@"originalApplicationUnhideUnconfirmed";
     if(!ownerMatches(t)||!fixtureConsoleAvailable())return r;
@@ -174,7 +179,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
         // Undo the owner-only diagnostic even after a delayed acknowledgment.
         r[@"unhideAttempts"]=@1;r[@"unhideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));
     }
-    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory,held,NO);
+    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory,held,NO,NO);
     r[external?@"afterExternalUnhide":@"afterUnhideWithoutActivation"]=after;
     BOOL unhideConfirmed=applicationHidePhase(after,unhidden,unhidden+3,NO);r[@"appUnhideConfirmed"]=@(unhideConfirmed);
     if(!unhideConfirmed){

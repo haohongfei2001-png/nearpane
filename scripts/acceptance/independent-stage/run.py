@@ -717,7 +717,7 @@ def parked_owner_observed(focus, sealed, nonce, *, fresh_visible=False):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False):
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -738,6 +738,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   "fixtureProcessesStarted": 0, "qualificationGranted": False}
         atomic(out / "summary.json", result)
         return result
+    if owner_census:
+        if application_hide or external_application_hide or application_hide_visible or application_hide_held_peer:
+            raise ValueError("read-only owner census must run on a separate fixture")
+        application_hide = True
     if application_hide_held_peer and (not external_application_hide or application_hide_visible):
         raise ValueError("a hidden same-owner peer requires the external isolated arm without other visible receivers")
     if external_application_hide and not application_hide:
@@ -801,6 +805,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
         if application_hide:
             config["yellowHandoffExperiment"] = "applicationHideVisible" if application_hide_visible else "applicationHide"
+            if owner_census:
+                config["yellowHandoffExperiment"] = "ownerSurfaceCensus"
             config["externalApplicationHide"] = external_application_hide
             config["applicationHideHeldPeer"] = application_hide_held_peer
             if application_hide_held_peer:
@@ -1094,7 +1100,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             except (OSError, ValueError):
                 sealed = {}
             observed = observed and parked_owner_observed(focus, sealed, nonce, fresh_visible=fresh_parked_owner)
-        if application_hide:
+        if owner_census:
+            focus = engine.get("yellowFocus", {})
+            trial = focus.get("ownerSurfaceCensus", {})
+            rows = trial.get("samples", [])
+            observed = (observed and focus.get("outcome") == "externalOwnerScopeMeasured"
+                        and focus.get("applicationHideReturn", {}).get("confirmed") is True
+                        and len(rows) == 2 and all(row.get("originalMinimizedAtHome") is True and
+                            row.get("owner", {}).get("externalOwnerSurfaces", {}).get("status") in (0, 1) for row in rows)
+                        and trial.get("productionAdmission") is False and all(trial.get(key) == 0 for key in
+                            ("applicationHideAttempts", "applicationUnhideAttempts", "retirementAttempts", "keyEvents")))
+        elif application_hide:
             focus = engine.get("yellowFocus", {})
             trial = focus.get("applicationHide", {})
             observed = (observed and focus.get("applicationHideReturn", {}).get("confirmed") is True
@@ -1161,7 +1177,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         if home_then_hide:
             observed = observed and home_hide_observed(engine.get("yellowFocus", {}).get("homeThenHide", {}))
         result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
-                      diagnostic={"applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
+                      diagnostic={"ownerSurfaceCensus": "yellow-owner-census", "applicationHideVisible": "yellow-application-hide-visible", "applicationHide": "yellow-application-hide", "freshParkedOwner": "fresh-parked-owner", "originalDockRestore": "yellow-dock-identity", "parkedOwner": "yellow-parked-owner", "originalRaise": "yellow-original-raise", "homeThenHide": "yellow-home-hide", "ownerVisibility": "yellow-owner-visibility",
                                   "visibleReceiver": "yellow-visible"}.get(config["yellowHandoffExperiment"], "yellow-focus"),
                       qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
@@ -1183,6 +1199,7 @@ def main():
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
     p.add_argument("--application-hide-held-peer", action="store_true", help="keep A1 on its original held lease while externally hiding and unhiding the owner of A0")
+    p.add_argument("--owner-census", action="store_true", help="measure all WindowServer surfaces of the original owner before any application hide")
     p.add_argument("--external-application-hide", action="store_true", help="use only the external singleton NSRunningApplication hide/unhide calls during measurement")
     p.add_argument("--application-hide-visible", action="store_true", help="leave the pre-yellow enrolled prior app visible during the application hide arm")
     p.add_argument("--application-hide", action="store_true", help="hide only the singleton fixture process, then unhide its own windows without activation")
@@ -1200,6 +1217,8 @@ def main():
     a = p.parse_args()
     if a.application_hide_held_peer and (not a.external_application_hide or a.application_hide_visible):
         p.error("--application-hide-held-peer requires --external-application-hide without --application-hide-visible")
+    if a.owner_census and (not a.yellow_focus or a.application_hide or a.external_application_hide or a.application_hide_visible):
+        p.error("--owner-census requires its own --yellow-focus run")
     if a.external_application_hide and not a.application_hide:
         p.error("--external-application-hide requires --application-hide")
     if a.application_hide_visible and not a.application_hide:
@@ -1262,7 +1281,7 @@ def main():
                                                   original_raise=a.original_raise, parked_owner=a.parked_owner, original_dock=a.original_dock,
                                                   fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide, application_hide_visible=a.application_hide_visible,
                                                   external_application_hide=a.external_application_hide,
-                                                  application_hide_held_peer=a.application_hide_held_peer)
+                                                  application_hide_held_peer=a.application_hide_held_peer, owner_census=a.owner_census)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}

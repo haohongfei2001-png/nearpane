@@ -19,6 +19,11 @@ int32_t np_stage_occupants(int32_t connection, uint64_t space, uint64_t *out, ui
 /* Optional read-only diagnostics, not a qualification of a numeric private Space type. */
 int32_t np_stage_space_type(int32_t connection, uint64_t space, int32_t *out);
 int32_t np_stage_window(uint32_t number, NPStageWindow *out);
+/* Read-only, whole WindowServer user-session census. 1 exact singleton,
+ * 0 complete but wrong scope, negative unknown. Neither enumerates unmaterialized
+ * AppKit windows nor grants any process-wide mutation authority. */
+typedef struct { uint32_t opening_count,description_count,closing_count,owner_surfaces,original_present; } NPStageOwnerCensus;
+int32_t np_stage_owner_surface_census(uint32_t original,int32_t pid,uint64_t birth,NPStageOwnerCensus *out);
 /* Only an already adopted Minimized witness may request this read, and only
  * after np_stage_window returned a successful empty description (0, never -1).
  * It proves the original AX frame, not a synthesized CG identity/layer row. */

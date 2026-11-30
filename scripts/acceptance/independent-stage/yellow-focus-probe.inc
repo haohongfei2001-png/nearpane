@@ -601,7 +601,8 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
     BOOL naturalVisible=[config[@"yellowHandoffExperiment"] isEqual:@"applicationHideVisible"];
-    BOOL applicationHide=naturalVisible||[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
+    BOOL scopeOnly=[config[@"yellowHandoffExperiment"] isEqual:@"ownerSurfaceCensus"];
+    BOOL applicationHide=scopeOnly||naturalVisible||[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
     BOOL heldPeer=[config[@"applicationHideHeldPeer"] isEqual:@YES];
     NSMutableDictionary *target=targets[applicationHide&&!heldPeer?2:0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
@@ -658,7 +659,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             if(![proof[@"verified"] isEqual:@YES]){result[@"heldPeerReturn"]=applicationHideReturnPeer(held,reader);
                 CFRelease(receiver);result[@"outcome"]=@"heldPeerOriginalBindingUnavailable";return result;}
         }
-        NSDictionary *source=applicationHideOwner(target,receiver,reader,held);result[@"visibleOwnerInventory"]=source;
+        NSDictionary *source=applicationHideOwner(target,receiver,reader,held,scopeOnly);result[@"visibleOwnerInventory"]=source;
         if(![source[@"allOriginalAXWindows"] isEqual:@YES]||![source[@"allFixtureDocuments"] isEqual:@YES]||
            ![source[@"fixtureHidden"] isEqual:@NO]||![source[@"workspaceHidden"] isEqual:@NO]){
             if(held)result[@"heldPeerReturn"]=applicationHideReturnPeer(held,reader);
@@ -683,6 +684,15 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
+    } else if(prepared&&scopeOnly){
+        NSArray *inventory=allSpaces();double start=yellowNow();
+        NSArray *rows=inventory?applicationHidePair(target,receiver,reader,inventory,nil,NO,YES):@[];
+        BOOL complete=applicationHidePhase(rows,start,start+3,NO)&&yellowNow()<=start+3;
+        for(NSDictionary *row in rows)complete=complete&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
+            [row[@"owner"][@"externalOwnerSurfaces"][@"status"] intValue]>=0;
+        result[@"ownerSurfaceCensus"]=@{@"samples":rows,@"applicationHideAttempts":@0,@"applicationUnhideAttempts":@0,
+            @"retirementAttempts":@0,@"keyEvents":@0,@"productionAdmission":@NO};
+        result[@"observed"]=@(complete);result[@"outcome"]=complete?@"externalOwnerScopeMeasured":@"externalOwnerScopeUnknown";
     } else if(prepared&&applicationHide){
         // A real rejected mutating request puts the handle into recovery-only
         // mode. Keep this independent trial healthy by doing only the original
@@ -835,7 +845,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             BOOL confirmed=[returned[@"confirmed"] isEqual:@YES];
             if(!confirmed){result[@"observed"]=@NO;result[@"outcome"]=@"originalHeldPeerReturnUnconfirmed";}
         }
-        NSDictionary *owner=applicationHideOwner(target,receiver,reader,held);
+        NSDictionary *owner=applicationHideOwner(target,receiver,reader,held,scopeOnly);
         BOOL returned=[first[@"verified"] isEqual:@YES]&&[second[@"verified"] isEqual:@YES]&&
             [owner[@"allOriginalAXWindows"] isEqual:@YES]&&[owner[@"allFixtureDocuments"] isEqual:@YES]&&
             [owner[@"workspaceHidden"] isEqual:@NO]&&[owner[@"fixtureHidden"] isEqual:@NO]&&verify(target,home.id,YES,@"application-hide/original-return");

@@ -244,6 +244,62 @@ static uint64_t birth(int32_t pid) {
         info.pbi_pid==(uint32_t)pid && info.pbi_uid==getuid() && info.pbi_start_tvsec && info.pbi_start_tvusec<1000000
         ? info.pbi_start_tvsec*1000000+info.pbi_start_tvusec : 0;
 }
+// CGWindowListCreate stores raw CGWindowIDs, not CFNumbers. Keep every layer
+// and offscreen surface, including unclassified auxiliary windows of this owner.
+static NSSet<NSNumber *> *ownerCensusIDs(CFArrayRef numbers) {
+    if (!numbers) return nil;
+    CFIndex count=CFArrayGetCount(numbers);
+    if (count<=0 || count>16384) return nil;
+    NSMutableSet *ids=[NSMutableSet setWithCapacity:(NSUInteger)count];
+    for (CFIndex i=0;i<count;i++) {
+        uintptr_t value=(uintptr_t)CFArrayGetValueAtIndex(numbers,i);
+        if (!value || value>UINT32_MAX) return nil;
+        [ids addObject:@((uint32_t)value)];
+    }
+    return ids.count==(NSUInteger)count?ids:nil;
+}
+static int ownerCensusRows(NSSet<NSNumber *> *opening,NSArray *rows,NSSet<NSNumber *> *closing,
+                           uint32_t original,int32_t pid,NPStageOwnerCensus *out) {
+    if (!opening || !closing || ![opening isEqualToSet:closing]) return -3;
+    if (!rows || rows.count!=opening.count) return -4;
+    NSMutableSet *described=[NSMutableSet setWithCapacity:opening.count];
+    uint32_t ownerCount=0;BOOL includesOriginal=NO;
+    for (NSDictionary *row in rows) {
+        uint64_t number=0,owner=0;
+        if (![row isKindOfClass:NSDictionary.class] ||
+            !exactNumber(row[(id)kCGWindowNumber],&number,NO) || number>UINT32_MAX ||
+            !exactNumber(row[(id)kCGWindowOwnerPID],&owner,NO) || owner>INT32_MAX) return -5;
+        [described addObject:@(number)];
+        if (owner==(uint32_t)pid) {
+            ownerCount++;
+            if (number==original) includesOriginal=YES;
+        }
+    }
+    if (![opening isEqualToSet:described]) return -5;
+    out->owner_surfaces=ownerCount;
+    out->original_present=includesOriginal;
+    return includesOriginal && ownerCount==1 ? 1 : 0;
+}
+int32_t np_stage_owner_surface_census(uint32_t original,int32_t pid,uint64_t generation,NPStageOwnerCensus *out) {
+    @autoreleasepool { @try {
+        if (!out) return -1;
+        *out=(NPStageOwnerCensus){0};
+        if (!original || pid<=1 || !generation) return -1;
+        if (birth(pid)!=generation) return -2;
+        CFArrayRef first=CGWindowListCreate(kCGWindowListOptionAll,kCGNullWindowID);
+        NSSet *opening=ownerCensusIDs(first);
+        NSArray *rows=opening?CFBridgingRelease(CGWindowListCreateDescriptionFromArray(first)):nil;
+        if (first) CFRelease(first);
+        CFArrayRef last=CGWindowListCreate(kCGWindowListOptionAll,kCGNullWindowID);
+        NSSet *closing=ownerCensusIDs(last);
+        if (last) CFRelease(last);
+        out->opening_count=(uint32_t)opening.count;
+        out->description_count=(uint32_t)rows.count;
+        out->closing_count=(uint32_t)closing.count;
+        if (birth(pid)!=generation) return -2;
+        return ownerCensusRows(opening,rows,closing,original,pid,out);
+    } @catch(NSException *e) { return -6; } }
+}
 uint64_t np_stage_hosted_self_birth(void) {
     @autoreleasepool {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
