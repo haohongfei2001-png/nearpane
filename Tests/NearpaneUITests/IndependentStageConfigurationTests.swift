@@ -25,6 +25,8 @@ import Testing
             #expect(IndependentStageAcceptance.productScenario("full", purpose: purpose) == .full)
             #expect(IndependentStageAcceptance.productScenario("switching", purpose: purpose) ==
                 (purpose == nil || purpose == "product" ? .switching : nil))
+            #expect(IndependentStageAcceptance.productScenario("rapidSelection", purpose: purpose) ==
+                (purpose == nil || purpose == "product" ? .rapidSelection : nil))
         }
         #expect(IndependentStageAcceptance.productScenario("", purpose: nil) == nil)
         #expect(IndependentStageAcceptance.productScenario("unknown", purpose: "product") == nil)

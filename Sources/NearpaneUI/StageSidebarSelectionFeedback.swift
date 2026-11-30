@@ -15,15 +15,20 @@ import Observation
     func begin(group: UUID) -> Request {
         let request = Request(id: UUID(), group: group)
         pending = request
+        RapidStageSelectionEvidence.active?.began(request)
         return request
     }
 
     func finish(_ request: Request) {
-        guard pending == request else { return }
-        pending = nil
+        let before = pending
+        if pending == request { pending = nil }
+        RapidStageSelectionEvidence.active?.finished(request, before: before, after: pending)
     }
 
-    func clear() { pending = nil }
+    func clear() {
+        RapidStageSelectionEvidence.active?.cleared(pending)
+        pending = nil
+    }
 
     func isPending(_ group: UUID) -> Bool { pending?.group == group }
 }

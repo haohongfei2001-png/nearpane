@@ -438,6 +438,7 @@ struct CrossSpaceFocusContinuity {
         }
         if selection && pending.last?.selection == true {
             let discarded = pending.removeLast()
+            RapidStageSelectionEvidence.active?.discarded(discarded.token)
             discarded.activity?.completeJob()
             discarded.completion?.finish(.failure(StageSwitchError.superseded))
         }

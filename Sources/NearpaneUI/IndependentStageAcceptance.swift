@@ -41,7 +41,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching }
+    enum ProductScenario: String { case full, switching, rapidSelection }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -163,6 +163,7 @@ import Security
         var switchLatenciesMS = [Double]()
         var productPassed = false
         var switchingMeasured = false
+        var rapidSelectionMeasured = false
         var startedWrites = false
         var lifecycleCreated: Target?
         var lifecycleCreationUnresolved = false
@@ -276,6 +277,7 @@ import Security
             }
             guard groupIDs.count == 3, Set(groupIDs.values).count == 3 else { throw Failure(reason: "fixtureGroupsNotReady") }
             guard candidateReady, let r4Display = r4RequestedDisplay else { throw Failure(reason: "candidateDispatchUnavailable") }
+            let burst = productScenario == .rapidSelection ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, requireSettlement: Bool = false) async throws {
                 let target = targets[index]
@@ -327,6 +329,14 @@ import Security
                     "step": phase, "exactMember": exactMember, "route": route,
                     "selection": selectionGeneration.uuidString, "newSelection": selectionGeneration != priorGeneration,
                     "inputUptime": pressedAt, "physicalDeadlineUptime": physicalDeadline])
+                if let burst {
+                    guard navigation.ownershipEpoch == inputEpoch, selectionGeneration != priorGeneration,
+                          burst.bindPress(index: index, group: group, token: selectionGeneration,
+                                          epoch: inputEpoch, input: pressedAt) else { throw Failure(reason: "rapidSelectionInputUnconfirmed") }
+                    // Issue the next normal AX press immediately. Only C waits
+                    // for physical proof and transaction settlement.
+                    if index < 2 { return }
+                }
                 let remaining = max(0, physicalDeadline - ProcessInfo.processInfo.systemUptime)
                 let readings = await waitForState(targets, visible: visible, focus: target, seconds: remaining,
                     diagnostic: {
@@ -616,6 +626,73 @@ import Security
                 report["foreignWindowReadback"] = true
                 break scenario
             }
+            if let burst {
+                let navigation = NativeSidebarNavigation.shared
+                let epoch = navigation.ownershipEpoch
+                guard navigation.idleGeneration != nil, RapidStageSelectionEvidence.active == nil,
+                      let display = UUID(uuidString: r4Display),
+                      let nativeSpace = feed.snapshot?.scopes.first(where: { $0.displayID == r4Display })?
+                        .records.first(where: \.isCurrent)?.ordinaryUUID else { throw Failure(reason: "rapidSelectionBaselineUnavailable") }
+                let scope = StageGroupScope(display: display, nativeSpace: nativeSpace)
+                func binding(_ target: Target) -> (group: UUID, member: UUID)? {
+                    guard let expected = groupIDs[target.window.number],
+                          let group = feed.groups.groups(in: scope).first(where: { $0.id == expected }),
+                          group.members.count == 1, group.members[0].windowHint == target.key,
+                          group.needsReorganization != true else { return nil }
+                    return (expected, group.members[0].id)
+                }
+                let originals = targets.compactMap(binding)
+                guard originals.count == targets.count else { throw Failure(reason: "rapidSelectionOriginalBindingsUnavailable") }
+                func unchanged(_ index: Int) -> Bool {
+                    guard let current = binding(targets[index]) else { return false }
+                    return current == originals[index]
+                }
+                RapidStageSelectionEvidence.active = burst
+                defer {
+                    RapidStageSelectionEvidence.active = nil
+                    report["rapidSelection"] = ["epoch": epoch.uuidString, "complete": burst.complete,
+                        "issue": burst.issue as Any? ?? NSNull(), "choices": burst.choices.map(\.receipt),
+                        "originalBindings": targets.indices.map { index in
+                            ["group": originals[index].group.uuidString, "member": originals[index].member.uuidString,
+                             "pid": targets[index].fixture.pid, "birth": targets[index].fixture.birth,
+                             "window": targets[index].window.number] as [String: Any]
+                        }] as [String: Any]
+                }
+                for (index, target) in targets.enumerated() {
+                    guard navigation.ownershipEpoch == epoch, unchanged(index) else {
+                        throw Failure(reason: "rapidSelectionOwnershipOrGroupChanged")
+                    }
+                    try await selectR4(index, group: originals[index].group, visible: [target.window.number],
+                                       phase: "rapidSelection/\(index)", requireSettlement: index == 2)
+                }
+                guard let pressed = burst.choices.last?.pressed else { throw Failure(reason: "rapidSelectionFinalInputUnavailable") }
+                while burst.choices.contains(where: { $0.activityEnded == nil }), navigation.ownershipEpoch == epoch,
+                      !Task.isCancelled, ProcessInfo.processInfo.systemUptime < pressed + 8 {
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+                guard navigation.ownershipEpoch == epoch, !Task.isCancelled, ProcessInfo.processInfo.systemUptime < pressed + 8,
+                      navigation.idleGeneration?.uuidString == burst.choices.last?.token,
+                      targets.indices.allSatisfy(unchanged), burst.complete else {
+                    throw Failure(reason: "rapidSelectionHandoffUnconfirmed")
+                }
+                // The first double read can precede the completion of retained
+                // work. Verify C still owns focus after every old job returned.
+                let final = targets[2]
+                let remaining = max(0, pressed + 8 - ProcessInfo.processInfo.systemUptime)
+                guard let afterHandoff = await waitForState(targets, visible: [final.window.number], focus: final,
+                    seconds: remaining, diagnostic: { record("rapidSelectionFinalPhysicalPoll", $0) }),
+                    ProcessInfo.processInfo.systemUptime < pressed + 8, navigation.ownershipEpoch == epoch,
+                    navigation.idleGeneration?.uuidString == burst.choices.last?.token, navigation.issue == nil,
+                    targets.indices.allSatisfy(unchanged), burst.complete else {
+                    throw Failure(reason: "rapidSelectionFinalFocusUnconfirmed")
+                }
+                record("rapidSelectionFinalFocus", ["window": final.window.number, "observations": afterHandoff])
+                rapidSelectionMeasured = true
+                report["foreignWindowReadback"] = true
+                report["status"] = "RAPID_SELECTION_PENDING_RETURN"
+                report["reason"] = "rapidSelectionAwaitingProductionReturn"
+                break scenario
+            }
             let cyclePath = [0] + (0..<cycles).flatMap { _ in [1, 2, 0] }
             for (step, index) in cyclePath.enumerated() {
                 guard let group = groupIDs[targets[index].window.number] else { throw Failure(reason: "groupIdentityLost") }
@@ -886,6 +963,10 @@ import Security
             report["status"] = "MEASUREMENT_COMPLETE"
             report["reason"] = "switchingReadBackAndProductionReturnConfirmed"
         }
+        if rapidSelectionMeasured && clean {
+            report["status"] = "RAPID_SELECTION_COMPLETE"
+            report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
+        }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
         if let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
@@ -893,7 +974,7 @@ import Security
             _ = original.activate(options: [])
         }
         save()
-        return (productPassed || switchingMeasured) && clean ? 0 : (startedWrites ? 1 : 2)
+        return (productPassed || switchingMeasured || rapidSelectionMeasured) && clean ? 0 : (startedWrites ? 1 : 2)
     }
 
     nonisolated private static func cg(_ number: UInt32) -> (pid: Int32, frame: CGRect, visible: Bool)? {
