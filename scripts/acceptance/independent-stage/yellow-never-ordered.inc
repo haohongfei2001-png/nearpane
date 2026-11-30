@@ -47,6 +47,8 @@ static NSArray *neverOrderedPair(NSDictionary *t, AXUIElementRef window, YellowN
     for(int i=0;i<2;i++){
         pump(.13);NSMutableDictionary *row=[documentControlSample(t,window,reader) mutableCopy];row[@"hid"]=applicationHideHIDCounters();
         row[@"naturalFront"]=applicationHideNaturalFront(t,reader);
+        NSDictionary *owner=applicationHideOwner(t,window,reader,nil,NO);
+        row[@"sourceAXHidden"]=@{@"read":owner[@"ownerAXHiddenRead"],@"value":owner[@"ownerAXHidden"]};
         NSMutableArray *peers=[NSMutableArray array];
         for(NSDictionary *peer in targets)if(peer!=t){
             BOOL parked=[peer[@"hidden"] isEqual:@YES];
@@ -88,19 +90,36 @@ static NSDictionary *neverOrderedWindowControl(NSDictionary *t,AXUIElementRef wi
     r[@"preloadScopeConfirmed"]=@(eligible);
     if(eligible){
         r[@"hideAttempts"]=@1;r[@"externalHideBool"]=@([source hide]);
-        NSArray *hidden=neverOrderedPair(t,window,reader);r[@"afterHide"]=hidden;
-        BOOL hiddenConfirmed=scope()&&source.hidden;
-        for(NSDictionary *row in hidden)hiddenConfirmed=hiddenConfirmed&&[[row[@"owners"] lastObject][@"ownerHidden"] isEqual:@YES]&&
+        NSArray *hidden=neverOrderedPair(t,window,reader);r[@"firstAfterHide"]=hidden;
+        BOOL incompleteInternal=NO,externalComplete=YES;
+        for(NSDictionary *sample in hidden){
+            NSDictionary *owner=[sample[@"owners"] lastObject];
+            incompleteInternal|=[owner[@"fixture"] isKindOfClass:NSDictionary.class]&&[owner[@"fixture"][@"complete"] isEqual:@NO];
+            externalComplete=externalComplete&&[owner[@"external"][@"complete"] isEqual:@YES]&&
+                [owner[@"workerAttachments"][@"status"] isEqual:@1]&&[sample[@"spaces"][@"complete"] isEqual:@YES]&&
+                [owner[@"fixtureBound"] isEqual:@YES]&&[sample[@"sourceAXHidden"][@"value"] isEqual:@YES];
+        }
+        if(incompleteInternal&&externalComplete&&scope())hidden=neverOrderedPair(t,window,reader);
+        r[@"afterHide"]=hidden;
+        BOOL hiddenConfirmed=scope();
+        for(NSDictionary *row in hidden)hiddenConfirmed=hiddenConfirmed&&[row[@"sourceAXHidden"][@"value"] isEqual:@YES]&&[[row[@"owners"] lastObject][@"ownerHidden"] isEqual:@YES]&&
             [row[@"retainedOriginal"][@"originalIdentity"] isEqual:@YES]&&[row[@"retainedOriginal"][@"frameMatches"] isEqual:@YES]&&
             [row[@"retainedOriginal"][@"minimized"] isEqual:@YES];
         r[@"hideConfirmed"]=@(hiddenConfirmed);
         if(hiddenConfirmed){r[@"unhideAttempts"]=@1;r[@"externalUnhideBool"]=@([source unhide]);}
-        pump(.12);
-        if(scope()&&source.hidden){
+        // Observe the external operation before any owner fallback. A cached
+        // NSRunningApplication.hidden flag alone cannot identify an outstanding hide.
+        NSArray *after=neverOrderedPair(t,window,reader);r[@"afterExternalUnhide"]=after;
+        BOOL unhidden=scope()&&[r[@"unhideAttempts"] isEqual:@1];
+        for(NSDictionary *row in after)
+            unhidden=unhidden&&[[row[@"owners"] lastObject][@"ownerHidden"] isEqual:@NO]&&
+                [row[@"sourceAXHidden"][@"read"] isEqual:@0]&&[row[@"sourceAXHidden"][@"value"] isEqual:@NO];
+        r[@"externalUnhideConfirmed"]=@(unhidden);
+        if(!unhidden&&scope()&&[[after.lastObject[@"owners"] lastObject][@"ownerHidden"] isEqual:@YES]){
             r[@"fixtureCleanupUnhideAck"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+2));
+            r[@"afterFixtureCleanup"]=neverOrderedPair(t,window,reader);
         }
-        NSArray *after=neverOrderedPair(t,window,reader);r[@"afterUnhide"]=after;
-        BOOL restored=hiddenConfirmed&&[r[@"unhideAttempts"] isEqual:@1]&&!r[@"fixtureCleanupUnhideAck"]&&scope()&&!source.hidden;
+        BOOL restored=hiddenConfirmed&&unhidden;
         for(NSDictionary *row in after)restored=restored&&[[row[@"owners"] lastObject][@"ownerHidden"] isEqual:@NO]&&
             [row[@"retainedOriginal"][@"minimized"] isEqual:@YES]&&[row[@"retainedOriginal"][@"originalIdentity"] isEqual:@YES]&&
             [row[@"retainedOriginal"][@"frameMatches"] isEqual:@YES]&&[opening isEqual:neverOrderedProjection(row,t)];
@@ -108,7 +127,7 @@ static NSDictionary *neverOrderedWindowControl(NSDictionary *t,AXUIElementRef wi
         BOOL preserved=restored;
         for(NSDictionary *row in hidden)preserved=preserved&&[opening isEqual:neverOrderedProjection(row,t)];
         r[@"allNontargetSurfacesPreservedDuringAndAfter"]=@(preserved);
-        r[@"observed"]=@(hiddenConfirmed&&[r[@"unhideAttempts"] isEqual:@1]&&scope()&&!source.hidden);
+        r[@"observed"]=[NSNumber numberWithBool:hiddenConfirmed&&unhidden];
     }
     if(ownerMatches(t)&&fixtureConsoleAvailable())r[@"closeAck"]=@(yellowVisibilityCommand(t,@"probeCloseNeverOrdered",yellowNow()+2));
     NSArray *afterClose=neverOrderedPair(t,window,reader);r[@"afterClose"]=afterClose;

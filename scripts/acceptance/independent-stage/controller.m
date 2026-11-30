@@ -717,6 +717,33 @@ static NSDictionary *observeExitedFixture(NSDictionary *target) {
         @"ownerGenerationExited":@(exited),@"completeCGWindowAbsence":@(absent),@"verified":@(exited&&absent)};
 }
 
+static int readExitedControls(NSString *configPath, NSString *output) {
+    NSDictionary *config=readJSON(configPath);NSArray *numbers=config[@"numbers"],*original=config[@"originalSpaces"];
+    if(![[NSUUID alloc] initWithUUIDString:config[@"nonce"]]||numbers.count!=2||[NSSet setWithArray:numbers].count!=2||
+       !original.count||[config[@"pid"] intValue]<=1||![config[@"birth"] unsignedLongLongValue])return 2;
+    NSMutableArray *pair=[NSMutableArray array];BOOL confirmed=YES;connection=np_stage_connection();
+    for(NSUInteger i=0;i<2;i++){
+        pump(.12);NSArray *before=allSpaces();NSMutableArray *rows=[NSMutableArray array],*failures=[NSMutableArray array],*found=[NSMutableArray array];
+        for(NSNumber *number in numbers){
+            if(![number isKindOfClass:NSNumber.class]||number.longLongValue<=0||number.unsignedLongLongValue>UINT32_MAX)return 2;
+            NSDictionary *row=observeExitedFixture(@{@"number":number,@"pid":config[@"pid"],@"birth":config[@"birth"]});
+            confirmed=confirmed&&[row[@"verified"] isEqual:@YES];[rows addObject:row];
+        }
+        for(NSNumber *space in before){
+            uint64_t members[8192];int count=np_stage_occupants(connection,space.unsignedLongLongValue,members,8192);
+            if(count<0){[failures addObject:space];continue;}
+            for(int j=0;j<count;j++)if([numbers containsObject:@(members[j])])[found addObject:@{@"window":@(members[j]),@"space":space}];
+        }
+        NSArray *after=allSpaces();
+        confirmed=confirmed&&[before isEqual:original]&&[after isEqual:original]&&!found.count&&!failures.count;
+        [pair addObject:@{@"ownerAndCG":rows,@"opening":before?:NSNull.null,@"closing":after?:NSNull.null,
+            @"failedReverse":failures,@"remainingMembership":found}];
+    }
+    NSDictionary *receipt=@{@"nonce":config[@"nonce"],@"confirmed":@(confirmed),@"samples":pair};
+    NSData *data=[NSJSONSerialization dataWithJSONObject:receipt options:NSJSONWritingSortedKeys error:NULL];
+    return [data writeToFile:output options:NSDataWritingAtomic error:NULL]&&confirmed?0:1;
+}
+
 static int runReadback(NSString *configuration,NSString *resultPath) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);
@@ -828,6 +855,7 @@ static int runReadback(NSString *configuration,NSString *resultPath) {
 
 int main(int argc,const char **argv) {
     @autoreleasepool {
+        if(argc==4&&!strcmp(argv[1],"--read-exited-controls"))return readExitedControls(@(argv[2]),@(argv[3]));
         if(argc==4&&!strcmp(argv[1],"--readback"))return runReadback(@(argv[2]),@(argv[3]));
         BOOL inspect=argc==3&&!strcmp(argv[1],"--inspect-context");
         BOOL platformOnly=argc==3&&!strcmp(argv[1],"--platform-only");

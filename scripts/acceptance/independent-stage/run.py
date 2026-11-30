@@ -1139,6 +1139,20 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             for directory, child in reversed(children):
                 cleanup.append(close_fixture(directory, child, nonce))
             atomic(out / "fixture-cleanup.json", cleanup)
+            if owner_census and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") == "1" and engine and len(cleanup) == 2 and all(
+                    c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup):
+                trial = engine.get("yellowFocus", {}).get("neverOrderedWindowControl", {})
+                samples = trial.get("beforeHide", [])
+                if len(samples) == 2 and len(samples[1].get("owners", [])) == 2:
+                    owner = samples[1]["owners"][1]
+                    controls = owner.get("neverOrdered") or []
+                    if (owner.get("bundle") == "com.holdsnow.stage-engine-fixture-b" and len(controls) == 2
+                            and owner.get("fixtureBound") is True and trial.get("closeAck") is True):
+                        config_path, path = out / "exited-preloads-input.json", out / "exited-preloads.json"
+                        atomic(config_path, dict(nonce=nonce, pid=owner["pid"], birth=owner["birth"],
+                              numbers=[c["number"] for c in controls], originalSpaces=engine["originalSpaceInventory"]))
+                        execute([apps["Controller"]["executable"], "--read-exited-controls", config_path, path],
+                                out, "exited-preloads", env, timeout=12)
             secondary_returned = True
             second_dir = out / "document-control-desktop"
             if not second_loan_returned and (second_dir / "ci-workspace-state.json").is_file():
@@ -1248,8 +1262,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 and all(x.get(key, {}).get("available") is True for key in ("window", "originalResponder")) for x in focus_reads)
             result["neverOrderedScopeObserved"] = bool(trial.get("observed") is True
                 and trial.get("constructAck") is True and trial.get("hideConfirmed") is True and trial.get("closeAck") is True
-                and trial.get("controlsRemovedFromFixtureCGAndAX") is True
-                and all(len(trial.get(phase, [])) == 2 for phase in ("beforeHide", "afterHide", "afterUnhide", "afterClose"))
+                and trial.get("externalUnhideConfirmed") is True
+                and (out / "exited-preloads.json").is_file()
+                and json.loads((out / "exited-preloads.json").read_bytes()).get("confirmed") is True
+                and all(len(trial.get(phase, [])) == 2 for phase in ("beforeHide", "afterHide", "afterExternalUnhide", "afterClose"))
                 and trial.get("productionAdmission") is False and trial.get("keyEvents") == 0)
             observed = (observed and result["originalFocusedAttributeReads"] and result["neverOrderedScopeObserved"]
                         and focus.get("outcome") == "externalOwnerScopeMeasured"
