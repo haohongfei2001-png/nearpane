@@ -5,6 +5,8 @@
 
 ## 12 月 1 日接续
 
+无 Host 的单窗全屏对照 46510302289 完成一次真正的进入和退出。27 次稳定读数都看到同一个 type 4 全屏 Space 在全局清单中出现两次，原窗正向成员和反向命中均为一。过渡期的额外成员自然消失，最后原三窗、两个夹具和临时桌面归还。此前 46509479323 在原生请求前停下。带 Host 的早期接管在归还时持续观察到另一 type 3 Space，其来源待独立判明。[完整对照](../verification/independent-stage/native-fullscreen-46510302289/manifest.json) · [未发请求的原始记录](../verification/independent-stage/native-fullscreen-46509479323/manifest.json)。
+
 PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1dbcc235`，正式 appcast 实读为 0.0.0（101）。原 PR 的工程发行预设已在 `8fa46ffe` 顺延到 0.1.0（105）。正式工具已实读待发最高 104 与公开 101。干净源码 `b21224e1` 的完整 Release 中，实际 worker 哈希与包清单一致，签名自检通过，接受 0.1.0（105），拒绝原 101 至 104 与 0.0.1（105）。开发打包中间件的宿主资源封装校验失败，实际退出码与错误原文已保留。随后由原资格工具封装的独立交互候选通过 deep/strict 签名校验和同一 worker 协议自检。模块回归 27 项、发行预设回归 10 项通过。正式签发、安装和 GO 仍待后续门禁。[发行清单](../verification/independent-stage/r4-105-release-tracks/readback.json) · [实际 worker 和签名读回](../verification/independent-stage/r4-105-release-tracks/worker-protocol.json) · [模块回归](../verification/independent-stage/r4-105-release-tracks/module-tests.xml)。
 
 托管双窗实验 46503510061 确认原应用外部隐藏后，AX 名册唯一项是 A0；取消隐藏后连续两次恢复完整 A0/A1 名册。系统自然选中已核验的 Finder 桌面。A0 在原票内两证完成，Dock 项归零，A1 全程保留原 lease 和 frame，三个原窗及测试桌面归还。未投键，键盘隔离仍未知。只读实验 46503518295 显示，B 有一扇 AX 文档窗时有六个同 PID 的 CG 表面；A 有两扇文档时有七个。尚待分类的五项仍阻止生产进程级写入。[双窗原始收据](../verification/independent-stage/yellow-focus-46503510061/manifest.json) · [单窗完整目录](../verification/independent-stage/yellow-focus-46503518295/manifest.json)。
