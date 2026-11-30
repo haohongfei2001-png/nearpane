@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Measure three mixedSelection cycles using a complete, pinned hosted Release."""
+import argparse
+import json
+import os
+from pathlib import Path, PurePosixPath
+import plistlib
+import posixpath
+import re
+import shutil
+import stat
+import subprocess
+import tempfile
+import zipfile
+
+from compare import bundle_identity, command
+from profile_return import digest
+from run import ROOT, atomic, execute, runtime_checks, select_toolchain
+
+REPO = "haohongfei2001-png/nearpane"
+BRANCH = "pro/independent-stage-engine-20261126"
+WORKFLOW = ".github/workflows/independent-stage.yml"
+BASE = "Nearpane-independent-candidate"
+APP = "NearpaneIndependentStage.app"
+LANE = "product-lifecycle"
+ENGINE_INPUTS = ("Engine/nearpane-window-engine", "scripts/build-window-engine.sh",
+                 "scripts/r4_release_versions.py", "Sources/NearpaneCore/PublicReleasePreset.swift",
+                 "scripts/acceptance/independent-stage/package.py", "Resources/NearpaneHost.entitlements")
+
+
+def require(condition, reason):
+    if not condition:
+        raise ValueError(reason)
+
+
+def api(path):
+    return json.loads(subprocess.check_output(["gh", "api", f"repos/{REPO}/actions/{path}"]))
+
+
+def donor_spec(spec):
+    match = re.fullmatch(r"([1-9][0-9]{0,17})@([0-9a-f]{40})", spec)
+    require(match, "donor requires workflow run ID@exact lowercase git SHA")
+    return int(match[1]), match[2]
+
+
+def provenance(run_id, revision, run, jobs, artifacts):
+    repo = run["repository"]
+    require(run["id"] == run_id and run["head_sha"] == revision and run["status"] == "completed"
+            and run["event"] == "workflow_dispatch" and run["path"] == WORKFLOW and run["head_branch"] == BRANCH
+            and repo["full_name"] == run["head_repository"]["full_name"] == REPO
+            and repo["id"] == run["head_repository"]["id"] and run["run_attempt"] == 1,
+            "donor repository, run, branch, workflow, attempt or revision mismatch")
+    selected = [job for job in jobs if job["name"] == f"Independent Stage ({LANE})"]
+    require(len(selected) == 1 and selected[0]["run_id"] == run_id
+            and selected[0]["head_sha"] == revision and selected[0]["run_attempt"] == 1,
+            "donor job identity mismatch")
+    steps = selected[0]["steps"]
+    for name in ("Build complete candidate with embedded tools", "Preserve every terminal result and candidate"):
+        require([step["conclusion"] for step in steps if step["name"] == name] == ["success"],
+                f"missing successful donor step: {name}")
+    name = f"nearpane-independent-stage-{revision}-{LANE}"
+    matching = [item for item in artifacts if item["name"] == name]
+    require(len(matching) == 1, "missing or ambiguous candidate artifact")
+    item = matching[0]
+    origin = item["workflow_run"]
+    require(origin["id"] == run_id and origin["head_sha"] == revision and origin["head_branch"] == BRANCH
+            and origin["repository_id"] == origin["head_repository_id"] == repo["id"]
+            and item["expired"] is False and re.fullmatch(r"sha256:[0-9a-f]{64}", item["digest"])
+            and type(item["id"]) is int and item["id"] > 0 and item["size_in_bytes"] > 0,
+            "artifact origin, expiry or digest mismatch")
+    return {"runID": run_id, "runAttempt": 1, "productRevision": revision, "workflow": WORKFLOW,
+            "lane": LANE, "jobID": selected[0]["id"], "jobConclusion": selected[0]["conclusion"],
+            "artifactID": item["id"], "artifactName": name, "artifactSHA256": item["digest"][7:],
+            "artifactSize": item["size_in_bytes"]}
+
+
+def engine_inputs(revision, harness):
+    inputs = {}
+    for path in ENGINE_INPUTS:
+        donor_tree = command("git", "rev-parse", f"{revision}:{path}")
+        require(donor_tree == command("git", "rev-parse", f"{harness}:{path}"),
+                "candidate/harness engine or acceptance packaging input changed: " + path)
+        inputs[path] = donor_tree
+    return inputs
+
+
+def verify_archive_names(zipped):
+    links = set()
+    names = set()
+    for entry in zipped.infolist():
+        raw = entry.filename.rstrip("/")
+        path = PurePosixPath(raw)
+        require(path.parts and path.parts[0] == APP and str(path) == raw and ".." not in path.parts
+                and raw not in names, "invalid or duplicate candidate ZIP path")
+        names.add(raw)
+        if stat.S_ISLNK(entry.external_attr >> 16):
+            target = zipped.read(entry).decode()
+            destination = posixpath.normpath(posixpath.join(str(path.parent), target))
+            require(not target.startswith("/") and ".." not in PurePosixPath(target).parts
+                    and destination.startswith(APP + "/"), "candidate link outside bundle")
+            links.add(path)
+    require(not any(link in PurePosixPath(name).parents for name in names for link in links),
+            "candidate ZIP contains an entry under a symlink")
+
+
+def extract_candidate(outer, private, receipt):
+    require(outer.stat().st_size == receipt["artifactSize"] and digest(outer) == receipt["artifactSHA256"],
+            "downloaded Actions artifact digest mismatch")
+    with zipfile.ZipFile(outer) as artifacts:
+        for suffix in (".json", ".sha256", ".zip"):
+            name = BASE + suffix
+            require(artifacts.namelist().count(name) == 1, "missing or duplicate original release file: " + name)
+        manifest = json.loads(artifacts.read(BASE + ".json"))
+        require(manifest == {"schema": 1, "revision": receipt["productRevision"], "sourceChecks": "NOT_RUN",
+                             "fullBuild": "PASS", "bundleSignature": "PASS", "qualificationGranted": False},
+                "candidate build manifest mismatch")
+        checksum = artifacts.read(BASE + ".sha256").decode().splitlines()
+        require(len(checksum) == 1, "candidate checksum file mismatch")
+        match = re.fullmatch(r"([a-f0-9]{64})  (?:/[^\r\n]*/)?Nearpane-independent-candidate\.zip", checksum[0])
+        require(match, "candidate checksum filename mismatch")
+        inner = private / (BASE + ".zip")
+        with artifacts.open(BASE + ".zip") as source, inner.open("xb") as dest:
+            shutil.copyfileobj(source, dest)
+    require(digest(inner) == match[1], "candidate ZIP digest mismatch")
+    with zipfile.ZipFile(inner) as zipped:
+        verify_archive_names(zipped)
+    subprocess.run(["ditto", "-x", "-k", inner, private], check=True)
+    app = (private / APP).resolve(strict=True)
+    subprocess.run(["codesign", "--verify", "--strict", "--deep", app], check=True)
+    info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+    require(info.get("NearpaneIndependentStageWorkspace") == 1 and not info.get("NearpaneIndependentStageAcceptance")
+            and info.get("CFBundleIdentifier") == "com.holdsnow.nearpane.independent-stage-candidate"
+            and info.get("NearpaneSourceRevision") == receipt["productRevision"] and info.get("NearpaneStageEngineABI") == 1,
+            "candidate is not the complete original ABI-1 workspace")
+    identity = bundle_identity(app, receipt["productRevision"])
+    subprocess.run([app / "Contents/Helpers/NearpaneSpacesEngine", "--protocol-selftest"], check=True)
+    return app, {"candidateArchiveSHA256": match[1], "originalBuildManifest": manifest,
+                 "originalBundle": identity, "engineABI": 1}
+
+
+def frame_coverage(runtime):
+    timing = (runtime.get("productReceipt") or {}).get("mixedTiming") or {}
+    distributions = timing.get("distributionBySelection", {})
+    return {kind: metrics["feedbackPresented"] for kind, metrics in distributions.items()
+            if "feedbackPresented" in metrics}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("donor")
+    args = parser.parse_args()
+    os.umask(0o077)
+    out = args.output.resolve()
+    out.mkdir(exist_ok=False)
+    summary = {"schema": 1, "productScenario": "mixedSelection", "iterations": 3, "qualificationGranted": False}
+    try:
+        require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+                and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF_NAME") == BRANCH
+                and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "dedicated hosted dispatch required")
+        run_id, revision = donor_spec(args.donor)
+        harness = command("git", "rev-parse", "HEAD")
+        require(harness == os.environ["GITHUB_SHA"], "checkout/harness revision mismatch")
+        summary.update(revision=revision, harnessRevision=harness)
+        prefix = f"runs/{run_id}"
+        receipt = provenance(run_id, revision, api(prefix), api(prefix + "/attempts/1/jobs?per_page=100")["jobs"],
+                             api(prefix + "/artifacts?per_page=100")["artifacts"])
+        if subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            subprocess.run(["git", "fetch", "--no-tags", "--depth=1", f"https://github.com/{REPO}.git", revision],
+                           cwd=ROOT, check=True)
+        receipt["identicalBuildInputs"] = engine_inputs(revision, harness)
+        receipt["harnessRevision"] = harness
+        with tempfile.TemporaryDirectory(dir=out.parent, prefix="mixed-donor-") as directory:
+            private = Path(directory).resolve()
+            outer = private / "actions.zip"
+            with outer.open("xb") as stream:
+                subprocess.run(["gh", "api", f"repos/{REPO}/actions/artifacts/{receipt['artifactID']}/zip"],
+                               stdout=stream, check=True)
+            os.environ.pop("GH_TOKEN", None)
+            os.environ.pop("GITHUB_TOKEN", None)
+            app, details = extract_candidate(outer, private, receipt)
+            receipt.update(details)
+            atomic(out / "donor.json", receipt)
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NEARPANE_R4_FEEDBACK_FRAMES="1")
+            summary["toolchain"] = select_toolchain(env)
+            build = execute(["bash", "scripts/build-window-engine.sh"], out, "build-controller-engine", env)
+            require(build["status"] == "PASS", "controller engine build failed")
+            archive = Path((out / "build-controller-engine.log").read_text().splitlines()[-1]).resolve(strict=True)
+            require(bundle_identity(app, revision) == receipt["originalBundle"], "supplied Release changed")
+            summary["externalControllerArchiveSHA256"] = digest(archive)
+            summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, 3, revision,
+                                                host_sampling=False, product_scenario="mixedSelection")
+            observed = frame_coverage(summary["runtime"])
+            summary["feedbackPresentedBySelection"] = observed
+            positive = any(row["available"] > 0 for row in observed.values())
+            return 0 if summary["runtime"]["R4ProductPath"] == "MIXED_SELECTION_COMPLETE" and positive else 1
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
+        summary.update(status="BLOCKED", reason=str(error))
+        return 2
+    finally:
+        atomic(out / "summary.json", summary)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -26,6 +26,10 @@ on:
         description: 'Run only the requested controlled comparison; do not repeat unrelated qualification lanes'
         type: boolean
         default: false
+      mixed_donor:
+        description: 'Optional mixed-selection Release from product-lifecycle: runID@full 40-character source SHA'
+        type: string
+        default: ''
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
@@ -212,6 +216,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the complete Release with its worker and embedded modules
+        if: ${{ !inputs.mixed_donor }}
         if: ${{ inputs.native_lane != 'rapid-native-fullscreen' }}
         run: bash scripts/build-app.sh release
       - name: Observe one native fullscreen window without a product Host
@@ -272,6 +277,9 @@ jobs:
           retention-days: 30
   mixed-selection:
     name: Mixed singleton and two-window Release timings
+    permissions:
+      contents: read
+      actions: read
     if: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'mixed-selection') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-selection]')) }}
     runs-on: xcode-27
     timeout-minutes: 30
@@ -284,7 +292,14 @@ jobs:
           persist-credentials: false
       - name: Build the complete Release with its worker and embedded modules
         run: bash scripts/build-app.sh release
+      - name: Measure three cycles with the verified complete donor Release
+        if: ${{ inputs.mixed_donor != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIXED_DONOR: ${{ inputs.mixed_donor }}
+        run: python3 -B scripts/acceptance/independent-stage/mixed_donor.py "$RUNNER_TEMP/mixed-selection" "$MIXED_DONOR"
       - name: Measure the real merged group and its two members
+        if: ${{ !inputs.mixed_donor }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/mixed-selection" --scope runtime \
             --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \
