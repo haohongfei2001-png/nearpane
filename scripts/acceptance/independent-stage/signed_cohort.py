@@ -201,11 +201,28 @@ def publish_der(path, data):
 
 
 def await_file(path, child, deadline):
+    first_empty = None
     while child.poll() is None and time.monotonic() < deadline:
         try:
-            return raw_file(path, limit=65536, private=True)
+            entry = path.lstat()
         except FileNotFoundError:
             time.sleep(.08)
+            continue
+        if path.name == "r4-cohort-request.json" and entry.st_size == 0:
+            # The Host exclusively creates the file before its single write. Only the same
+            # freshly created, owner-only regular inode can be momentarily empty.
+            require(stat.S_ISREG(entry.st_mode) and entry.st_uid == os.getuid() and entry.st_nlink == 1
+                    and stat.S_IMODE(entry.st_mode) == 0o600, "invalid new request")
+            now = time.monotonic()
+            if first_empty is None:
+                first_empty = (entry.st_dev,entry.st_ino,now)
+            require((entry.st_dev,entry.st_ino)==first_empty[:2] and now-first_empty[2] < 1,
+                    "original Host request stayed empty or changed")
+            time.sleep(.02)
+            continue
+        if first_empty:
+            require((entry.st_dev,entry.st_ino)==first_empty[:2],"original request was replaced")
+        return raw_file(path, limit=65536, private=True)
     raise ValueError("fixture Host exited or timed out awaiting " + path.name)
 
 
@@ -334,10 +351,12 @@ def independent_review(phase_directory, candidate, kit, kit_manifest_sha256, ope
     require(worker == worker.resolve(strict=True) and release.sha(worker) == subject["workerSHA256"],"staged worker differs")
     sign_identity(worker,"com.holdsnow.nearpane.spaces-engine",release)
     sign_identity(worker.parents[2],"com.holdsnow.nearpane.module.spaces",release)
-    opening = verified(Path(operator),observer)["opening"]["desktop"]
+    enrollment = verified(Path(operator),observer)
+    opening = enrollment["opening"]["desktop"]
     plan = receipt(Path(operator),"pair")
     now = snapshot(observer)["desktop"]
-    require(plan["opening"] == now and identify_pair(opening,now) == plan["cohort"],"different operator desktop")
+    require(plan.get("subject") == enrollment["subject"] and plan["opening"] == now
+            and identify_pair(opening,now) == plan["cohort"],"different enrolled observer, boot or operator desktop")
     home = plan["cohort"]["home"]
     config_raw = raw_file(folder/"config.json",limit=65536,private=True)
     config = json.loads(config_raw)

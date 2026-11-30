@@ -4,6 +4,8 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
+import time
 import unittest
 import uuid
 
@@ -77,6 +79,22 @@ class SignedCohortTests(unittest.TestCase):
                 cohort.grants_for(owners,bad)
         with self.assertRaises(ValueError):
             cohort.grants_for(owners,{"enrolledWindows":engine["enrolledWindows"]+engine["enrolledWindows"][:1]})
+
+    def test_exclusive_original_request_can_finish_writing_to_same_inode(self):
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/"r4-cohort-request.json"
+            path.touch(mode=0o600)
+            writer=threading.Timer(.05,lambda:path.write_bytes(b"{}"))
+            writer.start()
+            try:
+                self.assertEqual(cohort.await_file(path,Mock(poll=lambda:None),time.monotonic()+2),b"{}")
+            finally:
+                writer.join()
+            pending=path.with_name("r4-cohort-signature.pending")
+            pending.touch(mode=0o600)
+            with self.assertRaises(ValueError):
+                cohort.await_file(pending,Mock(poll=lambda:None),time.monotonic()+2)
 
     def test_private_evidence_rejects_symlinks_shared_permissions_and_hardlinks(self):
         with tempfile.TemporaryDirectory() as t:
