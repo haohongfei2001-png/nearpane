@@ -46,12 +46,19 @@ struct DesktopSurface: View {
     private var currentCardsPresented: Bool {
         panelPresented && display?.pointer?.windowPreviews?.currentDesktop?.departingPictures == nil
     }
-    private var navigationPresented: Bool { currentCardsPresented && !displayingAppleStages }
+    // An installed Spaces card cannot fall back to the ordinary one-window
+    // selector while its signed environment qualification is unavailable.
+    private var stageNavigationAvailable: Bool {
+        guard PublicReleasePreset.isR4 else { return true }
+        guard let stage = display?.pointer?.windowPreviews?.currentDesktop?.stageEngine else { return false }
+        return stage.officialModuleActive && stage.observedCapability == .spaces && stage.routesGroupChoice
+    }
+    private var navigationPresented: Bool { currentCardsPresented && !displayingAppleStages && stageNavigationAvailable }
     private var panelAvailable: Bool { panelPresented && WindowContentPreview.sessionAvailable() }
     private var currentCardsAcceptInput: Bool {
         currentCardsPresented && WindowContentPreview.sessionAvailable()
     }
-    private var canNavigate: Bool { currentCardsAcceptInput && !displayingAppleStages }
+    private var canNavigate: Bool { navigationPresented && WindowContentPreview.sessionAvailable() }
     @ViewState private var selectionIssue: String?
     private struct NameEdit {
         let group: StageGroupDirectory.Group
