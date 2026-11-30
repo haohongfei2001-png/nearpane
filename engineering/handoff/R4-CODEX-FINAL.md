@@ -73,13 +73,31 @@ ABBA 四轮各 10/10；每版本暖样本 18、冷样本 2；全部严格清理�
 
 六阶段报告须分别保存：输入到即时反馈、首次观察到真实变化、完整目标组可用、双物理确认、任务及 retained-tail 全收尾、下一输入的排队时间。没有屏幕呈帧或更早物理观测时记为未知，不把较晚的确认时间称为首帧。
 
+### 本轮新代码的受控结果
+
+[ABBA run 46390436701](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701) 已成功。A 为 `37efb713`（原 0c4 加相同测量/精确成员入口），B 为 `f6a0493e`；同一 VirtualMac2,1、同次 boot、macOS 26A434、SIP disabled、Release、diagnostic trace、无外部堆栈采样，四轮各 10/10，全部严格清理通过。每组 18 warm、2 cold，comparison=COMPARABLE，不授予正式产品资格。这是本轮完整代码变化的净效果，不能分别给 warm 重排、目录共享及宿主集成分配因果百分比。
+
+| 暖切换指标 | A 中位数 | B 中位数 | A p95 | B p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 点击到反馈真正呈帧 | 未测得 | 未测得 | — | — |
+| 首次观察到窗口变化 | 421.654ms | 284.968ms | 679.930ms | 380.187ms |
+| 首次完整目标组可用观测 | 1187.828ms | 840.795ms | 1866.358ms | 981.289ms |
+| 完整双物理确认 | 1259.505ms | 920.927ms | 1952.844ms | 1051.875ms |
+| navigation job 及 retained activity 全收尾 | 1469.615ms | 1020.769ms | 2382.601ms | 1203.546ms |
+| 输入接受到 dequeue | 0.388ms | 6.658ms | 24.544ms | 9.762ms |
+
+双物理确认中位数下降 338.578ms（26.882%），目标可用观测下降 347.032ms；尾部本次也改善。输入队列中位数反而增加约 6.27ms，不能隐藏该变化。此输入节奏不是高频压力测试。冷切换双确认中位数 2738.458→1506.268ms（每组只有两次）。普通组完整可用仍未达到 200～300ms；不能把 285ms 的首次变化观测当作整个组已可使用。
+
 ## 4. 验收断点
 
 本节由本轮最终回执补齐。源码与原生结论必须绑定确切 SHA；禁止把旧 475 项或旧 15/15 写成新增代码的 PASS。
 
 - `c219dd34` 加精确 `69e6967d` package 访问级别修复：Mac 定向 115 项通过，覆盖 warm 准备与首两批最小化修复。
 - `80ad3ed2` 集成编译失败于上述缺失 SwiftUIMacros，未执行测试；`26797d09` 修复后编译通过并运行 179 项／13 suites，其中两项参数化测试产生 25 条问题：浮点精确相等，以及并发测试调度导致测试时钟越过生产 100ms。测试修复为 `18a169a7` 和 `fb70968e`，没有放松生产几何或有效期。
-- `f6a0493e` 的 CI Rust/FFI/R4 source step 已通过，full Release 构建与独立 ABBA 运行中；本机完整宿主模块编译进行中。运行：[full](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390443757)、[ABBA](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390436701)。
+- `f6a0493e` 的 CI：Rust 198 通过，Swift 499 通过/1跳过，FFI/worker/source checks 全通过，完整 Release 宿主与资源打包通过。运行：[full](https://github.com/haohongfei2001-png/nearpane/actions/runs/46390443757)。
+- 同次 full：native engine 全部检查（包括初始及循环后黄色最小化）通过；R4 前 15/15 真实切换、组合、拆分及指定成员焦点通过，第 16 次 yellowButtonRestore 失败。三扇窗口最终两次独立归还确认通过，worker/创建桌面清理通过。整体 FAIL，后续生命周期没有执行，不得算通过。
+- 新失败首因早于 restore 点击：原 AX notice→679/680 拓扑提升已完成；原 retirement HIDE/READBACK 成功，native clear-min 两次完成约 612ms；首次 Host post-HIDE 的目标窗口 physical classification 抛 incomplete。约 871.046s 的失败导致安全接管，871.428s 才发出 restore。它不是旧 d903 的无条件 680→679 提前撤权；当前原始成功物理日志缺少 onscreen/focus 值，须按精确上下文处理，不能删除 hidden/global-focus 守卫。
+- `f6a0493e` 本机 full 模块编译通过，277 项/27 suites 中仅原生窗口尺寸等待测试有一次超时；`e0e34a0c` 的最终 UI 定向回归 15 项/4 suites 全通过，包含该窗口尺寸重排、四边生产卡片容器、浮点几何和目录边界全部参数。原失败仍保留。
 - Python：分段计时 8、受控比较 14、生命周期 runner 18 项通过；旧证据重放核实 40 个间隔和每版本 18 个 warm 样本。
 - 测量专用 control：`test/r4-control-20261130` / `37efb713b2935ae16ada042007b4a77f0d72cf09`，为原 `0c4ec763` 加相同精确成员选择修复和测量代码，不是新产品开发分支。与本轮候选的 `IndependentStageAcceptance.swift` blob 均为 `c3999823348a4e4e8f502e746106850161420683`。
 
