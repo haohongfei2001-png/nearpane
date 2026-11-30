@@ -22,6 +22,15 @@ on:
         description: 'Measure opt-in trace overhead with one identical Release donor (diagnostic/production/production/diagnostic)'
         type: boolean
         default: false
+      comparison_only:
+        description: 'Run only the requested controlled comparison; do not repeat unrelated qualification lanes'
+        type: boolean
+        default: false
+      native_lane:
+        description: 'Limit manual qualification to the affected native lane'
+        type: choice
+        options: [all, full, r4-fast, diagnostics]
+        default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
 permissions:
@@ -149,11 +158,11 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.instrumentation_comparison == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]'))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true)) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]'))) }}
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || fromJSON('["full", "r4-fast", "diagnostics"]') }}
+        lane: ${{ inputs.diagnostics_only == true && fromJSON('["diagnostics"]') || (github.event_name == 'workflow_dispatch' && inputs.native_lane != 'all' && inputs.native_lane != '' && fromJSON(format('["{0}"]', inputs.native_lane))) || fromJSON('["full", "r4-fast", "diagnostics"]') }}
     concurrency:
       group: independent-stage-${{ github.ref }}-${{ github.event_name }}-${{ matrix.lane }}-${{ matrix.lane != 'diagnostics' && github.run_id || 'sequential' }}
       cancel-in-progress: false
