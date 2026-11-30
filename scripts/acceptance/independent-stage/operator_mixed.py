@@ -1,4 +1,4 @@
-"""Run the isolated engineering Release measurement on an operator's enrolled pair, before the real gestures."""
+"""Measure mixed selection or rapid takeover on the operator's enrolled pair with the sealed engineering Host."""
 import argparse
 import ctypes
 import hashlib
@@ -60,28 +60,44 @@ def quiet_enrollment(folder, observer):
     return plan, start
 
 
-def signed_worker_return(result):
+def signed_worker_return(result, scenario="mixedSelection"):
     product = result.get("productReceipt") or {}
     initial = result.get("engineReceipt") or {}
     home = product.get("independentHomeAfterHost") or {}
-    workers = product.get("operatorProfileReturn") or {}
+    rapid = scenario == "rapidTakeover"
+    workers = product.get("originalProfileReturn" if rapid else "operatorProfileReturn") or {}
     children = result.get("fixtureCleanup") or []
     environment = initial.get("targetEnvironment") or {}
     return bool(environment.get("kernelBuild") == "26A428" and environment.get("sipEnabled") is True and initial.get("status") == "FOREIGN_BASELINE_OBSERVED" and initial.get("cleanup") is True
         and initial.get("windowWrites") == initial.get("setupAXWrites") == initial.get("fixtureFocusCommands") == 0
         and len(initial.get("enrolledWindows", [])) == 3 and (initial.get("targetEnvironment") or {}).get("exactTarget") is True
         and product.get("nonce") == initial.get("nonce") == home.get("nonce") and product.get("purpose") == "product"
-        and product.get("productScenario") == "mixedSelection" and product.get("qualificationGranted") is False
-        and product.get("operatorHostExit") == 0 and product.get("cleanup") is True
+        and product.get("productScenario") == scenario and product.get("qualificationGranted") is False
+        and product.get("hostExit" if rapid else "operatorHostExit") == 0 and product.get("cleanup") is True
         and (product.get("shutdownReturnReadback") or {}).get("confirmed") is True
         and home.get("status") == "INDEPENDENT_READBACK_PASS" and home.get("windowWrites") == 0 and home.get("cleanup") is True
         and len(home.get("observations", [])) == 2 and workers.get("confirmed") is True and workers.get("matchingHostWorkers")
-        and product.get("operatorOriginalWorkersReturned") is True and len(children) == 2
+        and product.get("independentWorkersAndHomeReturned" if rapid else "operatorOriginalWorkersReturned") is True and len(children) == 2
         and all(r.get("exit") == 0 and r.get("command") == "ownedWindowQuit" for r in children))
 
 
+def unlaunched_rapid_return(result, nonce, plan):
+    observed = result.get("operatorRapidReturn") or {}
+    children = result.get("fixtureCleanup") or []
+    return (result.get("productScenario") == "rapidTakeover" and observed.get("nonce") == nonce
+            and observed.get("subject") == plan["subject"] and observed.get("cohort") == plan["cohort"]
+            and observed.get("hostLaunchAttempted") is False and len(observed.get("emptyReads", [])) == 2
+            and type(observed.get("fixtureProcessesStarted")) is int and 0 <= len(children) <= 2
+            and observed["fixtureProcessesStarted"] == len(children) and all(
+                c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in children))
+
+
 class OperatorMeasurement:
-    def __init__(self, folder, observer, output, donor, revision, expected_acceptance):
+    def __init__(self, folder, observer, output, donor, revision, expected_acceptance, scenario="mixedSelection"):
+        if scenario not in ("mixedSelection", "rapidTakeover"):
+            raise ValueError("unknownOperatorMeasurement")
+        self.scenario = scenario
+        self.prefix = "rapid" if scenario == "rapidTakeover" else "mixed"
         self.folder, self.observer, self.output = folder, observer, output
         self.donor, self.revision, self.expected_acceptance = donor, revision, expected_acceptance
         self.plan, self.hid = quiet_enrollment(folder, observer)
@@ -96,9 +112,31 @@ class OperatorMeasurement:
         running_sha = subprocess.check_output(["git", "-C", runner, "rev-parse", "HEAD"], text=True).strip()
         if subprocess.check_output(["git", "-C", runner, "status", "--porcelain", "--untracked-files=no"], text=True).strip():
             raise ValueError("originalPerformanceHarnessMustBeClean")
-        receipt(self.folder, "mixed-start-" + self.nonce, {"nonce": self.nonce, "harnessSource": running_sha, "subject": self.plan["subject"],
+        receipt(self.folder, self.prefix + "-start-" + self.nonce, {"nonce": self.nonce, "scenario": self.scenario, "harnessSource": running_sha, "subject": self.plan["subject"],
                 "cohort": self.plan["cohort"], "output": str(self.output), "donor": self.donor,
                 "qualificationGranted": False, "emptyReads": fresh["freshEmptyReads"]})
+
+    def before_rapid_fixture(self):
+        neighbor = self.plan["cohort"]["neighbor"]
+        current = snapshot(self.observer, [neighbor])
+        if (current["stageManagerPreference"] != 0 or not empty_pair(current, self.plan["opening"], [neighbor])
+                or hardware() != self.hid):
+            raise ValueError("operatorWorkspaceChangedBeforeFixtureLaunch")
+
+    def returned_pair(self, engine, host_launch_attempted):
+        fresh, counts = quiet_enrollment(self.folder, self.observer)
+        if fresh["cohort"] != self.plan["cohort"] or (host_launch_attempted and engine.get("ordinaryHome") != fresh["cohort"]["home"]):
+            raise ValueError("originalOperatorDesktopsNotReturned")
+        return {"subject": fresh["subject"], "cohort": fresh["cohort"], "emptyReads": fresh["freshEmptyReads"],
+                "nonce": self.nonce, "hardwareUnchanged": counts == self.hid, "qualificationGranted": False}
+
+    def rapid_binding(self):
+        if self.scenario != "rapidTakeover" or not self.nonce or hardware() != self.hid:
+            raise ValueError("originalOperatorRapidInputChanged")
+        home = self.plan["cohort"]["home"]
+        pair = self.plan["cohort"]["pair"]
+        return {"nonce": self.nonce, "home": home, "pair": pair, "display": self.plan["opening"]["display"],
+                "input": list(self.hid)}
 
     def before_host(self, engine, executable):
         cohort = self.plan["cohort"]
@@ -116,7 +154,7 @@ class OperatorMeasurement:
                 or acceptance["bundle"] != "com.holdsnow.nearpane.independent-stage-candidate"
                 or acceptance["signer"].get("Signature") != "adhoc" or hardware() != self.hid):
             raise ValueError("expectedIsolatedResignedAcceptanceHost")
-        receipt(self.folder, "mixed-host-" + self.nonce, {"subject": self.plan["subject"], "cohort": cohort,
+        receipt(self.folder, self.prefix + "-host-" + self.nonce, {"subject": self.plan["subject"], "cohort": cohort,
                 "engineeringAcceptanceCopy": acceptance, "donor": self.donor, "neighborReads": reads,
                 "sameSignedReleaseHostTested": False, "qualificationGranted": False})
 
@@ -124,13 +162,14 @@ class OperatorMeasurement:
         if not self.nonce:
             raise ValueError("noMixedFixtureEnrollment")
         fresh, counts = quiet_enrollment(self.folder, self.observer)
-        if (fresh["cohort"] != self.plan["cohort"] or not signed_worker_return(result)
-                or result["engineReceipt"]["ordinaryHome"] != fresh["cohort"]["home"]):
+        completed_return = signed_worker_return(result, self.scenario) and result["engineReceipt"]["ordinaryHome"] == fresh["cohort"]["home"]
+        aborted = self.scenario == "rapidTakeover" and unlaunched_rapid_return(result, self.nonce, self.plan)
+        if fresh["cohort"] != self.plan["cohort"] or not (completed_return or aborted):
             raise ValueError("originalWorkersWindowsOrEmptyOperatorPairNotReturned")
         summary = self.output / "summary.json"
-        receipt(self.folder, "mixed-return-" + self.nonce, {"subject": fresh["subject"], "cohort": fresh["cohort"],
+        receipt(self.folder, self.prefix + "-return-" + self.nonce, {"subject": fresh["subject"], "cohort": fresh["cohort"],
                 "emptyReads": fresh["freshEmptyReads"], "summarySHA256": digest(summary),
-                "returned": True, "hardwareUnchanged": counts == self.hid, "qualificationGranted": False})
+                "returned": True, "unlaunched": aborted, "hardwareUnchanged": counts == self.hid, "qualificationGranted": False})
         if counts != self.hid:
             raise ValueError("physicalInputChangedDuringQuietMeasurement")
 
@@ -139,6 +178,8 @@ def main():
     from run import runtime_checks
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("check", "measure"))
+    parser.add_argument("--scenario", choices=("mixedSelection", "rapidTakeover"), default="mixedSelection",
+                        help="Both run only the exact engineering acceptance copy on the enrolled desktops")
     parser.add_argument("--operator-desktops", type=Path, required=True)
     parser.add_argument("--observer", type=Path, required=True)
     parser.add_argument("--donor", type=Path, required=True)
@@ -163,7 +204,7 @@ def main():
         raise ValueError("freshCanonicalMacOutputRequired")
     baseline = verified(args.operator_desktops, args.observer)
     prior_mixed_returns(args.operator_desktops)
-    describe = {"donor": donor, "expectedEngineeringAcceptance": expected, "archiveSHA256": archive.parent.name, "observer": baseline["subject"],
+    describe = {"scenario": args.scenario, "donor": donor, "expectedEngineeringAcceptance": expected, "archiveSHA256": archive.parent.name, "observer": baseline["subject"],
                 "measurement": "engineeringAcceptanceCopy", "sameSignedReleaseHostTested": False, "qualificationGranted": False}
     if args.phase == "check":
         print(json.dumps(describe, ensure_ascii=False))
@@ -175,36 +216,44 @@ def main():
         if not (args.operator_desktops / "pair.json").exists():
             from operator_desktops import main as workspace_phase
             workspace_phase(argparse.Namespace(phase="pair", directory=args.operator_desktops, observer=args.observer))
-        trial = OperatorMeasurement(args.operator_desktops, args.observer, args.output, donor, args.revision, expected)
+        trial = OperatorMeasurement(args.operator_desktops, args.observer, args.output, donor, args.revision, expected, args.scenario)
         args.output.parent.mkdir(mode=0o700, parents=True, exist_ok=False)
         result = runtime_checks(args.output, dict(os.environ, NEARPANE_R4_FEEDBACK_FRAMES="1"), archive, args.donor, 3,
-                                args.revision, host_sampling=False, product_scenario="mixedSelection", operator_workspace=trial)
+                                args.revision, host_sampling=False, product_scenario=args.scenario, operator_workspace=trial)
         trial.finish(result)
         print(result["R4ProductPath"])
-        if result["R4ProductPath"] != "MIXED_SELECTION_COMPLETE":
+        if result["R4ProductPath"] != ("RAPID_TAKEOVER_OBSERVED" if args.scenario == "rapidTakeover" else "MIXED_SELECTION_COMPLETE"):
             raise SystemExit(1)
 
 
 def require_mixed_return(folder, attempt, plan):
     start = receipt(folder, attempt.stem)
     nonce = str(uuid.UUID(start["nonce"]))
-    returned = receipt(folder, "mixed-return-" + nonce)
+    scenario = start.get("scenario", "mixedSelection")
+    if scenario not in ("rapidTakeover", "mixedSelection"):
+        raise ValueError("unknownOperatorMeasurement")
+    prefix = "rapid" if scenario == "rapidTakeover" else "mixed"
+    returned = receipt(folder, prefix + "-return-" + nonce)
     path = Path(start["output"]) / "summary.json"
-    if (attempt.stem != "mixed-start-" + nonce or start["subject"] != plan["subject"]
+    if (attempt.stem != prefix + "-start-" + nonce or start["subject"] != plan["subject"]
             or start["subject"] != returned.get("subject") or start["cohort"] != returned.get("cohort")
             or returned.get("returned") is not True or digest(path) != returned.get("summarySHA256")
             or start["cohort"] != plan["cohort"]):
         raise ValueError("originalMixedMeasurementUnreturned")
     result = json.loads(path.read_bytes())
-    host = receipt(folder, "mixed-host-" + nonce)
+    if scenario == "rapidTakeover" and returned.get("unlaunched") is True:
+        if not unlaunched_rapid_return(result, nonce, plan):
+            raise ValueError("unlaunchedRapidWorkspaceUnconfirmed")
+        return returned
+    host = receipt(folder, prefix + "-host-" + nonce)
     if (result.get("engineReceipt", {}).get("nonce") != nonce or host["subject"] != plan["subject"]
-            or host["cohort"] != plan["cohort"] or host["donor"] != start["donor"] or not signed_worker_return(result)):
+            or host["cohort"] != plan["cohort"] or host["donor"] != start["donor"] or not signed_worker_return(result, scenario)):
         raise ValueError("originalMixedMeasurementUnreturned")
     return returned
 
 
 def prior_mixed_returns(folder, require_quiet=False):
-    attempts = sorted(folder.glob("mixed-start-*.json"))
+    attempts = sorted([*folder.glob("mixed-start-*.json"), *folder.glob("rapid-start-*.json")])
     if not attempts:
         return []
     plan = receipt(folder, "pair")

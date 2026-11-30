@@ -256,6 +256,34 @@ static BOOL r4Save(int descriptor,NSDictionary *report) {
     }
     return fsync(descriptor)==0;
 }
+// Physical operator receipts bind the original pair and HID epoch to the
+// final AX action, after potentially slow out-of-process element discovery.
+static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host) {
+    NSDictionary *scope=config[@"operatorRapid"];
+    if(!scope)return YES;
+    if(![config[@"productScenario"] isEqual:@"rapidTakeover"]||![scope[@"nonce"] isEqual:config[@"nonce"]]||
+       [NSProcessInfo.processInfo.environment[@"GITHUB_ACTIONS"] isEqual:@"true"]||!fixtureConsoleAvailable())return NO;
+    NSArray *input=scope[@"input"],*pair=scope[@"pair"];
+    const CGEventType types[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+    if(input.count!=5||pair.count!=2)return NO;
+    int32_t front=frontmostApplication().processIdentifier;
+    BOOL allowed=front==[host[@"pid"] intValue]&&r4HostMatches(host);
+    for(NSDictionary *f in config[@"fixtures"])if(front==[f[@"pid"] intValue]&&ownerMatches(f))allowed=YES;
+    if(!allowed)return NO;
+    NPStageDesktop list[512];int n=np_stage_desktops(np_stage_connection(),list,512),currents=0;
+    NSMutableSet *matched=[NSMutableSet set];
+    for(int i=0;i<n&&n<=512;i++) {
+        NPStageDesktop d=list[i];
+        if(d.current){currents++;if(d.kind!=0||d.id!=[scope[@"home"] unsignedLongLongValue])return NO;}
+        if(d.kind||![[[NSUUID alloc] initWithUUIDBytes:d.display] isEqual:[[NSUUID alloc] initWithUUIDString:scope[@"display"]]])continue;
+        for(NSDictionary *original in pair)if(d.id==[original[@"id"] unsignedLongLongValue]&&
+            [[[NSUUID alloc] initWithUUIDBytes:d.uuid] isEqual:[[NSUUID alloc] initWithUUIDString:original[@"uuid"]]])[matched addObject:@(d.id)];
+    }
+    if(currents!=1||matched.count!=2||![matched containsObject:scope[@"home"]])return NO;
+    for(int i=0;i<5;i++)if(![input[i] isEqual:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,types[i]))])return NO;
+    return YES;
+}
+
 static int runR4Press(NSString *requestPath) {
     @autoreleasepool {
         NSDictionary *request=r4ReadFile(requestPath,NULL),*host=request[@"host"];
@@ -407,6 +435,7 @@ static int runR4Press(NSString *requestPath) {
             AXError timeoutSet=AXUIElementSetMessagingTimeout(button,1.0f);
             report[@"actionTimeoutSetError"]=@(timeoutSet);
             if(timeoutSet!=kAXErrorSuccess){report[@"reason"]=@"actionTimeoutUnavailable";break;}
+            if(!r4OperatorStillCurrent(config,host)){report[@"reason"]=@"operatorInputOrOriginalDesktopChanged";break;}
             double actionStarted=NSProcessInfo.processInfo.systemUptime;
             if(actionStarted>=deadline){report[@"reason"]=@"discoveryDeadlineBeforePress";break;}
             report[@"issued"]=@YES;

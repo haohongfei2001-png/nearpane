@@ -12,6 +12,7 @@ import feedback_capture
 import last_visible_yellow
 import mixed_measurement
 import natural_sibling
+import operator_desktops
 import rapid_takeover
 import selection_timing
 sys.path.pop(0)
@@ -74,7 +75,8 @@ class Runtime:
         need(cleanup == summary["fixtureCleanup"] and len(cleanup) == 2
              and all(r.get("command") == "ownedWindowQuit" and r.get("exit") == 0 for r in cleanup),
              "Original two fixture processes did not finish normally")
-        if summary.get("ciWorkspacePreparation") is not None or summary.get("ciWorkspaceCleanup") is not None:
+        workspace = summary.get("ciWorkspacePreparation") or {}
+        if workspace.get("status") != "NOT_RUN" or summary.get("ciWorkspaceCleanup") is not None:
             prepared = self.read("ci-workspace-prepare-receipt.json")
             returned = self.read("ci-workspace-cleanup-receipt.json")
             need(summary["ciWorkspacePreparation"] == prepared and summary["ciWorkspaceCleanup"] == returned
@@ -82,6 +84,19 @@ class Runtime:
                  and returned["current"] == returned["originalCurrent"] == prepared["originalCurrent"]
                  and prepared["created"] == returned["created"] and returned["phase"] == "cleaned",
                  "Created acceptance desktop was not returned")
+        if scenario == "rapidTakeover" and workspace.get("status") == "NOT_RUN":
+            returned = self.read("operator-rapid-return.json")
+            binding = config["operatorRapid"]
+            need(returned == summary["operatorRapidReturn"] and returned["nonce"] == self.nonce == binding["nonce"]
+                 and returned["hardwareUnchanged"] is True and len(returned["emptyReads"]) == 2
+                 and returned["cohort"]["pair"] == binding["pair"] and returned["cohort"]["home"] == binding["home"],
+                 "Physical rapid input or borrowed desktop return was not confirmed")
+            ids = [item["id"] for item in binding["pair"]]
+            opening, closing = returned["emptyReads"]
+            need(opening["uptime"] < closing["uptime"] and all(
+                r["stageManagerPreference"] == 0 and r["desktop"]["current"] == binding["home"]
+                and r["desktop"]["display"] == binding["display"] and operator_desktops.empty_pair(r, opening["desktop"], ids)
+                for r in (opening, closing)), "Physical rapid desk or its bystanders changed")
         self.profile = receipt["operatorProfileReturn" if scenario == "mixedSelection" else "originalProfileReturn"]
         from r4_lifecycle_gate import verify_worker_archive
         workers = self.profile["workers"]

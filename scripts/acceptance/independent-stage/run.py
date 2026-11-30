@@ -876,7 +876,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
     original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
                                    and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
-    if operator_workspace is not None and (hosted or product_scenario != "mixedSelection" or not host or yellow_focus):
+    operator_rapid = (operator_workspace is not None and getattr(operator_workspace, "scenario", None) == "rapidTakeover"
+                      and product_scenario == "rapidTakeover")
+    if operator_workspace is not None and (hosted or env.get("GITHUB_ACTIONS") == "true" or
+            (product_scenario != "mixedSelection" and not operator_rapid) or not host or yellow_focus):
         raise ValueError("operatorWorkspaceRequiresPhysicalMixedRelease")
     native_control = product_scenario == "nativeFullscreenControl"
     if native_control and (host or yellow_focus or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
@@ -884,7 +887,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   "fixtureProcessesStarted": 0, "qualificationGranted": False}
         atomic(out / "summary.json", result)
         return result
-    if product_scenario == "rapidTakeover" and (not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or not host
+    if product_scenario == "rapidTakeover" and ((not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted") and not operator_rapid or not host
                                                 or original_desktop_diagnostic or yellow_focus):
         result = {"schema": 1, "status": "BLOCKED", "reason": "hostedReleaseTakeoverFixtureRequired",
                   "fixtureProcessesStarted": 0, "qualificationGranted": False}
@@ -944,6 +947,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     platform_diagnostic = None
     workspace = {"status": "NOT_RUN", "reason": "notGitHubHostedAcceptance"}
     workspace_cleanup = None
+    product_launch_attempted = False
     workspace_before_fixtures = None
     short_baseline = product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl")
     if native_control:
@@ -1032,6 +1036,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             if operator_workspace is not None:
                 operator_workspace.before_fixtures(nonce)
             for name, count, offset in (("FixtureA", 2, 0), ("FixtureB", 1, 560)):
+                if operator_rapid:
+                    operator_workspace.before_rapid_fixture()
                 directory = out / name
                 directory.mkdir(mode=0o700)
                 stdout = files.enter_context((directory / "stdout.log").open("x"))
@@ -1078,6 +1084,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 product_dir.mkdir(mode=0o700)
                 product_config = dict(config, output=str(product_dir), profile=str(product_dir / "profile"),
                                       productScenario=product_scenario)
+                if operator_rapid:
+                    product_config["operatorRapid"] = operator_workspace.rapid_binding()
                 atomic(product_dir / "config.json", product_config)
                 if not host_sampling:
                     for stem in HOST_SAMPLE_REASONS:
@@ -1088,6 +1096,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 feedback_observer = feedback_capture.prepare(product_dir, product_env)
                 if operator_workspace is not None:
                     operator_workspace.before_host(engine, executable)
+                product_launch_attempted = True
                 product_process = execute([executable, "--independent-spaces-candidate", "--independent-stage-acceptance",
                                            product_dir / "config.json"], out, "product", product_env, 240 + iterations * 20,
                                           sample_host=product_dir if host_sampling else None, feedback_observer=feedback_observer)
@@ -1152,6 +1161,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     product["takeoverProof"] = takeover_proof(product, engine, out / "product.stderr.log", workers)
                     product["independentWorkersAndHomeReturned"] = confirm_home_and_workers(apps["Controller"]["executable"],
                         home, workers, product_dir, "rapid-home-and-worker-exit", product_env)
+                    if operator_rapid and product["independentWorkersAndHomeReturned"]:
+                        product["independentHomeAfterHost"] = json.loads((product_dir / "rapid-home-and-worker-exit-0.json").read_bytes())
                     if not product["independentWorkersAndHomeReturned"]:
                         product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"], home,
                             product_dir, "rapid-original-home", product_env)
@@ -1286,8 +1297,20 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                       overall="INCOMPLETE", qualificationGranted=False)
     if product_scenario == "rapidTakeover":
         observed = product or {}
+        if operator_rapid:
+            try:
+                operator_return = operator_workspace.returned_pair(engine, product_launch_attempted)
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+                operator_return = {"reason": str(error), "hardwareUnchanged": False}
+            operator_return["hostLaunchAttempted"] = product_launch_attempted
+            operator_return["fixtureProcessesStarted"] = len(children)
+            result["operatorRapidReturn"] = operator_return
+            workspace_returned = operator_return.get("nonce") == nonce and operator_return["hardwareUnchanged"] is True
+            atomic(out / "operator-rapid-return.json", operator_return)
+        else:
+            workspace_returned = workspace_cleanup and workspace_cleanup.get("status") == "READY" and workspace_cleanup.get("cleanup") is True
         clean = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
-                 and workspace_cleanup and workspace_cleanup.get("status") == "READY" and workspace_cleanup.get("cleanup") is True)
+                 and workspace_returned)
         confirmed = bool(clean and observed.get("status") == "RAPID_TAKEOVER_HOST_RETURNED" and observed.get("hostExit") == 0
                          and observed.get("productScenario") == product_scenario and observed.get("purpose") == "product"
                          and observed.get("nonce") == nonce and observed.get("qualificationGranted") is False and observed.get("cleanup") is True

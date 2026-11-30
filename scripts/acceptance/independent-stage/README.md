@@ -531,6 +531,10 @@ samples, the original held card press, the worker's terminal and all three origi
 home windows. A missing operation is preserved with the Host's rejection. The
 application-icon Dock setting and an observed standalone tile have separate receipts.
 
+For the engineering A→B→C takeover on the target Mac, use the same enrolled pair, observer, donor, sealed acceptance reference, revision and archive as the mixed run below. Pass `--scenario rapidTakeover` to both `operator_mixed.py check` and `operator_mixed.py measure`, using a fresh private output. The three ordinary R4 AX presses and the final fixture's native full-screen transition share the original five HID counters. The run records the original worker exit, two home reads and the empty desktop pair. The operator's final desktop restoration remains in `operator_desktops.py finish`. Each rapid and mixed attempt must return before another attachment can use the pair.
+
+This command measures the pinned ad-hoc acceptance copy and sets `qualificationGranted=false`. The installed Developer ID candidate requires its own signed product cohort and installed module worker. `qualification-stage` alone stages that module. Delivery evidence must come from the actual authorized Host, including its original PID/birth, CDHash, module bytes and complete return.
+
 For one physical console interval, `operator_mixed.py check` verifies the exact
 Release donor, independently sealed acceptance copy, archive and observer before
 launch. `measure` enrolls the operator's same empty pair. It checks the ordinary

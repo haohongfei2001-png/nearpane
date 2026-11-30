@@ -22,8 +22,37 @@ import Security
         let productScenario: String?
         let systemHelper: String?
         let r4Controller: String?
+        let operatorRapid: OperatorRapid?
         let fixtures: [Fixture]
     }
+    private struct OperatorRapid: Decodable {
+        struct Desktop: Decodable { let id: UInt64, uuid: UUID }
+        let nonce: UUID, display: UUID, home: UInt64, pair: [Desktop], input: [UInt32]
+
+        @MainActor func permits(_ config: Configuration, expectedFront: Int32? = nil) -> Bool {
+            guard nonce == config.nonce, home > 0, pair.count == 2, pair.allSatisfy({ $0.id > 0 }),
+                  Set(pair.map(\.id)).count == 2, Set(pair.map(\.uuid)).count == 2, pair.contains(where: { $0.id == home }),
+                  input == NativeSelectionPermit.inputCounters(),
+                  let session = CGSessionCopyCurrentDictionary() as? [String: Any],
+                  session[kCGSessionUserIDKey as String] as? UInt32 == getuid(), session[kCGSessionOnConsoleKey as String] as? Bool == true,
+                  session[kCGSessionLoginDoneKey as String] as? Bool == true, session["CGSSessionScreenIsLocked"] as? Bool != true,
+                  NSScreen.screens.count == 1, let raw = NPReadInventory() as? [[String: Any]], raw.count == 1,
+                  let id = raw[0]["Display Identifier"] as? String, UUID(uuidString: id) == display,
+                  let current = raw[0]["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
+                  current["type"] as? Int == 0, let spaces = raw[0]["Spaces"] as? [[String: Any]],
+                  pair.allSatisfy({ original in spaces.filter { item in
+                      item["type"] as? Int == 0 && item["id64"] as? UInt64 == original.id &&
+                      (item["uuid"] as? String).flatMap(UUID.init(uuidString:)) == original.uuid
+                  }.count == 1 }),
+                  let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                  expectedFront == nil || expectedFront == front else { return false }
+            return front == getpid() || config.fixtures.contains { f in
+                guard f.pid == front, let original = try? OrdinaryProcessImage.read(f.pid) else { return false }
+                return original.launch == f.birth && original.executable == URL(fileURLWithPath: f.executable).resolvingSymlinksInPath()
+            }
+        }
+    }
+
     private struct Target: Sendable {
         let fixture: Configuration.Fixture, window: Configuration.Window, frame: CGRect, home: UInt64
         var key: NativeSpaceWindow { .init(pid: fixture.pid, birth: fixture.birth, number: window.number) }
@@ -115,10 +144,14 @@ import Security
         }
         if productScenario == .rapidTakeover {
             let env = ProcessInfo.processInfo.environment
-            guard env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted",
-                  env["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane", config.r4Controller != nil else {
-                report["reason"] = "hostedRapidTakeoverFixtureRequired"; save(); return 2
+            let hosted = env["GITHUB_ACTIONS"] == "true" && env["RUNNER_ENVIRONMENT"] == "github-hosted" &&
+                env["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane" && config.operatorRapid == nil
+            let physical = env["GITHUB_ACTIONS"] != "true" && config.operatorRapid?.permits(config) == true
+            guard hosted || physical, config.r4Controller != nil else {
+                report["reason"] = "enrolledRapidTakeoverWorkspaceRequired"; save(); return 2
             }
+        } else if config.operatorRapid != nil {
+            report["reason"] = "operatorScopeRequiresRapidTakeover"; save(); return 2
         }
         let pids = Set(config.fixtures.map(\.pid))
         guard IndependentStagePolicy.candidateRequested, config.schema == 1,
@@ -324,6 +357,7 @@ import Security
             let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false) async throws {
+                guard config.operatorRapid?.permits(config) != false else { throw Failure(reason: "operatorInputOrOriginalDesktopChanged") }
                 let target = targets[index]
                 var ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
                     verifiedDisplay: r4Display, verifiedHome: target.home, group: group, exactMember: exactMember)
@@ -761,7 +795,8 @@ import Security
                               card.state.window == targets[i].key && card.state.visibility == .stageSpace
                           } }) else { throw Failure(reason: "rapidTakeoverOriginalOwnerUnavailable") }
                     let proof = await exerciseRapidTakeover(final: final, companions: Array(targets.prefix(2)),
-                        nonce: config.nonce, panel: panel, panels: panels, owner: owner.generation)
+                        nonce: config.nonce, panel: panel, panels: panels, owner: owner.generation, operatorInput: config.operatorRapid?.input,
+                        allowEntry: { config.operatorRapid?.permits(config, expectedFront: final.fixture.pid) != false })
                     report["rapidTakeover"] = proof
                     guard proof["returnedFromFullscreen"] as? Bool == true, proof["yielded"] as? Bool == true else {
                         throw Failure(reason: "rapidTakeoverYieldOrOriginalContextUnconfirmed")
@@ -1303,7 +1338,7 @@ import Security
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
-        if let original, let originalImage,
+        if config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
            (try? NearpaneCore.OrdinaryProcessImage.read(original.processIdentifier)) == originalImage {
             _ = original.activate(options: [])
@@ -1747,7 +1782,7 @@ import Security
     }
 
     private static func exerciseRapidTakeover(final: Target, companions: [Target], nonce: UUID,
-                                              panel: NSWindow, panels: DisplayPanels, owner: UUID) async -> [String: Any] {
+                                              panel: NSWindow, panels: DisplayPanels, owner: UUID, operatorInput: [UInt32]?, allowEntry: () -> Bool) async -> [String: Any] {
         func inventorySample() -> [String: Any] {
             let began = ProcessInfo.processInfo.systemUptime
             let ids = NPReadAllSpaceNumbers() as? [UInt64]
@@ -1791,11 +1826,11 @@ import Security
         var proof: [String: Any] = ["ownerGeneration": owner.uuidString, "window": final.window.number,
             "pid": final.fixture.pid, "birth": final.fixture.birth, "home": final.home, "yielded": false,
             "returnedFromFullscreen": false]
-        guard currentDesktop()?.id == final.home, fullScreenFlag() == false else { return proof }
+        guard currentDesktop()?.id == final.home, fullScreenFlag() == false, allowEntry() else { return proof }
         proof["beforeFullscreenRequest"] = inventorySample()
         proof["requested"] = ProcessInfo.processInfo.systemUptime
         var issued = false
-        let acknowledged = await ownerCommand(final, action: "fullscreen", nonce: nonce, onIssued: { issued = true })
+        let acknowledged = await ownerCommand(final, action: "fullscreen", nonce: nonce, operatorInput: operatorInput, wasFullscreen: false, onIssued: { issued = true })
         proof["entryIssued"] = issued; proof["entryAcknowledged"] = acknowledged
         guard issued else { return proof }
         let until = ContinuousClock.now.advanced(by: .seconds(6))
@@ -1825,7 +1860,7 @@ import Security
         if fullScreenFlag() == true {
             proof["beforeFullscreenReturn"] = inventorySample()
             proof["returnRequested"] = ProcessInfo.processInfo.systemUptime
-            let acknowledgedExit = await ownerCommand(final, action: "fullscreen", nonce: nonce)
+            let acknowledgedExit = await ownerCommand(final, action: "fullscreen", nonce: nonce, operatorInput: operatorInput, wasFullscreen: true)
             let home = await waitDesktop(final.home, seconds: 6)
             proof["returnAcknowledged"] = acknowledgedExit
             proof["afterFullscreenReturn"] = inventorySample()
@@ -2291,12 +2326,17 @@ import Security
     }
 
     private static func ownerCommand(_ target: Target, action: String, nonce: UUID, index: Int? = nil,
-                                     onIssued: (() -> Void)? = nil) async -> Bool {
+                                     operatorInput: [UInt32]? = nil, wasFullscreen: Bool = false, onIssued: (() -> Void)? = nil) async -> Bool {
         let directory = URL(fileURLWithPath: target.fixture.directory)
         guard let before = ownerState(target, nonce: nonce), let previous = before["commandSequence"] as? Int else { return false }
         let sequence = previous + 1
-        let command: [String: Any] = ["nonce": nonce.uuidString.lowercased(), "sequence": sequence,
+        var command: [String: Any] = ["nonce": nonce.uuidString.lowercased(), "sequence": sequence,
                                      "index": index ?? target.window.index, "action": action]
+        if let operatorInput {
+            command["operatorFullscreen"] = ["input": operatorInput, "wasFullscreen": wasFullscreen,
+                "pid": target.fixture.pid, "birth": target.fixture.birth, "number": target.window.number,
+                "deadline": ProcessInfo.processInfo.systemUptime + 1] as [String: Any]
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: command),
               (try? data.write(to: directory.appendingPathComponent("command.json"), options: .atomic)) != nil else { return false }
         onIssued?()

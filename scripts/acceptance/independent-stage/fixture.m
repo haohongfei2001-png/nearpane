@@ -320,6 +320,18 @@ static void command(void) {
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
     } else if ([action isEqual:@"fullscreen"]) {
+        NSDictionary *scope=request[@"operatorFullscreen"];
+        if(scope) {
+            NSArray *counts=scope[@"input"];
+            double now=NSProcessInfo.processInfo.systemUptime,deadline=[scope[@"deadline"] doubleValue];
+            const CGEventType kinds[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+            if(![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"]||documents.count!=1||
+               index!=0||counts.count!=5||![scope[@"pid"] isEqual:@(getpid())]||![scope[@"birth"] isEqual:@(birth())]||
+               ![scope[@"number"] isEqual:@(w.windowNumber)]||![scope[@"wasFullscreen"] isEqual:@((w.styleMask&NSWindowStyleMaskFullScreen)!=0)]||
+               !NSApp.isActive||!w.isKeyWindow||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=getpid()||
+               !(now<deadline&&deadline-now<=1))return;
+            for(int i=0;i<5;i++)if(![counts[i] isEqual:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,kinds[i]))])return;
+        }
         [w toggleFullScreen:nil];
     } else if ([action isEqual:@"create"]) {
         // One real additional AppKit document, only in the existing two-window

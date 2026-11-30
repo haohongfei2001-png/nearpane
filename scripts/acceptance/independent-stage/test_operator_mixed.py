@@ -2,11 +2,12 @@ import copy
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from operator_desktops import exclusive_activity, receipt
-from operator_mixed import OperatorMeasurement, quiet_enrollment, signed_worker_return, prior_mixed_returns
+from operator_mixed import OperatorMeasurement, quiet_enrollment, signed_worker_return, prior_mixed_returns, unlaunched_rapid_return
 
 
 class OperatorMixedTests(unittest.TestCase):
@@ -46,6 +47,42 @@ class OperatorMixedTests(unittest.TestCase):
         for engine in [dict(nonce="same",ordinaryHome=6),dict(nonce="other",ordinaryHome=4)]:
             with self.assertRaisesRegex(ValueError, "originalPhysicalBaseline"):
                 item.before_host(engine, None)
+
+    def test_only_enrolled_rapid_with_original_hid_can_reach_fixture_kit(self):
+        import run
+        with tempfile.TemporaryDirectory() as name, patch.object(run, "build", side_effect=ValueError("kitOffline")) as kit:
+            root = Path(name)
+            status = run.runtime_checks(root/"plain", {}, None, "host", 1, "rev", product_scenario="rapidTakeover")
+            self.assertEqual(status["fixtureProcessesStarted"], 0)
+            kit.assert_not_called()
+            operator = SimpleNamespace(scenario="rapidTakeover")
+            status = run.runtime_checks(root/"operator", {}, None, "host", 1, "rev", product_scenario="rapidTakeover", operator_workspace=operator)
+            self.assertEqual(status["phase"], "runtimeToolsBuild")
+            kit.assert_called_once()
+            with self.assertRaisesRegex(ValueError, "operatorWorkspace"):
+                run.runtime_checks(root/"spoof", {"GITHUB_ACTIONS":"true"}, None, "host", 1, "rev",
+                                   product_scenario="rapidTakeover", operator_workspace=operator)
+        item = object.__new__(OperatorMeasurement)
+        item.scenario, item.nonce, item.hid = "rapidTakeover", "nonce", (1,2,3,4,5)
+        pair = [{"id": 4, "uuid": "one"}, {"id": 5, "uuid": "two"}]
+        item.plan = {"cohort": {"home":4,"pair":pair}, "opening": {"display":"display"}}
+        with patch("operator_mixed.hardware", return_value=item.hid):
+            self.assertEqual(item.rapid_binding(), dict(nonce="nonce", home=4, pair=pair, display="display", input=list(item.hid)))
+        with patch("operator_mixed.hardware", return_value=(1,2,3,5,5)):
+            with self.assertRaisesRegex(ValueError, "InputChanged"):
+                item.rapid_binding()
+
+    def test_never_started_host_can_return_empty_pair_without_claiming_measurement(self):
+        plan = {"cohort":{"home":4}, "subject":{"boot":"same"}}
+        result = {"operatorRapidReturn":dict(plan, nonce="one", emptyReads=[{},{}], hostLaunchAttempted=False, fixtureProcessesStarted=1),
+                  "productScenario":"rapidTakeover", "fixtureCleanup":[dict(command="ownedWindowQuit",exit=0)]}
+        self.assertTrue(unlaunched_rapid_return(result, "one", plan))
+        self.assertFalse(signed_worker_return(result, "rapidTakeover"))
+        for field, wrong in [("hostLaunchAttempted", True),("nonce","two"),("fixtureProcessesStarted",2),("emptyReads",[])]:
+            with self.subTest(field=field):
+                trial = copy.deepcopy(result)
+                trial["operatorRapidReturn"][field] = wrong
+                self.assertFalse(unlaunched_rapid_return(trial, "one", plan))
 
     def test_same_protected_pair_cannot_launch_gesture_and_performance_together(self):
         with tempfile.TemporaryDirectory() as name:
