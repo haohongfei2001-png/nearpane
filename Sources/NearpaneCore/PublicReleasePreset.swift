@@ -6,22 +6,25 @@ public enum PublicReleasePreset {
     public static let downloadPage = URL(string: "https://nearpane.com/#download")!
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
 
+    public static let r4Build = 103
+    public static let r4Version = "0.1.0"
+
     public static var isR4: Bool {
         let bundle = Bundle.main
         return bundle.bundleIdentifier == "com.holdsnow.nearpane.alpha"
-            && bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.1.0"
-            && bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "0.1.0"
-            && bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == "102"
+            && bundle.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == r4Version
+            && bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == r4Version
+            && bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == String(r4Build)
     }
     public static var isActive: Bool {
         Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.0" || isR4
     }
     static func moduleIDs(for build: Int) -> Set<String> {
         var ids: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
-        if build == 102 { ids.insert(BuiltinCatalog.desktop) }
+        if build == r4Build { ids.insert(BuiltinCatalog.desktop) }
         return ids
     }
     public static var moduleIDs: Set<String> { moduleIDs(for: build) }
-    public static var version: String { isR4 ? "0.1.0" : "0.0.0" }
-    public static var build: Int { isR4 ? 102 : 101 }
+    public static var version: String { isR4 ? r4Version : "0.0.0" }
+    public static var build: Int { isR4 ? r4Build : 101 }
 }

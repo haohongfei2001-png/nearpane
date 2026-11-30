@@ -8,7 +8,7 @@ public struct StageR4ReleaseAuthority: Sendable {
     public let publicKeyDER: Data
     public let workerSHA256: String
     public let revision: String
-    public static let assetName = "Nearpane-0.1.0-102-r4-evidence.json"
+    public static let assetName = "Nearpane-\(PublicReleasePreset.r4Version)-\(PublicReleasePreset.r4Build)-r4-evidence.json"
     public static let maximumBytes = 98_304
 
     public struct Payload: Codable, Sendable {
@@ -25,8 +25,8 @@ public struct StageR4ReleaseAuthority: Sendable {
     }
     public init?(metadata: [String: Any]) {
         guard metadata["CFBundleIdentifier"] as? String == "com.holdsnow.nearpane.alpha",
-              metadata["NearpaneReleasePreset"] as? String == "0.1.0", metadata["CFBundleVersion"] as? String == "102",
-              metadata["CFBundleShortVersionString"] as? String == "0.1.0", metadata["NearpaneStageEngineABI"] as? Int == 1,
+              metadata["NearpaneReleasePreset"] as? String == PublicReleasePreset.r4Version, metadata["CFBundleVersion"] as? String == String(PublicReleasePreset.r4Build),
+              metadata["CFBundleShortVersionString"] as? String == PublicReleasePreset.r4Version, metadata["NearpaneStageEngineABI"] as? Int == 1,
               let pin = metadata["NearpaneR4QualificationPin"] as? [String: String],
               Set(pin.keys) == ["evidenceID", "publicKeyDER"],
               let id = pin["evidenceID"].flatMap(UUID.init(uuidString:)),

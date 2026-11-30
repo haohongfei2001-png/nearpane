@@ -20,7 +20,7 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 class SuccessorTests(unittest.TestCase):
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 102, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 103, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -39,6 +39,21 @@ class SuccessorTests(unittest.TestCase):
                         {**pin, "publicKeyDER": base64.b64encode(header + bytes(64)).decode()}):
             with self.assertRaises(ValueError):
                 release.validate_pin(invalid)
+
+    def test_prior_102_catalog_rejects_a_substituted_module_or_an_r4_package(self):
+        modules = []
+        for slug, identifier, bundle, bundled in release.MODULES[:2]:
+            archive = f"Nearpane-0.0.1-102-{slug}.zip"
+            modules.append(dict(id=identifier, bundleName=bundle, preinstalled=bundled, teamID=release.TEAM,
+                bundleIdentifier="com.holdsnow.nearpane.module." + slug, archiveName=archive, minimumHostBuild=102,
+                maximumHostBuild=102, version="0.0.1", sha256="1" * 64, byteCount=64,
+                url="https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.1-102/" + archive))
+        previous = dict(format=1, hostBuild=102, modules=modules)
+        release.previous_102_catalog(json.dumps(previous).encode())
+        for changes in ({"url": "https://example.invalid/file"}, {"version": "0.1.0"},
+                        {"sha256": ""}, {"teamID": ""}, {"maximumHostBuild": 103}):
+            with self.assertRaises(ValueError):
+                release.previous_102_catalog(json.dumps(dict(previous, modules=[modules[0], dict(modules[1], **changes)])).encode())
 
     def test_signed_host_must_launch_and_refuse_both_unqualified_operations(self):
         app = Path("/candidate/Nearpane.app")

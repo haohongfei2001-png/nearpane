@@ -25,7 +25,8 @@ public struct OfficialModuleCatalog: Codable, Sendable {
 
     public func validated(for build: Int) throws -> Self {
         let expected = PublicReleasePreset.moduleIDs(for: build)
-        guard [101, 102].contains(build), format == 1, hostBuild == build, modules.count == expected.count,
+        let versions = [101: "0.0.0", 102: "0.0.1", PublicReleasePreset.r4Build: PublicReleasePreset.r4Version]
+        guard let version = versions[build], format == 1, hostBuild == build, modules.count == expected.count,
               Set(modules.map(\.id)) == expected else { throw OfficialModuleError.catalog }
         for item in modules {
             let music = item.id == BuiltinCatalog.lyrics
@@ -34,7 +35,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
             guard item.teamID == PublicReleasePreset.teamID,
                   item.bundleIdentifier == "com.holdsnow.nearpane.module." + slug,
                   item.bundleName == (desktop ? "Spaces.nearmodule" : (music ? "LyricTile.nearmodule" : "Riftlet.nearmodule")),
-                  item.version == (build == 102 ? "0.1.0" : "0.0.0"),
+                  item.version == version,
                   item.minimumHostBuild <= build, item.maximumHostBuild >= build,
                   item.preinstalled == music,
                   item.byteCount > 0, item.byteCount <= 128 * 1024 * 1024,
@@ -161,18 +162,11 @@ public final class OfficialModuleStore {
                     do {
                         try validateAvailable(item)
                         states[item.id] = .installed(version: item.version)
-                    } catch OfficialModuleError.integrity where catalog.hostBuild == 102 &&
+                    } catch OfficialModuleError.integrity where catalog.hostBuild == PublicReleasePreset.r4Build &&
                         item.id == BuiltinCatalog.screenshots && !FileManager.default.fileExists(atPath: tombstone(item).path) {
-                        // Upgrade only an existing, verified build-101 installation.
-                        // A fresh install or a deletion keeps its download-on-demand state.
                         guard let bundledDirectory else { throw OfficialModuleError.unavailable }
-                        let old = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier,
-                            version: "0.0.0", bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
-                            sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
-                            byteCount: 284533, url: item.url, teamID: item.teamID,
-                            minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
-                        try validateInstalled(old)
                         let migration = bundledDirectory.deletingLastPathComponent().appendingPathComponent("UpgradeModules")
+                        try validateInstalledRiftletForUpgrade(item, migration: migration)
                         try await installBundledArchive(migration.appendingPathComponent(item.archiveName), item: item)
                     } catch OfficialModuleError.integrity where item.preinstalled &&
                         !FileManager.default.fileExists(atPath: tombstone(item).path) {
@@ -290,6 +284,27 @@ public final class OfficialModuleStore {
         guard item.preinstalled, let bundledDirectory else { return nil }
         let archive = bundledDirectory.appendingPathComponent(item.archiveName)
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
+    }
+
+    private func validateInstalledRiftletForUpgrade(_ item: OfficialModuleArtifact, migration: URL) throws {
+        let receiptURL = installedContainer(item).appendingPathComponent("install-receipt.json")
+        let receipt = try JSONDecoder().decode(OfficialModuleReceipt.self, from: Data(contentsOf: receiptURL))
+        if receipt.version == "0.0.1" {
+            // This catalog is copied from the authenticated predecessor into the
+            // new signed Host. The profile's receipt cannot supply its own pin.
+            let source = migration.appendingPathComponent("OfficialModules-102.json")
+            let catalog = try JSONDecoder().decode(OfficialModuleCatalog.self, from: Data(contentsOf: source))
+            guard let previous = try catalog.validated(for: 102).modules.first(where: { $0.id == item.id })
+            else { throw OfficialModuleError.integrity }
+            try validateInstalled(previous)
+        } else {
+            let original = OfficialModuleArtifact(id: item.id, bundleIdentifier: item.bundleIdentifier,
+                version: "0.0.0", bundleName: item.bundleName, archiveName: "Nearpane-0.0.0-101-riftlet.zip",
+                sha256: "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81",
+                byteCount: 284533, url: item.url, teamID: item.teamID,
+                minimumHostBuild: 101, maximumHostBuild: 101, preinstalled: false)
+            try validateInstalled(original)
+        }
     }
 
     private func validateAvailable(_ item: OfficialModuleArtifact) throws {
