@@ -10,10 +10,31 @@ from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).parent/"acceptance/independent-stage"))
 from signed_cohort import disposable_mode, validate_scenario
-from r4_sidebar_evidence import verify_geometry_cases
+from r4_sidebar_evidence import actual_visible_and_held, verify_geometry_cases
 
 
 class GeometryCases(unittest.TestCase):
+    def test_visible_pair_uses_actual_group_control_and_two_live_members(self):
+        group,held_id,generation=(str(uuid4()) for _ in range(3))
+        member_ids=[str(uuid4()) for _ in range(3)]
+        windows=[dict(pid=20+i%2,birth=200+i%2,number=40+i) for i in range(3)]
+        rosters=[dict(w,visible=i<2,atHome=i<2,space=2 if i<2 else 7,minimized=False) for i,w in enumerate(windows)]
+        sample=dict(stageManagerEnabled=False,home=2,members=rosters,cards=[{"identifier":s} for s in
+            ("stage-group-select:"+group,"native-held-group:"+held_id,"held-window:"+member_ids[2])])
+        def wal(indices,key):
+            return dict(owner={"generation":generation},owned=[dict(original={"window":windows[i]},
+                hidden={"window":windows[i],"hiddenSpaceID":7},group=key,member=member_ids[i]) for i in indices])
+        original,following=wal([2],held_id),wal([0,1],group)
+        actual_visible_and_held(sample,original,following,group,generation)
+        for case in ("historical","mixedMembership","wrongGeneration","duplicateCard"):
+            row=copy.deepcopy(sample); later=copy.deepcopy(following)
+            if case=="historical": row["cards"][0]["identifier"]="observed-window-group:"+group
+            if case=="mixedMembership": row["members"][2].update(visible=True,atHome=True,space=2)
+            if case=="wrongGeneration": later["owner"]["generation"]=str(uuid4())
+            if case=="duplicateCard": row["cards"].append({"identifier":"native-held-group:"+group})
+            with self.subTest(case=case),self.assertRaises(ValueError):
+                actual_visible_and_held(row,original,later,group,generation)
+
     def test_signed_scope_requires_product_phase_with_original_fields(self):
         base = dict(schema=1,nonce=str(uuid4()),purpose="product",iterations=10,profile="profile",output="phase",
                     fixtures=[],r4Controller="Controller",systemHelper="SplitViewHelper")

@@ -375,7 +375,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             i += 1
             guard owner(node) == host else { return nil }
             if let id = attr(node, kAXIdentifierAttribute) as? String,
-               ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:"].contains(where: id.hasPrefix),
+               ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:", "stage-group-select:"].contains(where: id.hasPrefix),
                let box = bounds(node), !box.isEmpty, box.intersects(panel) {
                 cards.append(["identifier": id, "frame": frame(box), "panel": panelNumber,
                               "viewport": viewport(node,in:window) as Any? ?? NSNull()])

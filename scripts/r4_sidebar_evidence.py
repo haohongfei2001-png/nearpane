@@ -444,6 +444,56 @@ def verify_geometry_cases(geometry, root, paths, package, verify_installed_worke
     require(kinds == {"singleton","pair","overlap"}, "missing actual singleton, unequal-size pair or stacked pair")
 
 
+def actual_visible_and_held(sample, visible_wal, later_wal, group, generation):
+    """A visible pair's actual group button and members versus every live held card."""
+    require(sample["stageManagerEnabled"] is False and sample["home"] > 0, "different system presentation")
+    first = cards(sample,"stage-group-select:")
+    held = cards(sample,"native-held-group:")
+    historical = cards(sample,"observed-window-group:")
+    require(set(first) == {group} and held and group not in held and not set(held).intersection(historical)
+            and group not in historical, "visible, held or historical cards overlap")
+    for wal in (visible_wal,later_wal):
+        require(uuid(wal["owner"]["generation"]) == generation and wal.get("pending") is None and not wal.get("releases"),
+                "different or pending original owner")
+    original = {member_identity(r):r for r in sample["members"]}
+    require(len(original) == len(sample["members"]) == 3,"incomplete retained fixture census")
+    visible = {key for key,r in original.items() if r["visible"] is True and r["atHome"] is True and
+               r["space"] == sample["home"] and not r["minimized"]}
+    parked = {member_identity(r["original"]["window"]):r for r in visible_wal["owned"]}
+    following = [r for r in later_wal["owned"] if uuid(r["group"]) == group]
+    require(len(visible) == len(following) == 2 and len(parked) == len(visible_wal["owned"]) == 1 and
+            visible == {member_identity(r["original"]["window"]) for r in following} and
+            set(parked) == original.keys()-visible and set(held) == {uuid(r["group"]) for r in parked.values()},
+            "physical pair and parked member differ from directory")
+    visible_members = {uuid(r["member"]) for r in following}
+    parked_members = {uuid(r["member"]) for r in parked.values()}
+    require(len(visible_members) == 2 and not visible_members.intersection(parked_members) and
+            set(cards(sample,"held-window:")) == parked_members and
+            all(original[key]["visible"] is False and original[key]["atHome"] is False and not original[key]["minimized"]
+                and member_identity(r["hidden"]["window"]) == key and original[key]["space"] == r["hidden"]["hiddenSpaceID"]
+                for key,r in parked.items()), "held tile lacks an original physically hidden window")
+
+
+def verify_disjoint(packet, root, paths, package, verify_installed_worker):
+    from r4_lifecycle_gate import verify_worker_archive
+    case = packet["case"]
+    worker, nonce = case["worker"], uuid(case["nonce"])
+    sample = bound_sample(indexed(root,paths,case["visible"]),worker,nonce)
+    generation = uuid(case["generation"])
+    keys = {member_identity(row) for row in sample["members"]}
+    lifecycle = verify_worker_archive(worker,paths,root,package,verify_installed_worker,nonce=nonce,phase="product",windows=keys)
+    require(uuid(lifecycle["owner"]["generation"]) == generation,"wrong returned worker for visible and held observations")
+    points = case["checkpoints"]
+    require(len(points) == 4 and points[0]["sample"] == case["visible"] and points[1]["sample"] == case["held"] and
+            points[1]["wal"] == case["ledger"], "disconnected native samples or owner records")
+    visible_wal = indexed(root,paths,points[0]["wal"])
+    held_wal = indexed(root,paths,case["ledger"])
+    held = bound_sample(indexed(root,paths,case["held"]),worker,nonce)
+    group = uuid(case["group"])
+    require(group_layout(sample,held,held_wal,group) in ("pair","overlap"),"actual composed group required")
+    actual_visible_and_held(sample,visible_wal,held_wal,group,generation)
+
+
 def verify_sidebar_groups(name, data, root, paths, package, verify_installed_worker):
     from r4_lifecycle_gate import verify_worker_archive
     facts = data["observations"]
@@ -497,11 +547,7 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
             edge_pressure(controls("workspace-pressure", run["workspace"]), edge)
         controls("release-preset", packet["preset"])
         controls("workspace-copy", observation("voiceSession"))
-        disjoint = observation("visibleHeldDisjoint")
-        worker, nonce = session(disjoint)
-        sample = bound_sample(indexed(root, paths, disjoint["sample"]), worker, nonce)
-        visible, held = cards(sample, "observed-window-group:"), cards(sample, "native-held-group:")
-        require(visible and held and not set(visible).intersection(held), "visible/held set disjointness unobserved")
+        verify_disjoint(observation("visibleHeldDisjoint"), root, paths, package, verify_installed_worker)
         controls("workspace-note", observation("notesEnd"))
     else:
         raise ValueError("Unexpected R4 sidebar scenario")

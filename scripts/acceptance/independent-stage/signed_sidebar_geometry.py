@@ -192,7 +192,7 @@ def archive(session,folder,report,release):
 def assemble(candidate,arms,output):
     import importlib
     from signed_selection import copy_original
-    from r4_sidebar_evidence import verify_geometry_cases
+    from r4_sidebar_evidence import verify_disjoint, verify_geometry_cases
 
     require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "original R4 release preset required")
     release = importlib.import_module("public-release")
@@ -225,7 +225,13 @@ def assemble(candidate,arms,output):
     verify_geometry_cases(packet,output,set(files),package,release.verify_installed_worker)
     write(output/"geometry-and-order.json",packet)
     files["geometry-and-order.json"] = release.sha(output/"geometry-and-order.json")
-    write(output/"geometry-evidence-index.json",{"geometryAndOrder":{"status":"PASS","raw":"geometry-and-order.json"},
+    pair, = [r for r in cases if r["checkpoints"][0]["request"].endswith("sidebar-pair-visible.request.json")]
+    disjoint = {"case":pair}
+    verify_disjoint(disjoint,output,set(files),package,release.verify_installed_worker)
+    write(output/"visible-and-held.json",disjoint)
+    files["visible-and-held.json"] = release.sha(output/"visible-and-held.json")
+    write(output/"geometry-evidence-index.json",{"visibleHeldDisjoint":{"status":"PASS","raw":"visible-and-held.json"},
+                                                 "geometryAndOrder":{"status":"PASS","raw":"geometry-and-order.json"},
                                                  "evidence":[{"path":k,"sha256":v} for k,v in sorted(files.items())]})
 
 
