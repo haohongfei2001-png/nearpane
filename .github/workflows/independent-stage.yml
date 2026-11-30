@@ -29,13 +29,35 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics]
+        options: [all, full, r4-fast, diagnostics, yellow-focus]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
 permissions:
   contents: read
 jobs:
+  yellow-focus:
+    name: Last visible window after yellow minimize
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.native_lane == 'yellow-focus') || (github.event_name == 'push' && contains(github.event.head_commit.message, '[yellow-focus]')) }}
+    runs-on: xcode-27
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Observe the disposable fixture inside its original ticket and return it
+        run: python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/yellow-focus" --scope runtime --yellow-focus
+      - name: Preserve focus observations and cleanup receipts
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: nearpane-yellow-focus-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/yellow-focus/**/*.json
+            ${{ runner.temp }}/yellow-focus/**/*.jsonl
+            ${{ runner.temp }}/yellow-focus/**/*.log
+          if-no-files-found: error
+          retention-days: 30
   performance-comparison:
     name: Controlled R4 latency (ABBA)
     # An explicit development commit marker starts the same reproducible job
@@ -160,7 +182,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true)) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-instrumentation]'))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || inputs.native_lane == 'yellow-focus')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]')))) }}
     strategy:
       fail-fast: false
       matrix:

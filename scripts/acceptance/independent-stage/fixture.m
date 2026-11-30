@@ -16,6 +16,39 @@ static double focusDeadline;
 static BOOL lastActivationRequested;
 static NSArray *lastAuxiliaryWindowFacts;
 static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
+static BOOL yellowFocusProbe;
+static int64_t probeEventMarker;
+static NSUInteger probeAppKeyDownCount, probeUnassignedKeyDownCount;
+
+static BOOL isProbeKeyDown(NSEvent *event) {
+    return event.type == NSEventTypeKeyDown && event.keyCode == 79 && event.CGEvent &&
+        CGEventGetIntegerValueField(event.CGEvent, kCGEventSourceUserData) == probeEventMarker;
+}
+
+@interface YellowProbeApplication : NSApplication
+@end
+@implementation YellowProbeApplication
+- (void)sendEvent:(NSEvent *)event {
+    if (isProbeKeyDown(event)) {
+        probeAppKeyDownCount++;
+        if (!event.window || ![documents containsObject:event.window]) probeUnassignedKeyDownCount++;
+    }
+    [super sendEvent:event];
+}
+@end
+
+// Count delivery to this document through the normal AppKit dispatch path.
+// Only an event bearing the marker for this disposable run is evidence.
+@interface YellowProbeWindow : NSWindow
+@property(nonatomic, readonly) NSUInteger probeKeyDownCount;
+@end
+@implementation YellowProbeWindow
+- (void)sendEvent:(NSEvent *)event {
+    if (isProbeKeyDown(event)) _probeKeyDownCount++;
+    [super sendEvent:event];
+}
+@end
+
 static void completeRequestedFocus(void) {
     if(pendingFocus<0)return;
     if(NSProcessInfo.processInfo.systemUptime>focusDeadline){pendingFocus=-1;return;}
@@ -64,23 +97,39 @@ static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
     for (NSUInteger i=0;i<documents.count;i++) {
         NSWindow *w=documents[i]; NSRect f=w.frame;
-        [rows addObject:@{@"index":@(i),@"number":@(w.windowNumber),@"visible":@(w.isVisible),
+        NSMutableDictionary *row=[@{@"index":@(i),@"number":@(w.windowNumber),@"visible":@(w.isVisible),
             @"miniaturized":@(w.isMiniaturized),@"key":@(w.isKeyWindow),@"fullScreen":@((w.styleMask&NSWindowStyleMaskFullScreen)!=0),
-            @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)],
-            @"text":fields[i].stringValue}];
+            @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]} mutableCopy];
+        if (yellowFocusProbe) {
+            NSResponder *responder=w.firstResponder;
+            row[@"main"]=@(w.isMainWindow);
+            row[@"firstResponderClass"]=responder ? NSStringFromClass(responder.class) : NSNull.null;
+            row[@"firstResponderIsDocumentInput"]=@(responder && (responder==fields[i] || responder==fields[i].currentEditor));
+            row[@"probeKeyDownCount"]=@(((YellowProbeWindow *)w).probeKeyDownCount);
+        } else {
+            row[@"text"]=fields[i].stringValue;
+        }
+        [rows addObject:row];
     }
-    NSDictionary *state=@{@"schema":@1,@"nonce":nonce,@"pid":@(getpid()),@"birth":@(birth()),
+    NSMutableDictionary *state=[@{@"schema":@1,@"nonce":nonce,@"pid":@(getpid()),@"birth":@(birth()),
         @"bundle":NSBundle.mainBundle.bundleIdentifier?:@"",@"commandSequence":@(commandSequence),@"windows":rows,
         @"applicationActive":@(NSApp.isActive),@"lastFocusSequence":@(lastFocusSequence),
         @"focusActivationRequested":@(lastActivationRequested),
-        @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)};
+        @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
+    if (yellowFocusProbe) {
+        state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
+        state[@"probeEventMarker"]=@(probeEventMarker);
+        state[@"probeAppKeyDownCount"]=@(probeAppKeyDownCount);
+        state[@"probeUnassignedKeyDownCount"]=@(probeUnassignedKeyDownCount);
+    }
     NSData *data=[NSJSONSerialization dataWithJSONObject:state options:NSJSONWritingSortedKeys error:NULL];
     [data writeToFile:[directory stringByAppendingPathComponent:@"state.json"] options:NSDataWritingAtomic error:NULL];
     traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
 }
 static NSWindow *appendDocument(NSRect rect, NSColor *color) {
     NSUInteger index=documents.count;
-    NSWindow *w=[[NSWindow alloc] initWithContentRect:rect
+    Class windowClass=yellowFocusProbe ? YellowProbeWindow.class : NSWindow.class;
+    NSWindow *w=[[windowClass alloc] initWithContentRect:rect
         styleMask:NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskMiniaturizable|NSWindowStyleMaskResizable
         backing:NSBackingStoreBuffered defer:NO];
     w.releasedWhenClosed=NO;w.tabbingMode=NSWindowTabbingModeDisallowed;
@@ -149,7 +198,13 @@ int main(int argc,const char **argv) {
         if(argc!=5) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
-        [NSApplication sharedApplication];[NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+        yellowFocusProbe=[NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
+        if (yellowFocusProbe) {
+            probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
+        }
+        if (yellowFocusProbe) [YellowProbeApplication sharedApplication];
+        else [NSApplication sharedApplication];
+        [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         NSWindow.allowsAutomaticWindowTabbing=NO;
         // AppKit supplies the real Full Screen / Tile menu for a normal Window menu.
         // The acceptance helper discovers that system menu instead of inventing one.

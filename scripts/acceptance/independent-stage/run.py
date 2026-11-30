@@ -501,7 +501,7 @@ def ci_workspace(apps, out, env, operation, suffix=""):
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic"):
+                   trace_policy="diagnostic", yellow_focus=False):
     if product_scenario not in ("full", "switching"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -513,6 +513,14 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         else: env.pop(name, None)  # Presence enables several native traces, including a value of "0".
     trace_environment = {name: env[name] for name in TRACE_VARIABLES if name in env}
     sampling_policy = "enabled" if host_sampling else "disabledByRequest"
+    hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
+    original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
+                                   and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if yellow_focus and (host or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
+        result = {"schema": 1, "status": "BLOCKED", "reason": "isolatedHostedFocusDiagnosticRequired",
+                  "fixtureProcessesStarted": 0, "qualificationGranted": False}
+        atomic(out / "summary.json", result)
+        return result
     try:
         with (out / "kit-build.log").open("x") as stdout, (out / "kit-build.stderr.log").open("x") as stderr:
             apps = build(archive, out / "kit", stdout=stdout, stderr=stderr)
@@ -537,12 +545,14 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace = {"status": "NOT_RUN", "reason": "notGitHubHostedAcceptance"}
     workspace_cleanup = None
     workspace_before_fixtures = None
-    hosted = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_REPOSITORY") == "haohongfei2001-png/nearpane"
-    original_desktop_diagnostic = (hosted and env.get("RUNNER_ENVIRONMENT") != "self-hosted"
-                                   and env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1")
+    if yellow_focus:
+        config["engineScenario"] = "yellow-focus"
+        config["hostedKeyboardProbe"] = True
+        env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if original_desktop_diagnostic:
         workspace = {"status": "NOT_RUN", "reason": "hostedPlatformMechanismUsesOriginalDesktop",
                      "desktopPreparationExecuted": False, "nativeDesktopInputs": 0, "workspaceUnchanged": True}
+    controller_exited_normally = False
     phase = "fixturePreparation"
     with ExitStack() as files:
         try:
@@ -554,6 +564,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     # experiment. First restore the native desktop, then create
                     # fresh controlled windows and let the unchanged production
                     # controller make its own current, physical admission read.
+                    if yellow_focus:
+                        raise PreflightBlocked("yellowFocusWorkspaceNotReady")
                     if workspace.get("status") == "BLOCKED":
                         workspace_before_fixtures = ci_workspace(apps, out, env, "cleanup", "-before-fixtures")
                     if (not workspace_before_fixtures or workspace_before_fixtures.get("status") != "READY"
@@ -574,10 +586,11 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             atomic(out / "config.json", config)
             phase = "engineController"
             result = execute([apps["Controller"]["executable"], out / "config.json"], out, "engine", env, 210 + iterations * 12)
+            controller_exited_normally = result.get("exit") == 0
             path = out / "engine-result.json"
             engine = json.loads(path.read_text()) if path.exists() else {"status": "UNKNOWN", "reason": "controllerTerminalReceiptMissing",
                                                                        "process": result, "cleanup": False}
-            if (hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
+            if (not yellow_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
                     and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0
                     and engine.get("cleanup") is True):
                 # Separate mechanism evidence only: no invented ordinary UUID,
@@ -679,6 +692,15 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   tracePolicy=trace_policy, traceEnvironment=trace_environment,
                   platformDiagnosticReceipt=platform_diagnostic, ciWorkspacePreparation=workspace,
                   ciWorkspaceCleanup=workspace_cleanup, ciWorkspaceCleanupBeforeFixtures=workspace_before_fixtures)
+    if yellow_focus:
+        observed = (engine.get("status") == "YELLOW_FOCUS_OBSERVED" and engine.get("nonce") == nonce
+                    and engine.get("qualificationGranted") is False and engine.get("cleanup") is True
+                    and controller_exited_normally and len(cleanup) == 2
+                    and all(child.get("exit") == 0 and child.get("command") == "ownedWindowQuit" for child in cleanup)
+                    and workspace_cleanup and workspace_cleanup.get("status") == "READY"
+                    and workspace_cleanup.get("cleanup") is True)
+        result.update(status="OBSERVED" if observed else "INCOMPLETE", engine="NOT_RUN", overall="INCOMPLETE",
+                      diagnostic="yellow-focus", qualificationGranted=False)
     if platform_diagnostic and platform_diagnostic.get("cleanup") is not True:
         result.update(status="UNKNOWN", overall="INCOMPLETE", reason="platformDiagnosticCleanupUnconfirmed")
     if workspace_cleanup and (workspace_cleanup.get("status") != "READY" or workspace_cleanup.get("cleanup") is not True):
@@ -695,12 +717,15 @@ def main():
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
     p.add_argument("--product-scenario", choices=("full", "switching"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
+    p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
     p.add_argument("--no-host-sampling", action="store_true",
                    help="run the unchanged product acceptance without diagnostic Host sampling")
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.yellow_focus and (a.scope != "runtime" or a.product_host):
+        p.error("--yellow-focus requires --scope runtime without a product Host")
     os.umask(0o077)
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
@@ -736,7 +761,7 @@ def main():
         if archive and archive.is_file():
             summary["runtime"] = runtime_checks(out / "runtime", env, archive.resolve(), product_host,
                                                   a.iterations, revision, host_sampling=not a.no_host_sampling,
-                                                  product_scenario=a.product_scenario, trace_policy=a.trace_policy)
+                                                  product_scenario=a.product_scenario, trace_policy=a.trace_policy, yellow_focus=a.yellow_focus)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
@@ -750,6 +775,8 @@ def main():
     runtime_failed = any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                          ("status", "engine", "R4ProductPath", "platformForeignMechanism", *SYSTEM_CHECKS))
     if a.scope in ("runtime", "all") and product_host is not None and runtime.get("R4ProductPath") != "PASS":
+        runtime_failed = True
+    if a.yellow_focus and runtime.get("status") != "OBSERVED":
         runtime_failed = True
     return 1 if source_failed or candidate_failed or runtime_failed else 0
 

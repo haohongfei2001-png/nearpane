@@ -12,6 +12,18 @@ from run import (confirmed_r4_press, delayed_directory_task, execute, main, obse
 
 
 class LifecycleRunnerTests(unittest.TestCase):
+    def test_yellow_focus_refuses_local_or_shared_desktops_before_build_or_input(self):
+        hosted = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "haohongfei2001-png/nearpane",
+                  "RUNNER_ENVIRONMENT": "github-hosted"}
+        for env, host in (({}, None), (dict(hosted, RUNNER_ENVIRONMENT="self-hosted"), None),
+                          (dict(hosted, NEARPANE_HOSTED_PLATFORM_ONLY="1"), None),
+                          (dict(hosted, GITHUB_REPOSITORY="other/project"), None), (hosted, "product")):
+            with self.subTest(env=env, host=host), tempfile.TemporaryDirectory() as root, patch("run.build") as build:
+                result = runtime_checks(Path(root) / "run", env, None, host, 1, "revision", yellow_focus=True)
+                self.assertEqual((result["status"], result["fixtureProcessesStarted"]), ("BLOCKED", 0))
+                self.assertFalse(result["qualificationGranted"])
+                build.assert_not_called()
+
     def test_startup_sample_survives_failure_before_any_r4_input(self):
         result, startup, press, selection, calls, late = self.run_sampled_host(request_press=False)
         self.assertEqual(result["exit"], 2)

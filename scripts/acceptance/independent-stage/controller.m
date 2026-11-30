@@ -93,6 +93,7 @@ static BOOL requestBefore(NPRequest *r,uint32_t operation,NSString *phase,NPRece
     lastRequestFinished=submitted==NP_OK&&polled==NP_OK;
     BOOL passed=lastRequestFinished&&result->status==NP_PASS;
     emit(@{@"event":@"engineReceipt",@"phase":phase,@"operation":@(operation),@"submit":@(submitted),@"poll":@(polled),
+        @"ticket":@(ticket),@"intent":[[NSUUID alloc] initWithUUIDBytes:r->intent].UUIDString,
         @"status":@(result->status),@"detail":@(result->detail),@"flags":@(result->flags),@"owned":@(result->owned),
         @"nativeSpace":@(result->native_id),@"seconds":@(NSProcessInfo.processInfo.systemUptime-started),@"verified":@(passed)});
     return passed;
@@ -452,6 +453,8 @@ static int inspectContext(NSString *path) {
         return data&&[data writeToFile:path options:NSDataWritingAtomic error:NULL]?0:1;
     }
 }
+#include "yellow-focus-probe.inc"
+
 static int runScenario(NSString *configuration) {
     @autoreleasepool {
         NSDictionary *config=readJSON(configuration);outDirectory=config[@"output"];runNonce=config[@"nonce"];
@@ -468,6 +471,8 @@ static int runScenario(NSString *configuration) {
         emit(@{@"event":@"readOnlyConsoleContext",@"context":contextSnapshot()});
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
         NSArray *originalSpaces=nil;NPReceipt receipt={0};
+        BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
+        NSDictionary *focusDiagnostic=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
@@ -534,6 +539,13 @@ static int runScenario(NSString *configuration) {
             }
             check(@"initialVisibleBindings",bound,@"two existing NP_READBACK receipts per initial visible foreign window; retained standard AX identity, original home and frame; no Space write");
             if(!bound){reason=@"initialVisibleBindingsFailed";goto finish;}
+        }
+        if(yellowFocus) {
+            focusDiagnostic=runYellowFocus(config);
+            all=[focusDiagnostic[@"observed"] boolValue];
+            reason=focusDiagnostic[@"outcome"];
+            status=all?@"YELLOW_FOCUS_OBSERVED":@"UNKNOWN";
+            goto finish;
         }
         {
             BOOL good=yellowCycle(targets[0],@"initial-yellow-button");
@@ -620,8 +632,8 @@ static int runScenario(NSString *configuration) {
         BOOL testFront=front==getpid();for(NSDictionary *t in targets)testFront=testFront||front==[t[@"pid"] intValue];
         if(testFront&&original&&birth(original.processIdentifier)==originalBirth)
             dispatch_sync(dispatch_get_main_queue(), ^{ [original activateWithOptions:0]; });
-        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=@"FOREIGN_ENGINE_PASS";
-        NSDictionary *report=@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,
+        if(!clean){status=@"UNKNOWN";reason=@"cleanupUnconfirmed";}else if(all)status=yellowFocus?@"YELLOW_FOCUS_OBSERVED":@"FOREIGN_ENGINE_PASS";
+        NSMutableDictionary *report=[@{@"schema":@1,@"status":status,@"reason":reason,@"nonce":runNonce,@"checks":checks,
             @"cleanup":@(clean),@"operationStatus":operationStatus,@"operationReason":operationReason,
             @"windowWrites":@(writeCount),@"windowWritesScope":@"engine hide/restore request attempts, including rejected or unverified requests",
             @"setupAXWrites":@(setupAXWrites),@"fixtureFocusCommands":@(fixtureFocusCommands),
@@ -630,11 +642,12 @@ static int runScenario(NSString *configuration) {
             @"targetEnvironment":@{ @"kernelBuild":@(build),@"sipEnabled":sip<0?NSNull.null:[NSNumber numberWithBool:sip==1],
                 @"exactTarget":[NSNumber numberWithBool:np_stage_target_build()==1]},
             @"R4ProductPath":@"NOT_RUN",@"missionControl":@"NOT_RUN",@"desktopGestures":@"NOT_RUN",@"fullScreenSplitView":@"NOT_RUN",
-            @"qualificationGranted":@NO};
+            @"qualificationGranted":@NO} mutableCopy];
+        if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return [status isEqual:@"FOREIGN_ENGINE_PASS"]?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 
