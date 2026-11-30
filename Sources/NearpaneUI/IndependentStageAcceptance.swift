@@ -243,7 +243,7 @@ import Security
         configuration.candidateTrayConnected = false
         configuration.modules = BuiltinCatalog.productManifests.map { .init(id: $0.id, enabled: $0.id == BuiltinCatalog.desktop) }
         let store: any ConfigurationStore
-        if [.full, .physicalGestures].contains(productScenario) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
+        if (cohort != nil || [.full, .physicalGestures].contains(productScenario)) && [nil, "product", "hostCrash", "restartLifecycle"].contains(config.purpose) {
             let file = support.appendingPathComponent("host-configuration.json")
             let persisted = FileConfigurationStore(url: file)
             do {
