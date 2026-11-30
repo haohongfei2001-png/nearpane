@@ -125,5 +125,36 @@ int main(void) {
                     self.assertEqual([(s["globalOccurrences"], s["windowForward"]) for s in r["fullscreenReads"]], [(2, [3]), (2, [3])])
 
 
+class CursorInspectionTests(unittest.TestCase):
+    def test_both_original_returns_must_identify_only_the_same_two_system_occupants(self):
+        from rapid_takeover import cursor_inspection_request
+        directory = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage/rapid-takeover-46511337501"
+        engine = json.loads((directory / "runtime-engine-result.json").read_bytes())
+        reports = [json.loads((directory / path).read_bytes()) for path in (
+            "runtime-product-rapid-home-and-worker-exit-0.json", "runtime-product-rapid-original-home.json")]
+        worker = reports[0]["observations"][0]["worker"]
+        for change in (None, "extraMissing", "anotherOccupant", "unknownSigner", "sameRead", "workerLive", "windowNotHome"):
+            trial = copy.deepcopy(reports)
+            details = trial[1]["unmatchedInventoryDiagnostic"]["extraDetails"][0]
+            if change == "extraMissing":
+                trial[1]["unmatchedInventoryDiagnostic"]["closing"].pop()
+            elif change == "anotherOccupant":
+                details["closingOccupants"][1] += 1
+            elif change == "unknownSigner":
+                details["owners"][0]["appleAnchorResult"] = -1
+            elif change == "sameRead":
+                trial[1]["observations"][0]["uptime"] = trial[0]["observations"][0]["uptime"]
+            elif change == "workerLive":
+                trial[0]["observations"][0]["worker"]["originalIdentityGone"] = False
+            elif change == "windowNotHome":
+                trial[1]["observations"][0]["windows"][1]["verified"] = False
+            with self.subTest(change=change):
+                seed = cursor_inspection_request(engine, worker, trial)
+                if change is None:
+                    self.assertEqual((seed["windows"], seed["pid"], seed["extra"]), ([81, 82], 167, 20))
+                else:
+                    self.assertIsNone(seed)
+
+
 if __name__ == "__main__":
     unittest.main()

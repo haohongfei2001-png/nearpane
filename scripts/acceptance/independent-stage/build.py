@@ -26,6 +26,7 @@ def build_workspace(out, execute, reader=None):
     workspace = out / "CIWorkspace"
     execute(["xcrun", "swiftc", "-parse-as-library", "-D", "SECONDARY_FOCUS_OBSERVER", "-import-objc-header",
              str(read_only / "include/ReadOnlySpaces.h"), str(HERE / "ci-workspace.swift"),
+             str(HERE / "rapid-cursor-readback.swift"), str(HERE.parent / "native-spaces/pair-pointer-cursor.swift"),
              str(HERE.parent / "observe-secondary-space-controls.swift"), str(reader),
              "-framework", "ColorSync", "-o", str(workspace)])
     identifier = "com.holdsnow.nearpane.independent-stage-ci-workspace"

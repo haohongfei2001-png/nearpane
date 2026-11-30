@@ -24,7 +24,7 @@ from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
-from rapid_takeover import native_fullscreen_control, takeover_proof
+from rapid_takeover import cursor_inspection_request, native_fullscreen_control, takeover_proof
 from profile_return import profile_return
 from package import package
 from selection_timing import number, read_navigation_trace, summarize as summarize_selection_timing
@@ -1064,6 +1064,19 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     if not product["independentWorkersAndHomeReturned"]:
                         product["independentHomeAfterHost"] = independent_readback(apps["Controller"]["executable"], home,
                             product_dir, "rapid-original-home", product_env)
+                        matched = workers["matchingHostWorkers"]
+                        first = product_dir / "rapid-home-and-worker-exit-0.json"
+                        if product["takeoverProof"]["confirmed"] and len(matched) == 1 and first.is_file():
+                            request = cursor_inspection_request(engine, matched[0], [
+                                json.loads(first.read_bytes()), product["independentHomeAfterHost"]])
+                            if request:
+                                seed = product_dir / "cursor-occupants-request.json"
+                                atomic(seed, request)
+                                result = execute([apps["CIWorkspace"]["executable"], "inspect-rapid-cursor", seed],
+                                                 product_dir, "cursor-occupants", product_env, 12)
+                                observed = feedback_capture.document(product_dir / "cursor-occupants.log")
+                                product["systemCursorObservation"] = dict(observed, process=result)
+                                atomic(product_dir / "cursor-occupants.json", product["systemCursorObservation"])
                 if mixed:
                     home = independent_readback(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
                                                 product_dir, "mixed-original-home", product_env)

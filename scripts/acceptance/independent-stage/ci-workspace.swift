@@ -647,6 +647,12 @@ private func signedSystemService(_ pid: pid_t) -> String? {
 @main private struct CIWorkspaceMain {
     @MainActor static func main() {
         let arguments = CommandLine.arguments
+        if arguments.count == 3, arguments[1] == "inspect-rapid-cursor" {
+            let result = RapidCursorReadback.inspect(arguments[2])
+            guard let data = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) else { exit(2) }
+            FileHandle.standardOutput.write(data); FileHandle.standardOutput.write(Data([10]))
+            exit(result["status"] as? String == "CURSOR_OCCUPANTS_OBSERVED" ? 0 : 1)
+        }
         guard arguments.count == 3, ["prepare", "cleanup"].contains(arguments[1]) else { exit(2) }
         let cleanup = arguments[1] == "cleanup", worker = WorkspacePreparation(file: URL(fileURLWithPath: arguments[2]))
         let app = NSApplication.shared; app.setActivationPolicy(.prohibited); app.finishLaunching()

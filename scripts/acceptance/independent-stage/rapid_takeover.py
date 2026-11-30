@@ -159,3 +159,50 @@ def native_fullscreen_control(observation, original, enrolled):
     except (IndexError, KeyError, TypeError, ValueError, AttributeError):
         pass
     return result
+
+
+def cursor_inspection_request(engine, original_worker, reports):
+    """Only a paired, exact inventory difference gives the reader two window IDs to inspect."""
+    try:
+        numbers = sorted(w["number"] for w in engine["enrolledWindows"])
+        original = engine["originalSpaceInventory"]
+        if len(reports) != 2 or len(numbers) != 3 or not original or engine["ordinaryHome"] not in original:
+            return None
+        candidate = None
+        previous_end = None
+        for index, report in enumerate(reports):
+            if report["nonce"] != engine["nonce"] or report["mode"] != "home" or report["status"] != "UNKNOWN":
+                return None
+            observed, = report["observations"]
+            if (observed["originalInventoryRestored"] is not False or observed["verified"] is not False
+                    or sorted(w["number"] for w in observed["windows"] if w["verified"] is True) != numbers):
+                return None
+            if index == 0:
+                released = observed["worker"]
+                if (released["originalIdentityGone"] is not True or released["verified"] is not True
+                        or (released["pid"], released["birth"]) != (original_worker["pid"], original_worker["birth"])):
+                    return None
+            elif previous_end is None or observed["uptime"] <= previous_end:
+                return None
+            previous_end = observed["uptime"]
+            diagnostic = report["unmatchedInventoryDiagnostic"]
+            delta, = diagnostic["extraDetails"]
+            sid = delta["space"]
+            if (delta["typeRead"] != 1 or delta["type"] != 3 or sid in original or delta["enrolledOccupants"] != []
+                    or diagnostic["opening"] != diagnostic["closing"] or diagnostic["opening"] != observed["observedSpaceInventory"]
+                    or sorted(original + [sid]) != sorted(diagnostic["opening"])):
+                return None
+            left, right = delta["owners"]
+            ids = sorted([left["number"], right["number"]])
+            if (left["pid"] != right["pid"] or ids[0] == ids[1] or any(n in numbers for n in ids)
+                    or sorted(delta["openingOccupants"]) != ids or sorted(delta["closingOccupants"]) != ids
+                    or any(r["descriptionCount"] != 1 or r["appleAnchorResult"] != 0 or r["signingInfoResult"] != 0
+                           or r["signingID"] != "com.apple.WindowServer" for r in (left, right))):
+                return None
+            proposal = dict(nonce=engine["nonce"], home=engine["ordinaryHome"], original=original, extra=sid, windows=ids, pid=left["pid"])
+            if candidate and candidate != proposal:
+                return None
+            candidate = proposal
+        return candidate
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError):
+        return None
