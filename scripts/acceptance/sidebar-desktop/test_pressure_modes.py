@@ -1,0 +1,68 @@
+"""Exercise display borrowing and failure propagation without an AppKit session."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import run
+
+
+class DisplayLoanTests(unittest.TestCase):
+    def trial(self, sizes, fail_direction=None, refuse_restore=False):
+        modes = [{"id": i + 1, "width": w, "height": h, "pixelWidth": w} for i, (w, h) in enumerate(sizes)]
+        current = modes[0]
+        visited = []
+
+        def helper(command, **kwargs):
+            nonlocal current
+            if command[1] == "set":
+                selected = next(mode for mode in modes if mode["id"] == int(command[2]))
+                if refuse_restore and selected is modes[0]:
+                    return json.dumps({"setModeResult": 1})
+                current = selected
+                return json.dumps({"setModeResult": 0})
+            return json.dumps({"currentMode": current, "displayBounds": current, "screenFrame": current,
+                               "availableModes": modes})
+
+        def candidate(repo, app, output, direction):
+            visited.append((direction, current["width"], current["height"]))
+            return 1 if direction == fail_direction else 0
+
+        with tempfile.TemporaryDirectory() as temp, patch.object(run.subprocess, "run"), \
+             patch.object(run.subprocess, "check_output", side_effect=helper), \
+             patch.object(run, "run_candidate", side_effect=candidate):
+            root = Path(temp)
+            code = run.pressure_modes(root, root / "donor.app")
+            report = json.loads((root / "build/sidebar-pressure-evidence/runner-receipt.json").read_text())
+        return code, report, visited
+
+    def test_both_orientations_and_original_mode_readback(self):
+        code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)])
+        self.assertEqual(code, 0)
+        self.assertTrue(report["restored"])
+        self.assertEqual(visited, [("vertical", 1280, 720), ("horizontal", 1920, 1080)])
+
+    def test_missing_vertical_mode_keeps_horizontal_result(self):
+        code, report, visited = self.trial([(1024, 768), (1920, 1080)])
+        self.assertEqual(code, 1)
+        self.assertTrue(report["restored"])
+        self.assertEqual(visited, [("horizontal", 1920, 1080)])
+        self.assertEqual(report["directions"]["vertical"]["status"], "FAIL")
+
+    def test_child_failure_keeps_the_other_observation_and_restores(self):
+        code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)], "vertical")
+        self.assertEqual(code, 1)
+        self.assertTrue(report["restored"])
+        self.assertEqual(len(visited), 2)
+        self.assertEqual(report["directions"]["horizontal"]["status"], "PASS")
+
+    def test_unverified_restoration_fails_even_if_both_samples_pass(self):
+        code, report, _ = self.trial([(1024, 768), (1280, 720), (1920, 1080)], refuse_restore=True)
+        self.assertEqual(code, 1)
+        self.assertFalse(report["restored"])
+        self.assertIn("restoreError", report)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -56,6 +56,19 @@ public final class EdgeWindowController: NSWindowController {
     private let host: HostSession
     private let modules: EmbeddedModules?
     private let display = SurfaceDisplay()
+    #if DEBUG
+    /// Forward the production SwiftUI layout after it reaches the native panel.
+    /// The acceptance reader cannot set geometry or supply a group count here.
+    func observeRenderedLayout(_ read: @escaping (SurfaceLayout) -> Void) {
+        let original = display.updateMaterial
+        display.updateMaterial = { layout, notesHeight in
+            original?(layout, notesHeight)
+            read(layout)
+        }
+    }
+
+    var renderedGroupCount: Int? { display.spaceCountResolved ? display.spaceCount : nil }
+    #endif
     private var presentationAllowed = true
     private(set) var captureSuppressed = false
     var exposureDidChange: (() -> Void)?

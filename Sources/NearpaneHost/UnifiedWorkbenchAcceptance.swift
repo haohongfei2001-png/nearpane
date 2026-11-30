@@ -541,6 +541,19 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    static func sidebarFrames(in window: NSWindow) -> [String: NSRect] {
+        let admitted = ["voice-copy", "voice-capture-toggle", "tray-content", "tray-camera-entry",
+                        "desktop-reserved-region", "quick-notes-start", "tray-saved-file-", "current-desktop-window:", "native-held-group:"]
+        var frames: [String: NSRect] = [:]
+        for node in accessibilityNodes(in: window, includeHitTests: true) {
+            let id = node.identifier
+            guard admitted.contains(where: { id.hasPrefix($0) }),
+                  let frame = accessibilityFrame(node.object), !frame.isEmpty, !frame.isInfinite else { continue }
+            frames[id] = frame
+        }
+        return frames
+    }
+
     /// Read the frame of the actual semantic control reached from this window's
     /// accessibility tree. No layout, scroll or model state is changed here.
     static func nativeControlFrame(_ identifier: String, in window: NSWindow) -> NSRect? {

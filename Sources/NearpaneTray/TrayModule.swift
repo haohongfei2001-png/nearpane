@@ -68,7 +68,7 @@ public final class TrayModule: HostModule {
     }
     public var savedFilesDirectory: URL? { fileStore?.root }
 
-    func importFiles(_ urls: [URL]) async {
+    package func importFiles(_ urls: [URL]) async {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
