@@ -69,6 +69,27 @@ int main(int argc, char **argv) {
       if(removeVisibilityRecord(j,original,NO)||!removeVisibilityRecord(j,j->record,NO)||visibilityMarkerState(j)!=0)return 13;
       return 0;
     }
+    if (!strcmp(argv[2], "owner-release-hid")) {
+      NPOriginalOwnerReturn *token=[NPOriginalOwnerReturn new];
+      const uint32_t original[5]={1,2,3,4,5},current[5]={2,2,3,5,5};
+      memcpy(token->hid,original,sizeof(original));
+      token->durable=YES;token->mayHaveDispatched=YES;token->hideAttempted=YES;
+      if(ownerObservationInput(token,YES,current)!=token->hid)return 18;
+      token->returnFocus=@[@2,@3,@4,@5]; // Only the already retained shape is tested; there is no AX access here.
+      if(ownerObservationInput(token,NO,current)!=token->hid||ownerObservationInput(token,YES,current)!=current)return 19;
+      token->observedForRelease=YES;memcpy(token->observedHID,current,sizeof(current));
+      if(!ownerUnhideInputMatches(token,YES,current)||ownerUnhideInputMatches(token,NO,current))return 20;
+      for(unsigned i=0;i<5;i++){
+        uint32_t moved[5];memcpy(moved,current,sizeof(moved));moved[i]++;
+        if(ownerUnhideInputMatches(token,YES,moved))return 21;
+        moved[i]=original[i]-1;
+        if(ownerObservationInput(token,YES,moved)!=token->hid)return 22;
+      }
+      token->externalReturnObserved=YES;
+      if(ownerObservationInput(token,YES,current)!=token->hid)return 23;
+      token->externalReturnObserved=NO;token->otherReceiverObserved=YES;
+      return ownerObservationInput(token,YES,current)==token->hid?0:24;
+    }
     if (!strcmp(argv[2], "owner-census")) {
       NPStageOwnerCensus result={0};
       NSSet *ids=[NSSet setWithArray:@[@12,@24]];

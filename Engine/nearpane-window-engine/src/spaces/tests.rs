@@ -78,6 +78,9 @@ struct Fake {
     owner_hide_sent: Cell<bool>,
     owner_hidden_observed: Cell<bool>,
     owner_external_returned: Cell<bool>,
+    owner_current_hid: Cell<Option<[u32;5]>>,
+    owner_input_before_write: Cell<Option<[u32;5]>>,
+    owner_last_read: Cell<Option<(OwnerReturnRead,[u32;5])>>,
     owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
@@ -197,6 +200,7 @@ impl Platform for Fake {
         self.owner_hide_sent.set(false);
         self.owner_hidden_observed.set(false);
         self.owner_external_returned.set(false);
+        self.owner_last_read.set(None);
         Ok((*original,self.owner_prepare_durable))
     }
     fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
@@ -227,7 +231,11 @@ impl Platform for Fake {
     }
     fn observe_owner_return(&self, _: &u64, purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> {
         if !self.owner_hide_sent.get() { return Ok(OwnerReturnObservation::HideNotSent); }
+        let input = self.owner_current_hid.get().unwrap_or([7;5]);
         let value = OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))?;
+        if input != [7;5] && (purpose != OwnerReturnRead::Release || !self.owner_hidden_observed.get())
+            && value != OwnerReturnObservation::ExternallyReturned { return Err(unknown(Why::RestoreFirst)); }
+        self.owner_last_read.set(Some((purpose,input)));
         if value == OwnerReturnObservation::Hidden {
             if self.owner_external_returned.get() { return Err(unknown(Why::RestoreFirst)); }
             self.owner_hidden_observed.set(true);
@@ -238,14 +246,18 @@ impl Platform for Fake {
         if value == OwnerReturnObservation::ExternallyReturned { self.owner_external_returned.set(true); }
         Ok(value)
     }
-    fn unhide_original_owner<A: Authority>(&self, token: &u64, guard: &A) -> Check<()> {
-        if !self.owner_marker.get() || self.observe_owner_return(token, OwnerReturnRead::Transaction)? != OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
+    fn unhide_original_owner<A: Authority>(&self, token: &u64, purpose: OwnerReturnRead, guard: &A) -> Check<()> {
+        if let Some(changed) = self.owner_input_before_write.take() { self.owner_current_hid.set(Some(changed)); }
+        let current = self.owner_current_hid.get().unwrap_or([7;5]);
+        if !self.owner_marker.get() || self.owner_last_read.get() != Some((purpose,current))
+            || self.observe_owner_return(token, purpose)? != OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
         guard.active()?;
         self.owner_unhides.set(self.owner_unhides.get()+1);
         Ok(())
     }
     fn complete_owner_return(&self, token: &u64, first: OwnerReturnObservation) -> Check<()> {
-        let purpose = if first == OwnerReturnObservation::ExternallyReturned { OwnerReturnRead::Release } else { OwnerReturnRead::Transaction };
+        let (purpose, input) = self.owner_last_read.get().ok_or(unknown(Why::RestoreFirst))?;
+        if input != self.owner_current_hid.get().unwrap_or([7;5]) { return Err(unknown(Why::RestoreFirst)); }
         if self.observe_owner_return(token, purpose)? != first { return Err(unknown(Why::RestoreFirst)); }
         self.owner_marker.set(false);Ok(())
     }
@@ -2643,6 +2655,41 @@ fn host_loss_after_seal_before_dispatch_leaves_an_external_owner_hide_alone() {
     assert_eq!((state.sys.owner_hides.get(), state.sys.owner_unhides.get()), (0, 0));
     assert_eq!(state.sys.owner_return_reads.borrow().len(), 4);
     assert!(!state.owes_owner_visibility());
+}
+
+#[test]
+fn release_only_uses_settled_new_input_for_the_already_observed_receiver() {
+    for mode in 0..4 {
+        let (mut state, mut guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        guard.original_ticket = Some((22, 1));
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.owner_prepare_durable = true;
+        let mut r = request(1, HIDE_MINIMIZED, 2);
+        r.epoch = 1;
+        r.timeout_ms = 3000;
+        state.prepare_original_owner_return(&r, 22, &[7;5], &guard).unwrap();
+        state.seal_original_owner_return(&r, 22, &guard).unwrap();
+        let token = state.owner_return.as_ref().unwrap().token;
+        state.sys.hide_original_owner(&token, &guard).unwrap();
+        if mode != 1 {
+            *state.sys.owner_return_reads.borrow_mut() = [3].into();
+            assert!(matches!(state.sys.observe_owner_return(&token, OwnerReturnRead::Transaction),
+                             Ok(OwnerReturnObservation::Hidden)));
+        }
+        state.sys.owner_current_hid.set(Some([8,7,7,7,7]));
+        *state.sys.owner_return_reads.borrow_mut() = [3].into();
+        assert!(state.sys.observe_owner_return(&token, OwnerReturnRead::Transaction).is_err());
+        guard.original_ticket = None;
+        if mode == 2 { state.sys.owner_input_before_write.set(Some([8,7,7,8,7])); }
+        // 0 is an unconfirmed or changed receiver during the second physical read.
+        *state.sys.owner_return_reads.borrow_mut() = [3,if mode == 3 {0} else {3},1,1].into();
+        let out = state.run(&launch_request(RELEASE_SPACES), &guard);
+        assert_eq!(out.status == PASS, mode == 0);
+        assert_eq!(state.sys.owner_unhides.get(), u32::from(mode == 0));
+        assert_eq!(state.owes_owner_visibility(), mode != 0);
+        assert!(out.minimization_handoff.is_none() && state.sys.minimize_writes.is_empty());
+    }
 }
 
 #[test]

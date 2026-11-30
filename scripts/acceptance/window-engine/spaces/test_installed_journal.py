@@ -73,6 +73,9 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertTrue((self.root / f"spaces-owner-visibility-{self.nonce}.jsonl").exists())
         self.assertEqual(self.issue("owner-visibility-cold"), 0)
 
+    def test_release_hid_requires_a_prior_receiver_and_all_five_stable_inputs(self):
+        self.assertEqual(self.issue("owner-release-hid"), 0)
+
     def test_owner_surface_census_requires_every_unfiltered_surface_and_matching_inventories(self):
         self.assertEqual(self.issue("owner-census"), 0)
 

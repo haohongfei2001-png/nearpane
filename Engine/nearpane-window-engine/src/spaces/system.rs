@@ -62,7 +62,7 @@ mod mac {
             allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
         fn np_stage_copy_owner_return_focus(token: *mut c_void, pid: *mut i32, birth: *mut u64, number: *mut u32) -> *mut c_void;
         fn np_stage_abort_unsent_owner_return(token: *mut c_void) -> i32;
-        fn np_stage_unhide_original_owner(token: *mut c_void, authority: *const c_void,
+        fn np_stage_unhide_original_owner(token: *mut c_void, releasing: i32, authority: *const c_void,
             allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
         fn np_stage_observe_owner_return(token: *mut c_void, releasing: i32) -> i32;
         fn np_stage_complete_owner_return(token: *mut c_void, first: i32) -> i32;
@@ -308,8 +308,8 @@ mod mac {
         fn observe_owner_return(&self, token: &Reference, purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> {
             OwnerReturnObservation::from_read(unsafe { np_stage_observe_owner_return(token.0.as_ptr(), i32::from(purpose == OwnerReturnRead::Release)) })
         }
-        fn unhide_original_owner<A: Authority>(&self, token: &Reference, a: &A) -> Check<()> {
-            if unsafe { np_stage_unhide_original_owner(token.0.as_ptr(), std::ptr::from_ref(a).cast(), mini_write_allowed::<A>) } == 1 { Ok(()) }
+        fn unhide_original_owner<A: Authority>(&self, token: &Reference, purpose: OwnerReturnRead, a: &A) -> Check<()> {
+            if unsafe { np_stage_unhide_original_owner(token.0.as_ptr(), i32::from(purpose == OwnerReturnRead::Release), std::ptr::from_ref(a).cast(), mini_write_allowed::<A>) } == 1 { Ok(()) }
             else { Err(unknown(Why::RestoreFirst)) }
         }
         fn complete_owner_return(&self, token: &Reference, first: OwnerReturnObservation) -> Check<()> {

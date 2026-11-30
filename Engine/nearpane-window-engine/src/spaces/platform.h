@@ -19,7 +19,7 @@ int32_t np_stage_hide_original_owner(void *handle,const void *authority,int32_t 
 void *np_stage_copy_owner_return_focus(void *handle,int32_t *pid,uint64_t *birth,uint32_t *number);
 int32_t np_stage_abort_unsent_owner_return(void *handle);
 int32_t np_stage_observe_owner_return(void *handle,int32_t releasing);
-int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_t (*allowed)(const void *));
+int32_t np_stage_unhide_original_owner(void *handle,int32_t releasing,const void *authority,int32_t (*allowed)(const void *));
 int32_t np_stage_complete_owner_return(void *handle,int32_t prior);
 int32_t np_stage_target_build(void);
 /* Runtime support for a candidate, not qualification of a particular OS/SIP combination. */

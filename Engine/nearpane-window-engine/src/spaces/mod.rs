@@ -230,7 +230,7 @@ trait Platform {
     }
     fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn observe_owner_return(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
-    fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _purpose: OwnerReturnRead, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: OwnerReturnObservation) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn flags(&self) -> u32;
     fn now(&self) -> Instant {
@@ -1563,7 +1563,7 @@ impl<P: Platform> State<P> {
                 _ => return Err(unknown(Why::MinimizedFocus)),
             }
         }
-        self.sys.unhide_original_owner(&debt.token, a)?;
+        self.sys.unhide_original_owner(&debt.token, OwnerReturnRead::Transaction, a)?;
         debt.unhide_sent = true;
         let deadline = self.sys.now() + Duration::from_millis(450);
         loop {
@@ -1603,7 +1603,7 @@ impl<P: Platform> State<P> {
                 if debt.unhide_sent { return Err(unknown(Why::RestoreFirst)); }
                 self.sys.wait(Duration::from_millis(20));
                 a.active()?;
-                self.sys.unhide_original_owner(&debt.token, a)?;
+                self.sys.unhide_original_owner(&debt.token, OwnerReturnRead::Release, a)?;
                 debt.unhide_sent = true;
                 self.sys.wait(Duration::from_millis(20));
                 a.observation()?;
