@@ -387,6 +387,16 @@ public final class OfficialModuleStore {
         return try validatedFixtureWorker(item, authority: authority)
     }
 
+    /// Only a fresh, signed product-cohort Host may use the staged module before general admission.
+    package func enrolledCohortWorker(_ admission: StageR4CohortAdmission) throws -> URL {
+        let r = admission.request
+        guard let authority = r4Authority, let item = artifact(BuiltinCatalog.desktop),
+              admission.matchesLiveProfile(root.deletingLastPathComponent()), admission.issuerKeyDER == authority.publicKeyDER,
+              r.evidenceID == authority.evidence, r.sourceRevision == authority.revision, r.workerSHA256 == authority.workerSHA256
+        else { throw OfficialModuleError.integrity }
+        return try validatedFixtureWorker(item, authority: authority)
+    }
+
     private func validatedFixtureWorker(_ item: OfficialModuleArtifact, authority: StageR4ReleaseAuthority) throws -> URL {
         try validateInstalled(item)
         let worker = installedURL(item).appendingPathComponent("Contents/Helpers/NearpaneSpacesEngine")

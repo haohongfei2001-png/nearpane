@@ -364,6 +364,8 @@ struct PreparedStageActivation {
         owner.backend == .spaces && transport.observesEnrolledMinimizedOwner(source, home: home, held: held)
     }
     private let witness: any StageEngineWindowWitness, transport: any StageEngineTransport
+    fileprivate let measurementCohort: StageR4CohortAdmission?
+    private let cohortReceiver: (@MainActor (NativeSpaceWindow) -> Bool)?
     private var frozen = false, closed = false, recovering = false
     public private(set) var backendFailed = false
     public var isFrozen: Bool { frozen }
@@ -390,8 +392,10 @@ struct PreparedStageActivation {
         guard !closed, !frozen, witness.permits(owner, restoring: false) else { return nil }
         return owner.backend == .spaces ? .stageSpace : .parked
     }
-    package init(owner: StageEngineOwner, witness: any StageEngineWindowWitness, transport: any StageEngineTransport) {
+    package init(owner: StageEngineOwner, witness: any StageEngineWindowWitness, transport: any StageEngineTransport,
+                 cohort: StageR4CohortAdmission? = nil, cohortReceiver: (@MainActor (NativeSpaceWindow) -> Bool)? = nil) {
         self.owner = owner; self.witness = witness; self.transport = transport
+        self.measurementCohort = cohort; self.cohortReceiver = cohortReceiver
     }
 
     public func read(_ scope: StageGroupScope) async throws -> StageWindowSample {
@@ -509,7 +513,7 @@ struct PreparedStageActivation {
     }
 
     public func mayManage(_ state: StageWindowState) -> Bool {
-        enrolledLifetimes?[state.window] == state.lifetime && witness.mayManage(state)
+        enrolledLifetimes?[state.window] == state.lifetime && witness.mayManage(state) && cohortReceiver?(state.window) != false
     }
 
     public func prepareBackend(_ sample: StageWindowSample) async throws {
@@ -798,6 +802,9 @@ struct PreparedStageActivation {
             }
             try requireUnsentIntent()
             lastReadSequence = checked.sequence
+        }
+        if let measurementCohort {
+            guard c.scope == measurementCohort.request.scope && cohortReceiver?(c.before.window) == true else { throw StageSwitchError.ownership }
         }
         witness.willWrite(c)
         switch c.action {
@@ -1177,15 +1184,26 @@ struct PreparedStageActivation {
     /// physical release qualification and never manufactures passing evidence.
     @discardableResult public func configureSpacesCandidate(for environment: StageEngineEnvironment,
         exclusive: () -> Bool, make: (StageEngineEnvironment) -> StageEngineSession?) async throws -> Bool {
+        try await configureIsolatedSpaces(for:environment,cohort:nil,exclusive:exclusive,make:make)
+    }
+
+    @discardableResult package func configureSignedCohort(for environment: StageEngineEnvironment, admission: StageR4CohortAdmission,
+        exclusive: () -> Bool, make: (StageEngineEnvironment) -> StageEngineSession?) async throws -> Bool {
+        guard admission.matchesLiveProfile(URL(fileURLWithPath:admission.request.profile)) else { throw StageSwitchError.ownership }
+        return try await configureIsolatedSpaces(for:environment,cohort:admission,exclusive:exclusive,make:make)
+    }
+
+    private func configureIsolatedSpaces(for environment: StageEngineEnvironment, cohort: StageR4CohortAdmission?,
+        exclusive: () -> Bool, make: (StageEngineEnvironment) -> StageEngineSession?) async throws -> Bool {
         guard !busy, !releaseRequested else { throw StageSwitchError.busy }
         busy = true
         coldOpeningRevision = UUID()
         defer { busy = false }
-        if let session, session.owner.backend == .spaces, session.owner.environment == environment,
+        if let session, session.measurementCohort === cohort, session.owner.backend == .spaces, session.owner.environment == environment,
            session.qualifiedHiddenState == .stageSpace, exclusive() { return true }
         if session != nil { invalidate(); try await releaseCurrent() }
         guard exclusive(), !coordinator.hasWindowAuthority else { throw StageSwitchError.recoveryRequired }
-        guard let candidate = make(environment), candidate.owner.backend == .spaces,
+        guard let candidate = make(environment), candidate.measurementCohort === cohort, candidate.owner.backend == .spaces,
               candidate.owner.environment == environment, candidate.qualifiedHiddenState == .stageSpace else { return false }
         session = candidate
         lastFailure = nil

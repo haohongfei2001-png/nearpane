@@ -147,6 +147,25 @@ private extension NativeStageEngineReceipt {
     }
 }
 
+package extension StageEngineSession {
+    convenience init?(cohort: StageR4CohortAdmission, owner: StageEngineOwner, witness: any StageEngineWindowWitness,
+                      profile: URL, installation: OfficialModuleStore,
+                      receiver: @escaping @MainActor (NativeSpaceWindow) -> Bool) {
+        let r = cohort.request
+        guard owner.backend == .spaces, owner.evidence == r.evidenceID, owner.environment.engineRevision == r.sourceRevision,
+              owner.environment.hostCDHash == r.hostCDHash, owner.environment.osBuild == "26A428",
+              owner.environment.hardware == "Mac17,3", owner.environment.sipEnabled,
+              owner.environment.windowClass == "ordinary-standard",
+              owner.environment.permissions?.isSuperset(of:[.accessibility,.screenCapture]) == true,
+              cohort.matchesLiveProfile(profile), let executable = try? installation.enrolledCohortWorker(cohort),
+              let transport = LinkedSpacesEngineTransport(owner:owner,profile:profile,executable:executable,cohort:cohort,receiver:receiver)
+        else { return nil }
+        self.init(owner:owner,witness:witness,transport:transport,cohort:cohort,cohortReceiver: {
+            cohort.permits(window:$0,in:r.scope) && receiver($0)
+        })
+    }
+}
+
 public extension StageEngineSession {
     convenience init?(owner: StageEngineOwner, witness: any StageEngineWindowWitness, profile: URL,
                       installation: OfficialModuleStore? = nil, releaseExited: @escaping @MainActor (UUID) -> Void = { _ in }) {

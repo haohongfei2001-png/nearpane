@@ -10,11 +10,15 @@ import NearpaneCore
     private let owner: StageEngineOwner
     private let acquisitionEpoch: UInt64
     private var started = false
+    private let cohort: StageR4CohortAdmission?
+    private let receiver: (@MainActor (NativeSpaceWindow) -> Bool)?
 
-    init?(owner: StageEngineOwner, profile: URL, executable: URL) {
+    init?(owner: StageEngineOwner, profile: URL, executable: URL,
+          cohort: StageR4CohortAdmission? = nil, receiver: (@MainActor (NativeSpaceWindow) -> Bool)? = nil) {
         guard owner.backend == .spaces,
               let engine = SpacesEngineWorker(owner: owner, profile: profile, executable: executable) else { return nil }
         self.engine = engine
+        self.cohort = cohort; self.receiver = receiver
         self.owner = owner
         acquisitionEpoch = engine.acquisitionEpoch
     }
@@ -39,13 +43,13 @@ import NearpaneCore
     }
 
     func start(_ owner: StageEngineOwner, nativeID: UInt64) async throws {
-        guard nativeID > 0 else { throw StageSwitchError.incomplete }
+        guard nativeID > 0, cohort.map({ $0.request.home == nativeID }) != false else { throw StageSwitchError.incomplete }
         let expected = try epoch(for: owner)
         if started { return }
         let result = try await engine.launchSpaces(expectedEpoch: expected)
         let observed = try engine.currentEpoch()
         guard SpacesResearchReceipt.launchConfirmed(result, expectedEpoch: expected,
-                                                     observedEpoch: observed, expectedHome: nil)
+                                                     observedEpoch: observed, expectedHome: cohort?.request.home)
         else { throw StageSwitchError.unavailable }
         // This means only the own-window launch check succeeded. The first external
         // hide still has to establish exclusive hidden membership and invisibility.
@@ -67,6 +71,12 @@ import NearpaneCore
 
     func submit(_ operation: UInt32, owner: StageEngineOwner,
                 _ command: StageWindowCommand) async throws -> StageEngineReply {
+        if let cohort {
+            let targets = [command.before.window, command.minimizationSibling?.state.window, command.minimizationOrigin?.heldPeer?.state.window].compactMap { $0 }
+            guard command.scope == cohort.request.scope, command.nativeID == cohort.request.home,
+                  targets.allSatisfy({ cohort.permits(window:$0,in:command.scope) && receiver?($0) == true })
+            else { throw StageSwitchError.ownership }
+        }
         let restoring = command.restoring && command.action == .show
         guard operation != NP_RESTORE || restoring else { throw StageSwitchError.ownership }
         let expected = try epoch(for: owner, restoring: restoring)
