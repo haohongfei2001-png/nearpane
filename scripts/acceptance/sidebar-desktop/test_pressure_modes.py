@@ -45,12 +45,12 @@ class DisplayLoanTests(unittest.TestCase):
         self.assertEqual(visited, [("right", 1280, 720), ("left", 1280, 720),
                                    ("crowded", 1280, 720), ("top", 1920, 1080), ("bottom", 1920, 1080)])
 
-    def test_remainder_only_runs_the_two_unfinished_scenarios(self):
+    def test_remainder_only_runs_the_unfinished_left_scenario(self):
         with patch.dict(run.os.environ, {"NEARPANE_SIDEBAR_SCROLL_REMAINDER": "true"}):
             code, report, visited = self.trial([(1024, 768), (1280, 720), (1920, 1080)])
         self.assertEqual(code, 0)
-        self.assertEqual([direction for direction, _, _ in visited], ["left", "crowded"])
-        self.assertEqual(report["scope"], "left-crowded-remainder")
+        self.assertEqual([direction for direction, _, _ in visited], ["left"])
+        self.assertEqual(report["scope"], "left-only-remainder")
         self.assertTrue(report["restored"])
 
     def test_missing_vertical_mode_keeps_horizontal_result(self):

@@ -146,8 +146,8 @@ def pressure_modes(repo: Path, candidate: Path) -> int:
         # Each edge has its own candidate, document process and zero-window
         # return. A failing edge cannot consume the opposite edge's evidence.
         remainder = os.environ.get("NEARPANE_SIDEBAR_SCROLL_REMAINDER") == "true"
-        result["scope"] = "left-crowded-remainder" if remainder else "full-sidebar-differences"
-        for direction in (("left", "crowded") if remainder else ("right", "left", "crowded", "top", "bottom")):
+        result["scope"] = "left-only-remainder" if remainder else "full-sidebar-differences"
+        for direction in (("left",) if remainder else ("right", "left", "crowded", "top", "bottom")):
             desired = (1920, 1080) if direction in {"bottom", "top"} else (1280, 720)
             directory = direction + "-" + str(uuid.uuid4())
             entry = {"directory": directory, "requested": desired, "status": "RUNNING"}
