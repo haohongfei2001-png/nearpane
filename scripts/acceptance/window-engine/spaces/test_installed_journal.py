@@ -58,6 +58,11 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertEqual(self.issue("owner-visibility-clean"), 0)
         self.assertEqual(self.issue("owner-visibility-crash"), 91)
         self.assertEqual(self.issue("owner-visibility-cold"), 0)
+        sealed = str(uuid.uuid4())
+        self.assertEqual(self.issue("owner-visibility-sealed-crash", sealed), 92)
+        self.assertEqual(self.issue("owner-visibility-cold", sealed), 0)
+        records = [json.loads(line) for line in (self.root / f"spaces-owner-visibility-{sealed}.jsonl").read_text().splitlines()]
+        self.assertEqual([r["phase"] for r in records], ["prepared", "dispatchMayHaveOccurred"])
         self.assertEqual(self.issue("owner-visibility-changed", str(uuid.uuid4())), 0)
         self.assertEqual(self.issue("owner-visibility-replaced", str(uuid.uuid4())), 0)
 

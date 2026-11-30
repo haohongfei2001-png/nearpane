@@ -17,6 +17,7 @@ void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t 
 int32_t np_stage_seal_owner_return(void *handle);
 int32_t np_stage_abort_unsent_owner_return(void *handle);
 int32_t np_stage_observe_owner_return(void *handle);
+int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_t (*allowed)(const void *));
 int32_t np_stage_complete_owner_return(void *handle,int32_t prior);
 int32_t np_stage_target_build(void);
 /* Runtime support for a candidate, not qualification of a particular OS/SIP combination. */

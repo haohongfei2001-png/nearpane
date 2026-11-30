@@ -68,6 +68,7 @@ impl Authority for MoveAuthority {
 struct Fake {
     owner_marker: Cell<bool>,
     owner_prepare_durable: bool,
+    owner_unhides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
     clock: Cell<Option<Instant>>,
@@ -186,10 +187,16 @@ impl Platform for Fake {
     }
     fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
     fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> { self.owner_marker.set(false);Ok(()) }
-    fn observe_owner_return(&self, _: &u64) -> Check<i32> {
-        self.owner_return_reads.borrow_mut().pop_front().ok_or(unknown(Why::RestoreFirst))
+    fn observe_owner_return(&self, _: &u64) -> Check<OwnerReturnObservation> {
+        OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))
     }
-    fn complete_owner_return(&self, token: &u64, first: i32) -> Check<()> {
+    fn unhide_original_owner<A: Authority>(&self, token: &u64, guard: &A) -> Check<()> {
+        if !self.owner_marker.get() || self.observe_owner_return(token)? != OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
+        guard.active()?;
+        self.owner_unhides.set(self.owner_unhides.get()+1);
+        Ok(())
+    }
+    fn complete_owner_return(&self, token: &u64, first: OwnerReturnObservation) -> Check<()> {
         if self.observe_owner_return(token)? != first { return Err(unknown(Why::RestoreFirst)); }
         self.owner_marker.set(false);Ok(())
     }
@@ -2561,4 +2568,30 @@ fn owner_return_refuses_other_lease_new_input_and_unassociated_cold_marker() {
     let cold=state.run(&launch_request(RELEASE_SPACES),&guard);
     assert_eq!((cold.status,cold.flags&OWNED,cold.owned),(UNKNOWN,OWNED,1));
     assert!(state.sys.owner_marker.get()&&state.sys.minimize_writes.is_empty());
+}
+
+
+#[test]
+fn host_loss_may_undo_one_hidden_original_only_and_keeps_the_debt_on_uncertain_delivery() {
+    let (mut state,mut guard)=setup();
+    guard.original_ticket=Some((22,1));
+    assert_eq!(state.run(&request(1,TRIAL,1),&guard).status,PASS);
+    state.sys.windows.get_mut(&1).unwrap().3=true;
+    state.sys.owner_prepare_durable=true;
+    let mut r=request(1,HIDE_MINIMIZED,2);r.epoch=1;r.timeout_ms=3000;
+    state.prepare_original_owner_return(&r,22,&[7;5],&guard).unwrap();
+    state.seal_original_owner_return(&r,22,&guard).unwrap();
+    // The old Host ticket was revoked. A cleanup request can prove return,
+    // but can never restart the original transaction or create another debt.
+    guard.original_ticket=None;
+    for (reads,unhides) in [(vec![3,0],0),(vec![3,3,0],1),(vec![3],1),(vec![1,0],1)] {
+        *state.sys.owner_return_reads.borrow_mut()=reads.into();
+        let result=state.run(&launch_request(RELEASE_SPACES),&guard);
+        assert_eq!((result.status,result.owned,state.sys.owner_unhides.get()),(UNKNOWN,1,unhides));
+        assert!(state.owes_owner_visibility());
+    }
+    *state.sys.owner_return_reads.borrow_mut()=[1,1].into();
+    let released=state.run(&launch_request(RELEASE_SPACES),&guard);
+    assert_eq!((released.status,released.owned,state.sys.owner_unhides.get()),(PASS,0,1));
+    assert!(state.sys.minimize_writes.is_empty()&&!state.owes_owner_visibility());
 }

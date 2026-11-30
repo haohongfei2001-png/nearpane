@@ -193,6 +193,17 @@ struct SiblingScope {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SiblingFocus { Receiver, MinimizedOriginal }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[repr(i32)]
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3 }
+impl OwnerReturnObservation {
+    fn from_read(value: i32) -> Check<Self> {
+        match value {
+            1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden),
+            _ => Err(unknown(Why::RestoreFirst)),
+        }
+    }
+}
 trait Platform {
     type Witness: Clone;
     type MinimizedFocus;
@@ -202,8 +213,9 @@ trait Platform {
                             _hid: &[u32; 5]) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
     fn seal_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
-    fn observe_owner_return(&self, _token: &Self::OwnerReturn) -> Check<i32> { Err(unknown(Why::RestoreFirst)) }
-    fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: i32) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn observe_owner_return(&self, _token: &Self::OwnerReturn) -> Check<OwnerReturnObservation> { Err(unknown(Why::RestoreFirst)) }
+    fn unhide_original_owner<A: Authority>(&self, _token: &Self::OwnerReturn, _a: &A) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: OwnerReturnObservation) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn flags(&self) -> u32;
     fn now(&self) -> Instant {
         Instant::now()
@@ -382,6 +394,7 @@ struct OriginalOwnerReturn<T> {
     hid: [u32; 5],
     durable: bool,
     may_have_dispatched: bool,
+    unhide_sent: bool,
 }
 struct State<P: Platform> {
     sys: P,
@@ -1446,7 +1459,7 @@ impl<P: Platform> State<P> {
         let (token, durable) = self.sys.prepare_owner_return(r,ticket,c,&witness,hid)?;
         // Even a partial file creation is owned until the exact worker returns it.
         self.owner_return = Some(OriginalOwnerReturn { token, lease, intent:r.intent, epoch:r.epoch, ticket,
-            hid:*hid, durable, may_have_dispatched:false });
+            hid:*hid, durable, may_have_dispatched:false, unhide_sent:false });
         if !durable { return Err(unknown(Why::RestoreFirst)); }
         a.active()
     }
@@ -1463,13 +1476,23 @@ impl<P: Platform> State<P> {
     }
 
     fn reconcile_owner_return(&mut self, a: &impl Authority) -> Check<()> {
-        let Some(debt) = self.owner_return.as_ref() else {
+        let Some(debt) = self.owner_return.as_mut() else {
             return if self.sys.owner_return_marker() { Err(unknown(Why::RestoreFirst)) } else { Ok(()) };
         };
         a.observation()?;
         if debt.may_have_dispatched {
-            let first = self.sys.observe_owner_return(&debt.token)?;
-            if first != 1 && first != 2 { return Err(unknown(Why::RestoreFirst)); }
+            let mut first = self.sys.observe_owner_return(&debt.token)?;
+            if first == OwnerReturnObservation::Hidden {
+                if debt.unhide_sent { return Err(unknown(Why::RestoreFirst)); }
+                self.sys.wait(Duration::from_millis(20));
+                a.active()?;
+                self.sys.unhide_original_owner(&debt.token, a)?;
+                debt.unhide_sent = true;
+                self.sys.wait(Duration::from_millis(20));
+                a.observation()?;
+                first = self.sys.observe_owner_return(&debt.token)?;
+            }
+            if first == OwnerReturnObservation::Hidden { return Err(unknown(Why::RestoreFirst)); }
             self.sys.wait(Duration::from_millis(20));
             a.observation()?;
             self.sys.complete_owner_return(&debt.token, first)?;

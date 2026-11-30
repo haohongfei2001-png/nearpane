@@ -41,6 +41,7 @@ int main(int argc, char **argv) {
         return removeVisibilityRecord(j,original,NO)||visibilityMarkerState(j)!=1?12:0;
       }
       if(!sealVisibilityRecord(j,original,17,nonce)||sealVisibilityRecord(j,original,17,nonce))return 15;
+      if(!strcmp(argv[2],"owner-visibility-sealed-crash"))_exit(92);
       if(removeVisibilityRecord(j,original,NO)||!removeVisibilityRecord(j,j->record,NO)||visibilityMarkerState(j)!=0)return 13;
       return 0;
     }
