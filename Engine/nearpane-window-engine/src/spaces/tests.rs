@@ -74,6 +74,7 @@ struct Fake {
     owner_prepare_durable: bool,
     owner_peer: Cell<Option<(Lease,u64)>>,
     owner_unhides: Cell<u32>,
+    owner_hide_sent: Cell<bool>,
     owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
@@ -190,6 +191,7 @@ impl Platform for Fake {
         self.owner_peer.set(peer.map(|p| (p.lease,p.parking)));
         if self.owner_marker.replace(true) { return Err(unknown(Why::Conflict)); }
         self.owner_persisted.set(Some((ticket,r.intent,Lease::from(r)?.window)));
+        self.owner_hide_sent.set(false);
         Ok((*original,self.owner_prepare_durable))
     }
     fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
@@ -197,14 +199,20 @@ impl Platform for Fake {
         guard.active()?;
         assert!(self.owner_marker.get());
         self.owner_hides.set(self.owner_hides.get()+1);
+        self.owner_hide_sent.set(true);
         Ok(())
     }
     fn returned_owner_focus(&self, token: &u64) -> Check<(u32,MinimizedHandoffEndpoint)> {
         if self.observe_owner_return(token)? != OwnerReturnObservation::Visible { return Err(unknown(Why::MinimizedFocus)); }
         Ok((3,MinimizedHandoffEndpoint::window(800,1200,3)))
     }
-    fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> { self.owner_marker.set(false);Ok(()) }
+    fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> {
+        if self.owner_hide_sent.get() { return Err(unknown(Why::RestoreFirst)); }
+        self.owner_marker.set(false);
+        Ok(())
+    }
     fn observe_owner_return(&self, _: &u64) -> Check<OwnerReturnObservation> {
+        if !self.owner_hide_sent.get() { return Ok(OwnerReturnObservation::HideNotSent); }
         OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))
     }
     fn unhide_original_owner<A: Authority>(&self, token: &u64, guard: &A) -> Check<()> {
@@ -2528,7 +2536,7 @@ fn release_after_host_loss_cleans_the_original_canary_without_focus_or_route_qua
 }
 
 #[test]
-fn owner_return_owns_partial_intent_until_two_matching_original_reads_and_never_hides() {
+fn owner_return_aborts_partial_intent_and_requires_two_matching_reads_after_dispatch() {
     for (durable,settled) in [(false,0),(true,1),(true,2)] {
         let (mut state, mut guard) = setup();
         guard.original_ticket=Some((22,1));
@@ -2549,6 +2557,7 @@ fn owner_return_owns_partial_intent_until_two_matching_original_reads_and_never_
             continue;
         }
         state.seal_original_owner_return(&r,22,&guard).unwrap();
+        state.sys.hide_original_owner(&state.owner_return.as_ref().unwrap().token, &guard).unwrap();
         let blocked=state.run(&request(1,HIDE_MINIMIZED,3),&guard);
         assert_eq!((blocked.status,blocked.flags&OWNED,blocked.owned),(UNKNOWN,OWNED,1));
         assert!(state.seal_original_owner_return(&r,22,&guard).is_err());
@@ -2590,6 +2599,29 @@ fn owner_return_refuses_other_lease_new_input_and_unassociated_cold_marker() {
 
 
 #[test]
+fn host_loss_after_seal_before_dispatch_leaves_an_external_owner_hide_alone() {
+    let (mut state, mut guard) = setup();
+    assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+    guard.original_ticket = Some((22, 1));
+    state.sys.windows.get_mut(&1).unwrap().3 = true;
+    state.sys.owner_prepare_durable = true;
+    let mut r = request(1, HIDE_MINIMIZED, 2);
+    r.epoch = 1;
+    r.timeout_ms = 3000;
+    state.prepare_original_owner_return(&r, 22, &[7; 5], &guard).unwrap();
+    state.seal_original_owner_return(&r, 22, &guard).unwrap();
+    // The source app independently hid itself before the old worker issued
+    // any hide. Even a complete otherwise-eligible hidden witness is not ours.
+    guard.original_ticket = None;
+    *state.sys.owner_return_reads.borrow_mut() = [3, 3, 1, 1].into();
+    let release = state.run(&launch_request(RELEASE_SPACES), &guard);
+    assert_eq!((release.status, release.owned), (PASS, 0));
+    assert_eq!((state.sys.owner_hides.get(), state.sys.owner_unhides.get()), (0, 0));
+    assert_eq!(state.sys.owner_return_reads.borrow().len(), 4);
+    assert!(!state.owes_owner_visibility());
+}
+
+#[test]
 fn host_loss_may_undo_one_hidden_original_only_and_keeps_the_debt_on_uncertain_delivery() {
     let (mut state,mut guard)=setup();
     guard.original_ticket=Some((22,1));
@@ -2599,6 +2631,7 @@ fn host_loss_may_undo_one_hidden_original_only_and_keeps_the_debt_on_uncertain_d
     let mut r=request(1,HIDE_MINIMIZED,2);r.epoch=1;r.timeout_ms=3000;
     state.prepare_original_owner_return(&r,22,&[7;5],&guard).unwrap();
     state.seal_original_owner_return(&r,22,&guard).unwrap();
+    state.sys.hide_original_owner(&state.owner_return.as_ref().unwrap().token, &guard).unwrap();
     // The old Host ticket was revoked. A cleanup request can prove return,
     // but can never restart the original transaction or create another debt.
     guard.original_ticket=None;
@@ -2677,6 +2710,7 @@ fn held_owner_scope_requires_the_original_worker_lease_and_preserves_it_until_vi
         prepared.unwrap();
         assert_eq!(s.sys.owner_peer.get(),Some((Lease::from(&peer).unwrap(),old.native_id)));
         s.seal_original_owner_return(&source,88,&a).unwrap();
+        s.sys.hide_original_owner(&s.owner_return.as_ref().unwrap().token,&a).unwrap();
         let moves=s.sys.moved.len();
         *s.sys.owner_return_reads.borrow_mut()=[0].into();
         assert_ne!(s.run(&launch_request(RELEASE_SPACES),&a).status,PASS);

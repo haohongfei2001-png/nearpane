@@ -195,11 +195,12 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
-enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4 }
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5 }
 impl OwnerReturnObservation {
     fn from_read(value: i32) -> Check<Self> {
         match value {
             1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
+            5 => Ok(Self::HideNotSent),
             _ => Err(unknown(Why::RestoreFirst)),
         }
     }
@@ -1575,8 +1576,14 @@ impl<P: Platform> State<P> {
             return if self.sys.owner_return_marker() { Err(unknown(Why::RestoreFirst)) } else { Ok(()) };
         };
         a.observation()?;
-        if debt.may_have_dispatched {
-            let mut first = self.sys.observe_owner_return(&debt.token)?;
+        let mut first = if debt.may_have_dispatched {
+            self.sys.observe_owner_return(&debt.token)?
+        } else {
+            OwnerReturnObservation::HideNotSent
+        };
+        if first == OwnerReturnObservation::HideNotSent {
+            self.sys.abort_unsent_owner_return(&debt.token)?;
+        } else {
             if first == OwnerReturnObservation::Hidden {
                 if debt.unhide_sent { return Err(unknown(Why::RestoreFirst)); }
                 self.sys.wait(Duration::from_millis(20));
@@ -1591,8 +1598,6 @@ impl<P: Platform> State<P> {
             self.sys.wait(Duration::from_millis(20));
             a.observation()?;
             self.sys.complete_owner_return(&debt.token, first)?;
-        } else {
-            self.sys.abort_unsent_owner_return(&debt.token)?;
         }
         self.owner_return = None;
         if self.sys.owner_return_marker() { return Err(unknown(Why::RestoreFirst)); }

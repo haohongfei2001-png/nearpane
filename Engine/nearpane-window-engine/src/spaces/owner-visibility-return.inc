@@ -95,7 +95,7 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
     if(before!=1)return before==0&&!preparing?2:0; // 2 is the original process positively gone.
     if(token->application.processIdentifier!=r->pid||token->application.terminated)return 0;
     BOOL hidden=token->application.hidden;
-    if(hidden&&(preparing||!token->mayHaveDispatched))return 0;
+    if(hidden&&(preparing||!token->mayHaveDispatched||!token->hideAttempted))return 0;
     AXUIElementRef app=(__bridge AXUIElementRef)token->applicationAX,original=(__bridge AXUIElementRef)token->originalAX;
     pid_t owner=0;CFTypeRef raw=NULL;
     if(!original||AXUIElementGetPid(app,&owner)!=kAXErrorSuccess||owner!=r->pid||
@@ -261,8 +261,8 @@ int32_t np_stage_abort_unsent_owner_return(void *handle) {
     @autoreleasepool {
         if(!handle)return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
-        if(token->mayHaveDispatched)return 0;
         @synchronized(token->journal){
+            if(token->hideAttempted)return 0;
             return removeVisibilityRecord(token->journal,token->bytes,!token->durable);
         }
     }
@@ -271,6 +271,11 @@ int32_t np_stage_observe_owner_return(void *handle) {
     @autoreleasepool {
         if(!handle)return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
+        // Only this live token knows whether execution reached -hide.
+        // A sealed journal alone cannot attribute a later application hide.
+        @synchronized(token->journal){
+            if(token->mayHaveDispatched&&!token->hideAttempted)return 5;
+        }
         token->originalReturnObservation=ownerVisibilityObservation(token,NO);
         token->observedAt=NSProcessInfo.processInfo.systemUptime;
         return token->originalReturnObservation;
@@ -282,7 +287,7 @@ int32_t np_stage_unhide_original_owner(void *handle,const void *authority,int32_
     @autoreleasepool {
         if(!handle||!authority||!allowed)return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
-        if(!token->durable||!token->mayHaveDispatched||token->unhideAttempted||!token->returnFocus||
+        if(!token->durable||!token->mayHaveDispatched||!token->hideAttempted||token->unhideAttempted||!token->returnFocus||
            token->originalReturnObservation!=3||NSProcessInfo.processInfo.systemUptime<=token->observedAt)return 0;
         @synchronized(token->journal){
             if(ownerVisibilityObservation(token,NO)!=3||!originalVisibilityRecord(token->journal,token->bytes,NO))return 0;
@@ -301,7 +306,7 @@ int32_t np_stage_complete_owner_return(void *handle,int32_t prior) {
     @autoreleasepool {
         if(!handle||(prior!=1&&prior!=2))return 0;
         NPOriginalOwnerReturn *token=(__bridge NPOriginalOwnerReturn *)handle;
-        if(!token->mayHaveDispatched||token->originalReturnObservation!=prior||NSProcessInfo.processInfo.systemUptime<=token->observedAt)return 0;
+        if(!token->mayHaveDispatched||!token->hideAttempted||token->originalReturnObservation!=prior||NSProcessInfo.processInfo.systemUptime<=token->observedAt)return 0;
         token->originalReturnObservation=0;
         if(ownerVisibilityObservation(token,NO)!=prior)return 0;
         @synchronized(token->journal){

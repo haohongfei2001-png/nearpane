@@ -66,6 +66,13 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertEqual(self.issue("owner-visibility-changed", str(uuid.uuid4())), 0)
         self.assertEqual(self.issue("owner-visibility-replaced", str(uuid.uuid4())), 0)
 
+    def test_live_worker_distinguishes_sealing_from_the_native_hide_call(self):
+        self.assertEqual(self.issue("owner-visibility-live-unsent"), 0)
+        self.assertFalse((self.root / f"spaces-owner-visibility-{self.nonce}.jsonl").exists())
+        self.assertEqual(self.issue("owner-visibility-live-sent"), 0)
+        self.assertTrue((self.root / f"spaces-owner-visibility-{self.nonce}.jsonl").exists())
+        self.assertEqual(self.issue("owner-visibility-cold"), 0)
+
     def test_owner_surface_census_requires_every_unfiltered_surface_and_matching_inventories(self):
         self.assertEqual(self.issue("owner-census"), 0)
 

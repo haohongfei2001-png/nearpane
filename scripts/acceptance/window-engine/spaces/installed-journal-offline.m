@@ -47,6 +47,19 @@ int main(int argc, char **argv) {
       }
       if(!sealVisibilityRecord(j,original,17,nonce)||sealVisibilityRecord(j,original,17,nonce))return 15;
       if(!strcmp(argv[2],"owner-visibility-sealed-crash"))_exit(92);
+      if(!strcmp(argv[2],"owner-visibility-live-unsent")||!strcmp(argv[2],"owner-visibility-live-sent")){
+        // This is the original in-process token and an actual sealed inode.
+        // No AppKit object or window is created by the journal unit.
+        NPOriginalOwnerReturn *token=[NPOriginalOwnerReturn new];
+        token->journal=j;token->bytes=j->record;token->durable=YES;token->mayHaveDispatched=YES;
+        void *handle=(__bridge void *)token;
+        if(!strcmp(argv[2],"owner-visibility-live-sent")){
+          token->hideAttempted=YES;
+          return np_stage_abort_unsent_owner_return(handle)==0&&visibilityMarkerState(j)==1?0:16;
+        }
+        return np_stage_observe_owner_return(handle)==5&&np_stage_abort_unsent_owner_return(handle)==1&&
+          visibilityMarkerState(j)==0?0:17;
+      }
       if(removeVisibilityRecord(j,original,NO)||!removeVisibilityRecord(j,j->record,NO)||visibilityMarkerState(j)!=0)return 13;
       return 0;
     }
