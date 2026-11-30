@@ -5,7 +5,7 @@
 
 ## 12 月 1 日接续
 
-PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1dbcc235`，正式 appcast 实读为 0.0.0（101）。原 PR 的工程发行预设已在 `8fa46ffe` 顺延到 0.1.0（105）。正式冻结和 GO 时仍须再查活跃 build。
+PR #35 `a44ef12f` 的实际 Host 清单已改为 0.0.1（104）。main 仍为 `1dbcc235`，正式 appcast 实读为 0.0.0（101）。原 PR 的工程发行预设已在 `8fa46ffe` 顺延到 0.1.0（105）。正式工具已实读待发最高 104 与公开 101。干净源码 `b21224e1` 的完整 Release 中，实际 worker 哈希与包清单一致，签名自检通过，接受 0.1.0（105），拒绝原 101 至 104 与 0.0.1（105）。开发打包中间件的宿主资源封装校验失败，实际退出码与错误原文已保留。模块回归 27 项、发行预设回归 10 项通过。正式签发、安装和 GO 仍待后续门禁。[发行清单](../verification/independent-stage/r4-105-release-tracks/readback.json) · [实际 worker 和签名读回](../verification/independent-stage/r4-105-release-tracks/worker-protocol.json) · [模块回归](../verification/independent-stage/r4-105-release-tracks/module-tests.xml)。
 
 11 月 30 日的两轮实体手势均未取得资格。第一轮有额外普通窗口，准备阶段即停止；第二轮起始三窗独占可见，随后全部 691 个 SAMPLE 的手势起点均为 unknown，未形成活动组。694 条原始记录还含开场 READY 与两条偏好读数。三项操作由用户确认为外接触控板三指，未产生合格物理手势样本。两轮夹具均已退出，每轮自建的两张桌面全部回收，原桌面顺序、当前桌面和原焦点均已恢复。[原始证据哈希、窗口读数及最终归还](../verification/independent-stage/target-trackpad-45150b0d/attempts.json)。
 

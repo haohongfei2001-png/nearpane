@@ -1,0 +1,69 @@
+{
+  "source": "b21224e1aa7dc2c03b145e5440f5a45778a0a2d5",
+  "sourceState": "clean",
+  "configuration": "Release",
+  "stageEngineABI": 1,
+  "workerSHA256": "369a3ee56498d1d89c4a8dabfde743d7c93e4057d6f4998a85102f917251f80a",
+  "embeddedWorkerSignature": {
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "intermediateHostExecutableCheck": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "build/standalone.r4-105-8fa46ffe/products/release/Nearpane.app/Contents/MacOS/NearpaneHost: code has no resources but signature indicates they must be present"
+  },
+  "intermediateBundleDeepCheck": {
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "build/standalone.r4-105-8fa46ffe/products/release/Nearpane.app: code has no resources but signature indicates they must be present"
+  },
+  "workerTests": [
+    {
+      "marketingVersion": "0.1.0",
+      "build": 105,
+      "exitCode": 0,
+      "stdout": "Spaces worker protocol: PASS (sizes, correlation, installed profile and Spaces-only boundary)\nRelease host: 0.1.0 (105)",
+      "stderr": ""
+    },
+    {
+      "marketingVersion": "0.1.0",
+      "build": 101,
+      "exitCode": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "marketingVersion": "0.1.0",
+      "build": 102,
+      "exitCode": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "marketingVersion": "0.1.0",
+      "build": 103,
+      "exitCode": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "marketingVersion": "0.1.0",
+      "build": 104,
+      "exitCode": 13,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "marketingVersion": "0.0.1",
+      "build": 105,
+      "exitCode": 13,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "distributionSigning": "NOT_RUN",
+  "liveInstalledHostSession": "NOT_RUN",
+  "qualificationGranted": false
+}
