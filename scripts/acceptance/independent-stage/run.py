@@ -18,6 +18,7 @@ import time
 import uuid
 import xml.etree.ElementTree as ET
 
+import feedback_capture
 from build import build, ROOT
 from evaluate import LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import run_host_crash
@@ -171,7 +172,7 @@ def observe_capture_markers(reader, partial, report):
     return partial
 
 
-def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=None):
+def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=None, feedback_observer=None):
     with ExitStack() as sampling_files, (out / (name + ".log")).open("x") as stdout, (out / (name + ".stderr.log")).open("x") as stderr:
         samplers, sampler_readers, pending_tasks = {}, {}, {}
         sample_reports = {stem: {"status": "NOT_RUN", "reason": reason, "diagnosticOnly": True}
@@ -219,11 +220,13 @@ def execute(command, out, name, env, timeout=900, reap_children=(), sample_host=
                 report.update(status="BLOCKED", reason=type(error).__name__ + ": " + str(error))
 
         try:
-            if reap_children or sample_host is not None:
+            if reap_children or sample_host is not None or feedback_observer is not None:
                 # The lifecycle Host must observe a positively exited fixture
                 # generation. Reap only these direct children so a zombie cannot
                 # masquerade as a still-live AX owner while the Host is running.
                 with subprocess.Popen([str(x) for x in command], cwd=ROOT, env=env, stdout=stdout, stderr=stderr) as running:
+                    if feedback_observer is not None:
+                        feedback_capture.start(sampling_files, feedback_observer, running.pid, Path(command[-1]).parent)
                     host_started = time.monotonic()
                     deadline = host_started + timeout
                     while running.poll() is None and time.monotonic() < deadline:
@@ -620,13 +623,14 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                                {"status": "NOT_RUN", "reason": "diagnosticsDisabled", "diagnosticOnly": True})
                 executable = candidate_copy(host, product_dir, revision)
                 product_env = dict(env, NEARPANE_SPACES_CANDIDATE_PIDS=",".join(str(p.pid) for _, p in children))
+                feedback_observer = feedback_capture.prepare(product_dir, product_env)
                 product_process = execute([executable, "--independent-spaces-candidate", "--independent-stage-acceptance",
                                            product_dir / "config.json"], out, "product", product_env, 240 + iterations * 20,
-                                          sample_host=product_dir if host_sampling else None)
+                                          sample_host=product_dir if host_sampling else None, feedback_observer=feedback_observer)
                 receipt = product_dir / "product-result.json"
                 product = json.loads(receipt.read_text()) if receipt.exists() else {
                     "status": "UNKNOWN", "reason": "productTerminalReceiptMissing", "process": product_process, "cleanup": False}
-                timing = summarize_selection_timing(product, read_navigation_trace(out / "product.stderr.log"))
+                timing = summarize_selection_timing(product, read_navigation_trace(out / "product.stderr.log"), feedback_capture.read(product_dir))
                 atomic(product_dir / "selection-timing.json", timing)
                 product["selectionTiming"] = timing
                 product["hostSampling"] = sampling_policy

@@ -4,6 +4,8 @@ Physical timestamps bound observations, not first presented frames. A navigation
 job ending is separate from physical usability and from the next input's queue.
 Old receipts remain usable by the legacy comparator, but cannot supply this schema.
 """
+from feedback_capture import feedback
+
 import json
 import math
 from pathlib import Path
@@ -72,7 +74,7 @@ def one(rows, phase):
     return matches[0] if len(matches) == 1 else None
 
 
-def summarize(product, navigation_rows):
+def summarize(product, navigation_rows, frame_evidence=None):
     report = {"schema": SCHEMA, "qualificationGranted": False, "sourceProductStatus": product.get("status"),
               "samples": [], "limits": [
                   "Actual sidebar presentation and first displayed pixels need native visual measurement; accepted-model time is only a lower bound.",
@@ -112,6 +114,17 @@ def summarize(product, navigation_rows):
         jobs = [row for row in navigation if row.get("job") == token]
         admitted, dequeued, finished, activity = [one(jobs, phase) for phase in
             ("navigation-selection-accepted", "navigation-dequeue", "navigation-job-finished", "navigation-user-activity-end")]
+        if admitted and frame_evidence is not None:
+            # Bound each row by the next real input and completion of this job.
+            cutoffs = [start + 1]
+            cutoffs.extend(q["inputUptime"] for q in presses if number(q.get("inputUptime")) and q["inputUptime"] > start)
+            if finished and number(finished.get("uptime")):
+                cutoffs.append(finished["uptime"])
+            presented = feedback(frame_evidence, product.get("nonce"), press, admitted, min(cutoffs))
+            if presented:
+                metrics["feedbackPresented"] = presented
+            else:
+                metrics["feedbackPresented"] = unavailable("noCorrelatedPendingDisplayFrame")
         if admitted:
             sample["acceptedModel"] = measured(start, admitted.get("uptime"),
                 meaning="selection generation accepted; no presented feedback is claimed")

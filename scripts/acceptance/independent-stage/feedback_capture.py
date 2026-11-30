@@ -1,0 +1,143 @@
+"""Observe the acceptance Host independently and join frame evidence after it exits."""
+import json
+import math
+from pathlib import Path
+import subprocess
+
+
+def prepare(output, env):
+    if env.get("NEARPANE_R4_FEEDBACK_FRAMES") != "1":
+        return None
+    binary = output / "feedback-frames"
+    with (output / "feedback-observer-build.log").open("x") as log:
+        try:
+            build = subprocess.run(["xcrun", "swiftc", "-O", "-parse-as-library",
+                                Path(__file__).with_name("feedback-frames.swift"), "-o", binary],
+                                   env=env, stdout=log, stderr=subprocess.STDOUT, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            log.write(str(error))
+            return None
+    return binary if build.returncode == 0 else None
+
+
+def start(stack, binary, pid, output):
+    frames = stack.enter_context((output / "feedback-frames.jsonl").open("x"))
+    errors = stack.enter_context((output / "feedback-observer.log").open("x"))
+    try:
+        worker = subprocess.Popen([binary, str(pid), output], stdout=frames, stderr=errors)
+    except OSError as error:
+        errors.write(str(error))
+        return
+
+    def stop():
+        try:
+            worker.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            worker.kill()
+            worker.wait()
+    stack.callback(stop)
+
+
+def document(path):
+    try:
+        value = json.loads(path.read_bytes())
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def read(directory):
+    try:
+        with (directory / "feedback-frames.jsonl").open() as stream:
+            frames = []
+            for line in stream:
+                try:
+                    value = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(value, dict) and value.get("status") == "FRAME":
+                    frames.append(value)
+    except OSError:
+        return None
+    presses = []
+    for file in directory.glob("r4-press-*.request.json"):
+        req = document(file)
+        receipt = file.with_name(file.name.replace(".request.json", ".result.json"))
+        if Path(str(req.get("result", ""))).name == receipt.name and req.get("schema") == 1:
+            presses.append((req, document(receipt), receipt.name))
+    return frames, presses
+
+
+def finite(x):
+    return type(x) in (int, float) and math.isfinite(x)
+
+
+def rectangle(value):
+    return (isinstance(value, list) and len(value) == 4 and all(finite(x) for x in value)
+            and value[2] > 0 and value[3] > 0)
+
+
+def feedback(evidence, nonce, press, admitted, stop):
+    """Only original whole-card group actions with a clean preceding frame are measurable."""
+    if not evidence or not isinstance(nonce, str) or not admitted or admitted.get("running") is not False:
+        return None
+    frames, presses = evidence
+    start, group, accepted = press.get("inputUptime"), press.get("group"), admitted.get("uptime")
+    if not isinstance(group, str) or not group or press.get("route") != "externalAXPress":
+        return None
+    if not all(finite(x) for x in (start, accepted, stop)) or not start <= accepted < stop:
+        return None
+    matches = [(req, res, name) for req, res, name in presses
+               if req.get("nonce") == res.get("nonce") == nonce and res.get("inputUptime") == start]
+    if len(matches) != 1:
+        return None
+    req, res, name = matches[0]
+    host, button, key = req.get("host"), res.get("prePress"), res.get("selectedIdentifier")
+    if (not isinstance(host, dict) or not isinstance(button, dict) or not isinstance(key, str)
+            or key not in ("native-held-group:" + group, "stage-group-select:" + group)
+            or not isinstance(req.get("identifiers"), list) or key not in req["identifiers"] or key != button.get("identifier")
+            or res.get("status") != "ISSUED" or res.get("issued") is not True or res.get("axError") != 0
+            or not all(button.get(k) is True for k in ("sameRetainedPanel", "sameOriginalElement", "insidePanel", "ownerMatches"))):
+        return None
+    panel, bounds = res.get("prePressPanelFrame"), button.get("frame")
+    if not rectangle(panel) or not rectangle(bounds):
+        return None
+    x, y, w, h = bounds
+    if (x != panel[0] or w != panel[2] or y < panel[1] or y+h > panel[1]+panel[3]
+            or w < 96 or h < 40 or y != round(y) or h != round(h)):
+        return None
+    baseline = None
+    last_ticks = 0
+    for frame in frames:
+        low, high, ticks = frame.get("low"), frame.get("high"), frame.get("ticks")
+        if not all(finite(v) for v in (low, high)) or low > high or high-low > .001 or high < start-1:
+            continue
+        if low >= stop:
+            break
+        strip = frame.get("strip")
+        if (frame.get("nonce") != nonce or any(frame.get(k) != host.get(k) or type(host.get(k)) != int or host[k] <= 0
+                                               for k in ("pid", "birth", "number"))
+                or frame.get("panel") != panel or not rectangle(strip) or strip[2] != 60
+                or not (x+12 <= strip[0] and strip[0]+60 <= x+w-12 and strip[1] <= y and y+h <= strip[1]+strip[3])
+                or type(ticks) != int or ticks <= last_ticks or not finite(frame.get("callback"))
+                or not low <= frame["callback"] < low + .15 or any(not isinstance(frame.get(k), list)
+                        for k in ("top", "bottom", "lightTop", "lightBottom", "hid")) or len(frame["hid"]) != 5):
+            baseline = None
+            continue
+        last_ticks = ticks
+        # The 1.4/2 pt border is inset. Both opposing edges must show nine
+        # periodic strokes at their original position, with matching clean baseline.
+        top = any(pixel in frame["top"] for pixel in (y, y+1))
+        bottom = any(pixel in frame["bottom"] for pixel in (y+h-1, y+h-2))
+        light_top = any(pixel in frame["lightTop"] for pixel in (y, y+1))
+        light_bottom = any(pixel in frame["lightBottom"] for pixel in (y+h-1, y+h-2))
+        if high < start:
+            baseline = frame if not any((top,bottom,light_top,light_bottom)) else None
+        elif (baseline and low >= accepted and high < stop and ((top and bottom) or (light_top and light_bottom))
+              and frame["hid"] == baseline["hid"]
+              and frame["strip"] == baseline["strip"]):
+            return {"status":"OBSERVED", "durationMS":(high-start)*1000, "startUptime":start, "endUptime":high,
+                    "meaning":"Upper bound at the first sampled display frame matching both pending border edges",
+                    "source":"ScreenCaptureKit displayTime", "displayTicks":ticks, "baselineTicks":baseline["ticks"],
+                    "receipt":name, "button":key, "panelNumber":host["number"], "pid":host["pid"], "birth":host["birth"]}
+    return None

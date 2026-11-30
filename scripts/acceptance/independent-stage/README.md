@@ -347,3 +347,27 @@ in this lane. Run IDs and
 artifact names include the lane; the two processes never share a desktop
 session. A manual dispatch with `diagnostics_only: true` selects just the shorter
 lane when that interface is available.
+
+### Presented pending selection
+
+Set `NEARPANE_R4_FEEDBACK_FRAMES=1` for a controlled single-display Release
+switching run with navigation timing events enabled. The optional observer has
+its own nonprompt screen-capture preflight. It starts beside the acceptance
+Host, consumes complete ScreenCaptureKit display samples at up to 30 Hz and
+writes only clock, geometry, input counters and detected border rows in
+`product/feedback-frames.jsonl`. Capture reads the composited display at one
+pixel per point in a 60-point-wide strip confined to the enrolled panel.
+Sampling stops if another window covers the strip or the panel no longer
+contains it. The Host never waits for a frame before choosing or confirming a
+group.
+
+`product/selection-timing.json` joins the original AXPress receipt, group and
+navigation job to the first observed pair of same-polarity 3-on/3-off edges
+after admission. The preceding frame must have clean edges, the same Host
+generation and panel geometry, and unchanged physical input counters. The
+latency uses the upper end of the calibrated displayTime interval. The sampling
+rate, stream startup and missed frames can make this upper bound later than
+the first refresh showing the dashed outline. The observation covers a
+whole-card group button spanning a vertical panel. Member buttons, overlapping
+jobs, changed bounds, missing permissions or missing valid frames keep the
+metric unavailable. Use matching observer settings for timing comparisons.

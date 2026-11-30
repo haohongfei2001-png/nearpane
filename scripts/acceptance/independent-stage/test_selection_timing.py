@@ -36,6 +36,40 @@ def source():
 
 
 class SelectionTimingTests(unittest.TestCase):
+    def test_presented_feedback_requires_both_edges_on_original_enrolled_group(self):
+        product, trace = source()
+        product["nonce"] = "session"
+        press = product["events"][1]
+        press["group"] = "A"
+        trace[0]["running"] = False
+        panel, card = [10, 10, 240, 376], [10, 202, 240, 184]
+        host = {"pid": 43, "birth": 999, "number": 87}
+        key = "native-held-group:A"
+        request = {"nonce": "session", "host": host, "identifiers": [key]}
+        receipt = {"nonce": "session", "status": "ISSUED", "issued": True, "axError": 0, "inputUptime": 100,
+                   "selectedIdentifier": key, "prePressPanelFrame": panel, "prePress": {
+                       "identifier": key, "frame": card, "sameOriginalElement": True, "sameRetainedPanel": True,
+                       "insidePanel": True, "ownerMatches": True}}
+        def frame(time, tick):
+            return dict(host, nonce="session", top=[], bottom=[], lightTop=[], lightBottom=[], hid=[0]*5, ticks=tick, low=time, high=time+.00001,
+                        callback=time+.001, strip=[100, 10, 60, 376], panel=panel)
+        base, later = frame(99.9, 1), frame(100.04, 2)
+        def measure(before=base, after=later):
+            evidence = ([before,after], [(request,receipt,"press.json")])
+            return summarize(product, trace, evidence)["samples"][0]["metrics"]["feedbackPresented"]["durationMS"]
+        later.update(top=[202],bottom=[385])
+        self.assertAlmostEqual(measure(),40.01)
+        for changed in ({"bottom":[]}, {"top":[]}, {"top":[], "lightTop":[202]}, {"hid":[0,0,1,0,0]}, {"birth":1000}, {"nonce":"other"}, {"number":4},
+                        {"panel":[10,10,240,500]}, {"strip":[100,60,60,260]}, {"ticks":1}):
+            self.assertIsNone(measure(after=dict(later,**changed)))
+        self.assertIsNone(measure(before=dict(base,top=[202],bottom=[385])))
+        self.assertIsNone(measure(before=dict(base,high=100.11)))
+        product["events"].append(dict(press,inputUptime=100.02,selection="other",step="second"))
+        self.assertIsNone(measure())
+        product["events"].pop()
+        press["group"] = "B"
+        self.assertIsNone(measure())
+
     def test_physical_phases_and_tail_are_separate_without_presented_feedback_claim(self):
         product, trace = source()
         before = copy.deepcopy(product)

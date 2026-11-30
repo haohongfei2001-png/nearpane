@@ -1,0 +1,206 @@
+// Opt-in companion to the isolated Release AXPress run. Only dash coordinates
+// and original presentation times leave this process. No pixels or text are saved.
+import AppKit
+import CoreMedia
+import ScreenCaptureKit
+
+typealias Row = [String: Any]
+
+private func row(_ url: URL) -> Row? {
+    guard let bytes = try? Data(contentsOf: url), bytes.count < 262_144 else { return nil }
+    return (try? JSONSerialization.jsonObject(with: bytes)) as? Row
+}
+private func emit(_ value: Row) {
+    if let bytes = try? JSONSerialization.data(withJSONObject: value) {
+        FileHandle.standardOutput.write(bytes + Data([10]))
+    }
+}
+private func birth(_ pid: pid_t) -> UInt64? {
+    var info = proc_bsdinfo()
+    let size = Int32(MemoryLayout.size(ofValue: info))
+    guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size,
+          info.pbi_uid == getuid() else { return nil }
+    return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
+}
+private func numbers(_ r: CGRect) -> [CGFloat] { [r.minX, r.minY, r.width, r.height] }
+
+private struct Panel {
+    let pid: pid_t, generation: UInt64, number: CGWindowID
+    // WindowServer order is front to back. A covering window or unreadable
+    // geometry leaves the frame unavailable, including when it is our own app.
+    func unobscured(_ strip: CGRect?) -> CGRect? {
+        guard birth(pid) == generation,
+              let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+        for info in rows {
+            guard let dict = info[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: dict) else { return nil }
+            if info[kCGWindowNumber as String] as? UInt32 == number {
+                guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
+                      info[kCGWindowIsOnscreen as String] as? Bool == true,
+                      (info[kCGWindowAlpha as String] as? Double ?? 0) > 0,
+                      strip.map({ bounds.contains($0) }) ?? true else { return nil }
+                return bounds
+            }
+            if let strip, bounds.intersects(strip) { return nil }
+        }
+        return nil
+    }
+}
+
+// Ten complete periods. Test the two stroke polarities against the adjacent
+// material. A solid selected / hover border and a single high-contrast glyph
+// cannot meet the alternating three-on / three-off criterion across all periods.
+func dashPolarity(_ pixel: (Int) -> Int) -> Int {
+    var bands = [Int](repeating: 0, count: 6)
+    for x in 0..<60 { bands[x % 6] += pixel(x) }
+    for phase in 0..<6 {
+        let sign = bands[(phase + 1) % 6] >= 0 ? 1 : -1
+        if abs(bands[(phase + 1) % 6]) < 140 { continue }
+        var matches = 0
+        for k in 0..<9 {
+            let start = phase + k * 6
+            let a = pixel(start + 1) * sign, gap = abs(pixel(start + 4))
+            if a >= 14 && gap <= 10 && a - gap >= 12 { matches += 1 }
+        }
+        if matches == 9 { return sign }
+    }
+    return 0
+}
+
+private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+    let panel: Panel, strip: CGRect, nonce: String, factor: Double, offsetLow: Double, offsetHigh: Double
+    let queue = DispatchQueue(label: "nearpane.acceptance.presented-frames")
+    var lastTicks: UInt64 = 0
+    private var priorBounds: CGRect?
+    private var priorScopeUptime = Double.infinity
+    init?(panel: Panel, strip: CGRect, nonce: String) {
+        let low = ProcessInfo.processInfo.systemUptime, ticks = mach_absolute_time()
+        let high = ProcessInfo.processInfo.systemUptime
+        var tb = mach_timebase_info_data_t()
+        guard mach_timebase_info(&tb) == 0, tb.denom > 0, high-low < 0.001 else { return nil }
+        factor = Double(tb.numer) / Double(tb.denom) / 1e9
+        offsetLow = low - Double(ticks) * factor
+        offsetHigh = high - Double(ticks) * factor
+        self.panel = panel; self.strip = strip; self.nonce = nonce
+    }
+    func stream(_ stream: SCStream, didStopWithError error: Error) {
+        emit(["status":"UNAVAILABLE","reason":"captureStopped","code":(error as NSError).code])
+    }
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        let before = priorBounds, readStart = priorScopeUptime
+        priorBounds = panel.unobscured(strip)
+        priorScopeUptime = ProcessInfo.processInfo.systemUptime
+        guard type == .screen, let frame = priorBounds, before == frame, sample.isValid,
+              let meta = (CMSampleBufferGetSampleAttachmentsArray(sample, createIfNecessary: false) as? [[SCStreamFrameInfo:Any]])?.first,
+              let status = meta[.status] as? Int, status == SCFrameStatus.complete.rawValue,
+              let ticks = meta[.displayTime] as? UInt64, ticks > lastTicks, sample.presentationTimeStamp.isNumeric,
+              let image = sample.imageBuffer, CVPixelBufferGetWidth(image) == Int(strip.width),
+              CVPixelBufferGetHeight(image) == Int(strip.height),
+              CVPixelBufferGetPixelFormatType(image) == kCVPixelFormatType_32BGRA,
+              CVPixelBufferLockBaseAddress(image, .readOnly) == kCVReturnSuccess else { return }
+        defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
+        let callback = ProcessInfo.processInfo.systemUptime, low = Double(ticks)*factor+offsetLow
+        let high = Double(ticks)*factor+offsetHigh
+        guard readStart <= low, low <= callback, callback-low < 0.15, let base = CVPixelBufferGetBaseAddress(image) else { return }
+        lastTicks = ticks
+        let bytes = base.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(image)
+        var top = [Int](), bottom = [Int](), lightTop = [Int](), lightBottom = [Int]()
+        func luminance(_ x: Int, _ y: Int) -> Int {
+            let i = y*stride + 4*x
+            return (Int(bytes[i])*29 + Int(bytes[i+1])*150 + Int(bytes[i+2])*77) >> 8
+        }
+        for y in 0..<Int(strip.height) {
+            let global = Int(strip.minY) + y
+            if y + 3 < Int(strip.height) {
+                let sign = dashPolarity { luminance($0, y) - luminance($0, y+3) }
+                if sign > 0 { lightTop.append(global) } else if sign < 0 { top.append(global) }
+            }
+            if y >= 3 {
+                let sign = dashPolarity { luminance($0, y) - luminance($0, y-3) }
+                if sign > 0 { lightBottom.append(global) } else if sign < 0 { bottom.append(global) }
+            }
+        }
+        guard panel.unobscured(strip) == frame else { priorBounds = nil; return }
+        let hid = [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.keyDown,.scrollWheel].map {
+            CGEventSource.counterForEventType(.hidSystemState, eventType:$0)
+        }
+        emit(["status":"FRAME", "nonce":nonce,"pid":panel.pid,"birth":panel.generation,"number":panel.number,
+              "panel":numbers(frame),"strip":numbers(strip),"top":top,"bottom":bottom,
+              "lightTop":lightTop,"lightBottom":lightBottom,"hid":hid,
+              "ticks":ticks,"pts":sample.presentationTimeStamp.seconds,
+              "low":low,"high":high,"callback":callback])
+    }
+}
+
+@main private struct Observer {
+    static func main() async {
+        #if FEEDBACK_PATTERN_TEST
+        for offset in 0..<6 {
+            for sign in [-1, 1] {
+                precondition(dashPolarity { (($0 + offset) % 6 < 3 ? 28 : 2) * sign } == sign)
+            }
+        }
+        precondition(dashPolarity { _ in 0 } == 0 && dashPolarity { _ in 22 } == 0)
+        precondition(dashPolarity { $0 % 10 < 5 ? 45 : 1 } == 0)
+        precondition(dashPolarity { $0 < 25 && $0 % 6 < 3 ? 35 : 0 } == 0)
+        return
+        #else
+        guard CommandLine.arguments.count == 3, let pid = pid_t(CommandLine.arguments[1]), pid > 1 else { return }
+        let output = URL(fileURLWithPath: CommandLine.arguments[2]).resolvingSymlinksInPath()
+        guard let cfg = row(output.appendingPathComponent("config.json")), let nonce = cfg["nonce"] as? String,
+              UUID(uuidString: nonce) != nil,
+              let generation = birth(pid), CGPreflightScreenCaptureAccess() else {
+            emit(["status":"UNAVAILABLE","reason":"sessionOrCapturePermissionUnavailable"]); return
+        }
+        let expected = output.appendingPathComponent("NearpaneIndependentStage.app")
+        guard let bundle = Bundle(url: expected), bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
+              bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageAcceptance") as? Int == 1,
+              bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageWorkspace") == nil,
+              let exe = bundle.executableURL else { return }
+        var path = [CChar](repeating: 0, count: 4096)
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
+              URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath() == exe.resolvingSymlinksInPath() else { return }
+        var enrollment: Panel?
+        while birth(pid) == generation && enrollment == nil && !Task.isCancelled {
+            let files = (try? FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys:nil)) ?? []
+            for file in files where file.lastPathComponent.hasPrefix("r4-press-") && file.lastPathComponent.hasSuffix(".request.json") {
+                guard let request = row(file), request["nonce"] as? String == nonce,
+                      let host = request["host"] as? Row, host["pid"] as? pid_t == pid,
+                      host["birth"] as? UInt64 == generation, let number = host["number"] as? UInt32, number > 0 else { continue }
+                enrollment = Panel(pid:pid,generation:generation,number:number)
+                break
+            }
+            if enrollment == nil { try? await Task.sleep(for:.milliseconds(40)) }
+        }
+        do {
+            guard let panel = enrollment, let bounds = panel.unobscured(nil), bounds.width >= 96 else { return }
+            let available = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
+            guard available.displays.count == 1, let display = available.displays.first,
+                  available.windows.contains(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
+                  display.frame.contains(bounds) else { return }
+            // A fixed crop around the first two typical vertical cards avoids
+            // moving a capture region during a timed input. The classifier below
+            // still requires actual AX bounds. Off-strip targets stay unknown.
+            let cardHeight = 16 + (bounds.width - 16) * display.frame.height / display.frame.width
+            let limit = min(1024, ceil(cardHeight * 2) + 8)
+            let strip = CGRect(x:floor(bounds.midX)-30, y:ceil(bounds.minY), width:60,
+                              height:min(limit,floor(bounds.maxY)-ceil(bounds.minY)))
+            guard strip.height >= 64, panel.unobscured(strip) == bounds,
+                  let sink = Frames(panel:panel,strip:strip,nonce:nonce) else { return }
+            let config = SCStreamConfiguration()
+            config.sourceRect = strip.offsetBy(dx:-display.frame.minX, dy:-display.frame.minY)
+            config.width = Int(strip.width); config.height = Int(strip.height)
+            config.pixelFormat = kCVPixelFormatType_32BGRA; config.showsCursor = false
+            config.minimumFrameInterval = CMTime(value:1,timescale:30); config.queueDepth = 3
+            let stream = SCStream(filter:SCContentFilter(display:display,excludingWindows:[]),configuration:config,delegate:sink)
+            try stream.addStreamOutput(sink,type:.screen,sampleHandlerQueue:sink.queue)
+            try await stream.startCapture()
+            while birth(pid) == generation && !Task.isCancelled {
+                if panel.unobscured(strip) == nil { break }
+                try await Task.sleep(for:.milliseconds(100))
+            }
+            try await stream.stopCapture()
+        } catch { emit(["status":"UNAVAILABLE","reason":"observerFailed","code":(error as NSError).code]) }
+        #endif
+    }
+}
