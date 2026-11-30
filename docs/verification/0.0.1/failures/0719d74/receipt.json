@@ -1,0 +1,167 @@
+{
+  "capturePermission" : true,
+  "checks" : [
+    {
+      "detail" : {
+
+      },
+      "name" : "01-empty-two-modules-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "only-two-modules",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "panel" : "{{778, 481}, {240, 252}}",
+        "safeFrame" : "{{0, 63}, {1024, 674}}"
+      },
+      "name" : "safe-edge-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "safe-top-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "02-paused-retained-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-default-window-cancel-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "independent-target-0",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-window-1-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-1",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "backingScale" : 1,
+        "displayID" : 1,
+        "ownerPID" : 22925,
+        "pixelDifferenceFraction" : 1,
+        "sameSize" : false,
+        "windowID" : 31,
+        "windowLevel" : 0
+      },
+      "name" : "window-1-native-match",
+      "passed" : false
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "failed-native-state-real-pixels",
+      "passed" : true
+    }
+  ],
+  "countdownScope" : "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
+  "error" : "window-1-native-match",
+  "fullScreenPrivacy" : "Independent-process opaque covers; actual WindowServer coverage and absence of foreign surfaces above them required before capture",
+  "moduleScope" : [
+    "screenshots",
+    "lyrics"
+  ],
+  "nativeUI" : "Production EdgeWindowController\/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
+  "pictures" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 252,
+      "contentWidth" : 240,
+      "file" : "01-empty-two-modules.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 252,
+      "pixelsWide" : 240,
+      "sha256" : "48ff851919e7b41b3b948557cc668f8e94a7fdbcebd6aad93e6bb729cafc4766",
+      "windowNumber" : 37,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 252,
+      "contentWidth" : 240,
+      "file" : "02-paused-retained.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 252,
+      "pixelsWide" : 240,
+      "sha256" : "48ff851919e7b41b3b948557cc668f8e94a7fdbcebd6aad93e6bb729cafc4766",
+      "windowNumber" : 37,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 252,
+      "contentWidth" : 240,
+      "file" : "03-default-window-cancel.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 252,
+      "pixelsWide" : 240,
+      "sha256" : "46554ba61d435ed6debf5245453fbe25ac967e77b1d66a79002250a1c3cba98e",
+      "windowNumber" : 37,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 768,
+      "contentWidth" : 1024,
+      "expectedTargetFrame" : "{{45, 292}, {390, 248}}",
+      "expectedTargetWindowID" : 31,
+      "file" : "03-highlight-window-1.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 768,
+      "pixelsWide" : 1024,
+      "sha256" : "12cc00b32853f5ecf0a27ab43d181cb7cf218980b08cd57651fea97075175089",
+      "windowNumber" : 44,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "failed-native-state.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 344,
+      "pixelsWide" : 240,
+      "sha256" : "60ee8d492b9b5495fe917e4f5340ad73a0a4282ba3785ccae41704893b674be7",
+      "windowNumber" : 37,
+      "windowServerVisible" : true
+    }
+  ],
+  "playbackScope" : "Authored lyric fixture, not real-player or online-content qualification",
+  "profile" : "Disposable NativeAcceptanceSession only; installed app and user profile untouched",
+  "schema" : 1,
+  "sourceCommit" : "0719d74a90ba6f29a351214001164fa74ec53077",
+  "status" : "FAIL",
+  "visualReview" : "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion"
+}

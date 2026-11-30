@@ -226,7 +226,7 @@ guard front != nil, front != pid else { stop("test panel stole foreground") }
 let command = a[3]
 let known = nodes.compactMap { node -> String? in
     let id = string(node, "AXIdentifier")
-    let shared = ["voice-capture-toggle", "tray-content", "tray-camera-entry", "lyric-panel", "lyric-playback-toggle", "sidebar-clock"]
+    let shared = ["voice-capture-toggle", "tray-content", "tray-camera-entry", "nearpane-lyrics-card", "lyric-panel", "lyric-playback-toggle", "sidebar-clock"]
     return id.hasPrefix("np.fullscreen.") || shared.contains(id) ? id : nil
 }
 if command == "read" {

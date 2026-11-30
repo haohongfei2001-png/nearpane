@@ -6,6 +6,39 @@ import UniformTypeIdentifiers
 import VideoToolbox
 @preconcurrency import ScreenCaptureKit
 
+/// Keep WindowServer's documented front-to-back order. Never group by app or
+/// substitute its focused window: overlapping windows of one app are distinct.
+/// Source: CGWindowListOption.optionOnScreenOnly (Apple Quartz Window Services).
+enum InteractiveScreenshotWindowDiscovery {
+    static func windows(from info: [[String: Any]], primaryScreenTop: CGFloat,
+                        excludingPID: Int32) -> [InteractiveScreenshotWindow] {
+        info.compactMap { value in
+            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value, id != 0,
+                  let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+                  pid > 0, pid != excludingPID,
+                  let layer = (value[kCGWindowLayer as String] as? NSNumber)?.intValue,
+                  // Modal panels (8) and application popups exceed floating (3).
+                  // Dropping them selected an unrelated window underneath them.
+                  layer >= 0, layer <= NSWindow.Level.popUpMenu.rawValue,
+                  // The Dock's transparent host can report display-sized bounds
+                  // while native -l produces only the Dock strip. Such system
+                  // surfaces must not win a rectangular hit over an app window.
+                  // Keep real app modal/utility panels and popup menus eligible.
+                  ![Int(CGWindowLevelForKey(.dockWindow)), NSWindow.Level.mainMenu.rawValue,
+                    NSWindow.Level.statusBar.rawValue].contains(layer),
+                  let alpha = (value[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
+                  alpha.isFinite, alpha > 0.001,
+                  let dictionary = value[kCGWindowBounds as String] as? [String: Any] else { return nil }
+            var bounds = CGRect.zero
+            guard primaryScreenTop.isFinite,
+                  CGRectMakeWithDictionaryRepresentation(dictionary as CFDictionary, &bounds),
+                  InteractiveScreenshotGeometry.isUsable(bounds) else { return nil }
+            return InteractiveScreenshotWindow(id: id, ownerPID: pid,
+                rect: InteractiveScreenshotGeometry.appKitRect(fromQuartz: bounds, primaryScreenTop: primaryScreenTop))
+        }
+    }
+}
+
 /// Explicit until the native mixed-density screenshot contract is measured.
 /// Both policies preserve the complete global selection; neither drops a display.
 enum FilteredScreenshotPixelPolicy: Sendable {

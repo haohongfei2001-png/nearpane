@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "build": 105,
+  "reconstructedFrom": "Exact GitHub API, artifact and original decoded log; newly serialized summary",
+  "run": {
+    "id": 46525737050,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46525737050",
+    "event": "workflow_dispatch",
+    "headSHA": "530027fb992a1f756993a199c39c6441d1095805",
+    "status": "completed",
+    "conclusion": "success",
+    "attempt": 1,
+    "jobID": 142226153266
+  },
+  "artifact": {
+    "id": 15429737821,
+    "name": "Nearpane-0.0.1-105-native-build-input",
+    "byteCount": 24898070,
+    "sha256": "e751f97c992c35170fb02f4b8fbd6406fbe4176df1a75e1537ef54c24a1dd3a0",
+    "downloadedAndVerified": true
+  },
+  "testSummary": {
+    "tests": 1192,
+    "suites": 187,
+    "result": "PASS",
+    "durationSeconds": 49.554
+  },
+  "actualRiftletCaptureDomain": "0446ea90029d1709be8ab68f4ce50afb969dc40c6e7e0216c6f1696df2b85d6a",
+  "nativeInputChecks": {
+    "innerArchiveSHA256": "cb5ff8c100598e96f2c16fa96b9294b84f35f7b53c0be9f6d926159a2252200a",
+    "innerArchiveByteCount": 25129016,
+    "appInfo": {
+      "CFBundleIdentifier": "com.holdsnow.nearpane.host",
+      "CFBundleShortVersionString": "0.0.1",
+      "CFBundleVersion": "105",
+      "NearpaneStageEngineSourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+      "NearpaneStageEngineSourceState": "clean"
+    },
+    "scope": "Unsigned native build input, not final signed distribution"
+  },
+  "decodedJobLog": {
+    "file": "full-job.log.gz",
+    "uncompressedSHA256": "7583f0c7f5a6c31bd3555e1fd06b905dd3de347cfdbf2230e27c10d64457467e",
+    "uncompressedByteCount": 1187901,
+    "originalLinuxLogDigestMatched": true
+  },
+  "scope": "Complete source CI and actual native input; release-owner gate binding remains separate"
+}

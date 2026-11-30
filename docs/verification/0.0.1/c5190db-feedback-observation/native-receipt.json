@@ -1,0 +1,160 @@
+{
+  "capturePermission" : true,
+  "checks" : [
+    {
+      "detail" : {
+
+      },
+      "name" : "01-empty-two-modules-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : true,
+        "viewport" : "{{0, 0}, {240, 52}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 6}, {111, 40}}",
+            "identity" : "camera",
+            "relativeY" : 6
+          },
+          {
+            "frame" : "{{123, 6}, {111, 40}}",
+            "identity" : "folder",
+            "relativeY" : 6
+          }
+        ]
+      },
+      "name" : "empty-board-two-visible-entry-columns",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "only-two-modules",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "panel" : "{{1674, 794}, {240, 252}}",
+        "safeFrame" : "{{0, 0}, {1920, 1050}}"
+      },
+      "name" : "safe-edge-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "safe-top-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "02-paused-retained-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "errorKind" : "generalIssue, not an attachment result",
+        "producer" : "setDefaultCapture(.region) with nonce-owned settings path temporarily occupied by a directory",
+        "settingsRestoredByteForByte" : true
+      },
+      "name" : "empty-feedback-real-settings-failure",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "captureMode" : "idle",
+        "feedbackHeight" : 40,
+        "panelFrame" : "{{1674, 754}, {240, 292}}",
+        "phase" : "02-empty-feedback-separated-layout",
+        "productIssue" : "未能保存默认截图方式，原设置保持不变。",
+        "rowCount" : 1,
+        "sourceLine" : 251,
+        "visibleScreenshotCount" : 0,
+        "warehouse" : {
+          "cameraIntersectsViewport" : true,
+          "viewport" : "{{0, 0}, {240, 52}}",
+          "visibleItems" : [
+            {
+              "frame" : "{{6, 6}, {111, 40}}",
+              "identity" : "camera",
+              "relativeY" : 6
+            },
+            {
+              "frame" : "{{123, 6}, {111, 40}}",
+              "identity" : "folder",
+              "relativeY" : 6
+            }
+          ]
+        }
+      },
+      "name" : "timeout-02-empty-feedback-separated-layout",
+      "passed" : false
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "failed-native-state-real-pixels",
+      "passed" : true
+    }
+  ],
+  "countdownScope" : "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
+  "error" : "Native state timed out at 02-empty-feedback-separated-layout (line 251): 未能保存默认截图方式，原设置保持不变。",
+  "feedbackScope" : "Real default-setting persistence failure in the nonce-owned profile produces generalIssue; native geometry\/pixels and physical entry\/cancel input are checked. This is not the signed-app attachment-error qualification.",
+  "fullScreenPrivacy" : "Independent-process opaque covers; foreign visible surfaces rejected; bounded authenticated menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay are the only system exceptions; screen captures checked before and after",
+  "moduleScope" : [
+    "screenshots",
+    "lyrics"
+  ],
+  "nativeUI" : "Production EdgeWindowController\/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
+  "pictures" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 252,
+      "contentWidth" : 240,
+      "file" : "01-empty-two-modules.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 504,
+      "pixelsWide" : 480,
+      "sha256" : "7144bbd50e2871767e0379ae07b700595f13652c90aa59330606a928d720cc89",
+      "windowNumber" : 130734,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 252,
+      "contentWidth" : 240,
+      "file" : "02-paused-retained.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 504,
+      "pixelsWide" : 480,
+      "sha256" : "59de2884158ff59b8760d2cbf5f82a7a359835be6c1afa76f27501a3b7d174a9",
+      "windowNumber" : 130734,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 292,
+      "contentWidth" : 240,
+      "file" : "failed-native-state.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 584,
+      "pixelsWide" : 480,
+      "sha256" : "a87a1659becd6014354eb3ea4e04d3ca852af5a8ea5287fea6bad64846228077",
+      "windowNumber" : 130734,
+      "windowServerVisible" : true
+    }
+  ],
+  "playbackScope" : "Authored lyric fixture, not real-player or online-content qualification",
+  "profile" : "Disposable NativeAcceptanceSession only; installed app and user profile untouched",
+  "schema" : 1,
+  "sourceCommit" : "c5190db78b9a28c0df351dbe742332e803e84868",
+  "status" : "FAIL",
+  "visualReview" : "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion"
+}

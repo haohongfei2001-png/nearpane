@@ -13,9 +13,9 @@ struct WorkspaceProjectionTests {
             NativeSpacesProvider().projection(
                 s, preferredDisplay: "wide", settings: [:], edge: .right, date: f.date, uptime: 42))
         let id = try #require(s.workspaceID(display: "portrait", record: "9"))
-        // The default V2 sidebar reserves its 240 pt thickness plus the 16 pt
+        // The default V2.3 sidebar reserves its 240 pt thickness plus the 6 pt
         // edge margin. Observed preview pixels still cover the witnessed frame.
-        #expect(projected.rows.count == 1 && projected.rows[id]?.area.width == 800 - 240 - 16)
+        #expect(projected.rows.count == 1 && projected.rows[id]?.area.width == 800 - 240 - 6)
         #expect(projected.rows[id]?.layout == nil && projected.grants.isEmpty)
         let viewport = SurfaceRect(x: 10, y: 5, width: 80, height: 126)
         let wholeRow = SurfaceRect(width: 140, height: 140)

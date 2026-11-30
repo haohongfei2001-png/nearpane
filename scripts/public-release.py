@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the 0.0.0 public preset using the existing native build and signing tools.
+"""Package the versioned two-module public preset using the existing native build and signing tools.
 
 This entry never installs an app, edits a keychain, publishes a Release, or treats
 an engineering package as a public release. Notarization is a separate operation.
@@ -554,7 +554,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
     for name in ("PRIVACY.md", "INSTALL.md"):
-        shutil.copyfile(ROOT / "docs/release/0.0.0" / name, resources / "Release" / name)
+        shutil.copyfile(ROOT / "docs/release" / VERSION / name, resources / "Release" / name)
     shutil.copyfile(ROOT / "THIRD-PARTY-NOTICES.md", resources / "Release/THIRD-PARTY-NOTICES.md")
     for name, identifier in (("NearpaneDesktopReader", "NearpaneDesktopReader"),
                               ("NearpaneOrdinaryWindowController", "NearpaneOrdinaryWindowController"),
@@ -660,7 +660,7 @@ def make_dmg(output, identity):
         stage = Path(work)
         cmd("/usr/bin/ditto", app, stage / "Nearpane.app")
         os.symlink("/Applications", stage / "Applications")
-        shutil.copyfile(ROOT / "docs/release/0.0.0/INSTALL.md", stage / "安装说明.txt")
+        shutil.copyfile(ROOT / "docs/release" / VERSION / "INSTALL.md", stage / "安装说明.txt")
         cmd("/usr/bin/hdiutil", "create", "-volname", "Nearpane " + VERSION, "-srcfolder", stage,
             "-format", "UDZO", "-ov", dmg)
     seal, _ = signer(identity)

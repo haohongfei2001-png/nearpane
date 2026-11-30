@@ -54,6 +54,116 @@ struct OfficialModulesTests {
         #expect(try fixture.stagingDirectories().isEmpty)
     }
 
+    @Test(arguments: [101, 103])
+    func upgradeKeepsThePublishedRiftletResourcesUsableOffline(previousBuild: Int) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        await original.prepare()
+        try await original.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild)
+        let receipt = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let payload = try Data(contentsOf: fixture.payload(fixture.riftlet))
+        let personal = fixture.userData.appendingPathComponent("retained-screenshot.png")
+        let personalBytes = Data([0x89, 0x50, 0x4e, 0x47, 4, 5, 6])
+        try personalBytes.write(to: personal)
+        let probe = ModuleInstallProbe()
+        let upgraded = fixture.store(signature: { _, item in
+            if item.id == BuiltinCatalog.screenshots {
+                #expect(item.version == (previousBuild == 101 ? "0.0.0" : "0.0.1"))
+                #expect(item.sha256 == (previousBuild == 101 ? ModuleInstallFixture.published101SHA : ModuleInstallFixture.published103SHA))
+                #expect(item.bundleIdentifier == "com.holdsnow.nearpane.module.riftlet")
+                #expect(item.maximumHostBuild == 105)
+            }
+        }, fetch: { _ in
+            probe.fetched(); throw OfficialModuleError.unavailable
+        })
+
+        await upgraded.prepare()
+
+        #expect(probe.fetches == 0)
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
+        #expect(upgraded.permitsStart(BuiltinCatalog.lyrics))
+        #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == receipt)
+        #expect(try Data(contentsOf: fixture.payload(fixture.riftlet)) == payload)
+        #expect(try Data(contentsOf: personal) == personalBytes)
+    }
+
+    @Test(arguments: [101, 103])
+    func failedCurrentPackageDownloadRetainsTheCompatiblePreviousInstallation(previousBuild: Int) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        try await original.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild)
+        let before = try Data(contentsOf: fixture.receipt(fixture.riftlet))
+        let upgraded = fixture.store(fetch: { url in
+            #expect(url == fixture.riftlet.url)
+            throw OfficialModuleError.unavailable
+        })
+        await upgraded.prepare()
+
+        await #expect(throws: OfficialModuleError.unavailable) { try await upgraded.install(BuiltinCatalog.screenshots) }
+
+        #expect(upgraded.state(BuiltinCatalog.screenshots) == .installed(version: previousBuild == 101 ? "0.0.0" : "0.0.1"))
+        #expect(upgraded.permitsStart(BuiltinCatalog.screenshots))
+        #expect(try Data(contentsOf: fixture.receipt(fixture.riftlet)) == before)
+        #expect(try fixture.stagingDirectories().isEmpty)
+    }
+
+    @Test(arguments: [101, 103], ["receipt", "version", "signature"])
+    func legacyCompatibilityNeverAcceptsUnknownOrInvalidResources(previousBuild: Int, failure: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        try await original.install(BuiltinCatalog.screenshots)
+        try fixture.markRiftletAsPublished(previousBuild, sha: failure == "receipt" ? String(repeating: "0", count: 64) : nil,
+                                          version: failure == "version" ? "0.0.1-unreviewed" : nil)
+        let probe = ModuleInstallProbe()
+        let upgraded = fixture.store(signature: { _, item in
+            if item.id == BuiltinCatalog.screenshots, failure == "signature" { throw OfficialModuleError.signature }
+        }, fetch: { _ in
+            probe.fetched(); throw OfficialModuleError.unavailable
+        })
+
+        await upgraded.prepare()
+
+        #expect(!upgraded.permitsStart(BuiltinCatalog.screenshots))
+        #expect(!upgraded.isInstalled(BuiltinCatalog.screenshots))
+        #expect(probe.fetches == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.payload(fixture.riftlet).path))
+    }
+
+    @Test(arguments: [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots])
+    func interruptedDeletionCannotResurrectLeftoverResourcesOnUpgrade(id: String) async throws {
+        let fixture = try ModuleInstallFixture()
+        defer { fixture.remove() }
+        let original = fixture.store()
+        await original.prepare()
+        try await original.install(BuiltinCatalog.screenshots)
+        let item = id == BuiltinCatalog.lyrics ? fixture.music : fixture.riftlet
+        // Simulate interruption after deletion intent was durably published,
+        // before the installed container could be removed.
+        try Data("removed\n".utf8).write(to: fixture.tombstone(item), options: .atomic)
+        #expect(!original.permitsStart(id))
+        let probe = ModuleInstallProbe()
+        let upgraded = fixture.store(fetch: { url in
+            probe.fetched(); return try fixture.download(for: url)
+        })
+
+        await upgraded.prepare()
+
+        #expect(upgraded.state(id) == .notInstalled)
+        #expect(!upgraded.permitsStart(id))
+        #expect(probe.fetches == 0)
+        #expect(FileManager.default.fileExists(atPath: fixture.installed(item).path))
+        try await upgraded.install(id)
+        #expect(upgraded.permitsStart(id))
+        #expect(!FileManager.default.fileExists(atPath: fixture.tombstone(item).path))
+        #expect(probe.fetches == (id == BuiltinCatalog.screenshots ? 1 : 0))
+    }
+
     @Test func deletionSurvivesRestartAndKeepsPersonalFiles() async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }
@@ -491,6 +601,8 @@ struct OfficialModulesTests {
 }
 
 private struct ModuleInstallFixture: Sendable {
+    static let published101SHA = "03d46495c9c2e58c6b4443b7cf120e095f671c2dc724aaad1fa307cdd5af3c81"
+    static let published103SHA = "9c975413786db66ebba675ee88539d817adf2e185e388995aa19d7701c76d464"
     let base: URL
     let root: URL
     let bundled: URL
@@ -563,6 +675,21 @@ private struct ModuleInstallFixture: Sendable {
         let file = downloads.appendingPathComponent(UUID().uuidString + ".zip")
         try bytes.write(to: file, options: .withoutOverwriting)
         return file
+    }
+
+    /// Signature verification remains injected; this models on-disk 101/103
+    /// identity for upgrade routing, not a real signed release artifact.
+    func markRiftletAsPublished(_ build: Int, sha: String? = nil, version: String? = nil) throws {
+        try #require([101, 103].contains(build))
+        let sha = sha ?? (build == 101 ? Self.published101SHA : Self.published103SHA)
+        let version = version ?? (build == 101 ? "0.0.0" : "0.0.1")
+        var saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: receipt(riftlet))) as? [String: Any])
+        saved["archiveSHA256"] = sha; saved["version"] = version
+        try JSONSerialization.data(withJSONObject: saved).write(to: receipt(riftlet), options: .atomic)
+        let info = installed(riftlet).appendingPathComponent("Contents/Info.plist")
+        var manifest = try #require(PropertyListSerialization.propertyList(from: Data(contentsOf: info), format: nil) as? [String: Any])
+        manifest["CFBundleShortVersionString"] = version
+        try PropertyListSerialization.data(fromPropertyList: manifest, format: .xml, options: 0).write(to: info, options: .atomic)
     }
 
     static func extractValidBundle(_ archive: URL, _ staging: URL, _ item: OfficialModuleArtifact) throws {

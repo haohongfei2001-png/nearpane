@@ -264,8 +264,8 @@ enum UnifiedWorkbenchAcceptance {
                     let thickness = side.isHorizontal ? frame.height : frame.width
                     let expectedThickness = side.isHorizontal ? 192.0 : 240.0
                     try check("sidebar-native-edge-" + side.rawValue,
-                              panel.isVisible && abs(clearance - 16) <= 1 && abs(thickness - expectedThickness) <= 1,
-                              detail: "Actual NSPanel frame \(frame); default edge clearance 16 pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
+                              panel.isVisible && abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1 && abs(thickness - expectedThickness) <= 1,
+                              detail: "Actual NSPanel frame \(frame); default edge clearance \(WorkbenchVisualPolicy.outerEdgeInset) pt and thickness \(expectedThickness) pt. Isolated content; no ordinary-window reservation qualification.")
                     pictures.append(try await capture(panel, name: "sidebar-native-" + side.rawValue, to: output))
                     if side == .bottom {
                         panel.appearance = NSAppearance(named: .darkAqua)
@@ -539,6 +539,19 @@ enum UnifiedWorkbenchAcceptance {
 
     static func containsAccessibilityIdentifier(_ identifier: String, in window: NSWindow) -> Bool {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
+    }
+
+    /// Read module/container frames through the same bounded native AX discovery
+    /// used for controls. SwiftUI can omit these nodes from its children arrays;
+    /// hit tests and semantic parents discover them without performing an action.
+    /// The caller must still prove visibility with the actual WindowServer image.
+    static func nativeSemanticFrames(in window: NSWindow) -> [(identifier: String, role: String, frame: NSRect?)] {
+        guard window.isVisible else { return [] }
+        return accessibilityNodes(in: window, includeHitTests: true).compactMap { row in
+            guard !row.identifier.isEmpty else { return nil }
+            if let view = row.object as? NSView, view.isHiddenOrHasHiddenAncestor { return nil }
+            return (row.identifier, row.role, accessibilityFrame(row.object))
+        }
     }
 
     /// Read the frame of the actual semantic control reached from this window's

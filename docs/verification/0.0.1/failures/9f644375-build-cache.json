@@ -1,0 +1,144 @@
+{
+  "format": 1,
+  "status": "FAIL_COMPILED_CAPTURE_DEPENDENCY_DID_NOT_MATCH_CURRENT_PIN",
+  "observedAtUTC": "2026-11-30T16:26:36.510052+00:00",
+  "scope": "Read-only audit of the actual macOS incremental build after a native screenshot-control layer failure.",
+  "checkout": {
+    "sourceRevision": "9f6443750aa2026eae7b2734ab1421ce712ff404",
+    "trackedClean": true
+  },
+  "candidate": {
+    "path": "build/debug/Nearpane.app",
+    "version": "0.0.1",
+    "build": "103",
+    "sourceRevision": "9f6443750aa2026eae7b2734ab1421ce712ff404",
+    "sourceState": "clean",
+    "executableSHA256": "3b7943a1bec28855ae6f374caf543820ee8a6c9c5299b0bd3fbe5a367220835f"
+  },
+  "currentPin": {
+    "lockFile": "Dependencies/domains.lock.json",
+    "filteredCaptureAggregateSHA256": "37cd3fb7b7949140498d967b5d3f12339e2d008ba01ffd5ff4932c242526a841",
+    "controllerCompiledSHA256": "e02bfd8647fb22aca649c639e931db39054a91cab4c79ae9218c14be798d67b8",
+    "controllerPatchSHA256": "7f5ac5cee22fde96783252de9da12e75d439b7a433d928ee6f8d065442615d62"
+  },
+  "expectedGeneratedController": {
+    "path": ".build/domain-cache-v1/capture-51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f-26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83-37cd3fb7b7949140498d967b5d3f12339e2d008ba01ffd5ff4932c242526a841/InteractiveScreenshotController.swift",
+    "sha256": "e02bfd8647fb22aca649c639e931db39054a91cab4c79ae9218c14be798d67b8",
+    "byteCount": 31144,
+    "modifiedUnixSeconds": 1796055175.5125928,
+    "modifiedAtUTC": "2026-11-30T16:12:55.512593+00:00",
+    "selectionLevelExpression": "NSWindow.Level.popUpMenu.rawValue + 1",
+    "controlsLevelExpression": "selectionWindowLevel.rawValue + 1",
+    "initializerOrder": [
+      "isFloatingPanel = true",
+      "level = InteractiveScreenshotController.selectionWindowLevel"
+    ]
+  },
+  "actualCompiledController": {
+    "path": ".build/domain-cache-v1/capture-51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f-26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83-c05d970cdb0a9f78614d41303d6b9b1b0e9e9ee3582a93090f289c2ce6544117/InteractiveScreenshotController.swift",
+    "sha256": "5b7881713a12944fde70db5301e6e267693058da2d2d06412fa365a4231ef1a4",
+    "byteCount": 30770,
+    "modifiedUnixSeconds": 1796052699.209656,
+    "modifiedAtUTC": "2026-11-30T15:31:39.209656+00:00",
+    "selectionLevelExpression": "NSWindow.Level.statusBar",
+    "initializerOrder": [
+      "level = InteractiveScreenshotController.selectionWindowLevel",
+      "isFloatingPanel = true"
+    ]
+  },
+  "controllerObject": {
+    "path": ".build/app-native/arm64-apple-macosx/debug/RiftletCapture.build/InteractiveScreenshotController.swift.o",
+    "sha256": "dcd062c917e5751b5a67d36534005f5f6fa029c2bd6c920212fce204d1f16f7d",
+    "byteCount": 615696,
+    "modifiedUnixSeconds": 1796052714.6809502,
+    "modifiedAtUTC": "2026-11-30T15:31:54.680950+00:00"
+  },
+  "actualBuildInputs": [
+    {
+      "path": ".build/app-native/arm64-apple-macosx/debug/RiftletCapture.build/sources",
+      "sha256": "5c3346cc05c7ea070d82b26562f3b71ce30c22a2e4ee77fcecd1aee4c77ebb19",
+      "byteCount": 5050,
+      "modifiedUnixSeconds": 1796052705.3446593,
+      "modifiedAtUTC": "2026-11-30T15:31:45.344659+00:00",
+      "referencesActualController": true,
+      "referencesExpectedController": false
+    },
+    {
+      "path": ".build/app-native/debug.yaml",
+      "sha256": "33ace2b7a184714c9e7dea3a64fb64fd28c109ff5552b5cd164c74e06223f892",
+      "byteCount": 1155514,
+      "modifiedUnixSeconds": 1796055426.2098758,
+      "modifiedAtUTC": "2026-11-30T16:17:06.209876+00:00",
+      "referencesActualController": true,
+      "referencesExpectedController": false
+    },
+    {
+      "path": ".build/app-native/arm64-apple-macosx/debug/description.json",
+      "sha256": "7a8583edfd99703804e79f17e2dd46f8fe828e9eb4570c1f7bb8e20c2595f11b",
+      "byteCount": 1402306,
+      "modifiedUnixSeconds": 1796055426.2386944,
+      "modifiedAtUTC": "2026-11-30T16:17:06.238694+00:00",
+      "referencesActualController": true,
+      "referencesExpectedController": false
+    }
+  ],
+  "inputPathShape": {
+    "swiftSourceCount": 18,
+    "allInputParentsMatchActualCompiledController": true,
+    "symlinkedInputCount": 16,
+    "sourcePaths": "Unquoted absolute paths; the sources file preserves the generated capture directory for symlinked inputs."
+  },
+  "buildLogObservations": {
+    "firstAttempt": {
+      "runAlias": "sdk26.5-6617210-vb4_zh5h",
+      "events": [
+        "Emitting module RiftletCapture",
+        "Compiling NearpaneTray TrayWarehouseScroll.swift"
+      ],
+      "controllerCompilationObserved": false,
+      "outcome": "Host compilation failed on the separately corrected internal expanded-property diagnostic."
+    },
+    "repairedHostAttempt": {
+      "runAlias": "sdk26.5-9f64437-5fdbfppo",
+      "events": [
+        "Linking NearpaneHost",
+        "Build complete! (39.18s)",
+        "Standard build-app.sh: Emitting module RiftletCapture",
+        "Standard build-app.sh: Build complete! (10.74s)"
+      ],
+      "controllerCompilationObserved": false,
+      "buildExit": 0
+    }
+  },
+  "nativeObservation": {
+    "provenance": "Root reported the actual 9f644375 native session readback; this verifier did not launch or operate a GUI.",
+    "actualSelectionWindowLayer": 3,
+    "actualCancelBoardLayer": 26,
+    "expectedSelectionWindowLayer": 102,
+    "expectedCancelBoardLayer": 103,
+    "result": "FAIL",
+    "interpretation": "Observed layers agree with the stale controller source and do not demonstrate a failure of the newly generated 102/103 implementation."
+  },
+  "diagnosis": {
+    "provenFinding": "The current pinned controller was generated correctly, but sources, debug.yaml and description.json all selected the previous c05d970c capture directory. The linked controller object predates the current generated source.",
+    "mechanismAssessment": "Package.swift reads Dependencies/domains.lock.json to choose generated target paths. Reuse of cached package/build manifests is the supported explanation for this stale build graph; source HEAD and successful domain preparation did not bind the compiler to the new target path.",
+    "sourceStampIsNotDependencyProof": true
+  },
+  "repairPlan": {
+    "supportedByActualSwiftBuildHelp": [
+      "--manifest-cache none",
+      "--disable-build-manifest-caching"
+    ],
+    "requiredEvidence": "Rebuild with both manifest caches disabled; verify actual RiftletCapture.build/sources names the current aggregate and matches the pinned adapted-source hashes before packaging; then repeat actual native layer and interaction checks.",
+    "validationStatus": "NOT_RUN_IN_THIS_RECEIPT"
+  },
+  "mutationByVerifier": {
+    "productSource": false,
+    "macBuild": false,
+    "gui": false,
+    "userProfile": false
+  },
+  "privacy": {
+    "paths": "Checkout-relative paths and task-owned run aliases only; no personal home paths, window titles or user content."
+  }
+}

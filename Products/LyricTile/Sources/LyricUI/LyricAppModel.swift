@@ -17,6 +17,7 @@ public final class LyricAppModel: ObservableObject {
     @Published public private(set) var isSearchingCandidates = false
     @Published public private(set) var isPerformingCommand = false
     @Published public private(set) var isSavingAdjustment = false
+    @Published public private(set) var hasRejectedLyrics = false
     @Published public private(set) var ownsSession = false
     @Published public private(set) var ownershipMessage: String?
     @Published public private(set) var artwork: NSImage?
@@ -171,7 +172,7 @@ public final class LyricAppModel: ObservableObject {
             // Already sent transport commands must drain before the new owner may dispatch.
             if let commandTask { await commandTask.value }
             await playback.stop()
-            snapshot = .empty; document = nil; retainedPausedPositionMS = nil
+            snapshot = .empty; document = nil; retainedPausedPositionMS = nil; hasRejectedLyrics = false
             candidates = []; adjustment = nil; advanceMS = 0; seekPreviewMS = nil; seekSelection = nil
             isResolving = false; isSearchingCandidates = false
             controlsVisible = false; panelInteractionActive = false; songMenuIsOpen = false; isVisible = false; browsedCueIndex = nil
@@ -368,6 +369,33 @@ public final class LyricAppModel: ObservableObject {
         if page == .candidates { searchCandidates() }
     }
     public func retryLyrics() { if let selection = snapshot.selection { resolve(selection) } }
+    public var canRejectCurrentLyrics: Bool {
+        document?.source.providerID != "local" && document?.source.providerRecordID != nil
+    }
+
+    /// The song continues normally. Only the wrong lyric version is withdrawn,
+    /// immediately, and a later retry must not redisplay the rejected bytes.
+    public func rejectCurrentLyrics() {
+        guard !stopping, canRejectCurrentLyrics, let selection = snapshot.selection, let rejected = document else { return }
+        let requestID = beginLyricRequest()
+        cancelCandidateSearch(); cancelAdjustment(); browseTask?.cancel()
+        document = nil; adjustment = nil; advanceMS = 0; candidates = []; browsedCueIndex = nil
+        pausedPanelContent = nil; isResolving = false; hasRejectedLyrics = true
+        refreshFrame(); restartTimeline()
+        lyricTask = Task { [weak self, repository] in
+            do {
+                // Persist the explicit user decision even if a track transition
+                // cancels display work while this actor call is queued.
+                try await repository.reject(rejected, for: selection.recording)
+                guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
+                self.actionMessage = LyricLocalization.text("已停用这份歌词。可从歌曲菜单选择其他版本或导入歌词。",
+                    "These lyrics are no longer used. Choose another version or import lyrics from the song menu.")
+            } catch {
+                guard let self, self.isCurrent(selection, lyricRequest: requestID) else { return }
+                self.actionMessage = Self.message(for: error)
+            }
+        }
+    }
     public func searchCandidates() {
         guard !stopping, let selection = snapshot.selection else { return }
         cancelCandidateSearch()
@@ -495,7 +523,7 @@ public final class LyricAppModel: ObservableObject {
             cancelLyricRequest(); cancelCandidateSearch(); cancelAdjustment(); browseTask?.cancel()
             importPanel?.cancel(nil); importPanel = nil
             document = nil; adjustment = nil; advanceMS = 0; candidates = []; browsedCueIndex = nil
-            lyricFailure = nil; actionMessage = nil; seekPreviewMS = nil; seekSelection = nil
+            lyricFailure = nil; actionMessage = nil; seekPreviewMS = nil; seekSelection = nil; hasRejectedLyrics = false
             isResolving = false; isSearchingCandidates = false
             if let selection = update.selection { resolve(selection) }
         } else if metadataChanged, let selection = update.selection {
@@ -574,7 +602,7 @@ public final class LyricAppModel: ObservableObject {
         guard isCurrent(selection, lyricRequest: requestID) else { return }
         if document?.contentHash != value.contentHash { cancelAdjustment() }
         document = value; adjustment = timing; advanceMS = timing?.userAdvanceMS ?? 0
-        isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil
+        isResolving = false; lyricFailure = nil; actionMessage = nil; browsedCueIndex = nil; hasRejectedLyrics = false
         refreshFrame(); restartTimeline()
     }
     private func finishFailure(_ error: Error, for selection: LyricDomain.Selection, requestID: UUID, reportAction: Bool = false) {

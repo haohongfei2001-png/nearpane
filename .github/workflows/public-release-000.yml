@@ -1,4 +1,4 @@
-name: Nearpane 0.0.0 public candidate
+name: Nearpane public candidate
 on:
   pull_request:
     branches: [main]
@@ -36,7 +36,9 @@ concurrency:
   cancel-in-progress: ${{ inputs.validation_mode != 'installation-smoke' }}
 jobs:
   candidate:
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke' }}
+    # V2.3 iterations run the focused native gate first. Dispatch this complete
+    # release build explicitly on the frozen passing revision before signing.
+    if: ${{ (github.event_name != 'workflow_dispatch' || inputs.validation_mode != 'installation-smoke') && (github.event_name != 'pull_request' || github.head_ref != 'feature/0.0.1-experience-v23') }}
     runs-on: macos-26
     timeout-minutes: 90
     steps:
@@ -84,6 +86,7 @@ jobs:
         run: |
           python3 scripts/test-update-runtime.py
           python3 scripts/test-public-release.py
+          python3 scripts/test-public-install-smoke.py
           python3 scripts/test-update-appcast.py
       - name: Verify optimized application compilation before the full suite
         run: |
@@ -94,7 +97,7 @@ jobs:
           export NEARPANE_ENGINE_ARCHIVE
           python3 scripts/prepare-domains.py
           python3 scripts/prepare-update-runtime.py
-          swift build --build-system native -c release --disable-sandbox \
+          swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c release --disable-sandbox \
             --scratch-path "$build_root/app-native" --cache-path "$build_root/cache" \
             --config-path "$build_root/config" --security-path "$build_root/security" \
             2>&1 | tee build/public-000-evidence/optimized-application.log

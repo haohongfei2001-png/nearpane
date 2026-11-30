@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Check fixed-candidate admission without downloading, opening or installing it."""
+import copy
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+
+spec = importlib.util.spec_from_file_location(
+    "public_install_smoke", Path(__file__).parent / "acceptance/public-000-install-smoke.py")
+smoke = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(smoke)
+
+
+class InstallationCandidateAdmission(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(expected_source="a" * 40, asset_id=72, sha256="b" * 64)
+        self.asset = {"id": 72, "name": f"Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.dmg",
+                      "state": "uploaded", "size": 1024, "digest": "sha256:" + self.args.sha256}
+        self.release = {"draft": True, "prerelease": True, "published_at": None,
+                        "tag_name": f"nearpane-engineering-{smoke.VERSION}-{smoke.BUILD}-candidate",
+                        "target_commitish": self.args.expected_source, "assets": [self.asset]}
+        self.info = {"CFBundleIdentifier": smoke.HOST, "CFBundleShortVersionString": smoke.VERSION,
+                     "CFBundleVersion": smoke.BUILD, "NearpaneSourceRevision": self.args.expected_source,
+                     "NearpaneSourceState": "clean", "NearpaneReleasePreset": smoke.VERSION}
+
+    def test_current_release_is_admitted_and_old_or_unnotarized_assets_are_rejected(self):
+        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args), self.asset)
+        for name in ("Nearpane-0.0.0-101-arm64.dmg",
+                     f"Nearpane-{smoke.VERSION}-{int(smoke.BUILD) - 1}-arm64.dmg",
+                     f"Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64-unnotarized.dmg",
+                     f"Nearpane-{smoke.VERSION}-{smoke.BUILD}-arm64.zip"):
+            changed = copy.deepcopy(self.release)
+            changed["assets"][0]["name"] = name
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                smoke.fixed_draft_asset(changed, self.args)
+
+    def test_release_source_and_exact_asset_receipt_remain_mandatory(self):
+        changes = (
+            lambda value: value.update(draft=False),
+            lambda value: value.update(prerelease=False),
+            lambda value: value.update(published_at="2026-11-30T00:00:00Z"),
+            lambda value: value.update(tag_name="nearpane-engineering-0.0.0-101-other"),
+            lambda value: value.update(target_commitish="main"),
+            lambda value: value["assets"][0].update(id=73),
+            lambda value: value["assets"][0].update(digest="sha256:" + "c" * 64),
+            lambda value: value["assets"][0].update(size=True),
+            lambda value: value["assets"].append(copy.deepcopy(value["assets"][0])),
+        )
+        for change in changes:
+            changed = copy.deepcopy(self.release)
+            change(changed)
+            with self.subTest(release=changed), self.assertRaises(ValueError):
+                smoke.fixed_draft_asset(changed, self.args)
+
+    def test_app_identity_must_match_the_selected_version_build_preset_and_source(self):
+        smoke.validate_app_identity(self.info, self.args.expected_source)
+        for key, value in (("CFBundleIdentifier", "com.example.other"),
+                           ("CFBundleShortVersionString", "0.0.0"),
+                           ("CFBundleVersion", "101"), ("NearpaneReleasePreset", "0.0.0"),
+                           ("NearpaneSourceState", "modified"), ("NearpaneSourceRevision", "d" * 40)):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                smoke.validate_app_identity(dict(self.info, **{key: value}), self.args.expected_source)
+
+    def test_native_copy_proof_receives_the_same_fixed_version_and_build(self):
+        driver = smoke.Smoke.__new__(smoke.Smoke)
+        driver.args, driver.session = self.args, Path("install-session")
+        driver.app, driver.receipt = Path("Nearpane.app"), {"executableSHA256": "e" * 64}
+        driver.version, driver.build = smoke.VERSION, smoke.BUILD
+        target = {"pid": 42, "birthSeconds": 10, "birthMicros": 2, "bundleID": smoke.HOST,
+                  "bundlePath": "/exact/runtime/Nearpane.app", "liveCDHash": "f" * 40}
+        command = driver.copy_arguments("inspect-installation-copy", target)
+        self.assertEqual(command[2:8], [42, 10, 2, smoke.HOST, target["bundlePath"], "f" * 40])
+        self.assertEqual(command[8:], [driver.app, self.args.expected_source, "e" * 64,
+                                      smoke.BUILD, smoke.VERSION])
+
+
+if __name__ == "__main__":
+    unittest.main()

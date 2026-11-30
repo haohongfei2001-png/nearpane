@@ -46,7 +46,9 @@ elif (( $# > 1 )); then
 fi
 scratch="$build_root/app-native"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/foundation-app-native"; fi
-compile=(swift build --build-system native -c "$configuration")
+# Package.swift reads domains.lock.json, an input SwiftPM's manifest cache does
+# not track. Re-evaluate both manifests while retaining compiled object caches.
+compile=(swift build --build-system native --manifest-cache none --disable-build-manifest-caching -c "$configuration")
 if [[ -n "${NEARPANE_P0_DIAGNOSTIC_PUBLIC_KEY:-}" ]]; then
   [[ -n "$candidate_dir" && "${NEARPANE_FROZEN_SOURCE:-0}" == 1 && "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]] ||
     { echo "A diagnostic build requires the private frozen full-candidate staging entry" >&2; exit 2; }
@@ -57,6 +59,9 @@ compile+=(--disable-sandbox --scratch-path "$scratch" --cache-path "$build_root/
           --config-path "$build_root/config" --security-path "$build_root/security")
 "${compile[@]}"
 binary_dir="$("${compile[@]}" --show-bin-path)"
+if [ "${NEARPANE_FOUNDATION_ONLY:-0}" != 1 ]; then
+  python3 scripts/verify-domain-build-inputs.py "$binary_dir"
+fi
 destination="$product_root/$configuration"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then destination="$product_root/foundation/$configuration"; fi
 if [[ -n "$candidate_dir" ]]; then destination="$candidate_dir"; fi

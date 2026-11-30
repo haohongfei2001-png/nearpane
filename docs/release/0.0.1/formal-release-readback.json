@@ -1,0 +1,27 @@
+{
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "releaseID": 464076993,
+  "tag": "nearpane-v0.0.1",
+  "status": "PASS_FORMAL_ASSET_READBACK_SITE_READY_NOT_DEPLOYED",
+  "acceptanceSHA256": "0b430c96df54c287c8f0ceb39edc6a2d3de844a3f105e4e3b9971126e6858355",
+  "publishedAt": "2026-11-30T23:35:53Z",
+  "url": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1",
+  "anonymousReadback": {
+    "Nearpane-0.0.1-105-arm64.dmg": {
+      "assetID": 814926140,
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg",
+      "byteCount": 29312182,
+      "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8",
+      "anonymousHTTPS200": true
+    },
+    "Nearpane-0.0.1-105-arm64.zip": {
+      "assetID": 814926121,
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.zip",
+      "byteCount": 25395801,
+      "sha256": "fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf",
+      "anonymousHTTPS200": true
+    }
+  },
+  "original101Unchanged": true,
+  "websiteManifestSHA256": "5c4d25f19636ff8cf378505c8fa96d5c9d0118edbb3dddafc761f419edb4de00"
+}

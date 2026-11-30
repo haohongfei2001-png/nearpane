@@ -78,8 +78,6 @@ public struct LyricPanelView: View {
                     }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("lyric-panel")
                 .onHover(perform: pointerChanged)
                 .onChange(of: motionPosition, initial: true) { _, position in
                     previousMotionPosition = position
@@ -241,6 +239,7 @@ public struct LyricPanelView: View {
 
     private var compactCaption: String {
         if model.snapshot.state == .paused { return LyricLocalization.text("已暂停", "Paused") }
+        if model.hasRejectedLyrics && !model.isResolving { return LyricLocalization.text("已停用这份歌词", "Lyric version dismissed") }
         return switch model.frame.phase {
         case .resolving: LyricLocalization.text("正在查找歌词", "Finding lyrics…")
         case .instrumental: LyricLocalization.text("纯音乐", "Instrumental")
@@ -329,6 +328,7 @@ public struct LyricPanelView: View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: compact ? 14 : 16, weight: .medium))
                 .frame(width: compact ? 26 : 30, height: compact ? 26 : 30)
+                .contentShape(Rectangle())
                 .background(primaryButton ? (dark ? Color.white.opacity(0.08) : Color.white.opacity(0.6)) : .clear, in: Circle())
         }
         .buttonStyle(.plain).foregroundStyle(primary)

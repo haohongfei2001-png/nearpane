@@ -12,6 +12,15 @@ import RiftletCore
     func requestAccess() -> Bool { Issue.record("Fixture requested system permission"); return false }
 }
 
+/// Control the permission result without touching TCC. The real controller
+/// still owns prompting decisions, denial, retry and capture admission.
+@MainActor private final class CaptureRecoveryPermission: InteractiveScreenshotPermissionChecking {
+    var granted = false
+    private(set) var requests = 0
+    func hasAccess() -> Bool { granted }
+    func requestAccess() -> Bool { requests += 1; return granted }
+}
+
 /// Only the operating-system output is substituted. Session identity, mode
 /// changes, countdown, cancellation and completion use the pinned real controller.
 @MainActor private final class CaptureFixtureOutput: InteractiveScreenshotCapturing {
@@ -74,7 +83,9 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         .init(rect: CGRect(x: 100, y: 200, width: 40, height: 20),
               quartzRect: CGRect(x: 100, y: 680, width: 40, height: 20), displays: [display], window: nil)
     }
-    init() throws {
+    init(defaultMode: ScreenshotMode = .region,
+         permission: (any InteractiveScreenshotPermissionChecking)? = nil,
+         windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
         let output = CaptureFixtureOutput()
@@ -84,11 +95,11 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"))
         self.store = store
         let controller = InteractiveScreenshotController(outputDirectory: root.appendingPathComponent("captures"),
-            permission: CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: { [] }, presentsPanels: false)
+            permission: permission ?? CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
-                defaultMode: .region, makeInteractiveCapture: { _ in controller },
+                defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
     }
@@ -126,11 +137,76 @@ struct TrayCaptureSessionTests {
         try #require(ready(), "Timed out waiting for \(stage). \(diagnostics())")
     }
 
+    @Test func screenshotPermissionRecoveryClearsOnlyItsOwnFeedback() async throws {
+        let permission = CaptureRecoveryPermission()
+        let f = try CaptureFixture(permission: permission)
+        try f.module.start(); await f.module.connect()
+        #expect(permission.requests == 0)
+
+        f.module.toggleMenu()
+        let denied = try #require(f.module.issue)
+        #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
+        #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
+        #expect(permission.requests == 1 && !f.controller.isActive && !f.module.expanded)
+        #expect(f.module.captureSelection == nil && f.output.requests.isEmpty)
+        #expect(f.module.boardFeedback == denied && f.module.activeCaptureFeedback == nil)
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(permission.requests == 1 && f.output.requests.isEmpty)
+
+        permission.granted = true
+        f.module.toggleMenu()
+        #expect(f.module.issue == nil && f.controller.isActive && f.module.expanded)
+        #expect(permission.requests == 1)
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.module.issue == nil && f.controller.isActive)
+        let original = try #require(f.module.rows.first)
+
+        // A real blocked attachment click has its own recovery guidance.
+        // Capture retries must neither dismiss it nor authorize attachments.
+        #expect(f.module.beginPress(original) == nil)
+        let attachmentIssue = try #require(f.module.issue)
+        #expect(attachmentIssue.contains("附加到草稿"))
+        permission.granted = false
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == denied)
+        #expect(permission.requests == 1 && f.output.requests.count == 1)
+        #expect(f.module.beginPress(original) == nil)
+        #expect(f.module.issue == attachmentIssue)
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        f.module.capture(.window)
+        #expect(f.module.issue == attachmentIssue && f.controller.currentMode == .window)
+        f.module.capture(.region)
+
+        // Retry a failed shot within the same continuous session. Its stale
+        // capture error stays until a real PNG is successfully imported.
+        f.controller.submitSelection(f.target)
+        try await until { f.module.issue == denied }
+        permission.granted = true
+        f.controller.submitSelection(f.target)
+        try await until { f.output.pending != nil }
+        #expect(f.module.issue == denied)
+        try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
+        try await until { f.module.rows.count == 2 }
+        #expect(f.module.issue == attachmentIssue && !f.module.mayAttach)
+        #expect(f.module.boardFeedback == nil && f.module.activeCaptureFeedback == nil)
+        #expect(permission.requests == 1 && f.controller.isActive)
+        let saved = try await f.store.assets(includeUsed: true)
+        #expect(saved.count == 2)
+        #expect(saved.first(where: { $0.id == original.id })?.image.sha256 == original.image.sha256)
+        #expect(try await f.store.asset(id: original.id)?.activeOperationID == nil)
+        await f.close()
+    }
+
     @Test func activeCoverFollowsNextModeWithoutChangingPendingShotOrFixedSlots() async throws {
         let f = try CaptureFixture(); try await f.open()
         let slots = f.module.menuOrder
-        #expect(slots == [.region, .window, .fullScreen, .defaultMode])
-        f.module.capture(.region)
+        #expect(slots == [.window, .region, .fullScreen])
+        #expect(f.controller.isActive && f.module.captureSelection == .region)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         let request = try #require(f.controller.presentationSnapshot)
@@ -151,19 +227,19 @@ struct TrayCaptureSessionTests {
 
     @Test func cancelDiscardsLateOutputWithoutEndingTheNextSession() async throws {
         let f = try CaptureFixture(); try await f.open()
-        f.module.capture(.region); f.controller.submitSelection(f.target)
+        f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         let oldID = f.controller.activeSessionID
         f.module.collapseMenu()
         #expect(!f.controller.isActive && f.output.cancellations == 1)
-        f.module.toggleMenu(); f.module.capture(.defaultMode)
+        f.module.toggleMenu()
         #expect(f.controller.currentMode == .region && f.controller.activeSessionID != oldID)
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await Task.sleep(for: .milliseconds(80))
         #expect(try await f.store.assets().isEmpty)
         let lateFile = try #require(f.output.latestFile)
         #expect(!FileManager.default.fileExists(atPath: lateFile.path))
-        #expect(f.module.captureSelection == .defaultMode && f.controller.isActive && f.module.expanded)
+        #expect(f.module.captureSelection == .region && f.controller.isActive && f.module.expanded)
         // The same callback used by the selection panel's Escape receiver updates the host.
         f.controller.cancel()
         #expect(f.module.captureSelection == nil && !f.module.expanded)
@@ -172,11 +248,10 @@ struct TrayCaptureSessionTests {
 
     @Test func exitDuringCountdownPreventsExposureAndPreservesSavedDefault() async throws {
         let f = try CaptureFixture(); try await f.open()
-        f.module.capture(.defaultMode)
         f.controller.updateOptions(.init(delay: 20))
         f.controller.submitSelection(f.target)
         try await until { if case .countdown = f.controller.state { true } else { false } }
-        f.module.capture(.defaultMode)
+        f.module.capture(.region)
         #expect(f.output.requests.isEmpty && !f.controller.isActive && !f.module.expanded)
         f.module.toggleMenu(); f.module.capture(.window)
         #expect(f.module.defaultCapture == .region && f.controller.currentMode == .window)
@@ -184,11 +259,10 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
-    @Test func passiveDismissalAndHistoryNavigationKeepTheActiveCancelTarget() async throws {
+    @Test func passiveDismissalAndExpiryKeepTheActiveCancelTarget() async throws {
         let f = try CaptureFixture(); try await f.open()
         f.module.dismissCaptureMenuIfIdle()
-        #expect(!f.module.expanded && !f.controller.isActive)
-        f.module.toggleMenu(); f.module.capture(.region)
+        #expect(f.module.expanded && f.controller.isActive)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         try f.output.finish(in: f.root.appendingPathComponent("captures"))
@@ -201,10 +275,10 @@ struct TrayCaptureSessionTests {
         try #require(f.module.hasRecentHistory)
         let session = f.controller.activeSessionID
         f.module.dismissCaptureMenuIfIdle()
-        f.module.showRecentHistory(true)
-        f.module.navigate(up: true)
+        f.module.visibilityNow = { Date().addingTimeInterval(3600) }
+        f.module.recomputeVisibleScreenshots()
         #expect(f.controller.activeSessionID == session && f.controller.isActive)
-        #expect(f.module.expanded && f.module.captureSelection == .region && !f.module.showingRecentHistory)
+        #expect(f.module.expanded && f.module.captureSelection == .region)
         #expect(f.module.slots.contains(.camera))
         f.module.capture(.region)
         #expect(!f.controller.isActive && !f.module.expanded)
@@ -232,14 +306,13 @@ struct TrayCaptureSessionTests {
                 + "expanded=\(f.module.expanded), identifiers=\(ids)"
         }
         view.layoutSubtreeIfNeeded()
-        try await render(view, name: "capture-controls-idle")
-        f.module.capture(.region)
+        try await render(view, name: "capture-controls-default-started")
         try await until("raising capture controls above selection", diagnostics: diagnostic) {
             view.layoutSubtreeIfNeeded(); return panel.level == InteractiveScreenshotController.controlsWindowLevel
         }
         try await render(view, name: "capture-controls-region-cancel")
-        f.module.capture(.defaultMode)
-        try await render(view, name: "capture-controls-default-cancel")
+        f.module.capture(.window)
+        try await render(view, name: "capture-controls-window-cancel")
         var cancel: NSObject?
         try await until("publishing the switched X accessibility target", diagnostics: diagnostic) {
             cancel = Self.accessibilityNode("tray-capture-cancel", in: panel)
@@ -256,6 +329,59 @@ struct TrayCaptureSessionTests {
         }
         #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
+        await f.close()
+    }
+
+    @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {
+        let initial = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+        var windows = [initial]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+        let moved = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 102, y: 202, width: 420, height: 250))
+        windows = [moved]
+        f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.first?.target.window == moved)
+        windows = [.init(id: 41, ownerPID: 2026, rect: CGRect(x: 104, y: 204, width: 420, height: 250))]
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.controller.isActive && f.module.captureSelection == .window)
+        await f.close()
+    }
+
+    @Test func overlappingWindowsOfOneAppNeverSubstituteAChangedFrontWindow() async throws {
+        let first = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+        let second = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: CGRect(x: 250, y: 100, width: 400, height: 260))
+        var windows = [first, second]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 300, y: 250))
+        windows = [second, first]
+        f.controller.pointerUp(at: CGPoint(x: 300, y: 250))
+        #expect(f.output.requests.isEmpty)
+        f.controller.pointerDown(at: CGPoint(x: 550, y: 150))
+        f.controller.pointerUp(at: CGPoint(x: 550, y: 150))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.first?.target.window?.id == second.id)
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        await f.close()
+    }
+
+    @Test func windowIDReusedByAnotherProcessCannotAdmitALateImage() async throws {
+        var windows = [InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+        f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
+        try await until { f.output.pending != nil }
+        windows = [.init(id: 41, ownerPID: 9090, rect: windows[0].rect)]
+        try f.output.finish(in: f.root)
+        try await until { f.module.issue != nil }
+        #expect(f.module.issue == InteractiveScreenshotError.selectedWindowUnavailable.localizedDescription)
+        let persisted = try await f.store.assets(includeUsed: true)
+        #expect(f.module.rows.isEmpty && persisted.isEmpty)
         await f.close()
     }
 

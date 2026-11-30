@@ -1,0 +1,229 @@
+Timestamp               Ty Process[PID:TID]
+2026-11-30 22:37:31.867 Df CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Received Availability change darwin notification com.apple.gms.availability.notification, posting new local notification.
+2026-11-30 22:37:31.867 Df CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Notifying registered clients of availability state change.
+2026-11-30 22:37:31.869 A  CoreServicesUIAgent[348:857] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:31.869 I  CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Current availability state: unavailable, use cases: com.apple.WritingTools, language: <any>, api: <private>
+2026-11-30 22:37:31.870 I  CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Current availability state: unavailable, use cases: com.apple.WritingTools, language: <any>, api: <private>
+2026-11-30 22:37:37.460 Df lsd[356:15db] [com.apple.launchservices:default] register container file:///Users/runner/work/_temp/nearpane-install-a29ac5309ce84591a351e8302d18b85f/mount/Nearpane.app/
+2026-11-30 22:37:37.585 Df lsd[356:15db] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:37.586 Df lsd[356:15db] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:37.588 Df lsd[356:15db] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:37.599 Df CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-11-30 22:37:51.005 Df lsd[356:1f01] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:51.006 Df lsd[356:1f01] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:51.007 Df lsd[356:1f01] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:52.210 Df CoreServicesUIAgent[348:1f0b] [com.apple.xpc:connection] [0xa6ecf9980] activating connection: mach=false listener=false peer=true name=com.apple.coreservices.quarantine-resolver.peer[1606].0xa6ecf9980
+2026-11-30 22:37:52.210 A  CoreServicesUIAgent[348:1f0b] Handle XPC Request
+2026-11-30 22:37:52.210 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:uiagent] incoming command 98 to be handled by class CSUINullOperationHandler, from pid 1606
+2026-11-30 22:37:52.234 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:uiagent] incoming command 3 to be handled by class CSUILSOpenHandler, from pid 1606
+2026-11-30 22:37:52.251 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: inURLs.count=0 roles=E options=LSOpen2Options(preferIdentical skipWaitForCheckin ) launcher=launcher:([pid=1606/3533 uid=501/501/501 20/20 100002] (null) platform=1 sdkVersion=1A0702 canSetEnv canSetArgs)
+2026-11-30 22:37:52.251 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Setting launcherAuditToken to 1606/3533 501 100002
+2026-11-30 22:37:52.263 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Opening <private> with 0 items on behalf of 1606 role=e flags=8000001 (null)
+2026-11-30 22:37:52.264 I  CoreServicesUIAgent[348:1f0b] [com.apple.CoreAnalytics:client] Dropping "com.apple.usage.newui.applaunchmethod" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:52.266 Df CoreServicesUIAgent[348:21bb] [com.apple.launchservices:needs-reg] bundle 0x1cd4 is launch-disabled and needs to be set trusted
+2026-11-30 22:37:52.267 A  CoreServicesUIAgent[348:21bb] (CoreFoundation) Loading Preferences From System CFPrefsD
+2026-11-30 22:37:52.267 Df CoreServicesUIAgent[348:21bb] [com.apple.launchservices:needs-reg] bundle 0x1cd4 is launch-disabled and needs to be set trusted
+2026-11-30 22:37:52.267 I  CoreServicesUIAgent[348:21bb] [com.apple.FileURL:bookmark] ShouldForceRevocable: false, not a Mac Catalyst app
+2026-11-30 22:37:52.268 A  CoreServicesUIAgent[348:21bb] (libsystem_info.dylib) Retrieve User by ID
+2026-11-30 22:37:52.273 Df CoreServicesUIAgent[348:21bb] [com.apple.xpc:connection] [0xa6ecf9080] activating connection: mach=false listener=false peer=false name=com.apple.filesystems.netfs.PlugInLibraryService
+2026-11-30 22:37:52.356 A  CoreServicesUIAgent[348:21bb] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:52.441 Df lsd[356:2187] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:52.442 Df lsd[356:2187] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:52.445 Df lsd[356:2187] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:52.451 Df CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-11-30 22:37:52.453 Df CoreServicesUIAgent[348:21bb] [com.apple.launchservices:registration] LSFORBN: Caller wants reinitialization, updated store from generation 1579502 to 1579578
+2026-11-30 22:37:52.457 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:default] Unable to load Info.plist exceptions (eGPUOverrides)
+2026-11-30 22:37:52.457 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:default] Unable to load Info.plist exceptions (gameModeOverrides)
+2026-11-30 22:37:52.457 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:default] Unable to load Info.plist exceptions (identifiedGameOverrides)
+2026-11-30 22:37:52.457 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:default] Unable to load Info.plist exceptions (SystemHiddenPreferred)
+2026-11-30 22:37:52.457 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] _LSLaunchRB(com.holdsnow.nearpane.alpha <private>, event=-, args=- 0x2a000000/ opts=LSOpen2Options(preferIdentical skipWaitForCheckin )
+2026-11-30 22:37:52.461 Df CoreServicesUIAgent[348:21bb] [com.apple.xpc:connection] [0xa6ec9d040] activating connection: mach=true listener=false peer=false name=com.apple.security.translocation
+2026-11-30 22:37:52.470 Df lsd[356:1f01] [com.apple.securityd:SecWarning] SecTranslocateCreateSecureDirectoryForURL: created /private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app
+2026-11-30 22:37:52.470 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: translocate to <private> from <private>
+2026-11-30 22:37:52.471 I  CoreServicesUIAgent[348:21bb] [com.apple.CoreAnalytics:client] Dropping "com.apple.LaunchServices.applaunch" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:52.471 I  CoreServicesUIAgent[348:21bb] [com.apple.CoreAnalytics:client] Dropping "com.apple.LaunchServices.applaunch" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:52.474 I  CoreServicesUIAgent[348:21bb] [com.apple.CoreAnalytics:client] Dropping "com.apple.LaunchServices.applaunch" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:52.476 I  CoreServicesUIAgent[348:21bb] [com.apple.CoreAnalytics:client] Dropping "com.apple.LaunchServices.applaunch" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:52.479 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: _LSLaunchThruRunningboard: com.holdsnow.nearpane.alpha / <private>
+2026-11-30 22:37:52.479 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:cas] allocated PSN is :[ 0x0-0x28028]
+2026-11-30 22:37:52.480 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Launching with process identity <private> record=<private> lsIdentity=<private>
+2026-11-30 22:37:52.481 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] constructEnvironmentDictionary, id=<private> version=<private> openOpts=LSOpen2Options(preferIdentical skipWaitForCheckin ) env=<private>
+2026-11-30 22:37:52.483 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Set flag for disabling pointer auth for launching com.holdsnow.nearpane.alpha <private>
+2026-11-30 22:37:52.484 I  CoreServicesUIAgent[348:21bb] [com.apple.runningboard:general] Sending launch request: <RBSLaunchRequest| app<application.com.holdsnow.nearpane.alpha.3095209.3095215(501)>; "LS launch com.holdsnow.nearpane.alpha">
+2026-11-30 22:37:52.502 I  amfid[102:1681] Entering OSX path for /private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost
+2026-11-30 22:37:52.524 I  CoreServicesUIAgent[348:21bb] [com.apple.runningboard:general] Received launch request response: <No Error>
+2026-11-30 22:37:52.524 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Successful launched 0x0-0x28028 pid=1610 com.holdsnow.nearpane.alpha (quarantined)  '<private>'
+2026-11-30 22:37:52.525 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:cas] notifying server side, pid=1610 appInfo={ "ApplicationType"="UIElement", "CFBundleExecutablePath"="/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost", "CFBundleExecutablePathDeviceID"=771751938, "CFBundleExecutablePathINode"=3095215, "CFBundleIdentifier"="com.holdsnow.nearpane.alpha", "CFBundleName"="Nearpane", "CFBundlePackageType"="APPL", "LSASN"=ASN:0x0-0x28028:, "LSApplicationLockedInStoppedStateKey"=true, "LSAuditToken"=$F5010000F501000014000000F5010000140000004A060000A2860100D70D0000, "LSBundlePath"="/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app", "LSBundlePathDeviceID"=771751938, "LSBundlePathINode"=3095209, "LSDisplayName"="Nearpane", "LSExecutableFormat"="LSExecutableMachOFormat", "LSLaunchBeforeTranslocationExecutablePathDeviceID"=16777228, "LSLaunchBeforeTranslocationExecutablePathINode"=3095215, "LSLaunchBeforeTranslocationLaunchBundlePathDe<…> launchModifiers=<decode: missing data> sessionID=<decode: missing data>
+2026-11-30 22:37:52.535 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:cas] LaunchedApplication: "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost", psn=[ 0x0-0x28028]
+2026-11-30 22:37:52.536 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Launched translocated app 0x0-0x28028 com.holdsnow.nearpane.alpha/<private>, so checking it in with pid 1610.
+2026-11-30 22:37:52.536 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: 0x0-0x28028 com.holdsnow.nearpane.alpha launched with launchInQuarantine == true, so not starting the application.
+2026-11-30 22:37:52.538 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:open] LAUNCH: Completed async hint of application com.holdsnow.nearpane.alpha to appleeventsd
+2026-11-30 22:37:52.542 Df lsd[160:191f] [com.apple.launchservices:default] register container file:///private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/
+2026-11-30 22:37:52.542 I  CoreServicesUIAgent[348:1f0b] [com.apple.sharedfilelist:default] Connecting to sharedfilelistd with service name: com.apple.coreservices.sharedfilelistd.xpc
+2026-11-30 22:37:52.542 Df CoreServicesUIAgent[348:1f0b] [com.apple.xpc:connection] [0xa6ec9cb40] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.sharedfilelistd.xpc
+2026-11-30 22:37:52.542 I  CoreServicesUIAgent[348:1f0b] [com.apple.sharedfilelist:XPC] -[SFLGenericList _fetchList]: com.apple.LSSharedFileList.RecentApplications
+2026-11-30 22:37:52.611 I  CoreServicesUIAgent[348:1f0b] [com.apple.sharedfilelist:XPC] received: com.apple.LSSharedFileList.RecentApplications
+2026-11-30 22:37:52.611 I  CoreServicesUIAgent[348:1f0b] [com.apple.sharedfilelist:XPC] -[SFLGenericList _fetchList]: com.apple.LSSharedFileList.RecentDocuments
+2026-11-30 22:37:52.611 I  CoreServicesUIAgent[348:1f0b] [com.apple.sharedfilelist:XPC] received: com.apple.LSSharedFileList.RecentDocuments
+2026-11-30 22:37:52.613 Df CoreServicesUIAgent[348:21bb] [com.apple.xpc:connection] [0xa6ec9d680] activating connection: mach=true listener=false peer=false name=com.apple.lsd.trustedsignatures
+2026-11-30 22:37:52.615 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] LAUNCH: Launch of <FSNode 0xa6ed6b920> { isDir = y, path = <private> } launched successfully, 0x0-0x28028
+2026-11-30 22:37:52.615 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] QUARANTINE: Setting risk category to LSRiskCategoryUnsafeExecutable
+2026-11-30 22:37:52.615 Df CoreServicesUIAgent[348:21bb] [com.apple.xpc:connection] [0xa6ec9d7c0] activating connection: mach=false listener=false peer=false name=com.apple.authd
+2026-11-30 22:37:52.633 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] QUARANTINE: Adding appPath <private>
+2026-11-30 22:37:52.633 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:open] QUARANTINE: Resolving all quarantine items, caller=1606 items=<private> options=LSOpen2Options(preferIdentical skipWaitForCheckin )
+2026-11-30 22:37:52.633 Df CoreServicesUIAgent[348:21bb] [com.apple.xpc:connection] [0xa6ec9d900] activating connection: mach=true listener=false peer=false name=com.apple.coreservices.quarantine-resolver
+2026-11-30 22:37:52.633 I  CoreServicesUIAgent[348:21bb] [com.apple.launchservices:csui] Returning xpc_connection_t for CSUI; result=<xpc object>
+2026-11-30 22:37:52.634 Df CoreServicesUIAgent[348:1f0b] [com.apple.xpc:connection] [0xa6ecf9b00] activating connection: mach=false listener=false peer=true name=com.apple.coreservices.quarantine-resolver.peer[348].0xa6ecf9b00
+2026-11-30 22:37:52.634 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:uiagent] incoming command 1 to be handled by class CSUIQuarantineMessageHandler, from pid 348
+2026-11-30 22:37:52.635 Df CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:uiagent] GKQuarantineResolver initWithProperties: <private>
+2026-11-30 22:37:52.635 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:cas] Removing cached information for app [ 0x0-0x10010]  "Finder", as its seed is different from that in shared memory ( 530 vs 533)
+2026-11-30 22:37:52.635 I  CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:cas] Removing cached information for app [ 0x0-0x7007]  "CoreServicesUIAgent", as its seed is different from that in shared memory ( 524 vs 527)
+2026-11-30 22:37:52.639 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9db80] activating connection: mach=false listener=false peer=false name=com.apple.XprotectFramework.AnalysisService
+2026-11-30 22:37:52.640 Df CoreServicesUIAgent[348:857] [com.apple.launchservices:uiagent] <private>: progressed to 0.00%
+2026-11-30 22:37:52.640 Df CoreServicesUIAgent[348:857] [com.apple.launchservices:uiagent] <private>: progressed to 60.00%
+2026-11-30 22:37:52.640 A  CoreServicesUIAgent[348:21c4] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:52.677 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:52.679 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:52.682 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:52.851 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:52.851 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:52.851 Df lsd[160:21ce] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:52.851 Df lsd[160:21ce] [com.apple.launchservices:default] register container file:///var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/
+2026-11-30 22:37:52.899 Df lsd[160:191f] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:1:1:Building bundle record for app
+2026-11-30 22:37:52.899 Df lsd[160:191f] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:5:2:1:Built bundle record for app
+2026-11-30 22:37:52.900 Df lsd[160:191f] [com.apple.appinstallation:TransactionLog] com.holdsnow.nearpane.alpha/Unknown Persona:5:4:2:1:_LSServerRegisterItemInfo result = 0
+2026-11-30 22:37:53.969 Df CoreServicesUIAgent[348:1f0b] [com.apple.launchservices:uiagent] dismissing <private> after minimum display time of 2.0000s, actual display time of -3.6658s
+2026-11-30 22:37:53.970 Df CoreServicesUIAgent[348:1f0b] [com.apple.xpc:connection] [0xa6ec9db80] invalidated because the current process cancelled the connection by calling xpc_connection_cancel()
+2026-11-30 22:37:53.970 Df CoreServicesUIAgent[348:857] [com.apple.launchservices:uiagent] <private>: progressed to 60.00%
+2026-11-30 22:37:53.970 I  CoreServicesUIAgent[348:1f0b] [com.apple.xprotect:xprotect] Invalidated
+2026-11-30 22:37:53.970 Df CoreServicesUIAgent[348:857] [com.apple.launchservices:uiagent] -[GKQuarantineResolver malwareChecksFinished]_block_invoke: XProtect suppress first launch warning: false
+2026-11-30 22:37:53.990 Df CoreServicesUIAgent[348:857] [com.apple.AppKit:Appearance] NSApp cache appearance:
+-NSRequiresAquaSystemAppearance: 0
+-appearance: (null)
+-effectiveAppearance: <NSCompositeAppearance: 0xa6ec448c0
+ (
+    "<NSAquaAppearance: 0xa6ec44820>",
+    "<NSSystemAppearance: 0xa6ec446e0>"
+)>
+2026-11-30 22:37:53.994 I  CoreServicesUIAgent[348:857] [com.apple.CoreAnalytics:client] Dropping "com.apple.appkit.app_config" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:53.995 I  CoreServicesUIAgent[348:857] [com.apple.launchservices:datasep] application record search init. Node: <FSNode 0xa6eeba380> { isDir = ?, path = <private> } bundleID: (null) itemID: 0
+2026-11-30 22:37:54.000 I  CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Current availability state: unavailable, use cases: com.apple.Settings.AppleIntelligence,com.apple.Siri.NLRouter, language: en, api: <private>
+2026-11-30 22:37:54.000 Df CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] isOkayToHaveAsset: False
+2026-11-30 22:37:54.000 E  CoreServicesUIAgent[348:857] [com.apple.siri:Utility] AFIsDeviceGreymatterEligible Missing entitlements for os_eligibility lookup
+2026-11-30 22:37:54.001 I  CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] Current availability state: unavailable, use cases: com.apple.Settings.AppleIntelligence, language: en, api: <private>
+2026-11-30 22:37:54.001 Df CoreServicesUIAgent[348:857] [com.apple.GenerativeModels:availability] isOkayToHaveAsset: False
+2026-11-30 22:37:54.001 Df CoreServicesUIAgent[348:857] [com.apple.siri:Utility] -[AFSystemAssistantExperienceStatusManager fetchGenerativeModelsAvailability] #SAEStatus #cacheUpdate Updating cache:
+deviceSupportsSAE: 0 (0)
+       saeEnabled: 0 (0)
+     saeAvailable: 0 (0)
+      swaiEnabled: 0 (0)
+        viEnabled: 0 (0)
+        siriAvailability:
+        <private>
+        ((null))
+2026-11-30 22:37:54.001 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9de00] activating connection: mach=true listener=false peer=false name=com.apple.iconservices
+2026-11-30 22:37:54.001 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9df40] activating connection: mach=true listener=false peer=false name=com.apple.iconservices.store
+2026-11-30 22:37:54.007 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9e080] activating connection: mach=true listener=false peer=false name=com.apple.fonts
+2026-11-30 22:37:54.022 A  CoreServicesUIAgent[348:857] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:54.023 A  CoreServicesUIAgent[348:857] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:54.050 Df CoreServicesUIAgent[348:857] [com.apple.BoardServices:XPCErrors] [C:2] Alloc <private>
+2026-11-30 22:37:54.050 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9e800] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-11-30 22:37:54.068 I  CoreServicesUIAgent[348:857] [com.apple.CoreAnalytics:client] Dropping "com.apple.ImageIO.readerSelection" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:54.068 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Image] ISImage reported a placeholder, image rep is providing a placeholder image for <private>
+2026-11-30 22:37:54.076 A  CoreServicesUIAgent[348:857] (CoreFoundation) Loading Preferences From User CFPrefsD
+2026-11-30 22:37:54.079 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Image] ISImage reported a placeholder, image rep is providing a placeholder image for <private>
+2026-11-30 22:37:54.082 A  CoreServicesUIAgent[348:857] (CoreServicesInternal) CFURLResolveBookmarkData
+2026-11-30 22:37:54.084 I  CoreServicesUIAgent[348:857] [com.apple.FileProvider:default] [INFO] Loaded module <private> from bundle <private>
+2026-11-30 22:37:54.085 I  CoreServicesUIAgent[348:857] [com.apple.FileProvider:default] [INFO] Loaded module <private> from bundle <private>
+2026-11-30 22:37:54.085 I  CoreServicesUIAgent[348:857] [com.apple.FileProvider:default] [INFO] Loaded module <private> from bundle <private>
+2026-11-30 22:37:54.085 I  CoreServicesUIAgent[348:857] [com.apple.FileProvider:default] [INFO] Loaded 3 framework overrides modules.
+2026-11-30 22:37:54.089 A  CoreServicesUIAgent[348:857] (CoreServicesInternal) CFURLResolveBookmarkData
+2026-11-30 22:37:54.093 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Image] ISImage reported a placeholder, image rep is providing a placeholder image for <private>
+2026-11-30 22:37:54.094 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Image] ISImage reported a placeholder, image rep is providing a placeholder image for <private>
+2026-11-30 22:37:54.094 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Image] ISImage reported a placeholder, image rep is providing a placeholder image for <private>
+2026-11-30 22:37:54.103 I  CoreServicesUIAgent[348:857] [com.apple.DesignLibrary:defaults] liveTuning=false
+2026-11-30 22:37:54.111 I  CoreServicesUIAgent[348:1f0b] [com.apple.iconservices:foundation] layer data size zero
+2026-11-30 22:37:54.127 I  CoreServicesUIAgent[348:21da] [com.apple.iconservices:foundation] layer data size zero
+2026-11-30 22:37:54.175 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Window] (app) begin modal window ffffffff
+2026-11-30 22:37:54.175 I  CoreServicesUIAgent[348:857] [com.apple.SkyLight:processes] 0[outside of RPC]: SLSSetFrontProcessWithInfo(0x0-0x2 window=0 options=0x1
+2026-11-30 22:37:54.187 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Window] context (0 -> 94efbd0) for window 1c
+2026-11-30 22:37:54.189 I  CoreServicesUIAgent[348:857] [com.apple.CoreAnalytics:client] Dropping "com.apple.appkit.app_config" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:54.189 I  CoreServicesUIAgent[348:857] [com.apple.CoreAnalytics:client] Dropping "com.apple.appkit.app_config" as it isn't used in any transform (not in the config or budgeted?)
+2026-11-30 22:37:54.190 Df CoreServicesUIAgent[348:21dc] [com.apple.corespotlight:index] (com.apple.coreservices.uiagent) deleteSearchableItemsWithDomainIdentifiers, protectionClass:(null), domainIdentifiers number:1
+2026-11-30 22:37:54.191 A  CoreServicesUIAgent[348:21dc] (CoreSpotlight) delete-domains
+2026-11-30 22:37:54.191 Df CoreServicesUIAgent[348:1f0b] [com.apple.corespotlight:index] CSInlineDonation:com.apple.coreservices.uiagent: Skipping donation (feature flag disabled)
+2026-11-30 22:37:54.191 Df CoreServicesUIAgent[348:1f0b] (CoreSpotlight) sConnectionName: com.apple.spotlight.IndexAgent
+2026-11-30 22:37:54.191 Df CoreServicesUIAgent[348:1f0b] (CoreSpotlight) Start service name com.apple.spotlight.IndexAgent
+2026-11-30 22:37:54.191 Df CoreServicesUIAgent[348:1f0b] [com.apple.xpc:connection] [0xa6ec9ef80] activating connection: mach=true listener=false peer=false name=com.apple.spotlight.IndexAgent
+2026-11-30 22:37:54.192 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9f0c0] activating connection: mach=false listener=false peer=false name=com.apple.ViewBridgeAuxiliary
+2026-11-30 22:37:54.192 Df CoreServicesUIAgent[348:21da] [com.apple.xpc:connection] [0xa6ec9f200] activating connection: mach=true listener=false peer=false name=com.apple.dock.fullscreen
+2026-11-30 22:37:54.193 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9f480] activating connection: mach=false listener=false peer=false name=(anonymous)
+2026-11-30 22:37:54.193 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9f5c0] activating connection: mach=false listener=true peer=false name=(anonymous)
+2026-11-30 22:37:54.193 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9f5c0] Connection returned listener port: 0xdc03
+2026-11-30 22:37:54.195 I  CoreServicesUIAgent[348:857] [com.apple.SkyLight:processes] 0[outside of RPC]: SLSSetFrontProcessWithInfo(0x0-0x2 window=0 options=0x1
+2026-11-30 22:37:54.202 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Window] order window front conditionally: 1c related: 0
+2026-11-30 22:37:54.202 Df CoreServicesUIAgent[348:857] [com.apple.AppKit:AutomaticTermination] void _NSEnableAutomaticTerminationAndLog(NSString *) No windows open yet
+2026-11-30 22:37:54.202 I  CoreServicesUIAgent[348:857] [com.apple.AppKit:Intelligence] starting collection observation
+2026-11-30 22:37:54.203 Df CoreServicesUIAgent[348:21da] [com.apple.UIIntelligenceSupport:xpc] establishing connection to agent
+2026-11-30 22:37:54.203 Df CoreServicesUIAgent[348:21da] [com.apple.xpc:session] [0xa6f5c0690] Session created.
+2026-11-30 22:37:54.203 Df CoreServicesUIAgent[348:21da] [com.apple.xpc:session] [0xa6f5c0690] Session created from connection [0xa6ec9f340]
+2026-11-30 22:37:54.203 Df CoreServicesUIAgent[348:21da] [com.apple.xpc:connection] [0xa6ec9f340] activating connection: mach=true listener=false peer=false name=com.apple.uiintelligencesupport.agent
+2026-11-30 22:37:54.203 Df CoreServicesUIAgent[348:21da] [com.apple.xpc:session] [0xa6f5c0690] Session activated
+2026-11-30 22:37:54.244 I  CoreServicesUIAgent[348:857] [com.apple.UIKit:UIFocus] Failed to update focus with context <UIFocusUpdateContext: 0xa6e584320; previouslyFocusedItem: (nil); nextFocusedItem: (nil); focusHeading: None>. No additional info available.
+2026-11-30 22:37:54.399 I  CoreServicesUIAgent[348:1f0b] [com.apple.AppKit:WindowTab] Indexing 1 items
+2026-11-30 22:37:54.399 A  CoreServicesUIAgent[348:1f0b] (CoreSpotlight) end-index-batch
+2026-11-30 22:37:54.399 Df CoreServicesUIAgent[348:1f0b] [com.apple.corespotlight:index] *warn* MailCS ======%%% _setMailMessageAttributes skip:1
+2026-11-30 22:37:54.400 A  CoreServicesUIAgent[348:1f0b] (CoreSpotlight) index-items
+2026-11-30 22:37:54.400 Df CoreServicesUIAgent[348:1f0b] [com.apple.corespotlight:index] CSInlineDonation:com.apple.coreservices.uiagent: Skipping donation (feature flag disabled)
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValuesBulk SetGestaltValuesBulk( count=22 tuples=0x190e2af10
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(alis 1C9) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(os   FE) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(addr 7) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(fs   3D332) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(fold 11) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(lram 7FFFF000) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(mmap 1) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(cfrg 1) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(thds 7) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(tmgr E) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(vers 7) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(cbon 160) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(cltn 1108000) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(cpnt 8) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(rsrc 3) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(rmbg 11F) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(vm   11) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(srad 4170706C) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(sysa 14) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(copl 9) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(xlat 0) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(stdf 0) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(ram  0xed2d800190da650c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(ramm 0xed2d800190da650c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(cput 0xc727800190da65fc) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(cpuf 0x760e000190da662c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(bclk 0x6b43800190da665c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(bclm 0x6b43800190da665c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(pclk 0xcc74000190da66fc) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(mclk 0xcc74000190da66fc) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(a/ux 0x6110000190da6814) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(pgsz 0x726f800190da681c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(csiz 0x6f33800190da685c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(sysv 0xa173800190d51cb4) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(sys1 0xa173800190d51cb4) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(sys2 0xa173800190d51cb4) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(sys3 0xa173800190d51cb4) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(cdfl 0xd929800190da689c) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(cdrm 0x8d6d000190da6af8) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] _NewGestalt _NewGestalt(cpus 0xe52d800190da6b40) => 0
+2026-11-30 22:37:54.458 I  CoreServicesUIAgent[348:857] [com.apple.CarbonCore:gestalt] SetGestaltValue SetGestaltValue(swex 1) => 0
+2026-11-30 22:37:54.458 Df CoreServicesUIAgent[348:857] [com.apple.xpc:connection] [0xa6ec9f700] activating connection: mach=false listener=false peer=false name=com.apple.hiservices-xpcservice
+2026-11-30 22:37:54.462 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:entry] CopyData('ApplePerContextInputPasteboard' (<CFUUID 0xa6e5a44a0> 01E23863-BDC0-4D6E-9D2E-F89B5FDDC3D4) gen: -1 item: 1264739405 flavor: 'ApplePerContextInputFlavor')
+2026-11-30 22:37:54.462 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:cache] Rebuilding cache for 'ApplePerContextInputPasteboard' (<CFUUID 0xa6e5a44a0> 01E23863-BDC0-4D6E-9D2E-F89B5FDDC3D4)
+2026-11-30 22:37:54.462 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:general] Will request data from daemon
+2026-11-30 22:37:54.463 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:exit] (not-in-cache) - result: 0 generation: 1 data (182 bytes) flags: 0
+2026-11-30 22:37:54.463 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:entry] CopyData('DefaultAsciiKeyboardLayoutPasteboard' (<CFUUID 0xa6edeaa20> 72418E83-7AA1-45A0-A330-53872EB0FFB6) gen: -1 item: 1264739405 flavor: 'DefaultAsciiKeyboardLayoutFlavor')
+2026-11-30 22:37:54.463 I  CoreServicesUIAgent[348:857] [com.apple.CFPasteboard:exit] (not-in-cache) - result: -8 generation: 0 null data flags: 0
+2026-11-30 22:37:59.028 Df CoreServicesUIAgent[348:857] [com.apple.AppKit:AutomaticTermination] void _updateToReflectAutomaticTerminationState(void) Setting _kLSApplicationWouldBeTerminatedByTALKey=0
+2026-11-30 22:38:01.817 Df CoreServicesUIAgent[348:21c4] [com.apple.launchservices:db] NotifyToken::RegisterDispatch(user.uid.501.com.apple.LaunchServices.database) fired for session key <private>
+2026-11-30 22:38:04.814 Df CoreServicesUIAgent[348:21c4] [com.apple.launchservices:default] LSExceptions shared instance invalidated for timeout.

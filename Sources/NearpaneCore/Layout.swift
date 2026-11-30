@@ -99,16 +99,20 @@ public enum LayoutComposer {
     public static func compose(width: Double, height: Double, pinnedCount: Int, expanded: Bool,
                                settings: DisplaySettings = .init(), content: PanelContent = .full,
                                voiceEnabled: Bool = true, trayEnabled: Bool = true, referenceHeight: Double? = nil,
-                               voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                               voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0,
+                               lyricsHeight: Double = 0, notesHeight: Double = 128,
                                notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                                toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                                edge: SurfaceEdge? = nil, spaceCount: Int = 1,
                                displayAspectRatio: Double = 16.0 / 9.0) -> SurfaceLayout {
         let w = width.isFinite ? max(0, width) : 0
         let h = height.isFinite ? max(0, height) : 0
-        let horizontal = (edge ?? settings.edge ?? .right).isHorizontal
+        let selectedEdge = edge ?? settings.edge ?? .right
+        let horizontal = selectedEdge.isHorizontal
         let thickness = horizontal ? h : w
         let available = horizontal ? w : h
+        let feedbackHeight = trayFeedbackHeight.isFinite ? max(0, trayFeedbackHeight) : 0
+        let trayHeight = (trayRows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight) + feedbackHeight
         let hasTools = [.full, .compact, .toolsOnly, .voiceOnly, .trayOnly].contains(content)
         let hasAuxiliaryTools = content == .full || content == .toolsOnly
         let hasWindows = (content == .full || content == .spacesOnly) && spaceCount > 0
@@ -139,7 +143,7 @@ public enum LayoutComposer {
                     ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
-                length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
+                length = horizontal ? 216 : trayHeight
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
                 if lyricsHeight.isFinite && lyricsHeight > 0 {
                     length = horizontal ? 224 : min(192, lyricsHeight)
@@ -180,7 +184,7 @@ public enum LayoutComposer {
             // content at its original scale inside the scrollable viewport.
             reduce(BuiltinCatalog.voice, to: horizontal ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : voiceMinimum)
             reduce(BuiltinCatalog.memo, to: horizontal ? 160 : notesMinimum)
-            reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : 76)
+            reduce(BuiltinCatalog.screenshots, to: horizontal ? 160 : min(trayHeight, 76 + feedbackHeight))
             if !horizontal { reduce(BuiltinCatalog.lyrics, to: 160) }
             let tools = lengths.filter { $0.key != BuiltinCatalog.desktop }.values.reduce(0, +)
             // On normal displays only Spaces scrolls. A physically tiny viewport
@@ -192,8 +196,14 @@ public enum LayoutComposer {
         var frames: [String: SurfaceRect] = [:]
         for (index, id) in ids.enumerated() {
             let length = lengths[id] ?? 0
+            // The warehouse's latest end must end before its historical rows.
+            // Giving it the horizontal bar's full thickness exposes expired
+            // images below a compact entry row without any user scrolling.
+            let cardHeight = horizontal && id == BuiltinCatalog.screenshots
+                ? min(h, trayHeight) : h
             frames[id] = horizontal
-                ? .init(x: position, width: length, height: h)
+                ? .init(x: position, y: selectedEdge == .bottom ? h - cardHeight : 0,
+                        width: length, height: cardHeight)
                 : .init(y: position, width: w, height: length)
             position += length
             if index + 1 < ids.count { position += gap(id, ids[index + 1]) }

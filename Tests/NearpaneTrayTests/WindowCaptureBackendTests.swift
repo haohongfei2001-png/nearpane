@@ -1,0 +1,240 @@
+import AppKit
+import CoreGraphics
+import Foundation
+import ImageIO
+import Testing
+import UniformTypeIdentifiers
+@testable import RiftletCapture
+
+@MainActor private final class WindowLevelFixturePermission: InteractiveScreenshotPermissionChecking {
+    func hasAccess() -> Bool { true }
+    func requestAccess() -> Bool { Issue.record("Window-level fixture must not request capture permission"); return false }
+}
+
+@MainActor private final class WindowLevelFixtureCapture: InteractiveScreenshotCapturing {
+    func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
+        Issue.record("Window-level fixture must not capture any pixels")
+        throw CancellationError()
+    }
+    func cancel() {}
+}
+
+/// Deterministic metadata/process regressions. Native selection and actual
+/// window pixels are separately checked by the disposable desktop harness.
+@MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
+struct WindowCaptureBackendTests {
+    private func record(_ id: UInt32, pid: Int32 = 700, layer: Int = 0,
+                        alpha: Double = 1, rect: CGRect) -> [String: Any] {
+        [kCGWindowNumber as String: NSNumber(value: id),
+         kCGWindowOwnerPID as String: NSNumber(value: pid),
+         kCGWindowLayer as String: NSNumber(value: layer),
+         kCGWindowAlpha as String: NSNumber(value: alpha),
+         kCGWindowBounds as String: rect.dictionaryRepresentation]
+    }
+
+    @Test func frontToBackIdentityIncludesModalPanelsAndExcludesEveryHostWindow() throws {
+        let bounds = CGRect(x: 200, y: 100, width: 400, height: 300)
+        let input = [
+            record(90, pid: 99, layer: 0, rect: bounds), // Nearpane main window
+            record(91, pid: 99, layer: NSWindow.Level.statusBar.rawValue, rect: bounds),
+            record(11, layer: NSWindow.Level.modalPanel.rawValue, rect: bounds),
+            record(12, layer: NSWindow.Level.popUpMenu.rawValue, rect: bounds),
+            record(13, rect: bounds), // same application, different actual window
+            record(14, pid: 800, rect: bounds)
+        ]
+        let windows = InteractiveScreenshotWindowDiscovery.windows(from: input,
+            primaryScreenTop: 1080, excludingPID: 99)
+        #expect(windows.map(\.id) == [11, 12, 13, 14])
+        #expect(windows.first?.ownerPID == 700)
+        #expect(windows.first?.rect == CGRect(x: 200, y: 680, width: 400, height: 300))
+        // No sort by app, title, size or PID may change the topmost hit.
+        #expect(windows.first(where: { $0.rect.contains(CGPoint(x: 250, y: 700)) })?.id == 11)
+    }
+
+    @Test func screenCoordinatesAndExcludedSurfacesDoNotSelectAnotherApplication() throws {
+        let external = CGRect(x: -1280, y: -360, width: 800, height: 600)
+        let input = [
+            record(20, alpha: 0, rect: external),
+            record(21, layer: -1, rect: external),
+            record(22, layer: NSWindow.Level.screenSaver.rawValue, rect: external),
+            record(0, rect: external),
+            record(23, alpha: .nan, rect: external),
+            record(24, rect: .zero),
+            record(25, pid: 803, rect: external)
+        ]
+        let windows = InteractiveScreenshotWindowDiscovery.windows(from: input,
+            primaryScreenTop: 900, excludingPID: 99)
+        let selected = try #require(windows.first)
+        #expect(windows.count == 1 && selected.id == 25 && selected.ownerPID == 803)
+        #expect(selected.rect == CGRect(x: -1280, y: 660, width: 800, height: 600))
+        #expect(InteractiveScreenshotGeometry.quartzRect(fromAppKit: selected.rect, primaryScreenTop: 900) == external)
+    }
+
+    @Test func fullDisplayDockHostCannotStealAnApplicationWindowHit() throws {
+        // Native CI 0719: hovering the 390x248 fixture highlighted the complete
+        // 1024x768 display and captured a Dock strip. The system host's bounds
+        // are not the visible Dock pixels and cannot define an app-window hit.
+        let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let fixture = CGRect(x: 45, y: 228, width: 390, height: 248)
+        let system = [
+            record(90, pid: 900, layer: Int(CGWindowLevelForKey(.dockWindow)), rect: display),
+            record(91, pid: 901, layer: NSWindow.Level.mainMenu.rawValue, rect: display),
+            record(92, pid: 902, layer: NSWindow.Level.statusBar.rawValue, rect: display)
+        ]
+        let point = CGPoint(x: 80, y: 332)
+        let ordinary = InteractiveScreenshotWindowDiscovery.windows(from: system + [record(31, rect: fixture)],
+            primaryScreenTop: 768, excludingPID: 99)
+        #expect(ordinary.map(\.id) == [31])
+        #expect(ordinary.first(where: { $0.rect.contains(point) })?.id == 31)
+        // System-layer exclusions must not restore the old <=floating cutoff.
+        let appPanels = [
+            record(32, layer: NSWindow.Level.popUpMenu.rawValue, rect: fixture),
+            record(33, layer: NSWindow.Level.modalPanel.rawValue, rect: fixture),
+            record(34, layer: Int(CGWindowLevelForKey(.utilityWindow)), rect: fixture),
+            record(31, rect: fixture)
+        ]
+        let panels = InteractiveScreenshotWindowDiscovery.windows(from: system + appPanels,
+            primaryScreenTop: 768, excludingPID: 99)
+        #expect(panels.map(\.id) == [32, 33, 34, 31])
+        #expect(panels.first(where: { $0.rect.contains(point) })?.id == 32)
+    }
+
+    @Test func actualSelectionPanelRetainsItsLevelAndFullScreenInputPixels() async throws {
+        _ = NSApplication.shared
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                          y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 160, height: 100)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        let controller = InteractiveScreenshotController(outputDirectory: FileManager.default.temporaryDirectory,
+            permission: WindowLevelFixturePermission(), capturer: WindowLevelFixtureCapture(),
+            displays: { [display] }, windows: { [] }, presentsPanels: true)
+        controller.start(mode: .window)
+        defer { controller.cancel() }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number } as? NSPanel)
+        #expect(panel.isFloatingPanel && panel.level == InteractiveScreenshotController.selectionWindowLevel)
+        #expect(panel.level.rawValue > NSWindow.Level.popUpMenu.rawValue)
+        #expect(InteractiveScreenshotController.controlsWindowLevel.rawValue > panel.level.rawValue)
+        try await Task.sleep(for: .milliseconds(50))
+        let rows = try #require(CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])
+        let observed = try #require(rows.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number })
+        #expect((observed[kCGWindowLayer as String] as? NSNumber)?.intValue == InteractiveScreenshotController.selectionWindowLevel.rawValue)
+        // Render the actual production selection view after its pointer update.
+        // This is an owned AppKit component regression; native event delivery
+        // and host-free screen pixels remain the desktop harness's assertions.
+        controller.updateMode(.fullScreen)
+        controller.pointerMoved(CGPoint(x: rect.midX, y: rect.midY))
+        let view = try #require(panel.contentView)
+        let bitmap = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 160, pixelsHigh: 100,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 32))
+        let pixels = try #require(bitmap.bitmapData)
+        pixels.initialize(repeating: 0, count: bitmap.bytesPerRow * bitmap.pixelsHigh)
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        var minimum: CGFloat = 1, maximum: CGFloat = 0, colorDifference: CGFloat = 0
+        for y in 3..<(bitmap.pixelsHigh - 3) {
+            for x in 3..<(bitmap.pixelsWide - 3) {
+                let color = try #require(bitmap.colorAt(x: x, y: y))
+                minimum = min(minimum, color.alphaComponent); maximum = max(maximum, color.alphaComponent)
+                colorDifference = max(colorDifference, abs(color.redComponent - color.greenComponent), abs(color.greenComponent - color.blueComponent))
+            }
+        }
+        #expect(minimum >= 1.0 / 255 && maximum <= 0.02) // A transparent hole or opaque replacement both fail.
+        #expect(colorDifference <= 1.0 / 255)
+        controller.cancel()
+        #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
+    }
+
+    private struct NativeOutputFixture {
+        let root: URL
+        let executable: URL
+        let captures: URL
+        let png: Data
+    }
+
+    private func fixture() throws -> NativeOutputFixture {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("nearpane-window-backend-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        let context = try #require(CGContext(data: nil, width: 24, height: 12,
+            bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(CGColor(gray: 0.4, alpha: 1))
+        context.fill(CGRect(x: 0, y: 0, width: 24, height: 12))
+        let image = try #require(context.makeImage()), data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, nil)
+        try #require(CGImageDestinationFinalize(destination))
+        let executable = root.appendingPathComponent("owned-capture-fixture")
+        // Exercise a legitimate native-tool write that replaces its reservation
+        // inode. No system permission or screenshot is used by this test.
+        let script = """
+        #!/bin/sh
+        for output do :; done
+        printf '%s' '\((data as Data).base64EncodedString())' | /usr/bin/base64 -D > "$output.temporary"
+        /bin/mv -f "$output.temporary" "$output"
+        """
+        try Data(script.utf8).write(to: executable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable.path)
+        return .init(root: root, executable: executable, captures: root.appendingPathComponent("captures"), png: data as Data)
+    }
+
+    private func request() -> InteractiveScreenshotRequest {
+        let display = InteractiveScreenshotDisplay(id: 1,
+            frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            quartzFrame: CGRect(x: 0, y: 0, width: 1440, height: 900), scale: 2)
+        let rect = CGRect(x: 100, y: 200, width: 320, height: 200)
+        return .init(id: UUID(), sessionID: UUID(), mode: .window, options: .init(),
+            target: .init(rect: rect,
+                quartzRect: InteractiveScreenshotGeometry.quartzRect(fromAppKit: rect, primaryScreenTop: 900),
+                displays: [display], window: .init(id: 42, ownerPID: 700, rect: rect)))
+    }
+
+    @Test func systemWindowOutputRemainsProvisionalUntilExactRequestIsAdmitted() async throws {
+        let f = try fixture()
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        let backend = InteractiveScreenshotSystemCapture(executableURL: f.executable)
+        let file = try await backend.capture(request(), outputDirectory: f.captures)
+        let pending = try #require(file.pendingOutput)
+        #expect(file.data == f.png)
+        #expect(FileManager.default.fileExists(atPath: file.sourceURL.path))
+        pending.discardUnlessAcknowledged()
+        #expect(!FileManager.default.fileExists(atPath: file.sourceURL.path))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.captures.path).isEmpty)
+
+        let admitted = try await backend.capture(request(), outputDirectory: f.captures)
+        try #require(admitted.pendingOutput).acknowledge()
+        admitted.pendingOutput?.discardUnlessAcknowledged()
+        #expect(try Data(contentsOf: admitted.sourceURL) == f.png)
+    }
+
+    @Test func cancellingAfterNativeWriteCannotResurrectAnImageOnNextLaunch() async throws {
+        let f = try fixture()
+        defer { try? FileManager.default.removeItem(at: f.root) }
+        let backend = InteractiveScreenshotSystemCapture(executableURL: f.executable,
+            terminationDeliveryDelayNanoseconds: 500_000_000)
+        let capture = Task { try await backend.capture(request(), outputDirectory: f.captures) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        func nativeWriteIsPresent() -> Bool {
+            if let files = FileManager.default.enumerator(at: f.captures, includingPropertiesForKeys: nil) {
+                for case let url as URL in files where url.pathExtension == "png" {
+                    if (try? Data(contentsOf: url)) == f.png { return true }
+                }
+            }
+            return false
+        }
+        var observed = false
+        while ContinuousClock.now < deadline, !observed {
+            observed = nativeWriteIsPresent()
+            if !observed { try await Task.sleep(for: .milliseconds(10)) }
+        }
+        try #require(observed, "Fixture must finish writing before cancellation")
+        backend.cancel()
+        do {
+            _ = try await capture.value
+            Issue.record("Cancelled native output was delivered")
+        } catch is CancellationError { }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: f.captures.path).isEmpty)
+    }
+}

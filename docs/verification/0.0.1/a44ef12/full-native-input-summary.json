@@ -1,0 +1,33 @@
+{
+  "scope": "independently verified CI native input; not signed distribution",
+  "runID": 46502226455,
+  "artifactID": 15421251638,
+  "outerByteCount": 24904485,
+  "outerSHA256": "5dee6d91f8af08a02a69c3c8918a0647268f44db256c8ed8308a2cb11dd6a73f",
+  "nativeInput": {
+    "format": 1,
+    "scope": "native_build_input_not_distribution",
+    "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+    "sourceState": "clean",
+    "archive": "Nearpane-0.0.1-104-native-input.zip",
+    "byteCount": 25133692,
+    "sha256": "f62d664c8e6f35cf3d9f9df7a9fe255a2441ccfd9526227e778b09896fc4cbbf",
+    "sdk": "26.5"
+  },
+  "appInfo": {
+    "CFBundleIdentifier": "com.holdsnow.nearpane.host",
+    "CFBundleShortVersionString": "0.0.1",
+    "CFBundleVersion": "104",
+    "NearpaneStageEngineSourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+    "NearpaneStageEngineSourceState": "clean"
+  },
+  "nativeHostSHA256": "13ee8eb3fd64a5ceff3f4ad099e6b521e93bf8f64b4107ec0904698b06b9a258",
+  "inputDomainObservedInCI": "0446ea90029d1709be8ab68f4ce50afb969dc40c6e7e0216c6f1696df2b85d6a",
+  "sourceFiles": [
+    "Nearpane.app/Contents/Resources/Updates/source.json",
+    "Nearpane.app/Contents/Resources/Upstream/riftlet-capture/source.json",
+    "Nearpane.app/Contents/Resources/Upstream/window-engine/source.json",
+    "Nearpane.app/Contents/Resources/Upstream/riftlet/source.json",
+    "Nearpane.app/Contents/Resources/Upstream/saytile/source.json"
+  ]
+}

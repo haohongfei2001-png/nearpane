@@ -8,10 +8,10 @@ struct LayoutTests {
     // by the owner-approved V2 intrinsic length and stable thumbnail policy.
     @Test func oneSpaceUsesOnlyTheContentItNeeds() {
         let result = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0, expanded: false)
-        #expect(result.voice.height == 144 && result.screenshots.height == 76)
+        #expect(result.voice.height == 144 && result.screenshots.height == 52)
         #expect(result.windowArea.height == 142)
-        #expect(result.windowArea.y == 240)
-        #expect(result.contentHeight == 382)
+        #expect(result.windowArea.y == 216)
+        #expect(result.contentHeight == 358)
     }
 
     @Test func reorderedToolsKeepTheirOwnHeightsWithoutAReservedBlankSection() {
@@ -23,7 +23,7 @@ struct LayoutTests {
                 #expect(layout.additionalTools[BuiltinCatalog.memo] == .init(width: 240, height: 128))
                 #expect(layout.voice.y == 136 && layout.voice.height == 144)
                 #expect(layout.screenshots.y == layout.voice.y + layout.voice.height + 8)
-                #expect(layout.screenshots.height == (rows == 1 ? 76 : 144))
+                #expect(layout.screenshots.height == (rows == 1 ? 52 : 144))
                 #expect(layout.windowArea.y == layout.screenshots.y + layout.screenshots.height + 12)
                 #expect(layout.windowArea.y + layout.windowArea.height == layout.contentHeight)
             }
@@ -55,7 +55,7 @@ struct LayoutTests {
                 let layout = LayoutComposer.compose(width: 240, height: 900, pinnedCount: 0,
                     expanded: false, voiceEnabled: voice, trayEnabled: tray)
                 let toolCount = [voice, tray].filter { $0 }.count
-                let expectedStart = (voice ? 144.0 : 0) + (tray ? 76.0 : 0)
+                let expectedStart = (voice ? 144.0 : 0) + (tray ? 52.0 : 0)
                     + (toolCount > 1 ? 8 : 0) + (toolCount > 0 ? 12 : 0)
                 #expect(layout.windowArea.y == expectedStart)
                 #expect(layout.windowArea.height == 142)

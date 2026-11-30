@@ -1,0 +1,35 @@
+--- a/QueueStore.swift
++++ b/QueueStore.swift
+@@ -134,7 +134,7 @@
+ 
+     /// Complete a UI click before any asynchronous target lookup. Upload
+     /// receipts describe the operation and never decide where this row lives.
+-    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool) throws -> TraySelection {
++    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool, entireWarehouse: Bool = false) throws -> TraySelection {
+         guard trayReservations[assetID] == nil, !selectionReservations.contains(assetID) else {
+             throw RiftletError.invalidTransition
+         }
+@@ -147,10 +147,19 @@
+             // or cancelled confirmation cannot turn that into a fresh-draft selection.
+             let requiredPredecessor = !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
+             if fromHistory {
+-                guard expectedRevision == record.visibilityRevision,
+-                      try !database.rows("SELECT 1 WHERE ? IN (SELECT id FROM assets WHERE " + recentTrayPredicate + ")",
+-                                         [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
+-                    throw RiftletError.invalidTransition
++                guard expectedRevision == record.visibilityRevision else { throw RiftletError.invalidTransition }
++                if entireWarehouse {
++                    // Nearpane's continuous warehouse is not the standalone recent-20 view.
++                    // Broader browsing does not bypass ownership, revision, retirement,
++                    // missing-media, selection-reservation or transfer checks above/below.
++                    guard record.visibility == .swallowed || record.visibility == .archived else {
++                        throw RiftletError.invalidTransition
++                    }
++                } else {
++                    guard try !database.rows("SELECT 1 WHERE ? IN (SELECT id FROM assets WHERE " + recentTrayPredicate + ")",
++                                             [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
++                        throw RiftletError.invalidTransition
++                    }
+                 }
+             } else {
+                 let selectedVisible = record.visibility == .visible && expectedRevision == record.visibilityRevision

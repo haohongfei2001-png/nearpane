@@ -200,7 +200,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     }
 
     public func edgeInset(in available: Double) -> Double {
-        measures[.sideInset]?.points(in: available) ?? (visualStyleRevision >= 2 ? 16 : 0)
+        measures[.sideInset]?.points(in: available) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.outerEdgeInset : 0)
     }
 
     public func panel(
@@ -212,7 +212,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         if selectedEdge.isHorizontal {
             let h = committedPanelThickness(in: f.height, edge: selectedEdge)
             let side = min(max(0, edgeInset(in: f.height)), max(0, f.height - h))
-            let margin = visualStyleRevision >= 2 ? min(16.0, f.width / 4) : 0
+            let margin = visualStyleRevision >= 2 ? min(WorkbenchVisualPolicy.outerEdgeInset, f.width / 4) : 0
             let available = max(0, f.width - 2 * margin)
             let w = min(available, max(min(PanelSizeMetrics.minimumSide, available), available * min(1, heightFraction)))
             if floating, placement == .floating, let p = floatingPosition {
@@ -226,9 +226,8 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
         let w = committedPanelWidth(in: f.width)
         let side = min(edgeInset(in: f.width), f.width - w)
         let heights = panelExtentRange(for: .panelHeight, on: screen)
-        let defaultMargin = visualStyleRevision >= 2 ? 16.0 : 0
-        let topRequest = measures[.topInset]?.points(in: f.height) ?? defaultMargin
-        let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? defaultMargin
+        let topRequest = measures[.topInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.menuBarGap : 0)
+        let bottomRequest = measures[.bottomInset]?.points(in: f.height) ?? (visualStyleRevision >= 2 ? WorkbenchVisualPolicy.outerEdgeInset : 0)
         let available = max(heights.lowerBound, min(heights.upperBound, f.height - topRequest - bottomRequest))
         let top = min(topRequest, f.height - available)
         let full = visualStyleRevision >= 2 ? available
@@ -371,7 +370,8 @@ extension DisplaySettings {
     /// Fit ordinary module controls at their configured sizes. Condensing the panel never changes their stored metrics.
     public func sizeForm(width: Double, height: Double, content: PanelContent, voice: Bool, tray: Bool,
                          referenceHeight: Double? = nil, temporarilyExpanded: Bool = false,
-                         voiceCompact: Bool = false, trayRows: Int = 1, lyricsHeight: Double = 0, notesHeight: Double = 128,
+                         voiceCompact: Bool = false, trayRows: Int = 1, trayFeedbackHeight: Double = 0,
+                         lyricsHeight: Double = 0, notesHeight: Double = 128,
                          notesMinimumHeight: Double = 80, voiceMinimumHeight: Double = 80,
                          toolOrder: [String] = [BuiltinCatalog.voice, BuiltinCatalog.screenshots],
                          pinnedCount: Int = 0, edge: SurfaceEdge? = nil, spaceCount: Int = 1,
@@ -384,7 +384,8 @@ extension DisplaySettings {
         if content == .full, (voice || tray), (horizontal ? height : width) < 128, !temporarilyExpanded { return .compact }
         let layout = LayoutComposer.compose(width: width, height: height, pinnedCount: pinnedCount, expanded: false,
             settings: self, content: content, voiceEnabled: voice, trayEnabled: tray, referenceHeight: referenceHeight,
-            voiceCompact: voiceCompact, trayRows: trayRows, lyricsHeight: lyricsHeight, notesHeight: notesHeight,
+            voiceCompact: voiceCompact, trayRows: trayRows, trayFeedbackHeight: trayFeedbackHeight,
+            lyricsHeight: lyricsHeight, notesHeight: notesHeight,
             notesMinimumHeight: notesMinimumHeight, voiceMinimumHeight: voiceMinimumHeight, toolOrder: toolOrder,
             edge: edge, spaceCount: spaceCount, displayAspectRatio: displayAspectRatio)
         if visualStyleRevision >= 2 || horizontal {

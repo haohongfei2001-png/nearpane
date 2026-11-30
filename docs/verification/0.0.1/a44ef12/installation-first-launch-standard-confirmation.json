@@ -1,0 +1,116 @@
+{
+  "accepted": true,
+  "actionAt": "2026-11-30T21:03:49Z",
+  "axError": 0,
+  "command": "confirm-first-open",
+  "console": {
+    "available": true,
+    "idleSeconds": 169.214737625,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 334,
+  "finishedAt": "2026-11-30T21:03:49Z",
+  "finishedUptime": 177.25606170833333,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 9496,
+    "birthSeconds": 1796072465,
+    "bundleID": "com.apple.finder",
+    "bundlePath": "/System/Library/CoreServices/Finder.app",
+    "executablePath": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+    "liveCDHash": "b25992b82794f50109d126d6eab9b7066014feff",
+    "liveSignatureValid": true,
+    "pid": 334,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "installationCopy": {
+    "build": "104",
+    "cdHash": "34ce498ae3ebef3e2dee554caa533688c8aa7015",
+    "fullResourceSealValidated": true,
+    "hostSHA256": "8646feeb7c1aef8b086bb9e83a5969ea0c10ad32ec046c5755338081cd82e02d",
+    "installedPath": "/Users/runner/work/_temp/nearpane-install-9ae9f4d235e14b04a738d7a18e0620c9/Applications/Nearpane.app",
+    "runtimePath": "/private/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app",
+    "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+    "teamID": "ZB9D4T66QB",
+    "translocated": true,
+    "version": "0.0.1"
+  },
+  "issued": true,
+  "observedSystemWindows": [
+    {
+      "windowCount": 1
+    },
+    {
+      "buttonTitles": [
+        "Help",
+        "Cancel",
+        "Open"
+      ],
+      "staticTexts": [
+        "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+        "NearpaneCI downloaded this file today at 9:02 PM. Apple checked it for malicious software and none was detected."
+      ]
+    },
+    {
+      "windowCount": 1
+    },
+    {
+      "buttonTitles": [
+        "Help",
+        "Cancel",
+        "Open"
+      ],
+      "staticTexts": [
+        "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+        "NearpaneCI downloaded this file today at 9:02 PM. Apple checked it for malicious software and none was detected."
+      ]
+    }
+  ],
+  "ok": true,
+  "outcome": "singleStandardFirstOpenRequestObserveLaunchSeparately",
+  "schema": 1,
+  "startedAt": "2026-11-30T21:03:48Z",
+  "startedUptime": 176.24716691666669,
+  "systemDialog": {
+    "agent": {
+      "birthMicros": 592368,
+      "birthSeconds": 1796072464,
+      "bundleID": "com.apple.coreservices.uiagent",
+      "bundlePath": "/System/Library/CoreServices/CoreServicesUIAgent.app",
+      "executablePath": "/System/Library/CoreServices/CoreServicesUIAgent.app/Contents/MacOS/CoreServicesUIAgent",
+      "liveCDHash": "4b81847536a768850656b0c46def561a15af8b17",
+      "liveSignatureValid": true,
+      "pid": 323,
+      "uid": 501
+    },
+    "buttons": [
+      "Help",
+      "Cancel",
+      "Open"
+    ],
+    "height": 274,
+    "texts": [
+      "“Nearpane” is an app downloaded from the Internet. Are you sure you want to open it?",
+      "NearpaneCI downloaded this file today at 9:02 PM. Apple checked it for malicious software and none was detected."
+    ],
+    "width": 260,
+    "x": 382,
+    "y": 131
+  },
+  "target": {
+    "birthMicros": 755047,
+    "birthSeconds": 1796072589,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "34ce498ae3ebef3e2dee554caa533688c8aa7015",
+    "liveSignatureValid": true,
+    "pid": 1455,
+    "uid": 501
+  }
+}

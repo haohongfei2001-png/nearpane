@@ -1,0 +1,729 @@
+{
+  "format": 1,
+  "kind": "PUBLIC_ACCEPTANCE_DRAFT_NOT_A_RELEASE_QUALIFICATION",
+  "decision": "HOLD",
+  "qualificationState": "PENDING_ROOT_REVIEW",
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "version": "0.0.1",
+  "build": 105,
+  "executableSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+  "candidateBinding": {
+    "executableSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "bundleTreeSHA256": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+    "packageVerificationSHA256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9",
+    "catalogSHA256": "8817ed461e2d44ad2f8febaab0f0c52549734216e82b8717e627161d10cbdf37",
+    "signature": {
+      "Identifier": "com.holdsnow.nearpane.alpha",
+      "CDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+      "TeamIdentifier": "ZB9D4T66QB"
+    },
+    "artifacts": {
+      "Nearpane-0.0.1-105-arm64.dmg": {
+        "byteCount": 29312182,
+        "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8"
+      },
+      "Nearpane-0.0.1-105-arm64.zip": {
+        "byteCount": 25395801,
+        "sha256": "fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf"
+      },
+      "Nearpane-0.0.1-105-lyrics.zip": {
+        "byteCount": 66256,
+        "sha256": "ca9622844e0467d585033d118e3e501975f3af804fb141c29f6ec0038f7b6f3d"
+      },
+      "Nearpane-0.0.1-105-riftlet.zip": {
+        "byteCount": 284541,
+        "sha256": "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44"
+      }
+    }
+  },
+  "checks": {
+    "clean_install": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Exact final105 clean install/ordinary startup/exit/restart.",
+      "inheritedEvidenceRefs": [
+        "release_identity_101"
+      ],
+      "requiredInputGroups": [
+        "signed_candidate",
+        "installation"
+      ],
+      "limits": []
+    },
+    "first_launch_no_unrelated_permissions": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Actual105 startup/defaults and two-module package, unchanged launch path.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "signed_candidate",
+        "installation",
+        "bounded_health"
+      ],
+      "limits": [
+        "No all-TCC-permutations claim."
+      ]
+    },
+    "real_music_playback": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Signed105 actual Music transport and new hit boundary.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "music_session"
+      ],
+      "limits": []
+    },
+    "real_music_pause_resume_seek_switch_exit": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Signed105 changed transport plus scoped unchanged101 seek/player-exit behavior.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "music_session",
+        "incremental_qualification"
+      ],
+      "limits": []
+    },
+    "real_artwork_and_lyrics": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Current actual source/track/artwork/cues/pause observation, with local/manual provenance explicit.",
+      "inheritedEvidenceRefs": [
+        "music_local_101"
+      ],
+      "requiredInputGroups": [
+        "music_session"
+      ],
+      "limits": [
+        "Never turn old known wrong online source into PASS; no all-song correctness."
+      ]
+    },
+    "riftlet_download_install": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Actual105 network download and installed archive/paired receipt.",
+      "inheritedEvidenceRefs": [
+        "browser_resource_index_101"
+      ],
+      "requiredInputGroups": [
+        "resource_readback",
+        "module_session"
+      ],
+      "limits": []
+    },
+    "system_screenshot_collection": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Scoped unchanged101 consented-folder external watcher plus105 capture/import evidence.",
+      "inheritedEvidenceRefs": [
+        "watcher_101"
+      ],
+      "requiredInputGroups": [
+        "ci_native",
+        "resource_readback",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "No current external watcher if unobserved; optional external_collection must state actual source."
+      ]
+    },
+    "real_browser_attachment": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Incrementally inherit101 actual empty-draft adapter with identical105 resources and changed105 collection/error/restore path.",
+      "inheritedEvidenceRefs": [
+        "browser_click_101",
+        "browser_resource_index_101",
+        "inheritance_104"
+      ],
+      "requiredInputGroups": [
+        "resource_readback",
+        "tray_session",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "No105 live-browser or nonempty-draft claim."
+      ]
+    },
+    "multiple_attachments_and_drag": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "101 real append/no-send/browser-drag plus104 owned historical file-URL deliveries and105 changed interaction.",
+      "inheritedEvidenceRefs": [
+        "browser_click_101",
+        "browser_drag_101",
+        "owned_tray_104"
+      ],
+      "requiredInputGroups": [
+        "resource_readback",
+        "tray_session",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "Owned receiver is not ChatGPT; preserve original104 input interruption."
+      ]
+    },
+    "permission_deny_reauthorize_recover": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Unchanged101 existing Music Automation withdrawal/regrant path bound to105; changed feedback separately observed.",
+      "inheritedEvidenceRefs": [
+        "music_permission_101"
+      ],
+      "requiredInputGroups": [
+        "signed_candidate",
+        "tray_session",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "No first grant/browser/ScreenRecording recovery claim."
+      ]
+    },
+    "module_disable_delete_reinstall": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Actual105 Riftlet lifecycle/data choices plus unchanged scoped Music delete semantics.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "module_session",
+        "data_and_restart",
+        "incremental_qualification"
+      ],
+      "limits": []
+    },
+    "combined_modules": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Same signed105 music/tray/error-recovery scene with actual native geometry.",
+      "inheritedEvidenceRefs": [
+        "owned_tray_104"
+      ],
+      "requiredInputGroups": [
+        "music_session",
+        "tray_session",
+        "ci_native"
+      ],
+      "limits": []
+    },
+    "four_edges_light_dark": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Exact530 current native four-edge/light-dark, new footer geometry and visible animation/cancel.",
+      "inheritedEvidenceRefs": [
+        "inheritance_c519"
+      ],
+      "requiredInputGroups": [
+        "ci_native"
+      ],
+      "limits": [
+        "DEBUG native/ordinary signed scopes separate; preserve Mac FAIL."
+      ]
+    },
+    "restart_and_data_preservation": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Exact105 normal exit/reopen and explicit baseline/current data/settings/module choices.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "installation",
+        "data_and_restart",
+        "private_upgrade"
+      ],
+      "limits": []
+    },
+    "host_avoidance_disable_and_exit_restore": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Unchanged101 restoration controller/owned-window evidence with current105 geometry inputs.",
+      "inheritedEvidenceRefs": [
+        "avoidance_101",
+        "inheritance_c519"
+      ],
+      "requiredInputGroups": [
+        "ci_native",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "No new105/all-window/all-screen avoidance run claimed unless separately observed."
+      ]
+    },
+    "no_unreleased_services_and_resource_health": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Final105 package plus bounded actual session process/resource/cleanup observation.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "signed_candidate",
+        "bounded_health"
+      ],
+      "limits": []
+    },
+    "website_download_readback": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Actual newly published105 website→finalDMG identity readback.",
+      "inheritedEvidenceRefs": [],
+      "requiredInputGroups": [
+        "website_readback"
+      ],
+      "limits": [
+        "PENDING; old101 download is not new105 proof."
+      ]
+    },
+    "application_automatic_update": {
+      "status": "NOT_RUN",
+      "qualificationState": "PENDING_ROOT_REVIEW",
+      "evidence": [],
+      "scopeToQualify": "Private100 manual check/explicit download→normal-exit install exact105→ordinary reopen/data; inherited101 automatic implementation separately bounded.",
+      "inheritedEvidenceRefs": [
+        "preparation_101"
+      ],
+      "requiredInputGroups": [
+        "private_upgrade",
+        "data_and_restart",
+        "incremental_qualification"
+      ],
+      "limits": [
+        "Not production101 rollout, spontaneous24h trigger, automatic background download this run or auto-relaunch. Production feed readback follows finalGO."
+      ]
+    }
+  },
+  "historicalEvidence": {
+    "browser_click_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/browser-click-51e81b8-verified.json",
+      "sha256": "38448a7036de27d1c815afd92744476ea0846b31bc60799904eaa9633183d8a3",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "PASS_SCOPED",
+      "scope": "101/Edge158.0.4370.45/ChatGPT temporary EMPTY draft: two distinct images0→1→2, two previews, zero messages.",
+      "limits": [
+        "No105 live-browser result; no nonempty draft preservation; original unknown transfer result retained."
+      ]
+    },
+    "browser_drag_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/browser-drag-51e81b8-verified.json",
+      "sha256": "3d04bcde43520cc3880cc312de58b79a5717c212b3cff238168aa42c8ca28c52",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "PASS_SCOPED",
+      "scope": "101 same session: after clearing test previews, one native drag added one image with no message.",
+      "limits": [
+        "Historical site/browser only; not105 collection hit testing."
+      ]
+    },
+    "browser_resource_index_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/riftlet-install-51e81b8-raw-sha-index.json",
+      "sha256": "0a03260a818711307548a4cad7f4091a10a2140eb8dcbe2f13445b0b921370ea",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "NARRATIVE_AUDIT",
+      "scope": "Original101 installed-resource index for eight adapter resource byte comparisons.",
+      "limits": [
+        "New105 ZIP/manifest/signature and actual installation are distinct identities."
+      ]
+    },
+    "music_permission_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/permission-recovery-51e81b8-verified.json",
+      "sha256": "6f85832532a770ab851dd3f72f5a3473074ff5c5820929adf6d15a8dbbd931ce",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "PASS_SCOPED_EXISTING_AUTOMATION_PERMISSION_REVOKE_REGRANT_RECOVER",
+      "scope": "Existing Nearpane→Music Automation withdrawal, guidance, normal regrant and recovered controls.",
+      "limits": [
+        "No first-ever consent, browser permission or ScreenRecording revoke/regrant claim."
+      ]
+    },
+    "watcher_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/native/2026-11-29/real-module-lifecycle-7f1a316.json",
+      "sha256": "be86780251375bf81ad95265cca2615bf9b0eeffda5013a9c713d6100dcd4fab",
+      "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "originalStatus": "HOLD",
+      "scope": "7f/build101: two system PNGs in consented task directory imported with matching source/private-copy hashes and metadata; second explicit external screencapture -x -l exit0.",
+      "limits": [
+        "Whole original receipt HOLD preserved; inherit only named subclaim.",
+        "Task copied-profile directory, not current ordinary consent/global shortcut; internal capture is not external watcher proof."
+      ],
+      "claimPointer": "/systemScreenshotCollection"
+    },
+    "avoidance_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/native/2026-11-29/real-host-boundary-exit-increment-7f1a316.json",
+      "sha256": "6510682baab254d77c94922c71d900f3e8075899e0baebf43817f258a1abb2df",
+      "sourceRevision": "7f1a3166a0b5c5536fc07c0d0c6be726f16a2822",
+      "originalStatus": "HOLD",
+      "scope": "7f/build101: one owned ordinary window avoided reserve and restored after disable/re-enable/normal Host exit.",
+      "limits": [
+        "Whole original receipt HOLD retained; named hostBoundary subclaim only.",
+        "No all-window/all-screen claim; old coordinates do not prove new105 geometry."
+      ],
+      "claimPointer": "/hostBoundary"
+    },
+    "music_local_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/music-artwork-lyrics-51e81b8-verified.json",
+      "sha256": "8e36bfbbe6c6cb08e552b5e22ff6622ce4d665d6405ff38766f5e1e2ca357d2e",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "PASS_SCOPED_REAL_ARTWORK_AND_IMPORTED_LYRIC_DISPLAY",
+      "scope": "One Music recording/artwork plus locally imported reviewed excerpt, cue samples and paused retention.",
+      "limits": [
+        "Known LRCLIB10481852 online mismatch remains failed; no full-song/all-player claim."
+      ]
+    },
+    "preparation_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/release-preparation-51e81b8-summary.json",
+      "sha256": "21803487013054da4b8274601b24934bbdfaf277505bc8964d1a970254bf3055",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "HOLD",
+      "scope": "Only named historical /checks scopes for unchanged playback/seek/exit, module/data/health and updater behavior.",
+      "limits": [
+        "Whole summary HOLD/PENDING is preserved, never an aggregate release PASS.",
+        "Each inherited claim retains its original scope and limitations."
+      ]
+    },
+    "release_identity_101": {
+      "repoPath": "docs/verification/public-release-0.0.0/automatic-update/2026-11-30/public-release-and-install-51e81b8-verified.json",
+      "sha256": "d24920551f0ae8183411a26bef142dd889f035fbe8740cbdad756a9c2fa373a1",
+      "sourceRevision": "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+      "originalStatus": "PASS",
+      "scope": "Formal101 released/installed identity links original browser/permission Host to actual release.",
+      "limits": [
+        "No new105 install/website/update claim."
+      ]
+    },
+    "owned_window_104": {
+      "repoPath": "docs/verification/0.0.1/a44ef12/public-owned-window-comparison.json",
+      "sha256": "25c4d87598eabe43f7556279bc2de27d012836a57d3169e3633d854fe5add38f",
+      "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+      "originalStatus": "EXACT_ORIGINAL_WINDOW_IMAGES_MATCH",
+      "scope": "Signed104 same-app overlapping owned windows captured exactly.",
+      "limits": [
+        "Historical104 only, not external watcher."
+      ]
+    },
+    "owned_tray_104": {
+      "repoPath": "docs/verification/0.0.1/a44ef12-ordinary/README.md",
+      "sha256": "6883fd39e3f452d64468f8375202122dba68e3c69728b31e4574d87f17580403",
+      "sourceRevision": null,
+      "originalStatus": "NARRATIVE_AUDIT",
+      "scope": "Signed104/Riftlet103: expiry/history/return and two native file-URL deliveries into owned receiver.",
+      "limits": [
+        "Second input INCOMPLETE/dropTargetChanged retained with receiver success.",
+        "Unsupported attachment then exposed overlay bug:104 release blocked;105 changed feedback requires current evidence."
+      ]
+    },
+    "inheritance_104": {
+      "repoPath": "docs/verification/0.0.1/104-incremental-inheritance.md",
+      "sha256": "9ac98cde6ec94ed26a596f0f91756b9443a1a6ab3b9330135053aaebd2fa743b",
+      "sourceRevision": null,
+      "originalStatus": "NARRATIVE_AUDIT",
+      "scope": "Original source/byte audit and actual104 eight-resource/draftguard readback.",
+      "limits": [
+        "Not final105 browser or installation acceptance."
+      ]
+    },
+    "inheritance_c519": {
+      "repoPath": "docs/verification/0.0.1/c5190db-inheritance.md",
+      "sha256": "e6eb02403ef7a1650f0c4651c392d75ae4ae344490eb5a53698066e2bdb6a500",
+      "sourceRevision": null,
+      "originalStatus": "NARRATIVE_AUDIT",
+      "scope": "Frozen105 c519 source comparison and incremental18-gate plan; production same in530.",
+      "limits": [
+        "Planning audit, not final105 acceptance."
+      ]
+    }
+  },
+  "sourceBindings": {
+    "comparedBase": "c5190db78b9a28c0df351dbe742332e803e84868",
+    "changedNonDocumentationFiles": [
+      "Sources/NearpaneHost/ExperienceV23Acceptance.swift"
+    ],
+    "productionRelation": "Only DEBUG observer changed fromc519; production inputs same.",
+    "releaseGateSHA256": "77486ed48959985e3ce9901068fcd510436110357ab39422c1f58d23ca686f78",
+    "unchangedFrom101": [
+      {
+        "path": "Resources/AcceptanceTargetGuard.js",
+        "sha256": "103df531b7cf576c31c9bce64b8e1deb2411c292c5d1606c9f432091b39161a3",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneTray/ProductDraftBinding.swift",
+        "sha256": "3ac0afe83563e2929606629d4f1d7607af34d380434e0cd9c7a0eefc33fc9247",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneTray/LegacyDraftTargetPinning.swift",
+        "sha256": "813ce2790ccd160ee00c3184dc4238562bee6ac523fdc8275ac798b399c7398f",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneTray/TrayCollection.swift",
+        "sha256": "fc0c170e25dda9cee2cf69fb78e754fca9097e22b819d17515b1c23fd63b2138",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneTray/CaptureFolderConsent.swift",
+        "sha256": "529a49b38bb085699bd6188a8c12768e25eb07c68884132147481eed1cb6897c",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneCore/HostSession.swift",
+        "sha256": "5f1bebb5ca1e6ccc1be0c3955fc4693d442dddf21c7179209209dc3d2afd145d",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneCore/ManagedWindowBoundary.swift",
+        "sha256": "6642c2513dcd7505130bf9784169855f4d80a7ef538509466d57f301fbe897b3",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneCore/PublicBoundaryPolicy.swift",
+        "sha256": "b3c83c2778611daf65e57dfa3410df2e3eda2287784863ae3d111f0de40f6ab3",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneUI/PublicBoundaryAvoidance.swift",
+        "sha256": "f168263e3155283a732e178ae487a7e577c435ca84a399a6a077b027d80360b9",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneOrdinaryWindowController/BoundaryChangeTracker.swift",
+        "sha256": "8d0a7dbe0b68cf89c1333794fe319decaefc606cb4f3ee2b1ed0444d85c5ea10",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneUI/WindowPermissionProbe.swift",
+        "sha256": "c445ae74f7157b5a10cef11ba61682225ebf68c8fa42d87a67a8f810106387da",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Dependencies/nearpane-update-channel.json",
+        "sha256": "0ecec6a0162d143c9ea405371d38961dd29d1df83417fc70fc11592395fb4ea2",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Dependencies/update-runtime.json",
+        "sha256": "1aca68b1c45f2f3f64525f1499b0933efaf609b3060f1f00fc5628b116ea138b",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneCore/ApplicationUpdatePolicy.swift",
+        "sha256": "a0e6e2ae0b588c70bcd5fba2d9193f6d4db4b823433b3a326fd4be2ee03755ad",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneHost/EmbeddedUpdateUserDriver.swift",
+        "sha256": "363f96f44eb2a9e5f8619966ad4dcefdb8488ad79b42836712f6a972d5ca4ca5",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Sources/NearpaneHost/ApplicationUpdater.swift",
+        "sha256": "fc42ff7e9655a62560680ca281155958c2377b8044aeabb3539e7af08329cb4b",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Products/LyricTile/Sources/LyricPlayback/NativePlayers.swift",
+        "sha256": "5ea8eb5303ba5e2c6c56d4b8fb3cbda2ff821cdd7991b5a45aac812813661c79",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Products/LyricTile/Sources/LyricPlayback/PlaybackController.swift",
+        "sha256": "82ec00e22f2f6e589867de27aa1716894f674fc47164c9ea26996d7bcf3051f3",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Products/LyricTile/Sources/LyricPlayback/PlaybackTypes.swift",
+        "sha256": "ac2a21452d922f8b49b6758a1c010f4330b8482f9b423d98d725e3cff3df25f9",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      },
+      {
+        "path": "Products/LyricTile/Sources/NearpaneLyricsModule/NearpaneLyricsModule.swift",
+        "sha256": "e9549a18957cf839217e0448542fca3745227ffddf82130134a2b59cd8459012",
+        "equalRevisions": [
+          "51e81b81f07c683ff26b2f68cb7abdf07932e38e",
+          "530027fb992a1f756993a199c39c6441d1095805"
+        ]
+      }
+    ],
+    "riftletOriginalInputs": {
+      "commit": "51a54242c2bd529bf8a1e6c554ff1d6df3ee5a4f",
+      "treeSHA256": "26e7c95bb0e2b8588adacd7e97943be93b3d53e1f9b5890b82f5f9f082e05d83",
+      "originalFilesEqual": 103,
+      "resourceRoutingEqual": true,
+      "files": {
+        "Sources/RiftletCapture/CaptureService.swift": "c12e276116d212f159648b058abe1a038ea3f9aa83ce85c0888dae892408769b",
+        "Sources/RiftletCapture/CaptureSourceBinding.swift": "7c0ee4188816ce57b4c6179968374263158ac5088ace8e6c09a8783a7f817b1a",
+        "Sources/RiftletCore/TransferCoordinator.swift": "2885d6b3d9bc9f21cd63ce760c759a0cf58cbe36377eb4fc0bccae69c6da4246",
+        "Sources/RiftletAdapters/WebAttachmentAdapter.swift": "dcb02ecd76bd47e3a39343c0b9a41c7e961ee0534009d73241df14ac4828e08f",
+        "Sources/RiftletAdapters/ChromeAppleEventsExecutor.swift": "8b107a975fa5dbd719b46c075794e6897478152ad9c7238d41050fcde164f97c"
+      },
+      "limit": "Original upstream files/resource routing unchanged. Capture adaptations and new warehouse/collection behavior are outside this identity and qualified by105 increments."
+    }
+  },
+  "inputGroups": {
+    "signed_candidate": {
+      "expect": [
+        "Exact frozen530 final105 Host/package, DeveloperID/notary/Gatekeeper, DMG/ZIP/module/archive catalog identities; package receipt copied automatically."
+      ]
+    },
+    "ci_native": {
+      "expect": [
+        "Exact530 full/focused identity, original Core/Visual receipts and raw native image/manual review. Counts come from receipts.",
+        "Retain Mac Visual foreign-overlap FAIL separately from CI full coverage; no silent rewrite."
+      ]
+    },
+    "installation": {
+      "expect": [
+        "Exact signed105 DMG installation-smoke and ordinary startup/restart identities, profiles and normal-exit observations."
+      ]
+    },
+    "resource_readback": {
+      "expect": [
+        "Final105 App draftguard and eight Riftlet ZIP bytes compared to101; public module ZIP/catalog anonymous readback; installed identity separate."
+      ]
+    },
+    "music_session": {
+      "expect": [
+        "Actual signed105 transport input/state, real track/artwork/source/adjacent lyrics/pause retention and player-state restoration; summary names fixture/local-source limitations."
+      ]
+    },
+    "tray_session": {
+      "expect": [
+        "Actual105 historical unsupported-target click, independent40pt feedback row/history184/latest92, full controls, physical default-window entry and cancel; original data retained.",
+        "Owned unsupported receiver is not a105 ChatGPT composer."
+      ]
+    },
+    "module_session": {
+      "expect": [
+        "Real105 Riftlet disable/delete/network reinstall remains disabled then re-enable; actual105 archive/paired receipt and original data/choice preservation; music identity separately."
+      ]
+    },
+    "external_collection": {
+      "optionalIncrement": true,
+      "expect": [
+        "Use an already authorized current folder only if actually observed; otherwise inherit only old101 task-directory watcher plus unchanged inputs. No internal-capture substitution."
+      ]
+    },
+    "data_and_restart": {
+      "expect": [
+        "Exact baseline/current data/settings/modules differences with own fixtures explicit, normal exit/reopen; final audit compares11 original assets/2ops/24images, while prior private upgrade/lifecycle compare their13-asset baselines."
+      ]
+    },
+    "bounded_health": {
+      "expect": [
+        "Final105 package boundary plus actual bounded6samples/10.83997s observation and normal cleanup; no long-soak/all-process claim."
+      ]
+    },
+    "incremental_qualification": {
+      "expect": [
+        "Root review binds final105 source/Host and all evidence digests, explicitly grants only bounded inherited subclaims plus changed105 behavior.",
+        "No105 live-browser/nonempty-draft or extra permission scope. Current unsupported error/cancel and old browser adapter results remain distinct."
+      ]
+    },
+    "private_upgrade": {
+      "expect": [
+        "Fresh sealed engineering100→exact105: MANUAL Check Update and explicit Download, actual install-on-quit choice, normal termination, replaced app and ordinary reopen, preupgrade data retained.",
+        "Not production101, spontaneous24h check, automatic download this run or automatic relaunch. Identical updater implementation and prior101 background behavior are separate inherited evidence."
+      ]
+    },
+    "website_readback": {
+      "expect": [
+        "After prepublish readiness: actual website release.json and website-linked105 DMG bytes/identity/readback. Only this gate may remain NOT_RUN in existing --prepublish."
+      ]
+    }
+  },
+  "currentEvidence": {
+    "final_resource_readback": {
+      "repoPath": "docs/verification/0.0.1/530027f/final-resource-readback.json",
+      "sha256": "19bc3e78e47a3baaae1de0fdbc7c94ed58961878e70826d53cdc43da2b1b7126",
+      "scope": "Actual signed105 bytes/package only; inherited101 browser scope not new browser trial."
+    }
+  },
+  "workflow": {
+    "prepublish": "Unmodified existing gate requires17PASS; only website_download_readback may remainNOT_RUN.",
+    "final": "Unmodified existing gate requires18PASS with exact source/Host and evidence file hashes.",
+    "qualification": "This draft/binder NEVER grantsPASS. Root must review actual receipts and scoped inheritance.",
+    "postRelease": "Production appcast readback/actual formal101 rollout remain separately observed afterGO."
+  },
+  "reconstruction": "Recreated on authorized Mac from prior audit after local environment became unavailable; new serialized bytes and current final-session inputs, not claimed identical to lost Linux draft."
+}
