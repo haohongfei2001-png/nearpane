@@ -23,6 +23,13 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
         if(held&&CFEqual(w,(__bridge CFTypeRef)held[@"receiver"])&&number==[held[@"identity"][@"number"] unsignedIntValue])peerMatches++;
     }
     BOOL complete=originalMatches==1&&peerMatches==(held?1u:0u)&&windows.count==(held?2u:1u);
+    // AXHidden is a fresh read from the identified owner. NSRunningApplication
+    // properties can remain cached until the next main run-loop turn.
+    CFTypeRef hiddenAttribute=NULL;
+    AXError hiddenRead=owner?AXUIElementCopyAttributeValue(owner,kAXHiddenAttribute,&hiddenAttribute):kAXErrorFailure;
+    BOOL hiddenBoolean=hiddenRead==kAXErrorSuccess&&hiddenAttribute&&CFGetTypeID(hiddenAttribute)==CFBooleanGetTypeID();
+    id hiddenValue=hiddenBoolean?@(CFBooleanGetValue((CFBooleanRef)hiddenAttribute)):NSNull.null;
+    if(hiddenAttribute)CFRelease(hiddenAttribute);
     NPStageOwnerCensus census={0};
     int ownerScope=measureSurfaces&&bound?np_stage_owner_surface_census([t[@"number"] unsignedIntValue],pid,[t[@"birth"] unsignedLongLongValue],&census):-1;
     NSDictionary *result=@{@"externalOwnerSurfaces":measureSurfaces?@{@"status":@(ownerScope),@"openingCount":@(census.opening_count),
@@ -33,6 +40,7 @@ static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef origina
         @"singletonAXWindow":@(complete&&!held),@"singletonFixture":@(fixture&&!held),@"appKitDocumentCount":@(docs.count),
         @"otherInteractiveWindows":s[@"otherInteractiveWindowCount"]?:NSNull.null,@"fixtureUptime":s[@"uptime"]?:NSNull.null,
         @"fixtureHidden":fixture?s[@"applicationHidden"]?:NSNull.null:NSNull.null,@"workspaceHidden":bound?@(app.hidden):NSNull.null,
+        @"ownerAXHiddenRead":@(hiddenRead),@"ownerAXHidden":hiddenValue,
         @"fixtureActive":fixture?s[@"applicationActive"]:NSNull.null};
     if(raw)CFRelease(raw);if(owner)CFRelease(owner);return result;
 }
