@@ -7,6 +7,16 @@ static NSArray *applicationHideHIDCounters(void) {
         [counts addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,kinds[i]))];
     return counts;
 }
+// Each original gets a fresh native CG inventory sandwich. Counts describe
+// the whole owner across all layers and Spaces. This only measures surfaces.
+static NSDictionary *heldApplicationCGScope(NSDictionary *t) {
+    NPStageOwnerCensus census={0};
+    int code=np_stage_owner_surface_census([t[@"number"] unsignedIntValue],[t[@"pid"] intValue],
+                                           [t[@"birth"] unsignedLongLongValue],&census);
+    return @{@"status":@(code),@"openingCount":@(census.opening_count),@"describedCount":@(census.description_count),
+        @"closingCount":@(census.closing_count),@"ownerSurfaces":code>=0?@(census.owner_surfaces):NSNull.null,
+        @"originalPresent":code>=0?[NSNumber numberWithBool:census.original_present!=0]:NSNull.null};
+}
 static NSDictionary *applicationHidePeer(NSDictionary *held,YellowNumberReader reader,BOOL homeward,NSString *phase) {
     NSDictionary *peer=targets[1],*original=held[@"identity"];
     uint32_t number=[original[@"number"] unsignedIntValue];uint64_t slot=[original[@"parking"] unsignedLongLongValue],currentEpoch=0;
@@ -31,6 +41,7 @@ static NSDictionary *applicationHidePeer(NSDictionary *held,YellowNumberReader r
     NSArray *spaces=allSpaces();BOOL removed=homeward&&spaces&&![spaces containsObject:@(slot)];
     BOOL location=n==1&&forward[0]==expected&&homeCount>=0&&atHome==(homeward?1:0)&&
         ((slotCount>=0&&atSlot==(homeward?0:1))||removed);
+    NSDictionary *sourceCG=heldApplicationCGScope(targets[0]),*peerCG=heldApplicationCGScope(peer);
     NSArray *input=applicationHideHIDCounters();NSDictionary *fixture=yellowFixture(peer);
     NSDictionary *front=yellowFront(peer,(__bridge AXUIElementRef)held[@"receiver"],reader);
     // While held the sibling must never become the application's key/main
@@ -43,7 +54,7 @@ static NSDictionary *applicationHidePeer(NSDictionary *held,YellowNumberReader r
         @"sourceFrame":original[@"frame"],@"originalParking":@(slot),@"home":@(home.id),@"forwardCount":@(n),
         @"forward":n==1?@(forward[0]):NSNull.null,@"slotRead":@(slotCount),@"slotMatches":@(atSlot),@"slotRemoved":@(removed),
         @"homeRead":@(homeCount),@"homeMatches":@(atHome),@"originalAX":ax,@"ownerDocument":fixture?:NSNull.null,
-        @"rawFront":front,@"physical":cg,@"hidCounters":input,
+        @"rawFront":front,@"physical":cg,@"hidCounters":input,@"sourceCGInventory":sourceCG,@"peerCGInventory":peerCG,
         @"nativeReadbackVerified":@(read),@"status":@(receipt.status),@"flags":@(receipt.flags),@"nativeSpace":@(receipt.native_id),
         @"ownedCount":@(receipt.owned),@"end":@(yellowNow())};
 }
