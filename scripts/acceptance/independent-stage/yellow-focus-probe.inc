@@ -163,7 +163,7 @@ static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,AXUIElementR
     BOOL stable=[closing[hidden?@"complete":@"verified"] boolValue];
     if(hidden)stable=stable&&[closing[@"front"][@"sameOriginalAXObject"] boolValue];
     return @{@"sent":@(sent),@"timestamp":@(posted),@"before":before,@"after":after?:@[],@"receiverWindows":received,
-        @"appDeliveries":@(appHits),@"appUnassignedDeliveries":@(unassigned),@"postInputPhysical":closing,
+        @"appDeliveries":@(appHits),@"appUnassignedDeliveries":@(unassigned),@"preInputPhysical":endpoint,@"postInputPhysical":closing,
         @"verified":@(sent&&fresh&&stable&&appHits==1&&received.count<=1)};
 }
 
@@ -202,6 +202,27 @@ static BOOL yellowOwnedReceipt(const NPRequest *request,const NPReceipt *receipt
         (receipt->flags&flags)==flags&&!(receipt->flags&NP_VISIBLE)&&receipt->native_id!=0&&receipt->native_id!=home.id&&
         (!parking||receipt->native_id==parking);
 }
+// Late reads and the unsampled interval remain explicit. This result only
+// selects an independent post-deadline routing experiment. It cannot grant
+// a retirement transaction or certify the focus at an unobserved instant.
+static BOOL yellowRetainedEndpoint(NSArray *rows,double deadline,NSMutableDictionary *record) {
+    NSUInteger count=0,retainedRun=0;double lastEnd=0,lastHeartbeat=0;
+    for(NSDictionary *row in rows){
+        double end=[row[@"end"] doubleValue];
+        if(end>deadline)break;
+        count++;lastEnd=end;
+        if([row[@"complete"] boolValue]&&[row[@"front"][@"sameOriginalAXObject"] boolValue]&&
+           [row[@"fixture"][@"miniaturized"] isEqual:@NO]){
+            double heartbeat=[row[@"fixture"][@"uptime"] doubleValue];
+            if(heartbeat>lastHeartbeat){retainedRun++;lastHeartbeat=heartbeat;}
+        } else {retainedRun=0;lastHeartbeat=0;}
+    }
+    record[@"inTicketSampleCount"]=@(count);
+    record[@"lastInTicketSampleEnd"]=count?@(lastEnd):NSNull.null;
+    record[@"unobservedTailMS"]=count?@((deadline-lastEnd)*1000):NSNull.null;
+    record[@"finalDistinctRetainedSamples"]=@(retainedRun);
+    return retainedRun>=2;
+}
 static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
     NPRequest r=windowRequest(target);NPReceipt receipt={0};
     r.timeout_ms=3000;target[@"attempted"]=@YES;writeCount++;
@@ -217,7 +238,7 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
     NSMutableDictionary *record=[@{@"began":@(began),@"deadline":@(deadline),@"originalIntent":intent,
         @"generation":generation.UUIDString,@"epoch":@(epoch),@"target":target[@"number"],@"pid":target[@"pid"],@"birth":target[@"birth"],
         @"lifetime":target[@"lifetime"],@"group":target[@"group"],@"member":target[@"member"],@"parking":@(park),
-        @"originalHome":@(home.id),@"inFlightOwnerHeartbeats":heartbeats,@"hideStatus":@(receipt.status),@"hideDetail":@(receipt.detail),@"naturalConvergence":@NO,@"retainedToDeadline":@NO} mutableCopy];
+        @"originalHome":@(home.id),@"inFlightOwnerHeartbeats":heartbeats,@"hideStatus":@(receipt.status),@"hideDetail":@(receipt.detail),@"naturalConvergence":@NO,@"retainedAtObservedEndpoint":@NO} mutableCopy];
     if(!hidden){
         record[@"outcome"]=@"originalHideUnconfirmed";
         // Diagnose the observed original AX transport failure once, only while
@@ -243,10 +264,13 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
     NSUInteger retained=0,clear=0;NSDictionary *previous=nil;double previousClearHeartbeat=0;
     // Fixed, read-only diagnostic observations. No new hide, timeout, focus
     // write, or native grant. Never count a sample finishing after the budget.
-    for(NSUInteger i=0;i<96 && yellowNow()<deadline-.008;i++){
-        NSDictionary *s=yellowSample(target,receiver,reader);[samples addObject:s];
-        double ended=[s[@"end"] doubleValue];
-        if(ended>deadline)break;
+    while(yellowNow()<deadline){
+        NSDictionary *s=yellowSample(target,receiver,reader);
+        if([s[@"end"] doubleValue]>deadline){
+            record[@"readCompletingAfterDeadline"]=s;
+            break;
+        }
+        [samples addObject:s];
         if(![s[@"complete"] boolValue]){record[@"outcome"]=@"incompleteEvidence";return record;}
         NSDictionary *front=s[@"front"];
         if([s[@"fixture"][@"miniaturized"] boolValue]){
@@ -273,16 +297,12 @@ static NSDictionary *yellowObserveRetirement(NSMutableDictionary *target,AXUIEle
             }
         }
         previous=front;
-        if(retained>=2&&!clear&&ended>=deadline-.080) {
-            // Seal the observation before waiting out the remaining budget.
-            record[@"lastRetainedSampleEnd"]=@(ended);
-            record[@"retainedToDeadline"]=@YES;
-            record[@"outcome"]=@"retainedAtLastOriginalTicketSample";
-            break;
-        }
-        pump(MIN(.040,MAX(0,deadline-yellowNow()-.008)));
+        pump(MIN(.040,MAX(0,deadline-yellowNow())));
     }
-    if(!record[@"outcome"])record[@"outcome"]=!retained&&clear>=2?@"retainedFocusNotReproduced":@"deadlineWithoutContinuousProof";
+    BOOL retainedAtEnd=yellowRetainedEndpoint(samples,deadline,record);
+    record[@"retainedAtObservedEndpoint"]=@(retainedAtEnd);
+    record[@"outcome"]=retainedAtEnd?@"retainedAtLastOriginalTicketSample":
+        (!retained&&clear>=2?@"retainedFocusNotReproduced":@"deadlineWithoutContinuousProof");
     return record;
 }
 static NSDictionary *runYellowFocus(NSDictionary *config) {
@@ -316,11 +336,14 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         NSDictionary *record=yellowObserveRetirement(target,receiver,reader);
         result[@"originalTicket"]=record;result[@"outcome"]=record[@"outcome"];
         result[@"observed"]=record[@"naturalConvergence"];
-        if([record[@"retainedToDeadline"] boolValue]){
+        if([record[@"retainedAtObservedEndpoint"] boolValue]){
             double remaining=[record[@"deadline"] doubleValue]-yellowNow();
             if(remaining>0)pump(remaining);
+            double experimentStart=yellowNow();
+            result[@"independentExperimentStart"]=@(experimentStart);
+            result[@"inputObservationsUsedForRetirement"]=@NO;
             NSDictionary *env=NSProcessInfo.processInfo.environment;
-            BOOL allowed=[config[@"hostedKeyboardProbe"] isEqual:@YES]&&[env[@"GITHUB_ACTIONS"] isEqual:@"true"]&&
+            BOOL allowed=experimentStart>=[record[@"deadline"] doubleValue]&&[config[@"hostedKeyboardProbe"] isEqual:@YES]&&[env[@"GITHUB_ACTIONS"] isEqual:@"true"]&&
                 [env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
                 [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"];
             if(allowed){
