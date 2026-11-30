@@ -122,6 +122,50 @@ import RiftletCapture
             try bytes.write(to: targetURL.deletingLastPathComponent().appendingPathComponent("targets-command.json"), options: .atomic)
             try await settle("target-command-" + action) { try readTargets().command == id }
         }
+        func awaitPublishedCover(_ target: TargetManifest.Window) async throws {
+            guard target.visible, target.windowID > 0, target.ownerPID > 0 else {
+                throw Failure("Controlled capture manifest has no visible native window identity")
+            }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+            var reads = 0
+            while true {
+                guard let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] else {
+                    throw Failure("WindowServer unavailable while awaiting the controlled capture surface")
+                }
+                reads += 1
+                if rows.contains(where: {
+                    ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == target.windowID &&
+                    ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.ownerPID
+                }) { return }
+                guard ContinuousClock.now < deadline else {
+                    // Record only identities/geometry, never other window titles.
+                    // An ACK after orderFront is not a compositor visibility proof.
+                    let all = CGWindowListCopyWindowInfo(.optionAll, 0) as? [[String: Any]]
+                    func related(_ list: [[String: Any]]) -> [[String: Any]] {
+                        list.filter {
+                            ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == target.ownerPID ||
+                            ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == target.windowID
+                        }.map { row in
+                            ["windowID": row[kCGWindowNumber as String] ?? NSNull(),
+                             "ownerPID": row[kCGWindowOwnerPID as String] ?? NSNull(),
+                             "layer": row[kCGWindowLayer as String] ?? NSNull(),
+                             "alpha": row[kCGWindowAlpha as String] ?? NSNull(),
+                             "onscreen": row[kCGWindowIsOnscreen as String] ?? NSNull(),
+                             "quartzBounds": row[kCGWindowBounds as String] as? [String: Any] ?? [:]]
+                        }
+                    }
+                    checks.append(["name": "controlled-cover-publication-timeout", "passed": false,
+                        "detail": ["waitLimitMS": 2_000, "onscreenReads": reads,
+                            "manifest": ["windowID": target.windowID, "ownerPID": target.ownerPID,
+                                "visible": target.visible, "appKitFrame": NSStringFromRect(target.rect),
+                                "displayID": target.displayID, "level": target.level],
+                            "onscreenRelatedWindows": related(rows), "allWindowsQuerySucceeded": all != nil,
+                            "allRelatedWindows": related(all ?? [])]])
+                    throw Failure("Controlled capture surface was not published on screen within 2 seconds")
+                }
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
         func selectionOverlay(at point: NSPoint) throws -> NSWindow {
             guard let overlay = NSApp.windows.first(where: {
                 $0.isVisible && $0.frame.contains(point) && String(describing: type(of: $0)).contains("Selection")
@@ -392,6 +436,10 @@ import RiftletCapture
                 guard let coveredScreen = NSScreen.screens.first(where: {
                     ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == cover.displayID
                 }), coveredScreen.frame == cover.rect else { throw Failure("Privacy cover does not match the complete physical display") }
+                // The helper ACKs its own AppKit command before WindowServer may
+                // publish it. Wait only for this exact ID/PID, then immediately
+                // run every unchanged coverage/alpha/foreign-window guard below.
+                try await awaitPublishedCover(cover)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: true)
                 let point = NSPoint(x: cover.rect.minX + min(120, cover.rect.width / 4),
                                     y: cover.rect.minY + min(100, cover.rect.height / 4))

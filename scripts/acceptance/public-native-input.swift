@@ -1,4 +1,4 @@
-// One externally observed control, one physical mouse click or bounded drag. No activation,
+// One externally observed control, one stable hover, physical click or bounded drag. No activation,
 // AXPress, application launch, permission request, retry, or cursor restoration.
 // Build: xcrun swiftc -parse-as-library public-native-input.swift -o public-native-input
 // Usage: public-native-input preflight|perform /absolute/request.json
@@ -9,6 +9,8 @@
 //     "bundleID":"ID","bundlePath":"/canonical/App.app","liveCDHash":"HASH"},
 //   "window":{"number":WINDOW_ID,"bounds":[X,Y,WIDTH,HEIGHT]},
 //   "selector":{"identifier":"OBSERVED_AX_IDENTIFIER"}}
+// action:"hover" uses the same identity, live-hit and hover-stability checks,
+// then returns HOVER_POSTED without any mouse-button event. It accepts no destination.
 // For action:"drag", add "destination":{"target":{...},"window":{...},"selector":{...}}.
 // Source is an observed Nearpane thumbnail. Destination must be a real editable
 // AXTextArea/AXTextField; generic groups, unverified drop zones and buttons are refused.
@@ -232,7 +234,7 @@ private struct Refusal: Error {
     }
     static func inspect(_ request: Request, duringDrag: Bool = false) throws -> Snapshot {
         let remaining = request.expiresUptime - ProcessInfo.processInfo.systemUptime
-        guard request.schema == 1, ["click", "drag"].contains(request.action), remaining.isFinite, remaining > 0, remaining <= 120 else {
+        guard request.schema == 1, ["hover", "click", "drag"].contains(request.action), remaining.isFinite, remaining > 0, remaining <= 120 else {
             throw Refusal("unsupportedOrExpiredRequest")
         }
         try request.selector.validate()
@@ -393,6 +395,10 @@ private struct Refusal: Error {
         guard stable.matches(hovered) else { throw Refusal("controlDidNotSettleAfterHover") }
         receipt["finalControlBounds"] = numbers(stable.bounds)
         receipt["pointFromLiveAX"] = [Double(stable.point.x), Double(stable.point.y)]
+        if request.action == "hover" {
+            receipt["status"] = "HOVER_POSTED"
+            return
+        }
         if let destination, let drop {
             try drag(stable, request: request, destination: destination, baseline: drop, receipt: &receipt)
             return

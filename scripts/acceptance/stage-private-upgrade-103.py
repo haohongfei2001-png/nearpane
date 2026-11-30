@@ -16,10 +16,11 @@ import re
 import tokenize
 import zipfile
 
+# Hash original file bytes, including any terminal LF; text-tool displays may omit it.
 PINS = {
     "prepare-private-update-fixture.py": "2ae0c25c3c2ca300d06c20bb7beab0d58eb1452e127b94a06da3cc618fce9a51",
-    "prepare-private-appcast.py": "6597bada444617f2a6cc53fa36984ab8640335ea7f56ce4df086b5be6e524cd2",
-    "build100-update-baseline.py": "51407caa5f95176f3d1b88696cb70acc5db901c5a20f400d9b3a50d9f19dc21b",
+    "prepare-private-appcast.py": "6a62af2480606a12bea64f4800613a4adf7ecce2009c41b173ff963d083ada88",
+    "build100-update-baseline.py": "223aae38a2a0c6c213d5b103fc1ce863a8192afc5a1f57d0888482869713743f",
 }
 ACCEPTANCE = Path("/private/tmp/nearpane-auto-update-20261129/acceptance")
 
