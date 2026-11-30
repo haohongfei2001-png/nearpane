@@ -8,11 +8,27 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
 class LifecycleRunnerTests(unittest.TestCase):
+    def test_sole_owner_measurement_rejects_changed_or_incomplete_rosters(self):
+        def sample(count=1, listed=True, **changes):
+            surface = dict(openingCount=55, descriptionCount=55, closingCount=55, originalPresent=listed,
+                           status=int(listed and count == 1), ownerSurfaceCount=count)
+            surface.update(changes)
+            return dict(originalMinimizedAtHome=True, owner=dict(axWindowsRead=0, ownerAXCount=1,
+                        singletonAXWindow=True, externalOwnerSurfaces=surface))
+        self.assertEqual(stable_owner_scope([sample(), sample()])["surfaceStatus"], 1)
+        self.assertEqual(stable_owner_scope([sample(2), sample(2)])["surfaceStatus"], 0)
+        self.assertEqual(stable_owner_scope([sample(0, False), sample(0, False)])["surfaceStatus"], 0)
+        for bad in (sample(2), sample(status=False), sample(descriptionCount=54), sample(ownerSurfaceCount=0)):
+            self.assertIsNone(stable_owner_scope([sample(), bad]))
+        missing = sample()
+        missing["owner"]["axWindowsRead"] = -25204
+        self.assertIsNone(stable_owner_scope([missing, missing]))
+
     def test_yellow_focus_refuses_local_or_shared_desktops_before_build_or_input(self):
         hosted = {"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "haohongfei2001-png/nearpane",
                   "RUNNER_ENVIRONMENT": "github-hosted"}

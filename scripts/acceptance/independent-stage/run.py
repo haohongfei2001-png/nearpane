@@ -507,6 +507,33 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
+def stable_owner_scope(samples):
+    """Recompute the two complete external roster reads. Never grant an application write."""
+    if not isinstance(samples, list) or len(samples) != 2:
+        return None
+    previous = None
+    for row in samples:
+        owner = row.get("owner", {})
+        surface = owner.get("externalOwnerSurfaces", {})
+        if not isinstance(surface, dict):
+            return None
+        size, count = surface.get("openingCount"), surface.get("ownerSurfaceCount")
+        listed, status = surface.get("originalPresent"), surface.get("status")
+        ax_count, ax_only = owner.get("ownerAXCount"), owner.get("singletonAXWindow")
+        if (row.get("originalMinimizedAtHome") is not True or owner.get("axWindowsRead") != 0
+                or type(size) is not int or size <= 0 or size != surface.get("descriptionCount")
+                or size != surface.get("closingCount") or type(count) is not int or not 0 <= count <= size
+                or type(listed) is not bool or (listed and count == 0)
+                or type(status) is not int or status != int(listed and count == 1)
+                or type(ax_count) is not int or ax_count < 0 or type(ax_only) is not bool or (ax_only and ax_count != 1)):
+            return None
+        scope = dict(surfaceStatus=status, ownerSurfaces=count, cgListsOriginal=listed, axWindowCount=ax_count, axOnlyOriginal=ax_only)
+        if previous is not None and scope != previous:
+            return None
+        previous = scope
+    return previous
+
+
 def yellow_run_returned(engine, nonce, controller_exit, children, workspace):
     recorded_exit = {"YELLOW_FOCUS_OBSERVED": 0, "FAIL": 1, "UNKNOWN": 1}
     return bool(controller_exit is not None and recorded_exit.get(engine.get("status")) == controller_exit
@@ -1106,8 +1133,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             rows = trial.get("samples", [])
             observed = (observed and focus.get("outcome") == "externalOwnerScopeMeasured"
                         and focus.get("applicationHideReturn", {}).get("confirmed") is True
-                        and len(rows) == 2 and all(row.get("originalMinimizedAtHome") is True and
-                            row.get("owner", {}).get("externalOwnerSurfaces", {}).get("status") in (0, 1) for row in rows)
+                        and isinstance(trial.get("stableScope"), dict) and stable_owner_scope(rows) == trial["stableScope"]
                         and trial.get("productionAdmission") is False and all(trial.get(key) == 0 for key in
                             ("applicationHideAttempts", "applicationUnhideAttempts", "retirementAttempts", "keyEvents")))
         elif application_hide:

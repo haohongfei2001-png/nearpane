@@ -688,10 +688,19 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         NSArray *inventory=allSpaces();double start=yellowNow();
         NSArray *rows=inventory?applicationHidePair(target,receiver,reader,inventory,nil,NO,YES):@[];
         BOOL complete=applicationHidePhase(rows,start,start+3,NO)&&yellowNow()<=start+3;
-        for(NSDictionary *row in rows)complete=complete&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
-            [row[@"owner"][@"externalOwnerSurfaces"][@"status"] intValue]>=0;
-        result[@"ownerSurfaceCensus"]=@{@"samples":rows,@"applicationHideAttempts":@0,@"applicationUnhideAttempts":@0,
-            @"retirementAttempts":@0,@"keyEvents":@0,@"productionAdmission":@NO};
+        NSDictionary *prior=nil;
+        for(NSDictionary *row in rows){
+            NSDictionary *owner=row[@"owner"],*surface=owner[@"externalOwnerSurfaces"];
+            complete=complete&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
+                ([surface[@"status"] isEqual:@0]||[surface[@"status"] isEqual:@1])&&[owner[@"axWindowsRead"] isEqual:@0];
+            NSDictionary *scope=@{@"surfaceStatus":surface[@"status"],@"ownerSurfaces":surface[@"ownerSurfaceCount"],
+                @"cgListsOriginal":surface[@"originalPresent"],@"axWindowCount":owner[@"ownerAXCount"],
+                @"axOnlyOriginal":owner[@"singletonAXWindow"]};
+            if(prior&&![scope isEqual:prior])complete=NO;
+            prior=scope;
+        }
+        result[@"ownerSurfaceCensus"]=@{@"samples":rows,@"stableScope":complete?prior:NSNull.null,
+            @"applicationHideAttempts":@0,@"applicationUnhideAttempts":@0,@"retirementAttempts":@0,@"keyEvents":@0,@"productionAdmission":@NO};
         result[@"observed"]=@(complete);result[@"outcome"]=complete?@"externalOwnerScopeMeasured":@"externalOwnerScopeUnknown";
     } else if(prepared&&applicationHide){
         // A real rejected mutating request puts the handle into recovery-only
