@@ -108,6 +108,28 @@ static BOOL r4Rect(AXUIElementRef element,CGRect *frame,AXError *error) {
     return r4RectValues(position,size,frame);
 }
 static NSArray *r4Frame(CGRect frame) { return @[@(frame.origin.x),@(frame.origin.y),@(frame.size.width),@(frame.size.height)]; }
+// A member button is drawn inside its group card. Observe the original AX
+// ancestor to locate that card's feedback border without inferring padding.
+static NSDictionary *r4MemberCard(AXUIElementRef button,AXUIElementRef panel,pid_t pid,CGRect panelFrame,double deadline) {
+    id cursor=(__bridge id)button;
+    for(unsigned depth=0;depth<12 && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        cursor=r4Attribute((__bridge AXUIElementRef)cursor,kAXParentAttribute,NULL);
+        if(!r4Element(cursor) || CFEqual((__bridge CFTypeRef)cursor,panel))return nil;
+        AXUIElementRef parent=(__bridge AXUIElementRef)cursor;
+        pid_t owner=0;
+        if(AXUIElementGetPid(parent,&owner)!=kAXErrorSuccess || owner!=pid)return nil;
+        id identifier=r4Attribute(parent,kAXIdentifierAttribute,NULL);
+        NSString *prefix=@"native-window-group:";
+        if(![identifier isKindOfClass:NSString.class] || ![identifier hasPrefix:prefix])continue;
+        if(![[NSUUID alloc] initWithUUIDString:[identifier substringFromIndex:prefix.length]])return nil;
+        id window=r4Attribute(parent,kAXWindowAttribute,NULL);
+        CGRect frame;
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) ||
+           !r4Rect(parent,&frame,NULL) || !CGRectContainsRect(panelFrame,frame))return nil;
+        return @{@"identifier":identifier,@"frame":r4Frame(frame),@"ownerPID":@(owner),@"sameRetainedPanel":@YES};
+    }
+    return nil;
+}
 static BOOL r4SameFrame(CGRect a,CGRect b) {
     return fabs(a.origin.x-b.origin.x)<=2 && fabs(a.origin.y-b.origin.y)<=2 &&
         fabs(a.size.width-b.size.width)<=2 && fabs(a.size.height-b.size.height)<=2;
@@ -396,6 +418,11 @@ static int runR4Press(NSString *requestPath) {
                     // not the same action list. The actual action is attempted once.
                     last[@"sameOriginalElement"]=@YES;last[@"actionsPreviouslyConfirmed"]=@YES;
                     last[@"actionRead"]=@"NOT_REPEATED";
+                    if([config[@"productScenario"] isEqual:@"mixedSelection"] && [selectedIdentifier hasPrefix:@"native-space-window:"]) {
+                        NSDictionary *card=r4MemberCard((__bridge AXUIElementRef)selected[@"element"],panel,[host[@"pid"] intValue],
+                                                        freshFrame,MIN(deadline,NSProcessInfo.processInfo.systemUptime+.20));
+                        if(card)last[@"enclosingGroupCard"]=card;
+                    }
                     BOOL validButton=r4Button((__bridge AXUIElementRef)selected[@"element"],panel,host,
                         [NSSet setWithObject:selectedIdentifier],freshFrame,NO,last);
                     BOOL sameParent=r4HostMatches(host);report[@"prePress"]=last;

@@ -59,6 +59,10 @@ class SelectionTimingTests(unittest.TestCase):
             return summarize(product, trace, evidence)["samples"][0]["metrics"]["feedbackPresented"]["durationMS"]
         later.update(top=[202],bottom=[385])
         self.assertAlmostEqual(measure(),40.01)
+        self.assertAlmostEqual(measure(dict(base, captureID="first", scopeRevision=1),
+                                       dict(later, captureID="first", scopeRevision=1)),40.01)
+        self.assertIsNone(measure(dict(base, captureID="first"), dict(later, captureID="restarted")))
+        self.assertIsNone(measure(dict(base, scopeRevision=1), dict(later, scopeRevision=3)))
         for changed in ({"bottom":[]}, {"top":[]}, {"top":[], "lightTop":[202]}, {"hid":[0,0,1,0,0]}, {"birth":1000}, {"nonce":"other"}, {"number":4},
                         {"panel":[10,10,240,500]}, {"strip":[100,60,60,260]}, {"ticks":1}):
             self.assertIsNone(measure(after=dict(later,**changed)))
@@ -81,6 +85,17 @@ class SelectionTimingTests(unittest.TestCase):
         product["events"].pop()
         press["group"] = "B"
         self.assertIsNone(measure())
+        member = "native-space-window:desktop:12:123:21"
+        press.update(group="A", window=21, exactMember=True, selectedIdentifier=member)
+        request["identifiers"] = [member]
+        receipt["selectedIdentifier"] = member
+        ancestor = dict(identifier="native-window-group:A", ownerPID=43, sameRetainedPanel=True, frame=card)
+        receipt["prePress"].update(identifier=member, frame=[52,238,50,40], enclosingGroupCard=ancestor)
+        self.assertAlmostEqual(measure(),40.01)
+        for change in (dict(identifier="native-window-group:B"), dict(frame=[10,10,240,184]), dict(ownerPID=99),
+                       dict(sameRetainedPanel=False)):
+            receipt["prePress"]["enclosingGroupCard"] = dict(ancestor, **change)
+            self.assertIsNone(measure())
 
     def test_physical_phases_and_tail_are_separate_without_presented_feedback_claim(self):
         product, trace = source()

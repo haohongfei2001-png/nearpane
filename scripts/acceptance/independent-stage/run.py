@@ -1174,7 +1174,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                             record_cursor_occupants(product, engine, workers["matchingHostWorkers"],
                                                     product_dir / "rapid-home-and-worker-exit-0.json", product_dir, apps, product_env)
                 if mixed:
-                    home = independent_readback(apps["Controller"]["executable"], readback_configuration(engine, {}, executable, "home"),
+                    home_config = readback_configuration(engine, {}, executable, "home")
+                    home_config["diagnoseInventoryDelta"] = True
+                    home = independent_readback(apps["Controller"]["executable"], home_config,
                                                 product_dir, "mixed-original-home", product_env)
                     product["independentHomeAfterHost"] = home
                     if operator_workspace is not None:

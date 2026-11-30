@@ -79,7 +79,7 @@ def rectangle(value):
 
 
 def feedback(evidence, nonce, press, admitted, stop):
-    """Only original whole-card group actions with a clean preceding frame are measurable."""
+    """Measure the original group's border on physical frames around its actual AX press."""
     if not evidence or not isinstance(nonce, str) or not admitted or admitted.get("running") is not False:
         return None
     frames, presses = evidence
@@ -95,7 +95,6 @@ def feedback(evidence, nonce, press, admitted, stop):
     req, res, name = matches[0]
     host, button, key = req.get("host"), res.get("prePress"), res.get("selectedIdentifier")
     if (not isinstance(host, dict) or not isinstance(button, dict) or not isinstance(key, str)
-            or key not in ("native-held-group:" + group, "stage-group-select:" + group)
             or not isinstance(req.get("identifiers"), list) or key not in req["identifiers"] or key != button.get("identifier")
             or res.get("status") != "ISSUED" or res.get("issued") is not True or res.get("axError") != 0
             or not all(button.get(k) is True for k in ("sameRetainedPanel", "sameOriginalElement", "insidePanel", "ownerMatches"))):
@@ -103,6 +102,19 @@ def feedback(evidence, nonce, press, admitted, stop):
     panel, bounds = res.get("prePressPanelFrame"), button.get("frame")
     if not rectangle(panel) or not rectangle(bounds):
         return None
+    if key not in ("native-held-group:" + group, "stage-group-select:" + group):
+        card = button.get("enclosingGroupCard")
+        if (press.get("exactMember") is not True or press.get("selectedIdentifier") != key or not key.startswith("native-space-window:") or
+                type(press.get("window")) is not int or key.rsplit(":", 1)[-1] != str(press["window"]) or
+                not isinstance(card, dict) or card.get("identifier") != "native-window-group:" + group or
+                card.get("ownerPID") != host.get("pid") or card.get("sameRetainedPanel") is not True or
+                not rectangle(card.get("frame"))):
+            return None
+        cx, cy, cw, ch = card["frame"]
+        bx, by, bw, bh = bounds
+        if not (cx <= bx and bx+bw <= cx+cw and cy <= by and by+bh <= cy+ch):
+            return None
+        bounds = card["frame"]
     x, y, w, h = bounds
     if (x != panel[0] or w != panel[2] or y < panel[1] or y+h > panel[1]+panel[3]
             or w < 96 or h < 40 or y != round(y) or h != round(h)):
@@ -112,8 +124,8 @@ def feedback(evidence, nonce, press, admitted, stop):
     controls = {}
     for frame in frames:
         if frame.get("status") == "FRAME_WITHOUT_TARGET_PANEL" and type(frame.get("ticks")) is int:
-            ticks = frame["ticks"]
-            controls[ticks] = frame if ticks not in controls else None
+            control_key = (frame.get("captureID"), frame["ticks"])
+            controls[control_key] = frame if control_key not in controls else None
     baseline = None
     last_ticks = 0
     for frame in frames:
@@ -142,7 +154,7 @@ def feedback(evidence, nonce, press, admitted, stop):
         light_top = any(pixel in frame["lightTop"] for pixel in (y, y+1))
         light_bottom = any(pixel in frame["lightBottom"] for pixel in (y+h-1, y+h-2))
         if frame.get("requiresPanelExclusion", False) is True:
-            control = controls.get(ticks)
+            control = controls.get((frame.get("captureID"), ticks))
             if not control or control.get("requiresPanelExclusion") is not True or not all(
                     control.get(k) == frame.get(k) for k in ("pid", "birth", "number", "nonce", "panel", "strip", "hid")):
                 baseline = None
@@ -162,6 +174,8 @@ def feedback(evidence, nonce, press, admitted, stop):
         elif (baseline and low >= accepted and high < stop and ((top and bottom) or (light_top and light_bottom))
               and frame["hid"] == baseline["hid"]
               and frame["strip"] == baseline["strip"]
+              and frame.get("captureID") == baseline.get("captureID")
+              and frame.get("scopeRevision") == baseline.get("scopeRevision")
               and frame.get("requiresPanelExclusion", False) == baseline.get("requiresPanelExclusion", False)):
             return {"status":"OBSERVED", "durationMS":(high-start)*1000, "startUptime":start, "endUptime":high,
                     "meaning":"Upper bound at the first sampled display frame matching both pending border edges",
