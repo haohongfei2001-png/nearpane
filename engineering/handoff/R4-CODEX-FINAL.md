@@ -17,6 +17,8 @@
 
 **已裁决隐藏焦点属于真实输入目标。** [run 46407897416](https://github.com/haohongfei2001-png/nearpane/actions/runs/46407897416) 在原票截止后重新确认独立实验所需身份、前台和 membership。原隐藏窗口 50 收到一次带标记的 F18；其后至正对照之前各窗口和应用计数稳定；SHOW 归还后的同一窗口又收到一次正对照。两次都是一次应用派发、一次同窗收件，未记录正文。该次诊断与清理成功，正式产品仍须修复 clear-min 焦点交接。[原始收据](../verification/independent-stage/yellow-focus-46407897416/manifest.json)。
 
+**实体 f722 Release 受控测量已完成。** 目标 Mac 单屏，独立准备并两次普查确认空普通桌面后，10/10 次切组取得双物理确认。9 次暖切换的中位数为首次窗口变化 247.298 ms、整组可用 651.656 ms、双物理确认 713.571 ms、事务结束 768.420 ms、保留任务结束 768.381 ms、下一输入接受到出队 15.135 ms。5 个能关联真实虚线呈帧的暖样本上界中位数为 31.879 ms，其余反馈无读数。三个窗口双重归还，两个夹具自行退出，原桌面和全部 Space ID 恢复，原生台前调度恢复开启；独立清理账本的前台焦点匹配为 false。该运行验证顺序选择，快速输入另测。[实体逐样本、帧时序和原始数据摘要](../verification/independent-stage/target-f722-switching/receipt.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
