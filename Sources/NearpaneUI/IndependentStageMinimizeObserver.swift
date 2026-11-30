@@ -2,6 +2,7 @@ import AppKit
 import ApplicationServices
 import CReadOnlySpaces
 import NearpaneCore
+import NearpaneOrdinaryWindowRuntime
 
 /// A miniaturized window present before observation is not an instruction to Nearpane.
 /// A snapshot never creates a minimize instruction. A real AX notice and a
@@ -188,6 +189,22 @@ struct IndependentStageMinimizeOrder {
         let observed = await read()
         guard !Task.isCancelled, current() else { return .rejected }
         return observed
+    }
+
+    /// One read of each retained receiver. A screen notification alone cannot keep the lease.
+    /// No input, compositor wait or second attempt runs on the notification turn.
+    func readsNaturalHandoff(from original: Original, to sibling: Original, deadline: TimeInterval) -> Bool {
+        let target = original.key, other = sibling.key
+        guard target.pid == other.pid, target.birth == other.birth, target.number != other.number,
+              retains(original), retains(sibling), order.hasVisibleOriginal(target),
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == target.pid,
+              let mini = Self.read(target, element: original.element, allowMinimizedWithoutDescription: true),
+              mini.minimized, !mini.onscreen, ProcessInfo.processInfo.systemUptime < deadline,
+              let visible = Self.read(other, element: sibling.element),
+              !visible.minimized, visible.onscreen, ProcessInfo.processInfo.systemUptime < deadline,
+              let focus = try? FrontFocus(), focus.pid == other.pid, let focused = focus.element,
+              CFEqual(focused, sibling.element), ProcessInfo.processInfo.systemUptime < deadline else { return false }
+        return true
     }
 
     func confirmPhysicalTransition(_ original: Original) -> Bool {

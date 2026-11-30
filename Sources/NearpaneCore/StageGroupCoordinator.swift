@@ -631,7 +631,7 @@ public enum StageSwitchError: LocalizedError, Equatable {
         current: @escaping @MainActor () -> Bool) async throws -> (StageWindowSample, [UUID: SurfaceRect]) {
         let intent = transition.intent, baseline = transition.baseline, directory = store.directory
         let groups = store.groups(in: scope), members = groups.flatMap(\.members)
-        guard intent.source == .axNotice, intent.window == window,
+        guard intent.source.usesIdleBaseline, intent.window == window,
               baseline.scope == scope, baseline.generation == owner.generation, baseline.sequence > 0,
               let native = baseline.nativeID, native > 0, baseline.focus == window, baseline.foreignFocusScope == nil,
               let visible = baseline.windows[window], visible.lifetime == intent.lifetime,
@@ -640,6 +640,11 @@ public enum StageSwitchError: LocalizedError, Equatable {
               matchesActiveSet(active, groups: groups, sample: baseline),
               !journalCommitUnconfirmed, ledger.pending == nil, (ledger.releases ?? []).isEmpty,
               let journal = bytes else { throw StageSwitchError.recoveryRequired }
+        if intent.source == .idleSibling {
+            guard let sibling = intent.expectedSibling, sibling != window, sibling.pid == window.pid, sibling.birth == window.birth,
+                  active.members.count == 2, active.members.contains(where: { $0.windowHint == sibling }),
+                  baseline.windows[sibling]?.visibility == .visible else { throw StageSwitchError.ownership }
+        }
         func authorityCurrent() -> Bool {
             current() && !Task.isCancelled && epoch == token && !journalCommitUnconfirmed && bytes == journal &&
                 ledger.pending == nil && ledger.owner == owner && (ledger.releases ?? []).isEmpty &&
@@ -662,6 +667,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
         var observed: StageWindowSample?
         for _ in 0..<2 {
             let sample = try await engine.readMinimizationTransition(scope, intent: intent, baseline: baseline, within: metadata)
+            if intent.source == .idleSibling, sample.focus != intent.expectedSibling {
+                throw StageSwitchError.ownership
+            }
             guard authorityCurrent(), sample.sequence > (observed?.sequence ?? baseline.sequence),
                   sample.windows == expected, sample.focus != window, sample.foreignFocusScope == nil,
                   sample.focus.map({ sample.windows[$0]?.visibility == .visible }) != false,

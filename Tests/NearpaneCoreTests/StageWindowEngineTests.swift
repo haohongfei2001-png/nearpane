@@ -1999,6 +1999,49 @@ import Testing
         #expect(fixture.effects.map(\.0) == (boundary == "unknown-hide" ? [3] : [3, 5]))
     }
 
+    @Test(arguments: ["handoff", "lost-on-second-read", "different-owner"])
+    func anIdlePairRequiresTheOriginalSiblingOnBothPhysicalReads(_ outcome: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup(3)
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let first = groups[0].members[0].windowHint, sibling = groups[1].members[0].windowHint
+        func live(_ window: NativeSpaceWindow) throws -> StageGroupWindow {
+            let state = try #require(fixture.windows[window])
+            return .init(display: fixture.scope.display, identity: window, lifetime: state.lifetime,
+                         nativeSpace: fixture.scope.nativeSpace)
+        }
+        try store.join(live(sibling), to: live(first))
+        let pair = try #require(store.groups(in: fixture.scope).first { $0.id == groups[0].id })
+        fixture.stacking = [first, sibling] + fixture.windows.keys.filter { $0 != first && $0 != sibling }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        try await activate(pair, controller, fixture)
+        let session = try #require(controller.session)
+        let observed = try await idleMinimizationRevalidation(pair, store: store, fixture: fixture, session: session)
+        let expected = outcome == "different-owner" ? groups[2].members[0].windowHint : sibling
+        let intent = StageWindowMinimization(event: UUID(), window: first, lifetime: observed.intent.lifetime,
+            idleSibling: expected)
+        session.minimizationIsCurrent = { $0 == intent }
+        session.confirmedMinimization = { intent }
+        fixture.focus = sibling
+        fixture.beforeMinimizationRead = {
+            if outcome == "lost-on-second-read", fixture.minimizationReads.count == 1 { fixture.focus = nil }
+        }
+        let effects = fixture.effects.count
+        let transition = StageMinimizationRevalidation(intent: intent, baseline: observed.baseline)
+        if outcome == "handoff" {
+            try await controller.retireMinimized(first, in: fixture.scope, revalidation: transition, current: { true })
+            #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+            #expect(fixture.effects.count == effects + 1 && fixture.focus == sibling)
+            #expect(try readJournal(profile).pending == nil)
+        } else {
+            await #expect(throws: StageSwitchError.ownership) {
+                try await controller.retireMinimized(first, in: fixture.scope, revalidation: transition, current: { true })
+            }
+            #expect(fixture.effects.count == effects && fixture.minimizationCommits == 0)
+            #expect(try readJournal(profile).pending == nil)
+        }
+    }
+
     @Test(arguments: [false, true])
     func anIdleOriginalNoticeRevalidatesItsSavedVisibleStateBeforeRetirement(_ expandsUsableArea: Bool) async throws {
         let (profile, store, _, fixture, groups) = try setup(2)

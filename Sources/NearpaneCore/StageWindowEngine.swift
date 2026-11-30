@@ -104,11 +104,20 @@ public struct StageWindowReturn: Equatable, Sendable {
 /// Neither source proves a human click or authorizes a write. The coordinator
 /// must prove the complete external change twice before retiring the original.
 public struct StageWindowMinimization: Equatable, Sendable {
-    public enum Source: String, Sendable { case axNotice, physicalTransition }
+    public enum Source: String, Sendable {
+        case axNotice, physicalTransition, idleSibling
+        public var usesIdleBaseline: Bool { self != .physicalTransition }
+    }
     public let event: UUID, window: NativeSpaceWindow, lifetime: UUID
     public let source: Source
+    public let expectedSibling: NativeSpaceWindow?
     public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID, source: Source = .axNotice) {
         self.event = event; self.window = window; self.lifetime = lifetime; self.source = source
+        expectedSibling = nil
+    }
+    public init(event: UUID, window: NativeSpaceWindow, lifetime: UUID, idleSibling: NativeSpaceWindow) {
+        self.event = event; self.window = window; self.lifetime = lifetime
+        source = .idleSibling; expectedSibling = idleSibling
     }
 }
 

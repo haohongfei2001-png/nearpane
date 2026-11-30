@@ -182,7 +182,7 @@ import NearpaneOrdinaryWindowRuntime
     func state(of id: NativeSpaceWindow) -> StageWindowState? { lastStates[id] }
 
     static func minimizationBaselineHasVisibleTarget(_ sample: StageWindowSample, intent: StageWindowMinimization) -> Bool {
-        guard intent.source == .axNotice, let state = sample.windows[intent.window], state.window == intent.window,
+        guard intent.source.usesIdleBaseline, let state = sample.windows[intent.window], state.window == intent.window,
               state.lifetime == intent.lifetime, state.visibility == .visible, state.hiddenSpaceID == nil,
               sample.focus == intent.window, sample.foreignFocusScope == nil,
               sample.workArea.geometry.isValid, sample.workArea.width > 0, sample.workArea.height > 0 else { return false }
@@ -194,6 +194,7 @@ import NearpaneOrdinaryWindowRuntime
     /// snapshot into a visible baseline. The idle retirement must still obtain
     /// two fresh complete physical witnesses before using its layout basis.
     func minimizationBaseline(for intent: StageWindowMinimization, owner: StageEngineOwner) -> StageWindowSample? {
+        if case .idleSibling = intent.source, !metadataScopes.isEmpty || pendingDeparture != nil { return nil }
         guard owner.backend == .spaces, owner.generation == generation, self.owner == .spaces, releaseInput == nil,
               let sample = lastSample, sample.scope == scope, sample.generation == generation,
               sample.sequence == sequence, sample.windows == lastStates,
