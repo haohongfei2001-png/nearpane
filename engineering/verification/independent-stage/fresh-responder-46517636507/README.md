@@ -6,4 +6,6 @@
 
 精确绑定原文档 AXTextField，进程、原容器、窗口号和当前 AX 元素均吻合。对象公开 AXFocused，可写检查成功，当前值为 true。对该对象唯一一次将 AXFocused 置 false 返回 −25201（kAXErrorIllegalArgument）。其后两次完整读回均显示原字段仍为 true，前台 AXFocusedWindow 仍为 155，夹具进程内原窗仍是 key 和 main。第二枚带标记 F18 也只递送到 155，一次应用接收、零未分派。两枚 F18 均只记录窗口和计数。
 
+Apple SDK 的 HIServices/AXAttributeConstants.h 在 kAXFocusedAttribute 声明（第 478–484 行）明确说明，可接收键盘焦点的元素应支持写入，此属性只接受 true。写入 false 无法使元素失焦。现场返回码与两次读回均符合这项契约。
+
 原三窗可访问且回到原桌面，两个夹具进程正常退出，CI 桌面归还。此结果排除了这个文档上的 AXTextField 单次写入作为交接手段。原生黄钮及 clear-min 的来源在运行 46515702800 中受完整目录分歧阻断，本次只回答了新来源的隐藏收键问题。所有输入后的观察独立于原事务，此批未获产品资格。
