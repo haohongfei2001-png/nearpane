@@ -1,0 +1,25 @@
+{
+  "cleanup": true,
+  "created": {
+    "id": 13,
+    "type": 0,
+    "uuid": "396BD567-8F68-71A9-7FBC-8BC3F09A5F0E"
+  },
+  "current": 12,
+  "currentHasSystemUUID": true,
+  "directWindowOperations": 0,
+  "lastRecordedStep": "observed:missionControlStablyClosed",
+  "originalCurrent": 12,
+  "phase": "cleaned",
+  "physicalGestureClaimed": false,
+  "process": {
+    "exit": 0,
+    "log": "ci-workspace-cleanup.log",
+    "status": "PASS",
+    "stderr": "ci-workspace-cleanup.stderr.log"
+  },
+  "qualificationGranted": false,
+  "schema": 1,
+  "status": "READY",
+  "systemInputs": 8
+}
