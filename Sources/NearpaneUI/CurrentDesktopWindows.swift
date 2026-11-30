@@ -1142,6 +1142,17 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         return .publish(next)
     }
 
+    #if DEBUG
+    var verificationObserverState: [String: Any] {
+        let gate = StagePreviewCaptureGate.shared
+        return ["panelRequested": panelRequested, "observationRequested": observationRequested,
+                "eventStream": events != nil, "loop": loop != nil, "sessionAvailable": sessionAvailable(),
+                "pendingRead": pending != nil, "admittedObserver": admittedObserver != nil,
+                "reservedMetadata": metadataReservation != nil, "revision": revision,
+                "capturesPending": gate.pendingCount, "capturesSuspended": gate.suspended,
+                "permitsCapture": gate.permitsCapture]
+    }
+    #endif
     func changed() { events?.yield(()) }
 
     func cardAppeared(_ member: NativeSidebarMember) {

@@ -14,11 +14,26 @@ import SaytileKit
         init(_ detail: String) { self.detail = detail }
     }
 
+    private final class HostedWheelSession {
+        let original: CGPoint
+        weak var lastClip: NSScrollView?
+        var lastPoint: NSPoint?
+        init?() {
+            guard let original = CGEvent(source: nil)?.location else { return nil }
+            self.original = original
+        }
+        func restore() -> Bool {
+            guard lastPoint != nil else { return true }
+            return CGWarpMouseCursorPosition(original) == .success &&
+                CGEvent(source: nil).map { abs($0.location.x - original.x) <= 2 && abs($0.location.y - original.y) <= 2 } == true
+        }
+    }
+
     static func run(native: SidebarDesktopVerification, session: NativeAcceptanceSession,
                     host: HostSession, modules: EmbeddedModules, output: URL) async throws {
         guard ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
               ProcessInfo.processInfo.environment["NEARPANE_SIDEBAR_PRESSURE"] == session.directory.lastPathComponent,
-              NSScreen.screens.count == 1, let panel = native.controller.window else { throw Rejected("Isolated panel required") }
+              NSScreen.screens.count == 1, let panel = native.controller.window, let wheelSession = HostedWheelSession() else { throw Rejected("Isolated panel required") }
         let originalMousePolicy = panel.ignoresMouseEvents
         panel.ignoresMouseEvents = false
         defer { panel.ignoresMouseEvents = originalMousePolicy }
@@ -177,7 +192,7 @@ import SaytileKit
                             var groupFrames = frames
                             var outerScroll: NSScrollView?, outerOrigin: NSPoint?
                             if crowded {
-                                let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids) { turns in
+                                let revealed = try await revealGroupViewport(in: panel, reading: reading, files: fileIDs, cards: ids, wheelSession: wheelSession) { turns in
                                     sample["outerWheel"] = turns
                                     scenes[scenes.count - 1] = sample
                                     try save("RUNNING")
@@ -206,7 +221,7 @@ import SaytileKit
                                 let partial = groupFrames.filter { ids.contains($0.key) }.values
                                     .map { $0.intersection(region) }.first { !$0.isEmpty }
                                 let item = try required(cards.values.first ?? partial)
-                                let moved = try await scroll(panel: panel, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
+                                let moved = try await scroll(panel: panel, session: wheelSession, at: item, viewport: groupClip, horizontal: edge.isHorizontal)
                                 let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
                                 guard after.spaces?.scroll === groupClip.scroll, after.spaces?.frame == region else {
                                     throw Rejected("Wheel readback lost the original group clip")
@@ -228,7 +243,7 @@ import SaytileKit
                         }
                         if !edge.isHorizontal && rows == 1 && count > 0 && !(crowded && count == 8) {
                             let visible = Set(files.filter { tray.contains(NSPoint(x: $0.value.midX, y: $0.value.midY)) }.keys)
-                            let moved = try await scroll(panel: panel, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
+                            let moved = try await scroll(panel: panel, session: wheelSession, at: try required(visibleFiles.first), viewport: trayClip, horizontal: false)
                             let after = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: fileIDs, cards: ids)
                             guard after.tray?.scroll === trayClip.scroll, after.tray?.frame == tray else {
                                 throw Rejected("Wheel readback lost the original file clip")
@@ -261,10 +276,12 @@ import SaytileKit
                 else { checks["\(edge.rawValue)-twoOneTwoFileRows"] = [[2, 1, 1, 2], [2, 2, 1, 2]].contains(observedRows) }
             }
             if !edges[0].isHorizontal, checks["fileOverflowReached"] == nil { checks["fileOverflowReached"] = false }
+            checks["cursorReturned"] = wheelSession.restore()
             let missing = checks.filter { !$0.value }.keys.sorted()
             guard missing.isEmpty else { throw Rejected("Unobserved native pressure transitions: \(missing)") }
             try save("PASS")
         } catch {
+            checks["cursorReturned"] = wheelSession.restore()
             try save("FAIL", error.localizedDescription)
             throw error
         }
@@ -338,7 +355,7 @@ import SaytileKit
     /// A wheel on a gap or non-scrolling tool must travel through the real
     /// common outer scroll before the separately anchored group clip can be used.
     private static func revealGroupViewport(in panel: NSWindow, reading: UnifiedWorkbenchAcceptance.SidebarReading,
-        files: Set<String>, cards: Set<String>, record: ([[String: Any]]) throws -> Void) async throws
+        files: Set<String>, cards: Set<String>, wheelSession: HostedWheelSession, record: ([[String: Any]]) throws -> Void) async throws
         -> (reading: UnifiedWorkbenchAcceptance.SidebarReading, outer: NSScrollView, turns: [[String: Any]]) {
         guard let groups = reading.spaces, let tray = reading.tray, let content = panel.contentView,
               let outer = groups.scroll.superview?.enclosingScrollView, outer !== groups.scroll,
@@ -368,7 +385,7 @@ import SaytileKit
                     }
                 }
             }
-            let movement = try await scroll(panel: panel, at: try required(hit),
+            let movement = try await scroll(panel: panel, session: wheelSession, at: try required(hit),
                 viewport: .init(scroll: outer, frame: bounds, anchors: []), horizontal: false)
             sample = UnifiedWorkbenchAcceptance.sidebarReading(in: panel, files: files, cards: cards)
             turns.append(["wheel": movement, "visibleGroupRegion": sample.spaces.map { NSStringFromRect($0.frame) } ?? ""])
@@ -377,10 +394,14 @@ import SaytileKit
         throw Rejected("Outer sidebar wheel could not expose a whole original group card")
     }
 
-    private static func scroll(panel: NSWindow, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool) async throws -> [String: Any] {
+    private static func scroll(panel: NSWindow, session: HostedWheelSession, at item: NSRect, viewport expected: UnifiedWorkbenchAcceptance.SidebarClip, horizontal: Bool) async throws -> [String: Any] {
         let region = expected.frame
         guard let content = panel.contentView else { throw Rejected("Missing native panel content") }
-        let point = NSPoint(x: item.midX, y: item.midY)
+        var point = NSPoint(x: item.midX, y: item.midY)
+        if session.lastClip === expected.scroll, let held = session.lastPoint, region.contains(held) {
+            let hit = content.hitTest(content.convert(panel.convertPoint(fromScreen: held), from: nil))
+            if (hit as? NSScrollView ?? hit?.enclosingScrollView) === expected.scroll { point = held }
+        }
         guard region.contains(point), panel.frame.contains(point),
               let view = content.hitTest(content.convert(panel.convertPoint(fromScreen: point), from: nil)) else {
             throw Rejected("Wheel point failed native hit testing")
@@ -397,12 +418,14 @@ import SaytileKit
         let overflow = horizontal ? document.bounds.width - clip.bounds.width : document.bounds.height - clip.bounds.height
         guard overflow > 1 else { throw Rejected("Native scroll overflow is \(overflow) points") }
         let origin = clip.bounds.origin
-        let distance = Int32(max(30, min(horizontal ? viewport.width : viewport.height,
-                                          horizontal ? item.width : item.height) * 0.85))
+        let targetDistance = max(30, min(horizontal ? viewport.width : viewport.height,
+                                         horizontal ? item.width : item.height) * 0.85)
+        let line = horizontal ? scroll.horizontalLineScroll : scroll.verticalLineScroll
+        let distance = Int32(max(1, min(32, (targetDistance / max(10, line)).rounded(.down))))
         let marker = Int64.random(in: 1...Int64.max)
         let windowID = Int64(panel.windowNumber)
         guard let source = CGEventSource(stateID: .privateState),
-              let event = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
+              let event = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2,
                                   wheel1: horizontal ? 0 : -distance,
                                   wheel2: horizontal ? -distance : 0, wheel3: 0),
               let screen = NSScreen.screens.first, NSScreen.screens.count == 1,
@@ -417,21 +440,20 @@ import SaytileKit
         guard ProcessInfo.processInfo.environment["RUNNER_ENVIRONMENT"] == "github-hosted",
               ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true",
               let edgePanel = panel as? EdgePanel, edgePanel.observeVerificationWheel == nil,
-              topWindow == panel.windowNumber, let initialCursor = CGEvent(source: nil)?.location else {
+              topWindow == panel.windowNumber else {
             throw Rejected("Hosted panel preflight: WindowServer=\(topWindow), original=\(panel.windowNumber)")
         }
         let targetPoint = event.location
         func near(_ lhs: CGPoint, _ rhs: CGPoint) -> Bool { abs(lhs.x - rhs.x) <= 2 && abs(lhs.y - rhs.y) <= 2 }
-        func returnCursor() -> Bool {
-            CGWarpMouseCursorPosition(initialCursor) == .success &&
-                CGEvent(source: nil).map { near($0.location, initialCursor) } == true
+        // Hold the same real pointer over the native viewport throughout a
+        // scroll sequence. Repeatedly warping away after each event changes
+        // native hover and wheel routing even while the card is still visible.
+        if session.lastPoint != point {
+            guard CGWarpMouseCursorPosition(targetPoint) == .success else { throw Rejected("Could not place the hosted pointer") }
         }
-        guard CGWarpMouseCursorPosition(targetPoint) == .success else { throw Rejected("Could not place the hosted pointer") }
-        var restored = false
-        defer {
-            edgePanel.observeVerificationWheel = nil
-            if !restored { _ = returnCursor() }
-        }
+        session.lastPoint = point
+        session.lastClip = scroll
+        defer { edgePanel.observeVerificationWheel = nil }
         var systemHit: AXUIElement?, hitPID: pid_t = 0
         let pointerMatched = CGEvent(source: nil).map { near($0.location, targetPoint) } == true
         let axHit = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(targetPoint.x),
@@ -440,8 +462,7 @@ import SaytileKit
         let topAfter = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
         guard pointerMatched, axHit == .success, axOwner == .success, hitPID == getpid(),
               topAfter == panel.windowNumber else {
-            restored = returnCursor()
-            throw Rejected("Hosted hit: pointer=\(pointerMatched), AX=\(axHit.rawValue), owner=\(hitPID)/\(getpid()), window=\(topAfter)/\(panel.windowNumber), cursorReturned=\(restored)")
+            throw Rejected("Hosted hit: pointer=\(pointerMatched), AX=\(axHit.rawValue), owner=\(hitPID)/\(getpid()), window=\(topAfter)/\(panel.windowNumber)")
         }
         var routed = 0, originalHit = false, payloadWindow = -1
         edgePanel.observeVerificationWheel = { wheel in
@@ -463,17 +484,14 @@ import SaytileKit
             if routed == 1, originalHit, scroll.window === panel, scroll.contentView === clip,
                scroll.documentView === document,
                abs(horizontal ? changed.x - origin.x : changed.y - origin.y) > 1 {
-                restored = returnCursor()
-                guard restored else { throw Rejected("The hosted pointer did not return after the wheel") }
                 return ["before": NSStringFromPoint(origin), "after": NSStringFromPoint(changed),
                     "viewport": NSStringFromRect(viewport), "receiverWindow": edgePanel.windowNumber,
                     "eventWindowNumber": payloadWindow, "systemAXOwnerPID": hitPID, "originalWindow": panel.windowNumber,
-                    "routedEvents": routed, "cursorReturned": true, "receiverView": String(reflecting: type(of: view))]
+                    "routedEvents": routed, "wheelLines": distance, "receiverView": String(reflecting: type(of: view))]
             }
             if routed > 0 && !originalHit { break }
         } while ContinuousClock.now < until
-        restored = returnCursor()
-        throw Rejected("Candidate session wheel: routed=\(routed), payloadWindow=\(payloadWindow), originalWindow=\(panel.windowNumber), originalHit=\(originalHit), cursorReturned=\(restored), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
+        throw Rejected("Candidate session wheel: routed=\(routed), payloadWindow=\(payloadWindow), originalWindow=\(panel.windowNumber), originalHit=\(originalHit), attached=\(scroll.window === panel), originalDocument=\(scroll.documentView === document), responder=\(type(of: view)), offset=\(origin)→\(clip.bounds.origin), clip=\(clip.bounds.size), document=\(document.bounds.size)")
     }
 }
 #endif

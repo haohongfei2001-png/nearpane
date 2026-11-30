@@ -385,7 +385,8 @@ import NearpaneCore
         feed.changed()
         repeat {
             let next = feed.snapshot
-            pressureFeedReadback = ["displaySnapshotPresent": next != nil,
+            pressureFeedReadback = ["observer": feed.verificationObserverState,
+                "panelVisible": controller.window?.isVisible == true, "displaySnapshotPresent": next != nil,
                 "displayRevision": next.map { $0.revision as Any } ?? NSNull(),
                 "displayFresh": next?.nativeIsFresh(now: .now, uptime: ProcessInfo.processInfo.systemUptime) ?? false,
                 "minimumBeganUptime": start,

@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, natural-sibling, rapid-selection, rapid-takeover, mixed-selection, sidebar-differences, source-compatibility]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, natural-sibling, rapid-selection, rapid-takeover, mixed-selection, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -145,7 +145,7 @@ jobs:
           if-no-files-found: warn
   sidebar-differences:
     name: Packaged sidebar controls and group pressure
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'sidebar-differences' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder') }}
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -155,9 +155,12 @@ jobs:
       - name: Build the complete Debug Host
         run: bash scripts/build-app.sh debug
       - name: Verify native note completion and disclosure
+        if: ${{ inputs.native_lane != 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/quick-notes/run.py build/debug/Nearpane.app --usage-only
       - name: Verify group pressure and persistent content at four edges
         if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        env:
+          NEARPANE_SIDEBAR_SCROLL_REMAINDER: ${{ inputs.native_lane == 'sidebar-scroll-remainder' }}
         run: python3 -B scripts/acceptance/sidebar-desktop/run.py build/debug/Nearpane.app --pressure-only
       - name: Preserve actual observations and recovery results
         if: ${{ always() }}
