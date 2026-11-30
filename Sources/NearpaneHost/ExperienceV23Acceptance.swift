@@ -124,7 +124,7 @@ import RiftletCapture
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Failure("Captured PNG unreadable") }
             let file = name + ".png"
             try data.write(to: output.appendingPathComponent(file), options: .withoutOverwriting)
-            pictures.append(["file": file, "method": "Original product capture bytes after native pixel comparison",
+            pictures.append(["file": file, "method": "Original product capture bytes; comparison outcome recorded separately",
                 "pixelsWide": image.width, "pixelsHigh": image.height,
                 "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
         }
@@ -202,19 +202,26 @@ import RiftletCapture
                     try await picture("03-highlight-window-\(index + 1)", overlay,
                         detail: ["expectedTargetWindowID": item.windowID, "expectedTargetFrame": NSStringFromRect(item.rect)])
                 }
-                try await mouse(in: overlay, at: point, movePointer: stationaryPoint == nil)
+                var hitEvidence: [String: Any] = [:]
+                try await mouse(in: overlay, at: point, movePointer: stationaryPoint == nil, betweenButtons: {
+                    hitEvidence = windowHitEvidence(at: NSEvent.mouseLocation)
+                })
                 try await settle { try await store.assets(includeUsed: true).count == index + 1 }
                 try require("continuous-shot-\(index + 1)", modules.tray.captureSelection == .window)
                 guard let row = try await store.assets(includeUsed: true).max(by: { $0.sequence < $1.sequence }) else { throw Failure("Captured asset missing") }
                 let actual = library.appendingPathComponent("media").appendingPathComponent(row.image.fileName)
+                // Preserve the original even when comparison fails; a thumbnail
+                // and a false sameSize flag cannot diagnose wrong-window capture.
+                try retainOriginal(actual, name: "window-\(index + 1)-product")
                 let reference = output.appendingPathComponent("window-\(index + 1)-system-reference.png")
                 try systemCapture(number: item.windowID, to: reference)
                 let match = try compare(actual, reference)
                 try require("window-\(index + 1)-native-match", match.sameSize && match.difference < 0.015,
                     detail: ["windowID": item.windowID, "ownerPID": item.ownerPID, "displayID": item.displayID,
                              "backingScale": item.scale, "windowLevel": item.level,
+                             "expectedFrame": NSStringFromRect(item.rect), "mouseDown": hitEvidence,
+                             "actualPixels": match.actualPixels, "referencePixels": match.referencePixels,
                              "sameSize": match.sameSize, "pixelDifferenceFraction": match.difference])
-                try retainOriginal(actual, name: "window-\(index + 1)-product")
                 try await picture("04-shot-\(index + 1)-natural-layout", panel)
                 if index == 0 {
                     // Exercise the compact latest end with exactly one expired
@@ -298,6 +305,7 @@ import RiftletCapture
             expectedCaptures += 1
             try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
             let regionProduct = try await latestCapture()
+            try retainOriginal(regionProduct, name: "region-product")
             try require("real-region-drag-keeps-session", modules.tray.captureSelection == .region)
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
@@ -309,8 +317,8 @@ import RiftletCapture
             let regionMatch = try compare(regionProduct, regionReference)
             try require("region-native-pixels-and-bounds", regionMatch.sameSize && regionMatch.difference < 0.015,
                 detail: ["rect": NSStringFromRect(region), "displayID": regionWindow.displayID,
+                         "actualPixels": regionMatch.actualPixels, "referencePixels": regionMatch.referencePixels,
                          "sameSize": regionMatch.sameSize, "pixelDifferenceFraction": regionMatch.difference])
-            try retainOriginal(regionProduct, name: "region-product")
             let before = try await store.assets(includeUsed: true).count
             try await Task.sleep(for: .milliseconds(300))
             let after = try await store.assets(includeUsed: true).count
@@ -347,14 +355,15 @@ import RiftletCapture
             try await settle { modules.tray.captureSelection == nil }
             for (cover, product) in fullScreens {
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: false)
+                try retainOriginal(product, name: "full-screen-\(cover.displayID)-product")
                 let reference = output.appendingPathComponent("full-screen-\(cover.displayID)-system-reference.png")
                 try systemCapture(rect: cover.rect, to: reference)
                 let match = try compare(product, reference)
                 try require("full-screen-\(cover.displayID)-native-match", match.sameSize && match.difference < 0.015,
                     detail: ["displayID": cover.displayID, "backingScale": cover.scale,
                         "screenRect": NSStringFromRect(cover.rect), "sameSize": match.sameSize,
+                        "actualPixels": match.actualPixels, "referencePixels": match.referencePixels,
                         "pixelDifferenceFraction": match.difference])
-                try retainOriginal(product, name: "full-screen-\(cover.displayID)-product")
             }
             try await targetCommand("unprotect")
             panel.appearance = NSAppearance(named: .darkAqua)
@@ -455,6 +464,27 @@ import RiftletCapture
         if settle { try await Task.sleep(for: .milliseconds(100)) }
         guard upDelivered else { throw Failure("Desktop mouse-up did not reach the intended visible window") }
     }
+    /// Record compositor candidates at the actual down point, preserving z-order
+    /// without retaining other applications' titles or pixel contents.
+    private static func windowHitEvidence(at point: NSPoint) -> [String: Any] {
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let quartz = CGPoint(x: point.x, y: top - point.y)
+        let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] ?? []
+        let hits: [[String: Any]] = rows.enumerated().compactMap { order, row in
+            guard let values = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
+            var frame = CGRect.zero
+            guard CGRectMakeWithDictionaryRepresentation(values as CFDictionary, &frame), frame.contains(quartz) else { return nil }
+            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0
+            let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
+            let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0
+            return ["frontToBack": order, "windowID": (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value ?? 0,
+                    "ownerPID": pid, "hostOwned": pid == getpid(), "layer": layer,
+                    "alpha": alpha.isFinite ? alpha : 0, "quartzBounds": NSStringFromRect(frame),
+                    "reservedSystemLayer": [Int(CGWindowLevelForKey(.dockWindow)), NSWindow.Level.mainMenu.rawValue,
+                        NSWindow.Level.statusBar.rawValue].contains(layer)]
+        }
+        return ["appKitPoint": NSStringFromPoint(point), "quartzPoint": NSStringFromPoint(quartz), "frontToBackHits": hits]
+    }
     /// Validate actual compositor coverage before any screen/region capture.
     /// Host surfaces may be ignored only by the production host-excluding path,
     /// never by the independent raw screen reference captured after cancellation.
@@ -499,13 +529,15 @@ import RiftletCapture
         try process.run(); process.waitUntilExit()
         if process.terminationStatus != 0 { throw Failure("Native screen reference capture failed") }
     }
-    private static func compare(_ a: URL, _ b: URL) throws -> (sameSize: Bool, difference: Double) {
+    private static func compare(_ a: URL, _ b: URL) throws ->
+        (sameSize: Bool, difference: Double, actualPixels: [Int], referencePixels: [Int]) {
         func image(_ url: URL) throws -> CGImage {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw Failure("Image decode failed") }
             return image
         }
         let first = try image(a), second = try image(b)
-        guard first.width == second.width && first.height == second.height else { return (false, 1) }
+        let actual = [first.width, first.height], reference = [second.width, second.height]
+        guard actual == reference else { return (false, 1, actual, reference) }
         func pixels(_ image: CGImage) -> [UInt8] {
             var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
             bytes.withUnsafeMutableBytes { memory in
@@ -519,7 +551,7 @@ import RiftletCapture
         let different = zip(x, y).reduce(into: 0) { count, values in
             if abs(Int(values.0) - Int(values.1)) > 8 { count += 1 }
         }
-        return (true, Double(different) / Double(x.count))
+        return (true, Double(different) / Double(x.count), actual, reference)
     }
     private static func animationFrames(_ window: NSWindow, output: URL,
         switchMode: @MainActor () async throws -> Void) async throws -> [AnimationFrame] {

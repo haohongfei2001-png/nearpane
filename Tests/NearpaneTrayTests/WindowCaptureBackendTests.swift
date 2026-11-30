@@ -57,6 +57,35 @@ struct WindowCaptureBackendTests {
         #expect(InteractiveScreenshotGeometry.quartzRect(fromAppKit: selected.rect, primaryScreenTop: 900) == external)
     }
 
+    @Test func fullDisplayDockHostCannotStealAnApplicationWindowHit() throws {
+        // Native CI 0719: hovering the 390x248 fixture highlighted the complete
+        // 1024x768 display and captured a Dock strip. The system host's bounds
+        // are not the visible Dock pixels and cannot define an app-window hit.
+        let display = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        let fixture = CGRect(x: 45, y: 228, width: 390, height: 248)
+        let system = [
+            record(90, pid: 900, layer: Int(CGWindowLevelForKey(.dockWindow)), rect: display),
+            record(91, pid: 901, layer: NSWindow.Level.mainMenu.rawValue, rect: display),
+            record(92, pid: 902, layer: NSWindow.Level.statusBar.rawValue, rect: display)
+        ]
+        let point = CGPoint(x: 80, y: 332)
+        let ordinary = InteractiveScreenshotWindowDiscovery.windows(from: system + [record(31, rect: fixture)],
+            primaryScreenTop: 768, excludingPID: 99)
+        #expect(ordinary.map(\.id) == [31])
+        #expect(ordinary.first(where: { $0.rect.contains(point) })?.id == 31)
+        // System-layer exclusions must not restore the old <=floating cutoff.
+        let appPanels = [
+            record(32, layer: NSWindow.Level.popUpMenu.rawValue, rect: fixture),
+            record(33, layer: NSWindow.Level.modalPanel.rawValue, rect: fixture),
+            record(34, layer: Int(CGWindowLevelForKey(.utilityWindow)), rect: fixture),
+            record(31, rect: fixture)
+        ]
+        let panels = InteractiveScreenshotWindowDiscovery.windows(from: system + appPanels,
+            primaryScreenTop: 768, excludingPID: 99)
+        #expect(panels.map(\.id) == [32, 33, 34, 31])
+        #expect(panels.first(where: { $0.rect.contains(point) })?.id == 32)
+    }
+
     private struct NativeOutputFixture {
         let root: URL
         let executable: URL
