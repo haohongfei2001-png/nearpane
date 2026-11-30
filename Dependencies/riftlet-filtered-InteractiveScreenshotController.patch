@@ -1,11 +1,18 @@
---- a/InteractiveScreenshotController.swift
-+++ b/InteractiveScreenshotController.swift
-@@ -57,0 +58 @@
+--- InteractiveScreenshotController.swift
++++ InteractiveScreenshotController.swift
+@@ -13 +13,5 @@
+-    public static var selectionWindowLevel: NSWindow.Level { .statusBar }
++    // Selection must receive real input above every eligible app popup (101).
++    // The in-place cancel board remains exactly one level above selection.
++    public static var selectionWindowLevel: NSWindow.Level {
++        NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
++    }
+@@ -57,0 +62 @@
 +    private var windowHighlightTask: Task<Void, Never>?
-@@ -72 +73 @@
+@@ -72 +77 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
-@@ -118 +119,23 @@
+@@ -118 +123,23 @@
 -        if presentsPanels { rebuildPanels() }
 +        if presentsPanels {
 +            rebuildPanels()
@@ -30,11 +37,11 @@
 +                }
 +            }
 +        }
-@@ -174,0 +198 @@
+@@ -174,0 +202 @@
 +        windowHighlightTask?.cancel(); windowHighlightTask = nil
-@@ -300,0 +325 @@
+@@ -300,0 +329 @@
 +        var selectedWindow = selected.window
-@@ -308,2 +333,5 @@
+@@ -308,2 +337,5 @@
 -                  current == original else { setHighlight(nil); return }
 -            rect = original.rect
 +                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
@@ -42,12 +49,12 @@
 +            // current bounds, never substitute the first window of its app.
 +            selectedWindow = current
 +            rect = current.rect
-@@ -321 +349 @@
+@@ -321 +353 @@
 -            window: selected.window, topology: currentDisplays))
 +            window: selectedWindow, topology: currentDisplays))
-@@ -352,0 +381 @@
+@@ -352,0 +385 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-@@ -367 +396,6 @@
+@@ -367 +400,6 @@
 -                self.onCapture?(result)
 +                guard let onCapture = self.onCapture else { return }
 +                // There is no suspension or state callback between admission
@@ -55,17 +62,17 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-@@ -390 +424 @@
+@@ -390 +428 @@
 -            guard windows().contains(selected) else {
 +            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
-@@ -400 +434,2 @@
+@@ -400 +438,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window && !capturer.excludesHostWindows
 +        if hideHost {
-@@ -410 +445 @@
+@@ -410 +449 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-@@ -459,14 +494,2 @@
+@@ -459,14 +498,2 @@
 -        let ownPID = ProcessInfo.processInfo.processIdentifier
 -        return info.compactMap { value in
 -            guard let id = (value[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
@@ -82,3 +89,9 @@
 -        }
 +        return InteractiveScreenshotWindowDiscovery.windows(from: info, primaryScreenTop: top,
 +            excludingPID: ProcessInfo.processInfo.processIdentifier)
+@@ -486 +512,0 @@
+-        level = InteractiveScreenshotController.selectionWindowLevel
+@@ -488,0 +515,3 @@
++        // AppKit resets a newly floating NSPanel to the floating level (3).
++        // Assign the intended selection level after enabling that behavior.
++        level = InteractiveScreenshotController.selectionWindowLevel

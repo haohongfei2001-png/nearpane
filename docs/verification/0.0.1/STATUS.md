@@ -61,3 +61,10 @@ The production entry has no countdown option (delay is zero); countdown cancella
 - The 103 clean-install driver now binds the current version and build instead of rejecting everything except 0.0.0. Existing source, signature, binary and application-copy checks remain required.
 - Both `f05bcf2` and `6a445b7` passed optimized application compilation. Debug validation exposed bounded fixture-only Swift concurrency issues (directory enumeration and a menu Timer callback); those are corrected without changing product assertions.
 - For this release branch, the focused V2.3 native job now runs first. Unreleased Notes does not consume its runners, and the full release build remains a required explicit dispatch on the final passing revision before signing. This changes execution order, not release qualification.
+
+## Native checkpoint `7ba57bd`
+
+- CI run [46449521085](https://github.com/haohongfei2001-png/nearpane/actions/runs/46449521085) passed 177 scoped tests and packaged the candidate. The first independently owned window now produces the same 458×316 PNG pixels as native system capture (`pixelDifferenceFraction = 0`), while the raw WindowServer list still contains the display-sized Dock host. Its actual hover border matches the target window.
+- The single-image expiry, native history scroll and return to the latest end passed. The run then stopped during restoration of the display lifetime / next capture session. Its 223pt clip width exposed a real scrollbar-induced single-column layout; correction and fresh-frame input validation are in progress. The run is not PASS.
+- The authorized Mac built the same clean revision using its existing 26.5 SDK. Its 27 SDK lacks the SwiftUI StateMacro plugin; no product change or global SDK change was needed. Native acceptance must execute from a canonical Users checkout because Foundation normalizes private temporary paths differently. The isolation guards remain unchanged.
+- Signing identity, the existing `Riftlet-Notary` profile and the pinned Sparkle 2.10.1 archive are available. No 103 release or production feed has been published.

@@ -77,13 +77,25 @@ import RiftletCapture
             checks.append(["name": name, "passed": passed, "detail": detail])
             if !passed { throw Failure(name) }
         }
-        func settle(_ predicate: @MainActor () async throws -> Bool) async throws {
+        func settle(_ phase: String = "native-state", line: UInt = #line,
+                    _ predicate: @MainActor () async throws -> Bool) async throws {
             let deadline = ContinuousClock.now.advanced(by: .seconds(12))
             while ContinuousClock.now < deadline {
                 if try await predicate() { return }
                 try await Task.sleep(for: .milliseconds(40))
             }
-            throw Failure("Native state timed out: " + (modules.tray.issue ?? "no product error reported"))
+            var detail: [String: Any] = ["phase": phase, "sourceLine": line,
+                "captureMode": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle", "expanded": modules.tray.expanded,
+                "visibleScreenshotCount": modules.tray.visibleIDs.count, "rowCount": modules.tray.rowCount,
+                "productIssue": modules.tray.issue ?? "none"]
+            if let panel = edge.window {
+                detail["panelFrame"] = NSStringFromRect(panel.frame)
+                if let scroll = collectionScroll(panel.contentView), let viewport = try? warehouseViewport(scroll) {
+                    detail["warehouse"] = viewport.receipt
+                }
+            }
+            checks.append(["name": "timeout-" + phase, "passed": false, "detail": detail])
+            throw Failure("Native state timed out at \(phase) (line \(line)): " + (modules.tray.issue ?? "no product error reported"))
         }
         func picture(_ name: String, _ window: NSWindow, detail: [String: Any] = [:]) async throws {
             var item = try await UnifiedWorkbenchAcceptance.capture(window, name: name, to: output)
@@ -104,7 +116,7 @@ import RiftletCapture
             let bytes = try JSONSerialization.data(withJSONObject: ["id": id, "nonce": session.directory.lastPathComponent,
                 "action": action, "index": index])
             try bytes.write(to: targetURL.deletingLastPathComponent().appendingPathComponent("targets-command.json"), options: .atomic)
-            try await settle { try readTargets().command == id }
+            try await settle("target-command-" + action) { try readTargets().command == id }
         }
         func selectionOverlay(at point: NSPoint) throws -> NSWindow {
             guard let overlay = NSApp.windows.first(where: {
@@ -153,12 +165,15 @@ import RiftletCapture
             guard let panel = edge.window else { throw Failure("Production panel missing") }
             panel.appearance = NSAppearance(named: .aqua)
             try await picture("01-empty-two-modules", panel)
+            guard let emptyScroll = collectionScroll(panel.contentView) else { throw Failure("Empty warehouse missing") }
+            let empty = try warehouseViewport(emptyScroll)
+            try require("empty-board-two-visible-entry-columns", empty.twoColumnEntries, detail: empty.receipt)
             try require("only-two-modules", Set(host.registry.preferences.filter(\.enabled).map(\.id)) == PublicReleasePreset.moduleIDs)
             try require("safe-edge-position", abs(safe.maxX - panel.frame.maxX - WorkbenchVisualPolicy.outerEdgeInset) <= 1,
                         detail: ["panel": NSStringFromRect(panel.frame), "safeFrame": NSStringFromRect(safe)])
             try require("safe-top-position", abs(safe.maxY - panel.frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 1)
             _ = modules.installLyricsVerificationState("paused")
-            try await settle { modules.lyricsVerificationHeight > 0 }
+            try await settle("paused-lyrics-retained") { modules.lyricsVerificationHeight > 0 }
             try await picture("02-paused-retained", panel)
             _ = modules.installLyricsVerificationState("playing")
             guard CGPreflightScreenCaptureAccess() else { throw Failure("Screen capture permission unavailable; no synthetic PASS or permission bypass") }
@@ -167,16 +182,17 @@ import RiftletCapture
             let external = try readTargets()
             panel.orderFrontRegardless()
             try await click("tray-camera-entry", in: panel)
-            try await settle { modules.tray.captureSelection == .window }
+            try await settle("default-window-session-started") { modules.tray.captureSelection == .window }
             try await picture("03-default-window-cancel", panel)
             let captures = external.windows.map(\.index) + [0]
             for (index, targetIndex) in captures.enumerated() {
+                try await targetCommand("front", index: targetIndex)
                 var stationaryPoint: NSPoint?
                 if index == external.windows.count {
                     guard let original = try readTargets().windows.first(where: { $0.index == targetIndex && $0.visible }) else {
                         throw Failure("Moving target missing")
                     }
-                    let point = NSPoint(x: original.rect.minX + 35, y: original.rect.minY + 40)
+                    let point = try await visibleFixturePoint(original)
                     _ = await UnifiedWorkbenchAcceptance.movePointer(to: point)
                     try await picture("03-highlight-before-window-move", selectionOverlay(at: point),
                         detail: ["expectedTargetWindowID": original.windowID, "expectedTargetFrame": NSStringFromRect(original.rect)])
@@ -194,10 +210,19 @@ import RiftletCapture
                 guard let item = try readTargets().windows.first(where: { $0.index == targetIndex && $0.visible }) else { throw Failure("Target disappeared") }
                 let observed = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] ?? []
                 try require("independent-target-\(index)", observed.contains { ($0[kCGWindowNumber as String] as? Int) == item.windowID &&
-                    ($0[kCGWindowOwnerPID as String] as? Int32) == item.ownerPID })
-                let point = stationaryPoint ?? CGPoint(x: item.rect.minX + 35, y: item.rect.minY + 40)
+                    ($0[kCGWindowOwnerPID as String] as? Int32) == item.ownerPID },
+                    detail: ["windowID": item.windowID, "ownerPID": item.ownerPID, "actualFrame": NSStringFromRect(item.rect)])
+                let point = try await visibleFixturePoint(item, stationary: stationaryPoint)
                 let overlay = try selectionOverlay(at: point)
-                if index == 0 || item.level == NSWindow.Level.modalPanel.rawValue {
+                let overlayLayer = observed.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == overlay.windowNumber }
+                    .flatMap { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue }
+                let controlsLayer = observed.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == panel.windowNumber }
+                    .flatMap { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue }
+                try require("window-\(index + 1)-native-input-layers",
+                    overlayLayer == InteractiveScreenshotController.selectionWindowLevel.rawValue &&
+                    controlsLayer == InteractiveScreenshotController.controlsWindowLevel.rawValue && (overlayLayer ?? -1) > item.level,
+                    detail: ["selection": overlayLayer ?? -1, "cancelBoard": controlsLayer ?? -1, "target": item.level])
+                if index == 0 || item.level == NSWindow.Level.modalPanel.rawValue || item.level == NSWindow.Level.popUpMenu.rawValue {
                     _ = await UnifiedWorkbenchAcceptance.movePointer(to: point)
                     try await picture("03-highlight-window-\(index + 1)", overlay,
                         detail: ["expectedTargetWindowID": item.windowID, "expectedTargetFrame": NSStringFromRect(item.rect)])
@@ -206,7 +231,7 @@ import RiftletCapture
                 try await mouse(in: overlay, at: point, movePointer: stationaryPoint == nil, betweenButtons: {
                     hitEvidence = windowHitEvidence(at: NSEvent.mouseLocation)
                 })
-                try await settle { try await store.assets(includeUsed: true).count == index + 1 }
+                try await settle("window-\(index + 1)-asset-arrived") { try await store.assets(includeUsed: true).count == index + 1 }
                 try require("continuous-shot-\(index + 1)", modules.tray.captureSelection == .window)
                 guard let row = try await store.assets(includeUsed: true).max(by: { $0.sequence < $1.sequence }) else { throw Failure("Captured asset missing") }
                 let actual = library.appendingPathComponent("media").appendingPathComponent(row.image.fileName)
@@ -227,13 +252,13 @@ import RiftletCapture
                     // Exercise the compact latest end with exactly one expired
                     // asset, before a larger warehouse can mask a scroll clamp.
                     try await click("tray-capture-cancel", in: panel)
-                    try await settle { modules.tray.captureSelection == nil }
+                    try await settle("single-shot-session-cancelled") { modules.tray.captureSelection == nil }
                     modules.tray.setScreenshotDisplaySeconds(10)
-                    try await settle { modules.tray.visibleIDs.isEmpty }
+                    try await settle("single-shot-expired") { modules.tray.visibleIDs.isEmpty }
                     try await Task.sleep(for: .milliseconds(200))
                     guard let singleScroll = collectionScroll(panel.contentView) else { throw Failure("Single-asset warehouse missing") }
                     let compact = try warehouseViewport(singleScroll)
-                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && modules.tray.rowCount == 1,
+                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && compact.twoColumnEntries && modules.tray.rowCount == 1,
                         detail: compact.receipt)
                     try await picture("04-single-expired-latest-empty", panel)
                     try await scrollWarehouse(singleScroll, in: panel, towardHistory: true) {
@@ -247,27 +272,31 @@ import RiftletCapture
                     try await scrollWarehouse(singleScroll, in: panel, towardHistory: false) {
                         singleScroll.contentView.bounds.minY <= 0.5
                     }
-                    try await settle { modules.tray.rowCount == 1 }
+                    try await settle("single-shot-returned-to-compact-latest") { modules.tray.rowCount == 1 }
                     let returned = try warehouseViewport(singleScroll)
                     let singleRetained = try await store.assets(includeUsed: true).count
-                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && singleRetained == 1,
+                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && returned.twoColumnEntries && singleRetained == 1,
                         detail: returned.receipt)
                     try await picture("04-single-expired-latest-restored", panel)
                     // Restore the fixture's chosen setting through the same
                     // production API, then start a new explicit user session.
                     modules.tray.setScreenshotDisplaySeconds(120)
-                    try await settle { modules.tray.visibleIDs.count == 1 }
+                    try await settle("single-shot-visibility-restored") { modules.tray.visibleIDs.count == 1 }
                     try await click("tray-camera-entry", in: panel)
-                    try await settle { modules.tray.captureSelection == .window }
+                    try await settle("window-session-restarted-after-expiry") { modules.tray.captureSelection == .window }
                 }
             }
             var expectedCaptures = captures.count
             // Close an overlapping modal after the real down event. Releasing
             // on the now-exposed sibling must not silently capture that sibling.
-            guard let closing = try readTargets().windows.first(where: { $0.visible && $0.level == NSWindow.Level.modalPanel.rawValue }) else {
+            guard let closingIndex = try readTargets().windows.first(where: { $0.visible && $0.level == NSWindow.Level.modalPanel.rawValue })?.index else {
                 throw Failure("Overlapping modal target missing")
             }
-            let closingPoint = NSPoint(x: closing.rect.minX + 35, y: closing.rect.minY + 40)
+            try await targetCommand("front", index: closingIndex)
+            guard let closing = try readTargets().windows.first(where: { $0.index == closingIndex && $0.visible }) else {
+                throw Failure("Positioned modal target missing")
+            }
+            let closingPoint = try await visibleFixturePoint(closing)
             try await mouse(in: selectionOverlay(at: closingPoint), at: closingPoint, betweenButtons: {
                 try await targetCommand("close", index: closing.index)
                 try await settle {
@@ -280,6 +309,17 @@ import RiftletCapture
             let afterClosedWindow = try await store.assets(includeUsed: true).count
             try require("closed-window-never-falls-through-to-sibling", afterClosedWindow == expectedCaptures && modules.tray.captureSelection == .window,
                 detail: ["closedWindowID": closing.windowID, "ownerPID": closing.ownerPID])
+            // Dock identity has now been exercised while the Dock was visible.
+            // End that real session before changing the fixture presentation;
+            // screen-parameter notifications must not invalidate a live gesture.
+            try await click("tray-capture-cancel", in: panel)
+            try await settle("window-session-ended-before-private-desktop") { modules.tray.captureSelection == nil }
+            let privacy = try await ExperienceV23DesktopPrivacy.begin()
+            defer { privacy.restore() }
+            try require("temporary-protected-desktop", NSApp.isActive && NSApp.currentSystemPresentationOptions.contains(.hideDock),
+                detail: privacy.receipt)
+            try await click("tray-camera-entry", in: panel)
+            try await settle("window-session-for-protected-region") { modules.tray.captureSelection == .window }
             guard let regionFrame = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-mode-region", in: panel) else {
                 throw Failure("Region mode hit frame missing")
             }
@@ -366,6 +406,7 @@ import RiftletCapture
                         "pixelDifferenceFraction": match.difference])
             }
             try await targetCommand("unprotect")
+            privacy.restore()
             panel.appearance = NSAppearance(named: .darkAqua)
             try await picture("06-populated-dark", panel)
             let importer = PrivateAssetImporter(privateRoot: library, store: store)
@@ -404,17 +445,42 @@ import RiftletCapture
             try await picture("08-expired-history-retained", panel)
             receipt("PASS")
         } catch {
+            if let evidence = ExperienceV23DesktopPrivacy.failureMetadata(error) {
+                checks.append(["name": "protected-desktop-refusal", "passed": false, "detail": evidence])
+            }
             if let panel = edge.window, panel.isVisible { try? await picture("failed-native-state", panel) }
             receipt("FAIL", error: error.localizedDescription); throw error
         }
     }
     private static func click(_ identifier: String, in window: NSWindow) async throws {
-        guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window), frame.width >= 20, frame.height >= 20 else { throw Failure("Missing hit frame: " + identifier) }
-        try await mouse(in: window, at: NSPoint(x: frame.midX, y: frame.midY))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        func same(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
+                abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
+        }
+        // Moving the pointer yields for real AppKit hover delivery. A model
+        // predicate may pass before its SwiftUI/collection reflow has finished,
+        // so re-read the exact native control after that yield, before clicking.
+        while ContinuousClock.now < deadline {
+            guard window.isVisible, let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+                  frame.width >= 20, frame.height >= 20 else {
+                try await Task.sleep(for: .milliseconds(40)); continue
+            }
+            let panelFrame = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
+            guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer could not reach " + identifier) }
+            try await Task.sleep(for: .milliseconds(60))
+            guard let current = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+                  same(frame, current), same(panelFrame, window.frame),
+                  hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
+            try await mouse(in: window, at: point, movePointer: false, expectedControl: identifier)
+            return
+        }
+        throw Failure("Visible hit frame did not stabilize before physical click: " + identifier)
     }
     private static func mouse(in window: NSWindow, at point: NSPoint, movePointer: Bool = true, settle: Bool = true,
-        betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
-        try await gesture(in: window, points: [point], movePointer: movePointer, settle: settle, betweenButtons: betweenButtons)
+        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
+        try await gesture(in: window, points: [point], movePointer: movePointer, settle: settle,
+                          expectedControl: expectedControl, betweenButtons: betweenButtons)
     }
     private static func drag(in window: NSWindow, from start: NSPoint, to end: NSPoint) async throws {
         let points = (0...6).map { step in
@@ -424,17 +490,23 @@ import RiftletCapture
         try await gesture(in: window, points: points, movePointer: true, settle: true)
     }
     private static func gesture(in window: NSWindow, points: [NSPoint], movePointer: Bool, settle: Bool,
-        betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
+        expectedControl: String? = nil, betweenButtons: (@MainActor () async throws -> Void)? = nil) async throws {
         guard let start = points.first, let end = points.last, let content = window.contentView else { throw Failure("Gesture target missing") }
         if movePointer, !(await UnifiedWorkbenchAcceptance.movePointer(to: start)) { throw Failure("Pointer could not reach gesture target") }
         guard points.allSatisfy({ content.bounds.contains(content.convert(window.convertPoint(fromScreen: $0), from: nil)) }) else {
             throw Failure("Hit outside window")
         }
-        var downDelivered = false, upDelivered = false
+        var downDelivered = false, upDelivered = false, intendedControlHit = expectedControl == nil
         let observer = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
             MainActor.assumeIsolated {
                 if event.windowNumber == window.windowNumber {
-                    if event.type == .leftMouseDown { downDelivered = true }
+                    if event.type == .leftMouseDown {
+                        downDelivered = true
+                        if let expectedControl {
+                            let point = window.convertPoint(toScreen: event.locationInWindow)
+                            intendedControlHit = UnifiedWorkbenchAcceptance.nativeControlFrame(expectedControl, in: window)?.contains(point) == true
+                        }
+                    }
                     if event.type == .leftMouseUp { upDelivered = true }
                 }
             }
@@ -454,6 +526,7 @@ import RiftletCapture
         try post(.leftMouseDown, at: start)
         try await Task.sleep(for: .milliseconds(30))
         guard downDelivered else { throw Failure("Desktop mouse-down did not reach the intended visible window") }
+        guard intendedControlHit else { throw Failure("Physical mouse-down missed current control frame: " + (expectedControl ?? "unknown")) }
         try await betweenButtons?()
         for point in points.dropFirst() {
             try post(.leftMouseDragged, at: point)
@@ -463,6 +536,46 @@ import RiftletCapture
         try await Task.sleep(for: .milliseconds(30))
         if settle { try await Task.sleep(for: .milliseconds(100)) }
         guard upDelivered else { throw Failure("Desktop mouse-up did not reach the intended visible window") }
+    }
+    /// Fixture placement is not an assumption about what the desktop exposes.
+    /// Prefer the center (including owned-window overlap), then other inset
+    /// points; the expected ID/PID must actually be first in compositor order.
+    /// A stationary-pointer scenario is never repaired by choosing a new point.
+    private static func visibleFixturePoint(_ target: TargetManifest.Window, stationary: NSPoint? = nil) async throws -> NSPoint {
+        let fractions: [CGFloat] = [0.5, 0.15, 0.85]
+        let candidates: [NSPoint] = stationary.map { [$0] } ?? fractions.flatMap { y in
+            fractions.map { x in
+                NSPoint(x: target.rect.minX + target.rect.width * x, y: target.rect.minY + target.rect.height * y)
+            }
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while ContinuousClock.now < deadline {
+            if let primary = NSScreen.screens.first,
+               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]] {
+                let windows: [(id: Int, pid: Int32, frame: CGRect)] = rows.compactMap { row in
+                    guard let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                          let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0, pid != getpid(),
+                          let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue, layer >= 0,
+                          ![Int(CGWindowLevelForKey(.dockWindow)), NSWindow.Level.mainMenu.rawValue,
+                            NSWindow.Level.statusBar.rawValue].contains(layer),
+                          let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue, alpha.isFinite, alpha > 0.001,
+                          let values = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
+                    var quartz = CGRect.zero
+                    guard CGRectMakeWithDictionaryRepresentation(values as CFDictionary, &quartz) else { return nil }
+                    let frame = CGRect(x: quartz.minX, y: primary.frame.maxY - quartz.maxY, width: quartz.width, height: quartz.height)
+                    return (id, pid, frame)
+                }
+                if windows.contains(where: { $0.id == target.windowID && $0.pid == target.ownerPID && $0.frame == target.rect }) {
+                    for point in candidates where target.rect.contains(point) {
+                        if let top = windows.first(where: { $0.frame.contains(point) }), top.id == target.windowID, top.pid == target.ownerPID {
+                            return point
+                        }
+                    }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw Failure("Owned fixture window \(target.windowID) has no verified reachable hit point at \(NSStringFromRect(target.rect)); product capture was not requested")
     }
     /// Record compositor candidates at the actual down point, preserving z-order
     /// without retaining other applications' titles or pixel contents.
@@ -510,7 +623,8 @@ import RiftletCapture
             if ignoringHost, (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() { continue }
             guard ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0.001,
                   let frame = bounds(row), frame.intersects(quartz) else { continue }
-            throw Failure("Another visible surface overlaps the protected capture; no screenshot was requested")
+            if ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row) { continue }
+            throw ExperienceV23DesktopPrivacy.obstruction(row)
         }
     }
     private static func systemCapture(number: Int, to url: URL) throws {
@@ -583,6 +697,12 @@ import RiftletCapture
         let frame: CGRect
         let items: [Item]
         var cameraVisible: Bool { items.contains { $0.identity == "camera" } }
+        var twoColumnEntries: Bool {
+            guard let camera = items.first(where: { $0.identity == "camera" }),
+                  let folder = items.first(where: { $0.identity == "folder" }) else { return false }
+            return abs(camera.frame.minY - folder.frame.minY) <= 0.5 && camera.frame.maxX < folder.frame.minX &&
+                frame.contains(camera.frame) && frame.contains(folder.frame)
+        }
         var shots: [Item] { items.filter { $0.identity.hasPrefix("shot(") } }
         func retains(_ anchor: Item) -> Bool {
             items.contains { $0.identity == anchor.identity && abs($0.relativeY - anchor.relativeY) <= 1.5 }

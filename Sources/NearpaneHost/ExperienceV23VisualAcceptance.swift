@@ -30,6 +30,7 @@ import NearpaneUI
         let original = host.configuration, preferences = host.registry.preferences, mainVisible = mainWindow.isVisible
         let edge = EdgeWindowController(host: host, modules: modules)
         var backdrops: [NSWindow] = [], pictures: [[String: Any]] = [], checks: [[String: Any]] = [], menuScope: [String: Any] = [:]
+        var desktopPrivacy: [String: Any] = [:]
         var externalPID: Int32?
         if let path = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_TARGETS"] {
             let value = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any]
@@ -46,12 +47,16 @@ import NearpaneUI
         func receipt(_ status: String, error: Error? = nil) throws {
             var result: [String: Any] = ["schema": 1, "status": status, "checks": checks, "pictures": pictures, "menu": menuScope,
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
-                "scope": "Production EdgeWindowController; actual native material frames and WindowServer pixels; isolated lyric fixture, not real-player qualification",
-                "profile": "Same nonce-bound disposable host; module/display preferences restored; user profile and OS settings untouched",
-                "privacy": "Opaque owned floating-level desktop cover; only own PID, nonce-authenticated targets and top menu-bar surfaces may precede it",
+                "scope": "Production EdgeWindowController with Dock temporarily hidden; actual native material frames and WindowServer pixels; isolated lyric fixture, not real-player or normal-Dock avoidance qualification",
+                "profile": "Same nonce-bound disposable host; module/display preferences and application presentation options restored; user profile and persistent OS settings untouched",
+                "privacy": "Opaque owned floating-level desktop cover; only own PID, nonce-authenticated targets and authenticated bounded system menu-bar surfaces may precede it",
+                "desktopPrivacy": desktopPrivacy,
                 "availableDisplays": NSScreen.screens.map { ["frame": NSStringFromRect($0.frame), "visibleFrame": NSStringFromRect($0.visibleFrame), "backingScale": $0.backingScaleFactor] },
                 "renderFallback": false, "composited": false, "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency]
-            if let error { result["error"] = error.localizedDescription }
+            if let error {
+                result["error"] = error.localizedDescription
+                result["privacyObstruction"] = ExperienceV23DesktopPrivacy.failureMetadata(error)
+            }
             try JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]).write(to: output.appendingPathComponent("visual-receipt.json"), options: .atomic)
         }
         func require(_ name: String, _ passed: Bool, _ detail: [String: Any]) throws {
@@ -59,6 +64,9 @@ import NearpaneUI
             if !passed { throw Failure(name) }
         }
         do {
+            let privacy = try await ExperienceV23DesktopPrivacy.begin()
+            defer { privacy.restore() }
+            desktopPrivacy = privacy.receipt
             mainWindow.orderOut(nil)
             for screen in NSScreen.screens {
                 let cover = NSWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),
@@ -148,17 +156,15 @@ import NearpaneUI
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
               let index = rows.firstIndex(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == backdrop.windowNumber && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }) else { throw Failure("Privacy backdrop not observed by WindowServer") }
-        let display = CGDisplayBounds(number.uint32Value), menuHeight = screen.frame.maxY - screen.visibleFrame.maxY
+        let display = CGDisplayBounds(number.uint32Value)
         guard backdrop.isOpaque, backdrop.level == .floating, let cover = bounds(rows[index]), cover.contains(display),
               ((rows[index][kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) >= 0.999 else { throw Failure("Opaque backdrop does not cover actual display") }
-        let menuStrip = CGRect(x: display.minX, y: display.minY, width: display.width, height: menuHeight)
         for row in rows.prefix(index) {
             guard ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0.001, let rect = bounds(row), rect.intersects(display) else { continue }
             let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
             if pid == getpid() || (externalPID != nil && pid == externalPID) { continue }
-            let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
-            if layer >= NSWindow.Level.mainMenu.rawValue && layer <= NSWindow.Level.statusBar.rawValue && menuStrip.contains(rect.intersection(display)) { continue }
-            throw Failure("Foreign surface above privacy backdrop; screenshot suppressed")
+            if ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row) { continue }
+            throw ExperienceV23DesktopPrivacy.obstruction(row)
         }
         return display
     }

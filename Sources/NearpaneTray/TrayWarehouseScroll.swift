@@ -110,6 +110,15 @@ struct TrayWarehouseScroll: NSViewRepresentable {
 
     final class CaptureAwareScrollView: NSScrollView {
         var captureActive = false
+        // AppKit can replace an explicitly selected overlay style when input
+        // devices or the system scroll-bar preference change. A legacy gutter
+        // steals 17pt and wraps these two normal-size columns into one, hiding
+        // the file entry in the compact row. Keep this board's indicator over
+        // its content; wheel, trackpad and native scrollbar access remain intact.
+        override var scrollerStyle: NSScroller.Style {
+            get { super.scrollerStyle }
+            set { super.scrollerStyle = .overlay }
+        }
         override func scrollWheel(with event: NSEvent) {
             // The same visible cancel cover must remain reachable throughout a shot.
             if !captureActive { super.scrollWheel(with: event) }

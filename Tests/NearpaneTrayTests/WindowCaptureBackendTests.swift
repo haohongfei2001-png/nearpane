@@ -6,6 +6,19 @@ import Testing
 import UniformTypeIdentifiers
 @testable import RiftletCapture
 
+@MainActor private final class WindowLevelFixturePermission: InteractiveScreenshotPermissionChecking {
+    func hasAccess() -> Bool { true }
+    func requestAccess() -> Bool { Issue.record("Window-level fixture must not request capture permission"); return false }
+}
+
+@MainActor private final class WindowLevelFixtureCapture: InteractiveScreenshotCapturing {
+    func capture(_ request: InteractiveScreenshotRequest, outputDirectory: URL) async throws -> InteractiveScreenshotFile {
+        Issue.record("Window-level fixture must not capture any pixels")
+        throw CancellationError()
+    }
+    func cancel() {}
+}
+
 /// Deterministic metadata/process regressions. Native selection and actual
 /// window pixels are separately checked by the disposable desktop harness.
 @MainActor @Suite(.serialized, .timeLimit(.minutes(1)))
@@ -84,6 +97,30 @@ struct WindowCaptureBackendTests {
             primaryScreenTop: 768, excludingPID: 99)
         #expect(panels.map(\.id) == [32, 33, 34, 31])
         #expect(panels.first(where: { $0.rect.contains(point) })?.id == 32)
+    }
+
+    @Test func actualSelectionPanelRetainsItsLevelAboveEligiblePopups() async throws {
+        _ = NSApplication.shared
+        let desktop = NSScreen.screens.reduce(CGRect.null) { $0.union($1.frame) }
+        let rect = CGRect(x: desktop.isNull ? 10_000 : desktop.maxX + 2048,
+                          y: desktop.isNull ? 10_000 : desktop.maxY + 2048, width: 160, height: 100)
+        let display = InteractiveScreenshotDisplay(id: 1, frame: rect, quartzFrame: rect, scale: 1)
+        let controller = InteractiveScreenshotController(outputDirectory: FileManager.default.temporaryDirectory,
+            permission: WindowLevelFixturePermission(), capturer: WindowLevelFixtureCapture(),
+            displays: { [display] }, windows: { [] }, presentsPanels: true)
+        controller.start(mode: .window)
+        defer { controller.cancel() }
+        let number = try #require(controller.selectionWindowIDs.first)
+        let panel = try #require(NSApp.windows.first { $0.windowNumber == number } as? NSPanel)
+        #expect(panel.isFloatingPanel && panel.level == InteractiveScreenshotController.selectionWindowLevel)
+        #expect(panel.level.rawValue > NSWindow.Level.popUpMenu.rawValue)
+        #expect(InteractiveScreenshotController.controlsWindowLevel.rawValue > panel.level.rawValue)
+        try await Task.sleep(for: .milliseconds(50))
+        let rows = try #require(CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]])
+        let observed = try #require(rows.first { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number })
+        #expect((observed[kCGWindowLayer as String] as? NSNumber)?.intValue == InteractiveScreenshotController.selectionWindowLevel.rawValue)
+        controller.cancel()
+        #expect(!panel.isVisible && controller.selectionWindowIDs.isEmpty)
     }
 
     private struct NativeOutputFixture {

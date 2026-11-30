@@ -157,6 +157,22 @@ struct TrayWarehouseTests {
         #expect(!item.view.needsPanelToBecomeKey && item.view.acceptsFirstMouse(for: nil))
     }
 
+    @Test func systemScrollerPreferenceCannotConsumeTheSecondColumn() {
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 52))
+        scroll.borderType = .noBorder
+        scroll.hasHorizontalScroller = false
+        scroll.documentView = NSView(frame: NSRect(x: 0, y: 0, width: 240, height: 500))
+        // Reproduce both a late AppKit preference update and rebuilding the
+        // scroller when capture ends, with genuine scrollable native content.
+        for hasScroller in [true, false, true] {
+            scroll.hasVerticalScroller = hasScroller
+            scroll.scrollerStyle = .legacy
+            scroll.tile()
+            #expect(scroll.scrollerStyle == .overlay)
+            #expect(abs(scroll.contentView.bounds.width - 240) <= 0.5)
+        }
+    }
+
     @Test func savedDurationsAndExplicitOffSurviveWithoutOverwritingLegacyOrUnreadableSettings() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-warehouse-settings-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
