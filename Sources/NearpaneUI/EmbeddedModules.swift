@@ -146,8 +146,13 @@ public final class EmbeddedModules {
 
     public let workRect: CandidateWorkRect?
     public let candidate: Bool
-    public init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
-                installation: OfficialModuleStore? = nil) {
+    public convenience init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
+                            installation: OfficialModuleStore? = nil) {
+        self.init(support: support, testSession: testSession, candidate: candidate, boundDraft: boundDraft, installation: installation, cohort: nil)
+    }
+
+    init(support: URL, testSession: URL? = nil, candidate: Bool = false, boundDraft: Bool = false,
+         installation: OfficialModuleStore?, cohort: SignedStageProductCohort?) {
         self.installation = installation
         boundary = installation == nil ? nil : PublicBoundaryAvoidance(support: support)
         self.supportDirectory = support
@@ -170,8 +175,12 @@ public final class EmbeddedModules {
         }
         windowPreviews = WindowContentPreview(readOverview: overview,
             stageGroupProfile: hasStageRuntime ? support : nil,
-            permitsGalleryWindow: { [weak installation] _ in
-                testSession == nil && (installation?.isInstalled(BuiltinCatalog.desktop) ?? !PublicReleasePreset.isActive)
+            permitsGalleryWindow: { [weak installation] window in
+                if let cohort {
+                    return cohort.grant.permits(window: .init(pid: window.pid, birth: window.birth, number: window.number),
+                                                in: cohort.grant.request.scope)
+                }
+                return testSession == nil && (installation?.isInstalled(BuiltinCatalog.desktop) ?? !PublicReleasePreset.isActive)
             })
         self.candidate = candidate
         workRect = candidate && hasStageRuntime ? CandidateWorkRect(support: support.deletingLastPathComponent()) : nil
@@ -219,12 +228,22 @@ public final class EmbeddedModules {
     }
 
     public func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider = UnavailableDesktopProvider()) -> HostSession {
+        makeHost(store: store, provider: provider, cohort: nil)
+    }
+
+    func makeHost(store: any ConfigurationStore, provider: any DesktopObservationProvider, cohort: SignedStageProductCohort?) -> HostSession {
+        windowPreviews.currentDesktop?.stageEngine.productCohort = cohort
         // Every assembled app uses the current product catalog, including local
         // debug/release packages. Lifecycle samples belong to explicit core-test
         // sessions, never to a different bundle identity's sidebar.
         let host = HostSession(store: store, provider: provider, includeSampleModules: false, coreFactories: factories,
                                publicRelease: installation != nil,
-                               moduleMayStart: { [weak installation] id in installation?.permitsStart(id) ?? !PublicReleasePreset.isActive },
+                               moduleMayStart: { [weak installation] id in
+                                   if let cohort {
+                                       return id == BuiltinCatalog.desktop && (try? cohort.installation.enrolledCohortWorker(cohort.grant)) != nil
+                                   }
+                                   return installation?.permitsStart(id) ?? !PublicReleasePreset.isActive
+                               },
                                automaticDesktopRefreshAllowed: { !NativeSidebarNavigation.shared.isDispatching })
         workRect?.connect(to: host)
         if let feed = windowPreviews.currentDesktop {

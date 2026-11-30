@@ -289,6 +289,10 @@ private struct StagePreparedHostWindow: Sendable {
     private let home: OrdinaryDesktopIdentity, engine: StageEngineOwner, lifetime: UUID?
     private var creation: CreatedWindowWatch?
     private var spent = Set<UUID>()
+    private let retainedElement: AXUIElement
+    package func matchesRetainedReceiver(_ original: AXUIElement) -> Bool {
+        CFEqual(retainedElement, original)
+    }
     private let physicalReader: StageHostPhysicalReader
     private enum AccessPhase { case idle, reading, writing }
     private var accessPhase: AccessPhase = .idle
@@ -353,6 +357,7 @@ private struct StagePreparedHostWindow: Sendable {
         self.id = id; self.bundle = bundle; self.owner = owner; self.lifetime = lifetime
         self.home = home; self.engine = engine; self.access = access
         monitor = WindowMonitor(id: id, bundle: bundle, element: original, parent: getppid(), owner: owner, signalParent: false)
+        retainedElement = original
         physicalReader = StageHostPhysicalReader(.init(element: original))
     }
 

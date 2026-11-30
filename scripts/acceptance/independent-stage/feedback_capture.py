@@ -11,7 +11,8 @@ def prepare(output, env):
     binary = output / "feedback-frames"
     with (output / "feedback-observer-build.log").open("x") as log:
         try:
-            build = subprocess.run(["xcrun", "swiftc", "-O", "-parse-as-library",
+            build = subprocess.run(["xcrun", "swiftc", "-O", "-parse-as-library", "-D", "R4_SIGNED_OBSERVER",
+                                "-import-objc-header", Path(__file__).with_name("r4-signed-host.h"),
                                 Path(__file__).with_name("feedback-frames.swift"), "-o", binary],
                                    env=env, stdout=log, stderr=subprocess.STDOUT, timeout=60)
         except (OSError, subprocess.TimeoutExpired) as error:

@@ -3,6 +3,15 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func signedHostRequiresCanonicalInstalledProductAndIndependentReceiverGeometry() {
+        #expect(!SignedStageProductCohort.canonicalCandidate())
+        let original = CGRect(x: 10, y: 20, width: 640, height: 480)
+        #expect(SignedStageProductCohort.matchingFrames(original, original.offsetBy(dx: 1, dy: -1)))
+        #expect(!SignedStageProductCohort.matchingFrames(original, original.offsetBy(dx: 2, dy: 0)))
+        #expect(!SignedStageProductCohort.matchingFrames(original, CGRect(x: 10, y: 20, width: 90, height: 480)))
+        #expect(!SignedStageProductCohort.matchingFrames(.zero, .zero))
+    }
+
     @Test func exactMemberRequestSurvivesPresentationLagWithoutAcceptingAGroupButton() {
         // 0c4 native FAST/FULL restored the combined group physically while the
         // last published snapshot still omitted its members. The request must

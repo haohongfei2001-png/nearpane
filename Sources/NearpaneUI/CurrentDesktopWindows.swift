@@ -182,6 +182,7 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         let observations = Dictionary(grouping: snapshot.windows.compactMap(DesktopWindowKey.init), by: { $0 })
         return ordered(row.windows).filter { w in
             guard let key = DesktopWindowKey(w), observations[key]?.count == 1 else { return false }
+            guard stageEngine.cohortPermits(.init(pid: key.pid, birth: key.birth, number: key.number)) else { return false }
             if IndependentStagePolicy.candidateRequested && !IndependentStagePolicy.candidateIncludes(key.pid) { return false }
             return snapshot.isCurrentDesktopWindow(w)
         }.compactMap { groupWindow($0, on: screen, current: row.record) }
@@ -401,6 +402,8 @@ final class InitialDirectoryReadCancellation: @unchecked Sendable {
         guard checked(number > 0, "native-home-positive") else { throw StageSwitchError.incomplete }
         let keys = try StageWindowEngineWitness.ordinaryRoster(sample.windows, on: source.display, current: source.space,
             rejected: rejected == nil ? nil : { facts in reject("ordinary-roster", details: ["candidate": facts]) }) { key in
+            // Include other real windows in the physical census. A grant restricts writes;
+            // filtering a bystander out here would make an unrelated window appear absent.
             if IndependentStagePolicy.candidateRequested && !IndependentStagePolicy.candidateIncludes(key.pid) { return false }
             guard let row = sample.windows.first(where: { DesktopWindowKey($0) == .init(pid: key.pid, birth: key.birth, number: key.number) }) else {
                 reject("candidate-row", details: ["pid": key.pid, "birth": key.birth, "window": key.number])

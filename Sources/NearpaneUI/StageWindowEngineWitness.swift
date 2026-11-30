@@ -275,6 +275,10 @@ import NearpaneOrdinaryWindowRuntime
         return .init(generation: generation, scope: scope, session: session, topology: topology, home: native,
                      window: window, lifetime: binding.lifetime, original: ObjectIdentifier(binding.monitor))
     }
+    func matchesRetainedReceiver(_ key: NativeSpaceWindow, _ original: AXUIElement) -> Bool {
+        bindings[key]?.monitor.matchesRetainedReceiver(original) == true
+    }
+
     func mayManage(_ state: StageWindowState) -> Bool {
         guard let binding = bindings[state.window] else { return false }
         return !binding.readOnly && binding.lifetime == state.lifetime &&

@@ -10,6 +10,7 @@
 #import <stdlib.h>
 #import <string.h>
 #include "r4-file-identity.h"
+#include "r4-signed-host.h"
 
 static BOOL r4Integer(id value,uint64_t *number) {
     if(![value isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)value)==CFBooleanGetTypeID())return NO;
@@ -55,9 +56,11 @@ static BOOL r4HostMatches(NSDictionary *host) {
     return r4FileIdentityMatches([host[@"executable"] fileSystemRepresentation],path,device,inode) &&
         pid==(uint64_t)getppid() && birth((int32_t)pid)==started;
 }
-static BOOL r4HostSignature(NSDictionary *host) {
+static BOOL r4HostSignature(NSDictionary *host, NSString *phase, NSString *nonce) {
     if(!r4HostMatches(host))return NO;
     NSString *exe=r4Canonical(host[@"executable"]);
+    if ([exe isEqual:@"/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"])
+        return NPVerifiedR4Host([host[@"pid"] intValue], [host[@"birth"] unsignedLongLongValue], phase, nonce) && r4HostMatches(host);
     NSString *app=exe.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
     NSBundle *bundle=app?[NSBundle bundleWithPath:app]:nil;uint64_t marker=0;
     if(![exe.lastPathComponent isEqual:@"NearpaneHost"] ||
@@ -315,7 +318,7 @@ static int runR4Press(NSString *requestPath) {
             NSMutableSet<NSString *> *identifiers=[NSMutableSet set];BOOL valid=YES;
             for(id value in values){if(!r4Identifier(value) || [identifiers containsObject:value]){valid=NO;break;}[identifiers addObject:value];}
             if(!valid)break;
-            if(!r4HostSignature(host)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
+            if(!r4HostSignature(host,output,nonce)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
             if(!AXIsProcessTrusted()){report[@"reason"]=@"controllerAccessibilityUnavailable";break;}
             R4WindowNumber reader=(R4WindowNumber)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
             if(!reader){report[@"reason"]=@"windowNumberReaderUnavailable";break;}
@@ -361,7 +364,7 @@ static int runR4Press(NSString *requestPath) {
                     report[@"prePressPanelIdentity"]=panelIdentity;
                     NSString *contextFailure=nil;
                     if(!r4ContextCheck(context,@"configurationBytes",[configBytes isEqual:freshBytes]))contextFailure=@"configurationBytesChangedOrUnreadable";
-                    else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
+                    else if(!r4ContextCheck(context,@"parentSignatureAndIdentity",r4HostSignature(host,output,nonce)))contextFailure=@"parentSignatureOrIdentityUnconfirmed";
                     else if(!r4ContextCheck(context,@"onScreenCGPanel",r4CGPanel(host,&freshFrame)))contextFailure=@"onScreenCGPanelUnconfirmed";
                     else if(!r4ContextCheck(context,@"retainedAXPanelIdentity",r4MapsToPanel(panel,host,reader,panelIdentity)))contextFailure=@"retainedAXPanelIdentityUnconfirmed";
                     if(!CGRectIsNull(freshFrame)) {

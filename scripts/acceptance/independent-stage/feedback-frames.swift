@@ -2,6 +2,9 @@
 // and original presentation times leave this process. No pixels or text are saved.
 import AppKit
 import CoreMedia
+#if FEEDBACK_PATTERN_TEST && R4_SIGNED_OBSERVER
+import CryptoKit
+#endif
 import ScreenCaptureKit
 
 typealias Row = [String: Any]
@@ -192,6 +195,14 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
 @main private struct Observer {
     static func main() async {
         #if FEEDBACK_PATTERN_TEST
+        #if R4_SIGNED_OBSERVER
+        let key = P256.Signing.PrivateKey(), data = Data("single signed fixture cohort".utf8)
+        let signature = try! key.signature(for: data).derRepresentation, der = key.publicKey.derRepresentation
+        precondition(NPVerifyR4GrantSignature(der, data, signature))
+        precondition(!NPVerifyR4GrantSignature(der, data + Data([0]), signature))
+        precondition(!NPVerifyR4GrantSignature(der.dropLast(), data, signature))
+        precondition(!NPVerifyR4GrantSignature(P256.Signing.PrivateKey().publicKey.derRepresentation, data, signature))
+        #endif
         for offset in 0..<6 {
             for sign in [-1, 1] {
                 precondition(dashPolarity { (($0 + offset) % 6 < 3 ? 28 : 2) * sign } == sign)
@@ -217,17 +228,32 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
               let generation = birth(pid), CGPreflightScreenCaptureAccess() else {
             emit(["status":"UNAVAILABLE","reason":"sessionOrCapturePermissionUnavailable"]); return
         }
-        let expected = output.appendingPathComponent("NearpaneIndependentStage.app")
-        guard let bundle = Bundle(url: expected), bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
-              bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageAcceptance") as? Int == 1,
-              bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageWorkspace") == nil,
-              let exe = bundle.executableURL else {
-            emit(["status":"UNAVAILABLE","reason":"originalAcceptanceBundleUnconfirmed"]); return
-        }
         var path = [CChar](repeating: 0, count: 4096)
-        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0,
-              URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath() == exe.resolvingSymlinksInPath() else {
+        guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else {
             emit(["status":"UNAVAILABLE","reason":"originalExecutableUnconfirmed"]); return
+        }
+        let live = URL(fileURLWithPath:String(cString:path)).resolvingSymlinksInPath()
+        if live.path == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost" {
+            #if R4_SIGNED_OBSERVER
+            let deadline = ContinuousClock.now.advanced(by: .seconds(180))
+            let consumed = output.appendingPathComponent("r4-cohort-consumed.json")
+            while birth(pid) == generation, !FileManager.default.fileExists(atPath: consumed.path), ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard birth(pid) == generation, NPVerifiedR4Host(pid, generation, output.path, nonce) else {
+                emit(["status":"UNAVAILABLE","reason":"originalSignedCohortUnconfirmed"]); return
+            }
+            #else
+            emit(["status":"UNAVAILABLE","reason":"signedVerifierUnavailable"]); return
+            #endif
+        } else {
+            let expected = output.appendingPathComponent("NearpaneIndependentStage.app")
+            guard let bundle = Bundle(url: expected), bundle.bundleIdentifier == "com.holdsnow.nearpane.independent-stage-candidate",
+                  bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageAcceptance") as? Int == 1,
+                  bundle.object(forInfoDictionaryKey:"NearpaneIndependentStageWorkspace") == nil,
+                  live == bundle.executableURL?.resolvingSymlinksInPath() else {
+                emit(["status":"UNAVAILABLE","reason":"originalAcceptanceBundleUnconfirmed"]); return
+            }
         }
         emit(["status":"AWAITING_ENROLLED_PANEL"])
         var enrollment: Panel?

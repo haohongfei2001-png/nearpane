@@ -17,6 +17,19 @@ import NearpaneOrdinaryWindowRuntime
     static let shipped = StageWindowEngineAttestation.releasePins
     private let engine: StageWindowEngineController?, profile: URL?
     private var admissions: [StageEngineQualification]
+    var productCohort: SignedStageProductCohort?
+    func cohortPermits(_ key: NativeSpaceWindow) -> Bool {
+        guard let cohort = productCohort else { return true }
+        return cohort.grant.permits(window: key, in: cohort.grant.request.scope)
+    }
+    private func cohortAvailable(_ environment: StageEngineEnvironment?) -> Bool {
+        guard let cohort = productCohort, let environment, let profile else { return false }
+        let r = cohort.grant.request
+        return r.hostCDHash == environment.hostCDHash && r.sourceRevision == environment.engineRevision &&
+            environment.osBuild == "26A428" && environment.hardware == "Mac17,3" && environment.sipEnabled &&
+            environment.permissions?.isSuperset(of: [.accessibility, .screenCapture]) == true &&
+            cohort.grant.matchesLiveProfile(profile)
+    }
     private let candidateMode = IndependentStagePolicy.candidateHasScope
     private let candidateEvidence = UUID()
     @ObservationIgnored private var groupProjection: DesktopSnapshot?
@@ -262,7 +275,7 @@ import NearpaneOrdinaryWindowRuntime
 
     func attach(to feed: CurrentDesktopWindows) {
         self.feed = feed
-        if candidateMode || !Self.shipped.isEmpty || holdsDispatch { watchSystem() }
+        if productCohort != nil || candidateMode || !Self.shipped.isEmpty || holdsDispatch { watchSystem() }
         if coldReturnPending { feed.observeStageOwnership(true); reconcileColdSpacesOwner() }
     }
 
@@ -359,7 +372,7 @@ import NearpaneOrdinaryWindowRuntime
     /// They never enroll a new writer or infer that a pre-restart AX reference survived.
     func observeEnvironment(_ snapshot: DesktopSnapshot?) {
         reconcileColdSpacesOwner()
-        guard candidateMode || !Self.shipped.isEmpty, let profile else { return }
+        guard productCohort != nil || candidateMode || !Self.shipped.isEmpty, let profile else { return }
         if wallpaperPaused {
             // Incomplete/animated geometry is not a native desktop handoff. A
             // positively different current Space or native Stage Manager is.
@@ -408,6 +421,14 @@ import NearpaneOrdinaryWindowRuntime
             engine?.preferredRecord(records, in: $0)
         }
         let candidateAvailable = candidateMode && environment?.permissions?.contains(.accessibility) == true
+        if productCohort != nil {
+            let available = cohortAvailable(environment)
+            observedCapability = available ? .spaces : nil
+            if let session = engine?.session, !session.isFrozen, !available || session.owner.evidence != productCohort?.grant.request.evidenceID {
+                systemTakesOver()
+            }
+            return
+        }
         observedCapability = candidateAvailable ? .spaces : selected?.backend
         guard let session = engine?.session, !session.isFrozen else { return }
         if session.qualifiedHiddenState == nil || (candidateMode ? !candidateAvailable : selected?.evidence != session.owner.evidence) { systemTakesOver() }
@@ -567,7 +588,7 @@ import NearpaneOrdinaryWindowRuntime
     }
 
     var holdsDispatch: Bool { terminationOwnsLane || unreadableLedger || releasing || engine?.holdsWindowDispatch == true }
-    var routesGroupChoice: Bool { candidateMode || !admissions.isEmpty || holdsDispatch }
+    var routesGroupChoice: Bool { productCohort != nil || candidateMode || !admissions.isEmpty || holdsDispatch }
 
     func offersGroupSelection(on source: NativeSidebarDestination) -> Bool {
         guard source.kind == .ordinary, let display = UUID(uuidString: source.display) else { return false }
@@ -588,7 +609,10 @@ import NearpaneOrdinaryWindowRuntime
         let retired = try store.retire(departures) { key in
             engine?.coordinator.permitsRetirement(of: key) != false && witness?.hasVisibilityClaim(key) != true
         }
-        for item in departures where retired.contains(item.window) { witness?.discard(item) }
+        for item in departures where retired.contains(item.window) {
+            witness?.discard(item)
+            productCohort?.retire(item.window)
+        }
         return !retired.isEmpty
     }
 
@@ -933,7 +957,7 @@ import NearpaneOrdinaryWindowRuntime
     private func consent(for scope: StageGroupScope, evidence: UUID, feed: CurrentDesktopWindows) throws -> Consent {
         guard let excluded = management?.ordinary.stageWindowExclusions else { throw StageSwitchError.busy }
         func lifetime(_ key: NativeSpaceWindow) -> UUID? {
-            guard !excluded.contains(key), !candidateMode || IndependentStagePolicy.candidateIncludes(key.pid) else { return nil }
+            guard !excluded.contains(key), productCohort?.grant.permits(window: key, in: scope) != false, !candidateMode || IndependentStagePolicy.candidateIncludes(key.pid) else { return nil }
             return witness?.lifetime(of: key) ?? feed.groupLifetime(of: .init(pid: key.pid, birth: key.birth, number: key.number))
         }
         let participants = feed.groups.participatingGroups(in: scope, lifetime: lifetime)
@@ -1073,10 +1097,13 @@ import NearpaneOrdinaryWindowRuntime
         phase = "environment"
         guard let env = StageWindowEngineAttestation.installedEnvironment(snapshot) else {
             if engine.holdsWindowDispatch { await release(); throw StageSwitchError.unavailable }
+            if productCohort != nil { throw StageSwitchError.unavailable }
             return false
         }
         let selected = engine.preferredRecord(admissions, in: env)
-        guard candidateMode || selected != nil else { return false }
+        if let cohort = productCohort {
+            guard cohort.grant.permits(window: window.identity, in: scope), cohortAvailable(env) else { throw StageSwitchError.ownership }
+        } else if !candidateMode && selected == nil { return false }
         // Cold ownership is reconciled from its own worker before any new
         // boundary or Spaces writer can touch this profile's windows.
         if let boundary {
@@ -1086,7 +1113,7 @@ import NearpaneOrdinaryWindowRuntime
         defer {
             if !holdsDispatch && !coldReturnPending { boundary?.resumeAfterStage() }
         }
-        let evidence = candidateMode ? candidateEvidence : selected!.evidence
+        let evidence = productCohort?.grant.request.evidenceID ?? (candidateMode ? candidateEvidence : selected!.evidence)
         if let witness, !witness.matches(scope) { await release(); throw StageSwitchError.interrupted }
         let token = revision
         var environmentRejection: [String: Any]?
@@ -1097,6 +1124,9 @@ import NearpaneOrdinaryWindowRuntime
                 environmentRejection = ["reason": "host-revision", "expectedRevision": token]
                 if let observedRevision { environmentRejection?["observedRevision"] = observedRevision }
                 return false
+            }
+            if let cohort = self?.productCohort, !cohort.grant.permits(window: window.identity, in: scope) {
+                environmentRejection = ["reason": "signed-cohort-scope"]; return false
             }
             guard let management = self?.management else {
                 environmentRejection = ["reason": "management-missing"]; return false
@@ -1152,7 +1182,7 @@ import NearpaneOrdinaryWindowRuntime
         // Choosing a group is the explicit request to schedule its real windows.
         // The same already-qualified Spaces route must not ask for a second click
         // when the candidate is installed with a production attestation.
-        if candidateMode || selected?.backend == .spaces { granted = approval }
+        if productCohort != nil || candidateMode || selected?.backend == .spaces { granted = approval }
         if granted != approval {
             guard !engine.holdsWindowDispatch else { await release(); throw StageSwitchError.recoveryRequired }
             consentRequest = approval
@@ -1193,8 +1223,17 @@ import NearpaneOrdinaryWindowRuntime
             guard let profile else { SpacesWorkerLifecycle.trace("group-choice-profile-missing"); return nil }
             let owner = qualification.map { StageEngineOwner(qualification: $0, generation: witness.generation) }
                 ?? StageEngineOwner(spacesCandidate: environment, generation: witness.generation, evidence: evidence)
-            let created = StageEngineSession(owner: owner, witness: witness, profile: profile, installation: installation) { [weak self] terminal in
-                self?.guardianExited(releasing: terminal, owner: owner)
+            let created: StageEngineSession?
+            if let cohort = productCohort {
+                created = StageEngineSession(cohort: cohort.grant, owner: owner, witness: witness, profile: profile,
+                                             installation: cohort.installation) { key in
+                    guard let original = cohort.original(key) else { return false }
+                    return witness.matchesRetainedReceiver(key, original)
+                }
+            } else {
+                created = StageEngineSession(owner: owner, witness: witness, profile: profile, installation: installation) { [weak self] terminal in
+                    self?.guardianExited(releasing: terminal, owner: owner)
+                }
             }
             created?.minimizationPending = { [weak self] in
                 self?.minimizations.values.contains(where: {
@@ -1247,7 +1286,9 @@ import NearpaneOrdinaryWindowRuntime
         }
         let available: Bool
         phase = "configure"
-        if candidateMode {
+        if let cohort = productCohort {
+            available = try await engine.configureSignedCohort(for: env, admission: cohort.grant, exclusive: permitted) { make($0, nil) }
+        } else if candidateMode {
             available = try await engine.configureSpacesCandidate(for: env, exclusive: permitted) { make($0, nil) }
         } else {
             available = try await engine.configure(for:env,records:admissions,exclusive:permitted) { q in
@@ -2170,7 +2211,11 @@ extension StageWindowEngineHost: HostModule {
     }
 
     func start() throws {
-        guard installation?.isInstalled(BuiltinCatalog.desktop) == true else { throw OfficialModuleError.notInstalled }
+        if let cohort = productCohort {
+            _ = try cohort.installation.enrolledCohortWorker(cohort.grant)
+        } else {
+            guard installation?.isInstalled(BuiltinCatalog.desktop) == true else { throw OfficialModuleError.notInstalled }
+        }
         officialModuleActive = true
     }
 

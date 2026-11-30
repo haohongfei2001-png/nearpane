@@ -10,10 +10,11 @@ import Security
 /// The configuration names only the two signed fixture processes created by run.py.
 /// An engine receipt alone never sets PRODUCT_R4_PASS.
 @MainActor public enum IndependentStageAcceptance {
-    private struct Configuration: Decodable {
+    struct Configuration: Decodable {
         struct Window: Decodable, Sendable { let index: Int; let number: UInt32 }
         struct Fixture: Decodable, Sendable {
             let directory: String, executable: String
+            let cdhash: String?
             let pid: Int32, birth: UInt64
             let windows: [Window]
         }
@@ -25,7 +26,7 @@ import Security
         let operatorRapid: OperatorRapid?
         let fixtures: [Fixture]
     }
-    private struct OperatorRapid: Decodable {
+    struct OperatorRapid: Decodable {
         struct Desktop: Decodable { let id: UInt64, uuid: UUID }
         let nonce: UUID, display: UUID, home: UInt64, pair: [Desktop], input: [UInt32]
 
@@ -116,6 +117,21 @@ import Security
         let config: Configuration
         do { config = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: url)) }
         catch { return 2 }
+        return await run(configuration: url, config: config, cohort: nil)
+    }
+
+    public static func runSigned(configuration url: URL) async -> Int32 {
+        do {
+            let (config, cohort) = try await SignedStageProductCohort.admit(url)
+            defer { cohort.grant.invalidate() }
+            return await run(configuration: url, config: config, cohort: cohort)
+        } catch {
+            FileHandle.standardError.write(Data(("signedProductCohortRefused: " + String(describing: error) + "\n").utf8))
+            return 2
+        }
+    }
+
+    private static func run(configuration url: URL, config: Configuration, cohort: SignedStageProductCohort?) async -> Int32 {
         let output = URL(fileURLWithPath: config.output).standardizedFileURL
         var report: [String: Any] = ["schema": 1, "status": "BLOCKED", "reason": "preflight",
             "selectionTimingSchema": 1,
@@ -128,6 +144,12 @@ import Security
             "newWindowLifecycle": "NOT_RUN", "windowCloseLifecycle": "NOT_RUN", "applicationExitLifecycle": "NOT_RUN",
             "coldHiddenPreview": "NOT_RUN",
             "yellowButtonRouting": "NOT_RUN", "groupMergeSplit": "NOT_RUN", "qualificationGranted": false]
+        if let cohort {
+            report["signedProductCohort"] = ["phase": cohort.grant.request.phase.rawValue,
+                "challenge": cohort.grant.request.challenge.uuidString, "evidence": cohort.grant.request.evidenceID.uuidString,
+                "sourceRevision": cohort.grant.request.sourceRevision, "hostCDHash": cohort.grant.request.hostCDHash,
+                "workerSHA256": cohort.grant.request.workerSHA256]
+        }
         var events = [[String: Any]]()
         func record(_ phase: String, _ fields: [String: Any] = [:]) {
             var row = fields; row["phase"] = phase; row["uptime"] = ProcessInfo.processInfo.systemUptime
@@ -147,17 +169,24 @@ import Security
             let hosted = env["GITHUB_ACTIONS"] == "true" && env["RUNNER_ENVIRONMENT"] == "github-hosted" &&
                 env["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane" && config.operatorRapid == nil
             let physical = env["GITHUB_ACTIONS"] != "true" && config.operatorRapid?.permits(config) == true
-            guard hosted || physical, config.r4Controller != nil else {
+            guard (cohort == nil && hosted) || physical, config.r4Controller != nil else {
                 report["reason"] = "enrolledRapidTakeoverWorkspaceRequired"; save(); return 2
             }
         } else if config.operatorRapid != nil {
             report["reason"] = "operatorScopeRequiresRapidTakeover"; save(); return 2
         }
         let pids = Set(config.fixtures.map(\.pid))
-        guard IndependentStagePolicy.candidateRequested, config.schema == 1,
-              pids.count == 2, config.fixtures.count == 2, pids == IndependentStagePolicy.candidatePIDs,
+        let admitted: @MainActor @Sendable () -> Bool = {
+            if let cohort {
+                return cohort.grant.matchesLiveProfile(URL(fileURLWithPath: cohort.grant.request.profile)) &&
+                    Set(cohort.grant.request.fixtures.map(\.pid)) == pids
+            }
+            return IndependentStagePolicy.candidateRequested && pids == IndependentStagePolicy.candidatePIDs
+        }
+        guard admitted(), config.schema == 1,
+              pids.count == 2, config.fixtures.count == 2,
               !pids.contains(getpid()), config.fixtures.map(\.windows.count).sorted() == [1, 2],
-              configurationDirectoriesMatch(configuration: url, output: output,
+              cohort != nil || configurationDirectoriesMatch(configuration: url, output: output,
                   profile: URL(fileURLWithPath: config.profile), purpose: config.purpose) else {
             report["reason"] = "isolatedFixtureConfigurationRequired"; save(); return 2
         }
@@ -197,7 +226,7 @@ import Security
         }
         report["hostPID"] = getpid(); report["hostBirth"] = hostImage.launch
         report["profile"] = URL(fileURLWithPath: config.profile).resolvingSymlinksInPath().path
-        let modules = EmbeddedModules(support: support, candidate: true)
+        let modules = EmbeddedModules(support: support, candidate: true, installation: cohort?.installation, cohort: cohort)
         var configuration = HostConfiguration()
         configuration.overviewShortcut = .off
         configuration.candidateTrayConnected = false
@@ -220,7 +249,7 @@ import Security
             }
             store = persisted
         } else { store = MemoryConfigurationStore(configuration) }
-        let host = modules.makeHost(store: store, provider: NativeDesktopProvider.packaged())
+        let host = modules.makeHost(store: store, provider: NativeDesktopProvider.packaged(), cohort: cohort)
         await host.start()
         host.setSurfaceHidden(false)
         let controller = EdgeWindowController(host: host, modules: modules)
@@ -396,8 +425,9 @@ import Security
                     guard let helper = config.r4Controller, let panel = controller.window else { throw Failure(reason: "realR4ButtonUnavailable") }
                     let priorWrites = startedWrites
                     startedWrites = true
+                    guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedControllerChanged") }
                     let external = await pressR4Externally(ids, panel: panel, helper: helper, configuration: url,
-                                                          config: config, targets: targets, output: output)
+                                                          config: config, targets: targets, output: output, cohort: cohort)
                     report["lastExternalR4Press"] = external
                     if external["issued"] as? Bool == false { startedWrites = priorWrites }
                     if external["issued"] as? Bool == true { actualInputs += 1 }
@@ -564,6 +594,7 @@ import Security
                       let priorSequence = before["commandSequence"] as? Int,
                       (before["windows"] as? [[String: Any]])?.count == 2,
                       before["lastCreatedIndex"] as? Int == -1 else { throw Failure(reason: "lifecycleCreationPreconditionUnavailable") }
+                try cohort?.grant.armArrival(after: priorSequence)
                 lifecycleCreationUnresolved = true
                 let createAcknowledged = await ownerCommand(originals[0], action: "create", nonce: config.nonce)
                 guard let created = await waitForCreatedWindow(originals[0], nonce: config.nonce, after: priorSequence,
@@ -573,6 +604,12 @@ import Security
                     throw Failure(reason: "lifecycleCreatedWindowIdentityUnconfirmed")
                 }
                 lifecycleCreationUnresolved = false; lifecycleCreated = created; targets.append(created)
+                if let cohort {
+                    guard createAcknowledged else { throw Failure(reason: "signedArrivalCommandNotAcknowledged") }
+                    let rect = created.frame
+                    try await cohort.registerArrival(created.key, frame: .init(x: rect.minX, y: rect.minY,
+                        width: rect.width, height: rect.height), sequence: priorSequence + 1)
+                }
                 // Observe automatic scheduling before sending any subsequent R4
                 // input. A later explicit card press cannot erase this failure.
                 let automatic = await waitForState(targets, visible: [created.window.number], focus: created, seconds: 8,
@@ -933,7 +970,7 @@ import Security
                     throw Failure(reason: "naturalSiblingHeldPartnerUnavailable")
                 }
                 let scope = held.scope
-                let live: @MainActor () -> Bool = { IndependentStagePolicy.candidateRequested && IndependentStagePolicy.candidatePIDs == pids }
+                let live: @MainActor () -> Bool = admitted
                 try await IndependentStageGroupEditing.enqueue(.joinCurrent, held: held, in: feed, current: live).value()
                 let pair = [first, sibling].map(\.window.number)
                 guard let combined = feed.groups.groups(in: scope).first(where: { Set($0.members.map(\.windowHint)) == [first.key, sibling.key] }),
@@ -1007,7 +1044,7 @@ import Security
                     return (count, time)
                 }
                 let countBefore = bystanderCount()
-                var input = await probe.testSiblingInput()
+                var input = await probe.testSiblingInput(cohort: cohort)
                 let countAfter = bystanderCount()
                 let bystanderUnaffected = countBefore != nil && countAfter != nil && countBefore?.0 == countAfter?.0 &&
                     (countAfter?.1 ?? 0) > (input["posted"] as? Double ?? .infinity)
@@ -1049,7 +1086,7 @@ import Security
                 throw Failure(reason: "crossAppSourceNotHeld")
             }
             let scope = heldB.scope
-            let live: @MainActor () -> Bool = { IndependentStagePolicy.candidateRequested && IndependentStagePolicy.candidatePIDs == pids }
+            let live: @MainActor () -> Bool = admitted
             report["groupMergeSplit"] = "FAIL"
             let join = IndependentStageGroupEditing.enqueue(.joinCurrent, held: heldB, in: feed, current: live)
             try await join.value()
@@ -1205,9 +1242,10 @@ import Security
             } else { report["nativeFullScreen"] = "BLOCKED" }
 
             if let helper = config.systemHelper, currentDesktop()?.id == first.home {
+                guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeNativeSplitView")
                 let split = await exerciseSplitView(targets, nonce: config.nonce, helper: helper, output: output,
-                                                  feed: feed, panels: panels, panel: controller.window, scope: scope)
+                                                  feed: feed, panels: panels, panel: controller.window, scope: scope, cohort: cohort)
                 report["fullScreenSplitView"] = split["status"]
                 record("fullScreenSplitView", split)
             } else {
@@ -1341,7 +1379,7 @@ import Security
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
-        if config.operatorRapid == nil, let original, let originalImage,
+        if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
            (try? NearpaneCore.OrdinaryProcessImage.read(original.processIdentifier)) == originalImage {
             _ = original.activate(options: [])
@@ -1650,14 +1688,14 @@ import Security
     }
 
     private static func splitInput(_ operation: String, targets: [Target], nonce: UUID,
-                                   helper: String, output: URL) async -> [String: Any] {
+                                   helper: String, output: URL, cohort: SignedStageProductCohort?) async -> [String: Any] {
         guard targets.count == 3, targets[0].fixture.pid == targets[1].fixture.pid else {
             return ["status": "BLOCKED", "reason": "sameApplicationPairRequired"]
         }
         var kit = URL(fileURLWithPath: targets[0].fixture.executable).resolvingSymlinksInPath()
         for _ in 0..<4 { kit.deleteLastPathComponent() }
         let binary = URL(fileURLWithPath: helper).resolvingSymlinksInPath()
-        guard binary == kit.appendingPathComponent("SplitViewHelper") else {
+        guard cohort.map({ $0.permitsHelper(helper) }) ?? (binary == kit.appendingPathComponent("SplitViewHelper")) else {
             return ["status": "BLOCKED", "reason": "fixtureScopedSplitHelperRequired"]
         }
         let input: [String: Any] = ["operation": operation, "fixturePID": targets[0].fixture.pid,
@@ -1674,6 +1712,7 @@ import Security
         do {
             let data = try JSONSerialization.data(withJSONObject: input, options: [.sortedKeys])
             try data.write(to: output.appendingPathComponent("split-\(operation)-request.json"), options: .atomic)
+            guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
             try child.run()
             try request.fileHandleForWriting.write(contentsOf: data)
             try request.fileHandleForWriting.close()
@@ -1698,9 +1737,9 @@ import Security
 
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
-                                         scope: StageGroupScope) async -> [String: Any] {
+                                         scope: StageGroupScope, cohort: SignedStageProductCohort?) async -> [String: Any] {
         let first = targets[0], second = targets[1]
-        let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output)
+        let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort)
         guard tile["issued"] as? Bool == true else {
             return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
         }
@@ -1723,7 +1762,7 @@ import Security
             try? await Task.sleep(for: .milliseconds(100))
         }
         if handedBack {
-            pair = await splitInput("pair", targets: targets, nonce: nonce, helper: helper, output: output)
+            pair = await splitInput("pair", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort)
             let issued = pair["issued"] as? Bool == true && (pair["axError"] as? Int).map({ $0 == 0 }) != false
             if issued || pair["alreadyTogether"] as? Bool == true {
                 let pairDeadline = ContinuousClock.now.advanced(by: .seconds(7))
@@ -2069,7 +2108,7 @@ import Security
 
     private static func pressR4Externally(_ ids: Set<String>, panel: NSWindow, helper: String,
                                          configuration: URL, config: Configuration,
-                                         targets: [Target], output: URL) async -> [String: Any] {
+                                         targets: [Target], output: URL, cohort: SignedStageProductCohort?) async -> [String: Any] {
         guard let first = targets.first, panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0,
               let host = try? NearpaneCore.OrdinaryProcessImage.read(getpid()) else {
             return ["status": "BLOCKED", "issued": false, "reason": "parentPanelIdentityUnavailable"]
@@ -2078,7 +2117,7 @@ import Security
         for _ in 0..<4 { kit.deleteLastPathComponent() }
         let binary = URL(fileURLWithPath: helper).resolvingSymlinksInPath()
         let expected = kit.appendingPathComponent("Controller.app/Contents/MacOS/Controller").resolvingSymlinksInPath()
-        guard binary.path == expected.path else {
+        guard cohort.map({ $0.permitsHelper(helper) }) ?? (binary.path == expected.path) else {
             return ["status": "BLOCKED", "issued": false, "reason": "fixtureScopedControllerRequired"]
         }
         let stem = "r4-press-" + UUID().uuidString.lowercased()
@@ -2099,6 +2138,7 @@ import Security
         var launched = false
         do {
             try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys]).write(to: requestURL, options: .withoutOverwriting)
+            guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedControllerChanged") }
             try child.run(); launched = true
             let until = ContinuousClock.now.advanced(by: .seconds(12))
             while child.isRunning, ContinuousClock.now < until { try await Task.sleep(for: .milliseconds(40)) }

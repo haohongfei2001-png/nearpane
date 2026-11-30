@@ -228,9 +228,19 @@ final class NaturalYellowSibling: @unchecked Sendable {
         }.value
     }
 
-    @MainActor func testSiblingInput() async -> Row {
+    @MainActor func testSiblingInput(cohort: SignedStageProductCohort? = nil) async -> Row {
         let before = sample()
-        guard IndependentStagePolicy.candidateRequested, IndependentStagePolicy.candidatePIDs.contains(pid),
+        let permitted: Bool
+        if let cohort {
+            permitted = cohort.grant.request.nonce == nonce && [(first, a0), (second, a1)].allSatisfy { number, ax in
+                let member = NativeSpaceWindow(pid: pid, birth: birth, number: number)
+                return cohort.grant.permits(window: member, in: cohort.grant.request.scope) &&
+                    cohort.original(member).map { CFEqual($0, ax) } == true
+            }
+        } else {
+            permitted = IndependentStagePolicy.candidateRequested && IndependentStagePolicy.candidatePIDs.contains(pid)
+        }
+        guard permitted,
               before["removedFromDock"] as? Bool == true, let counts = before["fixture"] as? Row,
               let marker = counts["marker"] as? Int64, let suffix = Int64(nonce.uuidString.prefix(8), radix: 16),
               marker == (0x4E50000000000000 | suffix), CGPreflightPostEventAccess(),
