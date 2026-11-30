@@ -1,0 +1,60 @@
+{
+  "run": 46415360060,
+  "head": "11110e5084ce9ee5927cd2b6e26b2e9e7cecedc8",
+  "files": [
+    {
+      "original": "summary.json",
+      "file": "summary.json.gz",
+      "size": 55685,
+      "sha256": "49c182100a4eff75c1e134a10b813c965dbf0c18f5c589a8e8c0831aa7ac9d61"
+    },
+    {
+      "original": "runtime/engine-result.json",
+      "file": "runtime-engine-result.json.gz",
+      "size": 47554,
+      "sha256": "a648ff47f3fd75590a9ed86bc7b6eaa71c3f02bb0d5846382a4c3922b2b21add"
+    },
+    {
+      "original": "runtime/engine.log",
+      "file": "runtime-engine.log.gz",
+      "size": 20343,
+      "sha256": "c988e586eb1a3c5364c05f61df0c1b3517564531d8c6b1e50df13ab5078115ca"
+    },
+    {
+      "original": "runtime/engine.stderr.log",
+      "file": "runtime-engine.stderr.log.gz",
+      "size": 283368,
+      "sha256": "ade74bd4ac64a6ad59c454ea1306b59ec87c2d7674d5d5b7bfb8681af1880e0f"
+    },
+    {
+      "original": "runtime/ci-workspace-prepare-receipt.json",
+      "file": "runtime-ci-workspace-prepare-receipt.json",
+      "size": 591,
+      "sha256": "0575ff977c38300d7d4ec4d1b69a6c805686d47e681968aa498d3f066bf71875"
+    },
+    {
+      "original": "runtime/ci-workspace-cleanup-receipt.json",
+      "file": "runtime-ci-workspace-cleanup-receipt.json",
+      "size": 579,
+      "sha256": "464010c41983aae491677f42fb1074741dd4a1d95ba09475fb09c15a2e2c3af4"
+    },
+    {
+      "original": "runtime/fixture-cleanup.json",
+      "file": "runtime-fixture-cleanup.json",
+      "size": 117,
+      "sha256": "c977e9cbc47a77047d95134f4c995010c04abe3b5f7a09d8f1e22513cb566198"
+    },
+    {
+      "original": "runtime/FixtureA/state.json",
+      "file": "runtime-FixtureA-state.json",
+      "size": 859,
+      "sha256": "993d1d8b3d227866f017ace375478aaebebe9366c07382865582f5ada982bc7b"
+    },
+    {
+      "original": "runtime/FixtureB/state.json",
+      "file": "runtime-FixtureB-state.json",
+      "size": 641,
+      "sha256": "644e5b54b2053ed6d5cfa269471496156d259049535489232e09407de0ba1513"
+    }
+  ]
+}

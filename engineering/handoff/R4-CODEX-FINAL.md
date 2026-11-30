@@ -39,6 +39,16 @@ Swift 在 WAL 前与派发前识别原前台有证 noValue；worker 在取 slot 
 
 实体 f722 的 9 次暖单窗切换中，最近秩 p95 与最大值一致。反馈实际呈帧上界（5 个有读数）37.651 ms、首次窗变化 295.846 ms、整组可用 704.934 ms、完整确认 767.984 ms、事务结束 830.998 ms、保留任务结束 830.956 ms、实际排队 21.752 ms。首次冷切换整组可用 1076.177 ms，未取得可关联反馈帧；这批没有双窗或多窗组性能样本。[完整分布与缺测数](../verification/independent-stage/target-f722-switching/receipt.json)。
 
+**原生台前调度实体对照已完成。** Mac17,3 / 26A428 上以应用自己的标准黄色按钮执行，保留用户原 Dock 配置。最后一扇正常窗口收起，无论另一应用的组是否已在条内，原应用 PID/birth 仍在前台，AXFocusedWindow 明确 noValue（-25212），原窗 key/main=false。两个同应用正常窗口相隔 80 pt 时，目标收起后，唯一剩余兄弟取得 AX 焦点和 key/main，三个连续样本一致。三个场景中原目标 AX/AppKit minimized=false，窗口进入 WindowManager 原生条，Dock 完整清单没有独立 fixture mini（本机原设置为最小化到应用图标）。原生条的 AXPress 返回 0 后未发生选择；双重核对命中接收者后点击原条项，目标两次重回可用状态，第二次 CG frame 精确复原。实体脚本归还原窗、临时桌面、焦点与设置。该次没有键盘与三指输入。[三态逐笔收据](../verification/independent-stage/target-native-stage-yellow/receipt-run-5nx_8e_y.json) · [非重叠双窗补证](../verification/independent-stage/target-native-stage-yellow/receipt-run-w7nxlrqg.json)。
+
+[可见接收者正对照 run 46415360060](https://github.com/haohongfei2001-png/nearpane/actions/runs/46415360060) 在独立夹具中先选择已知可见的 B 组，再发新票退休原窗 51。一次 op14 成功，两次完整观察及 READBACK 均合格；独立 F18 只有可见 B 窗 54 收到一次。与原生最后一窗实验对照，这个受控样本证明已有真实接收者时可安全完成转换，尚未证明原前台无焦点时可即时转换。[原始记录](../verification/independent-stage/yellow-focus-46415360060/manifest.json)。
+
+0.1.0（102）在干净的原分支 `282d4300` 完成正式预设工程构建。固定 SwiftPM 清单沿用原 Yams revision，R4 Release 强制按锁定清单解析。已生成 Host ZIP、DMG 和三个模块 ZIP。只读挂载 DMG 后，应用内 140 个文件或符号链接逐项相同，深度签名校验通过；重新验证实际 helpers、Spaces ABI 1 与 worker SHA、模块目录、安装说明、原更新公钥和正式 feed，镜像已卸载。签名类别为 ad hoc，公证、Gatekeeper 和成品实体资格未执行；公开发布维持 HOLD。[安装映像回读及五项 SHA](../verification/independent-stage/r4-102-engineering-282d4300/mounted-readback.json) · [工程打包报告](../verification/independent-stage/r4-102-engineering-282d4300/package-verification.json)。
+
+资格 sidecar 合入后的 `9b726603` 完整宿主配置定向运行 55 项，沙箱中 1 项读 boot ID 失败；同一测试二进制在常规系统权限复测 worker 生命周期 4/4 通过。[两次原始 xUnit](../verification/independent-stage/r4-qualified-module-9b726603/manifest.json)。
+
+生命周期验收现在将常规产品、仅终止原 Host 子进程、原 worker 归还和同资料重启串在一起；到达、关闭及原 fixture 应用退出继续由同一重启 Host 测量。完整产品、原窗口双读与清理仍是运行前置。独立分组测量另用三个原窗测跨应用双窗组、单窗组与各指定成员，程序接线合并后 61 项 runner 回归通过。实际性能与实际生命周期按每次原始运行另记。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
