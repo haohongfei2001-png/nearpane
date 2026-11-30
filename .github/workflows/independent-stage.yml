@@ -29,7 +29,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, natural-sibling, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
+        options: [all, full, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, natural-sibling, rapid-selection, mixed-selection, sidebar-differences, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -38,7 +38,7 @@ permissions:
 jobs:
   yellow-focus:
     name: Guarded native yellow fixture
-    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]'))) }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'yellow-application-hide')) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[yellow-application-hide]'))) }}
     runs-on: xcode-27
     timeout-minutes: 12
     steps:
@@ -47,6 +47,7 @@ jobs:
           persist-credentials: false
       - name: Observe the disposable fixture inside its original ticket and return it
         env:
+          APPLICATION_HIDE: ${{ inputs.native_lane == 'yellow-application-hide' || contains(github.event.head_commit.message, '[yellow-application-hide]') }}
           VISIBLE_RECEIVER: ${{ inputs.native_lane == 'yellow-visible' || contains(github.event.head_commit.message, '[yellow-visible]') }}
           OWNER_VISIBILITY: ${{ inputs.native_lane == 'yellow-owner-visibility' || contains(github.event.head_commit.message, '[yellow-owner-visibility]') }}
           DOCK_AND_OWNER: ${{ inputs.native_lane == 'yellow-dock-and-owner' || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') }}
@@ -83,6 +84,7 @@ jobs:
             python3 -B scripts/acceptance/independent-stage/run.py "$root/parked" "${args[@]}" "$second_flag" --archive "$archive"
             exit "$first_exit"
           fi
+          if [[ "$APPLICATION_HIDE" == true ]]; then args+=(--application-hide); fi
           if [[ "$VISIBLE_RECEIVER" == true ]]; then args+=(--visible-receiver); fi
           if [[ "$OWNER_VISIBILITY" == true ]]; then args+=(--owner-visibility); fi
           if [[ "$PARKED_OWNER" == true ]]; then args+=(--parked-owner); fi

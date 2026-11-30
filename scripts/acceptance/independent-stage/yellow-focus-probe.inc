@@ -594,10 +594,12 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 #include "yellow-raise.inc"
 #include "yellow-parked-owner.inc"
 #include "yellow-dock-restore.inc"
+#include "yellow-application-hide.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
-    NSMutableDictionary *target=targets[0];
+    BOOL applicationHide=[config[@"yellowHandoffExperiment"] isEqual:@"applicationHide"];
+    NSMutableDictionary *target=targets[applicationHide?2:0];
     BOOL positive=[config[@"yellowHandoffExperiment"] isEqual:@"visibleReceiver"];
     BOOL ownerVisibility=[config[@"yellowHandoffExperiment"] isEqual:@"ownerVisibility"];
     BOOL freshVisible=[config[@"yellowHandoffExperiment"] isEqual:@"freshParkedOwner"];
@@ -605,13 +607,13 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     BOOL homeThenHide=parkedOwner||[config[@"yellowHandoffExperiment"] isEqual:@"homeThenHide"];
     BOOL raise=[config[@"yellowHandoffExperiment"] isEqual:@"originalRaise"];
     BOOL dock=[config[@"yellowHandoffExperiment"] isEqual:@"originalDockRestore"];
-    if(positive||ownerVisibility||homeThenHide||raise||dock) {
+    if(positive||ownerVisibility||homeThenHide||raise||dock||applicationHide) {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
         if(![config[@"hostedKeyboardProbe"] isEqual:@YES]||![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||
            ![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||
            !fixtureConsoleAvailable()) {result[@"outcome"]=@"requiresDisposableHostedFixture";return result;}
     }
-    NSArray *visibleIndices=positive?@[@0,@2]:@[@0];
+    NSArray *visibleIndices=positive?@[@0,@2]:(applicationHide?@[@2]:@[@0]);
     if(!selectOnly(visibleIndices,positive?@"yellow-visible/prepare-three-windows":@"yellow-focus/last-visible")||
        !prepareFixtureFocus(target,@"yellow-focus/pre-yellow"))return result;
     AXUIElementRef app=AXUIElementCreateApplication([target[@"pid"] intValue]);
@@ -626,6 +628,13 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     if(!fixture||![fixture[@"active"] boolValue]||![fixture[@"key"] boolValue]||
        ![front[@"known"] boolValue]||![front[@"sameOriginalAXObject"] boolValue]) {
         CFRelease(receiver);result[@"outcome"]=@"originalVisibleFocusUnconfirmed";return result;
+    }
+    if(applicationHide){
+        NSDictionary *source=applicationHideOwner(target,receiver,reader);result[@"visibleOwnerInventory"]=source;
+        if(![source[@"singletonAXWindow"] isEqual:@YES]||![source[@"singletonFixture"] isEqual:@YES]||
+           ![source[@"fixtureHidden"] isEqual:@NO]||![source[@"workspaceHidden"] isEqual:@NO]){
+            CFRelease(receiver);result[@"outcome"]=@"originalSingletonOwnerUnconfirmed";return result;
+        }
     }
     BOOL minimized=!freshVisible&&ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
     BOOL prepared=freshVisible;
@@ -645,6 +654,10 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             result[@"visibleReceiverControl"]=control;result[@"observed"]=control[@"observed"];result[@"outcome"]=control[@"outcome"];
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
+    } else if(prepared&&applicationHide){
+        NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
+        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,ticket);result[@"applicationHide"]=trial;
+        result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;
         NSDictionary *trial=dock?yellowDockRestore(target,receiver,reader,ticket):yellowRaiseOriginal(target,receiver,reader,ticket);
@@ -781,6 +794,17 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         if(!ownerCommand(target,@"restore")||!waitOwnerState(target,@"miniaturized",NO)){
             result[@"observed"]=@NO;result[@"outcome"]=@"nativeYellowReturnUnconfirmed";
         }
+    }
+    if(applicationHide){
+        pump(.10);
+        NSDictionary *first=yellowReceiver(target,receiver,reader);pump(.10);
+        NSDictionary *second=yellowReceiver(target,receiver,reader);
+        NSDictionary *owner=applicationHideOwner(target,receiver,reader);
+        BOOL returned=[first[@"verified"] isEqual:@YES]&&[second[@"verified"] isEqual:@YES]&&
+            [owner[@"singletonAXWindow"] isEqual:@YES]&&[owner[@"singletonFixture"] isEqual:@YES]&&
+            [owner[@"workspaceHidden"] isEqual:@NO]&&[owner[@"fixtureHidden"] isEqual:@NO]&&verify(target,home.id,YES,@"application-hide/original-return");
+        result[@"applicationHideReturn"]=@{@"first":first,@"second":second,@"owner":owner,@"confirmed":@(returned)};
+        if(!returned){result[@"observed"]=@NO;result[@"outcome"]=@"originalWindowReturnUnconfirmed";}
     }
     CFRelease(receiver);return result;
 }

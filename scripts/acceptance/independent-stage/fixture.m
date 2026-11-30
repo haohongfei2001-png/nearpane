@@ -18,7 +18,7 @@ static double focusDeadline;
 static BOOL lastActivationRequested;
 static NSArray *lastAuxiliaryWindowFacts;
 static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
-static BOOL yellowFocusProbe;
+static BOOL yellowFocusProbe, applicationHideProbe;
 static NSWindow *visibilityProbeOriginal;
 static NSInteger visibilityProbeNumber;
 static int64_t probeEventMarker;
@@ -127,6 +127,13 @@ static void writeState(void) {
         @"lastCreatedSequence":@(lastCreatedSequence),@"lastCreatedIndex":@(lastCreatedIndex)} mutableCopy];
     if (yellowFocusProbe) {
         state[@"uptime"]=@(NSProcessInfo.processInfo.systemUptime);
+        if (applicationHideProbe) {
+            NSUInteger otherInteractive=0;
+            for (NSWindow *other in NSApp.windows)
+                if (![documents containsObject:other] && (other.isVisible || other.isMiniaturized || other.isKeyWindow || other.isMainWindow)) otherInteractive++;
+            state[@"applicationHidden"]=@(NSApp.isHidden);
+            state[@"otherInteractiveWindowCount"]=@(otherInteractive);
+        }
         state[@"probeEventMarker"]=@(probeEventMarker);
         state[@"probeAppKeyDownCount"]=@(probeAppKeyDownCount);
         state[@"probeUnassignedKeyDownCount"]=@(probeUnassignedKeyDownCount);
@@ -206,6 +213,13 @@ static void command(void) {
             [w orderFront:nil];
         }
         [CATransaction flush];
+    } else if ([action isEqual:@"probeUnhideWithoutActivation"]) {
+        // Only this singleton fixture can undo its process-wide hide.
+        double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
+        if (!applicationHideProbe || documents.count!=1 || index!=0 || !isfinite(deadline) ||
+            now>=deadline || deadline-now>3 || ![request[@"pid"] isEqual:@(getpid())] ||
+            ![request[@"birth"] isEqual:@(birth())] || ![request[@"number"] isEqual:@(w.windowNumber)]) return;
+        [NSApp unhideWithoutActivation];
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
     } else if ([action isEqual:@"fullscreen"]) {
@@ -242,6 +256,11 @@ int main(int argc,const char **argv) {
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
         yellowFocusProbe=!physicalGestureReceipt && [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
+        NSDictionary *scope=NSProcessInfo.processInfo.environment;
+        applicationHideProbe=yellowFocusProbe && [scope[@"NEARPANE_YELLOW_APPLICATION_HIDE"] isEqual:@"1"] &&
+            [scope[@"GITHUB_ACTIONS"] isEqual:@"true"] && [scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
+            [scope[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
+            [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"] && count==1;
         if (yellowFocusProbe) {
             probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
         }

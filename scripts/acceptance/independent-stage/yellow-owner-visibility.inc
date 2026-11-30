@@ -39,8 +39,10 @@ static NSInteger yellowFindOriginalDockTile(NSDictionary *target,id __autoreleas
         yellowDockAttribute(app,kAXChildrenAttribute,CFArrayGetTypeID()):nil;
     CFRelease(app);
     if(!children.count||children.count>64)return -1;
-    NSString *title=[NSString stringWithFormat:@"Nearpane Fixture %@ com.holdsnow.stage-engine-fixture-a %@",
-                     runNonce.lowercaseString,target[@"index"]];
+    NSRunningApplication *original=[NSRunningApplication runningApplicationWithProcessIdentifier:[target[@"pid"] intValue]];
+    NSString *bundle=original.bundleIdentifier;
+    if(!ownerMatches(target)||![@[@"com.holdsnow.stage-engine-fixture-a",@"com.holdsnow.stage-engine-fixture-b"] containsObject:bundle?:@""])return -1;
+    NSString *title=[NSString stringWithFormat:@"Nearpane Fixture %@ %@ %@",runNonce.lowercaseString,bundle,target[@"index"]];
     NSInteger lists=0,apps=0,matches=0;id found=nil;
     for(id child in children) {
         if(CFGetTypeID((__bridge CFTypeRef)child)!=AXUIElementGetTypeID())return -1;
