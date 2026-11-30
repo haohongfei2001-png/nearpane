@@ -177,8 +177,16 @@ def full_product_handoff(product, process, config):
             and returned.get("confirmed") is True and len(returned.get("observations", [])) == 2)
 
 
+def launch_phase(executable, config, config_file, env, stdout, stderr, signed_launcher):
+    if signed_launcher is not None:
+        return signed_launcher(config, stdout, stderr)
+    child = subprocess.Popen([str(executable), "--independent-spaces-candidate", "--independent-stage-acceptance",
+                              str(config_file)], env=env, stdout=stdout, stderr=stderr, start_new_session=True)
+    return child, Path(config["output"])
+
+
 def restart_same_profile(executable, controller, config, engine, checkpoint, worker,
-                         ledger_path, original_ledger, directory, env, fixtures):
+                         ledger_path, original_ledger, directory, env, fixtures, signed_launcher=None):
     child = None
     product = {}
     result = {"schema": 1, "status": "UNKNOWN", "started": False, "cleanup": False,
@@ -196,8 +204,7 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
         restart_config = directory / "restart-config.json"
         atomic(restart_config, config)
         with (directory / "restart.log").open("x") as stdout, (directory / "restart.stderr.log").open("x") as stderr:
-            child = subprocess.Popen([str(executable), "--independent-spaces-candidate", "--independent-stage-acceptance",
-                                      str(restart_config)], env=env, stdout=stdout, stderr=stderr, start_new_session=True)
+            child, phase_output = launch_phase(executable, config, restart_config, env, stdout, stderr, signed_launcher)
             result.update(started=True, hostPID=child.pid, profile=config["profile"])
             deadline = time.monotonic() + 190
             while child.poll() is None and time.monotonic() < deadline:
@@ -209,7 +216,7 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
             if child.poll() is None:
                 raise subprocess.TimeoutExpired(child.args, 190)
             result["hostExit"] = child.returncode
-        receipt = directory / "product-result.json"
+        receipt = phase_output / "product-result.json"
         product = json.loads(receipt.read_text()) if receipt.is_file() else {}
         if receipt.is_file():
             with (directory / "restart-product-result.json").open("xb") as saved:
@@ -261,7 +268,7 @@ def restart_same_profile(executable, controller, config, engine, checkpoint, wor
     return result
 
 
-def run_host_crash(executable, controller, original_config, engine, directory, env, original_product, fixtures):
+def run_host_crash(executable, controller, original_config, engine, directory, env, original_product, fixtures, signed_launcher=None):
     """Normal product acceptance and complete restore must have succeeded first."""
     directory.mkdir(mode=0o700)
     config = dict(original_config, output=str(directory), purpose="hostCrash")
@@ -271,6 +278,7 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
               "sameProfileRestart": "NOT_RUN",
               "cleanup": False, "qualificationGranted": False}
     child = None
+    phase_output = directory
     try:
         prior = completed_profile(config, original_product, executable)
         result["normalProfileReturn"] = prior
@@ -280,10 +288,8 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                                         directory, "after-normal", env):
             raise ValueError("normalProductOriginalSpacesOrPhysicalReturnUnconfirmed")
         with (directory / "host.log").open("x") as stdout, (directory / "host.stderr.log").open("x") as stderr:
-            child = subprocess.Popen([str(executable), "--independent-spaces-candidate", "--independent-stage-acceptance",
-                                      str(directory / "config.json")], env=env, stdout=stdout, stderr=stderr,
-                                     start_new_session=True)
-            ready_path = directory / "host-crash-ready.json"
+            child, phase_output = launch_phase(executable, config, directory / "config.json", env, stdout, stderr, signed_launcher)
+            ready_path = phase_output / "host-crash-ready.json"
             deadline = time.monotonic() + 50
             checkpoint = None
             while time.monotonic() < deadline and child.poll() is None:
@@ -327,7 +333,7 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                                 digest(ledger_path.parent / "host-configuration.json") != profile["hostConfigurationSHA256"]):
                             raise ValueError("originalProfileDirectoryOrHostConfigurationChanged")
                         restart = restart_same_profile(executable, controller, config, engine, checkpoint, worker,
-                                                       ledger_path, retained, directory, env, fixtures)
+                                                       ledger_path, retained, directory, env, fixtures, signed_launcher)
                         if profile_identity(config["profile"]) != prior["directoryIdentity"]:
                             restart.update(status="UNKNOWN", cleanup=False, reason="originalProfileDirectoryChanged")
                         result["sameProfileRestart"] = restart.get("sameProfileSelection", "UNKNOWN")
@@ -357,7 +363,7 @@ def run_host_crash(executable, controller, original_config, engine, directory, e
                 child.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 result.update(status="UNKNOWN", reason="disposableHostStillRunning")
-        normal = directory / "product-result.json"
+        normal = phase_output / "product-result.json"
         if not result["hostKilled"] and child is not None and normal.is_file():
             try:
                 stopped = json.loads(normal.read_text())

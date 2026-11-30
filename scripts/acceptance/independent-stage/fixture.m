@@ -8,7 +8,7 @@
 #import <unistd.h>
 
 static NSString *directory, *nonce;
-static BOOL physicalGestureReceipt;
+static BOOL physicalGestureReceipt, signedCohort;
 static NSMutableArray<NSWindow *> *documents;
 static NSMutableArray<NSTextField *> *fields;
 static NSInteger commandSequence;
@@ -71,6 +71,7 @@ static uint64_t birth(void) {
     return proc_pidinfo(getpid(),PROC_PIDTBSDINFO,0,&p,sizeof(p))==sizeof(p)
         ? p.pbi_start_tvsec*1000000+p.pbi_start_tvusec : 0;
 }
+#include "cohort-arrival.inc"
 // Observe this fixture's own AppKit surfaces, including framework-created
 // auxiliary windows. These facts never classify a Host candidate or grant a
 // write. In particular, an absent row is not evidence that a CG surface exited.
@@ -138,7 +139,7 @@ static void writeState(void) {
             row[@"firstResponderClass"]=responder ? NSStringFromClass(responder.class) : NSNull.null;
             row[@"firstResponderIsDocumentInput"]=@(responder && (responder==fields[i] || responder==fields[i].currentEditor));
             row[@"probeKeyDownCount"]=@(((YellowProbeWindow *)w).probeKeyDownCount);
-        } else {
+        } else if (!signedCohort) {
             row[@"text"]=fields[i].stringValue;
         }
         [rows addObject:row];
@@ -171,7 +172,7 @@ static void writeState(void) {
     }
     NSData *data=[NSJSONSerialization dataWithJSONObject:state options:NSJSONWritingSortedKeys error:NULL];
     [data writeToFile:[directory stringByAppendingPathComponent:@"state.json"] options:NSDataWritingAtomic error:NULL];
-    if (!physicalGestureReceipt) traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
+    if (!physicalGestureReceipt && !signedCohort) traceAuxiliaryWindows([state[@"birth"] unsignedLongLongValue]);
 }
 static NSWindow *appendDocument(NSRect rect, NSColor *color) {
     NSUInteger index=documents.count;
@@ -362,10 +363,21 @@ static void command(void) {
 int main(int argc,const char **argv) {
     @autoreleasepool {
         physicalGestureReceipt=argc==6 && strcmp(argv[5],"physical-gesture")==0;
-        if(argc!=5 && !physicalGestureReceipt) return 2;
+        signedCohort=argc==6 && strcmp(argv[5],"signed-cohort")==0;
+        if(argc!=5 && !physicalGestureReceipt && !signedCohort) return 2;
         directory=@(argv[1]);nonce=@(argv[2]);NSInteger count=[@(argv[3]) integerValue], offset=[@(argv[4]) integerValue];
         if (![[NSUUID alloc] initWithUUIDString:nonce] || count<1 || count>2 || !birth()) return 2;
-        yellowFocusProbe=!physicalGestureReceipt && [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
+        if(signedCohort) {
+            NSString *role=count==2?@"A":@"B";
+            NSString *expected=[NSString stringWithFormat:@"/private/tmp/nearpane-r4-product.%@/%@",nonce.lowercaseString,role];
+            NSString *bundle=[@"com.holdsnow.stage-engine-fixture-" stringByAppendingString:role.lowercaseString];
+            NSString *app=[directory stringByAppendingPathComponent:[NSString stringWithFormat:@"Fixture%@.app",role]];
+            struct stat base;
+            if(![directory isEqual:expected]||![directory.stringByResolvingSymlinksInPath isEqual:directory]||
+               ![NSBundle.mainBundle.bundlePath isEqual:app]||![NSBundle.mainBundle.bundleIdentifier isEqual:bundle]||
+               lstat(directory.fileSystemRepresentation,&base)||!S_ISDIR(base.st_mode)||base.st_uid!=getuid()||(base.st_mode&077))return 2;
+        }
+        yellowFocusProbe=!physicalGestureReceipt && !signedCohort && [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_FOCUS_PROBE"] isEqual:@"1"];
         NSDictionary *scope=NSProcessInfo.processInfo.environment;
         applicationHideProbe=yellowFocusProbe && [scope[@"NEARPANE_YELLOW_APPLICATION_HIDE"] isEqual:@"1"] &&
             [scope[@"GITHUB_ACTIONS"] isEqual:@"true"] && [scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
@@ -401,13 +413,14 @@ int main(int argc,const char **argv) {
             applicationHideOriginal=documents.firstObject;
             applicationHideOriginalNumber=applicationHideOriginal.windowNumber;
         }
+        if(signedCohort && count==2 && !openArrival())return 2;
         [CATransaction flush]; writeState();
-        double deadline=NSProcessInfo.processInfo.systemUptime+600;
+        double deadline=NSProcessInfo.processInfo.systemUptime+(signedCohort?1200:600);
         NSTimer *timer=[NSTimer timerWithTimeInterval:.04 repeats:YES block:^(NSTimer *t){
             command();completeRequestedFocus();writeState();
             if(NSProcessInfo.processInfo.systemUptime>=deadline){for(NSWindow *w in documents)[w close];[t invalidate];[NSApp terminate:nil];}
         }];
-        [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];[NSApp run];[timer invalidate];
+        [NSRunLoop.mainRunLoop addTimer:timer forMode:NSRunLoopCommonModes];[NSApp run];[timer invalidate];if(signedCohort)closeArrival();
         return 0;
     }
 }

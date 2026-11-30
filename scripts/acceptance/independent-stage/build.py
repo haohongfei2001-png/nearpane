@@ -84,7 +84,9 @@ def build(archive: Path, out: Path, *, controller_only=False, stdout=None, stder
         apps["SplitViewHelper"] = {"bundle": identifier, "executable": str(helper),
                                    "sha256": hashlib.sha256(helper.read_bytes()).hexdigest()}
         apps["CIWorkspace"] = build_workspace(out, execute, reader)
-    (out / "build.json").write_text(json.dumps({"schema": 1, "apps": apps,
+    revision = subprocess.check_output(["git", "-C", ROOT, "rev-parse", "HEAD"], text=True).strip()
+    dirty = subprocess.check_output(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=all"], text=True).strip()
+    (out / "build.json").write_text(json.dumps({"schema": 1, "apps": apps, "sourceRevision": revision, "sourceState": "modified" if dirty else "clean",
         "archiveSHA256": hashlib.sha256(archive.read_bytes()).hexdigest()}, indent=2) + "\n")
     return apps
 
