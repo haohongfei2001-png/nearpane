@@ -19,6 +19,12 @@
 
 **实体 f722 Release 受控测量已完成。** 目标 Mac 单屏，独立准备并两次普查确认空普通桌面后，10/10 次切组取得双物理确认。9 次暖切换的中位数为首次窗口变化 247.298 ms、整组可用 651.656 ms、双物理确认 713.571 ms、事务结束 768.420 ms、保留任务结束 768.381 ms、下一输入接受到出队 15.135 ms。5 个能关联真实虚线呈帧的暖样本上界中位数为 31.879 ms，其余反馈无读数。三个窗口双重归还，两个夹具自行退出，原桌面和全部 Space ID 恢复，原生台前调度恢复开启；独立清理账本的前台焦点匹配为 false。该运行验证顺序选择，快速输入另测。[实体逐样本、帧时序和原始数据摘要](../verification/independent-stage/target-f722-switching/receipt.json)。
 
+[run 46408827382](https://github.com/haohongfei2001-png/nearpane/actions/runs/46408827382) 在隐藏目标实际收键后，仅向同一原窗口尝试交还主窗口状态。AX 报 AXMain 可写，写 false 返回 -25201，随后 AXMain 仍为 true，仍聚焦原窗口。SHOW、正对照和独立清理完成。[原始记录](../verification/independent-stage/yellow-focus-46408827382/manifest.json)。
+
+[快速连续输入 run 46406981053](https://github.com/haohongfei2001-png/nearpane/actions/runs/46406981053) 在 hosted Release 实际按下三个侧栏目标。前两次请求被后继取代，最终 C 连续两次确认准确成员和焦点；旧任务完成时仍保留 C 的 pending，最终归还与清理通过。[原始结果及队列时序](../verification/independent-stage/rapid-selection-46406981053/manifest.json)。
+
+首发 #27 已合并，0.0.0（101）已公开。原 PR 增量合入首发后的 main `abd5668f`，合并点为 `5e1b59cc`。完整宿主配置定向回归首轮 132/136，原二进制在常规系统权限下复检 47/47，其中含先前失败的 4 项。两批去重共 175 项、21 suites 最终通过。[合并回归及原始测试结果摘要](../verification/independent-stage/main-abd5668f-integration/verification.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
