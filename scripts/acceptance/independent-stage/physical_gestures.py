@@ -434,10 +434,6 @@ def run(args):
                 raise ValueError("expectedSignedHostOfDedicatedTestAccount")
         else:
             raise ValueError("isolatedWorkspaceGenerationOrDedicatedTestAccountRequired")
-        prefs = {a: ask("从该触控板的系统设置读取「" + NAMES[a] + "」的现行设置", ("off", "three", "four", "unknown")) for a in ACTIONS}
-        report["operatorSettings"] = prefs
-        if not any(c in ("three", "four") for c in prefs.values()):
-            raise ValueError("operatorReportedNoEnabledGestureForMeasurement")
         def idle_authority():
             authority = quiet_authority(profile)
             if authority is not None:
@@ -507,9 +503,7 @@ def run(args):
         original, home = ready["initial"]["desktop"], ready["home"]
         report.update(hostPID=args.pid, hostBirth=ready["birth"], fixtureNonce=ready["nonce"],
                       trackpad=args.trackpad, initial=original, preferences=ready["preferences"])
-        plan = {a: preference(a, value, ready["preferences"]) for a, value in prefs.items()}
-        report.update(operatorSettings=prefs, plan=plan, cases={o + "/" + a: {"status": "NOT_RUN"}
-                     for o in ("desktop", "sidebar") for a in ACTIONS})
+        report["cases"] = {o + "/" + a: {"status": "NOT_RUN"} for o in ("desktop", "sidebar") for a in ACTIONS}
         write(args.output / "result.json", report)
         opening = ready["initial"]
         if not home_released(opening, home, True):
@@ -556,11 +550,28 @@ def run(args):
                 idle_authority() != initial_authority):
             raise ValueError("normalOpeningChangedBeforeSelection")
         report["opening"]["selectableFixtureGroups"] = controls
+        report["operatorPhase"] = "normalOpeningReady"
         write(args.output / "result.json", report)
+        prefs = {a: ask("从该触控板的系统设置读取「" + NAMES[a] + "」的现行设置", ("off", "three", "four", "unknown")) for a in ACTIONS}
+        report["operatorSettings"] = prefs
+        if not any(c in ("three", "four") for c in prefs.values()):
+            raise ValueError("operatorReportedNoEnabledGestureForMeasurement")
+        plan = {a: preference(a, value, ready["preferences"]) for a, value in prefs.items()}
+        report["plan"] = plan
+        report["operatorPhase"] = "awaitingFixtureSelection"
+        write(args.output / "result.json", report)
+        current = sample("observe")
+        current_groups = fixture_group_controls(profile, opening)
+        fresh = sample("opening " + ",".join(current_groups))
+        if (current.get("desktop") != original or not home_released(current, home, True) or
+                current.get("onlyEnrolledOrdinaryVisible") is not True or idle_authority() != initial_authority or
+                opening_choice(fresh.get("fixtureCards", []), current_groups, opening) != controls or
+                not fresh.get("blankDesktopRegion") or sample("preferences") != ready["preferences"]):
+            raise ValueError("normalOpeningChangedWhileConfirmingSettings")
         labels = {"upper-left": "左上", "upper-right": "右上", "lower-left": "左下", "lower-right": "右下",
                   "upper-center": "上方中部", "lower-center": "下方中部"}
         print("真实侧栏中的夹具卡已确认。请手动选择其中一张。普通桌面的可用起点在" +
-              labels[observed["blankDesktopRegion"]] + "空白处。等程序确认起点后再使用触控板。", flush=True)
+              labels[fresh["blankDesktopRegion"]] + "空白处。等程序确认起点后再使用触控板。", flush=True)
         for origin in ("desktop", "sidebar"):
             for action in ACTIONS:
                 record = report["cases"][origin + "/" + action] = {"status": plan[action]}
