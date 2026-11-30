@@ -33,10 +33,10 @@ async function assertRelease(page, expected) {
       ...(process.env.CHROMIUM_BIN ? { executablePath: process.env.CHROMIUM_BIN } : {}),
       headless: true,
       userDataDir: profile,
-      args: ['--no-first-run', '--disable-extensions']
+      args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--no-first-run', '--disable-extensions']
     });
     const report = { kind: 'isolated-static-site-browser-test', sourceCommit: process.env.NEARPANE_WEBSITE_SOURCE_COMMIT || null, browser: await browser.version(), baseURL: process.env.NEARPANE_WEBSITE_URL || 'http://127.0.0.1:4173/', date: new Date().toISOString(), checks: [], screenshots: [], errors: [] };
-    for (const viewport of [{ name: 'desktop', width: 1440, height: 1000 }, { name: 'mobile', width: 390, height: 844 }]) {
+    for (const viewport of [{ name: 'desktop-1440', width: 1440, height: 900 }, { name: 'desktop-1536', width: 1536, height: 960 }, { name: 'mobile', width: 390, height: 844 }]) {
       const page = await browser.newPage();
       await page.setViewport({ width: viewport.width, height: viewport.height, deviceScaleFactor: 1 });
       page.on('pageerror', error => report.errors.push(String(error)));
@@ -44,6 +44,18 @@ async function assertRelease(page, expected) {
       assert.equal(await page.$eval('main > section:nth-child(2)', el => el.id), 'music');
       await assertRelease(page, manifest);
       assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const heroSpaces = await page.evaluate(() => document.querySelectorAll('.space-row').length);
+      assert.equal(heroSpaces, 4, 'Hero must restore the four original R2 workspace previews');
+      const previewImages = await page.evaluate(() => [...document.querySelectorAll('.space-row img')].map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
+      assert.equal(previewImages.length, 4);
+      assert(previewImages.every(image => image.loaded && image.src.startsWith('assets/spaces/space-')), 'All original R2 workspace preview images must load');
+      const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
+      assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
+      const heroImageRequests = [];
+      page.on('requestfailed', request => heroImageRequests.push(request.url()));
+      assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
+      assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
+      assert.equal(await page.$eval('.hero-media-bottom span', node => node.textContent.includes('用手势感受切换')), true);
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
@@ -75,7 +87,7 @@ async function assertRelease(page, expected) {
           report.screenshots.push('desktop-help.png');
         }
       }
-      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
+      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, heroWindowPreviewCount: 4, heroSpaceCount: 4, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
       await page.close();
     }
     // Preserve a browser-level HOLD case when the deployed manifest advances.
