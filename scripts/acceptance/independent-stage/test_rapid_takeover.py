@@ -1,0 +1,79 @@
+import copy
+import gzip
+import json
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+
+from rapid_takeover import overlap_proof, takeover_proof
+
+
+class RapidTakeoverTests(unittest.TestCase):
+    def setUp(self):
+        archived = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage/rapid-selection-46406981053"
+        self.product = json.loads(gzip.decompress((archived / "runtime-product-product-result.json.gz").read_bytes()))
+        self.engine = json.loads((archived / "runtime-engine-result.json").read_bytes())
+        self.initial = self.product["rapidSelection"]["originalBindings"]
+        self.enrolled = self.engine["enrolledWindows"]
+
+    def test_replays_two_real_overlaps_and_rejects_wrong_pending_focus_or_timestamps(self):
+        overlap = overlap_proof(self.product, self.enrolled)
+        self.assertTrue(overlap["confirmed"])
+        self.assertEqual([round(ms, 3) for ms in overlap["overlapMS"]], [99.611, 627.363])
+        for defect in ("sequential", "wrongPending", "wrongFocus", "wrongActiveMember", "duplicateRead"):
+            product = copy.deepcopy(self.product)
+            choices = product["rapidSelection"]["choices"]
+            if defect == "sequential":
+                choices[0]["activityEnded"] = choices[1]["accepted"]
+            elif defect == "wrongPending":
+                choices[0]["pendingAfterCompletion"] = choices[0]["request"]
+            elif defect == "wrongFocus":
+                for e in product["events"]:
+                    if e["phase"] == "rapidSelectionFinalPhysicalPoll":
+                        e["focus"]["focusedWindow"] = self.initial[0]["window"]
+            elif defect == "wrongActiveMember":
+                next(e for e in product["events"] if e["phase"] == "R4SelectionSettled")["selectedMember"] = self.initial[0]["member"]
+            else:
+                reads = next(e for e in product["events"] if e["phase"] == "rapidSelectionFinalFocus")["observations"]
+                reads[1] = reads[0]
+            with self.subTest(defect=defect):
+                self.assertFalse(overlap_proof(product, self.enrolled)["confirmed"])
+
+    def test_takeover_join_requires_prior_owner_and_same_worker_home_and_non_shutdown_transition(self):
+        original = self.initial[-1]
+        generation = str(uuid.uuid4()).upper()
+        self.product.update(hostPID=234, hostBirth=567)  # Synthetic worker/Host join only.
+        home = self.engine["ordinaryHome"]
+        end = overlap_proof(self.product, self.enrolled)["finalReadEnd"]
+        rows = [dict(pid=w["pid"], number=w["number"], onScreen=False, framePreserved=True, space=home, home=home)
+                for w in self.enrolled if w["number"] != original["window"]]
+        self.product["rapidTakeover"] = dict({k:original[k] for k in ("pid","birth","window")}, ownerGeneration=generation,
+            requested=end+1, entryObserved=end+2, returnRequested=end+6, ended=end+7,
+            entryIssued=True, entryAcknowledged=True, returnAcknowledged=True, yielded=True, returnedFromFullscreen=True,
+            home=home, fullscreen=home+1, homeDuringFullscreen=[dict(readStart=end+2,readEnd=end+3,windows=rows),
+                                                                  dict(readStart=end+4,readEnd=end+5,windows=rows)])
+        event = dict(event="independentStageProduct", phase="host-system-takeover", generation=generation,
+                     terminationOwnsLane=False, uptime=end+2)
+        worker = dict(path=f"profile/spaces-lifecycle-{generation.lower()}.json", hostPID=self.product["hostPID"],
+                      hostBirth=self.product["hostBirth"])
+        with tempfile.TemporaryDirectory() as sandbox:
+            path = Path(sandbox) / "product.stderr.log"
+            for defect in (None, "lateTakeover", "wrongGeneration", "shutdown", "missingReturn",
+                           "otherHost", "wrongCompanion", "wrongReceiver"):
+                product = copy.deepcopy(self.product)
+                row, w = event.copy(), worker.copy()
+                if defect == "lateTakeover": row["uptime"] = end+8
+                if defect == "wrongGeneration": row["generation"] = str(uuid.uuid4())
+                if defect == "shutdown": row["terminationOwnsLane"] = True
+                if defect == "otherHost": w["hostBirth"] += 1
+                if defect == "wrongCompanion": product["rapidTakeover"]["homeDuringFullscreen"][0]["windows"][0]["onScreen"] = True
+                if defect == "wrongReceiver": product["rapidTakeover"]["window"] = self.initial[0]["window"]
+                path.write_text(json.dumps(row)+"\n")
+                observed = takeover_proof(product,self.engine,path,{"matchingHostWorkers":[w],"ledgers":["test-ledger"],"confirmed": defect != "missingReturn"})
+                with self.subTest(defect=defect):
+                    self.assertEqual(observed["confirmed"],defect is None)
+
+
+if __name__ == "__main__":
+    unittest.main()

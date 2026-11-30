@@ -366,6 +366,22 @@ metric unavailable. Use matching observer settings for timing comparisons.
 
 ### Mixed singleton and two-window Release measurements
 
+The hosted `rapid-takeover` workflow runs the Release Host with
+`--product-scenario rapidTakeover` on a disposable ordinary desktop. It presses
+three original singleton groups through separate AX buttons. Both predecessors
+must already be running when the next request arrives, finish unsuccessfully,
+and preserve the successor's pending UUID. The final two physical reads must
+match C's original window, foreground focus, frame and membership after all jobs
+have ended.
+
+With A and B held by the same original worker, the singleton fixture puts only
+its confirmed C window into native fullscreen. The receipt joins the actual
+fullscreen Space, hidden sidebar, original owner's takeover and two observations
+of A and B back at home. It then exits fullscreen through C, closes the Host and
+checks the original worker, released WAL, independent three-window readback,
+fixture exits and restored desktop inventory. An incomplete arm keeps its raw
+observations. `RAPID_TAKEOVER_OBSERVED` is a hosted engineering result.
+
 The `mixed-selection` workflow builds one Release Host and runs
 `--product-scenario mixedSelection --iterations 3 --no-host-sampling` with
 the display observer enabled. The controller first records the original

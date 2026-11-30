@@ -41,7 +41,7 @@ import Security
     }
     private struct Failure: Error { let reason: String }
 
-    enum ProductScenario: String { case full, switching, rapidSelection, mixedSelection, naturalSibling }
+    enum ProductScenario: String { case full, switching, rapidSelection, rapidTakeover, mixedSelection, naturalSibling }
 
     static func productScenario(_ value: String?, purpose: String?) -> ProductScenario? {
         guard let scenario = ProductScenario(rawValue: value ?? "full"),
@@ -112,6 +112,13 @@ import Security
         }
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
+        }
+        if productScenario == .rapidTakeover {
+            let env = ProcessInfo.processInfo.environment
+            guard env["GITHUB_ACTIONS"] == "true", env["RUNNER_ENVIRONMENT"] == "github-hosted",
+                  env["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane", config.r4Controller != nil else {
+                report["reason"] = "hostedRapidTakeoverFixtureRequired"; save(); return 2
+            }
         }
         let pids = Set(config.fixtures.map(\.pid))
         guard IndependentStagePolicy.candidateRequested, config.schema == 1,
@@ -313,7 +320,7 @@ import Security
             }
             guard groupIDs.count == 3, Set(groupIDs.values).count == 3 else { throw Failure(reason: "fixtureGroupsNotReady") }
             guard candidateReady, let r4Display = r4RequestedDisplay else { throw Failure(reason: "candidateDispatchUnavailable") }
-            let burst = productScenario == .rapidSelection ? RapidStageSelectionEvidence() : nil
+            let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
                                     exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false) async throws {
                 let target = targets[index]
@@ -743,6 +750,22 @@ import Security
                     throw Failure(reason: "rapidSelectionFinalFocusUnconfirmed")
                 }
                 record("rapidSelectionFinalFocus", ["window": final.window.number, "observations": afterHandoff])
+                if productScenario == .rapidTakeover {
+                    RapidStageSelectionEvidence.active = nil
+                    let held = feed.stageEngine.heldGroups
+                    guard held.count == 2, let owner = held.first?.owner, held.allSatisfy({ $0.owner == owner }),
+                          owner.backend == .spaces, let panel = controller.window,
+                          (0..<2).allSatisfy({ i in held.contains { card in
+                              card.scope == scope && card.id == originals[i].group && card.member == originals[i].member &&
+                              card.state.window == targets[i].key && card.state.visibility == .stageSpace
+                          } }) else { throw Failure(reason: "rapidTakeoverOriginalOwnerUnavailable") }
+                    let proof = await exerciseRapidTakeover(final: final, companions: Array(targets.prefix(2)),
+                        nonce: config.nonce, panel: panel, panels: panels, owner: owner.generation)
+                    report["rapidTakeover"] = proof
+                    guard proof["returnedFromFullscreen"] as? Bool == true, proof["yielded"] as? Bool == true else {
+                        throw Failure(reason: "rapidTakeoverYieldOrOriginalContextUnconfirmed")
+                    }
+                }
                 rapidSelectionMeasured = true
                 report["foreignWindowReadback"] = true
                 report["status"] = "RAPID_SELECTION_PENDING_RETURN"
@@ -1182,7 +1205,7 @@ import Security
             report["reason"] = "productReadbackReturnedAwaitingIndependentInventoryAndFixtureExit"
         }
         if rapidSelectionMeasured && clean {
-            report["status"] = "RAPID_SELECTION_COMPLETE"
+            report["status"] = productScenario == .rapidTakeover ? "RAPID_TAKEOVER_HOST_RETURNED" : "RAPID_SELECTION_COMPLETE"
             report["reason"] = "rapidSelectionHandoffAndProductionReturnConfirmed"
         }
         if !clean { report["status"] = "UNKNOWN"; report["reason"] = "productionRestoreIncomplete" }
@@ -1627,6 +1650,58 @@ import Security
                let neighbor = identifier(spaces[next]), neighbor != id { return (neighbor, direction == 1) }
         }
         return nil
+    }
+
+    private static func exerciseRapidTakeover(final: Target, companions: [Target], nonce: UUID,
+                                              panel: NSWindow, panels: DisplayPanels, owner: UUID) async -> [String: Any] {
+        func fullScreenFlag() -> Bool? {
+            guard let state = ownerState(final, nonce: nonce), let rows = state["windows"] as? [[String: Any]],
+                  rows.count == 1, let row = rows.first, row["number"] as? UInt32 == final.window.number else { return nil }
+            return row["fullScreen"] as? Bool
+        }
+        func currentFullscreen() -> UInt64? {
+            guard fullScreenFlag() == true, let current = currentDesktop(), current.kind == 4, current.id != final.home,
+                  let surface = cg(final.window.number), surface.visible, surface.pid == final.fixture.pid,
+                  NPReadWindowSpacesIncludingHidden(final.window.number) as? [UInt64] == [current.id],
+                  (NPReadCatalogSpaceWindowNumbers(current.id) as? [UInt32])?.contains(final.window.number) == true
+            else { return nil }
+            return current.id
+        }
+        var proof: [String: Any] = ["ownerGeneration": owner.uuidString, "window": final.window.number,
+            "pid": final.fixture.pid, "birth": final.fixture.birth, "home": final.home, "yielded": false,
+            "returnedFromFullscreen": false]
+        guard currentDesktop()?.id == final.home, fullScreenFlag() == false else { return proof }
+        proof["requested"] = ProcessInfo.processInfo.systemUptime
+        var issued = false
+        let acknowledged = await ownerCommand(final, action: "fullscreen", nonce: nonce, onIssued: { issued = true })
+        proof["entryIssued"] = issued; proof["entryAcknowledged"] = acknowledged
+        guard issued else { return proof }
+        let until = ContinuousClock.now.advanced(by: .seconds(6))
+        var fullscreen: UInt64?
+        while ContinuousClock.now < until {
+            panels.update(screens: SystemScreens.geometry())
+            if let id = currentFullscreen(), !panel.isVisible { fullscreen = id; break }
+            try? await Task.sleep(for: .milliseconds(80))
+        }
+        if let fullscreen, acknowledged {
+            proof["fullscreen"] = fullscreen
+            proof["entryObserved"] = ProcessInfo.processInfo.systemUptime
+            if let reads = await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true),
+               currentFullscreen() == fullscreen, !panel.isVisible {
+                proof["yielded"] = true; proof["homeDuringFullscreen"] = reads
+            }
+        }
+        // On a partial entry, unwind only the positively identified original
+        // owner window. The runner also keeps independent home and exit evidence.
+        if fullScreenFlag() == true {
+            proof["returnRequested"] = ProcessInfo.processInfo.systemUptime
+            let acknowledgedExit = await ownerCommand(final, action: "fullscreen", nonce: nonce)
+            let home = await waitDesktop(final.home, seconds: 6)
+            proof["returnAcknowledged"] = acknowledgedExit
+            proof["returnedFromFullscreen"] = acknowledgedExit && home && fullScreenFlag() == false
+        }
+        proof["ended"] = ProcessInfo.processInfo.systemUptime
+        return proof
     }
 
     private static func waitDesktop(_ id: UInt64, seconds: Double) async -> Bool {
