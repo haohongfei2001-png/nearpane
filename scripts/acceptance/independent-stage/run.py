@@ -507,6 +507,40 @@ def ci_workspace(apps, out, env, operation, suffix=""):
     return receipt
 
 
+def sampled_owner_surfaces(focus):
+    """Cross-reference only the two fixture owners. An unbound CG row remains unknown."""
+    trial = focus.get("applicationHide", {})
+    stages = [("visible", focus.get("originalOwnerSurfaces", []))]
+    for key in ("before", "afterHide", "afterExternalUnhide"):
+        stages.extend((key, sample.get("ownerSurfaces", [])) for sample in trial.get(key, []))
+    stages.extend((("afterOriginalTicket", trial.get("afterTicketOwnerSurfaces", [])),
+                   ("returned", focus.get("returnedOwnerSurfaces", []))))
+    samples = []
+    for phase, owners in stages:
+        evidence = []
+        for owner in owners:
+            facts = []
+            local = {row["number"]: row for row in (owner.get("fixture") or {}).get("surfaces", [])}
+            for row in owner.get("external", {}).get("surfaces", []):
+                number = row["number"]
+                matches = [item for item in owner.get("axWindows", []) if item.get("number") == number
+                           and item.get("valid") is True and item.get("numberRead") == 0]
+                app_kit = local.get(number, {}).get("appKit")
+                is_document = number in owner.get("documents", [])
+                facts.append(dict(number=number, document=is_document, axOccurrences=len(matches),
+                    appKitClass=app_kit.get("class") if isinstance(app_kit, dict) else None,
+                    classification="enrolledDocument" if is_document else
+                        "appKitWindow" if isinstance(app_kit, dict) else "AXWindow" if matches else "unboundCGSurface",
+                    layer=row.get("layer"), frame=row.get("frame"), alpha=row.get("alpha"), listedOnscreen=row.get("listedOnscreen")))
+            evidence.append(dict(complete=owner.get("complete") is True, pid=owner.get("pid"), birth=owner.get("birth"),
+                                 hidden=owner.get("ownerHidden"), surfaces=facts))
+        samples.append(dict(phase=phase, owners=evidence))
+    complete = len(stages) == 9 and all(len(sample["owners"]) == 2 and
+        all(owner["complete"] and owner["surfaces"] for owner in sample["owners"]) for sample in samples)
+    return dict(status="PAIRED_INVENTORIES_OBSERVED" if complete else "INCOMPLETE", samples=samples,
+                grantsApplicationWrite=False)
+
+
 def stable_owner_scope(samples):
     """Recompute the two complete external roster reads. Never grant an application write."""
     if not isinstance(samples, list) or len(samples) != 2:
@@ -1104,6 +1138,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                "allFixtureAndDesktopCleanupConfirmed": bool(all_returned), "observation": (product or {}).get("mixedTiming"),
                "originalHomeAfterHost": (product or {}).get("independentHomeAfterHost")})
     if yellow_focus:
+        if env.get("NEARPANE_YELLOW_OWNER_SURFACES") == "1":
+            catalog = sampled_owner_surfaces(engine.get("yellowFocus", {}))
+            result["ownerSurfaceInventories"] = catalog["status"]
+            atomic(out / "owner-surface-classification.json", catalog)
         returned = yellow_run_returned(engine, nonce, controller_exit, cleanup, workspace_cleanup)
         result["diagnosticCleanupConfirmed"] = returned
         observed = returned and engine.get("status") == "YELLOW_FOCUS_OBSERVED" and controller_exited_normally

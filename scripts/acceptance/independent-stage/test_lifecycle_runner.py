@@ -8,11 +8,26 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from run import (stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
+from run import (sampled_owner_surfaces, stable_owner_scope, yellow_run_returned, original_dock_observed, parked_owner_observed, original_raise_observed, home_hide_observed, confirmed_r4_press, delayed_directory_task, execute, main, observe_capture_markers,
                  observe_directory_task, runtime_checks, selection_preparation_start)
 
 
 class LifecycleRunnerTests(unittest.TestCase):
+    def test_owner_surface_report_keeps_a_cg_only_surface_unknown(self):
+        owner = dict(complete=True, pid=2, birth=20, ownerHidden=False, documents=[10], axWindows=[], fixture=None,
+                     external=dict(surfaces=[dict(number=10), dict(number=11)]))
+        pair = [owner, dict(owner, pid=3, birth=30)]
+        trial = {phase: [dict(ownerSurfaces=pair), dict(ownerSurfaces=pair)]
+                 for phase in ("before", "afterHide", "afterExternalUnhide")}
+        trial["afterTicketOwnerSurfaces"] = pair
+        focus = dict(originalOwnerSurfaces=pair, applicationHide=trial, returnedOwnerSurfaces=pair)
+        report = sampled_owner_surfaces(focus)
+        self.assertEqual(report["status"], "PAIRED_INVENTORIES_OBSERVED")
+        self.assertEqual(report["samples"][0]["owners"][0]["surfaces"][1]["classification"], "unboundCGSurface")
+        self.assertFalse(report["grantsApplicationWrite"])
+        focus["returnedOwnerSurfaces"] = []
+        self.assertEqual(sampled_owner_surfaces(focus)["status"], "INCOMPLETE")
+
     def test_sole_owner_measurement_rejects_changed_or_incomplete_rosters(self):
         def sample(count=1, listed=True, **changes):
             surface = dict(openingCount=55, descriptionCount=55, closingCount=55, originalPresent=listed,

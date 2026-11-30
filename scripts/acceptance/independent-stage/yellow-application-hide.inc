@@ -1,6 +1,8 @@
 // Process-wide diagnostic for the single-document disposable fixture B. Never
 // send events to an app selected by macOS, or activate one to permit a write.
 #include "yellow-held-application-peer.inc"
+#include "yellow-owner-surface-details.inc"
+static BOOL collectSurfaceDetails;
 static NSDictionary *applicationHideOwner(NSDictionary *t,AXUIElementRef original,YellowNumberReader reader,NSDictionary *held,BOOL measureSurfaces) {
     pid_t pid=[t[@"pid"] intValue];NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:pid];
     BOOL bound=ownerMatches(t)&&[app.bundleIdentifier isEqual:(held?@"com.holdsnow.stage-engine-fixture-a":@"com.holdsnow.stage-engine-fixture-b")];
@@ -118,8 +120,10 @@ static NSArray *applicationHidePair(NSDictionary *t,AXUIElementRef w,YellowNumbe
             ([s[@"cgRead"] isEqual:@0]||([s[@"cgRead"] isEqual:@1]&&[s[@"cgOnScreen"] isEqual:@NO]))&&
             [s[@"epoch"] isEqual:@(epoch)]&&bystanders&&[inventory isEqual:allSpaces()]&&[o[@"allFixtureDocuments"] isEqual:@YES]&&
             (roster||(!held&&[o[@"ownerAXCount"] isEqual:@0]));
-        [samples addObject:@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),
-            @"heldPeer":peer?:NSNull.null,@"onlyRetainedPeerOmittedWhileAppHidden":@(projection),@"exactOriginalOwnerScope":@(roster),@"originalMinimizedAtHome":[NSNumber numberWithBool:mini&&(!held||[peer[@"verified"] isEqual:@YES])]}];
+        NSMutableDictionary *row=[@{@"physical":s,@"owner":o,@"naturalFront":applicationHideNaturalFront(t,reader),
+            @"heldPeer":peer?:NSNull.null,@"onlyRetainedPeerOmittedWhileAppHidden":@(projection),@"exactOriginalOwnerScope":@(roster),@"originalMinimizedAtHome":[NSNumber numberWithBool:mini&&(!held||[peer[@"verified"] isEqual:@YES])]} mutableCopy];
+        if(collectSurfaceDetails)row[@"ownerSurfaces"]=pairedFixtureSurfaces(reader);
+        [samples addObject:row];
     }
     return samples;
 }
@@ -274,6 +278,7 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
             beat=[row[@"receiverFixture"][@"uptime"] doubleValue];
         }
         if(yellowNow()<end)pump(end-yellowNow());
+        if(collectSurfaceDetails)r[@"afterTicketOwnerSurfaces"]=pairedFixtureSurfaces(reader);
         NSDictionary *pre=yellowVisibleReceiverSample(t,w,other,(__bridge AXUIElementRef)visible,reader,YES);r[@"beforeKey"]=pre;
         r[@"outcome"]=@"naturalVisibleKeyboardUnknown";if(![pre[@"complete"] isEqual:@YES])return r;
         NSDictionary *key=sendYellowKey(other,NO,NO,(__bridge AXUIElementRef)visible,reader);r[@"independentKeyboard"]=key;

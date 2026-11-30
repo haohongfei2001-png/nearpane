@@ -18,7 +18,9 @@ static double focusDeadline;
 static BOOL lastActivationRequested;
 static NSArray *lastAuxiliaryWindowFacts;
 static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
-static BOOL yellowFocusProbe, applicationHideProbe;
+#include "yellow-surface-catalog.inc"
+static BOOL yellowFocusProbe, applicationHideProbe, surfaceCatalogProbe;
+static NSDictionary *lastSurfaceCatalog;
 static NSWindow *applicationHideOriginal;
 static NSInteger applicationHideOriginalNumber;
 static NSWindow *visibilityProbeOriginal;
@@ -137,6 +139,13 @@ static void writeState(void) {
             state[@"otherInteractiveWindowCount"]=@(otherInteractive);
         }
         state[@"probeEventMarker"]=@(probeEventMarker);
+        if(surfaceCatalogProbe){
+            // Only the disposable read-only catalog experiment enables these samples.
+            if(!lastSurfaceCatalog||NSProcessInfo.processInfo.systemUptime-[lastSurfaceCatalog[@"uptime"] doubleValue]>=.10)
+                lastSurfaceCatalog=surfaceCatalog(getpid(),YES);
+            state[@"ownSurfaceCatalog"]=lastSurfaceCatalog;
+            state[@"applicationHidden"]=@(NSApp.isHidden);
+        }
         state[@"probeAppKeyDownCount"]=@(probeAppKeyDownCount);
         state[@"probeUnassignedKeyDownCount"]=@(probeUnassignedKeyDownCount);
     }
@@ -272,6 +281,9 @@ int main(int argc,const char **argv) {
             [scope[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
             (([NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"] && count==1) ||
              ([scope[@"NEARPANE_YELLOW_HELD_PEER"] isEqual:@"1"] && [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"] && count==2));
+        surfaceCatalogProbe=yellowFocusProbe&&[scope[@"NEARPANE_YELLOW_OWNER_SURFACES"] isEqual:@"1"]&&
+            [scope[@"GITHUB_ACTIONS"] isEqual:@"true"]&&[scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+            [scope[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"];
         if (yellowFocusProbe) {
             probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
         }

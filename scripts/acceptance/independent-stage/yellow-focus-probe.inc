@@ -659,6 +659,9 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             if(![proof[@"verified"] isEqual:@YES]){result[@"heldPeerReturn"]=applicationHideReturnPeer(held,reader);
                 CFRelease(receiver);result[@"outcome"]=@"heldPeerOriginalBindingUnavailable";return result;}
         }
+        collectSurfaceDetails=naturalVisible&&[config[@"externalApplicationHide"] isEqual:@YES]&&
+            [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_OWNER_SURFACES"] isEqual:@"1"];
+        if(collectSurfaceDetails)result[@"originalOwnerSurfaces"]=pairedFixtureSurfaces(reader);
         NSDictionary *source=applicationHideOwner(target,receiver,reader,held,scopeOnly);result[@"visibleOwnerInventory"]=source;
         if(![source[@"allOriginalAXWindows"] isEqual:@YES]||![source[@"allFixtureDocuments"] isEqual:@YES]||
            ![source[@"fixtureHidden"] isEqual:@NO]||![source[@"workspaceHidden"] isEqual:@NO]){
@@ -860,6 +863,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             [owner[@"workspaceHidden"] isEqual:@NO]&&[owner[@"fixtureHidden"] isEqual:@NO]&&verify(target,home.id,YES,@"application-hide/original-return");
         result[@"applicationHideReturn"]=@{@"first":first,@"second":second,@"owner":owner,@"confirmed":@(returned)};
         if(!returned){result[@"observed"]=@NO;result[@"outcome"]=@"originalWindowReturnUnconfirmed";}
+        if(collectSurfaceDetails)result[@"returnedOwnerSurfaces"]=pairedFixtureSurfaces(reader);
     }
     CFRelease(receiver);return result;
 }
