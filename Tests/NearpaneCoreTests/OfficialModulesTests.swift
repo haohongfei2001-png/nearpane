@@ -507,7 +507,7 @@ struct OfficialModulesTests {
         #expect(store.spacesWorker() == nil)
     }
 
-    @Test(arguments: [102, 103], ["verified", "missing", "wrongDigest", "wrongBuild"])
+    @Test(arguments: [102, 103, 104], ["verified", "missing", "wrongDigest", "wrongBuild"])
     func r4UpgradesOnlyTheOriginalSignedPredecessorRiftlet(_ build: Int, _ scenario: String) async throws {
         let fixture = try ModuleInstallFixture()
         defer { fixture.remove() }

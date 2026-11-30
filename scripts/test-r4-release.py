@@ -20,7 +20,7 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 class SuccessorTests(unittest.TestCase):
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 104, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 105, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -58,7 +58,7 @@ class SuccessorTests(unittest.TestCase):
                 release.validate_pin(invalid)
 
     def test_predecessor_seals_follow_actual_host_and_reject_module_or_track_substitution(self):
-        for build in (102, 103):
+        for build in (102, 103, 104):
             modules = []
             for slug, identifier, bundle, bundled in release.MODULES[:2]:
                 archive = f"Nearpane-0.0.1-{build}-{slug}.zip"
@@ -87,14 +87,14 @@ class SuccessorTests(unittest.TestCase):
                 if path.endswith(".xml"):
                     return b'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>101</sparkle:version><sparkle:shortVersionString>0.0.0</sparkle:shortVersionString></item></channel></rss>'
                 return plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.host", CFBundleExecutable="NearpaneHost",
-                    CFBundleVersion="103" if sha == "2" * 40 else "101",
+                    CFBundleVersion="104" if sha == "2" * 40 else "101",
                     CFBundleShortVersionString="0.0.1" if sha == "2" * 40 else "0.0.0"))
             return heads, read
         subject = tools.reviewed_preset(release.ROOT)
         receipt = tools.freeze_inventory(release.ROOT, subject, resolve)
-        self.assertEqual(receipt["highestOtherBuild"], 103)
+        self.assertEqual(receipt["highestOtherBuild"], 104)
         tools.validate_inventory(receipt, subject, tools.tracks(release.ROOT))
-        for versions in (("0.1.0", 102), ("0.1.0", 103)):
+        for versions in (("0.1.0", 103), ("0.1.0", 104)):
             with self.assertRaises(ValueError):
                 tools.freeze_inventory(release.ROOT, versions, resolve)
         for missing in ("publicFeed", "pendingHost"):
@@ -107,7 +107,7 @@ class SuccessorTests(unittest.TestCase):
         pin = dict(version="0.0.1", build=103)
         rows = [dict(source="publicWebsite", version="0.0.0", build=101),
                 dict(source="pendingHost", version="0.0.1", build=103)]
-        live = dict(version="0.1.0", build=104, sources=rows)
+        live = dict(version="0.1.0", build=release.BUILD, sources=rows)
         v.verify_predecessor(live, None)
         v.verify_predecessor(live, pin)
         with self.assertRaises(ValueError):
@@ -116,11 +116,11 @@ class SuccessorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, None, measured_revision="a" * 40)
         v.verify_predecessor(live, pin, measured_revision="a" * 40)
-        rows.append(dict(source="publicWebsite", version="0.1.0", build=104, releaseSourceRevision="a" * 40))
+        rows.append(dict(source="publicWebsite", version=release.VERSION, build=release.BUILD, releaseSourceRevision="a" * 40))
         v.verify_predecessor(live, pin, measured_revision="a" * 40)
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, pin, measured_revision="b" * 40)
-        rows[1]["build"] = 104
+        rows[1]["build"] = release.BUILD
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, pin, measured_revision="a" * 40)
 
