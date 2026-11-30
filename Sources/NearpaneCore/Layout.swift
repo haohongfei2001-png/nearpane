@@ -139,7 +139,7 @@ public enum LayoutComposer {
                     ? (voiceCompact ? WorkbenchVisualPolicy.horizontalPausedVoiceWidth : WorkbenchVisualPolicy.horizontalVoiceWidth)
                     : 144
             case BuiltinCatalog.screenshots where hasTools && trayEnabled && content != .voiceOnly:
-                length = horizontal ? 216 : (trayRows > 1 ? 144 : 76)
+                length = horizontal ? 216 : (trayRows > 1 ? 144 : WorkbenchVisualPolicy.emptyTrayHeight)
             case BuiltinCatalog.lyrics where hasAuxiliaryTools:
                 if lyricsHeight.isFinite && lyricsHeight > 0 {
                     length = horizontal ? 224 : min(192, lyricsHeight)

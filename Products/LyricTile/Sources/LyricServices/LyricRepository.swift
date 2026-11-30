@@ -321,6 +321,15 @@ public actor LyricRepository {
             guard document.schemaVersion == 1, document.recording.fingerprint == recording.fingerprint else {
                 throw LyricRepositoryError.corruptDocument
             }
+            if !protected, document.source.providerID == "lrclib" {
+                // Fingerprint reuse or metadata enrichment must not relabel an
+                // old automatic cache as the current song. User bindings remain
+                // explicit and are never invalidated by this automatic policy.
+                guard let matched = document.matchedRecording,
+                      matcher.mayAutomaticallyAccept(matcher.evidence(for: matched, against: recording)) else {
+                    throw LyricRepositoryError.corruptDocument
+                }
+            }
             if let raw = envelope.raw, ContentDigest.sha256(raw.bytes) != document.contentHash {
                 throw LyricRepositoryError.corruptDocument
             }
@@ -332,7 +341,7 @@ public actor LyricRepository {
         .init(id: document.id, schemaVersion: document.schemaVersion, contentHash: document.contentHash,
             recording: recording, source: document.source, originalFormat: document.originalFormat,
             timingLevel: document.timingLevel, sourceTiming: document.sourceTiming,
-            lanes: document.lanes, instrumental: document.instrumental)
+            lanes: document.lanes, instrumental: document.instrumental, matchedRecording: document.matchedRecording)
     }
     private func cachedDocument(for recording: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document? {
         guard var entry = index.automatic[recording.fingerprint] else { return nil }

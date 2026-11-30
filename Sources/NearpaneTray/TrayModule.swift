@@ -46,12 +46,15 @@ public final class TrayModule: HostModule {
     @ObservationIgnored private var browserActivation: NSObjectProtocol?
     /// The warehouse reads the original store; current/history are not separate stores or modes.
     private(set) var warehouseRows: [AssetRecord] = []
+    @ObservationIgnored private var exitingRows: [AssetRecord] = []
     @ObservationIgnored private var screenshotExpiry: Task<Void, Never>?
     @ObservationIgnored private var lifecycleObservers: [(NotificationCenter, NSObjectProtocol)] = []
     @ObservationIgnored var visibilityNow: () -> Date = { .now }
     private var displayPreferences = TrayDisplayPreferences()
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
-    private(set) var historyScrollOffset: CGFloat = 0
+    public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
+    @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
+    private(set) var browsingWarehouse = false
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []
     private(set) var fileImports = 0
@@ -71,8 +74,11 @@ public final class TrayModule: HostModule {
     }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { warehouseRows.count > rows.count }
-    public var rowCount: Int { latestSlots.count > 2 ? 2 : 1 }
-    func recordScrollOffset(_ value: CGFloat) { historyScrollOffset = max(0, value) }
+    public var rowCount: Int { browsingWarehouse || latestSlots.count > 2 ? 2 : 1 }
+    func recordScrollOffset(_ value: CGFloat) {
+        historyScrollOffset = max(0, value)
+        browsingWarehouse = historyScrollOffset > 0.5
+    }
 
     public var savedFilesDirectory: URL? { fileStore?.root }
 
@@ -101,10 +107,12 @@ public final class TrayModule: HostModule {
         do {
             let recent = try await fileStore.recent(now: .now)
             guard active, generation == fileGeneration else { return }
-            files = recent.filter { $0.savedAt.addingTimeInterval(60) > .now }
+            files = recent.filter { file in
+                displayPreferences.fileSeconds.map { file.savedAt.addingTimeInterval($0) > .now } ?? true
+            }
             expiry?.cancel()
-            if let oldest = files.last {
-                let delay = max(0.02, oldest.savedAt.addingTimeInterval(60).timeIntervalSinceNow)
+            if let duration = displayPreferences.fileSeconds, let oldest = files.last {
+                let delay = max(0.02, oldest.savedAt.addingTimeInterval(duration).timeIntervalSinceNow)
                 expiry = Task {
                     do { try await Task.sleep(for: .seconds(delay)) } catch { return }
                     await refreshFiles()
@@ -391,6 +399,7 @@ public final class TrayModule: HostModule {
             do { displayPreferences = try TrayDisplayPreferences.load(in: value.root) }
             catch { issue = "截图显示时间设置无法读取，原文件已保留；本次暂用两分钟。" }
             observeVisibilityClock()
+            Task { await refreshFiles() }
             // The preference chooses the initial one of exactly three modes.
             // Temporary switches never rewrite the saved default.
             defaultCapture = TrayCapture.allCases.first { $0.mode == value.defaultMode } ?? .window
@@ -436,7 +445,7 @@ public final class TrayModule: HostModule {
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
-        rows = []; warehouseRows = []; historyScrollOffset = 0
+        rows = []; warehouseRows = []; exitingRows = []; historyScrollOffset = 0; browsingWarehouse = false
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil
@@ -531,6 +540,16 @@ public final class TrayModule: HostModule {
         } catch { issue = "未能保存截图显示时间，原设置保持不变。" }
     }
 
+    public func setFileDisplaySeconds(_ seconds: TimeInterval?) {
+        guard let owner else { return }
+        var next = displayPreferences; next.fileSeconds = seconds
+        do {
+            try next.save(in: owner.root)
+            displayPreferences = next
+            Task { await refreshFiles() }
+        } catch { issue = "未能保存文件显示时间，原设置保持不变。" }
+    }
+
     private func observeVisibilityClock() {
         guard lifecycleObservers.isEmpty else { return }
         for (center, name) in [(NSWorkspace.shared.notificationCenter, NSWorkspace.didWakeNotification),
@@ -550,7 +569,10 @@ public final class TrayModule: HostModule {
         screenshotExpiry?.cancel(); screenshotExpiry = nil
         guard active, connected else { return }
         let now = visibilityNow()
-        rows = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
+        let current = warehouseRows.filter { displayPreferences.isCurrent($0, at: now) }
+        let ids = Set(current.map(\.id))
+        rows = (current + exitingRows.filter { swallowing.contains($0.id) && !ids.contains($0.id) })
+            .sorted { $0.sequence > $1.sequence }
         guard let duration = displayPreferences.screenshotSeconds else { return }
         let next = rows.map { $0.image.importedAt.addingTimeInterval(duration) }.min()
         // A bounded wall-clock refresh also catches time-zone/manual clock changes.
@@ -846,6 +868,15 @@ public final class TrayModule: HostModule {
             let next = try await owner.store.assets(includeUsed: true)
                 .filter { $0.visibility != .removed }
                 .sorted { $0.sequence > $1.sequence }
+            var starts = Set<UUID>()
+            let nextByID = Dictionary(uniqueKeysWithValues: next.map { ($0.id, $0) })
+            for previous in rows {
+                if let record = nextByID[previous.id], record.visibility == .swallowed,
+                   record.visibilityReason == .uploadStarted, let operation = record.activeOperationID,
+                   try await owner.store.uploadStartReceipt(for: operation)?.outcome == .uploadStarted {
+                    starts.insert(previous.id)
+                }
+            }
             guard self.owner === owner, request == revision else { return }
             if productAttachments, let id = currentFeedbackAsset {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
@@ -854,10 +885,21 @@ public final class TrayModule: HostModule {
             }
             acceptedRows = Dictionary(uniqueKeysWithValues: next.filter { $0.visibility == .visible }
                 .map { ($0.id, $0.visibilityRevision) })
+            exitingRows = rows.filter { starts.contains($0.id) }
             warehouseRows = next
-            settle?.cancel(); swallowing = []
+            settle?.cancel(); swallowing = starts
             recomputeVisibleScreenshots()
             prepareAttachments()
+            if !starts.isEmpty {
+                // A proven upload START may animate; its old target has already
+                // lost click admission. This never treats UNKNOWN as success.
+                settle = Task { [weak self] in
+                    do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                    guard let self, self.owner === owner, request == revision else { return }
+                    swallowing = []; exitingRows = []
+                    recomputeVisibleScreenshots()
+                }
+            }
         } catch {
             if self.owner === owner && request == revision {
                 acceptedRows = [:]

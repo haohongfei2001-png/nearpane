@@ -6,6 +6,10 @@ import Foundation
 public enum WorkbenchVisualPolicy {
     public static let revision = 2
     public static let moduleGap = 8.0
+    /// Additional distances inside NSScreen.visibleFrame, not physical screen bounds.
+    public static let outerEdgeInset = 6.0
+    public static let menuBarGap = 4.0
+    public static let emptyTrayHeight = 52.0
     public static let spacesSeparation = 12.0
     public static let spaceCanvasInset = 8.0
     public static let horizontalVoiceWidth = 240.0

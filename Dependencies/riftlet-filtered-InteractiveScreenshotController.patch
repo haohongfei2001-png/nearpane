@@ -1,26 +1,24 @@
---- InteractiveScreenshotController.swift
-+++ InteractiveScreenshotController.swift
-@@ -69,7 +69,7 @@
- 
-     public convenience init(outputDirectory: URL, isEnabled: Bool = true) {
-         self.init(outputDirectory: outputDirectory, permission: InteractiveScreenshotPermission(),
+--- a/InteractiveScreenshotController.swift
++++ b/InteractiveScreenshotController.swift
+@@ -72 +72 @@
 -                  capturer: InteractiveScreenshotSystemCapture(), displays: Self.currentDisplays,
 +                  capturer: InteractiveScreenshotFilteredCapture(pixelPolicy: .referenceDisplay), displays: Self.currentDisplays,
-                   windows: Self.currentWindows, presentsPanels: true, isEnabled: isEnabled)
-     }
- 
-@@ -350,6 +350,7 @@
-                 guard self.session.owns(request) else { return }
-                 try self.validateTarget(request.target)
-                 let file = try await self.capturer.capture(request, outputDirectory: self.outputDirectory)
+@@ -300,0 +301 @@
++        var selectedWindow = selected.window
+@@ -308,2 +309,5 @@
+-                  current == original else { setHighlight(nil); return }
+-            rect = original.rect
++                  current.id == original.id, current.ownerPID == original.ownerPID else { setHighlight(nil); return }
++            // A moving/resizing window is still the selected window. Capture its
++            // current bounds, never substitute the first window of its app.
++            selectedWindow = current
++            rect = current.rect
+@@ -321 +325 @@
+-            window: selected.window, topology: currentDisplays))
++            window: selectedWindow, topology: currentDisplays))
+@@ -352,0 +357 @@
 +                defer { file.pendingOutput?.discardUnlessAcknowledged() }
-                 try Task.checkCancellation()
-                 guard self.session.owns(request) else { return }
-                 try self.validateTarget(request.target)
-@@ -364,7 +365,12 @@
-                     displayIDs: request.target.displays.map(\.id), windowID: request.target.window?.id,
-                     pixelWidth: file.pixelWidth, pixelHeight: file.pixelHeight, options: request.options,
-                     hasSystemScreenshotMetadata: file.hasSystemScreenshotMetadata)
+@@ -367 +372,6 @@
 -                self.onCapture?(result)
 +                guard let onCapture = self.onCapture else { return }
 +                // There is no suspension or state callback between admission
@@ -28,25 +26,22 @@
 +                // provisional file; cancellation afterward retains this result.
 +                try file.pendingOutput?.acknowledge()
 +                onCapture(result)
-                 if self.session.isActive && !self.interactionSuspended { self.presentPanels() }
-             } catch {
-                 guard self.session.complete(request) else { return }
-@@ -397,7 +403,8 @@
-         guard presentsPanels else { return [] }
-         let ownIDs = Set(panels.compactMap { UInt32(exactly: $0.windowNumber) })
-         var expectedHidden = ownIDs
+@@ -390 +400 @@
+-            guard windows().contains(selected) else {
++            guard windows().contains(where: { $0.id == selected.id && $0.ownerPID == selected.ownerPID }) else {
+@@ -400 +410,2 @@
 -        if request.mode != .window {
 +        let hideHost = request.mode != .window && !capturer.excludesHostWindows
 +        if hideHost {
-             for window in NSApp.windows where window.isVisible && window.alphaValue > 0 && window.frame.intersects(request.target.rect) {
-                 if let id = UInt32(exactly: window.windowNumber) { expectedHidden.insert(id) }
-             }
-@@ -407,7 +414,7 @@
-         selectionHidden = true
-         panels.forEach { $0.alphaValue = 0 }
-         NSCursor.arrow.set()
+@@ -410 +421 @@
 -        if request.mode != .window { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
 +        if hideHost { hostUIHidden = true; onCaptureVisibilityChanged?(true) }
-         CATransaction.flush()
-         return expectedHidden
-     }
+@@ -462 +473 @@
+-                  let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid != ownPID,
++                  let pid = (value[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
+@@ -466,0 +478,5 @@
++            // Exclude our selection/control panels, not the user's ordinary
++            // Nearpane main window. Native window capture can select that too.
++            if pid == ownPID && !NSApp.windows.contains(where: {
++                UInt32(exactly: $0.windowNumber) == id && $0.canBecomeMain && $0.styleMask.contains(.titled)
++            }) { return nil }

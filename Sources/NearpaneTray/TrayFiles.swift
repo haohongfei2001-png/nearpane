@@ -53,8 +53,9 @@ actor TrayFileStore: TrayFileStorage {
         return try folders.compactMap { dir in
             guard let id = UUID(uuidString: dir.lastPathComponent) else { return nil }
             let attrs = try dir.resourceValues(forKeys: keys)
-            guard attrs.isDirectory == true, attrs.isSymbolicLink != true, let date = attrs.contentModificationDate,
-                  date.addingTimeInterval(60) > now else { return nil }
+            // Duration belongs to the host presentation policy, never to storage.
+            guard attrs.isDirectory == true, attrs.isSymbolicLink != true,
+                  let date = attrs.contentModificationDate else { return nil }
             let files = try fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             guard files.count == 1 else { return nil }
             return SavedTrayFile(id: id, url: files[0], savedAt: date)

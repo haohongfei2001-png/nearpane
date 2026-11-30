@@ -103,6 +103,11 @@ public actor LRCLIBProvider: LyricSourceProviding {
             record = try decodeRecord(data)
         }
         guard record.id == id else { throw invalid("The lyric service returned a different record.") }
+        let evidence = matcher.evidence(for: record.identity, against: candidate.recording)
+        guard evidence.titleSimilarity == 1, !evidence.mainArtistConflict, !evidence.versionConflict,
+              evidence.durationDeltaMS.map({ $0 <= 2_000 }) ?? true else {
+            throw invalid("The lyric record changed identity after selection.")
+        }
         remember(record)
         let source = LyricDomain.SourceProvenance(providerID: "lrclib", providerRecordID: String(id),
             sourceURL: URL(string: "https://lrclib.net/api/get/\(id)"), fetchedAt: Date(), revisionOrETag: nil,
@@ -112,7 +117,8 @@ public actor LRCLIBProvider: LyricSourceProviding {
             let raw = Data("lrclib:\(id):instrumental".utf8)
             return .init(id: UUID(), schemaVersion: 1, contentHash: ContentDigest.sha256(raw),
                 recording: target, source: source, originalFormat: .lyricsfileV1Draft, timingLevel: .none,
-                sourceTiming: .init(sourceAdvanceMS: 0, interpretation: .absent, rawOffset: nil), lanes: [], instrumental: true)
+                sourceTiming: .init(sourceAdvanceMS: 0, interpretation: .absent, rawOffset: nil), lanes: [], instrumental: true,
+                matchedRecording: record.identity)
         }
         let formats: [(String?, LyricDomain.Format)] = [
             (record.lyricsfile, .lyricsfileV1Draft), (record.syncedLyrics, .lrc), (record.plainLyrics, .plainText)
@@ -123,7 +129,12 @@ public actor LRCLIBProvider: LyricSourceProviding {
             try Task.checkCancellation()
             let bytes = Data(text.utf8)
             do {
-                let document = try parser.parse(bytes, format: format, recording: target, source: source)
+                let parsed = try parser.parse(bytes, format: format, recording: target, source: source)
+                let document = LyricDomain.Document(id: parsed.id, schemaVersion: parsed.schemaVersion,
+                    contentHash: parsed.contentHash, recording: target, source: source,
+                    originalFormat: parsed.originalFormat, timingLevel: parsed.timingLevel,
+                    sourceTiming: parsed.sourceTiming, lanes: parsed.lanes, instrumental: parsed.instrumental,
+                    matchedRecording: record.identity)
                 remember(payload: .init(format: format, bytes: bytes), hash: document.contentHash)
                 return document
             } catch { lastFailure = error }

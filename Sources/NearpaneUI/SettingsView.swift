@@ -410,6 +410,20 @@ public struct SettingsView: View {
                         }
                         Text("从每张截图收录时独立计时；修改后立即按原收录时间重算。到期不删除，向下滚动仍可附加或拖拽。")
                             .font(.callout).foregroundStyle(.secondary)
+                        Picker("文件在托盘中的显示时间", selection: Binding(get: { tray.fileDisplaySeconds }, set: { tray.setFileDisplaySeconds($0) })) {
+                            ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
+                                Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
+                            }
+                            if let saved = tray.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
+                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
+                            }
+                            Text("不自动收起").tag(Optional<Double>.none)
+                        }
+                        if let directory = tray.savedFilesDirectory {
+                            Button("打开暂存文件夹") { NSWorkspace.shared.open(directory) }
+                        }
+                        Text("文件默认暂存显示十分钟，适合跨应用交接；到期仅收起托盘入口，不删除原文件或暂存副本。")
+                            .font(.callout).foregroundStyle(.secondary)
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
                         } else if domains?.candidate != true || tray.productAttachments {

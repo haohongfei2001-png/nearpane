@@ -52,6 +52,7 @@ struct TrayCaptureMenuLayout {
     let rows: Int
     let itemSize: CGSize
     let spacing: CGFloat = 1
+    private let origin: CGPoint
 
     init(cell: CGSize, count: Int) {
         let count = max(1, count)
@@ -60,13 +61,15 @@ struct TrayCaptureMenuLayout {
         let oneRowIsNarrow = width < CGFloat(count) * 26 + CGFloat(count - 1)
         columns = twoRowsFit && oneRowIsNarrow ? (count + 1) / 2 : count
         rows = (count + columns - 1) / columns
-        itemSize = .init(width: max(0, width - CGFloat(columns - 1)) / CGFloat(columns),
-                         height: max(0, height - CGFloat(rows - 1)) / CGFloat(rows))
+        itemSize = .init(width: min(32, max(0, width - CGFloat(columns - 1)) / CGFloat(columns)),
+                         height: min(28, max(0, height - CGFloat(rows - 1)) / CGFloat(rows)))
+        origin = CGPoint(x: (width - CGFloat(columns) * itemSize.width - CGFloat(columns - 1) * spacing) / 2,
+                         y: (height - CGFloat(rows) * itemSize.height - CGFloat(rows - 1) * spacing) / 2)
     }
 
     func frame(at index: Int) -> CGRect {
-        CGRect(x: CGFloat(index % columns) * (itemSize.width + spacing),
-               y: CGFloat(index / columns) * (itemSize.height + spacing),
+        CGRect(x: origin.x + CGFloat(index % columns) * (itemSize.width + spacing),
+               y: origin.y + CGFloat(index / columns) * (itemSize.height + spacing),
                width: itemSize.width, height: itemSize.height)
     }
 }

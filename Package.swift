@@ -88,7 +88,7 @@ if full {
         .target(name: "TileKit", dependencies: ["CTileLock"], path: lyricSources + "TileKit"),
         .target(name: "LyricUI", dependencies: ["LyricCore", "LyricServices", "LyricPlayback", "TileKit"], path: lyricSources + "LyricUI"),
         .target(name: "NearpaneLyricsModule", dependencies: ["LyricCore", "LyricPlayback", "LyricUI", "TileKit"], path: lyricSources + "NearpaneLyricsModule"),
-        .testTarget(name: "NearpaneLyricsTests", dependencies: ["LyricCore", "LyricPlayback", "LyricUI", "NearpaneLyricsModule"]),
+        .testTarget(name: "NearpaneLyricsTests", dependencies: ["LyricCore", "LyricServices", "LyricPlayback", "LyricUI", "NearpaneLyricsModule"]),
         .binaryTarget(name: "Sparkle", path: updateCache),
         .systemLibrary(name: "CSQLite", path: saytile + "CSQLite"),
         .target(name: "CAudio", path: saytile + "CAudio",

@@ -5,24 +5,31 @@ import RiftletCore
 struct TrayDisplayPreferences: Codable, Equatable {
     var version = 1
     var screenshotSeconds: TimeInterval? = 120
+    var fileSeconds: TimeInterval? = 600
     static let filename = "tray-display-settings.json"
 
-    init(screenshotSeconds: TimeInterval? = 120) { self.screenshotSeconds = screenshotSeconds }
-    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds }
+    init(screenshotSeconds: TimeInterval? = 120, fileSeconds: TimeInterval? = 600) {
+        self.screenshotSeconds = screenshotSeconds; self.fileSeconds = fileSeconds
+    }
+    private enum CodingKeys: String, CodingKey { case version, screenshotSeconds, fileSeconds }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         version = try values.decode(Int.self, forKey: .version)
         guard values.contains(.screenshotSeconds) else { throw CocoaError(.coderReadCorrupt) }
         screenshotSeconds = try values.decodeIfPresent(Double.self, forKey: .screenshotSeconds)
+        fileSeconds = values.contains(.fileSeconds) ? try values.decodeIfPresent(Double.self, forKey: .fileSeconds) : 600
     }
     func encode(to encoder: Encoder) throws {
         var values = encoder.container(keyedBy: CodingKeys.self)
         try values.encode(version, forKey: .version)
         if let screenshotSeconds { try values.encode(screenshotSeconds, forKey: .screenshotSeconds) }
         else { try values.encodeNil(forKey: .screenshotSeconds) }
+        if let fileSeconds { try values.encode(fileSeconds, forKey: .fileSeconds) }
+        else { try values.encodeNil(forKey: .fileSeconds) }
     }
     func validate() throws {
-        guard version == 1, screenshotSeconds.map({ $0.isFinite && (10...86_400).contains($0) }) ?? true else {
+        guard version == 1,
+              [screenshotSeconds, fileSeconds].allSatisfy({ $0.map { $0.isFinite && (10...86_400).contains($0) } ?? true }) else {
             throw CocoaError(.coderReadCorrupt)
         }
     }

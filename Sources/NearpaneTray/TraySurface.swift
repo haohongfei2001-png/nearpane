@@ -27,8 +27,10 @@ public struct TraySurface: View {
             let rows = module.rowCount
             let room = CGSize(width: max(1, outer.size.width - 2 * pad - gap),
                               height: max(1, outer.size.height - 2 * pad - CGFloat(rows - 1) * rowGap))
-            let cell = CGSize(width: max(1, min(room.width / 2, settings.measures[.cellWidth]?.points(in: room.width) ?? room.width)),
-                              height: max(1, min(room.height / CGFloat(rows), settings.measures[.cellHeight]?.points(in: room.height) ?? room.height)))
+            let width = max(1, room.width / 2)
+            // Pressure clips/reduces visible rows; it never scales the actual
+            // thumbnail or the mode/cancel hit targets down to fit the viewport.
+            let cell = CGSize(width: width, height: rows > 1 ? 63 : (width < 80 ? 57 : 40))
             TrayWarehouseScroll(module: module, slots: slots, viewport: outer.size, cell: cell,
                                 columnGap: gap, rowGap: rowGap, padding: pad,
                                 captureActive: module.captureSelection != nil) { slot in
@@ -89,14 +91,28 @@ public struct TraySurface: View {
                                 }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
                             }
                         case .folder:
-                            Image(systemName: "folder").font(.system(size: 18, weight: .regular))
-                                .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .accessibilityLabel("文件拖放区").accessibilityIdentifier("tray-file-drop")
+                            Button {
+                                let picker = NSOpenPanel()
+                                picker.canChooseDirectories = false; picker.canChooseFiles = true
+                                picker.allowsMultipleSelection = true
+                                picker.prompt = "添加文件"
+                                picker.begin { response in
+                                    if response == .OK { Task { await module.importFiles(picker.urls) } }
+                                }
+                            } label: {
+                                Image(systemName: "folder.badge.plus").font(.system(size: 18, weight: .regular))
+                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                            }.buttonStyle(TrayEntryStyle())
+                                .help("添加文件，也可直接拖入")
+                                .accessibilityLabel("添加文件或拖入文件").accessibilityIdentifier("tray-file-drop")
                         case .file(let id):
                             if let file = module.files.first(where: { $0.id == id }) {
-                                Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                    .resizable().scaledToFit().padding(6)
+                                VStack(spacing: 2) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                                        .resizable().scaledToFit().frame(width: 24, height: 24)
+                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                                }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                                     .onDrag { NSItemProvider(object: file.url as NSURL) }
                                     .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)

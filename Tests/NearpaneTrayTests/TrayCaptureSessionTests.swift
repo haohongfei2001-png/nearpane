@@ -74,7 +74,8 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         .init(rect: CGRect(x: 100, y: 200, width: 40, height: 20),
               quartzRect: CGRect(x: 100, y: 680, width: 40, height: 20), displays: [display], window: nil)
     }
-    init() throws {
+    init(defaultMode: ScreenshotMode = .region,
+         windows: @escaping @MainActor () -> [InteractiveScreenshotWindow] = { [] }) throws {
         _ = NSApplication.shared
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-capture-" + UUID().uuidString)
         let output = CaptureFixtureOutput()
@@ -84,11 +85,11 @@ private actor NoCaptureAttachment: AttachmentAdapter {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"))
         self.store = store
         let controller = InteractiveScreenshotController(outputDirectory: root.appendingPathComponent("captures"),
-            permission: CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: { [] }, presentsPanels: false)
+            permission: CaptureFixturePermission(), capturer: output, displays: { [display] }, windows: windows, presentsPanels: false)
         self.controller = controller
         module = TrayModule { changed, report in
             TrayOwner(store: store, root: root, adapter: NoCaptureAttachment(), policy: .init(), captureEntry: true,
-                defaultMode: .region, makeInteractiveCapture: { _ in controller },
+                defaultMode: defaultMode, makeInteractiveCapture: { _ in controller },
                 pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
         }
     }
@@ -253,6 +254,57 @@ struct TrayCaptureSessionTests {
         }
         #expect(!f.controller.isActive && f.module.captureSelection == nil && !f.module.expanded)
         #expect(!panel.isKeyWindow && !panel.isMainWindow)
+        await f.close()
+    }
+
+    @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {
+        let initial = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+        var windows = [initial]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+        let moved = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 102, y: 202, width: 420, height: 250))
+        windows = [moved]
+        f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.first?.target.window == moved)
+        windows = [.init(id: 41, ownerPID: 2026, rect: CGRect(x: 104, y: 204, width: 420, height: 250))]
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        #expect(f.controller.isActive && f.module.captureSelection == .window)
+        await f.close()
+    }
+
+    @Test func overlappingWindowsOfOneAppNeverSubstituteAChangedFrontWindow() async throws {
+        let first = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
+        let second = InteractiveScreenshotWindow(id: 42, ownerPID: 2026, rect: CGRect(x: 250, y: 100, width: 400, height: 260))
+        var windows = [first, second]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 300, y: 250))
+        windows = [second, first]
+        f.controller.pointerUp(at: CGPoint(x: 300, y: 250))
+        #expect(f.output.requests.isEmpty)
+        f.controller.pointerDown(at: CGPoint(x: 550, y: 150))
+        f.controller.pointerUp(at: CGPoint(x: 550, y: 150))
+        try await until { f.output.pending != nil }
+        #expect(f.output.requests.first?.target.window?.id == second.id)
+        try f.output.finish(in: f.root)
+        try await until { f.module.rows.count == 1 }
+        await f.close()
+    }
+
+    @Test func windowIDReusedByAnotherProcessCannotAdmitALateImage() async throws {
+        var windows = [InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))]
+        let f = try CaptureFixture(defaultMode: .window, windows: { windows })
+        try await f.open()
+        f.controller.pointerDown(at: CGPoint(x: 200, y: 300))
+        f.controller.pointerUp(at: CGPoint(x: 200, y: 300))
+        try await until { f.output.pending != nil }
+        windows = [.init(id: 41, ownerPID: 9090, rect: windows[0].rect)]
+        try f.output.finish(in: f.root)
+        try await until { f.module.issue != nil }
+        #expect(f.module.rows.isEmpty && (try await f.store.assets(includeUsed: true)).isEmpty)
         await f.close()
     }
 

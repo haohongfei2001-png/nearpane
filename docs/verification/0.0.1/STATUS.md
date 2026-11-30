@@ -24,3 +24,11 @@ qualified signed build and automatic-update verification. No release qualificati
 
 The private before-desktop image contains personal content and is intentionally not in this repository.
 Public regression evidence must use only controlled fixture content.
+
+## Subsequent implementation
+- Warehouse CI at 24748c65 compiled and ran 115 tests; one existing admitted-upload swallow animation assertion failed. The animation is restored rather than deleting that valid expectation.
+- Window identity uses CGWindowID plus owner PID, not mutable window-frame equality. Pointer-up follows the same window's current bounds; replacement/front-window changes remain rejected. The ordinary Nearpane main window is selectable; selection/control panels remain excluded. Output still uses native `screencapture -l`. Native image comparison is pending.
+- Proposed geometry: 6pt outer edge, 4pt below the menu-bar safe area, existing 8pt module separation. Empty tray 52pt; mode covers remain 32×28pt maximum and screenshot cells do not shrink under viewport pressure. Native desktop comparison pending.
+- Files have their own configurable ten-minute presentation default; expiry does not remove stored copies. Folder entry supports the system file picker; the retained file folder remains directly accessible.
+- Menu-bar mark is the existing website n + companion rail, rendered as an 18pt monochrome system template. Website/main-window redesign is not involved.
+- Lyric documents retain independent provider recording metadata. Fetch rejects identity changes; automatic cache revalidates current metadata and retires unproven legacy entries. Explicit bindings/local files are retained. Real-player/content qualification remains pending.
