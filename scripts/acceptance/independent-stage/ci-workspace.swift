@@ -484,15 +484,29 @@ private extension Array { var only: Element? { count == 1 ? first : nil } }
         state = .init(schema: 1, repository: ci.repository, runID: ci.run, attempt: ci.attempt, boot: try bootID(),
                       original: original, phase: "recorded", pendingAdd: false, created: nil, latest: original, events: [])
         try save()
-        if original.active?.hasUUID == true { try save("readyExisting"); return }
-        try await launch("/System/Library/CoreServices/Finder.app", event: "launchFinder")
-        try await openOverview(); try await closeOverview()
-        var current = try await fresh()
-        guard originalSurvives(current), current.records.map(\.id) == original.records.map(\.id), current.current == original.current else {
-            throw Refusal("systemInitializationChangedProtectedDesktopSet")
+        var current = original
+        let documentControl = ProcessInfo.processInfo.environment["NEARPANE_YELLOW_DOCUMENT_CONTROL"] == "1"
+        let additional = ProcessInfo.processInfo.environment["NEARPANE_DOCUMENT_CONTROL_EXTRA_DESKTOP"] == "1"
+        if additional || (documentControl && original.active?.hasUUID == true) {
+            guard documentControl,
+                  original.active?.hasUUID == true else { throw Refusal("originalControlledDesktopRequired") }
+            state?.originalBackdropOwners = originalWallpaperServices()
+            let first = try empty(original.current)
+            try await Task.sleep(for: .milliseconds(110))
+            guard original.sameScope(try await fresh()), try empty(original.current) == first else {
+                throw Refusal("createdOrdinaryDesktopNotStablyEmpty")
+            }
+        } else {
+            if original.active?.hasUUID == true { try save("readyExisting"); return }
+            try await launch("/System/Library/CoreServices/Finder.app", event: "launchFinder")
+            try await openOverview(); try await closeOverview()
+            current = try await fresh()
+            guard originalSurvives(current), current.records.map(\.id) == original.records.map(\.id), current.current == original.current else {
+                throw Refusal("systemInitializationChangedProtectedDesktopSet")
+            }
+            state?.latest = current; try save("systemInitialized")
+            if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
         }
-        state?.latest = current; try save("systemInitialized")
-        if current.active?.hasUUID == true { try save("readySystemInitialized"); return }
         state?.originalBackdropOwners = originalWallpaperServices()
         state?.pendingAdd = true; try save("adding")
         try await action("add", snapshot: current)

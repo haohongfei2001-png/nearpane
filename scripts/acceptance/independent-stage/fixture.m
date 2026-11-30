@@ -196,6 +196,37 @@ static void command(void) {
     } else if ([action isEqual:@"minimize"]) {
         // This is the actual AppKit action of the yellow title-bar button, not orderOut.
         [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
+    } else if ([action isEqual:@"probeMatchAuxiliaryFrame"]||[action isEqual:@"probeRestoreDocumentFrame"]){
+        static NSWindow *resized;static NSRect saved;
+        double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
+        if(!surfaceCatalogProbe||![NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]||
+           ![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"]||documents.count!=2||index!=1||
+           ![request[@"pid"] isEqual:@(getpid())]||![request[@"birth"] isEqual:@(birth())]||
+           ![request[@"number"] isEqual:@(w.windowNumber)]||!isfinite(deadline)||deadline<=now||deadline-now>3)return;
+        if([action isEqual:@"probeRestoreDocumentFrame"]){if(w!=resized)return;[w setFrame:saved display:YES];resized=nil;}
+        else{
+            if(resized||!w.isVisible||w.isMiniaturized||w.isKeyWindow||w.isMainWindow)return;
+            NSWindow *match=nil;
+            for(NSWindow *candidate in NSApp.windows)if([NSStringFromClass(candidate.class) isEqual:@"TUINSWindow"]){
+                if(match)return;match=candidate;
+            }
+            if(!match||match.isVisible||match.canBecomeKeyWindow||match.canBecomeMainWindow||
+               NSWidth(match.frame)<=0||NSHeight(match.frame)<=0)return;
+            saved=w.frame;resized=w;[w setFrame:match.frame display:YES];
+        }
+        [CATransaction flush];
+    } else if ([action isEqual:@"probeOrderOutDocument"]||[action isEqual:@"probeReorderDocument"]){
+        BOOL returning=[action isEqual:@"probeReorderDocument"];
+        double deadline=[request[@"deadline"] doubleValue],now=NSProcessInfo.processInfo.systemUptime;
+        static NSWindow *ordered;static NSInteger originalNumber;
+        if(!surfaceCatalogProbe||![NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]||
+           ![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"]||documents.count!=2||index!=1||
+           ![request[@"pid"] isEqual:@(getpid())]||![request[@"birth"] isEqual:@(birth())]||
+           ![request[@"number"] isEqual:@(returning?originalNumber:w.windowNumber)]||!isfinite(deadline)||deadline<=now||deadline-now>3)return;
+        if(returning){if(ordered!=w)return;[w orderFront:nil];ordered=nil;}
+        else {if(ordered||!w.isVisible||w.isMiniaturized||w.isKeyWindow||w.isMainWindow)return;
+            ordered=w;originalNumber=w.windowNumber;[w orderOut:nil];}
+        [CATransaction flush];
     } else if ([action isEqual:@"probeSetOriginalInvisible"] || [action isEqual:@"probeReturnOriginal"] ||
                [action isEqual:@"probeSetParkedKeyInvisible"] || [action isEqual:@"probeReorderParkedOriginal"]) {
         // Public Cocoa Standard Suite window setter, executed inside its own

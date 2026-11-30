@@ -933,6 +933,18 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     if (not workspace_before_fixtures or workspace_before_fixtures.get("status") != "READY"
                             or workspace_before_fixtures.get("cleanup") is not True):
                         raise PreflightBlocked("ciWorkspace: " + workspace.get("reason", "ordinaryIdentityUnavailable"))
+            if hosted and owner_census and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") == "1":
+                first = (workspace or {}).get("created") or {}
+                if workspace.get("status") != "READY" or not first.get("uuid") or workspace.get("current") != first.get("id"):
+                    raise PreflightBlocked("firstCreatedOrdinaryDesktopUnavailable")
+                second_dir = out / "document-control-desktop"
+                second_dir.mkdir(mode=0o700)
+                second = ci_workspace(apps, second_dir, dict(env, NEARPANE_DOCUMENT_CONTROL_EXTRA_DESKTOP="1"), "prepare")
+                created = second.get("created") or {}
+                if (second.get("status") != "READY" or second.get("originalCurrent") != first["id"]
+                        or not created.get("uuid") or second.get("current") != created.get("id") or created["id"] == first["id"]):
+                    raise PreflightBlocked("secondCreatedOrdinaryDesktopUnavailable")
+                config["documentControlDesktops"] = [first, created]
             phase = "fixturePreparation"
             for name, count, offset in (("FixtureA", 2, 0), ("FixtureB", 1, 560)):
                 directory = out / name
@@ -1111,7 +1123,12 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             for directory, child in reversed(children):
                 cleanup.append(close_fixture(directory, child, nonce))
             atomic(out / "fixture-cleanup.json", cleanup)
-            if (out / "ci-workspace-state.json").is_file():
+            secondary_returned = True
+            second_dir = out / "document-control-desktop"
+            if (second_dir / "ci-workspace-state.json").is_file():
+                secondary = ci_workspace(apps, second_dir, env, "cleanup")
+                secondary_returned = secondary.get("status") == "READY" and secondary.get("cleanup") is True
+            if (out / "ci-workspace-state.json").is_file() and secondary_returned:
                 workspace_cleanup = ci_workspace(apps, out, env, "cleanup")
     result = evaluate(engine, product, platform_diagnostic)
     result.update(engineReceipt=engine, productReceipt=product, fixtureCleanup=cleanup, hostSampling=sampling_policy,
@@ -1176,7 +1193,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                "allFixtureAndDesktopCleanupConfirmed": bool(all_returned), "observation": (product or {}).get("mixedTiming"),
                "originalHomeAfterHost": (product or {}).get("independentHomeAfterHost")})
     if yellow_focus:
-        if env.get("NEARPANE_YELLOW_OWNER_SURFACES") == "1":
+        if env.get("NEARPANE_YELLOW_OWNER_SURFACES") == "1" and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") != "1":
             catalog = sampled_owner_surfaces(engine.get("yellowFocus", {}), engine.get("enrolledWindows", []))
             result["ownerSurfaceInventories"] = catalog["status"]
             atomic(out / "owner-surface-classification.json", catalog)
@@ -1204,7 +1221,17 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             except (OSError, ValueError):
                 sealed = {}
             observed = observed and parked_owner_observed(focus, sealed, nonce, fresh_visible=fresh_parked_owner)
-        if owner_census:
+        if owner_census and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") == "1":
+            focus = engine.get("yellowFocus", {})
+            control = focus.get("documentSurfaceControl", {})
+            observed = (observed and focus.get("outcome") == "externalOwnerScopeMeasured"
+                        and focus.get("applicationHideReturn", {}).get("confirmed") is True
+                        and all(control.get(k) is True for k in ("returned", "otherOrdinaryConfirmed", "homeAfterMoveConfirmed",
+                                                                 "orderedOutConfirmed", "orderOutAck", "orderFrontAck"))
+                        and all(len(control.get(k, [])) == 2 for k in ("before", "otherOrdinary", "homeAfterMove",
+                                                                       "orderedOut", "homeAfterOrderFront"))
+                        and control.get("takesApplicationHide") is False)
+        elif owner_census:
             focus = engine.get("yellowFocus", {})
             trial = focus.get("ownerSurfaceCensus", {})
             rows = trial.get("samples", [])
