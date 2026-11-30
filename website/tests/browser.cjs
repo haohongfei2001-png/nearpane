@@ -55,7 +55,7 @@ async function assertRelease(page, expected) {
       page.on('requestfailed', request => heroImageRequests.push(request.url()));
       assert.equal(await page.$eval('#music-scene', img => img.getAttribute('src')), 'assets/music/desktop-controls.webp');
       assert.equal(await page.$eval('#music-scene', img => img.complete && img.naturalWidth === 3840), true, 'Original 4K music capture must load at native dimensions');
-      assert.equal(await page.$eval('.hero-media-bottom span', node => node.textContent.includes('演示画面')), true);
+      assert.equal(await page.$eval('.hero-media-bottom span', node => node.textContent.includes('用手势感受切换')), true);
       await page.screenshot({ path: path.join(out, viewport.name + '-hero.png') });
       report.screenshots.push(viewport.name + '-hero.png');
       await page.$eval('#music', el => el.scrollIntoView());
