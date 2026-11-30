@@ -28,22 +28,35 @@ private struct Panel {
     let pid: pid_t, generation: UInt64, number: CGWindowID
     // WindowServer order is front to back. A covering window or unreadable
     // geometry leaves the frame unavailable, including when it is our own app.
-    func unobscured(_ strip: CGRect?) -> CGRect? {
+    func unobscured(_ strip: CGRect?, rejected: ((String) -> Void)? = nil) -> CGRect? {
+        func reject(_ reason: String) -> CGRect? { rejected?(reason); return nil }
         guard birth(pid) == generation,
-              let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
+              let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row]
+        else { return reject("ownerOrInventoryUnavailable") }
         for info in rows {
+            let original = info[kCGWindowNumber as String] as? UInt32 == number
+            let alpha = info[kCGWindowAlpha as String] as? Double
+            if !original && alpha == 0 { continue }
             guard let dict = info[kCGWindowBounds as String] as? NSDictionary,
-                  let bounds = CGRect(dictionaryRepresentation: dict) else { return nil }
-            if info[kCGWindowNumber as String] as? UInt32 == number {
+                  let bounds = CGRect(dictionaryRepresentation: dict) else { return reject("geometryUnavailable") }
+            if original {
                 guard info[kCGWindowOwnerPID as String] as? pid_t == pid,
-                      info[kCGWindowIsOnscreen as String] as? Bool == true,
-                      (info[kCGWindowAlpha as String] as? Double ?? 0) > 0,
-                      strip.map({ bounds.contains($0) }) ?? true else { return nil }
+                      info[kCGWindowIsOnscreen as String] as? Bool == true, (alpha ?? 0) > 0,
+                      strip.map({ bounds.contains($0) }) ?? true else { return reject("originalPanelChanged") }
                 return bounds
             }
-            if let strip, bounds.intersects(strip) { return nil }
+            if let strip, bounds.intersects(strip) {
+                // Keep unrelated window and application identities out of the receipt.
+                if let rejected {
+                    let owner = info[kCGWindowOwnerPID as String] as? pid_t == pid ? "sameHost" : "external"
+                    let layer = info[kCGWindowLayer as String] as? Int
+                    let level = layer.map { $0 > 0 ? "elevated" : ($0 == 0 ? "normal" : "lower") } ?? "unknown"
+                    rejected(owner + "-" + level + (bounds.contains(strip) ? "-full" : "-partial"))
+                }
+                return nil
+            }
         }
-        return nil
+        return reject("originalPanelAbsent")
     }
 }
 
@@ -208,6 +221,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             let deadline = ProcessInfo.processInfo.systemUptime + 2
             var selected: CGRect?
             var attempts = 0, small = 0, obscured = 0, missing = 0
+            var blockers: [String: Int] = [:]
             repeat {
                 attempts += 1
                 if let live = panel.unobscured(nil), live.width >= 96, display.frame.contains(live) {
@@ -220,7 +234,12 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                     for (start, end) in spans {
                         guard end - start >= 64, end - start <= 1024 else { small += 1; continue }
                         let candidate = CGRect(x: x, y: start, width: 60, height: end - start)
-                        guard panel.unobscured(candidate) == live else { obscured += 1; continue }
+                        let checked = panel.unobscured(candidate, rejected: { blockers[$0, default: 0] += 1 })
+                        guard checked == live else {
+                            if checked != nil { blockers["originalPanelMoved", default: 0] += 1 }
+                            obscured += 1
+                            continue
+                        }
                         selected = candidate
                         break
                     }
@@ -229,7 +248,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             } while selected == nil && birth(pid) == generation && ProcessInfo.processInfo.systemUptime < deadline
             guard let strip = selected else {
                 emit(["status":"UNAVAILABLE","reason":"enrolledPanelHasNoVerifiedCaptureStrip","attempts":attempts,
-                      "outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing])
+                      "outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing,"blockers":blockers])
                 return
             }
             guard let sink = Frames(panel:panel,strip:strip,nonce:nonce) else {

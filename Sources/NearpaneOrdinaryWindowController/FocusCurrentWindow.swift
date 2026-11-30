@@ -207,11 +207,26 @@ package func focusCurrentWindow(id: ManagedWindowID, element: AXUIElement, owner
         phase = "raise"
         try permitWrite()
         try require(frontPID() == id.pid, "前台已变化，请重新选择。")
+        // A retained Stage window uses a 180 ms AX receiver and a subsequent
+        // 120 ms focus observation. Give this single write the unused portion of
+        // that same interval, since AX can apply a raise before acknowledging it.
+        // The ordinary path and the retained receiver's subsequent read timeout stay separate.
+        let stageRaise = requireRaise && scope != nil
+        let started = ProcessInfo.processInfo.systemUptime
+        let raiseDeadline = min(deadline, started + 0.30)
+        if stageRaise {
+            let remaining = Float(raiseDeadline - started)
+            try require(remaining > 0 && AXUIElementSetMessagingTimeout(element, remaining) == .success,
+                        "无法核对原窗口的置前时限。")
+        }
         writes.before(.raise)
         let result = observedWrite(.raise) { AXUIElementPerformAction(element, kAXRaiseAction as CFString) }
+        let restored = !stageRaise || AXUIElementSetMessagingTimeout(element, 0.18) == .success
         raiseResult?(result)
-        try require(result == .success, "此窗口不支持置前。")
-        if !waitFor(0.12, phase: "raised-focus", until: focused) {
+        try require(restored, "无法恢复原窗口的读取时限。")
+        try require(result == .success, "原窗口未确认置前操作。")
+        let focusWait = stageRaise ? min(0.12, max(0, raiseDeadline - ProcessInfo.processInfo.systemUptime)) : 0.12
+        if !waitFor(focusWait, phase: "raised-focus", until: focused) {
             try validate()
             try require(frontPID() == id.pid, "前台已变化，请重新选择。")
             var writable = DarwinBoolean(false)

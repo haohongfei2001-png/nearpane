@@ -13,6 +13,12 @@
 
 侧栏 `641873db` 的两轴运行完成 Quick Notes 23 项并验证可操作的暂停语音／复制控件。布局观察寻找不存在的 tray-content AX 节点，在 0 组时停止。实际文件控件的可访问性父链可分辨模块内滚动区与宿主滚动区。[原始 JSON 与日志](../verification/independent-stage/sidebar-differences-641873db/raw-receipts.zip) · [控件父链](../verification/independent-stage/sidebar-differences-641873db/control-ancestry.json)。实体手势的只读观察器已接入原 fixture，真手指输入仍待执行。
 
+工程发行预设 `a826df52` 已顺延至 0.1.0（103）。已公开的 101 可直接升级。对 0.0.1（102），打包工具可以从同一团队已签名、公证装订的前版 Host 封存两模块 catalog，核对源、原安装收据、包签名及资源后升级已安装的 Riftlet。单测覆盖缺少封存目录时保留原包；两版本的实际资料升级仍需相应正式成品。模块与场景配置 32 项通过；Python 的 R4、首发、appcast、更新运行时回归分别 7／12／9／7 项通过。[定向原始回归](../verification/independent-stage/r4-103-upgrade-a826df52/module-tests.xml)。
+
+实体 `694737db` 再测时，初始选择、跨应用合组、下一笔单窗组输入已发出，单窗组未通过。当前原窗口 129211 的唯一 AXRaise 用时 182.023 ms，返回 -25204；随后确有真实可见焦点，但另外两窗仍在屏上。原三窗在 Host 和外部控制器均双读归还，原 fixture、Space、前台与设置清理通过。呈帧观察器在两秒内读到原面板 36 次，三种裁剪各次均未证实无遮挡；没有呈帧样本。[精确时序和归还](../verification/independent-stage/target-mixed-694737db/receipt.json)。
+
+侧栏 `85d81748` 两轴已直接读取实际模块内 NSClipView。顶边已从 0→3→8，8 组时以滚轮到达溢出项，露出两张完整卡；返回 0 时桌面读到 0 而侧栏计数未知。右边初始托盘已经单行且 Spaces 内窗在宿主视口外，只取得部分样本。托管临时桌面切回后，删除前的空桌面检查未通过。总体仍为 FAIL。[两轴与清理原始收据](../verification/independent-stage/sidebar-differences-85d81748/raw-receipts.zip)。
+
 接续时 GitHub PR #16 仍为 `98aaa6c9`，main 为 `b17c1fd2`，首发草稿 PR #27 为 `9dc2636c`。已在原隔离树快进本地同名分支。首次诊断只取最后一扇可见原窗口的黄色最小化，使用独立 engine 和两个一次性应用。只读观察及后续键盘实验的结论以各次实测收据为准。原正式 Host 对隐藏焦点的拒绝继续有效。
 
 目标 Mac 确认 Mac17,3 / 26A428 / SIP enabled，两个非镜像当前普通桌面分别在 DELL S2725QS 与 MB16NCG。通过已深验签的 f722 workspace 候选 Host 本身测得辅助功能和屏幕录制可用。所测 Host CDHash 为 `67ec0cd2679109f79ca0405c9717d440eeaae475`。运行时的 PID 范围验收副本单独签名，权限仍须由实际进程读取。单屏条件及真三指输入仍待实体取证。
