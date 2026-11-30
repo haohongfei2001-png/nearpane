@@ -297,6 +297,25 @@ import Testing
         try session.consumeWarmSelection(next, sample: next.sample)
     }
 
+    @Test func readAlreadyInFlightCannotCompleteOverWarmReceipt() async throws {
+        let (fixture, session) = try await warmFixture()
+        var blocked: CheckedContinuation<Void, Never>?
+        var admitted: CheckedContinuation<Void, Never>?
+        fixture.duringRead = {
+            await withCheckedContinuation { continuation in
+                blocked = continuation
+                admitted?.resume()
+            }
+        }
+        let older = Task { try await session.read(fixture.scope) }
+        await withCheckedContinuation { admitted = $0 }
+        fixture.duringRead = nil
+        let receipt = try #require(try await session.prepareWarmSelection(fixture.scope))
+        blocked?.resume()
+        _ = try await older.value
+        #expect(throws: StageSwitchError.interrupted) { try session.consumeWarmSelection(receipt, sample: receipt.sample) }
+    }
+
     @Test func warmSelectionHealthFailureNeverStartsWitnessOrWrite() async throws {
         let (fixture, session) = try await warmFixture()
         let sequence = fixture.sequence

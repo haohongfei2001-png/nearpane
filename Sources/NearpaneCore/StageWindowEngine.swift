@@ -327,7 +327,7 @@ struct PreparedStageActivation {
               coordinatedOpening: (baseline: StageWindowSample, current: @MainActor () -> Bool)? = nil) async throws -> StageWindowSample {
         preparedDispatch = nil
         preparedActivation = nil
-        defer { preparedDispatch = nil }
+        defer { preparedDispatch = nil; preparedActivation = nil }
         guard !closed else { throw StageSwitchError.unavailable }
         let sample: StageWindowSample
         if let coordinatedOpening {
