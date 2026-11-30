@@ -20,7 +20,7 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 class SuccessorTests(unittest.TestCase):
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 105, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 106, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -114,14 +114,14 @@ class SuccessorTests(unittest.TestCase):
                 if path.endswith(".xml"):
                     return b'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>101</sparkle:version><sparkle:shortVersionString>0.0.0</sparkle:shortVersionString></item></channel></rss>'
                 return plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.host", CFBundleExecutable="NearpaneHost",
-                    CFBundleVersion="104" if sha == "2" * 40 else "101",
+                    CFBundleVersion="105" if sha == "2" * 40 else "101",
                     CFBundleShortVersionString="0.0.1" if sha == "2" * 40 else "0.0.0"))
             return heads, read
         subject = tools.reviewed_preset(release.ROOT)
         receipt = tools.freeze_inventory(release.ROOT, subject, resolve)
-        self.assertEqual(receipt["highestOtherBuild"], 104)
+        self.assertEqual(receipt["highestOtherBuild"], 105)
         tools.validate_inventory(receipt, subject, tools.tracks(release.ROOT))
-        for versions in (("0.1.0", 103), ("0.1.0", 104)):
+        for versions in (("0.1.0", 104), ("0.1.0", 105)):
             with self.assertRaises(ValueError):
                 tools.freeze_inventory(release.ROOT, versions, resolve)
         for missing in ("publicFeed", "pendingHost"):
