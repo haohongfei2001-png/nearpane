@@ -7,5 +7,21 @@
 - 新安装预装音乐。Riftlet 和 Spaces 在模块页下载。102 的三个模块来自新的 `nearpane-modules-0.1.0-102` 标签，模块安装目录与删除标记沿用原 ID。101 旧版安装状态、顺序、授权与资料需在同一用户真实升级后核验。
 - Spaces 模块归档含已签名的实际 worker。签名后的摘要写入 Host 和模块清单。Host 保留本身的 SpaceAction 和 Guardian 助手。模块未安装或签名、ABI、原始字节不匹配时须拒绝启动。卸载前须先停用并归还窗口。
 - 在隔离目录保留三个模块 ZIP、Host ZIP 和 DMG。正式 Host 标签为 `nearpane-v0.1.0`，仅接收 Host ZIP 和 DMG。模块资源单独发行，不从历史工程 Draft 批量复制资产。
-- 公证后将最终 `package-verification.json` 的 `app.bundleTreeSHA256` 与 `app.spacesWorkerSHA256` 绑定至真实验收记录。首发 18 项继续适用。新增 6 组 R4 项及每个分项名称列在 `scripts/public-release.py` 的 `R4_QUALIFICATION`。验收记录顶层 `r4Environment` 记录实际物理设备、内核、SIP 和现场会话。每组的 `observation` 指向同组按 SHA-256 索引的 JSON，包含 schema 1、scenario、精确 sourceRevision、executableSHA256、spacesWorkerSHA256、physicalConsole、cleanup；每条 observations 对应实际观测的 status 及同组 raw 路径。连续选择项还记录七种 measurements 样本。原始证据需要能复核各结论及实测条件。
+- 公证后将最终 `package-verification.json` 的 `app.bundleTreeSHA256` 与 `app.spacesWorkerSHA256` 绑定至真实验收记录。首发 18 项继续适用。新增 6 组 R4 项及每个分项名称列在 `scripts/public-release.py` 的 `R4_QUALIFICATION`。验收记录顶层 `r4Environment` 记录实际物理设备、内核、SIP、现场会话、hostCDHash 和预分配的 evidenceID（大写 UUID）。每组的 `observation` 指向同组按 SHA-256 索引的 JSON，包含 schema 1、scenario、精确 sourceRevision、executableSHA256、spacesWorkerSHA256、physicalConsole、cleanup；每条 observations 对应实际观测的 status 及同组 raw 路径。连续选择项还记录七种 measurements 样本。原始证据需要能复核各结论及实测条件。
 - 先完成当前候选适用的实体、模块和按 101 自动更新的安装升级资格。预发布检查允许官网实物下载一项待回读。发布后完成回读及完整 GO，才准备新条目的签名 appcast。正式通道保持 `https://nearpane.com/updates/nearpane/appcast.xml`。
+
+### 同一签名候选的独立物理资格
+
+构建前由独立物理验收签发方预分配一个 UUID 和 P-256 签名公钥。创建只含 `evidenceID` 和 `publicKeyDER`（X9.62 uncompressed SPKI DER 的 Base64）的 JSON，将其路径作为 `--qualification-pin <pin.json>` 传入 `build-public-release.sh <candidate>`。Developer ID 构建要求此输入。工程 ad hoc 包可不提供 pin，此时正式能力保持未授权。只交接公钥，Sparkle 更新签名账户继续专用于既有通道。
+
+公证、staple 及 Gatekeeper 验证完成后，在受控实体 Mac 上以同一 Host、同一模块内的 worker 和同一显示配置测量。原始资料由验收方保留。将实测 worker 的 SHA-256 与完整 `StageEngineQualification` 写为一个 JSON 对象，字段分别为 `workerSHA256`、`record`。记录必须有原定 evidence ID、实际运行 Host 的 arm64 CDHash、源码、硬件、拓扑、系统构建、SIP、权限、逐项结果和独立性能比较。缺项、超限或指纹不符会阻止生成待签字节。
+
+```sh
+python3 scripts/public-release.py qualification-payload "$candidate" --measurement "$measurement" --out "$payload"
+# 独立实体验收签发方复核原始证据，对 payload 原始字节作 ECDSA P-256 / SHA-256 签名，交回 ASN.1 DER 签名文件。
+python3 scripts/public-release.py qualification-envelope "$candidate" --payload "$payload" --signature "$signature"
+```
+
+工具验证签名后在候选目录产生 `Nearpane-0.1.0-102-r4-evidence.json`。仅将此 sidecar 与对应三个模块 ZIP 发布到 `nearpane-modules-0.1.0-102`。Host 的 ZIP 与 DMG 保持签发前的成品字节。普通用户显式下载 Spaces 时会自动验证并原子写入当前资料的 `StageEngineEvidence/<UUID>.json`，卸装保留此凭证以支持旧所有者归还和同产品重开。重新启动仍核查签名、所装 Host、已签 worker 与实际环境。用户在其他硬件或拓扑上安装分发模块，不会因此取得调度资格。
+
+预发布门禁验证同一候选的本地 sidecar。完整 GO 和更新准备还要求从固定模块标签匿名回读完全一致的 sidecar。该凭证仅代表其中绑定的物理配置；发行工具同时检查其余独立的 Host、模块与升级验收。

@@ -96,6 +96,7 @@ public final class OfficialModuleStore {
     public private(set) var catalogIssue: String?
     public let root: URL
     public let catalog: OfficialModuleCatalog?
+    @ObservationIgnored private let r4Authority: StageR4ReleaseAuthority?
     @ObservationIgnored private let bundledDirectory: URL?
     @ObservationIgnored private let verifySignature: @Sendable (URL, OfficialModuleArtifact) throws -> Void
     @ObservationIgnored private let fetch: @Sendable (URL) async throws -> URL
@@ -107,17 +108,19 @@ public final class OfficialModuleStore {
         let catalog = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(OfficialModuleCatalog.self, from: $0) }
         let build = Int(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 0
         self.init(root: root, catalog: catalog, hostBuild: build,
-                  bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"))
+                  bundledDirectory: bundle.resourceURL?.appendingPathComponent("BundledModules"),
+                  r4Authority: bundle.infoDictionary.flatMap(StageR4ReleaseAuthority.init(metadata:)))
     }
 
     public init(root: URL, catalog: OfficialModuleCatalog?, hostBuild: Int,
-                bundledDirectory: URL? = nil,
+                bundledDirectory: URL? = nil, r4Authority: StageR4ReleaseAuthority? = nil,
                 verifySignature: @escaping @Sendable (URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.checkSignature,
                 fetch: @escaping @Sendable (URL) async throws -> URL = OfficialModuleStore.download,
                 extract: @escaping @Sendable (URL, URL, OfficialModuleArtifact) throws -> Void = OfficialModuleStore.unpack) {
         // Preserve a caller's physical path. Foundation can abbreviate
         // /private/var to the symbolic /var alias when standardizing a URL.
         self.root = root
+        self.r4Authority = r4Authority
         self.bundledDirectory = bundledDirectory
         self.verifySignature = verifySignature; self.fetch = fetch; self.extract = extract
         self.catalog = try? catalog?.validated(for: hostBuild)
@@ -156,7 +159,7 @@ public final class OfficialModuleStore {
                 try safeDirectory(root)
                 if FileManager.default.fileExists(atPath: installedURL(item).path) {
                     do {
-                        try validateInstalled(item)
+                        try validateAvailable(item)
                         states[item.id] = .installed(version: item.version)
                     } catch OfficialModuleError.integrity where catalog.hostBuild == 102 &&
                         item.id == BuiltinCatalog.screenshots && !FileManager.default.fileExists(atPath: tombstone(item).path) {
@@ -195,6 +198,7 @@ public final class OfficialModuleStore {
         states[id] = bundled == nil ? .downloading : .verifying
         do {
             try Task.checkCancellation()
+            if item.id == BuiltinCatalog.desktop, let r4Authority { try await fetchQualification(r4Authority, item: item) }
             if let bundled {
                 // Deletion removes the installed capability, never the archive
                 // sealed inside the app. Explicit reinstall works offline and
@@ -209,10 +213,49 @@ public final class OfficialModuleStore {
             try? FileManager.default.removeItem(at: tombstone(item))
         } catch {
             // A failed update must leave the previous valid installation usable.
-            if (try? validateInstalled(item)) != nil { states[id] = .installed(version: item.version) }
-            else { states[id] = .failed(error.localizedDescription) }
+            if (try? validateAvailable(item)) != nil {
+                states[id] = .installed(version: item.version)
+            } else { states[id] = .failed(error.localizedDescription) }
             throw error
         }
+    }
+
+    private func qualificationURL(_ authority: StageR4ReleaseAuthority) -> URL {
+        root.deletingLastPathComponent().appendingPathComponent("StageEngineEvidence", isDirectory: true)
+            .appendingPathComponent(authority.evidence.uuidString + ".json")
+    }
+    private func credentialBytes(_ path: URL) throws -> Data {
+        guard path.isFileURL else { throw OfficialModuleError.integrity }
+        let fd = open(path.path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
+        guard fd >= 0 else { throw OfficialModuleError.integrity }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var st = stat()
+        guard fstat(fd, &st) == 0, st.st_mode & S_IFMT == S_IFREG,
+              (1...StageR4ReleaseAuthority.maximumBytes).contains(Int(st.st_size)),
+              let bytes = try file.read(upToCount: Int(st.st_size) + 1), bytes.count == st.st_size
+        else { throw OfficialModuleError.integrity }
+        return bytes
+    }
+    private func hasQualification(_ authority: StageR4ReleaseAuthority) throws -> Bool {
+        let path = qualificationURL(authority)
+        try checkPath(path)
+        guard FileManager.default.fileExists(atPath: path.path) else { return false }
+        guard let bytes = try? credentialBytes(path) else { return false }
+        return authority.verify(bytes) != nil
+    }
+    private func fetchQualification(_ authority: StageR4ReleaseAuthority, item: OfficialModuleArtifact) async throws {
+        if try hasQualification(authority) { return }
+        let url = item.url.deletingLastPathComponent().appendingPathComponent(StageR4ReleaseAuthority.assetName)
+        let temporary = try await fetch(url)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let bytes = try credentialBytes(temporary)
+        guard authority.verify(bytes) != nil else { throw OfficialModuleError.integrity }
+        try Task.checkCancellation()
+        let destination = qualificationURL(authority)
+        try safeDirectory(destination.deletingLastPathComponent())
+        try checkPath(destination)
+        try bytes.write(to: destination, options: .atomic)
+        guard try hasQualification(authority) else { throw OfficialModuleError.integrity }
     }
 
     /// Called only after the registry has stopped the domain and drained its work.
@@ -232,7 +275,7 @@ public final class OfficialModuleStore {
     /// Recheck the sealed content before each start, not just the cached UI state.
     public func permitsStart(_ id: String) -> Bool {
         guard isInstalled(id), let item = artifact(id), !busy.contains(id) else { return false }
-        do { try validateInstalled(item); return true }
+        do { try validateAvailable(item); return true }
         catch { states[id] = .failed(error.localizedDescription); return false }
     }
 
@@ -247,6 +290,13 @@ public final class OfficialModuleStore {
         guard item.preinstalled, let bundledDirectory else { return nil }
         let archive = bundledDirectory.appendingPathComponent(item.archiveName)
         return FileManager.default.fileExists(atPath: archive.path) ? archive : nil
+    }
+
+    private func validateAvailable(_ item: OfficialModuleArtifact) throws {
+        try validateInstalled(item)
+        if item.id == BuiltinCatalog.desktop, let r4Authority, try !hasQualification(r4Authority) {
+            throw OfficialModuleError.integrity
+        }
     }
 
     private func validateInstalled(_ item: OfficialModuleArtifact) throws {
@@ -379,7 +429,24 @@ public final class OfficialModuleStore {
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
         let file: URL, response: URLResponse
-        do { (file, response) = try await session.download(from: url) }
+        do {
+            if url.lastPathComponent == StageR4ReleaseAuthority.assetName {
+                let (stream, response) = try await session.bytes(from: url)
+                try validateDownloadResponse(response)
+                let limit = StageR4ReleaseAuthority.maximumBytes
+                guard response.expectedContentLength <= limit else { throw OfficialModuleError.integrity }
+                var bytes = Data()
+                for try await byte in stream {
+                    guard bytes.count < limit else { throw OfficialModuleError.integrity }
+                    bytes.append(byte)
+                }
+                guard !bytes.isEmpty else { throw OfficialModuleError.integrity }
+                let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
+                try bytes.write(to: copy, options: .withoutOverwriting)
+                return copy
+            }
+            (file, response) = try await session.download(from: url)
+        }
         catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             throw OfficialModuleError.unavailable

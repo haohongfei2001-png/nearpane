@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Checks the successor's packaging policy without signing or publishing."""
+import base64
 import importlib.util
 import json
 import os
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -25,6 +27,23 @@ class SuccessorTests(unittest.TestCase):
         self.assertEqual({name for name, _ in release.R4_HOST_HELPERS}, {"NearpaneSpaceAction", "NearpaneCornerGuardian"})
         self.assertNotEqual(release.MODULE_TAG, release.PUBLISHED_MODULES["moduleTag"])
         self.assertFalse(release.requires_published_riftlet())
+
+    def test_qualification_accepts_only_canonical_p256_public_key(self):
+        # SEC 2's public P-256 curve generator. No release key or physical evidence is involved.
+        point = bytes.fromhex("6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+                              "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5")
+        header = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
+        pin = {"evidenceID": str(uuid.uuid4()), "publicKeyDER": base64.b64encode(header + point).decode()}
+        self.assertEqual(release.validate_pin(pin)["evidenceID"], pin["evidenceID"].upper())
+        for invalid in ({**pin, "private": "unsupported"}, {**pin, "evidenceID": str(uuid.UUID(int=0))},
+                        {**pin, "publicKeyDER": base64.b64encode(header + bytes(64)).decode()}):
+            with self.assertRaises(ValueError):
+                release.validate_pin(invalid)
+
+    def test_release_gate_requires_local_sidecar_before_readback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "Missing detached"):
+                release.qualification_gate(Path(directory), prepublish=True)
 
     def test_r4_observation_requires_bound_raw_and_clean_physical_endpoint(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -255,6 +255,8 @@ def prepare_feed(output, tools, tools_archive, *, candidate=None, acceptance=Non
                    'sourceRevision': None if report is None else report['sourceRevision'],
                    'acceptanceSHA256': None if report is None else report['acceptanceSHA256'],
                    'publicHostReadback': public}
+        if release.R4 and report is not None:
+            receipt['r4Qualification'] = report['r4Qualification']
         output.mkdir(mode=0o700)
         shutil.copyfile(feed, output / 'appcast.xml')
         release.write_json(output / 'appcast-verification.json', receipt)

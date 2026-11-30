@@ -5,6 +5,7 @@ This entry never installs an app, edits a keychain, publishes a Release, or trea
 an engineering package as a public release. Notarization is a separate operation.
 """
 import argparse
+import base64
 import hashlib
 import importlib.util
 import json
@@ -19,6 +20,9 @@ import subprocess
 import sys
 import tempfile
 import zipfile
+import urllib.parse
+import urllib.request
+import uuid
 
 import candidate_signing as signing
 from domain_resources import source_receipt, verify_resources
@@ -63,6 +67,9 @@ R4_FIXTURE_KEYS = {
     "NearpaneIndependentStageAcceptance", "NearpaneIndependentStageWorkspace", "NearpaneReadOnlyGuardianProtocol",
     "NearpaneVisibleFixtureRecoveryProtocol", "NearpaneAbruptFixtureExitProtocol", "NearpaneFixtureVisualWitnessProtocol",
 }
+R4_SIDECAR = f"Nearpane-{VERSION}-{BUILD}-r4-evidence.json"
+R4_SIDECAR_LIMIT = 98_304
+R4_PIN_KEY = "NearpaneR4QualificationPin"
 WORKER_ID = "com.holdsnow.nearpane.spaces-engine"
 R4_QUALIFICATION = {
     "r4_last_window_yellow_and_safe_input": ("nativeYellow", "hiddenInputIsolated", "sameMemberRestored", "windowsReturned"),
@@ -561,10 +568,81 @@ def make_modules(app, output, seal, distribution, reuse_riftlet_from=None, reuse
     return catalog
 
 
-def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None):
+def validate_pin(pin):
+    require(isinstance(pin, dict) and set(pin) == {"evidenceID", "publicKeyDER"}
+            and all(isinstance(value, str) for value in pin.values()), "Expected only the R4 public key and evidence ID")
+    evidence_id = uuid.UUID(pin["evidenceID"])
+    require(evidence_id.int and pin["evidenceID"].lower() == str(evidence_id), "Invalid preallocated R4 evidence ID")
+    key = base64.b64decode(pin["publicKeyDER"], validate=True)
+    # Canonical X9.62 named curve P-256 SPKI. The Swift verifier uses this exact byte representation.
+    prefix = bytes.fromhex("3059301306072a8648ce3d020106082a8648ce3d03010703420004")
+    require(len(key) == 91 and key.startswith(prefix), "Expected an independent uncompressed P-256 SPKI public key")
+    checked = subprocess.run(["/usr/bin/openssl", "ec", "-pubin", "-inform", "DER", "-pubout", "-outform", "DER"],
+                             input=key, capture_output=True)
+    require(checked.returncode == 0 and checked.stdout == key, "Invalid P-256 public point")
+    return {"evidenceID": str(evidence_id).upper(), "publicKeyDER": base64.b64encode(key).decode("ascii")}
+
+
+def qualification_operation(output, operation, *args):
+    require(R4, "R4 evidence requires the successor preset")
+    app = output / "Nearpane.app"
+    package = json.loads((output / "package-verification.json").read_bytes())
+    require(package.get("signing") == "DEVELOPER_ID" and package.get("sourceState") == "clean"
+            and package.get("version") == VERSION and package.get("build") == BUILD
+            and package.get("notarization") == "ACCEPTED_APP_MODULE_AND_DMG" and package.get("gatekeeper") == "PASS",
+            "R4 evidence requires the same final signed, stapled and assessed candidate")
+    require(source_state() == (package["sourceRevision"], "clean"), "Run the qualification tool from the exact clean candidate source")
+    metadata = info(app)
+    pin = validate_pin(metadata.get(R4_PIN_KEY))
+    require(metadata.get("NearpaneSourceRevision") == package["sourceRevision"] and
+            sha(app / "Contents/MacOS/NearpaneHost") == package["app"]["executableSHA256"] and
+            inventory_digest(app) == package["app"]["bundleTreeSHA256"] and
+            metadata.get("NearpaneSpacesEngineSHA256") == package["app"]["spacesWorkerSHA256"],
+            "Evidence candidate differs from the sealed package")
+    bundle_signature(app, HOST_ID, distribution=True)
+    detail = cmd("/usr/bin/codesign", "-d", "--verbose=4", "--arch", "arm64", app)
+    digest = re.search(r"^CDHash=([a-f0-9]{40})$", detail, re.MULTILINE)
+    require(digest is not None, "Missing canonical arm64 Host CDHash")
+    subprocess.run(["/usr/bin/swift", "run", "--disable-sandbox", "--build-system", "native",
+                    "NearpaneQualificationTool", operation, app / "Contents/Info.plist", digest[1], *args],
+                   check=True, cwd=ROOT, env={**os.environ, "NEARPANE_FOUNDATION_ONLY": "1"})
+    return {"evidenceID": pin["evidenceID"], "hostCDHash": digest[1], "workerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+
+
+class QualificationRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urllib.parse.urlsplit(newurl)
+        require(parsed.scheme == "https" and parsed.hostname in {"github.com", "release-assets.githubusercontent.com",
+                "objects.githubusercontent.com"}, "Qualification readback left the public GitHub release")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def qualification_gate(output, *, prepublish):
+    asset = output / R4_SIDECAR
+    require(asset.is_file() and not asset.is_symlink() and 0 < asset.stat().st_size <= R4_SIDECAR_LIMIT,
+            "Missing detached R4 physical qualification")
+    result = qualification_operation(output, "verify", asset)
+    url = DOWNLOAD_BASE + "/" + R4_SIDECAR
+    data = asset.read_bytes()
+    if not prepublish:
+        with urllib.request.build_opener(QualificationRedirect).open(url, timeout=60) as response:
+            require(response.status == 200 and response.read(R4_SIDECAR_LIMIT + 1) == data,
+                    "Anonymous qualification readback differs from the measured detached evidence")
+    return {**result, "assetName": R4_SIDECAR, "url": url, "sha256": hashlib.sha256(data).hexdigest(),
+            "byteCount": len(data), "publicReadback": "NOT_RUN" if prepublish else "PASS"}
+
+
+def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_from=None, qualification_pin=None):
     require(sys.platform == "darwin", "Native public packaging requires macOS")
     require(source.name == "Nearpane.app" and source.is_dir() and not source.is_symlink(), "Expected a native Nearpane.app")
     require(not output.exists(), "Output already exists; preserve it and choose a new candidate directory")
+    require(not qualification_pin or R4, "A qualification authority belongs only to the Spaces successor preset")
+    pin = None
+    if R4:
+        require(identity == "-" or qualification_pin, "Developer ID R4 requires an independent qualification public key and preallocated evidence ID")
+        if qualification_pin:
+            require(qualification_pin.is_file() and qualification_pin.stat().st_size <= 4096, "Invalid R4 pin file")
+            pin = validate_pin(json.loads(qualification_pin.read_bytes()))
     require(not (reuse_riftlet_from and reuse_modules_from), "Choose only one module reuse input")
     require(reuse_modules_from is None or (BUILD, MODULE_TAG) ==
             (PUBLISHED_MODULES["hostBuild"], PUBLISHED_MODULES["moduleTag"]),
@@ -585,6 +663,7 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     require(original.get("NearpaneStageEngineSourceRevision") == revision and
             original.get("NearpaneStageEngineSourceState") == state, "Native input was built from a different source state")
     if R4:
+        require(R4_PIN_KEY not in original, "A native input must not preselect the R4 qualification authority")
         require(not R4_FIXTURE_KEYS.intersection(original), "R4 packaging refuses fixture or diagnostic workspaces")
     resources, helpers = app / "Contents/Resources", app / "Contents/Helpers"
     # These are host-owned migration and basic boundary helpers, not a downloadable Riftlet dependency.
@@ -620,6 +699,8 @@ def prepare(source, output, identity, reuse_riftlet_from=None, reuse_modules_fro
     # A development build must already contain the reviewed production channel;
     # packaging validates it instead of silently repairing a different feed/key.
     signing.gate.update_runtime.validate_configuration(metadata)
+    if pin:
+        metadata[R4_PIN_KEY] = pin
     write_plist(app / "Contents/Info.plist", metadata)
     (resources / "Release").mkdir()
     for name in ("PRIVACY.md", "INSTALL.md"):
@@ -716,6 +797,10 @@ def verify_app(app, *, distribution):
         require({p.name for p in migration.iterdir()} == {old["archiveName"]} and
                 sha(migration / old["archiveName"]) == old["sha256"], "Offline 101 migration payload differs")
         stage = {"stageEngineABI": 1, "spacesWorkerSHA256": metadata["NearpaneSpacesEngineSHA256"]}
+        if distribution or R4_PIN_KEY in metadata:
+            pin = validate_pin(metadata.get(R4_PIN_KEY))
+            stage["qualificationEvidenceID"] = pin["evidenceID"]
+            stage["qualificationPublicKeySHA256"] = hashlib.sha256(base64.b64decode(pin["publicKeyDER"])).hexdigest()
     bundle_signature(app, HOST_ID, distribution=distribution)
     signed = signing.gate.entitlements(app)
     require(signed == PUBLIC_ENTITLEMENTS, "Public Host entitlements differ from the first-release permission scope")
@@ -985,6 +1070,10 @@ def final_gate(output, acceptance, *, prepublish=False):
                             sha(worker) == info(bundle).get("NearpaneSpacesEngineSHA256") == verified["spacesWorkerSHA256"],
                             "Published Spaces worker disagrees with its signed module or Host")
                     cmd(worker, "--protocol-selftest")
+        report["r4Qualification"] = qualification_gate(output, prepublish=prepublish)
+        require(receipt["r4Environment"].get("hostCDHash") == report["r4Qualification"]["hostCDHash"] and
+                receipt["r4Environment"].get("evidenceID") == report["r4Qualification"]["evidenceID"],
+                "Physical release acceptance and signed qualification must identify the same measured Host and evidence")
     report.update(decision="READY_FOR_PUBLIC_READBACK" if prepublish else "GO",
                   realProductAcceptance="PASS", acceptanceSHA256=sha(acceptance))
     write_json(output / ("release-readiness.json" if prepublish else "release-verification.json"), report)
@@ -1001,6 +1090,16 @@ def main():
                        help="Original signed candidate directory containing the frozen Riftlet ZIP for the current module tag")
     build.add_argument("--reuse-modules-from", type=Path,
                        help="Original 7f signed build-101 directory; reuse both published ZIPs and the catalog byte-for-byte")
+    build.add_argument("--qualification-pin", type=Path, help="R4 only: independent physical authority public DER and preallocated evidence ID JSON")
+    if R4:
+        payload = sub.add_parser("qualification-payload")
+        payload.add_argument("output", type=Path)
+        payload.add_argument("--measurement", type=Path, required=True)
+        payload.add_argument("--out", type=Path, required=True)
+        envelope = sub.add_parser("qualification-envelope")
+        envelope.add_argument("output", type=Path)
+        envelope.add_argument("--payload", type=Path, required=True)
+        envelope.add_argument("--signature", type=Path, required=True)
     dmg = sub.add_parser("dmg"); dmg.add_argument("output", type=Path); dmg.add_argument("--identity", default="-")
     verify = sub.add_parser("verify"); verify.add_argument("app", type=Path); verify.add_argument("--distribution", action="store_true")
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)
@@ -1010,7 +1109,12 @@ def main():
     args = parser.parse_args()
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
-        args.reuse_modules_from.resolve() if args.reuse_modules_from else None)
+        args.reuse_modules_from.resolve() if args.reuse_modules_from else None, args.qualification_pin)
+    elif args.operation == "qualification-payload":
+        result = qualification_operation(args.output.resolve(), "payload", args.measurement.resolve(), args.out.absolute())
+    elif args.operation == "qualification-envelope":
+        result = qualification_operation(args.output.resolve(), "envelope", args.payload.resolve(), args.signature.resolve(),
+                                         args.output.resolve() / R4_SIDECAR)
     elif args.operation == "dmg": result = make_dmg(args.output.resolve(), args.identity)
     elif args.operation == "verify": result = verify_app(args.app.resolve(), distribution=args.distribution)
     elif args.operation == "notarize": result = notarize(args.output.resolve(), args.keychain_profile, args.identity)

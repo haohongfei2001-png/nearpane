@@ -12,9 +12,9 @@ import NearpaneOrdinaryWindowRuntime
         let scope: StageGroupScope, evidence: UUID
         let groups: [UUID:[UUID]], lifetimes: [NativeSpaceWindow:UUID]
     }
-    // The exact signed physical record is produced after final signing. Only its reviewed ID and
-    // independent verification key are pinned here. Neither gate has a completed physical receipt.
-    static let shipped: [StageWindowEngineAttestation.Pin] = []
+    // The Host seal binds the independent key and evidence ID before the final CDHash exists.
+    // The detached signed measurement is read from the active profile after final signing.
+    static let shipped = StageWindowEngineAttestation.releasePins
     private let engine: StageWindowEngineController?, profile: URL?
     private var admissions: [StageEngineQualification]
     private let candidateMode = IndependentStagePolicy.candidateHasScope
