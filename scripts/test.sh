@@ -25,6 +25,8 @@ if [ -d "$testing_frameworks/Testing.framework" ]; then
 fi
 scratch="$build_root/native"
 if [ "${NEARPANE_FOUNDATION_ONLY:-0}" = 1 ]; then scratch="$build_root/native-foundation"; fi
-swift test --build-system native --disable-sandbox \
+# The package manifest reads an external domain lock; neither manifest cache
+# may silently retain a source directory from the previous adaptation digest.
+swift test --build-system native --manifest-cache none --disable-build-manifest-caching --disable-sandbox \
   --scratch-path "$scratch" --cache-path "$build_root/cache" --config-path "$build_root/config" \
   --security-path "$build_root/security" "${testing_flags[@]}" "$@"

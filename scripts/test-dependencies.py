@@ -267,6 +267,68 @@ class DependencyTests(unittest.TestCase):
             resolver.voice_bindings(self.cache, self.pin)
 
 
+class ActualBuildInputTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("domain_build_inputs", Path(__file__).with_name("verify-domain-build-inputs.py"))
+        self.gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.gate)
+        self.environment = patch.dict(self.gate.os.environ, {"NEARPANE_RUN_ID": ""})
+        self.environment.start()
+        self.addCleanup(self.environment.stop)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name).resolve()
+        values = {"InteractiveScreenshotController.swift": b"current controller",
+                  "InteractiveScreenshotSystemCapture.swift": b"current native reader",
+                  "InteractiveScreenshotFilteredCapture.swift": b"current filter"}
+        adaptation = {"compiledSHA256": "c" * 64,
+                      "addedSHA256": hashlib.sha256(values["InteractiveScreenshotFilteredCapture.swift"]).hexdigest(),
+                      "files": {name: {"compiledSHA256": hashlib.sha256(data).hexdigest()} for name, data in values.items()
+                                if name != "InteractiveScreenshotFilteredCapture.swift"}}
+        pin = {"commit": COMMIT, "treeSHA256": "b" * 64, "filteredCapture": adaptation}
+        (self.root / "Dependencies").mkdir()
+        (self.root / "Dependencies/domains.lock.json").write_text(json.dumps({"domains": {"riftlet": pin}}))
+        self.expected = self.root / ".build/domain-cache-v1" / ("capture-" + COMMIT + "-" + "b" * 64 + "-" + "c" * 64)
+        self.expected.mkdir(parents=True)
+        self.paths = []
+        for name, data in values.items():
+            path = self.expected / name
+            path.write_bytes(data)
+            self.paths.append(path)
+        self.binary = self.root / "output/debug"
+        self.sources = self.binary / "RiftletCapture.build/sources"
+        self.sources.parent.mkdir(parents=True)
+        self.write_sources(self.paths)
+
+    def write_sources(self, paths):
+        self.sources.write_text("\n".join(map(str, paths)) + "\n")
+
+    def test_current_compiler_inputs_are_admitted(self):
+        self.assertEqual(self.gate.verify(self.root, self.binary), "c" * 64)
+
+    def test_old_or_mixed_build_plan_is_rejected_even_when_current_sources_exist(self):
+        old = self.expected.with_name(self.expected.name[:-64] + "d" * 64)
+        old.mkdir()
+        stale = []
+        for current in self.paths:
+            path = old / current.name
+            path.write_bytes(current.read_bytes())
+            stale.append(path)
+        for inputs in (stale, [stale[0], *self.paths[1:]]):
+            self.write_sources(inputs)
+            with self.subTest(inputs=inputs), self.assertRaisesRegex(ValueError, "do not use current domain"):
+                self.gate.verify(self.root, self.binary)
+
+    def test_missing_or_tampered_actual_input_cannot_be_packaged(self):
+        self.write_sources(self.paths[1:])
+        with self.assertRaisesRegex(ValueError, "missing or differs"):
+            self.gate.verify(self.root, self.binary)
+        self.write_sources(self.paths)
+        self.paths[0].write_bytes(b"old controller copied into new directory")
+        with self.assertRaisesRegex(ValueError, "missing or differs"):
+            self.gate.verify(self.root, self.binary)
+
+
 if __name__ == "__main__":
     (Path(__file__).resolve().parents[1] / "build").mkdir(exist_ok=True)
     unittest.main()
