@@ -662,7 +662,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         // A real rejected mutating request puts the handle into recovery-only
         // mode. Keep this independent trial healthy by doing only the original
         // focus admission reads before the sole post-handoff operation.
-        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,naturalVisible);result[@"applicationHide"]=trial;
+        NSDictionary *trial=yellowApplicationHide(target,receiver,reader,naturalVisible,[config[@"externalApplicationHide"] isEqual:@YES]);result[@"applicationHide"]=trial;
         result[@"outcome"]=trial[@"outcome"];result[@"observed"]=trial[@"observed"];
     } else if(prepared&&(raise||dock)){
         NSDictionary *ticket=yellowObserveRetirement(target,receiver,reader);result[@"originalTicket"]=ticket;

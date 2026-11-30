@@ -102,11 +102,13 @@ static BOOL applicationHidePhase(NSArray *pair,double from,double until,BOOL hid
     }
     return pair.count==2;
 }
-static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,BOOL naturalVisible) {
+static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef w,YellowNumberReader reader,BOOL naturalVisible,BOOL external) {
     NSMutableDictionary *r=[@{@"observed":@NO,@"outcome":@"sourceAdmissionUnknown",@"hideAttempts":@0,@"unhideAttempts":@0,
         @"independentOp14Attempts":@0,@"keyEvents":@0,@"keyboardIsolation":@"UNKNOWN",@"explicitExternalActivation":@NO,
         @"usedForRetirement":@NO,@"qualificationGranted":@NO} mutableCopy];
-    r[@"visibleFixtureControl"]=@(naturalVisible);r[@"hideAPI"]=@"NSApplication.hide";
+    r[@"visibleFixtureControl"]=@(naturalVisible);r[@"externalCalls"]=@(external);r[@"ownerCleanupAttempts"]=@0;
+    r[@"hideAPI"]=external?@"NSRunningApplication.hide":@"NSApplication.hide";
+    r[@"unhideAPI"]=external?@"NSRunningApplication.unhide":@"NSApplication.unhideWithoutActivation";
     NSDictionary *other=targets[0];id visible=nil;
     if(naturalVisible){
         AXUIElementRef app=AXUIElementCreateApplication([other[@"pid"] intValue]);
@@ -128,18 +130,64 @@ static NSDictionary *yellowApplicationHide(NSMutableDictionary *t,AXUIElementRef
     NSRunningApplication *app=[NSRunningApplication runningApplicationWithProcessIdentifier:[t[@"pid"] intValue]];
     if(!ownerMatches(t)||![app.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"]||app.hidden||app.terminated||
        frontmostApplication().processIdentifier!=app.processIdentifier||yellowNow()>=deadline)return r;
-    r[@"hideAttempts"]=@1;r[@"ownerHideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeHideSingletonOwner",deadline));double sent=yellowNow();
+    r[@"hideAttempts"]=@1;
+    if(external)r[@"externalHideBoolResult"]=@([app hide]);
+    else r[@"ownerHideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeHideSingletonOwner",deadline));
+    double sent=yellowNow();
     NSArray *hidden=applicationHidePair(t,w,reader,inventory);r[@"afterHide"]=hidden;
     BOOL hiddenConfirmed=applicationHidePhase(hidden,sent,deadline,YES);r[@"appHideConfirmed"]=@(hiddenConfirmed);
-    // Undo the very same app-wide request even if its acknowledgment or AX
-    // observations were incomplete. This original owner's API cannot activate it.
     r[@"outcome"]=@"originalApplicationUnhideUnconfirmed";
     if(!ownerMatches(t)||!fixtureConsoleAvailable())return r;
-    r[@"unhideAttempts"]=@1;BOOL acknowledged=yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3);
-    r[@"unhideAcknowledged"]=@(acknowledged);double unhidden=yellowNow();
-    NSArray *after=applicationHidePair(t,w,reader,inventory);r[@"afterUnhideWithoutActivation"]=after;
-    if(!acknowledged||!applicationHidePhase(after,unhidden,unhidden+3,NO))return r;
-    if(!hiddenConfirmed||![r[@"ownerHideAcknowledged"] isEqual:@YES]){r[@"outcome"]=@"originalAppHideUnconfirmed";return r;}
+    if(external){
+        // This is the same running process and the original, independently
+        // bound singleton document. A raw hide result never authorizes unhide.
+        BOOL bound=hiddenConfirmed&&[inventory isEqual:allSpaces()]&&!app.terminated&&app.hidden;
+        for(NSDictionary *row in hidden)bound=bound&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&
+            [row[@"owner"][@"singletonAXWindow"] isEqual:@YES]&&[row[@"owner"][@"singletonFixture"] isEqual:@YES];
+        if(!bound){
+            r[@"outcome"]=@"externalUnhideSourceUnconfirmed";
+            if(app.hidden){r[@"ownerCleanupAttempts"]=@1;
+                r[@"cleanupAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));}
+            return r;
+        }
+        r[@"unhideAttempts"]=@1;r[@"externalUnhideBoolResult"]=@([app unhide]);
+    } else {
+        // Undo the owner-only diagnostic even after a delayed acknowledgment.
+        r[@"unhideAttempts"]=@1;r[@"unhideAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));
+    }
+    double unhidden=yellowNow();NSArray *after=applicationHidePair(t,w,reader,inventory);
+    r[external?@"afterExternalUnhide":@"afterUnhideWithoutActivation"]=after;
+    BOOL unhideConfirmed=applicationHidePhase(after,unhidden,unhidden+3,NO);r[@"appUnhideConfirmed"]=@(unhideConfirmed);
+    if(!unhideConfirmed){
+        if(external&&ownerMatches(t)&&app.hidden&&fixtureConsoleAvailable()){
+            r[@"ownerCleanupAttempts"]=@1;r[@"cleanupAcknowledged"]=@(yellowVisibilityCommand(t,@"probeUnhideWithoutActivation",yellowNow()+3));
+        }
+        return r;
+    }
+    if(!hiddenConfirmed||(!external&&(![r[@"unhideAcknowledged"] isEqual:@YES]||![r[@"ownerHideAcknowledged"] isEqual:@YES]))){
+        r[@"outcome"]=@"originalAppHideUnconfirmed";return r;}
+    BOOL ownerReactivated=YES,ownerRemainedInactive=YES;
+    for(NSDictionary *row in after){
+        NSDictionary *natural=row[@"naturalFront"],*owner=row[@"owner"];
+        BOOL same=[natural[@"pid"] isEqual:t[@"pid"]]&&[natural[@"birth"] isEqual:t[@"birth"]];
+        ownerReactivated=ownerReactivated&&[natural[@"stable"] isEqual:@YES]&&same&&[owner[@"fixtureActive"] isEqual:@YES];
+        ownerRemainedInactive=ownerRemainedInactive&&[natural[@"stable"] isEqual:@YES]&&!same&&[owner[@"fixtureActive"] isEqual:@NO];
+    }
+    r[@"sourceReactivatedOnUnhide"]=ownerReactivated?@YES:(ownerRemainedInactive?@NO:NSNull.null);
+    if(external&&ownerReactivated){
+        BOOL remainedMini=YES,visibleKey=YES;
+        for(NSDictionary *row in after){
+            NSDictionary *s=row[@"physical"];
+            remainedMini=remainedMini&&[row[@"originalMinimizedAtHome"] isEqual:@YES]&&[s[@"noFocus"] isEqual:@YES]&&[s[@"exactDockTileCount"] isEqual:@1];
+            visibleKey=visibleKey&&[s[@"known"] isEqual:@YES]&&[s[@"originalFocus"] isEqual:@YES]&&
+                [s[@"originalAX"][@"minimized"] isEqual:@NO]&&[s[@"fixture"][@"main"] isEqual:@YES]&&
+                [s[@"cgOnScreen"] isEqual:@YES]&&[s[@"exactDockTileCount"] isEqual:@0];
+        }
+        r[@"outcome"]=remainedMini?@"externalUnhideReactivatedOriginalWithNativeMinimization":
+            (visibleKey?@"externalUnhideReactivatedOriginalVisibleKey":@"externalUnhideReactivatedOriginalEndpointIncomplete");
+        r[@"observed"]=@(remainedMini||visibleKey);return r;
+    }
+    if(external&&!ownerRemainedInactive){r[@"outcome"]=@"originalActivityAfterExternalUnhideUnknown";return r;}
     NSDictionary *first=after[0][@"physical"],*last=after[1][@"physical"];
     for(NSDictionary *row in after)if(![row[@"originalMinimizedAtHome"] isEqual:@YES]){
         r[@"outcome"]=@"originalMinimizedReceiverOrGeometryUnavailableAfterUnhide";return r;}
