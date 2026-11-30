@@ -116,7 +116,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // New reusable NSHostingViews form their own environment roots.
             // Explicitly propagate the board's accessibility and appearance.
             builder = { slot in AnyView(value.content(slot)
-                .accessibilityEnabled(value.accessibilityEnabled)
+                .environment(\.accessibilityEnabled, value.accessibilityEnabled)
                 .environment(\.colorScheme, value.colorScheme)) }
             module = value.module
             scroll.captureActive = value.captureActive
