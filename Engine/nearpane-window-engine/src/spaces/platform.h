@@ -7,6 +7,17 @@ typedef struct { uint32_t number; int32_t pid; uint64_t birth; uint32_t onboard;
 int32_t np_stage_symbols(void);
 int32_t np_stage_sip_enabled(void);
 uint64_t np_stage_hosted_self_birth(void);
+int32_t np_stage_owner_return_attach(int diagnostic,const char *nonce,int32_t parent,uint64_t parent_birth,uint64_t worker_birth);
+int32_t np_stage_owner_return_pending(void);
+int32_t np_stage_owner_return_guarded(void);
+/* No application write. Hold the returned original until the same worker
+ * observes two original-owner return reads and retires its own durable marker. */
+void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t connection,void *receiver,
+                                    const uint32_t hid[5],int32_t *durable);
+int32_t np_stage_seal_owner_return(void *handle);
+int32_t np_stage_abort_unsent_owner_return(void *handle);
+int32_t np_stage_observe_owner_return(void *handle);
+int32_t np_stage_complete_owner_return(void *handle,int32_t prior);
 int32_t np_stage_target_build(void);
 /* Runtime support for a candidate, not qualification of a particular OS/SIP combination. */
 int32_t np_stage_candidate_supported(void);

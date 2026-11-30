@@ -54,6 +54,13 @@ mod mac {
         fn np_stage_departed(w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_bind(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_adopt_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
+        fn np_stage_owner_return_guarded() -> i32;
+        fn np_stage_prepare_owner_return(request: *const Request, ticket: u64, c: i32, original: *mut c_void,
+                                         hid: *const u32, durable: *mut i32) -> *mut c_void;
+        fn np_stage_seal_owner_return(token: *mut c_void) -> i32;
+        fn np_stage_abort_unsent_owner_return(token: *mut c_void) -> i32;
+        fn np_stage_observe_owner_return(token: *mut c_void) -> i32;
+        fn np_stage_complete_owner_return(token: *mut c_void, first: i32) -> i32;
         fn np_stage_is_minimized(witness: *mut c_void) -> i32;
         fn np_stage_minimized_focus(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_confirm_minimized_focus(focus: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
@@ -251,6 +258,29 @@ mod mac {
     impl Platform for System {
         type Witness = Witness;
         type MinimizedFocus = Reference;
+        type OwnerReturn = Reference;
+        fn owner_return_marker(&self) -> bool { unsafe { np_stage_owner_return_guarded() != 0 } }
+        fn prepare_owner_return(&self, r: &Request, ticket: u64, c: i32, original: &Witness, hid: &[u32;5]) -> Check<(Reference,bool)> {
+            let Witness::Minimized(w) = original else { return Err(unknown(Why::Identity)); };
+            let mut durable = 0;
+            let token = unsafe { np_stage_prepare_owner_return(r,ticket,c,w.0.as_ptr(),hid.as_ptr(),&mut durable) };
+            std::ptr::NonNull::new(token).map(|p| (Reference(p),durable==1)).ok_or(unknown(Why::RestoreFirst))
+        }
+        fn seal_owner_return(&self, token:&Reference) -> Check<()> {
+            if unsafe { np_stage_seal_owner_return(token.0.as_ptr()) }==1 { Ok(()) } else { Err(unknown(Why::Conflict)) }
+        }
+        fn abort_unsent_owner_return(&self, token:&Reference) -> Check<()> {
+            if unsafe { np_stage_abort_unsent_owner_return(token.0.as_ptr()) }==1 { Ok(()) } else { Err(unknown(Why::RestoreFirst)) }
+        }
+        fn observe_owner_return(&self, token: &Reference) -> Check<i32> {
+            match unsafe { np_stage_observe_owner_return(token.0.as_ptr()) } {
+                n @ (1 | 2) => Ok(n), _ => Err(unknown(Why::RestoreFirst)),
+            }
+        }
+        fn complete_owner_return(&self, token: &Reference, first: i32) -> Check<()> {
+            if unsafe { np_stage_complete_owner_return(token.0.as_ptr(),first) } == 1 { Ok(()) }
+            else { Err(unknown(Why::RestoreFirst)) }
+        }
         fn flags(&self) -> u32 {
             unsafe { np_stage_symbols() as u32 }
         }
@@ -546,6 +576,7 @@ pub(super) struct System {
 impl Platform for System {
     type Witness = ();
     type MinimizedFocus = ();
+    type OwnerReturn = ();
     fn flags(&self) -> u32 {
         0
     }

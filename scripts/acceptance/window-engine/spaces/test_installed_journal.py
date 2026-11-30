@@ -54,6 +54,13 @@ class InstalledJournalTests(unittest.TestCase):
         self.assertIsNone(first["fixtureCDHash"])
         self.assertIsNone(first["frame"])
 
+    def test_original_worker_alone_can_return_its_visibility_obligation(self):
+        self.assertEqual(self.issue("owner-visibility-clean"), 0)
+        self.assertEqual(self.issue("owner-visibility-crash"), 91)
+        self.assertEqual(self.issue("owner-visibility-cold"), 0)
+        self.assertEqual(self.issue("owner-visibility-changed", str(uuid.uuid4())), 0)
+        self.assertEqual(self.issue("owner-visibility-replaced", str(uuid.uuid4())), 0)
+
     def test_owner_surface_census_requires_every_unfiltered_surface_and_matching_inventories(self):
         self.assertEqual(self.issue("owner-census"), 0)
 

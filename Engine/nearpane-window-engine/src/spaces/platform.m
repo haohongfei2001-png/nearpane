@@ -300,6 +300,7 @@ int32_t np_stage_owner_surface_census(uint32_t original,int32_t pid,uint64_t gen
         return ownerCensusRows(opening,rows,closing,original,pid,out);
     } @catch(NSException *e) { return -6; } }
 }
+#include "owner-visibility-journal.inc"
 uint64_t np_stage_hosted_self_birth(void) {
     @autoreleasepool {
         NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -787,6 +788,7 @@ int32_t np_stage_is_minimized(void *handle) {
     return state<0 && result==kAXErrorCannotComplete ? (int32_t)result : state;
 }
 void np_stage_release(void *handle) { if (handle) CFRelease((CFTypeRef)handle); }
+#include "owner-visibility-return.inc"
 #include "launch-panel.inc"
 // Keep the exact AX object as well as its CG identity. A positively empty
 // AXFocusedWindow on the original application has no receiver to preserve.

@@ -89,6 +89,26 @@ struct SpacesWorkerLifecycleTests {
         #expect(!Lifecycle.valid(installed(digest: seal, schema: 1), owner: owner, profile: profile))
     }
 
+    @Test func coldTerminalCannotDisposeOfTheOriginalOwnersVisibilityMarker() throws {
+        let profile = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: profile, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let owner = owner(), boot = try #require(Lifecycle.bootID()), record = record(owner: owner, boot: boot)
+        let association = Lifecycle.location(owner: owner, profile: profile), log = profile.appendingPathComponent(record.diagnostic)
+        try JSONEncoder().encode(record).write(to: association)
+        try terminal(record).write(to: log)
+        for file in [association, log] { #expect(chmod(file.path, 0o600) == 0) }
+        #expect(Lifecycle.completed(owner: owner, profile: profile) != nil)
+        let marker = profile.appendingPathComponent("spaces-owner-visibility-" + record.nonce.uuidString.lowercased() + ".jsonl")
+        try Data().write(to: marker)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try FileManager.default.removeItem(at: marker)
+        try FileManager.default.createSymbolicLink(at: marker, withDestinationURL: profile.appendingPathComponent("missing"))
+        #expect(Lifecycle.completed(owner: owner, profile: profile) == nil)
+        try FileManager.default.removeItem(at: marker)
+        #expect(Lifecycle.completed(owner: owner, profile: profile) != nil)
+    }
+
     @Test func currentWorkerCannotBeMistakenForAnExitedGeneration() throws {
         let live = try Lifecycle.ProcessStamp.read(getpid())
         #expect(!Lifecycle.exited(live))

@@ -60,6 +60,16 @@ package enum SpacesWorkerLifecycle {
         profile.appendingPathComponent("spaces-lifecycle-" + owner.generation.uuidString.lowercased() + ".json")
     }
 
+    // The signed original worker creates this private marker before any app-wide
+    // visibility request. A later Host can verify its absence, never clear it.
+    static func ownerVisibilityReturned(record: Record, profile: URL) -> Bool {
+        let file = profile.appendingPathComponent("spaces-owner-visibility-" + record.nonce.uuidString.lowercased() + ".jsonl")
+        do { try ProfileLease.checkPath(profile) } catch { return false }
+        var info = stat()
+        errno = 0
+        return lstat(file.path, &info) == -1 && errno == ENOENT
+    }
+
     static func installedWorker(in profile: URL) -> URL {
         profile.appendingPathComponent("Modules/Installed/" + BuiltinCatalog.desktop +
             "/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine")
@@ -142,9 +152,9 @@ package enum SpacesWorkerLifecycle {
             let record = try JSONDecoder().decode(Record.self, from: bytes)
             guard valid(record, owner: owner, profile: profile), let currentBoot = bootID() else { return nil }
             if record.bootID != currentBoot { return .init(record: record, previousBoot: true) }
-            guard exited(record.host), exited(record.worker) else { return nil }
+            guard exited(record.host), exited(record.worker), ownerVisibilityReturned(record: record, profile: profile) else { return nil }
             let log = try read(profile.appendingPathComponent(record.diagnostic), maximum: 64 * 1024, tail: true)
-            guard terminal(log, for: record), exited(record.host), exited(record.worker),
+            guard terminal(log, for: record), exited(record.host), exited(record.worker), ownerVisibilityReturned(record: record, profile: profile),
                   bootID() == currentBoot,
                   try read(location(owner: owner, profile: profile), maximum: 64 * 1024) == bytes else { return nil }
             return .init(record: record, previousBoot: false)
@@ -158,7 +168,7 @@ package enum SpacesWorkerLifecycle {
             guard record.schema == 2, valid(record, owner: owner, profile: profile), record.bootID == bootID(),
                   record.host == (try ProcessStamp.read(getpid())), exited(record.worker) else { return false }
             let log = try read(profile.appendingPathComponent(record.diagnostic), maximum: 64 * 1024, tail: true)
-            return terminal(log, for: record) && exited(record.worker)
+            return terminal(log, for: record) && exited(record.worker) && ownerVisibilityReturned(record: record, profile: profile)
         } catch { return false }
     }
 

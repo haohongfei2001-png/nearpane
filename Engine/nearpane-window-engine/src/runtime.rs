@@ -513,6 +513,7 @@ fn process(
 ) {
     let r = job.r;
     let control = Control {
+        ticket: job.id,
         epoch: epoch.clone(),
         expected: r.epoch,
         cancelled: job.cancelled,
@@ -998,6 +999,7 @@ mod tests {
                 }
             }
             let control = Control {
+                ticket: 0,
                 epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
                 deadline: Instant::now() + Duration::from_secs(1), write: true,
                 spaces_route: None, corner_input_check: false, guardian: None,
@@ -1033,6 +1035,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert!(matches!(session.poll(id), Err(PENDING)));
         let control = Control {
+            ticket: 0,
             epoch: session.epoch.clone(), expected: r.epoch, cancelled: job.cancelled,
             deadline: Instant::now() + Duration::from_secs(1), write: true,
             spaces_route: None, corner_input_check: false, guardian: None,
@@ -1119,6 +1122,7 @@ mod tests {
         session.cancel(id).unwrap();
         assert_eq!(session.poll(id).unwrap().status, UNKNOWN);
         let control = Control {
+            ticket: 0,
             epoch: session.epoch.clone(),
             expected: r.epoch,
             cancelled,

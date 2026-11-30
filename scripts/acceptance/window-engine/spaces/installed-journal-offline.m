@@ -8,6 +8,42 @@ int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc != 4)
       return 2;
+    if (!strncmp(argv[2], "owner-visibility-", 17)) {
+      uint64_t self=birth(getpid());
+      if(!self||originalOwnerProcess(getpid(),self)!=1||originalOwnerProcess(getpid(),self+1)!=0||
+         originalOwnerProcess(getpid(),0)!=-1)return 14;
+      NSString *nonce=[[[NSUUID alloc] initWithUUIDString:@(argv[3])] UUIDString].lowercaseString;
+      NSString *log=[@(argv[1]) stringByAppendingPathComponent:[NSString stringWithFormat:@"spaces-worker-%@.jsonl",nonce]];
+      int fd=open(log.fileSystemRepresentation,O_RDWR|O_CREAT|O_NOFOLLOW,0600);
+      if(fd<0)return 3;
+      NPOwnerVisibilityJournal *j=openVisibilityJournal(fd,nonce,42,101,102);
+      if(!j||openVisibilityJournal(fd,NSUUID.UUID.UUIDString.lowercaseString,42,101,102))return 4;
+      close(fd);
+      NSDictionary *identity=@{@"ticket":@17,@"pid":@42,@"birth":@131,@"window":@81};
+      if(!strcmp(argv[2],"owner-visibility-cold")){
+        if(visibilityMarkerState(j)!=1||writeVisibilityRecord(j,identity)||removeVisibilityRecord(j,[NSData data],NO))return 5;
+        return 0;
+      }
+      if(visibilityMarkerState(j)!=0||!writeVisibilityRecord(j,identity)||visibilityMarkerState(j)!=1||
+         writeVisibilityRecord(j,identity))return 6;
+      if(!strcmp(argv[2],"owner-visibility-crash"))_exit(91);
+      NSData *original=j->record;
+      if(removeVisibilityRecord(j,[@"wrong" dataUsingEncoding:NSUTF8StringEncoding],NO))return 7;
+      if(!strcmp(argv[2],"owner-visibility-replaced")){
+        if(renameat(j->directory,j->markerName.fileSystemRepresentation,j->directory,"old-marker")!=0)return 8;
+        int other=openat(j->directory,j->markerName.fileSystemRepresentation,O_RDWR|O_CREAT|O_EXCL,0600);
+        if(other<0)return 9;
+        close(other);
+        return removeVisibilityRecord(j,original,NO)||visibilityMarkerState(j)!=1?10:0;
+      }
+      if(!strcmp(argv[2],"owner-visibility-changed")){
+        if(pwrite(j->marker,"x",1,0)!=1)return 11;
+        return removeVisibilityRecord(j,original,NO)||visibilityMarkerState(j)!=1?12:0;
+      }
+      if(!sealVisibilityRecord(j,original,17,nonce)||sealVisibilityRecord(j,original,17,nonce))return 15;
+      if(removeVisibilityRecord(j,original,NO)||!removeVisibilityRecord(j,j->record,NO)||visibilityMarkerState(j)!=0)return 13;
+      return 0;
+    }
     if (!strcmp(argv[2], "owner-census")) {
       NPStageOwnerCensus result={0};
       NSSet *ids=[NSSet setWithArray:@[@12,@24]];

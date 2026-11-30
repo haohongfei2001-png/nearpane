@@ -206,6 +206,7 @@ impl Request {
 }
 #[derive(Clone)]
 pub struct Control {
+    pub(crate) ticket: u64,
     pub(crate) epoch: Arc<AtomicU64>,
     pub(crate) expected: u64,
     pub(crate) cancelled: Arc<AtomicBool>,

@@ -196,6 +196,14 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 trait Platform {
     type Witness: Clone;
     type MinimizedFocus;
+    type OwnerReturn;
+    fn owner_return_marker(&self) -> bool { false }
+    fn prepare_owner_return(&self, _request: &Request, _ticket: u64, _c: i32, _original: &Self::Witness,
+                            _hid: &[u32; 5]) -> Check<(Self::OwnerReturn,bool)> { Err(unknown(Why::RestoreFirst)) }
+    fn seal_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn abort_unsent_owner_return(&self, _token: &Self::OwnerReturn) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
+    fn observe_owner_return(&self, _token: &Self::OwnerReturn) -> Check<i32> { Err(unknown(Why::RestoreFirst)) }
+    fn complete_owner_return(&self, _token: &Self::OwnerReturn, _observed: i32) -> Check<()> { Err(unknown(Why::RestoreFirst)) }
     fn flags(&self) -> u32;
     fn now(&self) -> Instant {
         Instant::now()
@@ -254,6 +262,7 @@ trait Platform {
     fn move_window(&mut self, c: i32, route: Route, w: Window, target: u64, mask: u32) -> Delivery;
 }
 trait Authority {
+    fn original_ticket(&self) -> Option<(u64,u64)> { None }
     fn active(&self) -> Check<()>;
     fn observation(&self) -> Check<()>;
     fn fixture_parked_input(&self, _parking: u64) -> Check<()> {
@@ -305,6 +314,7 @@ impl PanelPermit {
     }
 }
 impl Authority for Control {
+    fn original_ticket(&self) -> Option<(u64,u64)> { Some((self.ticket,self.expected)) }
     fn approved_route(&self) -> Option<Route> {
         match self.approved_spaces_route()? {
             1 => Some(Route::Classic),
@@ -363,9 +373,20 @@ struct Space {
     destroy_issued: bool,
     owner: Lease,
 }
+struct OriginalOwnerReturn<T> {
+    token: T,
+    lease: Lease,
+    intent: Id,
+    epoch: u64,
+    ticket: u64,
+    hid: [u32; 5],
+    durable: bool,
+    may_have_dispatched: bool,
+}
 struct State<P: Platform> {
     sys: P,
     connection: Option<i32>,
+    owner_return: Option<OriginalOwnerReturn<P::OwnerReturn>>,
     route: Option<Route>,
     owned: BTreeMap<Window, Bound<P::Witness>>,
     // Read-only original AX identities for visible standard windows. These are
@@ -384,6 +405,7 @@ impl<P: Platform> State<P> {
         Self {
             sys,
             connection: None,
+            owner_return: None,
             route: None,
             owned: BTreeMap::new(),
             visible: BTreeMap::new(),
@@ -1399,6 +1421,66 @@ impl<P: Platform> State<P> {
         result
     }
 
+    fn owes_owner_visibility(&self) -> bool {
+        self.owner_return.is_some() || self.sys.owner_return_marker()
+    }
+
+    // This preparation is private to the original worker. There is no general
+    // submission for application visibility. A sample cannot grant a hide.
+    fn prepare_original_owner_return(&mut self, r: &Request, ticket: u64, hid: &[u32; 5], a: &impl Authority) -> Check<()> {
+        a.active()?;
+        let lease = Lease::from(r)?;
+        if r.operation != HIDE_MINIMIZED || !r.valid() || ticket == 0 || a.original_ticket()!=Some((ticket,r.epoch)) || self.failed || self.route.is_none() || self.owes_owner_visibility() ||
+           self.owned.keys().chain(self.visible.keys()).any(|w| w.pid == lease.window.pid && w.birth == lease.window.birth && *w != lease.window) ||
+           self.owned.contains_key(&lease.window) || self.sys.physical_input()? != *hid {
+            return Err(unknown(Why::Conflict));
+        }
+        let saved = self.visible.get(&lease.window).filter(|saved| saved.lease == lease).ok_or(fail(Why::Unowned))?;
+        let witness = self.sys.adopt_minimized(lease.window, &saved.witness)?;
+        let c = self.connect()?;
+        let top = self.topology(c, lease.slot.home)?;
+        self.scope(c, lease.slot.home, &top, a)?;
+        let expected = [r.frame.x,r.frame.y,r.frame.width,r.frame.height];
+        if self.minimized_view(c,lease,&witness,0)?.rect != expected { return Err(unknown(Why::Identity)); }
+        a.active()?;
+        let (token, durable) = self.sys.prepare_owner_return(r,ticket,c,&witness,hid)?;
+        // Even a partial file creation is owned until the exact worker returns it.
+        self.owner_return = Some(OriginalOwnerReturn { token, lease, intent:r.intent, epoch:r.epoch, ticket,
+            hid:*hid, durable, may_have_dispatched:false });
+        if !durable { return Err(unknown(Why::RestoreFirst)); }
+        a.active()
+    }
+
+    fn seal_original_owner_return(&mut self,r:&Request,ticket:u64,a:&impl Authority) -> Check<()> {
+        a.active()?;
+        let debt=self.owner_return.as_mut().ok_or(unknown(Why::Unowned))?;
+        if self.failed || !r.valid() || a.original_ticket()!=Some((ticket,r.epoch)) || r.operation!=HIDE_MINIMIZED || debt.lease!=Lease::from(r)? || debt.ticket!=ticket ||
+           debt.intent!=r.intent || debt.epoch!=r.epoch || !debt.durable || debt.may_have_dispatched ||
+           self.sys.physical_input()?!=debt.hid { return Err(unknown(Why::Conflict)); }
+        self.sys.seal_owner_return(&debt.token)?;
+        debt.may_have_dispatched=true;
+        a.active()
+    }
+
+    fn reconcile_owner_return(&mut self, a: &impl Authority) -> Check<()> {
+        let Some(debt) = self.owner_return.as_ref() else {
+            return if self.sys.owner_return_marker() { Err(unknown(Why::RestoreFirst)) } else { Ok(()) };
+        };
+        a.observation()?;
+        if debt.may_have_dispatched {
+            let first = self.sys.observe_owner_return(&debt.token)?;
+            if first != 1 && first != 2 { return Err(unknown(Why::RestoreFirst)); }
+            self.sys.wait(Duration::from_millis(20));
+            a.observation()?;
+            self.sys.complete_owner_return(&debt.token, first)?;
+        } else {
+            self.sys.abort_unsent_owner_return(&debt.token)?;
+        }
+        self.owner_return = None;
+        if self.sys.owner_return_marker() { return Err(unknown(Why::RestoreFirst)); }
+        Ok(())
+    }
+
     /// Shutdown is driven by retained leases, so closed windows or a changed UI
     /// roster cannot strand the remaining windows. Each surviving window is still
     /// checked against its process birth, AX reference and hidden Space membership.
@@ -1430,6 +1512,7 @@ impl<P: Platform> State<P> {
             }
         }
         if let Some(error) = error { return Err(error); }
+        self.reconcile_owner_return(a)?;
         if !self.owned.is_empty() || !self.slots.is_empty() { return Err(unknown(Why::RestoreFirst)); }
         self.visible.clear();
         Ok(())
@@ -1455,6 +1538,7 @@ impl<P: Platform> State<P> {
                 detail = Why::Cleanup;
                 return Ok(());
             }
+            if self.owes_owner_visibility() { return Err(unknown(Why::RestoreFirst)); }
             if r.operation == PROBE {
                 // Symbol availability is diagnostic only; no operating capability or health is granted.
                 let flags = self.sys.flags();
@@ -1609,7 +1693,7 @@ impl<P: Platform> State<P> {
         })();
         if let Err(Fault(s, d)) = res {
             if matches!(r.operation, HEALTH | HIDE | HIDE_MINIMIZED | SHOW)
-                && (!self.owned.is_empty() || !self.slots.is_empty())
+                && (!self.owned.is_empty() || !self.slots.is_empty() || self.owes_owner_visibility())
             {
                 self.failed = true;
             }
@@ -1626,6 +1710,7 @@ impl<P: Platform> State<P> {
         if self.launch.as_ref().is_some_and(|p| !p.cleaned) {
             out.owned = out.owned.saturating_add(1);
         }
+        if self.owes_owner_visibility() { out.owned = out.owned.saturating_add(1); }
         if out.owned > 0 {
             out.flags |= OWNED;
         }

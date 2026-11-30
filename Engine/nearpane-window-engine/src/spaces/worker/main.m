@@ -1,6 +1,7 @@
 // The same Rust Spaces engine owns its WindowServer connection and live AX leases
 // here. Losing the Host channel enters release-only cleanup, never a new writer.
 #import "nearpane_spaces_worker.h"
+#import "../platform.h"
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
 #import <libproc.h>
@@ -151,7 +152,7 @@ static void releaseAfterChannelLoss(const char *reason) {
     unsigned attempts=0;
     for(;;) {
         // The ABI refuses destroy while a worker, lease or owned Space survives.
-        if(np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,NULL);return;}
+        if(np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,NULL);return;}
         @autoreleasepool {
             uint64_t epoch=0,ticket=0;
             uint32_t code=np_engine_epoch(engine,&epoch);
@@ -165,7 +166,7 @@ static void releaseAfterChannelLoss(const char *reason) {
                 while(code==NP_PENDING);
             }
             if(code==NP_OK && result.status==NP_PASS && result.owned==0 && !(result.flags&NP_OWNED) &&
-               np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,&result);return;}
+               np_stage_owner_return_pending()==0&&np_engine_destroy(engine)==NP_OK){engine=0;record("released",NP_OK,&result);return;}
             // Keep the original engine/AX leases if recovery is unknown. No Corner,
             // new identity lookup, forced exit or fabricated restoration is allowed.
             if(attempts++%15==0)record("release-pending",code,&result);
@@ -214,7 +215,7 @@ static int serve(void) {
                 response.transport=np_engine_poll(engine,message.ticket,&response.receipt);
                 if(response.transport!=NP_PENDING)[pending removeObject:@(message.ticket)];
             } else {
-                response.transport=np_engine_destroy(engine);
+                response.transport=np_stage_owner_return_pending()==0?np_engine_destroy(engine):NP_BUSY;
                 if(response.transport==NP_OK)engine=0;
             }
             if(!writeReply(&response)){ended="reply-channel-lost";break;}
@@ -273,6 +274,9 @@ int main(int argc,const char **argv) {
         if(!nonce)return 2;
         lifecycleNonce=nonce.UUIDString.lowercaseString;
         if(!privatePipesAndParent())return 3;
+        // Legacy packets retain their existing authority. Any future owner-wide
+        // operation also requires the durable exact-worker journal.
+        (void)np_stage_owner_return_attach(STDERR_FILENO,lifecycleNonce.UTF8String,parentPID,parentBirth,workerBirth);
         for(int fd=STDIN_FILENO;fd<=STDOUT_FILENO;fd++) {
             int flags=fcntl(fd,F_GETFL);if(flags<0 || fcntl(fd,F_SETFL,flags|O_NONBLOCK)<0)return 4;
         }

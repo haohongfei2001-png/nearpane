@@ -4,12 +4,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 struct Guard {
+    original_ticket:Option<(u64,u64)>,
     ok: Cell<bool>,
     approved: Option<Route>,
     lose_companion_while_hidden: bool,
     input_observed: bool,
 }
 impl Authority for Guard {
+    fn original_ticket(&self) -> Option<(u64,u64)> { self.original_ticket }
     fn fixture_companions(&self, _home: u64, hidden: bool) -> Check<()> {
         if hidden && self.lose_companion_while_hidden { Err(unknown(Why::Readback)) } else { Ok(()) }
     }
@@ -64,6 +66,10 @@ impl Authority for MoveAuthority {
 }
 #[derive(Default)]
 struct Fake {
+    owner_marker: Cell<bool>,
+    owner_prepare_durable: bool,
+    owner_return_reads: RefCell<VecDeque<i32>>,
+    owner_persisted: Cell<Option<(u64, Id, Window)>>,
     clock: Cell<Option<Instant>>,
     windows: BTreeMap<u32, (Window, u64, u64, bool)>,
     departure_read_costs: BTreeMap<u32, Duration>,
@@ -171,6 +177,22 @@ impl Fake {
 impl Platform for Fake {
     type Witness = u64;
     type MinimizedFocus = u32;
+    type OwnerReturn = u64;
+    fn owner_return_marker(&self) -> bool { self.owner_marker.get() }
+    fn prepare_owner_return(&self, r: &Request, ticket: u64, _c: i32, original: &u64, _hid: &[u32;5]) -> Check<(u64,bool)> {
+        if self.owner_marker.replace(true) { return Err(unknown(Why::Conflict)); }
+        self.owner_persisted.set(Some((ticket,r.intent,Lease::from(r)?.window)));
+        Ok((*original,self.owner_prepare_durable))
+    }
+    fn seal_owner_return(&self, _: &u64) -> Check<()> { Ok(()) }
+    fn abort_unsent_owner_return(&self, _: &u64) -> Check<()> { self.owner_marker.set(false);Ok(()) }
+    fn observe_owner_return(&self, _: &u64) -> Check<i32> {
+        self.owner_return_reads.borrow_mut().pop_front().ok_or(unknown(Why::RestoreFirst))
+    }
+    fn complete_owner_return(&self, token: &u64, first: i32) -> Check<()> {
+        if self.observe_owner_return(token)? != first { return Err(unknown(Why::RestoreFirst)); }
+        self.owner_marker.set(false);Ok(())
+    }
     fn now(&self) -> Instant {
         // Synthetic scheduling follows the engine's polling interval. OS thread
         // descheduling must not turn two pending observations into a fake timeout.
@@ -718,6 +740,7 @@ fn setup() -> (State<Fake>, Guard) {
     (
         s,
         Guard {
+            original_ticket:None,
             ok: Cell::new(true),
             approved: None,
             lose_companion_while_hidden: false,
@@ -2477,4 +2500,65 @@ fn release_after_host_loss_cleans_the_original_canary_without_focus_or_route_qua
     assert!(!s.sys.windows.contains_key(&77));
     assert_eq!(s.sys.spaces, Rows::from([10]));
     assert_ne!(s.run(&request(1, HIDE, 9), &guard).status, PASS);
+}
+
+#[test]
+fn owner_return_owns_partial_intent_until_two_matching_original_reads_and_never_hides() {
+    for (durable,settled) in [(false,0),(true,1),(true,2)] {
+        let (mut state, mut guard) = setup();
+        guard.original_ticket=Some((22,1));
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.owner_prepare_durable = durable;
+        let mut r = request(1,HIDE_MINIMIZED,2);
+        r.epoch=1;r.timeout_ms=3000;
+        assert_eq!(state.prepare_original_owner_return(&r,22,&[7;5],&guard).is_ok(),durable);
+        assert_eq!(state.sys.owner_persisted.get(),Some((22,r.intent,Lease::from(&r).unwrap().window)));
+        assert!(state.seal_original_owner_return(&r,23,&guard).is_err());
+        let mut wrong=r;wrong.intent=[12;16];
+        assert!(state.seal_original_owner_return(&wrong,22,&guard).is_err());
+        if !durable {
+            assert!(state.seal_original_owner_return(&r,22,&guard).is_err());
+            assert_eq!(state.run(&launch_request(RELEASE_SPACES),&guard).status,PASS);
+            assert!(!state.owes_owner_visibility()&&state.sys.minimize_writes.is_empty());
+            continue;
+        }
+        state.seal_original_owner_return(&r,22,&guard).unwrap();
+        let blocked=state.run(&request(1,HIDE_MINIMIZED,3),&guard);
+        assert_eq!((blocked.status,blocked.flags&OWNED,blocked.owned),(UNKNOWN,OWNED,1));
+        assert!(state.seal_original_owner_return(&r,22,&guard).is_err());
+        guard.ok.set(false);
+        let revoked=state.run(&launch_request(RELEASE_SPACES),&guard);
+        assert_eq!((revoked.status,revoked.owned),(CANCELLED,1));
+        guard.ok.set(true);
+        for observations in [[0,0],[1,2],[2,1]] {
+            *state.sys.owner_return_reads.borrow_mut()=observations.into();
+            let release=state.run(&launch_request(RELEASE_SPACES),&guard);
+            assert_eq!((release.status,release.owned),(UNKNOWN,1));
+        }
+        *state.sys.owner_return_reads.borrow_mut()=[settled,settled].into();
+        let released=state.run(&launch_request(RELEASE_SPACES),&guard);
+        assert_eq!((released.status,released.flags&OWNED,released.owned),(PASS,0,0));
+        assert!(state.sys.minimize_writes.is_empty());
+    }
+}
+
+#[test]
+fn owner_return_refuses_other_lease_new_input_and_unassociated_cold_marker() {
+    let (mut state,mut guard)=setup();
+    guard.original_ticket=Some((11,1));
+    assert_eq!(state.run(&request(1,TRIAL,1),&guard).status,PASS);
+    state.sys.windows.get_mut(&1).unwrap().3=true;
+    let mut r=request(1,HIDE_MINIMIZED,2);r.epoch=1;r.timeout_ms=3000;
+    assert!(state.prepare_original_owner_return(&r,0,&[7;5],&guard).is_err());
+    assert!(state.prepare_original_owner_return(&r,11,&[8;5],&guard).is_err());
+    let mut wrong=r;wrong.lifetime=[44;16];
+    assert!(state.prepare_original_owner_return(&wrong,11,&[7;5],&guard).is_err());
+    assert_eq!(state.run(&request(2,READBACK,3),&guard).status,PASS);
+    assert!(state.prepare_original_owner_return(&r,11,&[7;5],&guard).is_err());
+    assert!(state.sys.owner_persisted.get().is_none());
+    state.sys.owner_marker.set(true);
+    let cold=state.run(&launch_request(RELEASE_SPACES),&guard);
+    assert_eq!((cold.status,cold.flags&OWNED,cold.owned),(UNKNOWN,OWNED,1));
+    assert!(state.sys.owner_marker.get()&&state.sys.minimize_writes.is_empty());
 }

@@ -971,6 +971,7 @@ mod tests {
     #[test]
     fn an_unqualified_idle_health_request_never_creates_a_port_or_attests_input_safety() {
         let c = Control {
+            ticket: 0,
             epoch: std::sync::Arc::new(1.into()),
             expected: 1,
             cancelled: std::sync::Arc::new(false.into()),
@@ -1042,6 +1043,7 @@ mod tests {
     fn cold_engine_cannot_adopt_a_parked_window_from_numeric_and_journal_ids() {
         const EPOCH: u64 = 18;
         let c = Control {
+            ticket: 0,
             epoch: std::sync::Arc::new(EPOCH.into()),
             expected: EPOCH,
             cancelled: std::sync::Arc::new(false.into()),
