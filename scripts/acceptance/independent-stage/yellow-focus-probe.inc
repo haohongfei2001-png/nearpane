@@ -597,6 +597,7 @@ static NSDictionary *yellowVisibleReceiverControl(NSMutableDictionary *target,AX
 #include "yellow-parked-owner.inc"
 #include "yellow-dock-restore.inc"
 #include "yellow-application-hide.inc"
+#include "yellow-never-ordered.inc"
 
 static NSDictionary *runYellowFocus(NSDictionary *config) {
     NSMutableDictionary *result=[@{@"observed":@NO,@"outcome":@"lastVisibleWindowSetupFailed"} mutableCopy];
@@ -622,13 +623,6 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
     id peerReceiver=nil;NSDictionary *held=nil;
     BOOL documentMode=scopeOnly&&[NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"];
     id documentResponder=nil;
-    if(documentMode){
-        NSDictionary *control=originalDocumentSurfaceControl(config[@"documentControlDesktops"],reader);
-        result[@"documentSurfaceControl"]=control;
-        if(![control[@"originalsReadyForIndependentYellow"] isEqual:@YES]){
-            result[@"outcome"]=@"originalsUnavailableForIndependentYellow";return result;
-        }
-    }
     if(heldPeer){
         if(!applicationHide||naturalVisible||![config[@"externalApplicationHide"] isEqual:@YES]||!reader)return result;
         NSDictionary *peer=targets[1];AXUIElementRef parent=AXUIElementCreateApplication([peer[@"pid"] intValue]);
@@ -678,7 +672,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
             CFRelease(receiver);result[@"outcome"]=held?@"originalTwoDocumentOwnerUnconfirmed":@"originalSingletonOwnerUnconfirmed";return result;
         }
     }
-    if(documentMode)result[@"focusAttributeBeforeYellow"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,YES);
+    if(scopeOnly)result[@"focusAttributeBeforeYellow"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,YES);
     BOOL minimized=!freshVisible&&ownerCommand(target,@"minimize")&&waitOwnerState(target,@"miniaturized",YES);
     BOOL prepared=freshVisible;
     if(minimized){
@@ -698,7 +692,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         } else result[@"outcome"]=@"visibleReceiverAXIdentityUnavailable";
         if(visible)CFRelease(visible);
     } else if(prepared&&scopeOnly){
-        if(documentMode){
+        {
             NSDictionary *a=documentFocusedAttributes(target,receiver,reader,&documentResponder,NO);pump(.10);
             result[@"focusAttributeWhileMinimized"]=@[a,documentFocusedAttributes(target,receiver,reader,&documentResponder,NO)];
         }
@@ -719,6 +713,8 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         result[@"ownerSurfaceCensus"]=@{@"samples":rows,@"stableScope":complete?prior:NSNull.null,
             @"applicationHideAttempts":@0,@"applicationUnhideAttempts":@0,@"retirementAttempts":@0,@"keyEvents":@0,@"productionAdmission":@NO};
         result[@"observed"]=@(complete);result[@"outcome"]=complete?@"externalOwnerScopeMeasured":@"externalOwnerScopeUnknown";
+        if(documentMode)result[@"neverOrderedWindowControl"]=neverOrderedWindowControl(target,receiver,reader);
+
     } else if(prepared&&applicationHide){
         // A real rejected mutating request puts the handle into recovery-only
         // mode. Keep this independent trial healthy by doing only the original
@@ -878,7 +874,7 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
         result[@"applicationHideReturn"]=@{@"first":first,@"second":second,@"owner":owner,@"confirmed":@(returned)};
         if(!returned){result[@"observed"]=@NO;result[@"outcome"]=@"originalWindowReturnUnconfirmed";}
         if(collectSurfaceDetails)result[@"returnedOwnerSurfaces"]=pairedFixtureSurfaces(reader);
-        if(documentMode)result[@"focusAttributeAfterReturn"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,NO);
+        if(scopeOnly)result[@"focusAttributeAfterReturn"]=documentFocusedAttributes(target,receiver,reader,&documentResponder,NO);
     }
     CFRelease(receiver);return result;
 }

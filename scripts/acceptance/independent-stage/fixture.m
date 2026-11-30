@@ -21,6 +21,7 @@ static NSUInteger lastAuxiliaryWindowCount = NSNotFound;
 #include "yellow-surface-catalog.inc"
 static BOOL yellowFocusProbe, applicationHideProbe, surfaceCatalogProbe;
 static NSDictionary *lastSurfaceCatalog;
+static NSArray<NSWindow *> *preloadedWindows;
 static NSWindow *applicationHideOriginal;
 static NSInteger applicationHideOriginalNumber;
 static NSWindow *visibilityProbeOriginal;
@@ -105,6 +106,20 @@ static NSNumber *fixtureFullscreenFlag(NSWindowStyleMask mask) {
     // JSON consumers distinguish a boolean from the integer produced by boxing a C comparison.
     return [NSNumber numberWithBool:(mask&NSWindowStyleMaskFullScreen)!=0];
 }
+static NSArray *preloadFacts(void) {
+    NSMutableArray *facts=[NSMutableArray array];
+    for(NSWindow *window in preloadedWindows){
+        NSRect f=window.frame;
+        [facts addObject:@{@"kind":[window isKindOfClass:NSPanel.class]?@"nonactivatingPanel":@"document",
+            @"number":@(window.windowNumber),@"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)],
+            @"canBecomeKey":@(window.canBecomeKeyWindow),@"canBecomeMain":@(window.canBecomeMainWindow),
+            @"style":@(window.styleMask),@"listed":[NSNumber numberWithBool:[NSApp.windows containsObject:window]],
+            @"visible":@(window.isVisible),@"miniaturized":@(window.isMiniaturized),@"key":@(window.isKeyWindow),
+            @"main":@(window.isMainWindow),@"hasParent":[NSNumber numberWithBool:window.parentWindow!=nil],
+            @"sheet":@(window.isSheet),@"retainedByFixture":@YES}];
+    }
+    return facts;
+}
 static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
     for (NSUInteger i=0;i<documents.count;i++) {
@@ -148,6 +163,7 @@ static void writeState(void) {
             if(!lastSurfaceCatalog||NSProcessInfo.processInfo.systemUptime-[lastSurfaceCatalog[@"uptime"] doubleValue]>=.10)
                 lastSurfaceCatalog=surfaceCatalog(getpid(),YES);
             state[@"ownSurfaceCatalog"]=lastSurfaceCatalog;
+            if(preloadedWindows)state[@"neverOrderedControls"]=preloadFacts();
             state[@"applicationHidden"]=@(NSApp.isHidden);
         }
         state[@"probeAppKeyDownCount"]=@(probeAppKeyDownCount);
@@ -196,6 +212,33 @@ static void command(void) {
     } else if ([action isEqual:@"minimize"]) {
         // This is the actual AppKit action of the yellow title-bar button, not orderOut.
         [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
+    } else if ([action isEqual:@"probeConstructNeverOrdered"]||[action isEqual:@"probeCloseNeverOrdered"]) {
+        double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
+        if(!surfaceCatalogProbe||!applicationHideProbe||![NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]||
+           ![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-b"]||documents.count!=1||index!=0||
+           w!=applicationHideOriginal||![request[@"pid"] isEqual:@(getpid())]||![request[@"birth"] isEqual:@(birth())]||
+           ![request[@"number"] isEqual:@(applicationHideOriginalNumber)]||!isfinite(deadline)||deadline<=now||deadline-now>3)return;
+        if([action isEqual:@"probeCloseNeverOrdered"]){
+            if(preloadedWindows.count!=2)return;
+            for(NSWindow *extra in preloadedWindows)[extra close];
+            preloadedWindows=nil;
+        } else {
+            if(preloadedWindows||!NSApp.isActive||!w.isMiniaturized||NSApp.keyWindow)return;
+            NSRect frame=NSMakeRect(0,0,500,500);
+            NSUInteger style=NSWindowStyleMaskTitled|NSWindowStyleMaskClosable|NSWindowStyleMaskResizable;
+            NSWindow *document=[[NSWindow alloc] initWithContentRect:frame styleMask:style|NSWindowStyleMaskMiniaturizable
+                backing:NSBackingStoreBuffered defer:NO];
+            NSPanel *panel=[[NSPanel alloc] initWithContentRect:frame styleMask:style|NSWindowStyleMaskNonactivatingPanel
+                backing:NSBackingStoreBuffered defer:NO];
+            preloadedWindows=@[document,panel];
+            for(NSWindow *extra in preloadedWindows){
+                extra.releasedWhenClosed=NO;extra.tabbingMode=NSWindowTabbingModeDisallowed;
+                [extra setFrame:frame display:NO];
+                NSTextField *field=[[NSTextField alloc] initWithFrame:NSMakeRect(10,10,90,24)];
+                [extra.contentView addSubview:field];
+            }
+        }
+        [CATransaction flush];lastSurfaceCatalog=nil;
     } else if ([action isEqual:@"probeMatchAuxiliaryFrame"]||[action isEqual:@"probeRestoreDocumentFrame"]){
         static NSWindow *resized;static NSRect saved;
         double now=NSProcessInfo.processInfo.systemUptime,deadline=[request[@"deadline"] doubleValue];
@@ -298,6 +341,7 @@ static void command(void) {
         // cannot satisfy the independent CG/AX destruction observation.
         if(index==2 && documents.count==3){[documents removeLastObject];[fields removeLastObject];}
     } else if ([action isEqual:@"quit"]) {
+        for(NSWindow *extra in preloadedWindows)[extra close];preloadedWindows=nil;
         for (NSWindow *document in documents) [document close];
         commandSequence=[request[@"sequence"] integerValue]; writeState(); [NSApp terminate:nil]; return;
     } else { return; }

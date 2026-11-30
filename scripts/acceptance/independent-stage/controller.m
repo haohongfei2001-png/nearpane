@@ -560,6 +560,18 @@ static int runScenario(NSString *configuration) {
         }
         if(yellowFocus) {
             focusDiagnostic=runYellowFocus(config);
+            if([config[@"hostedKeyboardProbe"] isEqual:@YES]&&[NSProcessInfo.processInfo.environment[@"GITHUB_ACTIONS"] isEqual:@"true"]&&
+               [NSProcessInfo.processInfo.environment[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+               [NSProcessInfo.processInfo.environment[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]&&
+               [config[@"yellowHandoffExperiment"] isEqual:@"ownerSurfaceCensus"]&&
+               [NSProcessInfo.processInfo.environment[@"NEARPANE_YELLOW_DOCUMENT_CONTROL"] isEqual:@"1"]){
+                NSMutableDictionary *combined=[focusDiagnostic mutableCopy];
+                BOOL ready=fixtureConsoleAvailable()&&selectOnly(@[@0,@1,@2],@"document-control/return-three-originals")&&
+                    prepareFixtureFocus(targets[0],@"document-control/return-controlled-owner");
+                combined[@"documentSurfaceControl"]=ready?originalDocumentSurfaceControl(config[@"documentControlDesktops"],
+                    (YellowNumberReader)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow")):@{@"observed":@NO,@"reason":@"originalVisibleBindingsUnavailable"};
+                focusDiagnostic=combined;
+            }
             all=[focusDiagnostic[@"observed"] boolValue];
             reason=focusDiagnostic[@"outcome"];
             status=all?@"YELLOW_FOCUS_OBSERVED":@"UNKNOWN";

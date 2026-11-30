@@ -1240,7 +1240,19 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         if owner_census and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") == "1":
             focus = engine.get("yellowFocus", {})
             control = focus.get("documentSurfaceControl", {})
-            observed = (observed and focus.get("outcome") == "externalOwnerScopeMeasured"
+            trial = focus.get("neverOrderedWindowControl", {})
+            focus_reads = [focus.get("focusAttributeBeforeYellow", {}), *focus.get("focusAttributeWhileMinimized", []),
+                           focus.get("focusAttributeAfterReturn", {})]
+            result["originalFocusedAttributeReads"] = len(focus_reads) == 4 and all(
+                x.get("setAttempts") == 0 and x.get("boundOriginalResponder") is True
+                and all(x.get(key, {}).get("available") is True for key in ("window", "originalResponder")) for x in focus_reads)
+            result["neverOrderedScopeObserved"] = bool(trial.get("observed") is True
+                and trial.get("constructAck") is True and trial.get("hideConfirmed") is True and trial.get("closeAck") is True
+                and trial.get("controlsRemovedFromFixtureCGAndAX") is True
+                and all(len(trial.get(phase, [])) == 2 for phase in ("beforeHide", "afterHide", "afterUnhide", "afterClose"))
+                and trial.get("productionAdmission") is False and trial.get("keyEvents") == 0)
+            observed = (observed and result["originalFocusedAttributeReads"] and result["neverOrderedScopeObserved"]
+                        and focus.get("outcome") == "externalOwnerScopeMeasured"
                         and focus.get("applicationHideReturn", {}).get("confirmed") is True
                         and all(control.get(k) is True for k in ("returned", "otherOrdinaryConfirmed", "homeAfterMoveConfirmed",
                                                                  "orderedOutConfirmed", "orderOutAck", "orderFrontAck"))

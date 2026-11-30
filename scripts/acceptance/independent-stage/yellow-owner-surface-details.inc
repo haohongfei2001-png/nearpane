@@ -59,6 +59,7 @@ static NSArray *pairedFixtureSurfaces(YellowNumberReader reader) {
         [result addObject:@{@"complete":@(complete),@"pid":t[@"pid"],@"birth":t[@"birth"],@"bundle":state[@"bundle"]?:NSNull.null,
             @"fixtureAge":@(age),@"fixtureBound":@(bound),@"external":cg,@"fixture":bound?local:NSNull.null,
             @"workerAttachments":workerAttachments(t),@"axWindowsRead":@(rc),@"axWindows":windows,@"documents":bound?[state[@"windows"] valueForKey:@"number"]?:@[]:@[],
+            @"neverOrdered":bound?state[@"neverOrderedControls"]?:@[]:NSNull.null,
             @"ownerHidden":bound?state[@"applicationHidden"]?:NSNull.null:NSNull.null}];
         if(raw)CFRelease(raw);if(app)CFRelease(app);
     }
@@ -116,16 +117,24 @@ static NSDictionary *controlMemberships(NSArray *numbers) {
     NSArray *after=allSpaces();return @{@"opening":before,@"closing":after?:NSNull.null,@"failedReverse":failed,
         @"complete":[NSNumber numberWithBool:complete&&[before isEqual:after]],@"windows":byNumber};
 }
-static NSArray *documentControlPair(NSDictionary *original,AXUIElementRef window,YellowNumberReader reader) {
+static NSDictionary *documentControlSample(NSDictionary *original,AXUIElementRef window,YellowNumberReader reader) {
+    NSArray *owners=pairedFixtureSurfaces(reader);
+    NSMutableSet *numbers=[NSMutableSet setWithArray:[targets valueForKey:@"number"]];
+    for(NSDictionary *owner in owners){
+        for(NSDictionary *row in owner[@"external"][@"surfaces"])[numbers addObject:row[@"number"]];
+        if([owner[@"neverOrdered"] isKindOfClass:NSArray.class])
+            for(NSDictionary *control in owner[@"neverOrdered"])
+                if([control[@"number"] longLongValue]>0&&[control[@"number"] unsignedLongLongValue]<=UINT32_MAX)
+                    [numbers addObject:control[@"number"]];
+    }
+    return @{@"owners":owners,@"spaces":controlMemberships(numbers.allObjects),
+        @"primaryAXRoot":surfaceAXRoots(original,reader),@"retainedOriginal":yellowReceiver(original,window,reader),
+        @"physical":observe(original,home.id,YES),@"fixture":yellowFixture(original)?:NSNull.null};
+}
+static NSArray *documentControlPair(NSDictionary *original, AXUIElementRef window, YellowNumberReader reader) {
     NSMutableArray *pair=[NSMutableArray array];
-    for(int i=0;i<2;i++){
-        pump(.13);NSArray *owners=pairedFixtureSurfaces(reader);
-        NSMutableSet *numbers=[NSMutableSet setWithArray:[targets valueForKey:@"number"]];
-        for(NSDictionary *owner in owners)for(NSDictionary *row in owner[@"external"][@"surfaces"])[numbers addObject:row[@"number"]];
-        [pair addObject:@{@"owners":owners,@"spaces":controlMemberships(numbers.allObjects),
-            @"primaryAXRoot":surfaceAXRoots(original,reader),@"retainedOriginal":yellowReceiver(original,window,reader),
-            @"physical":observe(original,home.id,YES),@"fixture":yellowFixture(original)?:NSNull.null}];
-    }return pair;
+    for(int i=0;i<2;i++){pump(.13);[pair addObject:documentControlSample(original,window,reader)];}
+    return pair;
 }
 static BOOL documentControlDesktops(NSArray *records) {
     if((records.count!=1&&records.count!=2)||![records.lastObject[@"id"] isEqual:@(home.id)]||
