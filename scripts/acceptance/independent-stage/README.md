@@ -348,6 +348,7 @@ Host, consumes complete ScreenCaptureKit display samples at up to 30 Hz and
 writes only clock, geometry, input counters and detected border rows in
 `product/feedback-frames.jsonl`. Capture reads the composited display at one
 pixel per point in a 60-point-wide strip confined to the enrolled panel.
+When every opening strip is covered, up to three subsequent group requests on the same panel can open short capture opportunities within 45 seconds. The receipt records the rejected layer and a coarse owner class. No pixels are retained.
 Sampling stops if another window covers the strip or the panel no longer
 contains it. The Host never waits for a frame before choosing or confirming a
 group.

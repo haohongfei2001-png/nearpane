@@ -24,8 +24,36 @@ private func birth(_ pid: pid_t) -> UInt64? {
 }
 private func numbers(_ r: CGRect) -> [CGFloat] { [r.minX, r.minY, r.width, r.height] }
 
+// Only fixed operating-system path classes are exported. Classification is for
+// explaining a rejected strip and never makes an occluded frame admissible.
+private func blockerClass(_ owner: pid_t?, panelPID: pid_t) -> String {
+    guard let owner else { return "unknown" }
+    if owner == panelPID { return "sameHost" }
+    var path = [CChar](repeating: 0, count: 4096)
+    guard proc_pidpath(owner, &path, UInt32(path.count)) > 0 else { return "external" }
+    switch String(cString: path) {
+    case "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": return "WindowServer"
+    case "/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager": return "WindowManager"
+    case "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock": return "Dock"
+    case "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter": return "ControlCenter"
+    default: return "external"
+    }
+}
+
 private struct Panel {
     let pid: pid_t, generation: UInt64, number: CGWindowID
+    func matchesGroupRequest(_ request: Row, nonce: String) -> Bool {
+        guard request["nonce"] as? String == nonce, let host = request["host"] as? Row,
+              host["pid"] as? pid_t == pid, host["birth"] as? UInt64 == generation,
+              host["number"] as? CGWindowID == number, let ids = request["identifiers"] as? [String]
+        else { return false }
+        return ids.contains { id in
+            guard let colon = id.firstIndex(of: ":"), UUID(uuidString: String(id[id.index(after: colon)...])) != nil
+            else { return false }
+            return ["native-held-group", "stage-group-select"].contains(String(id[..<colon]))
+        }
+    }
+
     // WindowServer order is front to back. A covering window or unreadable
     // geometry leaves the frame unavailable, including when it is our own app.
     func unobscured(_ strip: CGRect?, rejected: ((String) -> Void)? = nil) -> CGRect? {
@@ -48,9 +76,9 @@ private struct Panel {
             if let strip, bounds.intersects(strip) {
                 // Keep unrelated window and application identities out of the receipt.
                 if let rejected {
-                    let owner = info[kCGWindowOwnerPID as String] as? pid_t == pid ? "sameHost" : "external"
+                    let owner = blockerClass(info[kCGWindowOwnerPID as String] as? pid_t, panelPID: pid)
                     let layer = info[kCGWindowLayer as String] as? Int
-                    let level = layer.map { $0 > 0 ? "elevated" : ($0 == 0 ? "normal" : "lower") } ?? "unknown"
+                    let level = layer.map { "layer" + String($0) } ?? "unknownLayer"
                     rejected(owner + "-" + level + (bounds.contains(strip) ? "-full" : "-partial"))
                 }
                 return nil
@@ -167,6 +195,14 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         precondition(dashPolarity { _ in 0 } == 0 && dashPolarity { _ in 22 } == 0)
         precondition(dashPolarity { $0 % 10 < 5 ? 45 : 1 } == 0)
         precondition(dashPolarity { $0 < 25 && $0 % 6 < 3 ? 35 : 0 } == 0)
+        let panel = Panel(pid: 111, generation: 222, number: 333)
+        let original: Row = ["pid": pid_t(111), "birth": UInt64(222), "number": CGWindowID(333)]
+        let group = "native-held-group:" + UUID().uuidString
+        let req: Row = ["host": original, "nonce": "session", "identifiers": [group]]
+        precondition(panel.matchesGroupRequest(req, nonce: "session"))
+        precondition(!panel.matchesGroupRequest(req, nonce: "another"))
+        precondition(!panel.matchesGroupRequest(req.merging(["host": original.merging(["birth": UInt64(223)]) { $1 }]) { $1 }, nonce: "session"))
+        precondition(!panel.matchesGroupRequest(req.merging(["identifiers": ["native-space-window:1:2"]]) { $1 }, nonce: "session"))
         return
         #else
         guard CommandLine.arguments.count == 3, let pid = pid_t(CommandLine.arguments[1]), pid > 1 else { return }
@@ -218,7 +254,20 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             // Select one fixed crop before capture. The enrolled panel may still be
             // changing height or temporarily covered during the first AX input.
             // Only the actual AX rectangle and clean, composited frames qualify a card.
-            let deadline = ProcessInfo.processInfo.systemUptime + 2
+            let clock = ProcessInfo.processInfo
+            let started = clock.systemUptime
+            var windowDeadline = started + 2
+            var seenRequests = Set<URL>(), laterInputs = 0
+            func newGroupInput() -> Bool {
+                var found = false
+                let files = (try? FileManager.default.contentsOfDirectory(at: output, includingPropertiesForKeys: nil)) ?? []
+                for file in files where file.lastPathComponent.hasPrefix("r4-press-") && file.lastPathComponent.hasSuffix(".request.json") {
+                    guard !seenRequests.contains(file), let request = row(file) else { continue }
+                    seenRequests.insert(file)
+                    if panel.matchesGroupRequest(request, nonce: nonce) { found = true }
+                }
+                return found
+            }
             var selected: CGRect?
             var attempts = 0, small = 0, obscured = 0, missing = 0
             var blockers: [String: Int] = [:]
@@ -244,11 +293,26 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                         break
                     }
                 } else { missing += 1 }
-                if selected == nil { try await Task.sleep(for: .milliseconds(50)) }
-            } while selected == nil && birth(pid) == generation && ProcessInfo.processInfo.systemUptime < deadline
+                if selected != nil { break }
+                if clock.systemUptime >= windowDeadline {
+                    // A transient opening overlay must not discard later genuine inputs.
+                    // Between inputs monitor only the observer's own request directory.
+                    _ = newGroupInput()
+                    while !Task.isCancelled && birth(pid) == generation && clock.systemUptime < started + 45 && laterInputs < 3 {
+                        try await Task.sleep(for: .milliseconds(120))
+                        if newGroupInput() {
+                            laterInputs += 1
+                            windowDeadline = clock.systemUptime + 0.3
+                            break
+                        }
+                    }
+                    if clock.systemUptime >= windowDeadline { break }
+                }
+                try await Task.sleep(for: .milliseconds(50))
+            } while !Task.isCancelled && birth(pid) == generation
             guard let strip = selected else {
                 emit(["status":"UNAVAILABLE","reason":"enrolledPanelHasNoVerifiedCaptureStrip","attempts":attempts,
-                      "outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing,"blockers":blockers])
+                      "laterGroupInputWindows":laterInputs,"outsideHeightLimits":small,"coveredOrGeometryChanged":obscured,"missingPanelBounds":missing,"blockers":blockers])
                 return
             }
             guard let sink = Frames(panel:panel,strip:strip,nonce:nonce) else {
@@ -262,7 +326,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             let stream = SCStream(filter:SCContentFilter(display:display,excludingWindows:[]),configuration:config,delegate:sink)
             try stream.addStreamOutput(sink,type:.screen,sampleHandlerQueue:sink.queue)
             try await stream.startCapture()
-            emit(["status":"CAPTURE_STARTED","panel":panel.number])
+            emit(["status":"CAPTURE_STARTED","panel":panel.number,"laterGroupInputWindows":laterInputs,"openingBlockers":blockers])
             while birth(pid) == generation && !Task.isCancelled {
                 if panel.unobscured(strip) == nil {
                     emit(["status":"CAPTURE_STOPPING","reason":"panelNoLongerProvenUnobscured"]); break
