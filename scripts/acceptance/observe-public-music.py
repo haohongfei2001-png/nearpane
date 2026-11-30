@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""Observe an already running, unmodified public Nearpane and Music, once.
+
+Requires existing Automation/Accessibility/Screen Recording access. No launch,
+playback command, click, hover, permission request, or profile write is issued.
+Supply compiled public-000-ui.swift and capture-panel.swift helpers, the actual
+Host PID/window, and its active profile generation. Only a NEW --out is written.
+Repeat into separate directories around authorized pause/track/source changes.
+
+The receipt binds Music metadata/artwork/clock, indexed lyric provenance, AX line
+hashes, and a native PNG of the specified Host window. Indexed sources are not
+proof of the Host's in-memory selection; its selection generation is not exposed.
+Exit 0 means observations completed, NEVER a visual/semantic or release PASS.
+"""
+import argparse
+import base64
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+import time
+
+MUSIC = '''if application id "com.apple.Music" is not running then error "Music is not running"
+tell application id "com.apple.Music"
+    set t to current track
+    set sep to ASCII character 31
+    return (player state as text) & sep & (player position as text) & sep & (persistent ID of t as text) & sep & (name of t as text) & sep & (artist of t as text) & sep & (album of t as text) & sep & (duration of t as text)
+end tell'''
+ARTWORK = '''on run argv
+if application id "com.apple.Music" is not running then error "Music is not running"
+tell application id "com.apple.Music"
+    set t to current track
+    if (persistent ID of t as text) is not (item 1 of argv) then error "Track changed"
+    if (count of artworks of t) is 0 then return "missing"
+    set imageBytes to raw data of artwork 1 of t
+end tell
+set outputFile to open for access (POSIX file (item 2 of argv)) with write permission
+try
+    write imageBytes to outputFile
+    close access outputFile
+on error messageText number errorNumber
+    try
+        close access outputFile
+    end try
+    error messageText number errorNumber
+end try
+return "saved"
+end run'''
+
+
+def need(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def read_json(path, limit=4 * 1024 * 1024):
+    need(path.resolve() == path, 'Profile input must not be a symlink')
+    with path.open('rb') as stream:
+        data = stream.read(limit + 1)
+    need(len(data) <= limit, 'Evidence input exceeds its size bound')
+    return json.loads(data), sha(data)
+
+
+def run(args, timeout=20):
+    result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    need(result.returncode == 0, result.stderr.strip()[:500] or 'Command failed: ' + Path(args[0]).name)
+    return result.stdout
+
+
+def music():
+    pids = run(['/usr/bin/pgrep', '-u', str(os.getuid()), '-x', 'Music']).split()
+    need(len(pids) == 1, 'Expected one already running, current-user Music process')
+    started = run(['/bin/ps', '-p', pids[0], '-o', 'lstart=']).strip()
+    begin = time.monotonic()
+    fields = run(['/usr/bin/osascript', '-e', MUSIC]).rstrip('\n').split(chr(31))
+    need(len(fields) == 7, 'Unexpected Music metadata format')
+    state, position, track, title, artist, album, duration = fields
+    position, duration = float(position), float(duration)
+    need(track and math.isfinite(position) and position >= 0 and math.isfinite(duration), 'Invalid Music identity or clock')
+    return dict(pid=int(pids[0]), processStart=started, state=state, positionSeconds=position,
+                persistentID=track, title=title, artist=artist, album=album, durationSeconds=duration,
+                readBeginMonotonic=begin, readEndMonotonic=time.monotonic(), observedAtUnix=time.time())
+
+
+def panel_observation(tree, pid, window, birth):
+    need(tree.get('ok') and not tree.get('truncated') and tree.get('pid') == pid
+         and tree.get('windowID') == window and tree.get('processBirth') == birth, 'Host/window identity changed')
+    panels = [node for node in tree['nodes'] if node.get('identifier') == 'lyric-panel']
+    need(len(panels) == 1, 'Expected one actual lyric panel in the specified window')
+    included, labels = {panels[0]['index']}, []
+    for node in tree['nodes']:
+        if node.get('parent') in included:
+            included.add(node['index'])
+        if node['index'] in included and node.get('role') == 'AXStaticText' and node.get('description'):
+            labels.append(node['description'])
+    return dict(windowID=window, bounds=tree['bounds'], panelBounds=panels[0].get('bounds'),
+                axTextSHA256=[sha(label.encode()) for label in labels],
+                possibleAXTextTruncation=any(len(label) >= 256 for label in labels),
+                interludeLabelPresent=any(label.strip() in ('间奏', 'Interlude', 'Instrumental') for label in labels),
+                sampledAtMonotonic=time.monotonic())
+
+
+def line_clock(document, advance, before, after, displays):
+    """Conservative comparison for simple line lyrics; does not infer browsing state."""
+    lanes = [lane for lane in document['lanes'] if lane['kind'] == 'lead']
+    timing = document['sourceTiming']
+    if document['timingLevel'] != 'line' or len(lanes) != 1 or timing['interpretation'] == 'unresolved':
+        return dict(status='NOT_EVALUATED', reason='Requires one lead lane with resolved line timing')
+    cues = [cue for cue in lanes[0]['cues'] if cue['text'].strip()]
+    if not cues or any(not isinstance(cue.get('sourceStartMS'), int) for cue in cues):
+        return dict(status='NOT_EVALUATED', reason='Missing timed readable lead cues')
+    cues.sort(key=lambda cue: cue['sourceStartMS'])
+    if any(left['sourceStartMS'] >= right['sourceStartMS'] or
+           (left.get('sourceEndMS') is not None and left['sourceEndMS'] > right['sourceStartMS'])
+           for left, right in zip(cues, cues[1:])):
+        return dict(status='NOT_EVALUATED', reason='Overlapping or simultaneous lead cues')
+    if before['state'] != after['state'] or before['state'] not in ('playing', 'paused'):
+        return dict(status='NOT_EVALUATED', reason='Playback state changed or is not playing/paused')
+    delta = after['positionSeconds'] - before['positionSeconds']
+    elapsed = after['readEndMonotonic'] - before['readBeginMonotonic']
+    if delta < -0.2 or delta > elapsed + 0.5 or (before['state'] == 'paused' and abs(delta) > 0.2):
+        return dict(status='NOT_EVALUATED', reason='Clock discontinuity during observation')
+    total = advance + ((timing.get('sourceAdvanceMS') or 0) if timing['interpretation'] == 'normalizedKnownFormat' else 0)
+
+    def expected(sample):
+        eligible = [cue for cue in cues if cue['sourceStartMS'] <= sample['positionSeconds'] * 1000 + total]
+        cue = eligible[-1] if eligible else cues[0]  # Product holds the last line and previews the first.
+        return dict(id=cue['id'], startMS=cue['sourceStartMS'], textSHA256=sha(cue['text'].encode()))
+
+    first, last = expected(before), expected(after)
+    stable = first == last and not any(display['possibleAXTextTruncation'] for display in displays)
+    return dict(status='COMPARED' if stable else 'NOT_EVALUATED', totalAdvanceMS=total,
+                expectedBefore=first, expectedAfter=last, stableCueAcrossRead=stable,
+                expectedTextInBothAXSamples=all(first['textSHA256'] in display['axTextSHA256'] for display in displays) if stable else None,
+                limitation='AX/source-clock comparison only; native pixels, source correctness and manual lyric browsing require review')
+
+
+def indexed_sources(lyrics, fingerprint, index):
+    documents = []
+    entries = [('Bindings', index.get('bindings', {}).get(fingerprint)),
+               ('Automatic', index.get('automatic', {}).get(fingerprint, {}).get('file'))]
+    for folder, filename in entries:
+        if not filename:
+            continue
+        need(re.fullmatch(r'[0-9a-f]{64}\.json', filename), 'Unexpected lyric document filename')
+        path = lyrics / folder / filename
+        envelope, digest = read_json(path, 32 * 1024 * 1024)
+        document = envelope['document']
+        need(document['schemaVersion'] == 1 and document['recording']['fingerprint'] == fingerprint,
+             'Indexed document schema/recording mismatch')
+        raw = envelope.get('raw')
+        raw_hash = sha(base64.b64decode(raw['bytes'], validate=True)) if raw else None
+        need(raw_hash is None or raw_hash == document['contentHash'], 'Raw lyric content hash mismatch')
+        key = sha((fingerprint + '|' + document['contentHash']).encode())
+        source = document['source']
+        rejection = dict(providerID=source['providerID'], recordID=source.get('providerRecordID'), contentHash=document['contentHash'])
+        receipt = dict(folder=folder, file=filename, envelopeSHA256=digest, contentHash=document['contentHash'],
+                       rawPayloadSHA256=raw_hash, providerID=source['providerID'], providerRecordID=source.get('providerRecordID'),
+                       recording=document['recording'], matchedRecording=document.get('matchedRecording'),
+                       originalFormat=document['originalFormat'], timingLevel=document['timingLevel'], sourceTiming=document['sourceTiming'],
+                       userAdvanceMS=index.get('adjustments', {}).get(key, 0),
+                       explicitlyRejected=rejection in (index.get('rejections') or {}).get(fingerprint, []),
+                       selectionScope='Indexed provenance only; may be cached, expired or rejected rather than currently displayed')
+        documents.append((path, document, receipt))
+    return documents
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    for name in ('app', 'ui', 'capture-helper', 'profile-root', 'out'):
+        parser.add_argument('--' + name, type=Path, required=True)
+    parser.add_argument('--revision', required=True, help='Expected 40-character public NearpaneSourceRevision')
+    parser.add_argument('--generation', required=True, help='Active UUID from the launch profile-index.json')
+    parser.add_argument('--pid', type=int, required=True, help='Already running public Host PID')
+    parser.add_argument('--window', type=int, required=True, help='Observed WindowServer window ID containing lyric-panel')
+    args = parser.parse_args()
+    app, profile, out = args.app.resolve(), args.profile_root.resolve(), args.out.resolve()
+    need(re.fullmatch(r'[0-9a-f]{40}', args.revision), 'Expected full source revision')
+    need(re.fullmatch(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', args.generation), 'Expected profile generation UUID')
+    need(not out.exists() and out.parent.is_dir() and all(out != path and path not in out.parents for path in (profile, app)),
+         'Output must be new, with an existing parent, outside both app and profile')
+    info_path = app / 'Contents/Info.plist'
+    info_bytes = info_path.read_bytes()
+    info = plistlib.loads(info_bytes)
+    need(info['CFBundleIdentifier'] == 'com.holdsnow.nearpane.alpha' and info['CFBundleShortVersionString'] == '0.0.1'
+         and str(info['CFBundleVersion']) == '103', 'Expected public Nearpane 0.0.1 (103)')
+    need(info.get('NearpaneSourceRevision') == args.revision and info.get('NearpaneSourceState') == 'clean',
+         'Public packaged source identity mismatch')
+    need(info['CFBundleExecutable'] == 'NearpaneHost', 'Unexpected public executable')
+    executable = app / 'Contents/MacOS/NearpaneHost'
+    executable_sha = file_sha(executable)
+    run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], timeout=45)
+    pointer = profile / 'profile-index.json'
+    active, _ = read_json(pointer)
+    need(active['format'] == 1 and active['active'] == args.generation, 'Active profile generation changed')
+    generation = profile / 'generations' / args.generation
+    need(generation.is_dir() and generation.resolve() == generation, 'Unexpected generation directory')
+    # ProfileLease holds writer.lock throughout Host lifetime. Inspect only this PID/file.
+    lease = profile / 'writer.lock'
+    open_files = run(['/usr/sbin/lsof', '-a', '-p', str(args.pid), '-Fpn', str(lease)]).splitlines()
+    need('p' + str(args.pid) in open_files and any(line.startswith('n') and Path(line[1:]).resolve() == lease for line in open_files),
+         'Specified Host does not have the supplied profile writer.lock open')
+    ui = [str(args.ui.resolve()), str(args.pid), info['CFBundleIdentifier'], str(app)]
+    preflight = json.loads(run(ui + ['preflight']))
+    need(preflight.get('ok') and preflight.get('accessibility') and preflight.get('screenCapture'), 'Required existing observation access unavailable')
+    out.mkdir(mode=0o700, parents=False, exist_ok=False)
+    result = dict(schema=1, status='OBSERVING', sourceRevision=args.revision, version='0.0.1', build=103,
+                  pid=args.pid, processBirth=preflight['processBirth'], executableSHA256=executable_sha,
+                  infoSHA256=sha(info_bytes), codesignVerification='PASSED_READ_ONLY',
+                  profileGeneration=args.generation, profileRootSHA256=sha(str(profile).encode()),
+                  profileBinding='Host has supplied writer.lock open; active generation checked before/after',
+                  inMemorySelectionGeneration='NOT_EXPOSED', visualReview='NOT_PERFORMED', lyricSemanticReview='NOT_PERFORMED',
+                  uiHelperSHA256=file_sha(args.ui.resolve()), captureHelperSHA256=file_sha(args.capture_helper.resolve()))
+    try:
+        before = result['musicBefore'] = music()
+        fingerprint = result['recordingFingerprint'] = 'com.apple.Music:id:' + before['persistentID']
+        lyrics = generation / 'Nearpane/Lyrics'
+        index_path = lyrics / 'index-v1.json'
+        index, index_hash = read_json(index_path) if index_path.exists() else ({'version': 1}, None)
+        need(index['version'] == 1, 'Unexpected lyric index schema')
+        documents = indexed_sources(lyrics, fingerprint, index)
+        result.update(lyricIndexSHA256=index_hash, indexedRejections=(index.get('rejections') or {}).get(fingerprint, []), indexedSources=[])
+        first = panel_observation(json.loads(run(ui + ['tree', str(args.window)])), args.pid, args.window, result['processBirth'])
+        result['displayBefore'] = first
+        image_path = out / 'window.png'
+        run([str(args.capture_helper.resolve()), str(args.pid), str(args.window), str(executable), str(image_path)])
+        last = panel_observation(json.loads(run(ui + ['tree', str(args.window)])), args.pid, args.window, result['processBirth'])
+        need(first['bounds'] == last['bounds'] and first['panelBounds'] == last['panelBounds'], 'Selected panel moved during capture')
+        result.update(displayAfter=last, windowPNG_SHA256=file_sha(image_path))
+        artwork = out / 'music-artwork.bin'
+        artwork_status = run(['/usr/bin/osascript', '-e', ARTWORK, before['persistentID'], str(artwork)]).strip()
+        need(artwork_status in ('saved', 'missing'), 'Unexpected Music artwork result')
+        result['musicArtwork'] = dict(status=artwork_status, persistentID=before['persistentID'])
+        if artwork_status == 'saved':
+            data = artwork.read_bytes()
+            need(data, 'Music artwork was empty')
+            suffix = '.jpg' if data.startswith(b'\xff\xd8') else '.png' if data.startswith(b'\x89PNG\r\n\x1a\n') else '.bin'
+            destination = artwork.with_suffix(suffix)
+            if destination != artwork:
+                artwork.rename(destination)
+            result['musicArtwork'].update(file=destination.name, bytes=len(data), sha256=sha(data))
+        after = result['musicAfter'] = music()
+        identity = ('pid', 'processStart', 'persistentID', 'title', 'artist', 'album', 'durationSeconds')
+        need(all(before[key] == after[key] for key in identity), 'Music restarted or recording changed inside observation')
+        for path, document, receipt in documents:
+            receipt['matchedLeadCues'] = [dict(id=cue['id'], startMS=cue.get('sourceStartMS'), textSHA256=sha(cue['text'].encode()))
+                                         for lane in document['lanes'] if lane['kind'] == 'lead' for cue in lane['cues']
+                                         if sha(cue['text'].encode()) in first['axTextSHA256'] and sha(cue['text'].encode()) in last['axTextSHA256']]
+            receipt['lineClock'] = line_clock(document, receipt['userAdvanceMS'], before, after, (first, last))
+            need(file_sha(path) == receipt['envelopeSHA256'], 'Indexed lyric document changed during read')
+            result['indexedSources'].append(receipt)
+        need((file_sha(index_path) if index_path.exists() else None) == index_hash, 'Lyric index changed during read')
+        final_active, _ = read_json(pointer)
+        need(final_active['format'] == 1 and final_active['active'] == args.generation, 'Profile generation changed')
+        final = json.loads(run(ui + ['preflight']))
+        need(final.get('ok') and final['processBirth'] == result['processBirth'], 'Host restarted during observation')
+        need(info_path.read_bytes() == info_bytes and file_sha(executable) == executable_sha, 'App changed during observation')
+        result['status'] = 'OBSERVED_NOT_QUALIFIED'
+    except Exception as error:
+        result.update(status='INCOMPLETE', error=str(error))
+    with (out / 'snapshot.json').open('x') as stream:
+        json.dump(result, stream, ensure_ascii=False, indent=2)
+        stream.write('\n')
+    print(json.dumps({'status': result['status'], 'receipt': str(out / 'snapshot.json')}))
+    return 0 if result['status'] == 'OBSERVED_NOT_QUALIFIED' else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

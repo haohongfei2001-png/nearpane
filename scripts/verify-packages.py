@@ -29,6 +29,24 @@ FIXTURE_REQUIREMENT = (
     b'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
 )
 ENROLLED_FIXTURE_CDHASH = b"d13992d0ce5f73ce8c7ad8b019a0ecec39c5bd37"
+PRIVATE_WINDOW_NAMES = (b"SkyLight.framework/", b"SLSCopySpacesForWindows", b"SLSCopyManagedDisplaySpaces",
+                        b"SLSMainConnectionID", b"_AXUIElementGetWindow")
+WINDOW_SERVER_OWNER_ENTRY = (
+    b'        let allowed = [\n'
+    b'            "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": "com.apple.WindowServer",\n'
+)
+
+
+def verify_private_window_source(path, source):
+    # This exact dictionary key identifies a live Apple process using public
+    # Security APIs; it is not a framework load. No file-wide exception applies.
+    owner_verifier = ROOT / "Sources/NearpaneHost/ExperienceV23DesktopPrivacy.swift"
+    if path == owner_verifier and source.count(WINDOW_SERVER_OWNER_ENTRY) == 1:
+        if any(loader in source for loader in (b"dlopen", b"dlsym", b"CFBundleGetFunctionPointerForName")):
+            raise ValueError("Dynamic loading in the system-owner verifier: " + path.name)
+        source = source.replace(WINDOW_SERVER_OWNER_ENTRY, b"", 1)
+    if any(symbol in source for symbol in PRIVATE_WINDOW_NAMES):
+        raise ValueError("Private window calls outside the engine shim: " + path.name)
 
 
 def verify_fixture_boundary(image):
@@ -49,11 +67,9 @@ def verify_fixture_boundary(image):
 
 
 def verify_engine_boundary(contents, plist, binary, host_image, sandbox, *, execute=True):
-    private_names = (b"SkyLight.framework/", b"SLSCopySpacesForWindows", b"SLSCopyManagedDisplaySpaces",
-                     b"SLSMainConnectionID", b"_AXUIElementGetWindow")
     abi = plist.get("NearpaneStageEngineABI")
     if abi is None:
-        if any(symbol in host_image for symbol in private_names):
+        if any(symbol in host_image for symbol in PRIVATE_WINDOW_NAMES):
             raise ValueError("Private desktop entry point in legacy Host")
         return
     if abi != 1:
@@ -93,8 +109,7 @@ def verify_engine_boundary(contents, plist, binary, host_image, sandbox, *, exec
     verify_fixture_boundary(host_image)
     for module in ("NearpaneCore", "NearpaneHost", "NearpaneUI", "NearpaneWindowEngine"):
         for path in (ROOT/"Sources"/module).rglob("*.swift"):
-            if any(symbol in path.read_bytes() for symbol in private_names):
-                raise ValueError("Private window calls outside the engine shim: " + path.name)
+            verify_private_window_source(path, path.read_bytes())
     if not execute:
         return
     reply = json.loads(subprocess.check_output(sandbox + [str(binary), "--verify-stage-window-engine"], timeout=12))

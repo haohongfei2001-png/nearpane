@@ -53,6 +53,8 @@ import RiftletCapture
         }
         let targetURL = URL(fileURLWithPath: targetPath)
         var pictures: [[String: Any]] = [], checks: [[String: Any]] = [], targets: [NSWindow] = []
+        var positiveControl: ExperienceV23DesktopPrivacy.PositiveControl?
+        var privacyScope: ExperienceV23DesktopPrivacy.Scope?
         let edge = EdgeWindowController(host: host, modules: modules), pointer = NSEvent.mouseLocation
         defer {
             edge.hide(); edge.close(); targets.forEach { $0.close() }
@@ -65,10 +67,12 @@ import RiftletCapture
                 "nativeUI": "Production EdgeWindowController/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
                 "playbackScope": "Authored lyric fixture, not real-player or online-content qualification",
                 "countdownScope": "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
-                "fullScreenPrivacy": "Independent-process opaque covers; actual WindowServer coverage and absence of foreign surfaces above them required before capture",
+                "fullScreenPrivacy": "Independent-process opaque covers; foreign visible surfaces rejected; bounded authenticated menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay are the only system exceptions; screen captures checked before and after",
                 "visualReview": "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion",
                 "profile": "Disposable NativeAcceptanceSession only; installed app and user profile untouched"]
             if let error { value["error"] = error }
+            if let positiveControl { value["nativeCapturePositiveControl"] = positiveControl.receipt }
+            if let privacyScope { value["desktopPrivacy"] = privacyScope.receipt }
             if let bytes = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
                 try? bytes.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
             }
@@ -247,6 +251,10 @@ import RiftletCapture
                              "expectedFrame": NSStringFromRect(item.rect), "mouseDown": hitEvidence,
                              "actualPixels": match.actualPixels, "referencePixels": match.referencePixels,
                              "sameSize": match.sameSize, "pixelDifferenceFraction": match.difference])
+                if index == 0 {
+                    positiveControl = try ExperienceV23DesktopPrivacy.qualifyReference(reference,
+                        windowID: item.windowID, ownerPID: item.ownerPID, pixels: match.referencePixels)
+                }
                 try await picture("04-shot-\(index + 1)-natural-layout", panel)
                 if index == 0 {
                     // Exercise the compact latest end with exactly one expired
@@ -314,7 +322,9 @@ import RiftletCapture
             // screen-parameter notifications must not invalidate a live gesture.
             try await click("tray-capture-cancel", in: panel)
             try await settle("window-session-ended-before-private-desktop") { modules.tray.captureSelection == nil }
-            let privacy = try await ExperienceV23DesktopPrivacy.begin()
+            guard let positiveControl else { throw Failure("Native capture positive control missing") }
+            let privacy = try await ExperienceV23DesktopPrivacy.begin(positiveControl: positiveControl, output: output)
+            privacyScope = privacy
             defer { privacy.restore() }
             try require("temporary-protected-desktop", NSApp.isActive && NSApp.currentSystemPresentationOptions.contains(.hideDock),
                 detail: privacy.receipt)
@@ -345,7 +355,7 @@ import RiftletCapture
             expectedCaptures += 1
             try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
             let regionProduct = try await latestCapture()
-            try retainOriginal(regionProduct, name: "region-product")
+            try requireControlledSurface(regionWindow, covering: region, ignoringHost: true)
             try require("real-region-drag-keeps-session", modules.tray.captureSelection == .region)
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
@@ -354,6 +364,9 @@ import RiftletCapture
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: false)
             let regionReference = output.appendingPathComponent("region-system-reference.png")
             try systemCapture(rect: region, to: regionReference)
+            do { try requireControlledSurface(regionWindow, covering: region, ignoringHost: false) }
+            catch { try? FileManager.default.removeItem(at: regionReference); throw error }
+            try retainOriginal(regionProduct, name: "region-product")
             let regionMatch = try compare(regionProduct, regionReference)
             try require("region-native-pixels-and-bounds", regionMatch.sameSize && regionMatch.difference < 0.015,
                 detail: ["rect": NSStringFromRect(region), "displayID": regionWindow.displayID,
@@ -395,9 +408,11 @@ import RiftletCapture
             try await settle { modules.tray.captureSelection == nil }
             for (cover, product) in fullScreens {
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: false)
-                try retainOriginal(product, name: "full-screen-\(cover.displayID)-product")
                 let reference = output.appendingPathComponent("full-screen-\(cover.displayID)-system-reference.png")
                 try systemCapture(rect: cover.rect, to: reference)
+                do { try requireControlledSurface(cover, covering: cover.rect, ignoringHost: false) }
+                catch { try? FileManager.default.removeItem(at: reference); throw error }
+                try retainOriginal(product, name: "full-screen-\(cover.displayID)-product")
                 let match = try compare(product, reference)
                 try require("full-screen-\(cover.displayID)-native-match", match.sameSize && match.difference < 0.015,
                     detail: ["displayID": cover.displayID, "backingScale": cover.scale,
@@ -624,6 +639,7 @@ import RiftletCapture
             guard ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0.001,
                   let frame = bounds(row), frame.intersects(quartz) else { continue }
             if ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row) { continue }
+            if try ExperienceV23DesktopPrivacy.allowsVerifiedZeroContributionScreenshot(row) { continue }
             throw ExperienceV23DesktopPrivacy.obstruction(row)
         }
     }

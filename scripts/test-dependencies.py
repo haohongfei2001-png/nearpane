@@ -40,6 +40,43 @@ class PackagedWindowEngineTests(unittest.TestCase):
                 verifier.verify_fixture_boundary(invalid)
 
 
+class PrivateWindowSourceTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("package_verifier", Path(__file__).with_name("verify-packages.py"))
+        self.verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.verifier)
+        self.path = self.verifier.ROOT / "Sources/NearpaneHost/ExperienceV23DesktopPrivacy.swift"
+        self.source = self.path.read_bytes()
+
+    def test_reviewed_identity_path_and_all_current_host_sources_are_admitted(self):
+        self.verifier.verify_private_window_source(self.path, self.source)
+        for module in ("NearpaneCore", "NearpaneHost", "NearpaneUI", "NearpaneWindowEngine"):
+            for path in (self.verifier.ROOT / "Sources" / module).rglob("*.swift"):
+                self.verifier.verify_private_window_source(path, path.read_bytes())
+
+    def test_identity_path_does_not_allow_private_symbols_or_loading(self):
+        additions = [b'\nlet handle = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)',
+                     b'\nlet handle = dlopen(allowed.keys.first!, RTLD_NOW)',
+                     b'\nlet lookup = dlsym(handle, symbol)',
+                     b'\nlet lookup = CFBundleGetFunctionPointerForName(bundle, symbol)']
+        additions += [b"\n" + name + b"()" for name in self.verifier.PRIVATE_WINDOW_NAMES[1:]]
+        for extra in additions:
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                self.verifier.verify_private_window_source(self.path, self.source + extra)
+
+    def test_identity_exception_is_scoped_to_one_exact_dictionary_entry(self):
+        entry = self.verifier.WINDOW_SERVER_OWNER_ENTRY
+        other_path = self.path.with_name("Other.swift")
+        cases = [(other_path, self.source), (self.path, self.source + entry),
+                 (self.path, self.source.replace(b'"com.apple.WindowServer"', b'"com.example.other"')),
+                 (self.path, self.source.replace(b"Versions/A/Resources/WindowServer", b"Versions/B/Resources/WindowServer")),
+                 (self.path, self.source.replace(b"let allowed = [", b"let other = [")),
+                 (self.path, b'let path = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer"')]
+        for path, source in cases:
+            with self.subTest(path=path, source=source), self.assertRaises(ValueError):
+                self.verifier.verify_private_window_source(path, source)
+
+
 def fixture():
     hashes = {p: hashlib.sha256(b).hexdigest() for p, b in FILES.items()}
     return dict(repository="example/Upstream", commit=COMMIT, treeSHA256=resolver.tree_hash(hashes),

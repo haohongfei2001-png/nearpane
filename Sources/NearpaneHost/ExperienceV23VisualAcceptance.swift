@@ -30,7 +30,7 @@ import NearpaneUI
         let original = host.configuration, preferences = host.registry.preferences, mainVisible = mainWindow.isVisible
         let edge = EdgeWindowController(host: host, modules: modules)
         var backdrops: [NSWindow] = [], pictures: [[String: Any]] = [], checks: [[String: Any]] = [], menuScope: [String: Any] = [:]
-        var desktopPrivacy: [String: Any] = [:]
+        var privacyScope: ExperienceV23DesktopPrivacy.Scope?
         var externalPID: Int32?
         if let path = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_TARGETS"] {
             let value = try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as? [String: Any]
@@ -49,8 +49,8 @@ import NearpaneUI
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "scope": "Production EdgeWindowController with Dock temporarily hidden; actual native material frames and WindowServer pixels; isolated lyric fixture, not real-player or normal-Dock avoidance qualification",
                 "profile": "Same nonce-bound disposable host; module/display preferences and application presentation options restored; user profile and persistent OS settings untouched",
-                "privacy": "Opaque owned floating-level desktop cover; only own PID, nonce-authenticated targets and authenticated bounded system menu-bar surfaces may precede it",
-                "desktopPrivacy": desktopPrivacy,
+                "privacy": "Opaque owned floating-level cover; own PID, nonce-authenticated targets, authenticated bounded menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay may precede it; every screenshot has pre/post guards",
+                "desktopPrivacy": privacyScope?.receipt ?? [:],
                 "availableDisplays": NSScreen.screens.map { ["frame": NSStringFromRect($0.frame), "visibleFrame": NSStringFromRect($0.visibleFrame), "backingScale": $0.backingScaleFactor] },
                 "renderFallback": false, "composited": false, "reduceTransparency": NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency]
             if let error {
@@ -64,9 +64,10 @@ import NearpaneUI
             if !passed { throw Failure(name) }
         }
         do {
-            let privacy = try await ExperienceV23DesktopPrivacy.begin()
+            let positiveControl = try ExperienceV23DesktopPrivacy.qualifiedReference(in: output)
+            let privacy = try await ExperienceV23DesktopPrivacy.begin(positiveControl: positiveControl, output: output)
             defer { privacy.restore() }
-            desktopPrivacy = privacy.receipt
+            privacyScope = privacy
             mainWindow.orderOut(nil)
             for screen in NSScreen.screens {
                 let cover = NSWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),
@@ -164,6 +165,7 @@ import NearpaneUI
             let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
             if pid == getpid() || (externalPID != nil && pid == externalPID) { continue }
             if ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row) { continue }
+            if try ExperienceV23DesktopPrivacy.allowsVerifiedZeroContributionScreenshot(row) { continue }
             throw ExperienceV23DesktopPrivacy.obstruction(row)
         }
         return display

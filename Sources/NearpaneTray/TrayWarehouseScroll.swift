@@ -91,10 +91,10 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         scroll.documentView = collection
         context.coordinator.scroll = scroll
         context.coordinator.observer = NotificationCenter.default.addObserver(
-            forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak coordinator = context.coordinator] _ in
+            forName: NSScrollView.didLiveScrollNotification, object: scroll, queue: .main) { [weak coordinator = context.coordinator] _ in
                 MainActor.assumeIsolated {
-                    guard let coordinator, !coordinator.updating, let scroll = coordinator.scroll else { return }
-                    coordinator.module?.recordScrollOffset(scroll.contentView.bounds.minY)
+                    guard let coordinator, let scroll = coordinator.scroll else { return }
+                    coordinator.userScrolled(in: scroll)
                 }
             }
         return scroll
@@ -141,7 +141,18 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var slots: [TrayContentSlot] = []
         private var geometry: TrayWarehouseScrollGeometry?
         private var builder: (TrayContentSlot, CGSize) -> AnyView = { _, _ in AnyView(EmptyView()) }
+        private var browsingAnchor: TrayWarehouseAnchor?
         private var suspendedAnchor: TrayWarehouseAnchor?
+
+        func userScrolled(in scroll: CaptureAwareScrollView) {
+            guard !updating, !scroll.captureActive else { return }
+            let offset = scroll.contentView.bounds.minY
+            // didLiveScroll covers wheel, trackpad and native scroller input.
+            // Layout/clamp notifications must not select a different row mate
+            // after an arrival moved the retained image into the second column.
+            browsingAnchor = geometry?.anchor(at: offset)
+            module?.recordScrollOffset(offset)
+        }
 
         func update(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
             guard let collection = scroll.documentView as? NSCollectionView,
@@ -151,7 +162,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             updateGeneration &+= 1
             let generation = updateGeneration
             let oldOffset = scroll.contentView.bounds.minY
-            var anchor = geometry?.anchor(at: oldOffset)
+            var anchor = browsingAnchor
             let endedCapture = !value.captureActive && scroll.captureActive
             if value.captureActive && !scroll.captureActive { suspendedAnchor = anchor }
             if endedCapture {
@@ -168,6 +179,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 let neighbours = Array(slots.dropFirst(old + 1)) + Array(slots.prefix(old).reversed())
                 anchor = neighbours.first(where: value.slots.contains).map { .init(slot: $0, offsetWithinRow: saved.offsetWithinRow) }
             }
+            if !value.captureActive { browsingAnchor = anchor }
             let changed = slots != value.slots
             slots = value.slots
             // New reusable NSHostingViews form their own environment roots.

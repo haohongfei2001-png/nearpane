@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import RiftletCore
 @testable import NearpaneTray
@@ -109,6 +110,45 @@ struct TrayWarehouseTests {
         let empty = TrayWarehouseScrollGeometry(slots: [.camera, .folder], cell: geometry.cell,
             gap: 6, padding: 6, compactEntryHeight: 40)
         #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
+    }
+
+    @Test func arrivalThenExpiryKeepsTheSameHistoricalImageUntilTheUserScrolls() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-anchor-sequence-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
+        let coordinator = TrayWarehouseScroll.Coordinator()
+        let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: 144))
+        scroll.borderType = .noBorder; scroll.hasHorizontalScroller = false
+        scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+        let collection = NSCollectionView(), layout = NSCollectionViewFlowLayout()
+        collection.collectionViewLayout = layout
+        collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+        collection.dataSource = coordinator; collection.delegate = coordinator
+        scroll.documentView = collection; coordinator.scroll = scroll
+        let ids = (0..<16).map { _ in UUID() }, incoming = UUID()
+        let original: [TrayContentSlot] = [.shot(ids[2]), .shot(ids[1]), .shot(ids[0]), .camera] + ids.dropFirst(3).map(TrayContentSlot.shot)
+        let arrival: [TrayContentSlot] = [.shot(ids[1]), .shot(ids[0]), .shot(incoming), .camera] + ids.dropFirst(2).map(TrayContentSlot.shot)
+        let expired: [TrayContentSlot] = [.camera, .folder, .shot(incoming)] + ids.map(TrayContentSlot.shot)
+        func update(_ slots: [TrayContentSlot], compact: CGFloat? = nil) {
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 240, height: 144),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: compact, hasOverflow: true, captureActive: false) { _, _ in AnyView(EmptyView()) }, in: scroll)
+        }
+        func relativeY(_ slots: [TrayContentSlot]) throws -> CGFloat {
+            let index = try #require(slots.firstIndex(of: .shot(ids[3])))
+            let frame = try #require(layout.layoutAttributesForItem(at: IndexPath(item: index, section: 0))).frame
+            return frame.minY - scroll.contentView.bounds.minY
+        }
+        update(original)
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: 160)); coordinator.userScrolled(in: scroll)
+        let before = try relativeY(original)
+        update(arrival) // The retained image moves from the first to the second column.
+        #expect(abs(try relativeY(arrival) - before) <= 0.5)
+        update(expired, compact: 40) // It moves back to the first column on the following row.
+        #expect(abs(try relativeY(expired) - before) <= 0.5)
+        scroll.contentView.scroll(to: .zero); coordinator.userScrolled(in: scroll)
+        update(arrival)
+        #expect(scroll.contentView.bounds.minY == 0) // A real return to latest clears the retained anchor.
     }
 
     @Test func activeCaptureShowsTheWholeCancelCellWhenOnlyOneContentRowFits() throws {
