@@ -5,10 +5,19 @@ import Foundation
 import NearpaneCore
 import Security
 
+private struct EncodedMinimizationSibling: Sendable {
+    let request: Data
+    let input: [UInt32]
+}
+
 /// The worker remains the original native engine owner if the Host exits. Closing
 /// either pipe starts release-only cleanup from its retained AX objects. There is
 /// deliberately no same-process fallback and no reconstruction from saved IDs.
 actor SpacesEngineWorker {
+    struct MinimizationSibling: Sendable {
+        let descriptor: NativeStageEngineRequest
+        let inputCounters: [UInt32]
+    }
     nonisolated let acquisitionEpoch: UInt64 = 1
     private nonisolated let channel: SpacesWorkerChannel
 
@@ -31,7 +40,7 @@ actor SpacesEngineWorker {
                          timeoutMilliseconds: 9_000, expectedEpoch: expectedEpoch)
     }
     func submit(_ input: NativeStageEngineRequest, timeoutMilliseconds: UInt32 = 1000,
-                expectedEpoch: UInt64? = nil) async throws -> NativeStageEngineReceipt {
+                expectedEpoch: UInt64? = nil, minimizationSibling: MinimizationSibling? = nil) async throws -> NativeStageEngineReceipt {
         let priority = Task.currentPriority, started = ProcessInfo.processInfo.systemUptime
         try Task.checkCancellation()
         guard input.backend == NP_SPACES else { throw NativeStageEngineError.correlation }
@@ -62,6 +71,11 @@ actor SpacesEngineWorker {
             "timeoutMilliseconds": timeoutMilliseconds])
         var raw = NativeStageWindowEngine.encode(input, timeout: timeoutMilliseconds, epoch: epoch)
         let payload = withUnsafeBytes(of: &raw) { Data($0) }, channel = channel
+        let siblingBytes = minimizationSibling.map {
+            var sibling = NativeStageWindowEngine.encode($0.descriptor, timeout: timeoutMilliseconds, epoch: epoch)
+            return EncodedMinimizationSibling(request: withUnsafeBytes(of: &sibling) { Data($0) }, input: $0.inputCounters)
+        }
+        let operation = UInt32(siblingBytes == nil ? NP_SW_SUBMIT : NP_SW_SUBMIT_MINIMIZED_SIBLING)
         let submitCreated = ProcessInfo.processInfo.systemUptime
         let accepted = try await Task.detached(priority: priority) {
             let entered = ProcessInfo.processInfo.systemUptime
@@ -69,7 +83,7 @@ actor SpacesEngineWorker {
                 "epoch": epoch, "requestStartUptime": started, "taskCreatedUptime": submitCreated,
                 "taskStartedUptime": entered, "queueMS": (entered - submitCreated) * 1000,
                 "taskPriority": Task.currentPriority.rawValue])
-            return try channel.exchange(UInt32(NP_SW_SUBMIT), request: payload)
+            return try channel.exchange(operation, request: payload, minimizationSibling: siblingBytes)
         }.value
         guard accepted.transport == NP_OK, accepted.ticket > 0 else {
             throw NativeStageEngineError.transport(accepted.transport)
@@ -275,7 +289,8 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
         do { try send(packet(operation, serial: 0, ticket: ticket), seconds: 0.1) }
         catch { abort() }
     }
-    private func packet(_ operation: UInt32, serial: UInt64, ticket: UInt64, request: Data? = nil) throws -> Data {
+    private func packet(_ operation: UInt32, serial: UInt64, ticket: UInt64,
+                        request: Data? = nil, minimizationSibling: EncodedMinimizationSibling? = nil) throws -> Data {
         var message = NPSpacesWorkerRequest()
         message.magic = UInt32(NP_SW_MAGIC); message.version = UInt32(NP_SW_VERSION)
         message.operation = operation; message.size = UInt32(MemoryLayout<NPSpacesWorkerRequest>.size)
@@ -284,6 +299,18 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
             guard request.count == MemoryLayout<NPRequest>.size else { throw Failure.protocolMismatch }
             message.request = request.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) }
         }
+        if operation == NP_SW_SUBMIT_MINIMIZED_SIBLING {
+            guard message.request.operation == NP_HIDE_MINIMIZED, let minimizationSibling,
+                  minimizationSibling.request.count == MemoryLayout<NPRequest>.size, minimizationSibling.input.count == 5 else { throw Failure.protocolMismatch }
+            var pair = NPSpacesSiblingWorkerRequest()
+            message.size = UInt32(MemoryLayout<NPSpacesSiblingWorkerRequest>.size)
+            pair.command = message
+            pair.sibling = minimizationSibling.request.withUnsafeBytes { $0.loadUnaligned(as: NPRequest.self) }
+            let input = minimizationSibling.input
+            pair.hid = (input[0], input[1], input[2], input[3], input[4])
+            return withUnsafeBytes(of: &pair) { Data($0) }
+        }
+        guard minimizationSibling == nil else { throw Failure.protocolMismatch }
         return withUnsafeBytes(of: &message) { Data($0) }
     }
     private func send(_ data: Data, seconds: TimeInterval) throws {
@@ -332,7 +359,7 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
               reply.reserved == 0 else { throw Failure.protocolMismatch }
         return reply
     }
-    func exchange(_ operation: UInt32, ticket: UInt64 = 0, request: Data? = nil) throws -> SpacesWorkerResponse {
+    func exchange(_ operation: UInt32, ticket: UInt64 = 0, request: Data? = nil, minimizationSibling: EncodedMinimizationSibling? = nil) throws -> SpacesWorkerResponse {
         exchangeLock.lock(); defer { exchangeLock.unlock() }
         do {
             _ = try currentEpoch()
@@ -343,10 +370,10 @@ private final class SpacesWorkerChannel: @unchecked Sendable {
                 ready = true
             }
             serial += 1
-            try send(packet(operation, serial: serial, ticket: ticket, request: request), seconds: 1)
+            try send(packet(operation, serial: serial, ticket: ticket, request: request, minimizationSibling: minimizationSibling), seconds: 1)
             let reply = try receive()
             guard reply.operation == operation, reply.serial == serial,
-                  operation == NP_SW_SUBMIT || reply.ticket == ticket,
+                  operation == NP_SW_SUBMIT || operation == NP_SW_SUBMIT_MINIMIZED_SIBLING || reply.ticket == ticket,
                   reply.epoch > 0 || operation == NP_SW_CLOSE && reply.transport == NP_OK
             else { throw Failure.protocolMismatch }
             stateLock.lock(); epoch = max(epoch, reply.epoch); stateLock.unlock()

@@ -75,7 +75,15 @@ import NearpaneCore
         // new budget beginning when its clear-min receipt reaches the Host.
         let observationDeadline = nativeOperation == UInt32(NP_HIDE_MINIMIZED)
             ? ProcessInfo.processInfo.systemUptime + Double(timeout) / 1000 : nil
-        let result = try await engine.submit(request, timeoutMilliseconds: timeout, expectedEpoch: expected)
+        let sibling = nativeOperation == UInt32(NP_HIDE_MINIMIZED) ? command.minimizationSibling.map {
+            let descriptor = NativeStageEngineRequest(backend: UInt32(NP_SPACES), operation: UInt32(NP_READBACK),
+                intent: command.intent, group: $0.group, scope: command.scope, member: $0.member,
+                lifetime: $0.state.lifetime, generation: command.generation, window: $0.state.window,
+                nativeID: command.nativeID ?? 0, frame: $0.state.frame)
+            return SpacesEngineWorker.MinimizationSibling(descriptor: descriptor, inputCounters: $0.inputCounters)
+        } : nil
+        let result = try await engine.submit(request, timeoutMilliseconds: timeout, expectedEpoch: expected,
+                                             minimizationSibling: sibling)
         guard try engine.currentEpoch() == expected else { throw StageSwitchError.interrupted }
         return Self.reply(result, minimizationObservationDeadline: observationDeadline)
     }

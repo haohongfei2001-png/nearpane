@@ -1180,6 +1180,11 @@ import NearpaneOrdinaryWindowRuntime
             }
             created?.confirmedMinimization = { [weak self] in await self?.confirmedMinimization(owner: owner) }
             created?.minimizationIsCurrent = { [weak self] intent in self?.minimizationIsCurrent(intent, owner: owner) == true }
+            created?.minimizationInputCounters = { [weak self] intent in
+                guard let self, self.minimizationIsCurrent(intent, owner: owner) else { return nil }
+                let target = intent.window
+                return self.minimizations[.init(pid: target.pid, birth: target.birth, number: target.number)]?.input
+            }
             created?.observeMinimizationTransition = { [weak self] state in
                 await self?.observeMinimizationTransition(state, owner: owner)
             }

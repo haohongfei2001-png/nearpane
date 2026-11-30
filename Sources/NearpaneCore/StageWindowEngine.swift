@@ -321,6 +321,7 @@ struct PreparedStageActivation {
     public var minimizationPending: @MainActor () -> Bool = { false }
     public var confirmedMinimization: @MainActor () async -> StageWindowMinimization? = { nil }
     public var minimizationIsCurrent: @MainActor (StageWindowMinimization) -> Bool = { _ in false }
+    public var minimizationInputCounters: @MainActor (StageWindowMinimization) -> [UInt32]? = { _ in nil }
     public var observeMinimizationTransition: @MainActor (StageWindowState) async -> StageWindowMinimization? = { _ in nil }
     public var armFinalMinimizationRead: @MainActor (StageWindowSample, StageMetadataReadScope) -> StageFinalMinimizationRead? = { _, _ in nil }
     public var beginMinimizationRetirement: (@MainActor (StageWindowCommand, StageMetadataReadScope) -> StageWindowMinimization?)?
@@ -662,6 +663,11 @@ struct PreparedStageActivation {
             guard owner.backend == .spaces, !c.restoring else { throw StageSwitchError.ownership }
         }
         func eligible(settling: Bool = false) -> Bool {
+            if let sibling = c.minimizationSibling {
+                guard let retirement, let metadata, hasMetadataReadScope(metadata),
+                      minimizationIsCurrent(retirement.intent), mayManage(sibling.state),
+                      !newerSelectionWaiting() else { return false }
+            }
             let ownsIntent = intentIsCurrent() || (settling && newerSelectionWaiting())
             return !closed && mayManage(c.before) &&
             (settling || c.restoring || !minimizationPending() ||
@@ -689,6 +695,15 @@ struct PreparedStageActivation {
               pre.windows[c.before.window] == c.before else { throw StageSwitchError.interrupted }
         let adoptingMinimized = owner.backend == .spaces && c.action == .hide && c.before.visibility == .minimized && !c.restoring
         if adoptingMinimized { try pre.requireMinimizationHandoff(for: c.before.window) }
+        if let sibling = c.minimizationSibling {
+            let state = sibling.state
+            guard adoptingMinimized, let retirement, state.visibility == .visible, state.hiddenSpaceID == nil,
+                  state.window != c.before.window, state.window.pid == c.before.window.pid, state.window.birth == c.before.window.birth,
+                  sibling.member != c.member, sibling.group != c.group, retirement.intent.window == c.before.window,
+                  retirement.baseline.focus == state.window, retirement.baseline.windows[state.window] == state,
+                  pre.focus == state.window, pre.foreignFocusScope == nil, pre.windows[state.window] == state
+            else { throw StageSwitchError.ownership }
+        }
         try requireUnsentIntent()
         var lastReadSequence = pre.sequence
         // Restoration can survive a revoked event tap/failed probe; the old worker must still explicitly

@@ -1999,7 +1999,7 @@ import Testing
         #expect(fixture.effects.map(\.0) == (boundary == "unknown-hide" ? [3] : [3, 5]))
     }
 
-    @Test(arguments: ["handoff", "lost-on-second-read", "different-owner"])
+    @Test(arguments: ["handoff", "lost-on-second-read", "different-owner", "revoked-input"])
     func anIdlePairRequiresTheOriginalSiblingOnBothPhysicalReads(_ outcome: String) async throws {
         let (profile, store, _, fixture, groups) = try setup(3)
         defer { try? FileManager.default.removeItem(at: profile) }
@@ -2022,6 +2022,18 @@ import Testing
             idleSibling: expected)
         session.minimizationIsCurrent = { $0 == intent }
         session.confirmedMinimization = { intent }
+        session.minimizationInputCounters = { event in
+            event == intent && outcome != "revoked-input" ? [3, 7, 5, 1, 4] : nil
+        }
+        session.beginMinimizationRetirement = { command, metadata in
+            #expect(metadata.purpose == .hide && fixture.metadataActive == [metadata])
+            #expect(command.minimizationSibling?.group == pair.id && command.minimizationSibling?.group != command.group)
+            #expect(command.minimizationSibling?.member == pair.members.first(where: { $0.windowHint == sibling })?.id)
+            #expect(command.minimizationSibling?.state == observed.baseline.windows[sibling])
+            #expect(command.minimizationSibling?.inputCounters == [3, 7, 5, 1, 4])
+            #expect(command.before.window == first && command.before.visibility == .minimized)
+            return intent
+        }
         fixture.focus = sibling
         fixture.beforeMinimizationRead = {
             if outcome == "lost-on-second-read", fixture.minimizationReads.count == 1 { fixture.focus = nil }
@@ -2030,11 +2042,11 @@ import Testing
         let transition = StageMinimizationRevalidation(intent: intent, baseline: observed.baseline)
         if outcome == "handoff" {
             try await controller.retireMinimized(first, in: fixture.scope, revalidation: transition, current: { true })
-            #expect(fixture.minimizationReads.count == 2 && fixture.minimizationCommits == 1)
+            #expect(fixture.minimizationReads.count == 4 && fixture.minimizationCommits == 2)
             #expect(fixture.effects.count == effects + 1 && fixture.focus == sibling)
             #expect(try readJournal(profile).pending == nil)
         } else {
-            await #expect(throws: StageSwitchError.ownership) {
+            await #expect(throws: outcome == "revoked-input" ? StageSwitchError.interrupted : .ownership) {
                 try await controller.retireMinimized(first, in: fixture.scope, revalidation: transition, current: { true })
             }
             #expect(fixture.effects.count == effects && fixture.minimizationCommits == 0)

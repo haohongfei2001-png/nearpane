@@ -95,6 +95,14 @@ public struct StageWindowCommand: Equatable, Sendable {
     public let intent, group, member, generation: UUID
     public let scope: StageGroupScope, nativeID: UInt64?, action: StageWindowAction, before: StageWindowState
     public let restoring: Bool, restoreFrame: SurfaceRect?
+    /// The other enrolled member that received native focus after the yellow
+    /// action. This identity is valid only on the original minimized HIDE.
+    public struct MinimizationSibling: Equatable, Sendable {
+        public let group, member: UUID
+        public let state: StageWindowState
+        public let inputCounters: [UInt32]
+    }
+    public internal(set) var minimizationSibling: MinimizationSibling? = nil
 }
 
 public extension StageWindowSession {
@@ -498,6 +506,23 @@ public enum StageSwitchError: LocalizedError, Equatable {
                   existing.members.count == 1 || !ledger.owned.contains(where: { $0.group == existing.id })
             else { throw StageSwitchError.ownership }
             try first.requireMinimizationHandoff(for: window)
+            var sibling: StageWindowCommand.MinimizationSibling?
+            if let transition, let focused = first.focus, focused != window,
+               focused.pid == window.pid, focused.birth == window.birth, first.foreignFocusScope == nil,
+               existing.verifiedActive == true, existing.needsReorganization != true, existing.members.count == 2,
+               let partner = existing.members.first(where: { $0.windowHint == focused }),
+               let state = first.windows[focused], state.visibility == .visible, state.hiddenSpaceID == nil,
+               transition.baseline.focus == window, transition.baseline.windows[focused] == state,
+               store.isBound(partner, to: state.lifetime), session.mayManage(state) {
+                // Copy the input retained at the original notice, after the Host revalidates
+                // that exact receiver and revision. The worker checks it again after queueing.
+                guard current(), let input = (session as? StageEngineSession)?.minimizationInputCounters(transition.intent),
+                      input.count == 5 else { throw StageSwitchError.interrupted }
+                sibling = .init(group: existing.id, member: partner.id, state: state, inputCounters: input)
+            }
+            if let required = transition?.intent.expectedSibling, sibling?.state.window != required {
+                throw StageSwitchError.ownership
+            }
             let directory = store.directory, intent = UUID(), primitive = UUID()
             func recordPending(group: UUID, member: UUID) throws {
                 try update {
@@ -524,8 +549,15 @@ public enum StageSwitchError: LocalizedError, Equatable {
                 throw StageSwitchError.ownership
             }
             if group.id != existing.id { try recordPending(group: group.id, member: member.id) }
-            let command = StageWindowCommand(intent:primitive, group:group.id, member:member.id, generation:first.generation,
+            var command = StageWindowCommand(intent:primitive, group:group.id, member:member.id, generation:first.generation,
                 scope:scope, nativeID:native, action:.hide, before:before, restoring:false, restoreFrame:nil)
+            if let sibling {
+                guard group.id != sibling.group, let remaining = store.groups(in: scope).first(where: { $0.id == sibling.group }),
+                      remaining.members.count == 1, let partner = remaining.members.first, partner.id == sibling.member,
+                      partner.windowHint == sibling.state.window, store.isBound(partner, to: sibling.state.lifetime)
+                else { throw StageSwitchError.ownership }
+                command.minimizationSibling = sibling
+            }
             var original = before; original.visibility = .visible
             return .init(first: first, command: command, original: original, layout: layout, directory: store.directory)
         }

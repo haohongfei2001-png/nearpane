@@ -82,6 +82,10 @@ uint32_t np_engine_create_qualified(uint32_t backend, const uint8_t *evidence, u
 bool np_engine_evidence_is_reviewed(uint32_t backend, const uint8_t *evidence);
 uint32_t np_engine_epoch(uint64_t handle, uint64_t *epoch);
 uint32_t np_engine_submit(uint64_t handle, const NPRequest *, uint64_t *ticket);
+/* Single HIDE_MINIMIZED ticket. The READBACK-shaped sibling is a description
+ * of the original visible receiver; it is never independently submitted. */
+uint32_t np_engine_submit_minimized_with_sibling(uint64_t handle, const NPRequest *original,
+                                                const NPRequest *sibling, const uint32_t original_hid[5], uint64_t *ticket);
 /* Older callers cannot submit a product HIDE without the per-lease observation channel. */
 uint32_t np_engine_submit_guarded_corner_hide(uint64_t handle, const NPRequest *, int32_t guardian_pid,
                                             uint64_t guardian_birth, uint64_t *ticket);
