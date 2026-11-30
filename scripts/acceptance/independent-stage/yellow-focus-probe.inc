@@ -122,15 +122,20 @@ static NSArray *yellowCounts(void) {
     }
     return rows;
 }
-static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,AXUIElementRef receiver,YellowNumberReader reader) {
+static BOOL yellowKeyFront(NSDictionary *front,NSDictionary *target,BOOL noFocusedWindow) {
+    return [front[@"known"] boolValue]&&[front[@"workspacePID"] isEqual:target[@"pid"]]&&
+        [front[@"workspaceBirth"] isEqual:target[@"birth"]]&&
+        [front[noFocusedWindow?@"confirmedAXNoValue":@"sameOriginalAXObject"] boolValue];
+}
+static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,BOOL noFocusedWindow,AXUIElementRef receiver,YellowNumberReader reader) {
     NSArray *before=yellowCounts();NSDictionary *front=yellowFront(target,receiver,reader);
     uint64_t marker=INT64_C(0x4E50000000000000)|strtoull([runNonce substringToIndex:8].UTF8String,NULL,16);
     BOOL scoped=before.count==targets.count && fixtureConsoleAvailable()&&CGPreflightPostEventAccess()&&
-        [front[@"known"] boolValue]&&[front[@"sameOriginalAXObject"] boolValue];
+        yellowKeyFront(front,target,noFocusedWindow);
     for(NSDictionary *row in before)scoped=scoped&&[row[@"marker"] unsignedLongLongValue]==marker;
     NSDictionary *endpoint=hidden?yellowSample(target,receiver,reader):observe(target,home.id,YES);
     scoped=scoped&&[endpoint[hidden?@"complete":@"verified"] boolValue];
-    if(hidden)scoped=scoped&&[endpoint[@"front"][@"sameOriginalAXObject"] boolValue];
+    if(hidden)scoped=scoped&&yellowKeyFront(endpoint[@"front"],target,noFocusedWindow);
     if(!scoped)return @{@"sent":@NO,@"front":front,@"endpoint":endpoint};
     CGEventSourceRef src=CGEventSourceCreate(kCGEventSourceStatePrivate);
     CGEventRef down=src?CGEventCreateKeyboardEvent(src,79,true):NULL,up=src?CGEventCreateKeyboardEvent(src,79,false):NULL;
@@ -161,10 +166,72 @@ static NSDictionary *sendYellowKey(NSDictionary *target,BOOL hidden,AXUIElementR
     }
     NSDictionary *closing=hidden?yellowSample(target,receiver,reader):observe(target,home.id,YES);
     BOOL stable=[closing[hidden?@"complete":@"verified"] boolValue];
-    if(hidden)stable=stable&&[closing[@"front"][@"sameOriginalAXObject"] boolValue];
+    if(hidden)stable=stable&&(yellowKeyFront(closing[@"front"],target,noFocusedWindow)||
+        (noFocusedWindow&&yellowKeyFront(closing[@"front"],target,NO)));
     return @{@"sent":@(sent),@"timestamp":@(posted),@"before":before,@"after":after?:@[],@"receiverWindows":received,
         @"appDeliveries":@(appHits),@"appUnassignedDeliveries":@(unassigned),@"preInputPhysical":endpoint,@"postInputPhysical":closing,
         @"verified":@(sent&&fresh&&stable&&appHits==1&&received.count<=1)};
+}
+
+static NSDictionary *yellowAXMain(AXUIElementRef receiver) {
+    CFTypeRef value=NULL;
+    AXError code=AXUIElementCopyAttributeValue(receiver,kAXMainAttribute,&value);
+    BOOL known=code==kAXErrorSuccess&&value&&CFGetTypeID(value)==CFBooleanGetTypeID();
+    NSDictionary *row=@{@"read":@(code),@"known":@(known),@"main":known?@(CFBooleanGetValue(value)):NSNull.null};
+    if(value)CFRelease(value);
+    return row;
+}
+// Separate experiment on the same retained fixture receiver after a verified
+// hidden key delivery. No other app/window is chosen as the focus destination.
+static NSDictionary *yellowResignMain(NSDictionary *target,AXUIElementRef receiver,YellowNumberReader reader) {
+    NSMutableDictionary *test=[@{@"outcome":@"preconditionUnconfirmed",@"writeAttempted":@NO,
+        @"usedForRetirement":@NO} mutableCopy];
+    NSDictionary *main=yellowAXMain(receiver);
+    Boolean settable=false;
+    AXError canSet=AXUIElementIsAttributeSettable(receiver,kAXMainAttribute,&settable);
+    test[@"beforeAXMain"]=main;test[@"settableRead"]=@(canSet);test[@"settable"]=@(settable);
+    NSDictionary *prior=yellowSample(target,receiver,reader);
+    test[@"beforeWrite"]=prior;
+    if(![prior[@"complete"] boolValue]||!yellowKeyFront(prior[@"front"],target,NO)||!fixtureConsoleAvailable())return test;
+    if([main[@"read"] intValue]==kAXErrorAttributeUnsupported||canSet==kAXErrorAttributeUnsupported||
+       (canSet==kAXErrorSuccess&&!settable)) {test[@"outcome"]=@"originalAXMainNotWritable";return test;}
+    if(![main[@"known"] boolValue]||canSet!=kAXErrorSuccess)return test;
+    test[@"writeAttempted"]=@YES;test[@"writeStart"]=@(yellowNow());
+    AXError write=AXUIElementSetAttributeValue(receiver,kAXMainAttribute,kCFBooleanFalse);
+    double ended=yellowNow();test[@"writeEnd"]=@(ended);test[@"writeCode"]=@(write);
+    // Wait only for two diagnostic fixture heartbeats on the post-write side.
+    // This clock is independent of the already expired retirement ticket.
+    pump(.10);
+    NSDictionary *first=yellowSample(target,receiver,reader);
+    test[@"firstAfterWrite"]=first;
+    test[@"afterAXMain"]=yellowAXMain(receiver);
+    pump(.10);
+    NSDictionary *second=yellowSample(target,receiver,reader);
+    test[@"secondAfterWrite"]=second;
+    if(![first[@"complete"] boolValue]||![second[@"complete"] boolValue]||
+       [first[@"fixture"][@"uptime"] doubleValue]<=ended||
+       [second[@"fixture"][@"uptime"] doubleValue]<=[first[@"fixture"][@"uptime"] doubleValue]) {
+        test[@"outcome"]=@"postWriteEvidenceIncomplete";return test;
+    }
+    if(write!=kAXErrorSuccess){test[@"outcome"]=@"AXMainWriteReturnedError";return test;}
+    if(yellowKeyFront(first[@"front"],target,NO)&&yellowKeyFront(second[@"front"],target,NO)) {
+        test[@"outcome"]=@"originalHiddenAXFocusRetainedAfterWrite";return test;
+    }
+    // After a focus change a session key is permissible only when both reads
+    // positively identify the original fixture as frontmost with no AX window.
+    if(!yellowKeyFront(first[@"front"],target,YES)||!yellowKeyFront(second[@"front"],target,YES)) {
+        test[@"outcome"]=@"focusChangedWithoutScopedInputDestination";return test;
+    }
+    NSDictionary *routing=sendYellowKey(target,YES,YES,receiver,reader);
+    test[@"afterWriteRouting"]=routing;
+    test[@"outcome"]=@"postWriteKeyboardRoutingUnknown";
+    if([routing[@"verified"] boolValue]) {
+        if([routing[@"receiverWindows"] isEqual:@[target[@"number"]]])test[@"outcome"]=@"originalHiddenWindowStillReceivedKey";
+        else if([routing[@"receiverWindows"] count])test[@"outcome"]=@"otherHiddenWindowReceivedKey";
+        else if([routing[@"appUnassignedDeliveries"] integerValue]==1)
+            test[@"outcome"]=@"fixtureAppReceivedKeyWithoutDocumentAfterAXMainWrite";
+    }
+    return test;
 }
 
 // The full Host trace placed the HIDE submit 616.7ms after the actual
@@ -347,13 +414,19 @@ static NSDictionary *runYellowFocus(NSDictionary *config) {
                 [env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
                 [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"];
             if(allowed){
-                NSDictionary *hidden=sendYellowKey(target,YES,receiver,reader);result[@"hiddenRoutingExperiment"]=hidden;
+                NSDictionary *hidden=sendYellowKey(target,YES,NO,receiver,reader);result[@"hiddenRoutingExperiment"]=hidden;
                 result[@"outcome"]=@"keyboardRoutingUnknown";
+                NSDictionary *lastRouting=hidden;
+                if([hidden[@"verified"] boolValue]&&[hidden[@"receiverWindows"] isEqual:@[target[@"number"]]]) {
+                    NSDictionary *main=yellowResignMain(target,receiver,reader);
+                    result[@"hiddenAXMainExperiment"]=main;
+                    if([main[@"afterWriteRouting"][@"sent"] boolValue])lastRouting=main[@"afterWriteRouting"];
+                }
                 BOOL returned=show(target,@"yellow-focus/post-experiment-return");
                 if(returned&&[hidden[@"sent"] boolValue]&&prepareFixtureFocus(target,@"yellow-focus/positive-control")){
-                    NSDictionary *positive=sendYellowKey(target,NO,receiver,reader);result[@"visiblePositiveControl"]=positive;
+                    NSDictionary *positive=sendYellowKey(target,NO,NO,receiver,reader);result[@"visiblePositiveControl"]=positive;
                     NSArray *original=@[target[@"number"]],*received=hidden[@"receiverWindows"];
-                    BOOL countsContinuous=YES;NSArray *afterHidden=hidden[@"after"],*beforeControl=positive[@"before"];
+                    BOOL countsContinuous=YES;NSArray *afterHidden=lastRouting[@"after"],*beforeControl=positive[@"before"];
                     for(NSUInteger i=0;i<targets.count;i++){
                         if(i>=afterHidden.count||i>=beforeControl.count){countsContinuous=NO;break;}
                         for(NSString *k in @[@"pid",@"birth",@"number",@"appCount",@"unassignedCount",@"windowCount"])

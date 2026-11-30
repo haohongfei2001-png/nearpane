@@ -15,6 +15,8 @@
 
 实体 Mac 断开副屏后实测只剩一个普通 current。台前调度开启时独立控制器在窗口写入前拒绝，正式 Host 无选择输入。临时关闭并回读后，f722 独立引擎 `FOREIGN_ENGINE_PASS`（含黄色按钮）；正式 Host 的第一次 AXPress 已受理，但在启动 worker 前拒绝 profile：Foundation 将验收用 `/private/tmp/…` 规范为 `/tmp/…`。71 轮未见切换，原三窗已双确认归还，14 个原 Space 与原台前调度开关已恢复。无可报告的成功选择耗时。此项归因与云端黄色焦点不同。
 
+**已裁决隐藏焦点属于真实输入目标。** [run 46407897416](https://github.com/haohongfei2001-png/nearpane/actions/runs/46407897416) 在原票截止后重新确认独立实验所需身份、前台和 membership。原隐藏窗口 50 收到一次带标记的 F18；其后至正对照之前各窗口和应用计数稳定；SHOW 归还后的同一窗口又收到一次正对照。两次都是一次应用派发、一次同窗收件，未记录正文。该次诊断与清理成功，正式产品仍须修复 clear-min 焦点交接。[原始收据](../verification/independent-stage/yellow-focus-46407897416/manifest.json)。
+
 ## 1. 范围与基线
 
 - 原 PR：https://github.com/haohongfei2001-png/nearpane/pull/16
