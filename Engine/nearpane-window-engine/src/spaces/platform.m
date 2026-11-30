@@ -717,11 +717,54 @@ int32_t np_stage_is_minimized(void *handle) {
     // distinct; no caller may interpret an AX error as false.
     return state<0 && result==kAXErrorCannotComplete ? (int32_t)result : state;
 }
-int32_t np_stage_set_minimized(void *handle,uint32_t n,int32_t pid,uint64_t started,uint32_t minimized) {
-    if (!handle || minimized>1 || !np_stage_check_bound_minimized(handle,n,pid,started,0))return 0;
-    return AXUIElementSetAttributeValue((AXUIElementRef)handle,kAXMinimizedAttribute,
-        minimized?kCFBooleanTrue:kCFBooleanFalse)==kAXErrorSuccess ? 1 : -1;
-}
 void np_stage_release(void *handle) { if (handle) CFRelease((CFTypeRef)handle); }
 #include "launch-panel.inc"
+// Keep the exact AX object as well as its CG identity. A positively empty
+// AXFocusedWindow on the original application has no receiver to preserve.
+void *np_stage_minimized_focus(uint32_t n,int32_t pid,uint64_t started) {
+    @autoreleasepool {
+        pid_t front=0;uint64_t generation=0;uint32_t window=0;AXUIElementRef receiver=NULL;
+        if(!n || pid<=1 || !started || birth(pid)!=started)return NULL;
+        if(!readFocusObservation(&front,&generation,&window,&receiver,NULL,NULL,YES)) {
+            if(getenv("NP_SPACES_LAUNCH_TRACE")) {
+                pid_t current=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
+                fprintf(stderr,"{\"event\":\"spacesMinimizedFocusUnavailable\",\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"targetBirthAfter\":%llu,\"frontPIDAfter\":%d,\"frontBirthAfter\":%llu}\n",
+                    n,pid,(unsigned long long)started,(unsigned long long)birth(pid),current,(unsigned long long)birth(current));
+            }
+            return NULL;
+        }
+        BOOL valid=receiver && front!=getpid() && window!=n;
+        if(valid && window) {
+            NPStageWindow row={0};
+            valid=np_stage_window(window,&row)==1 && row.pid==front && row.birth==generation &&
+                row.onboard==1 && row.layer_zero==1 && np_stage_is_minimized((void *)receiver)==0;
+        } else if(valid) {
+            // readFocusObservation returns a non-window object only for a
+            // positively verified system Finder desktop.
+            valid=front!=pid;
+        }
+        valid=valid && NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==front &&
+            birth(front)==generation && birth(pid)==started;
+        if(getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesMinimizedFocus\",\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"frontPID\":%d,\"frontBirth\":%llu,\"focusWindow\":%u,\"hasReceiver\":%s,\"accepted\":%s}\n",
+            n,pid,(unsigned long long)started,front,(unsigned long long)generation,window,
+            receiver?"true":"false",valid?"true":"false");
+        if(!valid){if(receiver)CFRelease(receiver);return NULL;}
+        return (void *)CFBridgingRetain(@[@(front),@(generation),@(window),CFBridgingRelease(receiver)]);
+    }
+}
+int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t n,int32_t pid,uint64_t started) {
+    if(!focus)return 0;
+    void *current=np_stage_minimized_focus(n,pid,started);
+    if(!current)return 0;
+    BOOL same=CFEqual((CFTypeRef)focus,(CFTypeRef)current);
+    CFRelease((CFTypeRef)current);return same?1:0;
+}
+int32_t np_stage_clear_minimized(void *handle,uint32_t n,int32_t pid,uint64_t started,void *focus,
+    const void *authority,int32_t (*allowed)(const void *)) {
+    if(!handle || np_stage_adopt_minimized(handle,n,pid,started)!=1 ||
+        !np_stage_confirm_minimized_focus(focus,n,pid,started) || !authority || !allowed || !allowed(authority))return 0;
+    return AXUIElementSetAttributeValue((AXUIElementRef)handle,kAXMinimizedAttribute,kCFBooleanFalse)
+        ==kAXErrorSuccess ? 1 : -1;
+}
 #include "installed-fixture.inc"

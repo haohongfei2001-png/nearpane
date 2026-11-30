@@ -41,7 +41,10 @@ int32_t np_stage_adopt_minimized(void *handle,uint32_t number,int32_t pid,uint64
 // 0/1 are positive Boolean reads. -25204 preserves AXCannotComplete;
 // other missing/invalid observations return -1 and never imply false.
 int32_t np_stage_is_minimized(void *handle);
-int32_t np_stage_set_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth,uint32_t minimized);
+void *np_stage_minimized_focus(uint32_t number,int32_t pid,uint64_t birth);
+int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t number,int32_t pid,uint64_t birth);
+int32_t np_stage_clear_minimized(void *handle,uint32_t number,int32_t pid,uint64_t birth,void *focus,
+    const void *authority,int32_t (*allowed)(const void *));
 void np_stage_release(void *handle);
 // focus_same remains Boolean. Only a read of the retained original Finder desktop
 // can separately report AXRole CannotComplete; that error never grants focus.

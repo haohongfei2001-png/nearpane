@@ -184,11 +184,11 @@ static BOOL finderDesktopFocus(NSRunningApplication *front,AXUIElementRef app,AX
     if(role)CFRelease(role);if(parent)CFRelease(parent);if(containing)CFRelease(containing);if(rawWindows)CFRelease(rawWindows);
     return accepted;
 }
-static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *desktop,
-                                 NPSpacesLaunchToken *expected,int32_t *readError) {
-    if(desktop)*desktop=NULL;
+static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *receiver,
+                                 NPSpacesLaunchToken *expected,int32_t *readError,BOOL retainWindow) {
+    if(receiver)*receiver=NULL;
     if(readError)*readError=0;
-    AXUIElementRef retainedDesktop=NULL;
+    AXUIElementRef retainedReceiver=NULL;
     BOOL unavailableRole=NO;
     if(!focusSession())return NO;
     NSRunningApplication *front=NSWorkspace.sharedWorkspace.frontmostApplication;
@@ -225,6 +225,7 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
                     valid=error==kAXErrorSuccess && axOwner==owner;}
                 if(valid){phase="focused-window-number";error=number?number((AXUIElementRef)focused,&n):kAXErrorNotImplemented;
                     valid=error==kAXErrorSuccess && n>0;
+                    if(valid && retainWindow)retainedReceiver=(AXUIElementRef)CFRetain(focused);
                     if(!valid){
                         BOOL missingRole=NO;
                         phase="focused-desktop-structure";
@@ -237,7 +238,7 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
                             // checks, but report no positive focus observation.
                             unavailableRole=YES;valid=YES;
                         }
-                        if(valid){retainedDesktop=(AXUIElementRef)CFRetain(focused);n=0;}
+                        if(valid){retainedReceiver=(AXUIElementRef)CFRetain(focused);n=0;}
                     }}
             }
         }
@@ -245,23 +246,23 @@ static BOOL readFocusObservation(pid_t *pid,uint64_t *started,uint32_t *window,A
         if(!valid)return focusFailure(phase,error,axOwner==owner);
     }
     if(NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=owner || birth(owner)!=generation || !focusSession()) {
-        if(retainedDesktop)CFRelease(retainedDesktop);return focusFailure("foreground-changed",kAXErrorSuccess,NO);
+        if(retainedReceiver)CFRelease(retainedReceiver);return focusFailure("foreground-changed",kAXErrorSuccess,NO);
     }
     if(unavailableRole) {
-        if(retainedDesktop)CFRelease(retainedDesktop);
+        if(retainedReceiver)CFRelease(retainedReceiver);
         *readError=kAXErrorCannotComplete;
         return focusFailure("retained-desktop-role-unavailable",kAXErrorCannotComplete,YES);
     }
-    if(desktop)*desktop=retainedDesktop;else if(retainedDesktop)CFRelease(retainedDesktop);
+    if(receiver)*receiver=retainedReceiver;else if(retainedReceiver)CFRelease(retainedReceiver);
     *pid=owner;*started=generation;*window=n;return YES;
 }
 static BOOL readFocus(pid_t *pid,uint64_t *started,uint32_t *window,AXUIElementRef *desktop) {
-    return readFocusObservation(pid,started,window,desktop,NULL,NULL);
+    return readFocusObservation(pid,started,window,desktop,NULL,NULL,NO);
 }
 static BOOL originalFocusRead(NPSpacesLaunchToken *t,int32_t *readError) {
     if(readError)*readError=0;
     pid_t pid=0;uint64_t started=0;uint32_t number=0;AXUIElementRef desktop=NULL;
-    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,readError?t:NULL,readError) && pid==t->foreground &&
+    BOOL same=t->prepared && readFocusObservation(&pid,&started,&number,&desktop,readError?t:NULL,readError,NO) && pid==t->foreground &&
         started==t->foregroundBirth && number==t->originalFocus &&
         ((!t->originalDesktopFocus && !desktop) || (t->originalDesktopFocus && desktop && CFEqual(t->originalDesktopFocus,desktop)));
     if(desktop)CFRelease(desktop);return same;

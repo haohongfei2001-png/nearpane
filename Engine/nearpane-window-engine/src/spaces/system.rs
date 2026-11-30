@@ -7,6 +7,11 @@ use std::ffi::c_void;
 mod mac {
     use super::*;
     use std::sync::Arc;
+    // C checks this borrowed authority synchronously, immediately before the
+    // native write, after AX and WindowServer reads that can consume its budget.
+    unsafe extern "C" fn mini_write_allowed<A: Authority>(ctx: *const c_void) -> i32 {
+        i32::from(unsafe { &*ctx.cast::<A>() }.active().is_ok())
+    }
     unsafe extern "C" fn still_allowed(ctx: *mut c_void) -> i32 {
         (!ctx.is_null() && unsafe { &*ctx.cast::<PanelPermit>() }.allowed()) as i32
     }
@@ -46,7 +51,10 @@ mod mac {
         fn np_stage_bind(w: u32, pid: i32, birth: u64) -> *mut c_void;
         fn np_stage_adopt_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
         fn np_stage_is_minimized(witness: *mut c_void) -> i32;
-        fn np_stage_set_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64, minimized: u32) -> i32;
+        fn np_stage_minimized_focus(w: u32, pid: i32, birth: u64) -> *mut c_void;
+        fn np_stage_confirm_minimized_focus(focus: *mut c_void, w: u32, pid: i32, birth: u64) -> i32;
+        fn np_stage_clear_minimized(witness: *mut c_void, w: u32, pid: i32, birth: u64, focus: *mut c_void,
+            authority: *const c_void, allowed: unsafe extern "C" fn(*const c_void) -> i32) -> i32;
         fn np_stage_check_bound_status(
             witness: *mut c_void,
             w: u32,
@@ -205,6 +213,7 @@ mod mac {
     }
     impl Platform for System {
         type Witness = Witness;
+        type MinimizedFocus = Reference;
         fn flags(&self) -> u32 {
             unsafe { np_stage_symbols() as u32 }
         }
@@ -322,9 +331,19 @@ mod mac {
                 _ => Err(unknown(Why::MinimizedOrAX)),
             }
         }
-        fn set_minimized(&mut self, w: Window, witness: &Witness, minimized: bool) -> Delivery {
+        fn minimized_focus(&self, w: Window) -> Check<Reference> {
+            std::ptr::NonNull::new(unsafe { np_stage_minimized_focus(w.number, w.pid, w.birth) })
+                .map(Reference).ok_or(unknown(Why::MinimizedFocus))
+        }
+        fn confirm_minimized_focus(&self, w: Window, focus: &Reference) -> Check<()> {
+            if unsafe { np_stage_confirm_minimized_focus(focus.0.as_ptr(), w.number, w.pid, w.birth) } == 1 {
+                Ok(())
+            } else { Err(unknown(Why::MinimizedFocus)) }
+        }
+        fn clear_minimized<A: Authority>(&mut self, w: Window, witness: &Witness, focus: &Reference, a: &A) -> Delivery {
             let Witness::Minimized(reference) = witness else { return Delivery::Refused; };
-            delivery(unsafe { np_stage_set_minimized(reference.0.as_ptr(), w.number, w.pid, w.birth, minimized as u32) })
+            delivery(unsafe { np_stage_clear_minimized(reference.0.as_ptr(), w.number, w.pid, w.birth, focus.0.as_ptr(),
+                std::ptr::from_ref(a).cast(), mini_write_allowed::<A>) })
         }
         fn transparent_canary(&self, w: &Witness) -> bool {
             matches!(w, Witness::Canary(_))
@@ -458,6 +477,7 @@ pub(super) struct System {
 #[cfg(not(target_os = "macos"))]
 impl Platform for System {
     type Witness = ();
+    type MinimizedFocus = ();
     fn flags(&self) -> u32 {
         0
     }

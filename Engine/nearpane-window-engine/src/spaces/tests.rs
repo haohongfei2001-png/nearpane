@@ -116,6 +116,8 @@ struct Fake {
     minimized_surface_observations: RefCell<Vec<(u32, u64, u64)>>,
     minimize_writes: Vec<(u32, u64, bool)>,
     refuse_unminimize: bool,
+    mini_focus_reads: Cell<u32>,
+    lost_mini_focus_at: Option<u32>,
     unminimize_returns_to_desktop: bool,
     unminimize_observation_delay: Duration,
     unminimize_observation_unavailable: bool,
@@ -160,6 +162,7 @@ impl Fake {
 }
 impl Platform for Fake {
     type Witness = u64;
+    type MinimizedFocus = u32;
     fn now(&self) -> Instant {
         // Synthetic scheduling follows the engine's polling interval. OS thread
         // descheduling must not turn two pending observations into a fake timeout.
@@ -296,13 +299,23 @@ impl Platform for Fake {
         }
         Ok(self.confirmed_document_minimized)
     }
-    fn set_minimized(&mut self, w: Window, witness: &u64, minimized: bool) -> Delivery {
+    fn minimized_focus(&self, _w: Window) -> Check<u32> {
+        let count = self.mini_focus_reads.get() + 1;
+        self.mini_focus_reads.set(count);
+        if self.lost_mini_focus_at == Some(count) { return Err(unknown(Why::MinimizedFocus)); }
+        Ok(3)
+    }
+    fn confirm_minimized_focus(&self, w: Window, focus: &u32) -> Check<()> {
+        if self.minimized_focus(w)? == *focus { Ok(()) } else { Err(unknown(Why::MinimizedFocus)) }
+    }
+    fn clear_minimized<A: Authority>(&mut self, w: Window, witness: &u64, focus: &u32, a: &A) -> Delivery {
+        if self.confirm_minimized_focus(w, focus).is_err() || a.active().is_err() { return Delivery::Refused; }
         if *witness as u32 != w.number || *witness >> 32 != self.windows[&w.number].2 || self.refuse_unminimize { return Delivery::Refused; }
         let t = self.windows.get_mut(&w.number).unwrap();
-        self.minimize_writes.push((w.number, t.1, minimized));
-        t.3 = minimized;
-        if !minimized && self.unminimize_returns_to_desktop { t.1 = 10; }
-        if !minimized { self.unminimize_started = Some((w.number, self.now())); }
+        self.minimize_writes.push((w.number, t.1, false));
+        t.3 = false;
+        if self.unminimize_returns_to_desktop { t.1 = 10; }
+        self.unminimize_started = Some((w.number, self.now()));
         Delivery::Accepted
     }
     fn canary(&mut self, op: launch::PanelOp, guard: &impl Authority) -> Check<launch::Panel> {
@@ -1649,6 +1662,46 @@ fn mini_adoption_requires_the_registered_original_lifetime_and_never_rebinds_a_r
         assert_eq!(result.owned, 0);
         assert_eq!(state.sys.moved.len(), writes);
         assert!(state.sys.minimize_writes.is_empty());
+    }
+}
+
+#[test]
+fn yellow_keeps_native_minimization_if_the_alternate_input_receiver_is_lost() {
+    for loss in 1..=3 {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.lost_mini_focus_at = Some(loss);
+        let moves = state.sys.moved.len();
+        let spaces = state.sys.spaces.clone();
+        let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);
+        assert_ne!(result.status, PASS);
+        assert!(state.sys.minimize_writes.is_empty());
+        if loss == 1 {
+            assert!(state.owned.is_empty());
+            assert_eq!(state.sys.spaces, spaces);
+        }
+        assert_eq!(state.sys.moved.len() - moves, usize::from(loss == 3));
+        assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+        assert!(state.sys.windows[&1].3);
+        assert_eq!(state.sys.windows[&1].1, 10);
+        assert!(state.sys.minimize_writes.is_empty());
+    }
+}
+
+#[test]
+fn yellow_requires_the_same_input_receiver_in_both_completed_observations() {
+    for loss in [4, 5] {
+        let (mut state, guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        state.sys.lost_mini_focus_at = Some(loss);
+        let result = state.run(&request(1, HIDE_MINIMIZED, 2), &guard);
+        assert_eq!((result.status, result.detail), (UNKNOWN, Why::MinimizedFocus as u32));
+        assert_eq!(state.sys.minimize_writes.len(), 1);
+        assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+        assert_eq!(state.sys.windows[&1].1, 10);
+        assert!(state.owned.is_empty() && state.slots.is_empty());
     }
 }
 

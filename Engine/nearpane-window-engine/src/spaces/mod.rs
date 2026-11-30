@@ -68,6 +68,7 @@ enum Why {
     ProbeClosed,
     ProbeFocus,
     AXCannotComplete,
+    MinimizedFocus,
 }
 #[derive(Clone, Copy, Debug)]
 struct Fault(u32, Why);
@@ -182,6 +183,7 @@ struct Seen {
 
 trait Platform {
     type Witness: Clone;
+    type MinimizedFocus;
     fn flags(&self) -> u32;
     fn now(&self) -> Instant {
         Instant::now()
@@ -205,7 +207,9 @@ trait Platform {
     fn see_minimized(&self, _c: i32, window: Window, witness: &Self::Witness,
                      _target: u64, _other: u64) -> Check<Seen> { self.see(window, witness) }
     fn minimized(&self, _w: &Self::Witness) -> Check<bool> { Ok(false) }
-    fn set_minimized(&mut self, _w: Window, _witness: &Self::Witness, _minimized: bool) -> Delivery { Delivery::Refused }
+    fn minimized_focus(&self, _w: Window) -> Check<Self::MinimizedFocus> { Err(unknown(Why::MinimizedFocus)) }
+    fn confirm_minimized_focus(&self, _w: Window, _focus: &Self::MinimizedFocus) -> Check<()> { Err(unknown(Why::MinimizedFocus)) }
+    fn clear_minimized<A: Authority>(&mut self, _w: Window, _witness: &Self::Witness, _focus: &Self::MinimizedFocus, _a: &A) -> Delivery { Delivery::Refused }
     fn transparent_canary(&self, _w: &Self::Witness) -> bool {
         false
     }
@@ -826,13 +830,20 @@ impl<P: Platform> State<P> {
         let witness = self.sys.adopt_minimized(lease.window, &original).inspect_err(|&fault| trace_fault("minimized-original-binding", lease, 0, fault))?;
         let before = self.minimized_view(c, lease, &witness, 0).inspect_err(|&fault| trace_fault("minimized-before-move", lease, 0, fault))?;
         if before.rect != expected { return Err(unknown(Why::Identity)); }
+        // An active app can make its last window key again when AXMinimized is
+        // cleared, even on a hidden Space. Retain the actual alternate input
+        // receiver before acquiring a slot. Never manufacture a handoff.
+        let focus = self.sys.minimized_focus(lease.window)
+            .inspect_err(|&fault| trace_fault("minimized-focus-before-slot", lease, 0, fault))?;
         let sid = self.get_slot(c, lease, &witness, &top, a, true)?;
+        self.scope(c, lease.slot.home, &top, a)?;
+        self.sys.confirm_minimized_focus(lease.window, &focus)
+            .inspect_err(|&fault| trace_fault("minimized-focus-before-move", lease, sid, fault))?;
+        a.active()?;
         self.owned.insert(lease.window, Bound { lease, witness, original: before.rect,
             pending_target: std::cell::Cell::new(None) });
         self.visible.remove(&lease.window);
         let bound = &self.owned[&lease.window];
-        self.scope(c, lease.slot.home, &top, a)?;
-        a.active()?;
         bound.pending_target.set(Some(sid));
         if self.sys.move_window(c, route, lease.window, sid, 7) == Delivery::Refused {
             bound.pending_target.set(None); return Err(fail(Why::NoDelivery));
@@ -848,7 +859,7 @@ impl<P: Platform> State<P> {
         // Clearing Dock minimization is safe only after exclusive hidden-Space
         // membership is independently observed. Never reveal first and hide later.
         a.active()?;
-        if self.sys.set_minimized(lease.window, &bound.witness, false) == Delivery::Refused {
+        if self.sys.clear_minimized(lease.window, &bound.witness, &focus, a) == Delivery::Refused {
             return Err(fail(Why::NoDelivery));
         }
         // AX deminiaturization is an AppKit animation, not a Space move ack.
@@ -909,7 +920,12 @@ impl<P: Platform> State<P> {
                 _ => Err(unknown(Why::Readback)),
             };
             match sample {
-                Ok(seen) if seen.rect == before.rect => consecutive += 1,
+                Ok(seen) if seen.rect == before.rect => {
+                    self.sys.confirm_minimized_focus(lease.window, &focus)
+                        .inspect_err(|&fault| trace_fault("minimized-focus-after-clear", lease, sid, fault))?;
+                    a.observation()?;
+                    consecutive += 1;
+                }
                 Ok(seen) => {
                     trace_geometry("minimized-completion-frame", lease, before, seen);
                     return Err(unknown(Why::Identity));
