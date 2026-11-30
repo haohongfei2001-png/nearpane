@@ -33,6 +33,8 @@
 
 B 为唯一原窗的应用级对照，源码 `b39a0a8e`。外部 hide 返回 false，连续观察到 B 实际 hidden，系统自然选择了 PID 364。原应用 unhideWithoutActivation 后仍保持后台，原窗口仍按黄色状态最小化且有 Dock 项。新前台 AX 对象的窗口号返回 -25201。本次未发新的 op14 或按键，三扇原窗、Space 与两个夹具均归还。[应用前后台变更与原窗读回](../verification/independent-stage/yellow-focus-46441528459/manifest.json)。
 
+运行 46443752319 将应用级不激活取消隐藏做了两种独立对照。仅原应用有可见窗时，系统自然交接到 Apple 签名 Finder 的桌面 AXScrollArea；另有预先可见的受控 A0 时，系统自然交给 A0 的 AXStandardWindow。两个前台都通过既有原生身份读取。此前负对照已使同一 handle 进入未决状态，新 op14 返回 UNSUPPORTED、未进入后端。两种配置的有效键盘/退休结果均未取得。后继实验使用全新健康会话，从原状态读取两次无接收者，仅在自然交接后发出一笔 op14。
+
 R4 已在 `9caedb93` 统一使用工程预设 0.1.0（104）。实读冻结清单为 main 已发 101、PR #35（`0719d74a`）待发 103。正式工具封存来源 SHA、清单哈希与最高 build，在 GO 和 appcast 再读；前序模块路径按已签名并装订的实际成品核验。Swift 27 项、Python 37 项定向回归通过。104 尚未正式签发。[只读发行清单](../verification/independent-stage/r4-104-release-tracks/readback.json)。
 
 连续成员选择修复 `ccd678cf` 只允许接续已封印焦点并清除 verifiedActive 标记的旧任务。相同会话、所有者、请求 UUID、成员和布局是必要条件。专项 7 项通过，覆盖真实 Core 目录和 WAL；既有 33 项亦通过。实体前次缺少目录字段差分记录，不能归为已验证的唯一原因。
