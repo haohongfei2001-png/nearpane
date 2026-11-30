@@ -101,6 +101,10 @@ static void traceAuxiliaryWindows(uint64_t launch) {
     NSData *data=[NSJSONSerialization dataWithJSONObject:event options:NSJSONWritingSortedKeys error:NULL];
     if(data){fwrite(data.bytes,1,data.length,stderr);fputc('\n',stderr);fflush(stderr);}
 }
+static NSNumber *fixtureFullscreenFlag(NSWindowStyleMask mask) {
+    // JSON consumers distinguish a boolean from the integer produced by boxing a C comparison.
+    return [NSNumber numberWithBool:(mask&NSWindowStyleMaskFullScreen)!=0];
+}
 static void writeState(void) {
     NSMutableArray *rows=[NSMutableArray array];
     for (NSUInteger i=0;i<documents.count;i++) {
@@ -111,7 +115,7 @@ static void writeState(void) {
         }
         NSRect f=w.frame;
         NSMutableDictionary *row=[@{@"index":@(i),@"number":@(w.windowNumber),@"visible":@(w.isVisible),
-            @"miniaturized":@(w.isMiniaturized),@"key":@(w.isKeyWindow),@"fullScreen":@((w.styleMask&NSWindowStyleMaskFullScreen)!=0),
+            @"miniaturized":@(w.isMiniaturized),@"key":@(w.isKeyWindow),@"fullScreen":fixtureFullscreenFlag(w.styleMask),
             @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]} mutableCopy];
         if (yellowFocusProbe) {
             NSResponder *responder=w.firstResponder;

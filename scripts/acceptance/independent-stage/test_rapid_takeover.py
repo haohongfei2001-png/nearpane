@@ -1,6 +1,8 @@
 import copy
 import gzip
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 import uuid
@@ -76,6 +78,27 @@ class RapidTakeoverTests(unittest.TestCase):
 
 
 class NativeFullscreenControlTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "darwin", "requires the real AppKit fixture serializer")
+    def test_original_owner_serializes_both_style_mask_values_as_json_booleans(self):
+        source = r'''#define main fixture_app_main
+#include "fixture.m"
+#undef main
+int main(void) {
+    @autoreleasepool {
+        NSArray *values=@[fixtureFullscreenFlag(0),fixtureFullscreenFlag(NSWindowStyleMaskFullScreen)];
+        NSData *json=[NSJSONSerialization dataWithJSONObject:values options:0 error:NULL];
+        fwrite(json.bytes,1,json.length,stdout);
+        return 0;
+    }
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "flag"
+            subprocess.run(["xcrun", "clang", "-I", str(Path(__file__).parent), "-x", "objective-c", "-fobjc-arc",
+                            "-", "-framework", "AppKit", "-framework", "QuartzCore", "-framework", "CoreGraphics",
+                            "-framework", "Foundation", "-o", str(binary)], input=source, text=True, check=True)
+            self.assertEqual(subprocess.check_output([binary]), b"[false,true]")
+
     def test_global_duplicate_is_distinct_from_window_forward_and_raw_return(self):
         from rapid_takeover import native_fullscreen_control
         target = dict(pid=11, birth=12, number=13)

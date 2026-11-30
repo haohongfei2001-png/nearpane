@@ -96,10 +96,15 @@ static NSDictionary *rapidNativeFullscreen(NSDictionary *target,NSArray *origina
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"pid":target[@"pid"],@"birth":target[@"birth"],@"window":target[@"number"],
         @"home":@(home.id),@"originalInventory":original,@"observed":@NO,@"entryRequests":@0,@"exitRequests":@0} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
-    if(![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||
-       ![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||engine||writeCount||
-       !fixtureConsoleAvailable()||![rapidOwnerFullscreen(target) isEqual:@NO]||
-       !prepareFixtureFocus(target,@"beforeNativeOnlyFullscreen"))return proof;
+    BOOL hosted=[env[@"GITHUB_ACTIONS"] isEqual:@"true"]&&[env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]&&
+        [env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"];
+    BOOL console=fixtureConsoleAvailable();
+    NSNumber *initialFull=rapidOwnerFullscreen(target);
+    proof[@"preflight"]=@{@"hosted":@(hosted),@"ordinaryConsole":@(console),
+        @"engineAbsent":[NSNumber numberWithBool:!engine&&!writeCount],@"originalOwnerFullscreen":initialFull?:NSNull.null};
+    if(!hosted||engine||writeCount||!console||![initialFull isEqual:@NO])return proof;
+    BOOL exactFocus=prepareFixtureFocus(target,@"beforeNativeOnlyFullscreen");proof[@"exactStartingFocus"]=@(exactFocus);
+    if(!exactFocus)return proof;
     proof[@"before"]=rapidNativeSample(target,original,YES);
     if(![rapidOwnerFullscreen(target) isEqual:@NO]||![observe(target,home.id,YES)[@"verified"] boolValue]||
        ![foregroundFocusSample(target)[@"verified"] boolValue])return proof;
