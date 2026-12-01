@@ -519,6 +519,7 @@ static int runScenario(NSString *configuration) {
         NSString *status=@"BLOCKED",*reason=@"ordinaryDesktopUnavailable";BOOL clean=YES,all=NO;
         NSArray *originalSpaces=nil;NPReceipt receipt={0};
         BOOL yellowFocus=[config[@"engineScenario"] isEqual:@"yellow-focus"];
+        BOOL canaryFocus=[config[@"engineScenario"] isEqual:@"canaryFrontmost"];
         BOOL lifecycleBaseline=[config[@"engineScenario"] isEqual:@"productLifecycleBaseline"];
         BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
@@ -579,9 +580,19 @@ static int runScenario(NSString *configuration) {
         if(np_engine_create_spaces_candidate(&engine)!=NP_OK || np_engine_epoch(engine,&epoch)!=NP_OK){reason=@"candidateHandleUnavailable";goto finish;}
         {
             NPRequest r={.size=sizeof(r),.version=NP_ENGINE_ABI,.backend=NP_SPACES,.timeout_ms=5000,.epoch=epoch};
+            NSDictionary *target=targets[0];
+            id app=canaryFocus?CFBridgingRelease(AXUIElementCreateApplication([target[@"pid"] intValue])):nil;
+            id originalWindow=app?CFBridgingRelease(copyFixtureAXWindow((__bridge AXUIElementRef)app,target)):nil;
+            if(canaryFocus && (!originalWindow || !waitRetainedFixtureFocus(target,(__bridge AXUIElementRef)app,(__bridge AXUIElementRef)originalWindow))) {
+                reason=@"originalFocusBeforeCanaryUnconfirmed";goto finish;
+            }
             BOOL launched=request(&r,NP_LAUNCH,@"launch-canary",&receipt);
             checks[@"launchCanary"]=@{@"status":launched?@"PASS":@"BLOCKED",@"scope":@"controller-owned panel only"};
             if(!launched){reason=@"candidateCanaryNotConfirmed";goto finish;}
+            if(canaryFocus) {
+                all=waitRetainedFixtureFocus(target,(__bridge AXUIElementRef)app,(__bridge AXUIElementRef)originalWindow);
+                reason=all?@"originalRetainedReceiverAfterCanary":@"originalFocusAfterCanaryUnconfirmed";goto finish;
+            }
         }
         status=@"FAIL";
         {
@@ -735,6 +746,11 @@ static int runScenario(NSString *configuration) {
             report[@"engineCreated"]=@(hadEngine);
             report[@"baselineFinalObservations"]=finalObservations;
         }
+        if(canaryFocus) {
+            report[@"engineScenario"]=@"canaryFrontmost";report[@"engineCreated"]=@(hadEngine);
+            report[@"finalObservations"]=finalObservations;
+            if(clean && all)report[@"status"]=status=@"CANARY_FRONTMOST_OBSERVED";
+        }
         if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
         if(nativeControl){
             report[@"nativeFullscreenControl"]=nativeFullscreen?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
@@ -743,7 +759,7 @@ static int runScenario(NSString *configuration) {
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return ([status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"CANARY_FRONTMOST_OBSERVED"]||[status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 

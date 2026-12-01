@@ -861,7 +861,11 @@ def record_cursor_occupants(product, engine, matched, worker_read, product_dir, 
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None, canary_focus=None):
+    if canary_focus is not None and (canary_focus not in ("normal", "receiver-delay") or host or operator_workspace
+            or yellow_focus or env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_ENVIRONMENT") != "github-hosted"
+            or env.get("GITHUB_REPOSITORY") != "haohongfei2001-png/nearpane"):
+        raise ValueError("dedicated hosted canary fixture required")
     if frozen_product is not None and (not product_lifecycle_baseline or env.get("RUNNER_ENVIRONMENT") != "github-hosted"):
         raise ValueError("original acceptance donor requires the hosted lifecycle baseline")
     if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
@@ -962,6 +966,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         config["nativeFullscreenControl"] = True
     if product_scenario in ("naturalSibling", "lastVisibleYellow") or native_control:
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
+    if canary_focus:
+        config["engineScenario"] = "canaryFrontmost"
+        env["NEARPANE_CANARY_FOCUS_MODE"] = canary_focus
     if short_baseline:
         config["engineScenario"] = "productLifecycleBaseline" if product_lifecycle_baseline else "mixedSelectionBaseline"
     if yellow_focus:
@@ -1071,7 +1078,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                            and engine.get("cleanup") is True and engine.get("qualificationGranted") is False)
             if product_lifecycle_baseline:
                 baseline_ok = baseline_ok and lifecycle_baseline_verified(engine,config)
-            if (not short_baseline and not yellow_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
+            if (not short_baseline and not yellow_focus and not canary_focus and hosted and engine.get("status") == "BLOCKED" and engine.get("nonce") == nonce
                     and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0
                     and engine.get("cleanup") is True):
                 # Separate mechanism evidence only: no invented ordinary UUID,
@@ -1297,6 +1304,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     if product_lifecycle_baseline:
         result.update(engine="NOT_RUN",productLifecycleBaseline="OBSERVED" if controller_exited_normally
                       and lifecycle_baseline_verified(engine,config) else "INCOMPLETE")
+    if canary_focus:
+        from canary_focus import evaluate_canary
+        result.update(canaryFocus=evaluate_canary(out, canary_focus, engine, config, cleanup, workspace_cleanup),
+                      engine="NOT_RUN", overall="INCOMPLETE")
     if native_control:
         observation = engine.get("nativeFullscreenControl") or {}
         returned = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
@@ -1551,6 +1562,8 @@ def main():
     p.add_argument("--home-then-hide", action="store_true", help="clear the original minimized AX window at home then submit one ordinary HIDE")
     p.add_argument("--owner-visibility", action="store_true", help="measure only the original disposable NSWindow visibility setter after guarded refusal")
     p.add_argument("--visible-receiver", action="store_true", help="select the other scoped visible fixture before one guarded yellow retirement")
+    p.add_argument("--canary-focus", choices=("normal", "receiver-delay"),
+                   help="one real launch-panel ticket with focus on the retained original fixture")
     p.add_argument("--iterations", type=int, default=3, choices=range(1, 51), metavar="1..50")
     p.add_argument("--no-host-sampling", action="store_true",
                    help="run the unchanged product acceptance without diagnostic Host sampling")
@@ -1624,7 +1637,7 @@ def main():
                                                   fresh_parked_owner=a.fresh_parked_owner, application_hide=a.application_hide, application_hide_visible=a.application_hide_visible,
                                                   external_application_hide=a.external_application_hide,
                                                   application_hide_held_peer=a.application_hide_held_peer, owner_census=a.owner_census,
-                                                  product_lifecycle_baseline=a.product_lifecycle_baseline)
+                                                  product_lifecycle_baseline=a.product_lifecycle_baseline, canary_focus=a.canary_focus)
         else:
             summary["runtime"] = {"status": "FAIL" if built and built["status"] != "PASS" else "BLOCKED",
                                   "reason": "engineArchiveUnavailable"}
@@ -1637,6 +1650,8 @@ def main():
     runtime = summary["runtime"] if isinstance(summary["runtime"], dict) else {}
     runtime_failed = any(runtime.get(key) in ("FAIL", "UNKNOWN") for key in
                          ("status", "engine", "R4ProductPath", "platformForeignMechanism", *SYSTEM_CHECKS))
+    if a.canary_focus and (runtime.get("canaryFocus") or {}).get("status") != "OBSERVED":
+        runtime_failed = True
     if a.product_lifecycle_baseline and runtime.get("productLifecycleBaseline") != "OBSERVED":
         runtime_failed = True
     if a.scope in ("runtime", "all") and product_host is not None:

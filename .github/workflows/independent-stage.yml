@@ -41,7 +41,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, product-lifecycle, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, mixed-selection, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
+        options: [all, full, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, mixed-selection, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -306,6 +306,32 @@ jobs:
             !${{ runner.temp }}/${{ env.YELLOW_LANE }}/**/*.app/**
           if-no-files-found: warn
           retention-days: 30
+  canary-frontmost:
+    name: Retained foreground receiver during launch canary
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'canary-frontmost' }}
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate original receiver, repeated errors, membership changes and deadline refusals
+        run: cargo test --locked --offline --lib --manifest-path Engine/nearpane-window-engine/Cargo.toml --features spaces,isolated-fixtures -- canary_frontmost
+      - name: Run one normal canary, then one real delayed fixture AX response after verified return
+        run: |
+          root="$RUNNER_TEMP/canary-frontmost"
+          mkdir -m 700 "$root"
+          python3 -B scripts/acceptance/independent-stage/run.py "$root/normal" --scope runtime --canary-focus normal
+          archive=$(tail -n 1 "$root/normal/build-engine.log")
+          python3 -B scripts/acceptance/independent-stage/run.py "$root/delayed" --scope runtime --canary-focus receiver-delay --archive "$archive"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: ${{ always() }}
+        with:
+          name: nearpane-canary-frontmost-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/canary-frontmost/**/*.json
+            ${{ runner.temp }}/canary-frontmost/**/*.log
+            !${{ runner.temp }}/canary-frontmost/**/*.app/**
   mixed-selection:
     name: Mixed singleton and two-window Release timings
     permissions:
@@ -476,7 +502,7 @@ jobs:
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
-    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'yellow-application-hide' || inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || (inputs.native_lane == 'yellow-owner-census' || inputs.native_lane == 'yellow-owner-surfaces' || inputs.native_lane == 'yellow-document-control' || (inputs.native_lane == 'yellow-responder' || inputs.native_lane == 'yellow-fresh-responder' || inputs.native_lane == 'yellow-owner-and-responder')) || (inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'last-visible-yellow') || (inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover' || inputs.native_lane == 'rapid-native-fullscreen') || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder' || inputs.native_lane == 'source-compatibility'))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[yellow-application-hide]') || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') || contains(github.event.head_commit.message, '[yellow-owner-census]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
+    if: ${{ !((github.event_name == 'workflow_dispatch' && (inputs.instrumentation_comparison == true || inputs.comparison_only == true || (inputs.native_lane == 'yellow-focus' || inputs.native_lane == 'yellow-visible' || inputs.native_lane == 'yellow-owner-visibility' || inputs.native_lane == 'yellow-home-hide' || inputs.native_lane == 'yellow-original-raise' || inputs.native_lane == 'yellow-parked-owner' || inputs.native_lane == 'yellow-native-actions' || inputs.native_lane == 'yellow-dock-identity' || inputs.native_lane == 'yellow-dock-and-owner' || inputs.native_lane == 'yellow-application-hide' || inputs.native_lane == 'yellow-external-hide' || inputs.native_lane == 'yellow-external-held' || (inputs.native_lane == 'yellow-owner-census' || inputs.native_lane == 'yellow-owner-surfaces' || inputs.native_lane == 'yellow-document-control' || (inputs.native_lane == 'yellow-responder' || inputs.native_lane == 'yellow-fresh-responder' || inputs.native_lane == 'yellow-owner-and-responder')) || (inputs.native_lane == 'natural-sibling' || inputs.native_lane == 'last-visible-yellow') || (inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover' || inputs.native_lane == 'rapid-native-fullscreen') || inputs.native_lane == 'mixed-selection' || inputs.native_lane == 'sidebar-differences' || inputs.native_lane == 'sidebar-scroll-remainder' || (inputs.native_lane == 'source-compatibility' || inputs.native_lane == 'canary-frontmost')))) || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[native-instrumentation]') || contains(github.event.head_commit.message, '[yellow-focus]') || contains(github.event.head_commit.message, '[yellow-visible]') || contains(github.event.head_commit.message, '[yellow-owner-visibility]') || contains(github.event.head_commit.message, '[yellow-home-hide]') || contains(github.event.head_commit.message, '[yellow-original-raise]') || contains(github.event.head_commit.message, '[yellow-parked-owner]') || contains(github.event.head_commit.message, '[yellow-native-actions]') || contains(github.event.head_commit.message, '[yellow-dock-identity]') || contains(github.event.head_commit.message, '[yellow-dock-and-owner]') || contains(github.event.head_commit.message, '[yellow-application-hide]') || contains(github.event.head_commit.message, '[yellow-external-hide]') || contains(github.event.head_commit.message, '[yellow-external-held]') || contains(github.event.head_commit.message, '[yellow-owner-census]') || contains(github.event.head_commit.message, '[mixed-selection]') || contains(github.event.head_commit.message, '[natural-sibling]') || contains(github.event.head_commit.message, '[rapid-selection]')))) }}
     strategy:
       fail-fast: false
       matrix:

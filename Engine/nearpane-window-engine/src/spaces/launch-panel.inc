@@ -195,6 +195,11 @@ static BOOL retainedFrontmostGap(NPSpacesLaunchToken *t, AXUIElementRef app, pid
     CFTypeRef sysApp=NULL, focused=NULL, minimized=NULL, role=NULL;
     AXError appError=kAXErrorFailure, focusError=kAXErrorFailure, numberError=kAXErrorFailure;
     CGWindowID number=0;
+    if(getenv("NP_SPACES_LAUNCH_TRACE")) {
+        fprintf(stderr,"{\"event\":\"spacesLaunchFrontmostReadReturned\",\"axError\":%d,\"owner\":%d,\"birth\":%llu,\"window\":%u}\n",
+            originalError,owner,(unsigned long long)generation,t->originalFocus);
+        fflush(stderr);
+    }
     BOOL sameOwner=t && t->prepared && t->opened && !t->closed && t->foreground==owner &&
         t->foregroundBirth==generation && t->originalFocus>0 && t->originalReceiver &&
         NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==owner && birth(owner)==generation;

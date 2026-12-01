@@ -77,6 +77,8 @@ static uint64_t birth(void) {
 // Observe this fixture's own AppKit surfaces, including framework-created
 // auxiliary windows. These facts never classify a Host candidate or grant a
 // write. In particular, an absent row is not evidence that a CG surface exited.
+#include "canary-frontmost-fixture.inc"
+
 static void traceAuxiliaryWindows(uint64_t launch) {
     NSArray<NSWindow *> *all=NSApp.windows;
     NSMutableArray *rows=[NSMutableArray array];
@@ -426,7 +428,12 @@ int main(int argc,const char **argv) {
         if (yellowFocusProbe) {
             probeEventMarker=INT64_C(0x4E50000000000000) | strtoull([nonce substringToIndex:8].UTF8String,NULL,16);
         }
-        if (yellowFocusProbe) [YellowProbeApplication sharedApplication];
+        if ([scope[@"NEARPANE_CANARY_FOCUS_MODE"] isEqual:@"receiver-delay"] && !signedCohort && count==2 &&
+            [scope[@"GITHUB_ACTIONS"] isEqual:@"true"] && [scope[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"] &&
+            [scope[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"] &&
+            [NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"])
+            [CanaryFocusApplication sharedApplication];
+        else if (yellowFocusProbe) [YellowProbeApplication sharedApplication];
         else [NSApplication sharedApplication];
         [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
         NSWindow.allowsAutomaticWindowTabbing=NO;
