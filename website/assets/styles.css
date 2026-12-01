@@ -33,3 +33,20 @@
   .hero-machine{width:100%}
   .mac-surface{grid-template-columns:minmax(0,1.35fr) minmax(136px,.65fr)}
 }
+
+
+/* Restore the original R2 hero product demonstration as one coherent, source-faithful composition. */
+.hero-machine-r2{width:100%;max-width:510px;margin-left:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:visible;position:relative}
+.hero-panel-image{display:block;width:100%;height:auto;aspect-ratio:538/803;object-fit:contain;border-radius:12px;box-shadow:0 14px 42px rgba(79,73,122,.07)}
+.hero-panel-hotspots{position:absolute;inset:0;pointer-events:none}
+.hero-panel-space,.hero-panel-next{position:absolute;display:block;padding:0;border:0;background:transparent;pointer-events:auto;cursor:pointer;border-radius:5px}
+.hero-panel-space{left:68.2%;width:28.2%;height:10.4%}
+.hero-panel-space[data-space="0"]{top:39.5%}
+.hero-panel-space[data-space="1"]{top:53.6%}
+.hero-panel-space[data-space="2"]{top:67.6%}
+.hero-panel-space[data-space="3"]{top:81.6%}
+.hero-panel-space:focus-visible,.hero-panel-next:focus-visible{outline:2px solid #7666bd;outline-offset:2px}
+.hero-panel-next{left:2%;bottom:1%;width:55%;height:5%}
+.hero-machine-r2 .mac-surface[hidden],.hero-machine-r2 .hero-device-link[hidden]{display:none!important}
+@media(max-width:980px){.hero-machine-r2{max-width:510px}}
+@media(max-width:690px){.hero-machine-r2{max-width:100%}.hero-panel-image{border-radius:10px}}
