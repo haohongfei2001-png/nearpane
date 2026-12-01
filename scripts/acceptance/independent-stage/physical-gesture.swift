@@ -295,10 +295,74 @@ private func operatorInventory(_ ids: [UInt64], host: pid_t = 0) -> Row {
             "stageManagerPreference": stage as Any? ?? NSNull(), "uptime": ProcessInfo.processInfo.systemUptime]
 }
 
+// Cross-check a native thumbnail with a fresh system AX hit and the foremost CG
+// surface at the same point. No system or fixture surface is activated.
+private func nativeThumbnail(in windows: [Row], enrolled: Set<UInt32>) -> Row? {
+    let identifier = "com.apple.WindowManager"
+    let executable = "/System/Library/CoreServices/WindowManager.app/Contents/MacOS/WindowManager"
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+    guard apps.count == 1, let app = apps.first else { return nil }
+    let pid = app.processIdentifier
+    var guest: SecCode?, requirement: SecRequirement?
+    guard !app.isTerminated, let stamp = birth(pid), appPath(pid) == executable, let code = cdhash(pid),
+          SecRequirementCreateWithString("anchor apple and identifier \"com.apple.WindowManager\"" as CFString, [], &requirement) == errSecSuccess,
+          let requirement, SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary, [], &guest) == errSecSuccess,
+          let guest, SecCodeCheckValidity(guest, [], requirement) == errSecSuccess, windows.count <= 4096 else { return nil }
+
+    func box(_ row: Row) -> CGRect? {
+        guard let raw = row[kCGWindowBounds as String] as? NSDictionary else { return nil }
+        return CGRect(dictionaryRepresentation: raw)
+    }
+    func hits(_ point: CGPoint, _ twin: UInt32, _ rows: [Row]) -> Bool {
+        for row in rows {
+            guard let frame = box(row) else { return false }
+            if frame.contains(point) {
+                return row[kCGWindowNumber as String] as? UInt32 == twin && row[kCGWindowOwnerPID as String] as? pid_t == pid
+                    && row[kCGWindowLayer as String] as? Int == 0
+            }
+        }
+        return false
+    }
+    let system = AXUIElementCreateSystemWide()
+    AXUIElementSetMessagingTimeout(system, 0.08)
+    for row in windows where row[kCGWindowOwnerPID as String] as? pid_t == pid && row[kCGWindowLayer as String] as? Int == 0 {
+        guard let frame = box(row), !frame.isEmpty, let twin = row[kCGWindowNumber as String] as? UInt32 else { continue }
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        guard hits(point, twin, windows) else { continue }
+        var hit: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit) == .success, var node = hit else { continue }
+        var originals: [UInt32]?, button: CGRect?
+        for _ in 0..<10 {
+            guard owner(node) == pid else { break }
+            AXUIElementSetMessagingTimeout(node, 0.08)
+            if let raw = attr(node, "AXWindowsIDs") as? [NSNumber] {
+                let numbers = raw.compactMap { UInt32($0.stringValue) }
+                guard attr(node, kAXRoleAttribute) as? String == kAXButtonRole, !numbers.isEmpty,
+                      numbers.count == raw.count, Set(numbers).count == numbers.count, Set(numbers).isSubset(of: enrolled),
+                      let rect = bounds(node), rect.contains(point) else { break }
+                originals = numbers.sorted(); button = rect
+            }
+            if attr(node, kAXIdentifierAttribute) as? String == "sm.strip" {
+                guard let originals, let button,
+                      let after = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row], after.count <= 4096,
+                      hits(point, twin, after), !app.isTerminated, birth(pid) == stamp,
+                      appPath(pid) == executable, cdhash(pid) == code else { break }
+                return ["managerPID": pid, "managerBirth": stamp, "managerExecutable": executable, "managerCDHash": code,
+                        "twin": twin, "point": [point.x,point.y], "buttonFrame": [button.minX,button.minY,button.width,button.height],
+                        "members": originals, "role": kAXButtonRole, "strip": "sm.strip", "cgAndAXHit": true,
+                        "uptime": ProcessInfo.processInfo.systemUptime]
+            }
+            guard let parent = element(attr(node, kAXParentAttribute)) else { break }
+            node = parent
+        }
+    }
+    return nil
+}
+
 // Read the original production sidebar without activating a panel or requesting pixels.
 // Only identifiers for the enrolled group controls and fixture window geometry leave this observer.
 private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: String, nonce: UUID,
-                                members: [Member], controlsOnly: Bool = false) -> Row? {
+                                members: [Member], controlsOnly: Bool = false, retainPanel: ((AXUIElement) -> Bool)? = nil) -> Row? {
     func stageMode() -> Bool? {
         let domain = "com.apple.WindowManager" as CFString, key = "GloballyEnabled" as CFString
         guard CFPreferencesAppSynchronize(domain) else { return nil }
@@ -364,6 +428,8 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
         row[kCGWindowOwnerPID as String] as? pid_t == host ? row[kCGWindowNumber as String] as? UInt32 : nil
     })
     var cards = [Row](), controls = [Row](), panels = [Row](), tiles = [(String, CGRect, UInt32)]()
+    let native = retainPanel != nil
+    var regions = [UInt32](), notices = [UInt32]()
     for window in windows where owner(window) == host && hostWindows.contains(NPReadAXWindowNumber(window)) {
         guard let panel = bounds(window) else { return nil }
         let panelNumber = NPReadAXWindowNumber(window)
@@ -374,6 +440,16 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             let node = queue[i]
             i += 1
             guard owner(node) == host else { return nil }
+            if native, let box = bounds(node), box.intersects(panel) {
+                if attr(node, kAXIdentifierAttribute) as? String == "desktop-reserved-region" {
+                    guard retainPanel?(window) == true else { return nil }
+                    regions.append(panelNumber)
+                }
+                if attr(node, kAXRoleAttribute) as? String == kAXStaticTextRole,
+                   [kAXValueAttribute, kAXTitleAttribute].contains(where: {
+                        attr(node, $0) as? String == "使用 Nearpane 窗口组前，请关闭系统台前调度。"
+                   }) { notices.append(panelNumber) }
+            }
             if let id = attr(node, kAXIdentifierAttribute) as? String,
                ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:", "stage-group-select:"].contains(where: id.hasPrefix),
                let box = bounds(node), !box.isEmpty, box.intersects(panel) {
@@ -459,6 +535,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     let pressureDocs = Set(documents.compactMap { $0["number"] as? UInt32 })
     let bystanders = controlsOnly ? ordinaryCohort(pressureDocs,host:host)?.count : nil
     let enrolled = Set(members.map(\.number))
+    let strip = native && mode ? nativeThumbnail(in: cg, enrolled: enrolled) : nil
     let order = cg.compactMap { $0[kCGWindowNumber as String] as? UInt32 }.filter(enrolled.contains)
     guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code, stageMode() == mode,
           let last = desktop(), NSDictionary(dictionary: first).isEqual(to: last),
@@ -469,6 +546,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             "display": frame(CGDisplayBounds(CGMainDisplayID())), "cards": cards,
             "frontToBack": order, "members": originals, "intersections": intersections,
             "panels": panels, "controls": controls, "documents": documents,
+            "regions": regions, "retainedPanelAX": native && regions.count == 1, "nativeNotices": notices, "nativeThumbnail": strip as Any? ?? NSNull(),
             "additionalOrdinaryCount": bystanders as Any? ?? NSNull()]
 }
 
@@ -509,6 +587,12 @@ private func observe() {
                 "members": observed.map { $0 ?? NSNull() as Any }, "onlyEnrolledOrdinaryVisible": extras?.isEmpty == true, "additionalOrdinarySurfaces": extras as Any? ?? NSNull(),
                 "focusStable": front != nil && NSWorkspace.shared.frontmostApplication?.processIdentifier == front]
     }
+    var nativePanel: AXUIElement?
+    func retainNativePanel(_ window: AXUIElement) -> Bool {
+        if let original = nativePanel { return CFEqual(original, window) }
+        nativePanel = window
+        return true
+    }
     let initial = sample()
     guard let admitted = initial["desktop"] as? Row, NSDictionary(dictionary: start).isEqual(to: admitted) else {
         emit(["status": "BLOCKED", "reason": "originalDesktopUnavailable", "sample": initial]); return
@@ -519,9 +603,10 @@ private func observe() {
         guard birth(pid) == stamp, appPath(pid) == args[2], cdhash(pid) == code else {
             emit(["status": "BLOCKED", "reason": "hostIdentityChanged"]); return
         }
-        if command == "sidebar-groups" || command == "sidebar-controls" {
+        if command == "sidebar-groups" || command == "sidebar-controls" || command == "sidebar-native" {
             emit(sidebarGroupSample(host: pid, stamp: stamp, code: code, path: args[2],
-                                    nonce: config.nonce, members: members, controlsOnly: command == "sidebar-controls") ?? ["status": "UNAVAILABLE"])
+                                    nonce: config.nonce, members: members, controlsOnly: command == "sidebar-controls",
+                                    retainPanel: command == "sidebar-native" ? retainNativePanel : nil) ?? ["status": "UNAVAILABLE"])
         } else if command == "preferences" { emit(preferences(args[5])) }
         else if command == "observe" { emit(sample()) }
         else if command.hasPrefix("bind-neighbor "), let id = UInt64(command.dropFirst(14)) {

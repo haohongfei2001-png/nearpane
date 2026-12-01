@@ -489,7 +489,17 @@ def run(args):
     os.umask(0o077)
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "use the R4 preset as the console owner")
-    release = importlib.import_module("public-release")
+    native = args.scenario == "sidebarNativeOwnership"
+    if native:
+        from signed_sidebar_native import frozen_release, checked_observer
+        require(args.candidate_source is not None, "supply the exact clean checkout of the sealed candidate")
+        require(args.check_only or sys.stdin.isatty(), "a real operator terminal is required for the system mode change")
+        release = frozen_release(args.candidate_source, args.candidate)
+        sidebar_binary, sidebar_pin = checked_observer(args.sidebar_observer,args.sidebar_observer_sha256)
+    else:
+        require(not any(getattr(args,k,None) for k in ("candidate_source","sidebar_observer","sidebar_observer_sha256")),
+                "the external sidebar observer options require its native measurement scenario")
+        release = importlib.import_module("public-release")
     if args.scenario == "physicalGestures":
         import signed_gesture_session
     output = args.candidate.resolve(strict=True)
@@ -526,7 +536,7 @@ def run(args):
         fixture_closure_safe = True
         home = plan["cohort"]["home"]
         ids = [x["id"] for x in plan["cohort"]["pair"]]
-        config = {"schema":1,"nonce":nonce,"purpose":"product","productScenario":args.scenario,"iterations":10,
+        config = {"schema":1,"nonce":nonce,"purpose":"product","productScenario":"physicalGestures" if native else args.scenario,"iterations":10,
                   "profile":str(profile),"fixtures":[],"r4Controller":str(tools["Controller"]["binary"]),
                   "systemHelper":str(tools["SplitViewHelper"]["binary"])}
         if args.scenario == "rapidTakeover":
@@ -542,11 +552,17 @@ def run(args):
         folder = None
         def capture(child,folder):
             nonlocal sidebar_observer
-            if geometry or pressure:
+            if geometry or pressure or native:
                 from signed_sidebar_geometry import Observer
+                if native:
+                    from signed_sidebar_native import NativeObserver as Observer
                 if pressure:
                     from signed_sidebar_pressure import PressureObserver as Observer
-                sidebar_observer = Observer(child,folder,args.observer,subject["hostCDHash"],HOST,env,frame_stack)
+                if native:
+                    checked_observer(sidebar_binary,sidebar_pin["observerSHA256"],expected=sidebar_pin)
+                    require(plan["subject"]["boot"] == sidebar_pin["boot"],"operator and sidebar observer boots differ")
+                    write(folder/"native-observer-identity.json",sidebar_pin)
+                sidebar_observer = Observer(child,folder,sidebar_binary if native else args.observer,subject["hostCDHash"],HOST,env,frame_stack)
                 return
             import feedback_capture
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
@@ -586,7 +602,7 @@ def run(args):
                                            "windows":state["windows"],"cdhash":tool["cdhash"]})
             engine = baseline(session/"baseline",config,tools["Controller"]["binary"],env,home)
             launcher = PhaseLauncher(session,env,pin,dict(subject,sourceRevision=package["sourceRevision"]),plan,tools,
-                                     children,engine,hid,release,args.observer,capture if geometry or pressure or args.scenario == "mixedSelection" else None)
+                                     children,engine,hid,release,args.observer,capture if geometry or pressure or native or args.scenario == "mixedSelection" else None)
             fixture_closure_safe = False
             with (session/"host.log").open("x") as out,(session/"host.stderr.log").open("x") as err:
                 child, folder = launcher(config,out,err)
@@ -594,6 +610,8 @@ def run(args):
                     sidebar_observer.pressure(session,config,engine,tools["Controller"]["binary"],env,children,lambda:hardware() == hid)
                 if geometry:
                     sidebar_observer.collect(args.scenario == "sidebarOverlapGeometry",profile,lambda:hardware() == hid)
+                if native:
+                    sidebar_observer.collect_native(session,config,engine,tools["Controller"]["binary"],env,plan,args.observer,hid)
                 if gesture:
                     gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
                                                                          dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
@@ -609,7 +627,7 @@ def run(args):
             elif geometry:
                 from signed_sidebar_geometry import finish
                 finish(session,folder,config,product,engine,HOST,tools["Controller"]["binary"],env,result,sidebar_observer)
-            elif gesture:
+            elif gesture or native:
                 require(result == 0 and product.get("nonce") == nonce and product.get("productScenario") == "physicalGestures"
                         and product.get("purpose") == "product" and product.get("profile") == config["profile"]
                         and product.get("cleanup") is True,"signed gesture Host did not finish normally")
@@ -682,7 +700,7 @@ def run(args):
             end_hid = hardware()
             report["hidBefore"],report["hidAfter"] = list(hid),list(end_hid)
             report["hardwareUnchanged"] = end_hid == hid
-            if ((not gesture and not report["hardwareUnchanged"]) or not report["physicalReturn"] or len(report["fixtureExit"]) != 2
+            if ((not (gesture or native) and not report["hardwareUnchanged"]) or not report["physicalReturn"] or len(report["fixtureExit"]) != 2
                     or any(row["exit"] != 0 or row["command"] not in ("ownedWindowQuit","alreadyExited") for row in report["fixtureExit"])):
                 report["status"] = "UNKNOWN"
             gesture_returned = (gesture and gesture_observation is not None and report["physicalReturn"] and
@@ -695,6 +713,9 @@ def run(args):
                     elif geometry:
                         from signed_sidebar_geometry import archive
                         archive(session,folder,report,release)
+                    elif native:
+                        from signed_sidebar_native import archive
+                        archive(session,folder,report,package,release,sidebar_observer,product)
                     elif gesture:
                         signed_gesture_session.finalize(session,folder,gesture_observation,product,report,package,release)
                     elif measurement:
@@ -714,7 +735,10 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("candidate","kit","operator","observer"):
         parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
+    parser.add_argument("--sidebar-observer",type=Path,help="Audited external native sidebar observation binary")
+    parser.add_argument("--sidebar-observer-sha256",help="Reviewed SHA-256 of the external native observation binary")
+    parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external native sidebar observation")
+    parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarNativeOwnership","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
     run(parser.parse_args())

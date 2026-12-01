@@ -521,11 +521,8 @@ def verify_sidebar_groups(name, data, root, paths, package, verify_installed_wor
         geometry = observation("geometryAndOrder")
         verify_geometry_cases(geometry, root, paths, package, verify_installed_worker)
         mutual = observation("nativeMutualExclusion")
-        worker, nonce = session(mutual)
-        off, on, again = [bound_sample(indexed(root, paths, mutual[k]), worker, nonce) for k in ("off", "on", "offAgain")]
-        require([r["stageManagerEnabled"] for r in (off, on, again)] == [False, True, False]
-                and off["end"] < on["start"] < on["end"] < again["start"] and off["home"] == on["home"] == again["home"]
-                and off["cards"] and not on["cards"] and again["cards"], "native/installed sidebar mutual exclusion")
+        from r4_sidebar_native_evidence import verify_native_ownership
+        verify_native_ownership(mutual,root,paths,package,verify_installed_worker)
     elif name == "r4_sidebar_pressure_and_native_gestures":
         from r4_sidebar_controls_evidence import verify_controls
 
