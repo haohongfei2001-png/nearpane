@@ -270,7 +270,7 @@ import RiftletCapture
                 "feedbackObservation": "Native clip/window geometry plus original interior pixels; message appearance requires visual review"])
             try require(phase + "-separate-native-layout", panel.frame == frame && modules.tray.captureSelection == nil && modules.tray.issue == message &&
                 frame.contains(footer) && !feedback.isEmpty && !feedback.intersects(clip) &&
-                (latest ? viewport.twoColumnEntries && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
+                (latest ? viewport.cameraOnlyEntry && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
                 detail: ["feedbackPixelRegion": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
                          "footerFrame": NSStringFromRect(footer), "expectedMessage": message,
                          "textSemanticReview": "Required on the retained unmodified native image",
@@ -320,7 +320,7 @@ import RiftletCapture
             try await picture("01-empty-two-modules", panel)
             guard let emptyScroll = collectionScroll(panel.contentView) else { throw Failure("Empty warehouse missing") }
             let empty = try warehouseViewport(emptyScroll)
-            try require("empty-board-two-visible-entry-columns", empty.twoColumnEntries, detail: empty.receipt)
+            try require("empty-board-one-camera-in-normal-grid-cell", empty.cameraOnlyEntry, detail: empty.receipt)
             try require("only-two-modules", Set(host.registry.preferences.filter(\.enabled).map(\.id)) == PublicReleasePreset.moduleIDs)
             try require("safe-edge-position", abs(safe.maxX - panel.frame.maxX - WorkbenchVisualPolicy.outerEdgeInset) <= 1,
                         detail: ["panel": NSStringFromRect(panel.frame), "safeFrame": NSStringFromRect(safe)])
@@ -349,7 +349,7 @@ import RiftletCapture
             }
             let feedbackCaptures = try await store.assets(includeUsed: true).count
             try require("feedback-entry-cancel-no-capture", feedbackCaptures == 0 &&
-                (try warehouseViewport(emptyScroll)).twoColumnEntries && abs(clipFrame(emptyScroll, in: panel).height - 52) < 0.75)
+                (try warehouseViewport(emptyScroll)).cameraOnlyEntry && abs(clipFrame(emptyScroll, in: panel).height - 52) < 0.75)
             try await targetCommand("front")
             let external = try readTargets()
             panel.orderFrontRegardless()
@@ -434,7 +434,7 @@ import RiftletCapture
                     try await Task.sleep(for: .milliseconds(200))
                     guard let singleScroll = collectionScroll(panel.contentView) else { throw Failure("Single-asset warehouse missing") }
                     let compact = try warehouseViewport(singleScroll)
-                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && compact.twoColumnEntries && modules.tray.rowCount == 1,
+                    try require("single-expired-compact-latest", compact.cameraVisible && compact.shots.isEmpty && compact.cameraOnlyEntry && modules.tray.rowCount == 1,
                         detail: compact.receipt)
                     try await picture("04-single-expired-latest-empty", panel)
                     try await scrollWarehouse(singleScroll, in: panel, towardHistory: true) {
@@ -451,7 +451,7 @@ import RiftletCapture
                     try await settle("single-shot-returned-to-compact-latest") { modules.tray.rowCount == 1 }
                     let returned = try warehouseViewport(singleScroll)
                     let singleRetained = try await store.assets(includeUsed: true).count
-                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && returned.twoColumnEntries && singleRetained == 1,
+                    try require("single-expired-return-to-latest", returned.cameraVisible && returned.shots.isEmpty && returned.cameraOnlyEntry && singleRetained == 1,
                         detail: returned.receipt)
                     try await picture("04-single-expired-latest-restored", panel)
                     // Restore the fixture's chosen setting through the same
@@ -637,7 +637,7 @@ import RiftletCapture
             // Return through real scrolling/input so this scoped error cannot
             // leak into the separately executed visual-layout fixture.
             try await scrollWarehouse(scroll, in: panel, towardHistory: false) {
-                (try? warehouseViewport(scroll).twoColumnEntries) == true
+                (try? warehouseViewport(scroll).cameraOnlyEntry) == true
             }
             try await click("tray-camera-entry", in: panel)
             try await settle("history-feedback-default-entry") { modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 }
@@ -900,11 +900,15 @@ import RiftletCapture
         let frame: CGRect
         let items: [Item]
         var cameraVisible: Bool { items.contains { $0.identity == "camera" } }
-        var twoColumnEntries: Bool {
-            guard let camera = items.first(where: { $0.identity == "camera" }),
-                  let folder = items.first(where: { $0.identity == "folder" }) else { return false }
-            return abs(camera.frame.minY - folder.frame.minY) <= 0.5 && camera.frame.maxX < folder.frame.minX &&
-                frame.contains(camera.frame) && frame.contains(folder.frame)
+        var cameraOnlyEntry: Bool {
+            // V2.4 keeps one normal camera grid cell. The board itself receives
+            // file drops; the retired folder cell must not return through a test.
+            let content = items.filter { $0.identity != "spacer" }
+            guard content.count == 1, let camera = content.first, camera.identity == "camera" else { return false }
+            return frame.contains(camera.frame) && abs(camera.frame.minX - frame.minX - 6) <= 0.75 &&
+                abs(camera.frame.minY - frame.minY - 6) <= 0.75 &&
+                abs(camera.frame.width - (frame.width - 18) / 2) <= 0.75 &&
+                abs(camera.frame.height - 40) <= 0.75
         }
         var shots: [Item] { items.filter { $0.identity.hasPrefix("shot(") } }
         func retains(_ anchor: Item) -> Bool {

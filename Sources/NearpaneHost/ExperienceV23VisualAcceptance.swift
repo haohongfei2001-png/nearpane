@@ -410,13 +410,14 @@ import NearpaneUI
         let storedItemCount: Int
         let items: [Item]
         var onlyLatestEntriesVisible: Bool {
-            guard abs(scrollOffset) <= 0.5, storedItemCount > 2, items.count == 2,
-                  let camera = items.first(where: { $0.identity == "camera" }),
-                  let folder = items.first(where: { $0.identity == "folder" }) else { return false }
-            return viewport.contains(camera.frame) && viewport.contains(folder.frame) &&
-                camera.frame.width >= 26 && camera.frame.height >= 26 &&
-                folder.frame.width >= 26 && folder.frame.height >= 26 &&
-                abs(camera.frame.minY - folder.frame.minY) <= 0.5 && camera.frame.maxX < folder.frame.minX
+            let content = items.filter { $0.identity != "spacer" }
+            guard abs(scrollOffset) <= 0.5, storedItemCount > 1, content.count == 1,
+                  let camera = content.first, camera.identity == "camera" else { return false }
+            return viewport.contains(camera.frame) &&
+                abs(camera.frame.minX - viewport.minX - 6) <= 0.75 &&
+                abs(camera.frame.minY - viewport.minY - 6) <= 0.75 &&
+                abs(camera.frame.width - (viewport.width - 18) / 2) <= 0.75 &&
+                abs(camera.frame.height - 40) <= 0.75
         }
         var receipt: [String: Any] {
             ["viewport": NSStringFromRect(viewport), "screenFrame": NSStringFromRect(screenFrame),

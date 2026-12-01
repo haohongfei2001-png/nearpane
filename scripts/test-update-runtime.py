@@ -3,6 +3,7 @@
 import hashlib
 import importlib.util
 import copy
+import io
 import json
 from pathlib import Path
 import tempfile
@@ -15,6 +16,54 @@ spec.loader.exec_module(runtime)
 
 
 class UpdateRuntimeTests(unittest.TestCase):
+    def test_expired_github_redirect_retries_same_pinned_asset_once(self):
+        expired = runtime.urllib.error.HTTPError(
+            'https://release-assets.githubusercontent.com/expired', 618, 'jwt:expired', {}, None)
+        response = io.BytesIO(b'pinned archive fixture')
+        with patch.object(runtime.urllib.request, 'urlopen', side_effect=[expired, response]) as download:
+            with runtime.open_pinned_archive() as result:
+                self.assertEqual(result.read(), b'pinned archive fixture')
+        self.assertEqual(download.call_count, 2)
+        self.assertEqual(download.call_args_list[0].args, (runtime.PIN['url'],))
+        original = runtime.urllib.parse.urlsplit(runtime.PIN['url'])
+        fresh_request = download.call_args_list[1].args[0]
+        fresh = runtime.urllib.parse.urlsplit(fresh_request.full_url)
+        self.assertEqual(fresh._replace(query=original.query), original)
+        query = runtime.urllib.parse.parse_qs(fresh.query)
+        self.assertRegex(query['nearpane-download'][0], r'^[0-9a-f]{32}$')
+        self.assertEqual(fresh_request.get_header('Cache-control'), 'no-cache')
+
+    def test_expired_redirect_retry_is_bounded_and_other_http_failures_are_not_retried(self):
+        for code, expected_calls in ((618, 2), (403, 1), (404, 1), (500, 1)):
+            with self.subTest(status=code):
+                failures = [runtime.urllib.error.HTTPError(runtime.PIN['url'], code, 'failure', {}, None)
+                            for _ in range(expected_calls)]
+                with patch.object(runtime.urllib.request, 'urlopen', side_effect=failures) as download:
+                    with self.assertRaises(runtime.urllib.error.HTTPError):
+                        runtime.open_pinned_archive()
+                self.assertEqual(download.call_count, expected_calls)
+
+    def test_expired_redirect_retry_is_limited_to_pinned_sparkle_github_release(self):
+        for url in ('http://github.com/sparkle-project/Sparkle/releases/download/2.10.1/archive.zip',
+                    'https://other.example/sparkle.zip', 'https://github.com/other/project/archive.zip'):
+            failure = runtime.urllib.error.HTTPError(url, 618, 'jwt:expired', {}, None)
+            with self.subTest(url=url), patch.object(runtime, 'PIN', dict(runtime.PIN, url=url)), \
+                    patch.object(runtime.urllib.request, 'urlopen', side_effect=failure) as download:
+                with self.assertRaises(runtime.urllib.error.HTTPError):
+                    runtime.open_pinned_archive()
+                self.assertEqual(download.call_count, 1)
+
+    def test_expired_redirect_retry_cannot_cache_an_archive_with_wrong_sha(self):
+        failure = runtime.urllib.error.HTTPError(runtime.PIN['url'], 618, 'jwt:expired', {}, None)
+        response = io.BytesIO(b'untrusted archive after retry')
+        response.url = 'https://release-assets.githubusercontent.com/fresh'
+        with tempfile.TemporaryDirectory() as work, patch.object(runtime, 'CACHE', Path(work)), \
+                patch.object(runtime.urllib.request, 'urlopen', side_effect=[failure, response]) as download:
+            with self.assertRaisesRegex(ValueError, 'archive SHA-256 mismatch'):
+                runtime.prepare()
+            self.assertFalse((Path(work) / f"Sparkle-{runtime.PIN['version']}.zip").exists())
+            self.assertEqual(download.call_count, 2)
+
     def test_production_key_and_automatic_defaults_are_required(self):
         channel = runtime.load_channel_config()
         metadata = {'NearpaneManualUpdateURL': 'https://nearpane.com/#download',

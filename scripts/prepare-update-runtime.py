@@ -13,7 +13,10 @@ import shutil
 import stat
 import subprocess
 import tempfile
+import urllib.error
+import urllib.parse
 import urllib.request
+import uuid
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -113,6 +116,26 @@ def framework_digest(source):
     return hashlib.sha256(json.dumps(rows, separators=(',', ':')).encode()).hexdigest()
 
 
+def open_pinned_archive():
+    """Retry one expired GitHub asset redirect without changing the pinned asset."""
+    try:
+        return urllib.request.urlopen(PIN['url'], timeout=60)
+    except urllib.error.HTTPError as error:
+        source = urllib.parse.urlsplit(PIN['url'])
+        if (error.code != 618 or source.scheme != 'https' or source.netloc != 'github.com' or
+                not source.path.startswith('/sparkle-project/Sparkle/releases/download/')):
+            raise
+        error.close()
+    # A cached GitHub 302 can retain an expired release-assets JWT. Request a
+    # fresh redirect from the same immutable release URL, once. The archive and
+    # framework fingerprints below remain mandatory, including after this retry.
+    query = urllib.parse.parse_qsl(source.query, keep_blank_values=True)
+    query.append(('nearpane-download', uuid.uuid4().hex))
+    fresh_url = urllib.parse.urlunsplit(source._replace(query=urllib.parse.urlencode(query)))
+    request = urllib.request.Request(fresh_url, headers={'Cache-Control': 'no-cache'})
+    return urllib.request.urlopen(request, timeout=60)
+
+
 def prepare(offline=False):
     CACHE.mkdir(parents=True, exist_ok=True)
     archive = CACHE / f"Sparkle-{PIN['version']}.zip"
@@ -123,7 +146,7 @@ def prepare(offline=False):
             if offline:
                 raise ValueError('Pinned Sparkle archive missing in offline mode')
             with tempfile.NamedTemporaryFile(dir=CACHE, suffix='.download') as output:
-                with urllib.request.urlopen(PIN['url'], timeout=60) as response:
+                with open_pinned_archive() as response:
                     if not response.url.startswith('https://'):
                         raise ValueError('Sparkle download left HTTPS')
                     shutil.copyfileobj(response, output)
