@@ -106,6 +106,20 @@ class HostedFixtureTests(unittest.TestCase):
             self.assertEqual(cloud.ready_window(session, target, nav), 34)
         self.assertEqual(list(nav), ["main-nav-settings", "settings-nav-app"])
 
+    def test_new_round_cannot_borrow_an_earlier_job_xml_or_package(self):
+        run = {"id": 42, "created_at": "2026-12-01T00:00:00Z"}
+        names = cloud.fresh_names(self.source, run)
+        self.assertNotEqual(names, cloud.fresh_names(self.source, dict(run, id=43)))
+        rss = dict(self.feed, name=names[0], id=7)
+        packet = dict(self.packet, name=names[1], id=8)
+        base, extra = cloud.fresh_assets(dict(self.meta, assets=[*self.meta["assets"], rss, packet]), names)
+        self.assertEqual(base, self.meta)
+        self.assertEqual(extra, [rss, packet])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            cloud.fresh_assets(dict(base, assets=[rss, rss, packet]), names)
+        with self.assertRaisesRegex(ValueError, "Malformed"):
+            cloud.fresh_assets(dict(base, assets=[dict(rss, size=200000), packet]), names)
+
     def test_archive_rejects_unexpected_file_before_reading(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.zip"

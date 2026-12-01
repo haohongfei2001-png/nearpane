@@ -203,7 +203,7 @@ def extract_packet(path, work, stem):
     return json.loads((work / RECORD).read_bytes())
 
 
-def public_seed(work, token, session, release):
+def public_seed(work, token, session, release, *, prepare_automatic=False):
     metadata = git_api("releases/tags/nearpane-v0.0.0", token=token)
     (asset,) = [r for r in metadata["assets"] if r["name"] == SEED]
     require(
@@ -234,6 +234,19 @@ def public_seed(work, token, session, release):
     )
     upgrade.cmd("/usr/bin/ditto", seed / "Nearpane.app", upgrade.APP)
     require(upgrade.signed_app(upgrade.APP, release) == identity, "Public seed installation differs")
+    # Seed a real profile without letting the currently public 105 installer
+    # set the previous updater's daily schedule or race the later 100 install.
+    preferences = ("SUEnableAutomaticChecks", "SUAutomaticallyUpdate")
+
+    def read_pref(key):
+        return subprocess.run(["/usr/bin/defaults", "read", upgrade.HOST, key], capture_output=True)
+
+    if prepare_automatic:
+        for key in (*preferences, "SULastCheckTime"):
+            require(read_pref(key).returncode == 1, "The ephemeral update preference scope is not fresh")
+        for key in preferences:
+            upgrade.cmd("/usr/bin/defaults", "write", upgrade.HOST, key, "-bool", "NO")
+            require(read_pref(key).stdout.strip() == b"0", "Temporary seed opt-out was not observed")
     target = session.start(identity)
     try:
 
@@ -254,6 +267,22 @@ def public_seed(work, token, session, release):
         "Unexpected replacement of profile seed",
     )
     upgrade.dump(OUTPUT / "profile-seed.json", dict(live=target, normalExit=exit_, identity=identity))
+    if prepare_automatic:
+        for key in preferences:
+            require(read_pref(key).stdout.strip() == b"0", "Prior update preference changed during source creation")
+            upgrade.cmd("/usr/bin/defaults", "delete", upgrade.HOST, key)
+            require(read_pref(key).returncode == 1, "Original empty update preference was not restored")
+        require(read_pref("SULastCheckTime").returncode == 1, "Public profile seed already ran an update check")
+        upgrade.dump(
+            OUTPUT / "seed-update-policy.json",
+            {
+                "publicSeedBuild": 101,
+                "seedAutomaticChecks": False,
+                "seedAutomaticDownloads": False,
+                "originalPreferenceAbsenceRestored": True,
+                "priorLastCheckAbsent": True,
+            },
+        )
     # Only retire this freshly installed exact seed in this one-use hosted VM.
     parked = upgrade.APP.parent / ("." + uuid.uuid4().hex + ".parked-101.app")
     os.rename(upgrade.APP, parked)
@@ -524,6 +553,235 @@ def replacement_for_runner(work, token, bound, feed, original, record, run_id):
     return dest / LOW, now
 
 
+def fresh_names(source, run):
+    import datetime
+    import hashlib
+
+    stamp = datetime.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00")).strftime("%Y%m%dT%H%M%SZ")
+    suffix = hashlib.sha256(f"{source}-{run['id']}".encode()).hexdigest()[:8]
+    return (
+        f"engineering-private-appcast-{stamp}-{suffix}.xml",
+        f"private-r4-sparkle-update-{source[:12]}-{run['id']}.zip",
+    )
+
+
+def fresh_assets(meta, names):
+    selected = []
+    for name in names:
+        rows = [r for r in meta["assets"] if r["name"] == name]
+        require(len(rows) <= 1, "Duplicate enrollment asset")
+        row = rows[0] if rows else None
+        if row:
+            limit = 150_000 if name.endswith(".xml") else 60_000_000
+            require(
+                type(row["id"]) is int
+                and row["id"] > 0
+                and row["state"] == "uploaded"
+                and 0 < row["size"] <= limit
+                and re.fullmatch("sha256:[a-f0-9]{64}", row["digest"]),
+                "Malformed enrollment asset",
+            )
+        selected.append(row)
+    return dict(meta, assets=[r for r in meta["assets"] if r["name"] not in names]), selected
+
+
+def row_binding(row):
+    return {k: row[k] for k in ("id", "name", "size", "digest", "state")}
+
+
+def original_history(meta, bound, uploaded, original, previous):
+    base, extra = split_renewal(meta, bound["source"], previous)
+    require(extra is not None, "Previously measured lower Host attachment missing")
+    old = validate_draft(base, bound, uploaded, original["name"])
+    require(row_binding(old) == row_binding(original), "Changed original private fixture")
+    return [row_binding(r) for r in meta["assets"] if r["id"] != bound["asset"]]
+
+
+def scoped_writer(source, historical, name):
+    entry = "def check_draft(meta, bound, uploaded):"
+    source = private.once(
+        source,
+        entry,
+        entry
+        + f"""
+    kept={historical!r}
+    for old in kept:
+        require(sum(all(r.get(k)==v for k,v in old.items()) for r in meta["assets"])==1,
+                "Previously measured private asset changed")
+    meta=dict(meta,assets=[r for r in meta["assets"] if r["id"] not in {{old["id"] for old in kept}}])
+""",
+    )
+    before = '''    feed_name = "engineering-private-appcast-" + datetime.datetime.now(
+        datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8] + ".xml"'''
+    return private.once(source, before, f"    feed_name = {name!r}")
+
+
+def fresh(args):
+    active_job(args.run_id)
+    original_work = args.plan.absolute().parent
+    original_plan = json.loads(private.private_bytes(original_work / "plan.json"))
+    bound = original_plan["bound"]
+    source = bound["source"]
+    old_feed = json.loads(private.private_bytes(original_work / "feed/feed-upload.json"))
+    require(
+        remaining(private.private_bytes(original_work / "feed/target-url.txt").decode().strip()) <= 0,
+        "Original enclosure URL is still valid",
+    )
+    meta = git_api(f"releases/{bound['release']}")
+    base, old_renewal = split_renewal(meta, source, args.previous_run)
+    original = validate_draft(base, bound, old_feed, fixture_name(source))
+    previous_work = original_work / f"renew-{args.previous_run}"
+    candidate = args.candidate.resolve(strict=True)
+    release = upgrade.candidate_release_module(args.frozen_source, candidate)
+    for row, folder in ((original, original_work), (old_renewal, previous_work)):
+        require(
+            row
+            and release.sha(upgrade.regular(folder / row["name"])) == row["digest"][7:]
+            and (folder / row["name"]).stat().st_size == row["size"],
+            "Original enrolled transport differs",
+        )
+    historical = original_history(meta, bound, old_feed, original, args.previous_run)
+    run = git_api(f"actions/runs/{args.run_id}")
+    rss_name, delivery_name = fresh_names(source, run)
+    work = private.OWNER / f"r4-sparkle-{source[:12]}-job{args.run_id}"
+    config = argparse.Namespace(
+        candidate=candidate,
+        output=work,
+        release_id=bound["release"],
+        asset_id=bound["asset"],
+        helpers=private.OWNER,
+        identity=args.identity,
+        notary_profile=args.notary_profile,
+    )
+    private.plan(config, release)
+    plan = json.loads(private.private_bytes(work / "plan.json"))
+    require(plan["bound"] == bound, "New run must use the exact original target")
+    audit = work / "retained-inputs"
+    audit.mkdir(mode=0o700)
+    generated = scoped_writer(private.private_bytes(work / private.DRIVER).decode(), historical, rss_name)
+    compile(generated, private.DRIVER, "exec")
+    (audit / private.DRIVER).write_text(generated)
+    (audit / private.SIGNER).write_bytes(private.private_bytes(work / private.SIGNER))
+    feed_cmd, seal_cmd = private.commands(work, candidate / bound["name"], bound, args.identity, args.notary_profile)
+    require(feed_cmd == plan["feed"] and seal_cmd == plan["seal"], "Wrong original signing inputs")
+    feed_cmd[2] = str(audit / private.DRIVER)
+    active_job(args.run_id)
+    subprocess.run(feed_cmd, check=True)
+    subprocess.run(seal_cmd, check=True)
+    binding = private.measurement_binding(work / "plan.json", candidate, release)
+    low = json.loads(private.private_bytes(work / "engineering-baseline.json"))
+    archive = upgrade.regular(Path(low["archive"]))
+    require(
+        archive.parent.parent == work and archive.name == LOW and release.sha(archive) == low["archiveSHA256"],
+        "Fresh signed lower Host differs from this job",
+    )
+    received = json.loads(private.private_bytes(work / "feed/feed-upload.json"))
+    require(
+        received["feedName"] == rss_name
+        and received["feedAssetID"] != old_feed["feedAssetID"]
+        and received["feedSHA256"] != old_feed["feedSHA256"],
+        "No distinct signed RSS for the expired target",
+    )
+    expected_feed = dict(
+        id=received["feedAssetID"],
+        name=rss_name,
+        size=received["feedBytes"],
+        digest="sha256:" + received["feedSHA256"],
+        state="uploaded",
+    )
+
+    def check_remote(complete):
+        m, items = fresh_assets(git_api(f"releases/{bound['release']}"), (rss_name, delivery_name))
+        require(
+            sorted(historical, key=lambda r: r["id"])
+            == sorted(original_history(m, bound, old_feed, original, args.previous_run), key=lambda r: r["id"])
+            and items[0]
+            and row_binding(items[0]) == expected_feed
+            and bool(items[1]) == complete,
+            "Unexpected private Draft inventory",
+        )
+        return items[1]
+
+    record = dict(
+        binding=binding,
+        lowArchiveSHA256=low["archiveSHA256"],
+        priorFixtureID=original["id"],
+        historical=historical,
+        runID=args.run_id,
+        newFeed=expected_feed,
+    )
+    destination = work / delivery_name
+    with zipfile.ZipFile(destination, "x", compression=zipfile.ZIP_STORED) as out:
+        out.write(archive, LOW)
+        out.writestr(RECORD, json.dumps(record, sort_keys=True))
+    active_job(args.run_id)
+    check_remote(False)
+    result = subprocess.run(
+        ["gh", "release", "upload", bound["tag"], str(destination), "--repo", REPO], capture_output=True, timeout=100
+    )
+    require(result.returncode == 0, "Private job fixture upload failed")
+    new = check_remote(True)
+    require(
+        new["digest"] == "sha256:" + release.sha(destination) and new["size"] == destination.stat().st_size,
+        "Private job fixture readback differs",
+    )
+    return {
+        "scope": "one-private-sparkle-measurement",
+        "run": args.run_id,
+        "rss": received["feedAssetID"],
+        "fixture": new["id"],
+    }
+
+
+def fresh_for_runner(work, token, bound, feed, original, record, previous, run):
+    names = fresh_names(bound["source"], run)
+
+    def read():
+        m, (rss, packet) = fresh_assets(git_api(f"releases/{bound['release']}", token=token), names)
+        history = original_history(m, bound, feed, original, previous)
+        return history, rss, packet
+
+    limit = time.monotonic() + 540
+    history, rss, packet = read()
+    while not (rss and packet):
+        require(time.monotonic() < limit, "No signed enrollment for the current hosted job")
+        time.sleep(6)
+        history, rss, packet = read()
+    path = work / "fresh-packet.zip"
+    git_api(f"releases/assets/{packet['id']}", token=token, destination=path)
+    require(upgrade.artifact_hash(path) == packet["digest"][7:], "Different private job fixture")
+    dest = work / "fresh"
+    dest.mkdir()
+    with zipfile.ZipFile(path) as src:
+        require(
+            len(src.infolist()) == 2
+            and set(src.namelist()) == {RECORD, LOW}
+            and all(i.compress_type == zipfile.ZIP_STORED and 0 < i.file_size < 60_000_000 for i in src.infolist()),
+            "Unexpected job fixture contents",
+        )
+        new = json.loads(src.read(RECORD))
+        with src.open(LOW) as inp, (dest / LOW).open("xb") as out:
+            shutil.copyfileobj(inp, out)
+    prior = record["binding"]
+    binding = new["binding"]
+    require(
+        new["runID"] == run["id"]
+        and new["priorFixtureID"] == original["id"]
+        and sorted(new["historical"], key=lambda r: r["id"]) == sorted(history, key=lambda r: r["id"])
+        and new["newFeed"] == row_binding(rss)
+        and binding["feedAssetID"] == rss["id"]
+        and binding["feedSHA256"] == rss["digest"][7:]
+        and new["lowArchiveSHA256"] == upgrade.artifact_hash(dest / LOW)
+        and all(binding[k] == prior[k] for k in ("source", "releaseID", "targetAssetID", "archiveSHA256"))
+        and all(
+            binding[k] != prior[k]
+            for k in ("feedAssetID", "feedSHA256", "feedURLSHA256", "enclosureURLSHA256", "host", "tree")
+        ),
+        "Fresh signed feed does not bind the exact original target and current job",
+    )
+    return dest / LOW, binding
+
+
 def safe_copy(path):
     require(path.name in {"before.json", "sparkle-ready.json", "installed.json"}, "Unexpected observation export")
     raw = path.read_bytes()
@@ -576,14 +834,18 @@ def measure(args):
             evidence = private_root / "profile-observations"
             evidence.mkdir(mode=0o700)
             remote = git_api(f"releases/{rid}", token=token)
-            enrolled_run = int(os.environ["GITHUB_RUN_ID"])
-            if args.startup_only:
-                prefix = f"private-r4-sparkle-baseline-{source[:12]}-"
-                matches = [
-                    re.fullmatch(re.escape(prefix) + r"([0-9]+)\.zip", row["name"]) for row in remote["assets"]
-                ]
-                (previous,) = [int(m.group(1)) for m in matches if m]
-                prior_run = git_api(f"actions/runs/{previous}", token=token)
+            current_run = git_api(f"actions/runs/{int(os.environ['GITHUB_RUN_ID'])}", token=token)
+            current_names = fresh_names(source, current_run)
+            observed, _ = fresh_assets(remote, current_names)
+            prefix = f"private-r4-sparkle-baseline-{source[:12]}-"
+            matches = [re.fullmatch(re.escape(prefix) + r"([0-9]+)\.zip", r["name"]) for r in observed["assets"]]
+            prior = [int(m.group(1)) for m in matches if m]
+            require(
+                len(prior) <= 1 and (not args.startup_only or prior), "Unexpected previous hosted measurement history"
+            )
+            enrolled_run = prior[0] if prior else current_run["id"]
+            if prior and enrolled_run != current_run["id"]:
+                prior_run = git_api(f"actions/runs/{enrolled_run}", token=token)
                 require(
                     prior_run.get("conclusion") == "failure"
                     and prior_run["event"] == "workflow_dispatch"
@@ -591,8 +853,7 @@ def measure(args):
                     and prior_run["path"] == ".github/workflows/public-release-000.yml",
                     "Require the completed original R4 measurement",
                 )
-                enrolled_run = previous
-            metadata, _ = split_renewal(remote, source, enrolled_run)
+            metadata, _ = split_renewal(observed, source, enrolled_run)
             bound, feed, row = metadata_inputs(metadata, source, zip_id, zip_sha, rid)
             packet = work / "packet.zip"
             git_api(f"releases/assets/{row['id']}", token=token, destination=packet)
@@ -627,7 +888,7 @@ def measure(args):
             tools.mkdir()
             session = upgrade.Session(tools)
             stage = "create-original-profile"
-            public_seed(work, token, session, release)
+            public_seed(work, token, session, release, prepare_automatic=not args.startup_only)
             stage = "enroll-original-low-host"
             low = work / "low"
             low.mkdir()
@@ -641,7 +902,12 @@ def measure(args):
             )
             if args.startup_only or remaining(release.info(low / "Nearpane.app")["SUFeedURL"]) < 120:
                 stage = "await-signed-baseline-for-this-assigned-runner"
-                source_zip, binding = replacement_for_runner(work, token, bound, feed, row, record, enrolled_run)
+                if prior and not args.startup_only and enrolled_run != current_run["id"]:
+                    source_zip, binding = fresh_for_runner(
+                        work, token, bound, feed, row, record, enrolled_run, current_run
+                    )
+                else:
+                    source_zip, binding = replacement_for_runner(work, token, bound, feed, row, record, enrolled_run)
                 low = work / "refreshed-low"
                 low.mkdir()
                 upgrade.cmd("/usr/bin/ditto", "-x", "-k", source_zip, low)
@@ -686,11 +952,35 @@ def measure(args):
                     {"pid": live["pid"], "cdhash": live["liveCDHash"], "actions": navigation},
                 )
 
+            stage = "wait-original-Sparkle-preparation"
+            states = []
+
             def offered():
                 rows = session.ui(live, window, "tree")["nodes"]
-                return any(r["identifier"] == "np.update.install-now" and r.get("enabled") is True for r in rows)
+                authorized = {
+                    "np.update.check",
+                    "np.update.primary",
+                    "np.update.secondary",
+                    "np.update.status",
+                    "np.update.install-now",
+                }
+                result = {r["identifier"]: r.get("enabled") for r in rows if r["identifier"] in authorized}
+                vals = [
+                    r.get(k)
+                    for r in rows
+                    if r["identifier"] == "np.update.status"
+                    for k in ("title", "description", "value")
+                ]
+                exact = f"Nearpane {release.VERSION}（{release.BUILD}） 已准备好，将在正常退出时自动安装。也可选择现在安装并重新打开。"
+                observed = {"controls": result, "readyText": exact in vals}
+                if not states or states[-1] != observed:
+                    states.append(observed)
+                return result.get("np.update.install-now") is True and observed["readyText"]
 
-            upgrade.until(offered, 120)
+            try:
+                upgrade.until(offered, 120)
+            finally:
+                upgrade.dump(OUTPUT / "update-status.json", {"scope": "original-automatic-check", "states": states})
             stage = "normal-quit-and-sparkle-install"
             driver = [sys.executable, "-B", str(upgrade.HERE / "r4_install_upgrade.py")]
             arguments = ["--candidate", str(work), "--candidate-source", str(frozen), "--evidence", str(evidence)]
@@ -727,18 +1017,25 @@ def main():
     t.add_argument("--plan", type=Path, required=True)
     t.add_argument("--candidate", type=Path, required=True)
     renew_parser = sub.add_parser("renew")
-    renew_parser.add_argument("--run-id", type=int, required=True)
-    renew_parser.add_argument("--identity", required=True)
-    renew_parser.add_argument("--notary-profile", required=True)
-    renew_parser.add_argument("--plan", type=Path, required=True)
-    renew_parser.add_argument("--candidate", type=Path, required=True)
+    fresh_parser = sub.add_parser("fresh")
+    fresh_parser.add_argument("--previous-run", type=int, required=True)
+    for operator in (renew_parser, fresh_parser):
+        operator.add_argument("--run-id", type=int, required=True)
+        operator.add_argument("--identity", required=True)
+        operator.add_argument("--notary-profile", required=True)
+        operator.add_argument("--plan", type=Path, required=True)
+        operator.add_argument("--candidate", type=Path, required=True)
     measure_parser = sub.add_parser("measure")
     measure_parser.add_argument("--startup-only", action="store_true")
-    for parser in (t, renew_parser, measure_parser):
+    for parser in (t, renew_parser, fresh_parser, measure_parser):
         parser.add_argument("--frozen-source", type=Path, required=True)
     args = p.parse_args()
     try:
-        print(json.dumps({"transport": transport, "renew": renew, "measure": measure}[args.op](args), indent=2))
+        print(
+            json.dumps(
+                {"transport": transport, "renew": renew, "fresh": fresh, "measure": measure}[args.op](args), indent=2
+            )
+        )
     except Exception as error:
         # URL-bearing network exceptions or Sparkle output must not leave the private session.
         print(
