@@ -34,8 +34,16 @@
         <p class="hero-footnote"><span class="orange-rule"></span>窗口在变。<br>这一侧，一直在。</p>
       </div>
       <div class="hero-media">
-        <div class="hero-machine">
-          <div class="mac-surface">
+        <div class="hero-machine hero-machine-r2">
+          <img class="hero-panel-image" src="assets/r2-original-product-panel.webp" width="538" height="803" alt="Nearpane 原始 R2 产品演示：左侧深色代码窗口，右侧半透明侧栏，包含语音板、截图托盘和四组真实窗口内容的空间预览" fetchpriority="high">
+          <div class="hero-panel-hotspots" aria-label="切换演示工作空间">
+            <button type="button" class="hero-panel-space" data-space="0" aria-label="选择研究空间"></button>
+            <button type="button" class="hero-panel-space" data-space="1" aria-label="选择写作空间"></button>
+            <button type="button" class="hero-panel-space" data-space="2" aria-label="选择设计空间"></button>
+            <button type="button" class="hero-panel-space" data-space="3" aria-label="选择开发空间"></button>
+            <button type="button" class="hero-panel-next" id="try-space" aria-label="试试切换一个空间"></button>
+          </div>
+          <div class="mac-surface" hidden>
             <div class="mac-glow"></div>
             <div class="mac-status">星期一&nbsp; 09:41</div>
             <div class="mac-workspace">
@@ -84,7 +92,7 @@
               </div>
             </div>
           </div>
-          <div class="hero-device-link"><button type="button" id="try-space">↗&nbsp; 试试切换一个空间</button><span id="demo-feedback">点击右侧任一空间预览</span></div>
+          <div class="hero-device-link" hidden><span id="demo-feedback">点击右侧任一空间预览</span></div>
         </div>
         <div class="hero-media-bottom"><span>↑&nbsp; 用手势感受切换</span><a href="#spaces">查看完整桌面 ↗</a></div>
       </div>
