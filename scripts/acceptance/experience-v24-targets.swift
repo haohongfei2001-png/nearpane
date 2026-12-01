@@ -11,6 +11,8 @@ import Foundation
     private var timer: Timer?
     private var lastCommand = ""
     private var phase = "ordinary"
+    private var hideAfterExit = false
+    private var lastScreen: NSScreen?
 
     init(manifest: URL, nonce: String) { self.manifest = manifest; self.nonce = nonce }
 
@@ -49,6 +51,7 @@ import Foundation
             detail.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, multiplier: 0.85)
         ])
         window = panel
+        lastScreen = screen
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
         panel.setFrame(screen.visibleFrame, display: true)
@@ -69,17 +72,23 @@ import Foundation
         lastCommand = id
         switch value["action"] as? String {
         case "enter":
+            hideAfterExit = false
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             if !window.styleMask.contains(.fullScreen), phase != "entering" {
                 phase = "entering"; window.toggleFullScreen(nil)
             }
-        case "exit":
+        case "exit", "exit-hide":
+            hideAfterExit = value["action"] as? String == "exit-hide"
             if window.styleMask.contains(.fullScreen), phase != "exiting" {
                 phase = "exiting"; window.toggleFullScreen(nil)
+            } else if !window.styleMask.contains(.fullScreen), phase != "entering", phase != "exiting" {
+                finishOrdinaryPresentation()
             }
-        case "front":
+        case "front", "show":
+            hideAfterExit = false
             NSApp.activate(ignoringOtherApps: true); window.makeKeyAndOrderFront(nil)
+            if !window.styleMask.contains(.fullScreen), phase != "entering", phase != "exiting" { phase = "ordinary" }
         case "finish": NSApp.terminate(nil)
         default: break
         }
@@ -87,16 +96,24 @@ import Foundation
     }
 
     func windowDidEnterFullScreen(_ notification: Notification) { phase = "fullscreen"; writeManifest() }
-    func windowDidExitFullScreen(_ notification: Notification) { phase = "ordinary"; writeManifest() }
+    func windowDidExitFullScreen(_ notification: Notification) { finishOrdinaryPresentation(); writeManifest() }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) { phase = "enter-failed"; writeManifest() }
     func windowDidFailToExitFullScreen(_ window: NSWindow) { phase = "exit-failed"; writeManifest() }
     func windowDidResize(_ notification: Notification) { writeManifest() }
     func windowDidMove(_ notification: Notification) { writeManifest() }
 
+    private func finishOrdinaryPresentation() {
+        guard let window else { return }
+        if hideAfterExit { window.orderOut(nil) }
+        phase = window.isVisible ? "ordinary" : "ordinary-hidden"
+        hideAfterExit = false
+    }
+
     private func writeManifest() {
-        guard let window, let screen = window.screen,
+        guard let window, let screen = window.screen ?? lastScreen,
               let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return }
+        lastScreen = screen
         let value: [String: Any] = ["schema": 1, "nonce": nonce, "pid": getpid(),
             "command": lastCommand, "phase": phase, "nativeFullscreen": window.styleMask.contains(.fullScreen),
             "windowID": window.windowNumber, "visible": window.isVisible, "key": window.isKeyWindow,

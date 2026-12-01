@@ -75,6 +75,45 @@ import RiftletCore
         var pictures: [[String: Any]] = []
         var transitions: [[String: Any]] = []
         var targetIdentity: (pid: Int32, window: Int, display: String)?
+        let emptyDesktopRequested = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] == nonce
+        var emptyDesktop: [String: Any] = ["status": "not_exercised", "requested": emptyDesktopRequested,
+            "reason": emptyDesktopRequested ? "stage_not_reached" : "session_nonce_not_enabled"]
+        var applicationVisibility: [(app: NSRunningApplication, originallyHidden: Bool, eligible: Bool,
+                                     hideAccepted: Bool?, restoreAccepted: Bool?)] = []
+        var applicationRestoreRequested = false
+
+        func applicationVisibilityEvidence() -> [[String: Any]] {
+            applicationVisibility.map { item in
+                // Process IDs and visibility only. No window title, document,
+                // application path or other user's content enters the receipt.
+                ["pid": item.app.processIdentifier, "originallyHidden": item.originallyHidden,
+                 "eligibleForTemporaryHide": item.eligible, "hideRequested": item.hideAccepted != nil,
+                 "hideAccepted": item.hideAccepted ?? false, "restoreRequested": item.restoreAccepted != nil,
+                 "restoreAccepted": item.restoreAccepted ?? false,
+                 "terminated": item.app.isTerminated, "currentlyHidden": item.app.isHidden]
+            }
+        }
+        func restoreApplications() {
+            applicationRestoreRequested = true
+            for index in applicationVisibility.indices where applicationVisibility[index].hideAccepted == true {
+                let application = applicationVisibility[index].app
+                guard !application.isTerminated,
+                      applicationVisibility[index].restoreAccepted == nil || application.isHidden else { continue }
+                applicationVisibility[index].restoreAccepted = application.unhide()
+            }
+        }
+        func applicationRestorationComplete() -> Bool {
+            applicationVisibility.allSatisfy { $0.hideAccepted != true || $0.app.isTerminated || !$0.app.isHidden }
+        }
+        func writeApplicationRestoration() {
+            guard emptyDesktopRequested else { return }
+            let value: [String: Any] = ["schema": 1, "restoreRequested": applicationRestoreRequested,
+                "restoredOrTerminated": applicationRestorationComplete(), "applications": applicationVisibilityEvidence(),
+                "scope": "Only original-visible regular applications successfully hidden by this nonce-bound trial; no process was quit or relaunched"]
+            if let bytes = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
+                try? bytes.write(to: output.appendingPathComponent("empty-desktop-restoration.json"), options: .atomic)
+            }
+        }
 
         func readTarget() throws -> Target {
             let target = try JSONDecoder().decode(Target.self, from: Data(contentsOf: targetURL))
@@ -111,6 +150,10 @@ import RiftletCore
             if case .ordinary = observation() { return true }
             return false
         }
+        func emptyDesktopObserved() -> Bool {
+            guard let identity = targetIdentity, case .ordinary(nil) = observation() else { return false }
+            return host.bus.desktop?.native?.emptyDesktopDisplayIDs?.contains(identity.display) == true
+        }
         func evidence() -> [String: Any] {
             var value: [String: Any] = ["provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
                 "fixtureFullscreenSet": panels.fixtureFullscreen != nil,
@@ -118,12 +161,15 @@ import RiftletCore
                 "missionControlEvidence": panels.missionControlDispatchEvidence,
                 "captureSelection": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
                 "trayIssue": modules.tray.issue ?? "none",
-                "ordinaryPanelVisible": primary.window?.isVisible ?? false]
+                "ordinaryPanelVisible": primary.window?.isVisible ?? false,
+                "emptyDesktopProofPresent": host.bus.desktop?.native?.emptyDesktopDisplayIDs != nil,
+                "emptyDesktopDisplayIDs": host.bus.desktop?.native?.emptyDesktopDisplayIDs ?? []]
             switch observation() {
             case let .native(window):
                 value["observation"] = "native"
                 value["observedWindow"] = ["pid": window.pid, "number": window.number, "processBirth": window.launch]
-            case .ordinary: value["observation"] = "ordinary"
+            case let .ordinary(workspace):
+                value["observation"] = "ordinary"; value["workspacePresent"] = workspace != nil
             case .unknown: value["observation"] = "unknown"
             }
             if let target = try? readTarget() {
@@ -141,6 +187,7 @@ import RiftletCore
         func writeReceipt(_ status: String, error: String? = nil) {
             var value: [String: Any] = ["schema": 1, "status": status, "checks": checks,
                 "pictures": pictures, "transitions": transitions, "lastObservedState": evidence(),
+                "emptyDesktop": emptyDesktop, "applicationVisibilityRestoration": applicationVisibilityEvidence(),
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "profile": "Disposable executable-bound NativeAcceptanceSession; installed user profile untouched",
                 "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
@@ -266,6 +313,8 @@ import RiftletCore
             // The runner also terminates only its own target process. A command
             // here leaves no intentionally stranded fullscreen test window.
             try? sendTarget("exit")
+            restoreApplications()
+            writeApplicationRestoration()
             modules.tray.collapseMenu()
             panels.stop(); primary.close()
             host.presentationChanged = previousPresentationChanged
@@ -417,12 +466,76 @@ import RiftletCore
             try require("final-assets-and-saved-capture-preference-preserved", finalAssets == originalAssets &&
                 modules.tray.visibleIDs == originalVisible && modules.tray.defaultCapture == .window && modules.tray.captureSelection == nil)
             if let ordinary = primary.window { try await picture("16-ordinary-returned", ordinary) }
+            if emptyDesktopRequested {
+                emptyDesktop = ["status": "RUNNING", "requested": true,
+                    "scope": "Real second native-fullscreen exit to a positively observed empty desktop; same production provider and panels"]
+                try await targetCommand("enter", finalPhase: "fullscreen")
+                let secondRail = try await verifyRail(.right, "17-fullscreen-before-empty-return")
+                try require("empty-return-starts-from-actual-native-fullscreen", nativeTargetObserved(), detail: evidence())
+                emptyDesktop["beforeExit"] = evidence()
+                try await picture("17-fullscreen-before-empty-return", secondRail)
+
+                guard let targetPID = targetIdentity?.pid else { throw Failure("Empty-desktop target identity missing") }
+                applicationVisibility = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular }.map { application in
+                    let hidden = application.isHidden
+                    let eligible = application.processIdentifier != getpid() && application.processIdentifier != targetPID &&
+                        !hidden && !application.isTerminated
+                    return (application, hidden, eligible, nil, nil)
+                }
+                for index in applicationVisibility.indices where applicationVisibility[index].eligible {
+                    let application = applicationVisibility[index].app
+                    applicationVisibility[index].hideAccepted = application.hide()
+                }
+                try require("empty-return-hide-requests-accepted", applicationVisibility.allSatisfy {
+                    !$0.eligible || $0.app.isTerminated || $0.hideAccepted == true
+                }, detail: ["applications": applicationVisibilityEvidence()])
+                try await waitFor("empty-return-other-applications-hidden") {
+                    applicationVisibility.allSatisfy { !$0.eligible || $0.app.isTerminated || $0.app.isHidden }
+                }
+                mainWindow.orderOut(nil)
+                try await targetCommand("exit-hide", finalPhase: "ordinary-hidden")
+                try await waitFor("native-exit-restores-empty-desktop", refreshProvider: true) {
+                    let target = try readTarget()
+                    guard !target.nativeFullscreen, !target.visible, emptyDesktopObserved(), fullscreenPanel() == nil,
+                          let ordinary = primary.window, ordinary.isVisible,
+                          let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: ordinary),
+                          ordinary.frame.insetBy(dx: -0.5, dy: -0.5).contains(camera) else { return false }
+                    return UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: ordinary).contains {
+                        $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
+                            $0.frame.map { $0.width > 20 && $0.height > 20 &&
+                                ordinary.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
+                    }
+                }
+                try require("empty-desktop-positive-native-proof-and-restored-boards", emptyDesktopObserved() &&
+                    primary.window?.isVisible == true && fullscreenPanel() == nil, detail: evidence())
+                try continuity("empty-desktop-return-keeps-domain-models", baseline: baseline)
+                emptyDesktop["observedReturn"] = evidence()
+                if let ordinary = primary.window { try await picture("18-ordinary-empty-desktop-return", ordinary) }
+                let emptyReturnAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+                try require("empty-desktop-return-keeps-existing-data", emptyReturnAssets == originalAssets &&
+                    modules.tray.visibleIDs == originalVisible && modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
+
+                restoreApplications()
+                try await waitFor("temporary-application-hiding-restored") { applicationRestorationComplete() }
+                try require("only-temporarily-hidden-applications-restored", applicationRestorationComplete(),
+                            detail: ["applications": applicationVisibilityEvidence()])
+                try await targetCommand("show", finalPhase: "ordinary")
+                emptyDesktop["status"] = "PASS"
+                emptyDesktop["applicationRestorationConfirmed"] = true
+            }
             writeReceipt("PASS")
         } catch {
             modules.tray.collapseMenu()
+            restoreApplications()
+            if !applicationVisibility.isEmpty {
+                try? await waitFor("application-visibility-recovery") { applicationRestorationComplete() }
+            }
+            if emptyDesktop["status"] as? String == "RUNNING" { emptyDesktop["status"] = "FAIL" }
             if let window = fullscreenPanel() { try? await picture("failed-fullscreen-state", window) }
             let observedFailure = evidence()
-            try? await targetCommand("exit", finalPhase: "ordinary")
+            if (try? readTarget().phase) == "ordinary-hidden" {
+                try? await targetCommand("show", finalPhase: "ordinary")
+            } else { try? await targetCommand("exit", finalPhase: "ordinary") }
             checks.append(["name": "failure-context-before-target-cleanup", "passed": false, "detail": observedFailure])
             writeReceipt("FAIL", error: error.localizedDescription)
             throw error
