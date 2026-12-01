@@ -1,0 +1,31 @@
+{
+  "archiveFilename": "Nearpane-0.1.0-106-spaces.zip",
+  "issues": null,
+  "jobId": "8fd776f4-1ddd-4c65-bc7e-7d74934f3db0",
+  "logFormatVersion": 1,
+  "sha256": "2c46fcdf153574a50b9638d9788a48583d58a559c3ed6cd9f977686d98e4f932",
+  "status": "Accepted",
+  "statusCode": 0,
+  "statusSummary": "Ready for distribution",
+  "ticketContents": [
+    {
+      "arch": null,
+      "cdhash": "bdff6e3ae67d14411bda18c41334c0bdfd8c873a",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-106-spaces.zip/Spaces.nearmodule"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ddfad00fd55646082cd774197413d2093ec45389",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-106-spaces.zip/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"
+    },
+    {
+      "arch": "arm64",
+      "cdhash": "ddfad00fd55646082cd774197413d2093ec45389",
+      "digestAlgorithm": "SHA-256",
+      "path": "Nearpane-0.1.0-106-spaces.zip/Spaces.nearmodule/Contents/Helpers/NearpaneSpacesEngine"
+    }
+  ],
+  "uploadDate": "2026-12-01T00:11:45.716Z"
+}

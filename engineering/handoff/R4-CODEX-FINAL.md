@@ -7,7 +7,7 @@
 
 ## 12 月 1 日接续
 
-106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。签名前完整编译与宿主、音乐、Riftlet、Spaces 四个 ZIP 已逐件回读。Apple 公证、安装及 R4 原机资格分别记录。[正式签名与原包清单](../verification/independent-stage/r4-106-signed-e8b83b9b/pre-notary-package.json)
+106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。Apple 已接受音乐、Spaces、宿主和安装镜像四笔提交；每笔 Apple log 的 archive SHA-256 均与输入一致。App 和 DMG 均已装订并通过 Gatekeeper。已回读最终发布包和五件原验收工具的签名与身份。真实资料升级、原机调度资格和正式发布仍待执行。[装订成品、各模块和最终哈希](../verification/independent-stage/r4-106-signed-e8b83b9b/package-verification.json)
 
 105 合并后，实体 macOS 服务环境的 17 个 suites 共 158 项定向回归通过。原始编译失败和沙箱服务不可访问时的失败记录一并保留。[编译与两次回归原件](../verification/independent-stage/105-merge-regression/result.json)
 
