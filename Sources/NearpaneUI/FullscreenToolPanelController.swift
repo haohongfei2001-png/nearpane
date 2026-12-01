@@ -47,6 +47,7 @@ private struct ToolPresentation: Equatable {
     let expanded: FullscreenToolKind?
     let tools: [FullscreenToolKind]
     let edge: SurfaceEdge
+    let corner: FullscreenStripCorner
 }
 
 /// Rail and full boards are states of one panel. The existing Host owns all business lifetimes.
@@ -87,7 +88,7 @@ private struct ToolPresentation: Equatable {
         guard let frame = settings.fullscreenToolFrame(on: screen, expanded: expanded != nil, count: tools.count,
                   confirmedControls: obstructions, workspace: workspace) else { hide(); return }
         let next = ToolPresentation(display: screen.id, presentationID: presentationID, expanded: expanded,
-                                    tools: tools, edge: settings.edge ?? .right)
+                                    tools: tools, edge: settings.edge ?? .right, corner: settings.fullscreenTools.corner)
         let panel = window ?? makePanel()
         window = panel
         requestOpen = open; requestClose = close; permitted = permitInteraction
@@ -134,13 +135,22 @@ private struct ToolPresentation: Equatable {
                 if changed { scheduleRefit(binding: binding) }
             }
             container.addSubview(content)
-            NSLayoutConstraint.activate([
-                content.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                content.topAnchor.constraint(equalTo: container.topAnchor),
-                content.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-            ])
+            if next.expanded == nil {
+                // Keep the rail at its final size and screen-facing corner while
+                // the same panel shrinks. Filling the intermediate window lets
+                // the ScrollView's leading content drift with its moving edge.
+                FullscreenRailConstraints.install(content, in: container, viewport: frame.nsRect.size,
+                    edge: next.edge, corner: next.corner)
+            } else {
+                NSLayoutConstraint.activate([
+                    content.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    content.topAnchor.constraint(equalTo: container.topAnchor),
+                    content.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+                ])
+            }
             panel.contentView = container
+            container.layoutSubtreeIfNeeded()
             if let panel = panel as? ToolPanel {
                 panel.withdrawEditing()
                 panel.permitInteraction = { [weak self] in self?.isCurrent(binding) == true }
@@ -148,7 +158,7 @@ private struct ToolPresentation: Equatable {
             }
         }
         let changesState = prior?.expanded != next.expanded && prior?.display == next.display &&
-            prior?.edge == next.edge && prior?.presentationID == next.presentationID
+            prior?.edge == next.edge && prior?.corner == next.corner && prior?.presentationID == next.presentationID
         let animate = changesState && panel.isVisible && !concealedForCapture && !captureIsActive &&
             !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         place(frame, animate: animate)
@@ -306,6 +316,22 @@ private struct ToolPresentation: Equatable {
         panel.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces, .transient, .ignoresCycle]
         if #available(macOS 15.0, *) { panel.collectionBehavior.insert(.canJoinAllApplications) }
         return panel
+    }
+}
+
+@MainActor enum FullscreenRailConstraints {
+    static func install(_ content: NSView, in container: NSView, viewport: CGSize,
+                        edge: SurfaceEdge, corner: FullscreenStripCorner) {
+        let leading = edge == .left || (edge.isHorizontal && (corner == .topLeft || corner == .bottomLeft))
+        let top = edge == .top || (!edge.isHorizontal && (corner == .topLeft || corner == .topRight))
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalToConstant: viewport.width),
+            content.heightAnchor.constraint(equalToConstant: viewport.height),
+            leading ? content.leadingAnchor.constraint(equalTo: container.leadingAnchor)
+                : content.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            top ? content.topAnchor.constraint(equalTo: container.topAnchor)
+                : content.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
     }
 }
 
