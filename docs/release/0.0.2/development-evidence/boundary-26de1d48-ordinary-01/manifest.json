@@ -1,0 +1,1017 @@
+{
+  "schemaVersion": 1,
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "version": "0.0.2",
+  "build": "107",
+  "rawStatus": "FAIL",
+  "decision": "HOLD",
+  "run": "26de1d48-ordinary-01",
+  "scope": "Actual ordinary Developer ID candidate, owned two-window target, real overview actions. Six original checks passed; the minimized-window observation failed. No full restore qualification.",
+  "driverHead": "d8b6d9f0d78af59b64a177eec4ecfeca2a64fd82",
+  "driverSHA256": "ef46214e4c5f95351ea0481720d7610dd7253f35b34573d8ac354a82be74341b",
+  "sourceDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01",
+  "operationDirectory": "/private/tmp/nearpane-boundary26-operations-pf82d567",
+  "files": [
+    {
+      "name": "original/receipt.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/receipt.json",
+      "bytes": 6910,
+      "sha256": "d0e9441a7b217c6b9f7641ebd6069d4509337eafa8672d9d2916cf01edce403f"
+    },
+    {
+      "name": "original/010-launch-host.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/010-launch-host.json",
+      "bytes": 487,
+      "sha256": "816ca45ebd7ab344da1f8e4dfd90726ecb173b40967b02965da453d73e48a575"
+    },
+    {
+      "name": "original/023-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/023-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/024-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/024-observe-target.json",
+      "bytes": 1390,
+      "sha256": "c3307281a0c7c151ef1e23b92f48c95b005c6d9562541491aa14d45f8e33373e"
+    },
+    {
+      "name": "original/029-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/029-enter-overview.json",
+      "bytes": 609,
+      "sha256": "8fed30218d87f7a166320fb3ad510336bdc99b3b96e9c66f6d043cc0de9fa209"
+    },
+    {
+      "name": "original/030-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/030-dock.json",
+      "bytes": 485,
+      "sha256": "9b05ed3c159661d6056236ecaa9d987c489f3c4cbe0fe68106dce846a455bffa"
+    },
+    {
+      "name": "original/032-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/032-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/041-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/041-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/043-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/043-exit-overview.json",
+      "bytes": 577,
+      "sha256": "a56da5af9d2583e3fa15a6cef186acee5f509f2d79415e49ae2084a20bf3c008"
+    },
+    {
+      "name": "original/045-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/045-dock.json",
+      "bytes": 477,
+      "sha256": "82dbed6f4adc3f5d6f76a9db781e0afcae2e75cc738a4348ae21862ae0a26bc9"
+    },
+    {
+      "name": "original/046-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/046-observe-target.json",
+      "bytes": 1426,
+      "sha256": "58ff0fd5ef8fbb7d997ddf4af01ef60749df461f1a1e7e539f3413a75c5e2361"
+    },
+    {
+      "name": "original/047-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/047-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/054-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/054-enter-overview.json",
+      "bytes": 584,
+      "sha256": "0e80eda9c61afc8f0983d5d212c675bcfd63f9596c9f1b4bc98eb9938a894e12"
+    },
+    {
+      "name": "original/055-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/055-dock.json",
+      "bytes": 476,
+      "sha256": "d2b8d3812a5c219dcd65d543e461900006f57a6e5d0be3bc9e6aef5dbd60b2e2"
+    },
+    {
+      "name": "original/057-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/057-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/066-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/066-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/068-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/068-exit-overview.json",
+      "bytes": 566,
+      "sha256": "9b8509fd86f0722ba99f732387ff967014e01e994e40f91c64c2ff1ed4db3549"
+    },
+    {
+      "name": "original/070-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/070-dock.json",
+      "bytes": 474,
+      "sha256": "b415fb6435ec4bf97a2f6c21397f69b9d30e25b3a67d9c1d9113c0de646dddd1"
+    },
+    {
+      "name": "original/073-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/073-observe-target.json",
+      "bytes": 1425,
+      "sha256": "457de05fab0d8fbf80ad05caf3f7e3947445640ccf5c4399f416e681e8d62307"
+    },
+    {
+      "name": "original/074-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/074-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/075-target-command-minimize-first.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/075-target-command-minimize-first.json",
+      "bytes": 7497,
+      "sha256": "0b63c0a007ff22b1750d2caa9c649c140663e2c64bca67f4cf9383ad730654ab"
+    },
+    {
+      "name": "original/076-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/076-observe-target.json",
+      "bytes": 132,
+      "sha256": "fba1f154ce70abd184c8a0a9f17109bcac82283b0f15101d30057ae501198b6e"
+    },
+    {
+      "name": "original/077-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/077-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "original/099-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/099-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "original/108-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/108-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "original/109-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/109-production-journal.json",
+      "bytes": 136,
+      "sha256": "e208bec66fbde8dfd5927dba184eea9671b9404c768f0aebb2fbae6b71b1da4b"
+    },
+    {
+      "name": "original/111-cleanup-normal-quit-kernel-exit.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/111-cleanup-normal-quit-kernel-exit.json",
+      "bytes": 96,
+      "sha256": "36af975ba2e3a7a11aa1fee928704183d2464644f5ceedefe1ee2b44d4d4b113"
+    },
+    {
+      "name": "original/131-final-owned-target-manifest.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/131-final-owned-target-manifest.json",
+      "bytes": 11175,
+      "sha256": "01694581ae0a2ae2944648fcaee121bba061857eb3d4af014e7aaff36ed306ac"
+    },
+    {
+      "name": "operations/runner.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-operations-pf82d567/runner.json",
+      "bytes": 878,
+      "sha256": "97398f179caa44af69f4cd62cdc6c1ce480d47f4ba874c396b50be5e28b18a0e"
+    },
+    {
+      "name": "operations/stage-off-sequence.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-operations-pf82d567/stage-off-sequence.json",
+      "bytes": 1095,
+      "sha256": "a104b5e0e0d440055e07c2904c726f77844036608bce68d86414a86631d226de"
+    },
+    {
+      "name": "operations/stage-restore-sequence.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-operations-pf82d567/stage-restore-sequence.json",
+      "bytes": 1138,
+      "sha256": "9518b429e4a2218fa3eee874b6d41ceae10e1ff4ec3a4f3acde420eddcd92986"
+    },
+    {
+      "name": "operations/restored-state.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-operations-pf82d567/restored-state.json",
+      "bytes": 232,
+      "sha256": "805a36f81c2f61342dcdaf380da7091f759b680c18e053832b894747ccfe1fed"
+    }
+  ],
+  "selectedOriginalBytes": 46447,
+  "allOriginalFileIdentities": [
+    {
+      "name": "001-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/001-scene.json",
+      "bytes": 1606,
+      "sha256": "b4e5a41bd8f2e26ca7f05c45982d8bdd5e1c3278c2f6004057243b527253f9d9"
+    },
+    {
+      "name": "002-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/002-visibility.json",
+      "bytes": 471,
+      "sha256": "94a2f8706e61699ffe030276a7deebd767b333bd0e137d2998c00c68348b3a56"
+    },
+    {
+      "name": "003-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/003-visibility.json",
+      "bytes": 454,
+      "sha256": "75b72aae02a2803202d1bca9bd9774dfd3b5f344d4cee68d7f9d4bdc17a85dde"
+    },
+    {
+      "name": "004-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/004-visibility.json",
+      "bytes": 462,
+      "sha256": "33b27d56e6fb48d07dac4b9a724390d7662542fda4b8f24ee77c9a3200d5c1cd"
+    },
+    {
+      "name": "005-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/005-scene.json",
+      "bytes": 1318,
+      "sha256": "f3fada3fbb6ccf0c7a12ea2cf4e2b49ed251fcddf7fc5d7414b165a310572f25"
+    },
+    {
+      "name": "006-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/006-observe-target.json",
+      "bytes": 1392,
+      "sha256": "65562bbb8280d035b0639a3e5df328d68975d1d70fe98bcd4f8e57a75fda93b8"
+    },
+    {
+      "name": "007-session-inspect.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/007-session-inspect.json",
+      "bytes": 1626,
+      "sha256": "49f36760ad54e05b9a144cc01b0b5a2e7adefda1ad1371ddc7c2463240858e96"
+    },
+    {
+      "name": "008-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/008-observe-target.json",
+      "bytes": 1392,
+      "sha256": "3bdf268a9f97503b1b2125d1040f548cd52fa9a42ae8e61123028ced16ab24c6"
+    },
+    {
+      "name": "009-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/009-scene.json",
+      "bytes": 1945,
+      "sha256": "574c301748bdf26c7b29d4505fe083431b38cb955f5b9001576bbea6bb496790"
+    },
+    {
+      "name": "010-launch-host.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/010-launch-host.json",
+      "bytes": 487,
+      "sha256": "816ca45ebd7ab344da1f8e4dfd90726ecb173b40967b02965da453d73e48a575"
+    },
+    {
+      "name": "011-session-inspect.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/011-session-inspect.json",
+      "bytes": 1508,
+      "sha256": "55071d48cc0e4109697e6102d6b8bb22ad25a2632599612131357cae0ec61380"
+    },
+    {
+      "name": "012-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/012-scene.json",
+      "bytes": 2140,
+      "sha256": "92dc36933836fb6339a3e36a33620f4df0dc11f410ad50d1807d84596c36dde6"
+    },
+    {
+      "name": "013-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/013-production-journal.json",
+      "bytes": 136,
+      "sha256": "14fc133595565abd0ae2ec58962e22c5865636a5d504441fab331cb062a57813"
+    },
+    {
+      "name": "014-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/014-scene.json",
+      "bytes": 2139,
+      "sha256": "812c6d55fe24b8aa4887e214e106a6fbe1516bf3f655908fe5ce42acc5ff4801"
+    },
+    {
+      "name": "015-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/015-production-journal.json",
+      "bytes": 1485,
+      "sha256": "1410bf6b730b764198950c6eb63ddd1cd920a3f09330c288fe8827aa5235ba29"
+    },
+    {
+      "name": "016-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/016-scene.json",
+      "bytes": 2140,
+      "sha256": "3072707a33baf2b86c43cd90ea94047b77511578efeb9b5dea3498215184f921"
+    },
+    {
+      "name": "017-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/017-production-journal.json",
+      "bytes": 1485,
+      "sha256": "1410bf6b730b764198950c6eb63ddd1cd920a3f09330c288fe8827aa5235ba29"
+    },
+    {
+      "name": "018-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/018-scene.json",
+      "bytes": 2140,
+      "sha256": "5995c19f4e6a4c7f086e66760d0dbd7a89711c60d23ae347e1ab75e32349bf27"
+    },
+    {
+      "name": "019-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/019-production-journal.json",
+      "bytes": 1485,
+      "sha256": "1410bf6b730b764198950c6eb63ddd1cd920a3f09330c288fe8827aa5235ba29"
+    },
+    {
+      "name": "020-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/020-scene.json",
+      "bytes": 2136,
+      "sha256": "e12219d670ffdb302292cffe285c4418b924a64d38681bdd97737e91e63a5265"
+    },
+    {
+      "name": "021-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/021-production-journal.json",
+      "bytes": 1485,
+      "sha256": "1410bf6b730b764198950c6eb63ddd1cd920a3f09330c288fe8827aa5235ba29"
+    },
+    {
+      "name": "022-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/022-scene.json",
+      "bytes": 2140,
+      "sha256": "ea35e7f2a5d0090c5b5cc9260881f982bdc9290bd1278d62c5da1279065684da"
+    },
+    {
+      "name": "023-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/023-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "024-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/024-observe-target.json",
+      "bytes": 1390,
+      "sha256": "c3307281a0c7c151ef1e23b92f48c95b005c6d9562541491aa14d45f8e33373e"
+    },
+    {
+      "name": "025-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/025-dock.json",
+      "bytes": 479,
+      "sha256": "3f38e295f9ca9cbb5a0223170a60f198a66723d1e990ab388fd104476f06ccaa"
+    },
+    {
+      "name": "026-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/026-dock.json",
+      "bytes": 479,
+      "sha256": "47f23a9d84335ce1ab7d00650b41b1aa116b8b646ef71d9064febd4078fd5952"
+    },
+    {
+      "name": "027-target-command-front.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/027-target-command-front.json",
+      "bytes": 5677,
+      "sha256": "9e5e6d077f30de7e6b2926a2e78a730fcfbbdd0982ecfdffb2c225fbc899ce0b"
+    },
+    {
+      "name": "028-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/028-scene.json",
+      "bytes": 2254,
+      "sha256": "4952149ded3dd9a64c0c25e2740b1bafe1768ff5490a1da73ae9240a950776a3"
+    },
+    {
+      "name": "029-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/029-enter-overview.json",
+      "bytes": 609,
+      "sha256": "8fed30218d87f7a166320fb3ad510336bdc99b3b96e9c66f6d043cc0de9fa209"
+    },
+    {
+      "name": "030-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/030-dock.json",
+      "bytes": 485,
+      "sha256": "9b05ed3c159661d6056236ecaa9d987c489f3c4cbe0fe68106dce846a455bffa"
+    },
+    {
+      "name": "031-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/031-dock.json",
+      "bytes": 481,
+      "sha256": "0db40d7503a7a83dcb4bac83b4ffc8c7913971e4d5a6633907281c650f52f6af"
+    },
+    {
+      "name": "032-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/032-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "033-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/033-observe-target.json",
+      "bytes": 1426,
+      "sha256": "84d9c3394a570744c42ea28fbca60f55fb9c3a1ea8448f5b7730e1d9fd9b6d45"
+    },
+    {
+      "name": "034-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/034-dock.json",
+      "bytes": 481,
+      "sha256": "39a42a7322312a55a96925ebeae67c5b8f1307902a2b00319c3e2384863e675c"
+    },
+    {
+      "name": "035-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/035-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "036-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/036-observe-target.json",
+      "bytes": 1424,
+      "sha256": "63d389c5fec74a6539ed7d3fa8c39e1e3206cc7a04962b737b5feee0f57432d2"
+    },
+    {
+      "name": "037-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/037-dock.json",
+      "bytes": 485,
+      "sha256": "e7724527fc610a6d16edaefc68aeb34361415cfc3600070314baf96650b4d7b5"
+    },
+    {
+      "name": "038-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/038-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "039-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/039-observe-target.json",
+      "bytes": 1428,
+      "sha256": "bd15d3ca37d22d0f2e735980c87912a7d98dd3154de4dc66ba008a09e0b65d53"
+    },
+    {
+      "name": "040-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/040-dock.json",
+      "bytes": 484,
+      "sha256": "a1c43f416da458e2efd8ec883f44cc7af5312b93188f7c7e1e8acd9eb179d3b6"
+    },
+    {
+      "name": "041-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/041-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "042-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/042-observe-target.json",
+      "bytes": 1428,
+      "sha256": "b4d18648f6014338340d63df85d918db7d83d630eeea173b5148473dba47c7a7"
+    },
+    {
+      "name": "043-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/043-exit-overview.json",
+      "bytes": 577,
+      "sha256": "a56da5af9d2583e3fa15a6cef186acee5f509f2d79415e49ae2084a20bf3c008"
+    },
+    {
+      "name": "044-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/044-dock.json",
+      "bytes": 476,
+      "sha256": "7aacaadf5ff7d4a41e49459f3a3008ab43c8670d4eac182c7d7c2e8a3d1b4ac5"
+    },
+    {
+      "name": "045-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/045-dock.json",
+      "bytes": 477,
+      "sha256": "82dbed6f4adc3f5d6f76a9db781e0afcae2e75cc738a4348ae21862ae0a26bc9"
+    },
+    {
+      "name": "046-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/046-observe-target.json",
+      "bytes": 1426,
+      "sha256": "58ff0fd5ef8fbb7d997ddf4af01ef60749df461f1a1e7e539f3413a75c5e2361"
+    },
+    {
+      "name": "047-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/047-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "048-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/048-observe-target.json",
+      "bytes": 1426,
+      "sha256": "a5d1d2516f2065510c0b911fa4cbba2269c5f5593e867c6ba44e9e95d3bc5474"
+    },
+    {
+      "name": "049-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/049-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "050-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/050-dock.json",
+      "bytes": 476,
+      "sha256": "3e33b8ea8f4ee9166306856f5495d0e0282545ceac09e352ec112d926525282e"
+    },
+    {
+      "name": "051-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/051-dock.json",
+      "bytes": 479,
+      "sha256": "4d6ce4d7e0f36e71c5659261473cf3b7eb85237a7975bc1b77651d06feaeb8fa"
+    },
+    {
+      "name": "052-target-command-front.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/052-target-command-front.json",
+      "bytes": 6587,
+      "sha256": "251d181085b7375fa10d46f267dc4425accc2767be3ab3bb36543654ee57b7dc"
+    },
+    {
+      "name": "053-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/053-scene.json",
+      "bytes": 2253,
+      "sha256": "95e1789e76fdca556510bf631ef02c15a2857c0642b952fc848f4d7403c39c2f"
+    },
+    {
+      "name": "054-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/054-enter-overview.json",
+      "bytes": 584,
+      "sha256": "0e80eda9c61afc8f0983d5d212c675bcfd63f9596c9f1b4bc98eb9938a894e12"
+    },
+    {
+      "name": "055-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/055-dock.json",
+      "bytes": 476,
+      "sha256": "d2b8d3812a5c219dcd65d543e461900006f57a6e5d0be3bc9e6aef5dbd60b2e2"
+    },
+    {
+      "name": "056-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/056-dock.json",
+      "bytes": 478,
+      "sha256": "29e032ebeace46390035af2e9677926b47d7922d2fe94ed0374c05a4874a09d6"
+    },
+    {
+      "name": "057-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/057-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "058-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/058-observe-target.json",
+      "bytes": 1429,
+      "sha256": "f10528b37031bd289b4712bb6c941c8b65fc4365004a3ca345d6c2b461c24ec5"
+    },
+    {
+      "name": "059-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/059-dock.json",
+      "bytes": 478,
+      "sha256": "fc1123e82b824f4a872dc32007f5c5c5f2c4efae63da7370fb0e1c545e2b35bb"
+    },
+    {
+      "name": "060-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/060-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "061-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/061-observe-target.json",
+      "bytes": 1429,
+      "sha256": "29c0649d984cbc9e4cb16103a199aad1776dc0425097336bb5d4335b758953ad"
+    },
+    {
+      "name": "062-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/062-dock.json",
+      "bytes": 477,
+      "sha256": "78ef547a08c5a0dd89a4a056a56db999e9fa15c81c0099bb6f92cb3f45a29429"
+    },
+    {
+      "name": "063-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/063-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "064-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/064-observe-target.json",
+      "bytes": 1429,
+      "sha256": "68b5f50deb2b154d445c9074813be832a5b7db47e3d25a42cc1caeebb13def9e"
+    },
+    {
+      "name": "065-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/065-dock.json",
+      "bytes": 478,
+      "sha256": "f449dfcdbe88ed2b0e0838cdf5e605df0ec4ac479073ff6aef1020b0cce1a159"
+    },
+    {
+      "name": "066-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/066-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "067-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/067-observe-target.json",
+      "bytes": 1429,
+      "sha256": "c32710bdcd9e8868282305406325fa5d5119ccd96c0842da13de1f46b333acf7"
+    },
+    {
+      "name": "068-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/068-exit-overview.json",
+      "bytes": 566,
+      "sha256": "9b8509fd86f0722ba99f732387ff967014e01e994e40f91c64c2ff1ed4db3549"
+    },
+    {
+      "name": "069-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/069-dock.json",
+      "bytes": 479,
+      "sha256": "f78bc452e7ba76790a7d5af3e114518ca2188839bcb8b84b0c4c816e5dee2e7f"
+    },
+    {
+      "name": "070-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/070-dock.json",
+      "bytes": 474,
+      "sha256": "b415fb6435ec4bf97a2f6c21397f69b9d30e25b3a67d9c1d9113c0de646dddd1"
+    },
+    {
+      "name": "071-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/071-observe-target.json",
+      "bytes": 1426,
+      "sha256": "19ae3c21be83c574982aacfeaed012c895815e240f6c2669644c3dabbb8cd27b"
+    },
+    {
+      "name": "072-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/072-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "073-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/073-observe-target.json",
+      "bytes": 1425,
+      "sha256": "457de05fab0d8fbf80ad05caf3f7e3947445640ccf5c4399f416e681e8d62307"
+    },
+    {
+      "name": "074-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/074-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "075-target-command-minimize-first.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/075-target-command-minimize-first.json",
+      "bytes": 7497,
+      "sha256": "0b63c0a007ff22b1750d2caa9c649c140663e2c64bca67f4cf9383ad730654ab"
+    },
+    {
+      "name": "076-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/076-observe-target.json",
+      "bytes": 132,
+      "sha256": "fba1f154ce70abd184c8a0a9f17109bcac82283b0f15101d30057ae501198b6e"
+    },
+    {
+      "name": "077-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/077-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "078-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/078-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "079-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/079-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "080-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/080-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "081-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/081-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "082-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/082-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "083-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/083-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "084-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/084-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "085-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/085-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "086-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/086-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "087-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/087-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "088-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/088-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "089-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/089-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "090-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/090-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "091-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/091-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "092-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/092-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "093-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/093-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "094-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/094-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "095-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/095-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "096-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/096-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "097-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/097-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "098-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/098-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "099-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/099-observe-target.json",
+      "bytes": 135,
+      "sha256": "c457c6b820d403580dee72282165fa8852aee199adde64bf601528c50059d49c"
+    },
+    {
+      "name": "100-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/100-scene.json",
+      "bytes": 2254,
+      "sha256": "c96939624f91f30349e3ddc46781b5105b7c471b025901076671d734fd75236e"
+    },
+    {
+      "name": "101-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/101-dock.json",
+      "bytes": 479,
+      "sha256": "60986937091dcc13cf10df04532156dcb39cc9ccb9b7becaf3d0bf329197c3be"
+    },
+    {
+      "name": "102-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/102-dock.json",
+      "bytes": 479,
+      "sha256": "26de94a983d78d53e7d1ed6ed452d6f4ec1ca83933166464bcdcb0ddbd41557b"
+    },
+    {
+      "name": "103-session-activate.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/103-session-activate.json",
+      "bytes": 1913,
+      "sha256": "6361bda8a1bc996e45d8e36c0fd8398614604f8f5e1df3a9ce281a027c0fc8b6"
+    },
+    {
+      "name": "104-cleanup-host-tree.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/104-cleanup-host-tree.json",
+      "bytes": 10973,
+      "sha256": "8d8aadcb06e7ca56371e24ce6b1e0ba06f8f1ce38fe3b1bc271ad11ffd90f04c"
+    },
+    {
+      "name": "105-cleanup-open-main-nav-settings.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/105-cleanup-open-main-nav-settings.json",
+      "bytes": 553,
+      "sha256": "d189fac70cbf8c71e43223742512d47db9afdde592fc2488f26b1d19549888b9"
+    },
+    {
+      "name": "106-cleanup-host-tree.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/106-cleanup-host-tree.json",
+      "bytes": 14309,
+      "sha256": "3db00cea209c961cd6d6cd0de1bbf2a98e207f3d2148467ab51c5477ef9d7b3f"
+    },
+    {
+      "name": "107-cleanup-explicit-boundary-disable.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/107-cleanup-explicit-boundary-disable.json",
+      "bytes": 565,
+      "sha256": "6b146f0fb81ba097d8abd5accb3df371d629299e46e143f3375b0a11230039c8"
+    },
+    {
+      "name": "108-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/108-production-journal.json",
+      "bytes": 989,
+      "sha256": "4a68e7bb818f9e5bc9e214f362d384c4db347f98bc982c760f16cfceb0b1f03e"
+    },
+    {
+      "name": "109-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/109-production-journal.json",
+      "bytes": 136,
+      "sha256": "e208bec66fbde8dfd5927dba184eea9671b9404c768f0aebb2fbae6b71b1da4b"
+    },
+    {
+      "name": "110-session-terminate.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/110-session-terminate.json",
+      "bytes": 1801,
+      "sha256": "002fc82fdbd0258d6827433a0b75ec1d6f053754e6ccf6eda1a9ce7fda90a04f"
+    },
+    {
+      "name": "111-cleanup-normal-quit-kernel-exit.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/111-cleanup-normal-quit-kernel-exit.json",
+      "bytes": 96,
+      "sha256": "36af975ba2e3a7a11aa1fee928704183d2464644f5ceedefe1ee2b44d4d4b113"
+    },
+    {
+      "name": "112-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/112-visibility-state.json",
+      "bytes": 434,
+      "sha256": "1f669a38d3e41f4eadec6a3e0af1a60db5cc35c20ed80d1635e49214481847a7"
+    },
+    {
+      "name": "113-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/113-visibility.json",
+      "bytes": 460,
+      "sha256": "bc5b719285f10a89c0f58dd4bee18f52ce74e66ea84f42509ccd16260f5997f8"
+    },
+    {
+      "name": "114-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/114-visibility-state.json",
+      "bytes": 427,
+      "sha256": "0c7674f544d9e53c23d2e9e223c82ec8ebcab6521c68a51bd7e873f5fcdd5d8a"
+    },
+    {
+      "name": "115-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/115-visibility.json",
+      "bytes": 453,
+      "sha256": "6302828e498a2533df1cc1572eaf591483086e4149a7ca974d0b6521c91a04c6"
+    },
+    {
+      "name": "116-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/116-visibility-state.json",
+      "bytes": 442,
+      "sha256": "af1b319264d97d01b3daba19b7a2a05b45e44ab7c306bde6a88a901a1c033d95"
+    },
+    {
+      "name": "117-visibility.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/117-visibility.json",
+      "bytes": 469,
+      "sha256": "1402143f9cfd33b1a79ef457678b6a4d5346e6194703d33451b27e33bcbdd15e"
+    },
+    {
+      "name": "118-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/118-visibility-state.json",
+      "bytes": 435,
+      "sha256": "ea2dac8d8f7c3863b0d44a219ea068626535a1d96d18ce1498b66ad84eb2edb5"
+    },
+    {
+      "name": "119-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/119-visibility-state.json",
+      "bytes": 427,
+      "sha256": "a61669cf12b5ef4fd3c6f7013d2e341351bcf0ddbd4fea5fb6f844efecfa15cd"
+    },
+    {
+      "name": "120-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/120-visibility-state.json",
+      "bytes": 442,
+      "sha256": "d2bc0fa293514ee9b93d120c44407c83bfe74c95751618024c2c1257d925595b"
+    },
+    {
+      "name": "121-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/121-visibility-state.json",
+      "bytes": 435,
+      "sha256": "712c5ad8a1bd1bb5dc38acfcdbe4d5e379a6fdce9a4d3302f6e8df1d8152c1c4"
+    },
+    {
+      "name": "122-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/122-visibility-state.json",
+      "bytes": 425,
+      "sha256": "f6eba2d140ad1463544318534aa4a0979c4b5bf6841dd860e546c7e278add950"
+    },
+    {
+      "name": "123-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/123-visibility-state.json",
+      "bytes": 444,
+      "sha256": "490facdeedb029cec888d069e7dd2b5976085ffe7844b07b5b6392aef72fc328"
+    },
+    {
+      "name": "124-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/124-visibility-state.json",
+      "bytes": 435,
+      "sha256": "69a3473c050ae6b076293008d87c5a77a52972764a53b968f1682f66eb65e991"
+    },
+    {
+      "name": "125-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/125-visibility-state.json",
+      "bytes": 428,
+      "sha256": "b1567838db69ab99e5c9a661073d080a33fd57447cc6fd92f5fa2ffa6fd20191"
+    },
+    {
+      "name": "126-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/126-visibility-state.json",
+      "bytes": 444,
+      "sha256": "a869a1f7ab72d1784c05e3d96d477f42e57c78fcb208b0f3fd77aa83b5ae5d1e"
+    },
+    {
+      "name": "127-scene.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/127-scene.json",
+      "bytes": 1624,
+      "sha256": "17cc6b249f3015663a2e01d00dcf7336749f8aac102701c08ba6cbe72d0eaf95"
+    },
+    {
+      "name": "128-external-visibility-readback.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/128-external-visibility-readback.json",
+      "bytes": 1624,
+      "sha256": "17cc6b249f3015663a2e01d00dcf7336749f8aac102701c08ba6cbe72d0eaf95"
+    },
+    {
+      "name": "129-visibility-state.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/129-visibility-state.json",
+      "bytes": 395,
+      "sha256": "aae9c2a1d4119e00847f0ea3b20f8d0cd4c04a02dec4b2415718b913194bbe3c"
+    },
+    {
+      "name": "130-activate.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/130-activate.json",
+      "bytes": 421,
+      "sha256": "e3415f734d9a430fc95123354e1e56a222bd4d7fe4ded0ca32b61007ded47673"
+    },
+    {
+      "name": "131-final-owned-target-manifest.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/131-final-owned-target-manifest.json",
+      "bytes": 11175,
+      "sha256": "01694581ae0a2ae2944648fcaee121bba061857eb3d4af014e7aaff36ed306ac"
+    },
+    {
+      "name": "receipt.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/receipt.json",
+      "bytes": 6910,
+      "sha256": "d0e9441a7b217c6b9f7641ebd6069d4509337eafa8672d9d2916cf01edce403f"
+    },
+    {
+      "name": "target.log",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01/target.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  ],
+  "limits": [
+    "The original FAIL and its wording are preserved byte-for-byte; analysis explains why the message overstates the failed observation.",
+    "No concrete AX pid/role/subrole values were recorded by the old helper at refusal. No such values are reconstructed.",
+    "The target really minimized, but did not deminiaturize before cleanup exit. Journal empty plus cached AppKit frame does not prove the hidden original restore frame.",
+    "Cleanup used the explicit isolated-profile UI disable before normal quit. It is not the required single ordinary Quit recovery PASS.",
+    "No GUI or source actions were performed after exclusive control was returned to root."
+  ],
+  "privacy": "Only task-owned window/runner evidence and restoration metadata. No personal document, screenshot, lyric, browser page, daily105 profile or signed download URL."
+}

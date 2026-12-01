@@ -1,0 +1,22 @@
+{
+  "startedAt": "2026-12-01T18:04:57.815411+00:00",
+  "command": [
+    "python3",
+    "/Users/hhf/Documents/GitHub/nearpane-v002-experience/scripts/acceptance/public-boundary-107.py",
+    "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+    "--build",
+    "107",
+    "--expected-source",
+    "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+    "--temporarily-hide-other-apps",
+    "--output",
+    "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-01"
+  ],
+  "driverHead": "d8b6d9f0d78af59b64a177eec4ecfeca2a64fd82",
+  "driverSHA256": "ef46214e4c5f95351ea0481720d7610dd7253f35b34573d8ac354a82be74341b",
+  "stageManagerTemporarilyOff": true,
+  "guiOwner": "tray",
+  "log": "/private/tmp/nearpane-boundary26-operations-pf82d567/boundary-run.log",
+  "exitCode": 2,
+  "finishedAt": "2026-12-01T18:05:51.210861+00:00"
+}

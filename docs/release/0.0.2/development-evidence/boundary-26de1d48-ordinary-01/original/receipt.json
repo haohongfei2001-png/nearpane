@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "status": "FAIL",
+  "nonce": "0448cd6c-ee67-4a8c-8962-82c35b284c41",
+  "scope": "Ordinary signed Host; real owned-window boundary and normal-exit increment only",
+  "sourceApp": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+  "isolatedHome": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.e4w3drgf/home",
+  "checks": [
+    {
+      "name": "original-signed-host-and-owned-helper-identities",
+      "status": "PASS",
+      "unix": 1796148317.720855
+    },
+    {
+      "name": "external-visible-ordinary-windows-excluded-before-host-start",
+      "status": "PASS",
+      "unix": 1796148318.54655
+    },
+    {
+      "name": "normal-no-argument-host-owns-the-new-private-profile",
+      "status": "PASS",
+      "unix": 1796148322.515231
+    },
+    {
+      "name": "actual-window-avoidance-and-original-journal-agree",
+      "status": "PASS",
+      "unix": 1796148325.904324
+    },
+    {
+      "name": "real-appexpose-preserved-window-geometry-and-recovery-records",
+      "status": "PASS",
+      "unix": 1796148331.979813
+    },
+    {
+      "name": "real-mc-preserved-window-geometry-and-recovery-records",
+      "status": "PASS",
+      "unix": 1796148337.7385
+    }
+  ],
+  "hostAcceptanceArguments": [],
+  "hostReSigned": false,
+  "manualAXGeometryRestoration": false,
+  "journalEdited": false,
+  "normalQuitRequests": [
+    {
+      "label": "cleanup-normal-quit",
+      "issued": true,
+      "accepted": true,
+      "unix": 1796148349.326248
+    }
+  ],
+  "temporarilyHideOtherApps": true,
+  "hiddenApplications": [
+    {
+      "target": {
+        "birth": 1794786966028677,
+        "bundleID": "io.github.clash-verge-rev.clash-verge-rev",
+        "bundlePath": "/Applications/Clash Verge.app",
+        "executablePath": "/Applications/Clash Verge.app/Contents/MacOS/clash-verge",
+        "hidden": false,
+        "pid": 966
+      },
+      "requested": true,
+      "confirmed": true,
+      "request": {
+        "accepted": false,
+        "afterHidden": false,
+        "beforeHidden": false,
+        "issued": true,
+        "ok": true,
+        "os": "Version 27.0 (Build 26A428)",
+        "schema": 1,
+        "target": {
+          "birth": 1794786966028677,
+          "bundleID": "io.github.clash-verge-rev.clash-verge-rev",
+          "bundlePath": "/Applications/Clash Verge.app",
+          "executablePath": "/Applications/Clash Verge.app/Contents/MacOS/clash-verge",
+          "hidden": false,
+          "pid": 966
+        },
+        "uptime": 1111552.0816646668
+      }
+    },
+    {
+      "target": {
+        "birth": 1795498997565172,
+        "bundleID": "com.google.Chrome",
+        "bundlePath": "/Applications/Google Chrome.app",
+        "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "hidden": false,
+        "pid": 87774
+      },
+      "requested": true,
+      "confirmed": true,
+      "request": {
+        "accepted": false,
+        "afterHidden": false,
+        "beforeHidden": false,
+        "issued": true,
+        "ok": true,
+        "os": "Version 27.0 (Build 26A428)",
+        "schema": 1,
+        "target": {
+          "birth": 1795498997565172,
+          "bundleID": "com.google.Chrome",
+          "bundlePath": "/Applications/Google Chrome.app",
+          "executablePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "hidden": false,
+          "pid": 87774
+        },
+        "uptime": 1111552.151624625
+      }
+    },
+    {
+      "target": {
+        "birth": 1795791863591469,
+        "bundleID": "com.microsoft.edgemac",
+        "bundlePath": "/Applications/Microsoft Edge.app",
+        "executablePath": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "hidden": false,
+        "pid": 62872
+      },
+      "requested": true,
+      "confirmed": true,
+      "request": {
+        "accepted": false,
+        "afterHidden": false,
+        "beforeHidden": false,
+        "issued": true,
+        "ok": true,
+        "os": "Version 27.0 (Build 26A428)",
+        "schema": 1,
+        "target": {
+          "birth": 1795791863591469,
+          "bundleID": "com.microsoft.edgemac",
+          "bundlePath": "/Applications/Microsoft Edge.app",
+          "executablePath": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          "hidden": false,
+          "pid": 62872
+        },
+        "uptime": 1111552.2056651667
+      }
+    }
+  ],
+  "cleanup": {
+    "avoidanceDisabledThroughSettings": true,
+    "targetExitedNormally": true,
+    "unhiddenPIDs": [
+      966,
+      62872,
+      87774
+    ],
+    "originalProcessEndedPIDs": [],
+    "externalVisibilityIssues": {},
+    "originalForegroundRequested": true,
+    "complete": true,
+    "hostExitConfirmed": true
+  },
+  "build": "107",
+  "version": "0.0.2",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "sourceHashes": {
+    "binary": "dc109ab1c3fd54270cbd34a17032f7330788de05e4dce8be7e3b9221b6a79987",
+    "info": "1741eebf649f1440937f3c9f7cbc00d765cca6c556a1f8df213c8efdd4834101"
+  },
+  "signing": "original Developer ID",
+  "helperSourceSHA256": {
+    "public-boundary-107-native.swift": "2697f3da35d25fd885b01fc7f87cc36af07f2ff6b24384873159ede3cfdd58e9",
+    "public-boundary-107-target.swift": "1f331d9c35968331335cc9e6d8003957989c03e74cc608e21d493266601ef929",
+    "public-000-session.swift": "2b062a0f2cd6c0967e533fedb1c17475c058dcc49e2ee75210a056c8ef42533e",
+    "public-000-ui.swift": "085c2c058cb4dc101bdc3c830eaa565937ceda4f4d82452ff7f4338e339a0566"
+  },
+  "targetBinarySHA256": "4ec2f2673a995f38913fa2b41df1fc65863ef5d69698b2e473b66099599e9531",
+  "hostIdentity": {
+    "birthMicros": 461246,
+    "birthSeconds": 1796148321,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+    "executablePath": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "592f18bc47e870425f0bdbc33fcd3b248fca6c8c",
+    "liveSignatureValid": true,
+    "pid": 25950,
+    "uid": 501
+  },
+  "targetIdentity": {
+    "birth": 1796148318554601,
+    "bundleID": "com.nearpane.acceptance.boundary107",
+    "bundlePath": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.e4w3drgf/kit/NearpaneBoundaryTarget.app",
+    "executablePath": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.e4w3drgf/kit/NearpaneBoundaryTarget.app/Contents/MacOS/NearpaneBoundaryTarget",
+    "pid": 25920
+  },
+  "isolatedGeneration": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.e4w3drgf/home/Library/Application Support/Nearpane Alpha Profiles/generations/0ec0e1ff-8950-4ae5-aa07-484c3ebd4f96",
+  "originalGeometry": {
+    "133219": [
+      0,
+      33,
+      1470,
+      923
+    ],
+    "133220": [
+      70,
+      103,
+      1400,
+      763
+    ]
+  },
+  "error": "The owned first window did not actually minimize"
+}
