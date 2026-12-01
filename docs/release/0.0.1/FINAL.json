@@ -1,0 +1,91 @@
+{
+  "format": 1,
+  "decision": "GO",
+  "product": "Nearpane",
+  "version": "0.0.1",
+  "build": 105,
+  "completedAtUTC": "2026-12-01T00:01:30.417917+00:00",
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "hostExecutableSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+  "bundleTreeSHA256": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+  "releaseID": 464076993,
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1",
+  "website": "https://nearpane.com",
+  "updateFeed": {
+    "url": "https://nearpane.com/updates/nearpane/appcast.xml",
+    "byteCount": 1342,
+    "sha256": "2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f",
+    "matchesSignedOriginal": true
+  },
+  "hostDownloads": {
+    "Nearpane-0.0.1-105-arm64.dmg": {
+      "assetID": 814926140,
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg",
+      "byteCount": 29312182,
+      "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8",
+      "anonymousHTTPS200": true
+    },
+    "Nearpane-0.0.1-105-arm64.zip": {
+      "assetID": 814926121,
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.zip",
+      "byteCount": 25395801,
+      "sha256": "fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf",
+      "anonymousHTTPS200": true
+    }
+  },
+  "signing": "DEVELOPER_ID",
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "gatekeeper": "PASS",
+  "scopedAcceptanceChecks": 18,
+  "productionUpdate": {
+    "fromBuild": 101,
+    "toBuild": 105,
+    "status": "PASS_EXACT_SIGNED_105_AND_PRESERVED_PRODUCTION_DATA",
+    "normalReopenVerified": true,
+    "sameInstalledApplication": true,
+    "userDataAndSettingsPreserved": true,
+    "normalExitInstallObservedAfterSeconds": 1.3065768330125138,
+    "method": "Explicit application check/download, install-on-normal-quit, separate normal reopen"
+  },
+  "PR": 35,
+  "mergeCommit": "cc309b23890a1397252be513804ef0bd67e93448",
+  "websiteAndFeedPublicationCommit": "1c7adc6df68d8c43930ef944163c022d1bcb3d9c",
+  "original101ReleasePreserved": true,
+  "unreleasedModulesShipped": false,
+  "originalUpdateKeyPreserved": true,
+  "evidence": {
+    "release-verification.json": {
+      "path": "release-verification.json",
+      "sha256": "9b38d003fbdd7f2522fd60d1c6d990451815258660fbdbce8d734ff5da5bf189"
+    },
+    "acceptance/acceptance.json": {
+      "path": "acceptance/acceptance.json",
+      "sha256": "89b534a58d73a7159d8aad8c8b2884e5f2c7a17a36129e5a2cf3b58cf7c60c73"
+    },
+    "website-readback-go.json": {
+      "path": "website-readback-go.json",
+      "sha256": "98933a491630b834cf422f3e7397d85d0e358518d088ae1d59758f226cd22770"
+    },
+    "appcast-verification.json": {
+      "path": "appcast-verification.json",
+      "sha256": "b0696c57219aa8ce9e52288b628b78e3de51ba0ac9d9a6e6e0cebe5e45662b18"
+    },
+    "production-upgrade/summary.json": {
+      "path": "production-upgrade/summary.json",
+      "sha256": "fb955b4a91f40f193514b46b6cc9f755746a12f5a242ecaa57b3196f3bf1daa8"
+    },
+    "production-upgrade/manifest.json": {
+      "path": "production-upgrade/manifest.json",
+      "sha256": "cde0b45a59d6c150d3f59df495f1f5aa111d207f7c6a3e5056da2600224911df"
+    },
+    "original101-preservation.json": {
+      "path": "original101-preservation.json",
+      "sha256": "321a9fc1975a21a3e2369a37ca5ea7859eb800540133debe81a397d6e165e08e"
+    }
+  },
+  "limits": [
+    "Browser attachment uses same-day101 real Edge158/ChatGPT scope plus identical105 adapter/draft-guard bytes; no new105 live-browser or nonempty-text-draft test claimed.",
+    "Production upgrade used explicit check/download; this run did not wait24hours or claim a new scheduled/background-download trigger or automatic relaunch.",
+    "Full2x visual matrix was not claimed: original Mac visual capture refusal is retained; exact-source independent CI and Mac Core/ordinary evidence provide scoped coverage."
+  ]
+}

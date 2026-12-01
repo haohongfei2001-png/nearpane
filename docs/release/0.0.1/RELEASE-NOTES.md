@@ -18,7 +18,7 @@
 
 - [官网下载](https://nearpane.com)
 - [使用帮助](https://nearpane.com/help.html)
-- [设计及验收记录](https://github.com/haohongfei2001-png/nearpane/tree/feature/0.0.1-experience-v23/docs/verification/0.0.1)
+- [设计及验收记录](https://github.com/haohongfei2001-png/nearpane/tree/main/docs/verification/0.0.1)
 
 安装包使用原有 Developer ID 签名，App、模块和 DMG 均已通过 Apple 公证；继续使用原有自动更新公钥。0.0.0（101）历史发行成品保留。
 
@@ -31,3 +31,9 @@
 DMG SHA-256：`a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8`
 
 自动更新 ZIP SHA-256：`fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf`
+
+## 正式更新验证
+
+官网与签名自动更新源均已上线。已在原 `/Applications/Nearpane.app` 0.0.0（101）上，通过应用内检查、下载、退出时安装完成真实升级；正常重新打开为 0.0.1（105）。完整应用文件树与公证包一致，原截图、记录、设置和受保护歌词绑定保留。这次验证使用明确检查与下载，未将其称为一次新的24小时定时检查。
+
+[最终发行及生产升级记录](https://github.com/haohongfei2001-png/nearpane/tree/main/docs/release/0.0.1) · [已合并 PR #35](https://github.com/haohongfei2001-png/nearpane/pull/35)

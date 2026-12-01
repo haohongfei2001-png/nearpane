@@ -2,7 +2,7 @@
 
 产品源码固定为 `530027fb992a1f756993a199c39c6441d1095805`。签名、公证成品只构建一次；此目录后续记录官网读回及更新渠道，不重写历史成品。
 
-当前阶段：`GO`。18项限定验收通过；官网固定下载及正式DMG/ZIP匿名完整回读匹配最终包。原公钥签名的105更新源进入部署，随后记录实际已安装101的升级结果。
+当前阶段：`GO`。18项限定验收通过；官网固定下载及正式DMG/ZIP匿名完整回读匹配最终包。原公钥签名的105更新源已部署，实际已安装101已通过正式渠道正常退出升级，并普通重新打开为105。
 
 - `acceptance-prepublish/acceptance.json`：原有18门槛及每项限定范围，网站暂未运行。
 - `release-readiness.json`：既有发行脚本对最终App/全部产物和验收证据的复核。
@@ -14,4 +14,8 @@
 
 ## 最终资格与更新
 
-`acceptance/acceptance.json` 与 `release-verification.json` 为完整18门槛GO。`appcast-verification.json` 保留签名前17门槛输入的原始SHA；`rollout-authorization.json` 将同一精确feed绑定到最终GO，不改写签名原件。生产网页和101升级的最终回读继续附在本目录。
+[FINAL.json](FINAL.json) 为最终交付索引，绑定签名成品、18项限定验收、官网/更新源回读及实际生产101→105升级。
+
+`acceptance/acceptance.json` 与 `release-verification.json` 为完整18门槛GO。`appcast-verification.json` 保留签名前17门槛输入的原始SHA；`rollout-authorization.json` 将同一精确feed绑定到最终GO，不改写签名原件。`website-readback-go.json` 是生产官网与签名feed逐字节回读；`production-upgrade/summary.json` 是实际101→105安装、资料保留与普通重新打开记录，两张原生画面保留在同目录。
+
+生产更新未清空检查时间、未替换私有feed、未强制结束应用、未回滚用户资料。实际动作是检查→明确下载→退出时安装→正常退出→普通重新打开；本次不声称重新等待并触发了24小时定时检查。最终运行的是 `/Applications/Nearpane.app` 0.0.1（105），两个原有模块均保持启用。

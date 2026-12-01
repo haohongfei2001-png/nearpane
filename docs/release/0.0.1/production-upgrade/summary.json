@@ -1,0 +1,148 @@
+{
+  "format": 1,
+  "scope": "Actual production installed101 to exact signed105 through the normal updater, with existing ordinary profile",
+  "targetSourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "source": {
+    "version": "0.0.0",
+    "build": 101,
+    "hostSHA256": "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b",
+    "versionObserved": "版本 0.0.0（101）",
+    "liveCDHash": "129c071964a6c3f9e5f78d0f841c47c497b71b05",
+    "application": "Previously installed production Nearpane"
+  },
+  "target": {
+    "version": "0.0.1",
+    "build": 105,
+    "hostSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "bundleTreeSHA256": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+    "versionObserved": "版本 0.0.1（105）",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7"
+  },
+  "identity": {
+    "sameInstalledApplicationPath": true,
+    "newProcessBirthAfterNormalReopen": true,
+    "reopenedLiveSignatureValid": true,
+    "rawPins": "Private originals retained by digest"
+  },
+  "updateActions": [
+    {
+      "receipt": "manual-check-trigger.json",
+      "label": "检查更新…",
+      "method": "AXPress",
+      "issued": true,
+      "axError": 0,
+      "actionCountRecorded": 1
+    },
+    {
+      "receipt": "manual-download-trigger.json",
+      "label": "下载更新",
+      "method": "AXPress",
+      "issued": true,
+      "axError": 0,
+      "actionCountRecorded": 1
+    },
+    {
+      "receipt": "install-on-quit-choice.json",
+      "label": "退出时安装",
+      "method": "AXPress",
+      "issued": true,
+      "axError": 0,
+      "actionCountRecorded": 1
+    }
+  ],
+  "normalExit": {
+    "accepted": true,
+    "issued": true,
+    "originalOutcome": "requestAcceptedObserveResultSeparately",
+    "observations": [
+      {
+        "elapsedSeconds": 0.11418799997773021,
+        "build": 101,
+        "hostProcessCount": 1
+      },
+      {
+        "elapsedSeconds": 1.3065768330125138,
+        "build": 105,
+        "hostProcessCount": 0
+      }
+    ]
+  },
+  "installedVerification": {
+    "originalStatus": "PASS_EXACT_SIGNED_105_AND_PRESERVED_PRODUCTION_DATA",
+    "checks": {
+      "staple": {
+        "exitCode": 0
+      },
+      "gatekeeper": {
+        "exitCode": 0
+      }
+    },
+    "fullSignedBundleMatchesFinal105": true,
+    "signatureScope": "Original completed verifier plus final bundle digest and reopened live signature; no new verification run during archival"
+  },
+  "dataPreservation": {
+    "inspectionPoint": "After updater replacement and before normal reopen",
+    "assetRows": 13,
+    "operationRows": 2,
+    "existingImageFiles": 24,
+    "profileAndDataChangedFields": [],
+    "originalProfileAndLockInodesPreserved": true,
+    "protectedLyricsRetained": true,
+    "onlyPreferenceChangeKeys": [
+      "SULastCheckTime"
+    ],
+    "userRowsImageBytesBindingsConfigurationAndLyricStateExact": true
+  },
+  "normalReopen": {
+    "method": "open -n",
+    "automaticRelaunch": false,
+    "inspectionOK": true,
+    "treeTruncated": false,
+    "modules": [
+      {
+        "id": "com.holdsnow.nearpane.riftlet",
+        "available": true,
+        "enabled": 1
+      },
+      {
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "available": true,
+        "enabled": 1
+      }
+    ]
+  },
+  "musicRetained": {
+    "state": "paused",
+    "positionSeconds": 141.809997558594,
+    "volume": 100
+  },
+  "nativeReview": {
+    "reviewer": "release owner / root",
+    "approvedPublicImages": [
+      {
+        "file": "prepared-before-normal-exit.png",
+        "sha256": "7c6046c9995ae327a861ab027be9e1c509eef303c2a6acdb8e1a0026c6ed6924"
+      },
+      {
+        "file": "updated105-main.png",
+        "sha256": "977a494979d114ba54de56ba012d277d0eed42145a4b23aa658f10d88396db40"
+      }
+    ],
+    "imageScope": "Only application update and module pages, no actual media",
+    "initialObserverFailure": {
+      "retainedByDigest": "native-review.json",
+      "description": "The initial strict wording assertion expected a shorter status; actual valid text included Nearpane. No action was replayed."
+    }
+  },
+  "notExercised": [
+    "24-hour automatic check trigger",
+    "automatic download trigger",
+    "automatic relaunch"
+  ],
+  "evidenceHandling": {
+    "privateOriginals": "Digest only; unchanged",
+    "originalImages": "Approved PNG bytes copied unchanged",
+    "liveProfileOrGUIQueriesDuringArchive": false,
+    "noUserRowsPathsGenerationIDsFeedTokensOrMediaPublished": true
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "status": "PASS_ORIGINAL101_RELEASE_AND_ASSETS_UNCHANGED",
+  "originalReleaseID": 463254099,
+  "snapshotSHA256": "fcc6f86bca94e695fffd5ff2f9f3053627a9c42f7304ef105f60d5e74b4564a4",
+  "assets": [
+    {
+      "id": 812335140,
+      "name": "Nearpane-0.0.0-101-arm64.dmg",
+      "size": 28538711,
+      "digest": "sha256:a87994b8fe7684f3c0129ac80c9edbcdd539f2556fd91b0e894cc7254c2f343e",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.dmg"
+    },
+    {
+      "id": 812335149,
+      "name": "Nearpane-0.0.0-101-arm64.zip",
+      "size": 24727418,
+      "digest": "sha256:f0ebc72a137aec2aea006e5e9fc8ffcde3ef89978a811096f6a9cdcba6559bcd",
+      "browser_download_url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.0/Nearpane-0.0.0-101-arm64.zip"
+    }
+  ],
+  "scope": "Original official release identity and asset IDs/bytes/digests/URLs remain exactly as before105 publication."
+}
