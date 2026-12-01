@@ -145,10 +145,11 @@ import Security
         if let systemHelper = config.systemHelper { helpers[systemHelper] = try helperDigest(systemHelper) }
         let host = try OrdinaryProcessImage.read(getpid())
         let hostHash = try OrdinaryProcessImage.signingDigest(getpid()).map { String(format: "%02x", $0) }.joined()
-        var originals = [NativeSpaceWindow: AXUIElement]()
-        @MainActor func expected() throws -> Grant.Request {
+        @MainActor func readEnrollment() throws -> (request: Grant.Request, receivers: [NativeSpaceWindow: AXUIElement]) {
+            var receivers = [NativeSpaceWindow: AXUIElement]()
             let (scope, home) = try desktop()
-            let fixtures = try config.fixtures.enumerated().map { offset, f in
+            var fixtures = [Grant.Fixture]()
+            for (offset, f) in config.fixtures.enumerated() {
                 let role = offset == 0 ? "A" : "B", folder = root.appendingPathComponent(role)
                 let identifier = "com.holdsnow.stage-engine-fixture-" + role.lowercased()
                 guard f.directory == folder.path, Grant.privateDirectory(folder) != nil,
@@ -163,36 +164,42 @@ import Security
                 else { throw StageSwitchError.ownership }
                 let cdhash = try OrdinaryProcessImage.signingDigest(f.pid).map { String(format: "%02x", $0) }.joined()
                 guard f.cdhash == cdhash else { throw StageSwitchError.ownership }
-                let windows = try f.windows.map { w in
+                var windows = [Grant.Member]()
+                for w in f.windows {
                     guard rows.filter({ $0["index"] as? Int == w.index && $0["number"] as? UInt32 == w.number }).count == 1 else { throw StageSwitchError.ownership }
                     let id = NativeSpaceWindow(pid: f.pid, birth: f.birth, number: w.number)
                     let ax = try originalAX(id)
-                    if let saved = originals[id], !CFEqual(ax, saved) { throw StageSwitchError.ownership }
-                    originals[id] = ax
-                    return Grant.Member(index: w.index, number: w.number, frame: try ordinaryFrame(id, home: home, receiver: ax))
+                    guard receivers.updateValue(ax, forKey: id) == nil else { throw StageSwitchError.ownership }
+                    windows.append(Grant.Member(index: w.index, number: w.number, frame: try ordinaryFrame(id, home: home, receiver: ax)))
                 }
-                return Grant.Fixture(role: role, pid: f.pid, birth: f.birth, executable: f.executable, cdhash: cdhash,
-                                     directory: f.directory, windows: windows)
+                fixtures.append(Grant.Fixture(role: role, pid: f.pid, birth: f.birth, executable: f.executable, cdhash: cdhash,
+                                              directory: f.directory, windows: windows))
             }
             guard Grant.privateBytes(url) == configData,
                   try helpers.allSatisfy({ try helperDigest($0.key) == $0.value }) else { throw StageSwitchError.ownership }
-            return .init(evidenceID: pin.evidence, nonce: config.nonce, challenge: challenge, phase: phase, bootID: boot,
+            let request = Grant.Request(evidenceID: pin.evidence, nonce: config.nonce, challenge: challenge, phase: phase, bootID: boot,
                          hostPID: host.pid, hostBirth: host.launch, hostCDHash: hostHash, workerSHA256: pin.workerSHA256,
                          sourceRevision: pin.revision, profile: profile.path, profileDevice: info.st_dev, profileInode: info.st_ino,
                          configurationSHA256: digest(configData), controllerSHA256: helpers[controller]!,
                          systemHelperSHA256: config.systemHelper.flatMap { helpers[$0] }, scope: scope, home: home, fixtures: fixtures)
+            return (request, receivers)
         }
-        let request = try expected()
+        let opening = try readEnrollment()
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
-        let bytes = try encoder.encode(request) + Data([10])
+        let bytes = try encoder.encode(opening.request) + Data([10])
         try writeOnce(bytes, to: phaseDir.appendingPathComponent("r4-cohort-request.json"))
         let path = phaseDir.appendingPathComponent("r4-cohort-signature.der")
         let deadline = ContinuousClock.now.advanced(by: .seconds(180))
         while ContinuousClock.now < deadline {
             if let signature = Grant.privateBytes(path) {
-                guard let admission = Grant.verify(bytes: bytes, signature: signature, expected: try expected(), authority: pin)
+                let closing = try readEnrollment()
+                guard opening.receivers.keys == closing.receivers.keys else { throw StageSwitchError.ownership }
+                for (id, retained) in opening.receivers {
+                    guard let observed = closing.receivers[id], CFEqual(retained, observed) else { throw StageSwitchError.ownership }
+                }
+                guard let admission = Grant.verify(bytes: bytes, signature: signature, expected: closing.request, authority: pin)
                 else { throw StageSwitchError.ownership }
-                let cohort = Self(grant: admission, receivers: originals, helpers: helpers,
+                let cohort = Self(grant: admission, receivers: opening.receivers, helpers: helpers,
                                   pressureTray: IndependentStageAcceptance.productScenario(config.productScenario, purpose: config.purpose)?.pressureEdge != nil)
                 _ = try cohort.installation.enrolledCohortWorker(admission)
                 return (config, cohort)
