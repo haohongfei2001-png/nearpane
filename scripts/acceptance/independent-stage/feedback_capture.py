@@ -3,6 +3,7 @@ import json
 import math
 from pathlib import Path
 import subprocess
+import time
 
 
 def prepare(output, env):
@@ -11,9 +12,22 @@ def prepare(output, env):
     binary = output / "feedback-frames"
     with (output / "feedback-observer-build.log").open("x") as log:
         try:
+            here = Path(__file__).resolve().parent
+            header = here / "r4-signed-host.h"
+            diagnostic = []
+            if env.get("NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS") == "1":
+                source = here.parents[2] / "Sources/CReadOnlySpaces"
+                reader = output / "feedback-space-reader.o"
+                compile_reader = subprocess.run(["xcrun", "clang", "-c", source / "ReadOnlySpaces.c",
+                    "-I", source / "include", "-o", reader], env=env, stdout=log, stderr=subprocess.STDOUT, timeout=30)
+                if compile_reader.returncode != 0:
+                    return None
+                header = output / "feedback-space-reader.h"
+                header.write_text('#include "ReadOnlySpaces.h"\n#import "r4-signed-host.h"\n')
+                diagnostic = ["-D", "R4_FEEDBACK_SPACE_DIAGNOSTICS", "-Xcc", "-I" + str(source / "include"),
+                              "-Xcc", "-I" + str(here), reader]
             build = subprocess.run(["xcrun", "swiftc", "-O", "-parse-as-library", "-D", "R4_SIGNED_OBSERVER",
-                                "-import-objc-header", Path(__file__).with_name("r4-signed-host.h"),
-                                Path(__file__).with_name("feedback-frames.swift"), "-o", binary],
+                                "-import-objc-header", header, *diagnostic, here / "feedback-frames.swift", "-o", binary],
                                    env=env, stdout=log, stderr=subprocess.STDOUT, timeout=60)
         except (OSError, subprocess.TimeoutExpired) as error:
             log.write(str(error))
@@ -31,11 +45,17 @@ def start(stack, binary, pid, output):
         return
 
     def stop():
+        began = time.monotonic()
+        forced = False
         try:
             worker.wait(timeout=1)
         except subprocess.TimeoutExpired:
+            forced = True
             worker.kill()
             worker.wait()
+        with (output / "feedback-observer-exit.json").open("x") as receipt:
+            json.dump({"observerPID": worker.pid, "hostPID": pid, "exit": worker.returncode,
+                       "waitBeganMonotonic": began, "reapedMonotonic": time.monotonic(), "forcedKill": forced}, receipt)
     stack.callback(stop)
 
 

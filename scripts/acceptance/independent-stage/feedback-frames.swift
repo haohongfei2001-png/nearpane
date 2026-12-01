@@ -282,6 +282,22 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 emit(["status":"UNAVAILABLE","reason":"originalAcceptanceBundleUnconfirmed"]); return
             }
         }
+        // This optional read-only trace is outside frame callbacks. The Controller's
+        // original independent inventory comparison still decides cleanup.
+        func inventory(_ phase: String, _ streamID: UUID? = nil) {
+            #if R4_FEEDBACK_SPACE_DIAGNOSTICS
+            let began = ProcessInfo.processInfo.systemUptime
+            let connection = NPReadOnlySpacesOpen()
+            let ids = connection == 1 ? NPReadAllSpaceNumbers() as? [UInt64] : nil
+            emit(["status":"CAPTURE_SPACE_INVENTORY", "phase":phase, "nonce":nonce,
+                  "hostPID":pid, "hostBirth":generation, "observerPID":getpid(),
+                  "captureID":streamID?.uuidString as Any? ?? NSNull(), "connection":connection,
+                  "spaceNumbers":ids as Any? ?? NSNull(), "beganUptime":began,
+                  "endedUptime":ProcessInfo.processInfo.systemUptime])
+            #endif
+        }
+        inventory("observerAdmitted")
+        defer { inventory("observerReturning") }
         emit(["status":"AWAITING_ENROLLED_PANEL"])
         var enrollment: Panel?
         while birth(pid) == generation && enrollment == nil && !Task.isCancelled {
@@ -307,7 +323,9 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             guard let bounds = panel.unobscured(nil), bounds.width >= 96 else {
                 emit(["status":"UNAVAILABLE","reason":"enrolledPanelBoundsUnavailable"]); return
             }
+            inventory("beforeShareableContent")
             let available = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly:true)
+            inventory("afterShareableContent")
             guard available.displays.count == 1, let display = available.displays.first,
                   let targetWindow = available.windows.first(where: { $0.windowID == panel.number && $0.owningApplication?.processID == pid }),
                   display.frame.contains(bounds) else {
@@ -397,6 +415,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 return
             }
             func capture(_ selectedCover: DockCover?, id captureID: UUID) async throws -> Bool {
+                defer { inventory("captureReturning", captureID) }
                 let queue = DispatchQueue(label: "nearpane.acceptance.presented-frames")
                 guard let sink = Frames(panel:panel,strip:strip,nonce:nonce,queue:queue,cover:selectedCover,excludingPanel:false,captureID:captureID) else {
                     emit(["status":"UNAVAILABLE","reason":"presentationClockCalibrationFailed"]); return false
@@ -406,6 +425,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                 config.width = Int(strip.width); config.height = Int(strip.height)
                 config.pixelFormat = kCVPixelFormatType_32BGRA; config.showsCursor = false
                 config.minimumFrameInterval = CMTime(value:1,timescale:30); config.queueDepth = 3
+                inventory("beforeStreamConstruction", captureID)
                 let stream = SCStream(filter:SCContentFilter(display:display,excludingWindows:[]),configuration:config,delegate:sink)
                 try stream.addStreamOutput(sink,type:.screen,sampleHandlerQueue:sink.queue)
                 var exclusion: SCStream?
@@ -416,11 +436,15 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                     let other = SCStream(filter:SCContentFilter(display:display,excludingWindows:[targetWindow]),
                                          configuration:config,delegate:without)
                     try other.addStreamOutput(without,type:.screen,sampleHandlerQueue:queue)
+                    inventory("beforeExclusionStart", captureID)
                     try await other.startCapture()
+                    inventory("afterExclusionStart", captureID)
                     exclusion = other; exclusionSink = without
                 }
+                inventory("beforeDisplayStart", captureID)
                 do { try await stream.startCapture() }
                 catch { try? await exclusion?.stopCapture(); throw error }
+                inventory("afterDisplayStart", captureID)
                 emit(["status":"CAPTURE_STARTED","panel":panel.number,"laterGroupInputWindows":laterInputs,"openingBlockers":blockers,"captureID":captureID.uuidString,"strip":numbers(strip)])
                 while birth(pid) == generation && !Task.isCancelled {
                     if panel.unobscured(strip, comparing: selectedCover) == nil {
@@ -428,8 +452,13 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                     }
                     try await Task.sleep(for:.milliseconds(100))
                 }
+                inventory("beforeDisplayStop", captureID)
                 try await stream.stopCapture()
-                try await exclusion?.stopCapture()
+                inventory("afterDisplayStop", captureID)
+                if let exclusion {
+                    try await exclusion.stopCapture()
+                    inventory("afterExclusionStop", captureID)
+                }
                 exclusionSink?.reportCounts()
                 sink.reportCounts()
                 return !Task.isCancelled && birth(pid) == generation

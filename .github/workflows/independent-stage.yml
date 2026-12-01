@@ -26,6 +26,10 @@ on:
         description: 'Run only the requested controlled comparison; do not repeat unrelated qualification lanes'
         type: boolean
         default: false
+      capture_space_reads:
+        description: 'On mixed-selection only, read the complete Space inventory at ScreenCaptureKit boundaries'
+        type: boolean
+        default: false
       mixed_donor:
         description: 'Optional mixed-selection Release from product-lifecycle: runID@full 40-character source SHA'
         type: string
@@ -284,6 +288,7 @@ jobs:
     timeout-minutes: 30
     env:
       NEARPANE_R4_FEEDBACK_FRAMES: "1"
+      NEARPANE_R4_FEEDBACK_SPACE_DIAGNOSTICS: ${{ inputs.capture_space_reads && '1' || '0' }}
       NEARPANE_RUN_ID: mixed-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683

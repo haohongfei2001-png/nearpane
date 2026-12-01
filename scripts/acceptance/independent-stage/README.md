@@ -371,6 +371,17 @@ whole-card group button spanning a vertical panel. Member buttons, overlapping
 jobs, changed bounds, missing permissions or missing valid frames keep the
 metric unavailable. Use matching observer settings for timing comparisons.
 
+For a single hosted mixed-selection inventory investigation, set the optional
+workflow input `capture_space_reads`. The observer records read-only catalog
+numbers and monotonic intervals at admission, the shared-content lookup, stream
+construction, starts and stops, and its return. Each stream group has its own
+capture ID. `feedback-observer-exit.json` records the actual process wait and
+exit before the independent Controller starts. Compare these records with the
+original worker create/destroy IDs and the Controller's final two catalog reads.
+An unreadable catalog remains null. The original exact inventory check and
+presentation requirements still apply. These boundary reads only locate the
+interval in which an ID appeared. They do not establish its owner.
+
 
 ### Mixed singleton and two-window Release measurements
 
