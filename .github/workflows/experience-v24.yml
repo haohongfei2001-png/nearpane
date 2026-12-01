@@ -44,7 +44,7 @@ jobs:
           mkdir -p build/experience-v24
           set -o pipefail
           python3 -B scripts/test-dependencies.py 2>&1 | tee build/experience-v24/dependencies.log
-          bash scripts/test.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|EmptyDesktopPresentation|Fullscreen|DisplayPresentation|IntegratedHostTests|MenuBarIconTests|PublicReleasePresetTests|PublicBoundaryPolicyTests|PublicBoundaryRecoveryTests|OfficialModulesTests|SidebarNaturalExtent|WorkbenchVisual|LayoutTests|PanelSizingTests' 2>&1 | tee build/experience-v24/tests.log
+          bash scripts/test.sh --no-parallel --filter 'NearpaneTrayTests|NearpaneLyricsTests|EmptyDesktopPresentation|Fullscreen|DisplayPresentation|IntegratedHostTests|MenuBarIconTests|PublicReleasePresetTests|PublicBoundaryPolicyTests|PublicBoundaryRecoveryTests|SystemWindowDispatchTests|OfficialModulesTests|SidebarNaturalExtent|WorkbenchVisual|LayoutTests|PanelSizingTests' 2>&1 | tee build/experience-v24/tests.log
       - name: Build the isolated candidate
         if: ${{ success() }}
         run: |

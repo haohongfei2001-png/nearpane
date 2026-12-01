@@ -217,7 +217,7 @@ struct PublicBoundaryRecoveryGate: Sendable {
 }
 
 enum PublicBoundaryRecoveryReason: CaseIterable, Equatable, Sendable {
-    case inaccessible, fullscreen, identityUnavailable, screenUnavailable, writeFailed, readbackUnavailable, geometryRefused
+    case inaccessible, fullscreen, identityUnavailable, screenUnavailable, writeFailed, readbackUnavailable, geometryRefused, desktopUnavailable, geometryUnsettled
 
     func message(count: Int) -> String {
         switch self {
@@ -228,6 +228,8 @@ enum PublicBoundaryRecoveryReason: CaseIterable, Equatable, Sendable {
         case .writeFailed: "应用未接受 \(count) 个窗口的恢复操作，稍后会自动重试。"
         case .readbackUnavailable: "有 \(count) 个窗口的恢复结果暂无法确认，恢复记录已保留。"
         case .geometryRefused: "应用限制了 \(count) 个窗口的位置或尺寸，尚未恢复到原位。"
+        case .desktopUnavailable: "等待系统窗口总览结束或窗口状态稳定后继续恢复。"
+        case .geometryUnsettled: "有 \(count) 个窗口的位置仍在变化，稳定后继续恢复。"
         }
     }
 }
@@ -264,6 +266,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var recoveryCommitPending = false
     private var fullscreenObservations = Set<String>()
     private var unmatchedVisibleFrames: [SurfaceRect] = []
+    private var desktopProbe = MissionControlVisibilityProbe()
+    private var desktopGate = PublicBoundaryDesktopGate()
+    private var userGeometry = PublicBoundaryGeometryStability()
+    private var completedGeometry = PublicBoundaryGeometryStability()
+    private var elementGenerations: [String: (element: AXUIElement, generation: UUID)] = [:]
+    private var observationRound: UInt64 = 0
 
     init(directory: URL) { self.directory = directory }
     deinit { if lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease) } }
@@ -320,13 +328,22 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             return report("窗口避让已关闭。")
         }
         guard trusted else {
+            invalidateGeometryObservations()
             return report(!entries.isEmpty ? "等待辅助功能授权，以恢复尚未还原的窗口。" :
                 allowAvoidance ? "窗口避让需要辅助功能授权。音乐与截图仍可使用；可暂不开启避让。" : "窗口避让已关闭。")
         }
+        observationRound &+= 1
+        guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
         let windows = snapshot(processes)
+        guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
         do {
             if recoverFirst || !allowAvoidance || reservation != lastReservation {
+                let generation = desktopGate.generation
                 try restore(windows: windows, visibleAreas: visibleAreas)
+                guard generation == desktopGate.generation else {
+                    recoverFirst = true
+                    return report(desktopPauseMessage())
+                }
                 recoverFirst = false
                 lastReservation = reservation
                 previous.removeAll()
@@ -344,22 +361,30 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 if Task.isCancelled { break }
                 let prior = previous[window.id]
                 previous[window.id] = window.frame
+                if entries[window.id]?.owns(window.frame) == true ||
+                    prior.map({ !PublicBoundaryPolicy.close($0, window.frame) }) == true {
+                    userGeometry.remove(window.id)
+                }
                 guard let prior, PublicBoundaryPolicy.close(prior, window.frame) else { continue }
                 guard ordinary(window.element, forRecovery: false) else { continue }
                 guard let target = try PublicBoundaryPolicy.correction(window.frame, reservation: reservation, minimum: minimum(window.element)) else {
-                    if let record = entries[window.id], !record.owns(window.frame) {
-                        entries.removeValue(forKey: window.id); retained.removeValue(forKey: window.id); windowLeases.removeValue(forKey: window.id); try save()
+                    if let record = entries[window.id], !record.owns(window.frame),
+                       stableUserGeometry(record, element: window.element, current: window.frame) {
+                        try retireUserAdjustedRecord(record)
                     }
                     continue
                 }
                 guard settable(window.element, from: window.frame, to: target) else {
                     unavailable += 1; issue = "应用未允许调整这扇窗口。"; continue
                 }
-                do { try adjust(window, to: target); previous[window.id] = target }
+                do { if try adjust(window, to: target) { previous[window.id] = target } }
                 catch { unavailable += 1; issue = error.localizedDescription }
             }
             let live = Set(windows.map(\.id))
             previous = previous.filter { live.contains($0.key) }
+            elementGenerations = elementGenerations.filter { entries[$0.key] != nil }
+            userGeometry.retain(Set(entries.keys))
+            completedGeometry.retain(Set(entries.keys))
             return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
                 "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。")
         } catch { return report("窗口恢复记录未能保存，已停止调整。" + error.localizedDescription) }
@@ -370,8 +395,18 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         recoveryGate.beginRecovery(preferenceRevision: preferenceRevision)
         do {
             try load()
-            guard entries.isEmpty || trusted else { return report("等待辅助功能授权，以恢复尚未还原的窗口。") }
-            try restore(windows: entries.isEmpty ? [] : snapshot(processes), visibleAreas: visibleAreas)
+            guard entries.isEmpty || trusted else {
+                invalidateGeometryObservations()
+                return report("等待辅助功能授权，以恢复尚未还原的窗口。")
+            }
+            observationRound &+= 1
+            var windows: [Window] = []
+            if !entries.isEmpty {
+                guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
+                windows = snapshot(processes)
+                guard ordinaryDesktop() else { return report(desktopPauseMessage()) }
+            }
+            try restore(windows: windows, visibleAreas: visibleAreas)
             if entries.isEmpty, lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1; loaded = false }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : recoveryMessage())
         } catch {
@@ -392,15 +427,90 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         }.joined()
     }
 
-    private func adjust(_ window: Window, to target: SurfaceRect) throws {
+    private func invalidateGeometryObservations() {
+        previous.removeAll()
+        userGeometry.reset()
+        completedGeometry.reset()
+        elementGenerations.removeAll()
+    }
+
+    private func ordinaryDesktop() -> Bool {
+        let reading = desktopProbe.read()
+        guard desktopGate.observe(reading, now: ProcessInfo.processInfo.systemUptime) else {
+            invalidateGeometryObservations()
+            return false
+        }
+        return true
+    }
+
+    private func desktopPauseMessage() -> String {
+        desktopGate.visibility == .exposed
+            ? "系统窗口总览已打开，结束后继续调整或恢复窗口。"
+            : "暂时无法确认系统窗口状态，窗口调整与恢复已暂缓，原恢复记录已保留。"
+    }
+
+    private func stableUserGeometry(_ record: PublicBoundaryRecord, element: AXUIElement, current: SurfaceRect) -> Bool {
+        let generation = desktopGate.generation
+        var owner: pid_t = 0
+        guard ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left),
+              AXUIElementGetPid(element, &owner) == .success, owner == record.pid,
+              ordinary(element, forRecovery: false), let ax = frame(element), PublicBoundaryPolicy.close(ax, current),
+              let image = try? OrdinaryProcessImage.read(record.pid), image.launch == record.launch,
+              let surface = recoveryGeometry(record.window), surface.pid == record.pid else {
+            userGeometry.remove(record.id); return false
+        }
+        do { try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle) }
+        catch { userGeometry.remove(record.id); return false }
+        guard let last = recoveryGeometry(record.window), last.pid == surface.pid, last.frame == surface.frame,
+              ordinary(element, forRecovery: false), let lastAX = frame(element), PublicBoundaryPolicy.close(ax, lastAX),
+              (try? OrdinaryProcessImage.read(record.pid)) == image,
+              !CGEventSource.buttonState(.combinedSessionState, button: .left), ordinaryDesktop(),
+              generation == desktopGate.generation else {
+            userGeometry.remove(record.id); return false
+        }
+        let elementGeneration = geometryGeneration(record.id, element: element)
+        return userGeometry.observe(record: record,
+            sample: .init(pid: surface.pid, launch: image.launch, window: surface.number, frame: surface.frame),
+            axFrame: lastAX, ordinaryConfirmed: true, elementGeneration: elementGeneration,
+            desktopGeneration: generation, round: observationRound, uptime: ProcessInfo.processInfo.systemUptime)
+    }
+
+    private func geometryGeneration(_ key: String, element: AXUIElement) -> UUID {
+        if let old = elementGenerations[key], CFEqual(old.element, element) { return old.generation }
+        let generation = UUID()
+        elementGenerations[key] = (element, generation)
+        return generation
+    }
+
+    private func retireUserAdjustedRecord(_ record: PublicBoundaryRecord) throws {
+        guard entries[record.id] == record, ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+        entries.removeValue(forKey: record.id)
+        do { try save() }
+        catch { entries[record.id] = record; throw error }
+        retained.removeValue(forKey: record.id)
+        windowLeases.removeValue(forKey: record.id)
+        previous.removeValue(forKey: record.id)
+        userGeometry.remove(record.id)
+        completedGeometry.remove(record.id)
+        elementGenerations.removeValue(forKey: record.id)
+    }
+
+    private func adjust(_ window: Window, to target: SurfaceRect) throws -> Bool {
         try verifyProcess(window.pid, launch: window.launch, bundle: window.bundle)
-        guard !CGEventSource.buttonState(.combinedSessionState, button: .left),
+        guard ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left),
               let current = frame(window.element), PublicBoundaryPolicy.close(current, window.frame),
               ordinary(window.element, forRecovery: false), liveSurfaceMatches(window) else { throw CocoaError(.featureUnsupported) }
+        let existing = entries[window.id]
+        if let existing, !existing.owns(current), !stableUserGeometry(existing, element: window.element, current: current) {
+            return false
+        }
         if windowLeases[window.id] == nil {
             windowLeases[window.id] = try OrdinaryFileLease.forWindow(NativeSpaceWindow(pid: window.pid, birth: window.launch, number: window.number))
         }
-        let existing = entries[window.id]
+        guard ordinaryDesktop() else {
+            if existing == nil { windowLeases.removeValue(forKey: window.id) }
+            throw WindowWriteError.desktopUnavailable
+        }
         let original = existing?.owns(current) == true ? existing!.original : current
         entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
             original: original, applied: target, pendingFrames: [current,
@@ -408,21 +518,37 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         retained[window.id] = window.element
         try save()
         do {
-            try write(window.element, target)
-            guard let actual = frame(window.element) else { throw CocoaError(.featureUnsupported) }
+            try write(window.element, target, expectedCurrent: current)
+            guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+            guard let actual = frame(window.element), ordinary(window.element, forRecovery: false),
+                  surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual) else { throw WindowWriteError.inaccessible }
+            guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
+            userGeometry.remove(window.id)
             try save()
             guard PublicBoundaryPolicy.close(actual, target) else {
                 throw NSError(domain: "Nearpane.Boundary", code: 1, userInfo: [NSLocalizedDescriptionKey: "应用限制了窗口的最小尺寸或位置。"])
             }
+        } catch WindowWriteError.desktopUnavailable {
+            throw WindowWriteError.desktopUnavailable
         } catch {
-            if let actual = frame(window.element) { entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []; try? save() }
+            // Keep the pre-write recovery phases when a system transition
+            // interrupts the write; an overview frame is never our new baseline.
+            if ordinaryDesktop(), ordinary(window.element, forRecovery: false), let actual = frame(window.element),
+               surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual), ordinaryDesktop() {
+                entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []; try? save()
+            }
             throw error
         }
+        return true
     }
 
     private func restore(windows: [Window], visibleAreas: [SurfaceRect]) throws {
         recoveryReasons.removeAll()
+        guard entries.isEmpty || ordinaryDesktop() else {
+            recoveryReasons = Dictionary(uniqueKeysWithValues: entries.keys.map { ($0, .desktopUnavailable) })
+            return
+        }
         try retireCompletedRecoveries(windows: windows, visibleAreas: visibleAreas)
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
         for (key, record) in entries {
@@ -431,12 +557,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             }
             // Read failure is not proof that the process ended. Retain its
             // journal until the original window's absence or PID reuse is known.
-            guard let launch = try? OrdinaryProcessImage.read(record.pid).launch else {
+            guard let processImage = try? OrdinaryProcessImage.read(record.pid) else {
                 recoveryReasons[key] = .identityUnavailable; continue
             }
-            if launch != record.launch {
+            if processImage.launch != record.launch {
                 entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue
             }
+            guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
             guard let element = matches[key]?.element ?? retained[key] else {
                 recoveryReasons[key] = fullscreenObservations.contains(key) ? .fullscreen : .inaccessible; continue
             }
@@ -446,8 +573,15 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             guard ordinary(element, forRecovery: true), let current = frame(element) else {
                 recoveryReasons[key] = .inaccessible; continue
             }
-            // A user's later move/resize takes precedence over our older geometry.
-            guard record.owns(current) else { entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key); continue }
+            // Preserve a real later user move, but never retire the recovery
+            // obligation from one temporary Mission Control/App Exposé frame.
+            guard record.owns(current) else {
+                if stableUserGeometry(record, element: element, current: current) {
+                    try retireUserAdjustedRecord(record)
+                } else { recoveryReasons[key] = .geometryUnsettled }
+                continue
+            }
+            userGeometry.remove(key)
             do {
                 try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
                 if windowLeases[key] == nil {
@@ -457,13 +591,25 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             guard let target = PublicBoundaryPolicy.recoveryTarget(record.original, visibleAreas: visibleAreas) else {
                 recoveryReasons[key] = .screenUnavailable; continue
             }
+            guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
             // A crash or AX refusal between restoring size and position
             // must leave enough durable evidence to retry that partial write.
             entries[key]?.prepareRecovery(from: current, to: target)
             try save()
             do {
-                try write(element, target)
+                try write(element, target, expectedCurrent: current)
+                guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
                 if let actual = frame(element) {
+                    guard ordinary(element, forRecovery: true), ordinaryDesktop() else {
+                        recoveryReasons[key] = .desktopUnavailable; continue
+                    }
+                    // A minimized/off-Space window's AX restore frame remains
+                    // authoritative here. Its CG presentation may lag or differ;
+                    // the stricter CG-only completion route is separate below.
+                    guard (try? OrdinaryProcessImage.read(record.pid)) == processImage else {
+                        recoveryReasons[key] = .readbackUnavailable; continue
+                    }
+                    guard ordinaryDesktop() else { recoveryReasons[key] = .desktopUnavailable; continue }
                     if PublicBoundaryPolicy.close(actual, target) {
                         entries.removeValue(forKey: key); retained.removeValue(forKey: key); windowLeases.removeValue(forKey: key)
                     } else {
@@ -472,9 +618,13 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                     }
                 } else { recoveryReasons[key] = .readbackUnavailable }
             } catch WindowWriteError.inaccessible { recoveryReasons[key] = .inaccessible }
+            catch WindowWriteError.desktopUnavailable { recoveryReasons[key] = .desktopUnavailable }
             catch { recoveryReasons[key] = .writeFailed }
         }
         try save()
+        userGeometry.retain(Set(entries.keys))
+        completedGeometry.retain(Set(entries.keys))
+        elementGenerations = elementGenerations.filter { entries[$0.key] != nil }
     }
 
     /// AX can still confirm the retained, unminimized ordinary window while failing to expose
@@ -483,10 +633,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     /// surface can temporarily match the old ordinary frame while retaining a
     /// different restore frame underneath it.
     private func retireCompletedRecoveries(windows: [Window], visibleAreas: [SurfaceRect]) throws {
+        guard !entries.isEmpty, ordinaryDesktop() else { return }
+        let generation = desktopGate.generation
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
         var completed: [PublicBoundaryRecord] = []
         for record in entries.values {
-            guard !fullscreenObservations.contains(record.id),
+            guard ordinaryDesktop(), !fullscreenObservations.contains(record.id),
                   let element = matches[record.id]?.element ?? retained[record.id],
                   ordinary(element, forRecovery: false) else { continue }
             do {
@@ -507,11 +659,17 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 let after = PublicBoundaryRecoverySample(pid: last.pid, launch: afterImage.launch,
                     window: last.number, frame: last.frame)
                 guard PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: before, after: after,
-                    visibleAreas: visibleAreas, ordinaryConfirmed: true, readableAXFrame: finalAXFrame) else { continue }
-                completed.append(record)
+                    visibleAreas: visibleAreas, ordinaryConfirmed: true, readableAXFrame: finalAXFrame),
+                      ordinaryDesktop(), generation == desktopGate.generation else { continue }
+                let elementGeneration = geometryGeneration(record.id, element: element)
+                if completedGeometry.observeCompleted(record: record, sample: after, readableAXFrame: finalAXFrame,
+                    visibleAreas: visibleAreas, ordinaryConfirmed: true, elementGeneration: elementGeneration,
+                    desktopGeneration: generation, round: observationRound, uptime: ProcessInfo.processInfo.systemUptime) {
+                    completed.append(record)
+                }
             } catch { continue }
         }
-        guard !completed.isEmpty else { return }
+        guard !completed.isEmpty, ordinaryDesktop(), generation == desktopGate.generation else { return }
         for record in completed { entries.removeValue(forKey: record.id) }
         do { try save() }
         catch {
@@ -525,6 +683,9 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             windowLeases.removeValue(forKey: record.id)
             previous.removeValue(forKey: record.id)
             recoveryReasons.removeValue(forKey: record.id)
+            userGeometry.remove(record.id)
+            completedGeometry.remove(record.id)
+            elementGenerations.removeValue(forKey: record.id)
         }
     }
 
@@ -540,6 +701,12 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         guard frame.geometry.isValid else { return nil }
         return .init(pid: pid, number: number, frame: frame,
                      onScreen: (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true)
+    }
+
+    private func surfaceMatches(pid: Int32, launch: UInt64, number: UInt32, frame: SurfaceRect) -> Bool {
+        guard let surface = recoveryGeometry(number), surface.pid == pid,
+              (try? OrdinaryProcessImage.read(pid).launch) == launch else { return false }
+        return PublicBoundaryPolicy.close(surface.frame, frame, tolerance: 2)
     }
 
     private func verifyProcess(_ pid: Int32, launch: UInt64, bundle: String) throws {
@@ -641,23 +808,30 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         return .init(width: size.width, height: size.height)
     }
     private enum WindowWriteError: LocalizedError {
-        case inaccessible, refused
+        case inaccessible, refused, desktopUnavailable
         var errorDescription: String? {
             switch self {
             case .inaccessible: "窗口暂不可访问，等待应用重新提供窗口信息。"
             case .refused: "应用未接受窗口的位置或尺寸调整。"
+            case .desktopUnavailable: "系统窗口状态正在变化，窗口调整与恢复已暂缓。"
             }
         }
     }
 
-    private func write(_ element: AXUIElement, _ rect: SurfaceRect) throws {
+    private func write(_ element: AXUIElement, _ rect: SurfaceRect, expectedCurrent: SurfaceRect) throws {
+        guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         var size = CGSize(width: rect.width, height: rect.height), point = CGPoint(x: rect.x, y: rect.y)
         guard let current = frame(element), let s = AXValueCreate(.cgSize, &size), let p = AXValueCreate(.cgPoint, &point) else { throw WindowWriteError.inaccessible }
+        guard PublicBoundaryPolicy.close(current, expectedCurrent),
+              !CGEventSource.buttonState(.combinedSessionState, button: .left) else { throw WindowWriteError.desktopUnavailable }
         if current.width != rect.width || current.height != rect.height {
+            guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, s) == .success else { throw WindowWriteError.refused }
         }
+        guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
         guard let afterSize = frame(element) else { throw WindowWriteError.inaccessible }
         if afterSize.x != rect.x || afterSize.y != rect.y {
+            guard ordinary(element, forRecovery: true), ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, p) == .success else { throw WindowWriteError.refused }
         }
     }

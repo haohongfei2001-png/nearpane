@@ -10,6 +10,13 @@ enum MissionControlVisibility: String, Sendable {
 
     enum Child { case overview, dockList, other }
 
+    static func overviewChild(identifier: String) -> Child? {
+        switch identifier {
+        case "mc", "appexpose": .overview
+        default: nil
+        }
+    }
+
     static func classify(_ children: [Child]) -> Self {
         let overviews = children.filter { $0 == .overview }.count
         if overviews == 1 { return .exposed }
@@ -18,22 +25,32 @@ enum MissionControlVisibility: String, Sendable {
     }
 }
 
-/// Only the fixed "mc" identifier and the ordinary Dock list role are used. Never
+/// Only the observed "mc" / "appexpose" identifiers and the ordinary Dock list role are used. Never
 /// descend into that list or fetch names, titles, documents, geometry, or content.
 actor MissionControlVisibilityReader {
+    typealias Reading = MissionControlVisibilityProbe.Reading
+    private var probe = MissionControlVisibilityProbe()
+
+    func read() -> Reading { probe.read() }
+}
+
+/// Each serial owner keeps its own signature cache. The boundary worker uses
+/// the same synchronous observation at the point of a write, without suspending
+/// its actor between checking a recovery record and changing the window.
+struct MissionControlVisibilityProbe {
     private var verifiedDock: OrdinaryProcessImage?
     private static let executable = "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock"
     private static let identifier = "com.apple.dock"
 
     typealias Reading = (visibility: MissionControlVisibility, evidence: String, startUptime: TimeInterval, endUptime: TimeInterval)
 
-    func read() -> Reading {
+    mutating func read() -> Reading {
         let start = ProcessInfo.processInfo.systemUptime
         let result = sampleDock()
         return (result.visibility, result.evidence, start, ProcessInfo.processInfo.systemUptime)
     }
 
-    private func sampleDock() -> (visibility: MissionControlVisibility, evidence: String) {
+    private mutating func sampleDock() -> (visibility: MissionControlVisibility, evidence: String) {
         guard AXIsProcessTrusted() else { return (.unknown, "accessibilityUnavailable") }
         let matches = NSRunningApplication.runningApplications(withBundleIdentifier: Self.identifier)
         guard matches.count == 1, let pid = matches.first?.processIdentifier,
@@ -55,13 +72,16 @@ actor MissionControlVisibilityReader {
               AXUIElementCopyAttributeValues(root, attribute, 0, count, &raw) == .success,
               let children = raw as? [AXUIElement], children.count == count else { return (.unknown, "missingOrUnboundedDockChildren") }
         var states = [MissionControlVisibility.Child]()
+        var overviewIdentifier: String?
         for child in children {
             guard Self.owned(child, by: pid), ContinuousClock.now - began < .milliseconds(240) else { return (.unknown, "childOwnerOrDeadlineUnconfirmed") }
             var value: CFTypeRef?
             let result = AXUIElementCopyAttributeValue(child, kAXIdentifierAttribute as CFString, &value)
             if result == .success {
                 guard let identifier = value as? String else { return (.unknown, "unexpectedChildIdentifierType") }
-                if identifier == "mc" { states.append(.overview); continue }
+                if let overview = MissionControlVisibility.overviewChild(identifier: identifier) {
+                    states.append(overview); overviewIdentifier = identifier; continue
+                }
             } else if result != .noValue && result != .attributeUnsupported { return (.unknown, "childIdentifierReadFailed") }
             var role: CFTypeRef?
             guard AXUIElementCopyAttributeValue(child, kAXRoleAttribute as CFString, &role) == .success,
@@ -74,8 +94,10 @@ actor MissionControlVisibilityReader {
               AXUIElementCopyAttributeValues(root, attribute, 0, count, &endChildren) == .success,
               let raw, let endChildren, CFEqual(raw, endChildren), ContinuousClock.now - began < .milliseconds(300), (try? OrdinaryProcessImage.read(pid)) == image else { return (.unknown, "dockTreeGenerationOrDeadlineChanged") }
         switch MissionControlVisibility.classify(states) {
+        // Keep the ordinary receipt tag compatible with existing admission
+        // consumers; both overview identifiers have been excluded above.
         case .ordinary: return (.ordinary, "signedDockAXListWithoutMC")
-        case .exposed: return (.exposed, "signedDockMCIdentifier")
+        case .exposed: return (.exposed, overviewIdentifier == "appexpose" ? "signedDockAppExposeIdentifier" : "signedDockMCIdentifier")
         case .unknown: return (.unknown, "ambiguousOrUnrecognizedDockTree")
         }
     }

@@ -13,6 +13,19 @@ import Testing
         #expect(MissionControlVisibility.classify([.overview, .overview, .dockList]) == .unknown)
     }
 
+    @Test func observedAppExposeChildSuppressesHostInteractionDespiteTheOrdinaryDockList() throws {
+        let expose = try #require(MissionControlVisibility.overviewChild(identifier: "appexpose"))
+        let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
+        let primary = EdgeWindowController(host: host)
+        let panels = DisplayPanels(host: host, primary: primary, navigation: lane, present: { _ in })
+        defer { panels.stop(); primary.close() }
+        panels.acceptMissionControl((MissionControlVisibility.classify([.dockList, expose]),
+            "signedDockAppExposeIdentifier", 1, 1.01), requestedAt: 1, now: 1.02)
+        #expect(!panels.windowDispatchEligible && !lane.dispatchAvailable)
+        #expect(panels.missionControlDispatchState == "exposed")
+        #expect(panels.missionControlDispatchEvidence == "signedDockAppExposeIdentifier")
+    }
+
     @Test func overlappingSystemOwnershipAndSessionTransitionsRefreshWithoutPersistingARequest() {
         let host = HostSession(store: MemoryConfigurationStore()), lane = NativeSidebarNavigation()
         let primary = EdgeWindowController(host: host)
