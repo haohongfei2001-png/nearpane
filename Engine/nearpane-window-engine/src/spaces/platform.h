@@ -99,7 +99,7 @@ int32_t np_stage_original_ax_frame(void *handle,double rect[4]);
 void np_stage_release(void *handle);
 // focus_same remains Boolean. Only a read of the retained original Finder desktop
 // can separately report AXRole CannotComplete; that error never grants focus.
-typedef struct { uint32_t number; int32_t pid; uint64_t birth; uint32_t opened, registered, absent, focus_same, close_issued; int32_t focus_read_error; } NPStageCanary;
+typedef struct { uint32_t number; int32_t pid; uint64_t birth; uint32_t opened, registered, absent, focus_same, close_issued; int32_t focus_read_error; uint32_t frontmost_gap_window; } NPStageCanary;
 typedef int32_t (*NPStageGuard)(void *);
 typedef void (*NPStageFree)(void *);
 void *np_stage_launch_token(void);

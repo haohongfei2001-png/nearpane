@@ -102,6 +102,7 @@ struct Fake {
     ambiguous_panel_membership: bool,
     probe_read_costs: VecDeque<Duration>,
     probe_read_focus: VecDeque<(u32, i32)>,
+    probe_gap_windows: VecDeque<u32>,
     probe_read_window: Option<Window>,
     probe_read_homes: VecDeque<u64>,
     probe_operations: Vec<launch::PanelOp>,
@@ -478,6 +479,9 @@ impl Platform for Fake {
             focus_same,
             close_issued: (self.probe_closes > 0) as u32,
             focus_read_error,
+            frontmost_gap_window: if op == launch::PanelOp::Read {
+                self.probe_gap_windows.pop_front().unwrap_or(0)
+            } else { 0 },
         };
         if op == launch::PanelOp::Read {
             if let Some(changed) = self.probe_read_window {
@@ -2234,6 +2238,59 @@ fn initial_home_observations_have_a_budget_separate_from_space_move_acknowledgem
             assert_eq!(s.sys.next, 100);
         }
         assert_eq!(s.sys.spaces, Rows::from([10]));
+    }
+}
+
+#[test]
+fn canary_frontmost_gap_requires_original_visible_receiver_and_two_fresh_focus_reads() {
+    let (mut state, mut guard) = setup();
+    guard.approved = Some(Route::Bridge);
+    state.sys.probe_read_focus.extend([(1, 0), (0, -25204), (1, 0), (1, 0)]);
+    state.sys.probe_gap_windows.extend([0, 1, 0, 0]);
+    let result = state.run(&launch_request(LAUNCH), &guard);
+    assert_eq!((result.status, result.owned), (PASS, 0));
+    assert_eq!(state.sys.probe_reads_before_first_move, Some(4));
+    assert_eq!(state.sys.probe_closes, 1);
+}
+
+#[test]
+fn canary_frontmost_gap_rejects_missing_original_scope_and_a_second_incomplete_read() {
+    for (focus, receivers) in [
+        (vec![(0, -25204)], vec![1]),                       // no prior confirmed home
+        (vec![(1, 0), (0, -25204)], vec![0, 999]),         // unowned/unreadable receiver
+        (vec![(1, 0), (1, -25204)], vec![0, 1]),           // contradictory positive focus
+        (vec![(1, 0), (0, -25212)], vec![0, 1]),           // other AX error
+        (vec![(1, 0), (0, -25204), (0, -25204)], vec![0, 1, 1]), // repeated same gap
+        (vec![(1, 0), (0, -25204), (0, -25204)], vec![0, 1, 0]), // subsequent Finder gap
+        (vec![(1, 0), (0, -25204), (0, 0)], vec![0, 1, 0]),      // original object changed
+    ] {
+        let (mut state, mut guard) = setup();
+        guard.approved = Some(Route::Bridge);
+        state.sys.probe_read_focus.extend(focus);
+        state.sys.probe_gap_windows.extend(receivers);
+        let result = state.run(&launch_request(LAUNCH), &guard);
+        assert_ne!(result.status, PASS);
+        assert!(state.sys.moved.is_empty() && state.route.is_none());
+        assert_eq!(state.sys.probe_closes, 1);
+    }
+}
+
+#[test]
+fn canary_frontmost_recovery_keeps_original_deadline_and_both_windows_at_the_same_home() {
+    for fault in ["late", "otherHome", "unavailableAfterGap"] {
+        let (mut state, mut guard) = setup();
+        guard.approved = Some(Route::Bridge);
+        state.sys.probe_read_focus.extend([(1, 0), (0, -25204), (1, 0), (1, 0)]);
+        state.sys.probe_gap_windows.extend([0, 1, 0, 0]);
+        match fault {
+            "late" => state.sys.probe_read_costs.extend([Duration::ZERO, Duration::ZERO, Duration::from_millis(651)]),
+            "otherHome" => state.sys.windows.get_mut(&1).unwrap().1 = 99,
+            _ => state.sys.probe_read_homes.extend([10, 10, 0]),
+        }
+        let result = state.run(&launch_request(LAUNCH), &guard);
+        assert_ne!(result.status, PASS, "{fault}");
+        assert!(state.sys.moved.is_empty() && state.route.is_none());
+        assert_eq!(state.sys.probe_closes, 1);
     }
 }
 
