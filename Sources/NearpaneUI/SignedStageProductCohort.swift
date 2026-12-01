@@ -146,7 +146,7 @@ import Security
         let host = try OrdinaryProcessImage.read(getpid())
         let hostHash = try OrdinaryProcessImage.signingDigest(getpid()).map { String(format: "%02x", $0) }.joined()
         var originals = [NativeSpaceWindow: AXUIElement]()
-        func expected() throws -> Grant.Request {
+        @MainActor func expected() throws -> Grant.Request {
             let (scope, home) = try desktop()
             let fixtures = try config.fixtures.enumerated().map { offset, f in
                 let role = offset == 0 ? "A" : "B", folder = root.appendingPathComponent(role)
