@@ -1,0 +1,87 @@
+"""No update/network activity: exercise the restrictive hosted transport."""
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import zipfile
+from unittest.mock import patch
+
+import r4_sparkle_cloud as cloud
+
+
+class HostedFixtureTests(unittest.TestCase):
+    def setUp(self):
+        self.source = "a" * 40
+        self.stem, self.tag = cloud.zip_info(self.source)
+        self.target = {
+            "name": self.stem + "-arm64.zip",
+            "id": 3,
+            "digest": "sha256:" + "0" * 64,
+            "state": "uploaded",
+            "size": 300,
+        }
+        self.feed = {
+            "name": "engineering-private-appcast-20261201T000000Z-abcdef12.xml",
+            "id": 4,
+            "digest": "sha256:" + "1" * 64,
+            "state": "uploaded",
+            "size": 100,
+        }
+        self.packet = {
+            "name": cloud.fixture_name(self.source),
+            "id": 5,
+            "digest": "sha256:" + "2" * 64,
+            "state": "uploaded",
+            "size": 999,
+        }
+        self.meta = {
+            "id": 2,
+            "draft": True,
+            "prerelease": True,
+            "tag_name": self.tag,
+            "target_commitish": self.source,
+            "assets": [self.target, self.feed, self.packet],
+        }
+
+    def test_exact_private_delivery_only(self):
+        bound, approved, packet = cloud.metadata_inputs(self.meta, self.source, 3, "0" * 64, 2)
+        self.assertEqual((bound["asset"], approved["feedAssetID"], packet["id"]), (3, 4, 5))
+        for overrides in (
+            {"draft": False},
+            {"prerelease": False},
+            {"target_commitish": "main"},
+            {"assets": [self.target, self.feed, dict(self.packet, name="any.zip")]},
+            {"assets": self.meta["assets"] + [dict(self.packet, id=6)]},
+        ):
+            with self.subTest(overrides=overrides), self.assertRaises(ValueError):
+                cloud.metadata_inputs(dict(self.meta, **overrides), self.source, 3, "0" * 64, 2)
+
+    def test_archive_rejects_unexpected_file_before_reading(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.zip"
+            with zipfile.ZipFile(path, "w") as archive:
+                archive.writestr("../arbitrary", "x")
+            with self.assertRaisesRegex(ValueError, "inventory"):
+                cloud.extract_packet(path, Path(folder), self.stem)
+
+    def test_no_working_capability_export(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            destination = root / "artifacts"
+            destination.mkdir()
+            receipt = root / "before.json"
+            with patch.object(cloud, "OUTPUT", destination):
+                receipt.write_text(
+                    json.dumps({"feed": "https://release-assets.githubusercontent.com/example?sig=simulation"})
+                )
+                with self.assertRaisesRegex(ValueError, "Private URL"):
+                    cloud.safe_copy(receipt)
+                self.assertFalse((destination / receipt.name).exists())
+                receipt.write_text(json.dumps({"feedSHA256": "0" * 64}))
+                cloud.safe_copy(receipt)
+                self.assertEqual(json.loads((destination / receipt.name).read_bytes()), {"feedSHA256": "0" * 64})
+
+
+if __name__ == "__main__":
+    unittest.main()
