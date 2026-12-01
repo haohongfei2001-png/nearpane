@@ -29,7 +29,7 @@
 | `real_music_playback` | 105 的实际 Music 读取、播放器连接及歌曲来源记录仍是历史依据。 | 在普通正式 107 进程中真实播放，独立读取播放器状态/播放位置并对照板上进度；至少一次桌面↔全屏展开/收起全过程，确认同一歌曲和播放状态连续。合成快照不够。 |
 | `real_music_pause_resume_seek_switch_exit` | 未修改的底层 transport 协议无需把全部播放器重新测试一遍；不能沿用旧“退出路径未变”的结论覆盖本轮 source/publication 修改。 | 同曲播放→暂停→拖动或点击进度→恢复；一次切歌；A 暂停后 B 开始播放接管，B 暂停保留、B 退出后不留陈旧 B 状态。记录延迟发布没有回写旧状态/位置，实际命令作用于正确播放器。见 B 组。 |
 | `real_artwork_and_lyrics` | 已核实的错误在线歌词体拒绝、正确源恢复、暂停歌词保留和普通句间不误判间奏，可继承对应的已限定来源；不扩大为所有歌曲或所有网络响应。[b-music] | 实播下核对当前曲封面和标题随切歌/源切换更新；静止状态无封面、真实悬停控制态显示封面、离开恢复；至少一个暂停与播放状态的歌词/进度对照。VoiceOver 保持可达控制的例外单列。 |
-| `riftlet_download_install` | 下载、验签、原子安装的未变设计及历史资源字节证据可继承；旧 ZIP 身份不能替代 107 新目录。 | 新用户实际下载 107 截图模块并核对新目录、归档、签名及 install receipt；已安装 101/103/105 的兼容白名单新增测试及一次真实 105→107 离线沿用；当前包下载失败仍可用旧包，不复活删除意图。[module-compatibility] |
+| `riftlet_download_install` | 下载、验签、原子安装的未变设计及历史资源字节证据可继承；旧 ZIP 身份不能替代 107 新目录。 | 模块自身独立合格并公开固定 107 URL 后，新用户实际下载截图模块，核对新目录、归档、签名及 install receipt。兼容白名单新增测试之外，发布前还须在普通 107 中用受控的既有 105 模块安装状态验证离线沿用；当前包下载失败仍可用旧包，不复活删除意图。生产 105→107 的原安装与资料核对在正式 feed 发布后单列。[module-compatibility] |
 | `system_screenshot_collection` | 未变外部目录 watcher 仅继承 101 命名子项；105 对照的窗口截图引擎可保留旧精确成图证据。不把内部截图冒充系统快捷键/外部收录。[b-acceptance] | 107 实际窗口、区域、全屏三模式及可点击取消；桌面/全屏共用会话和仓库，至少一次真实提交截图、连续下一张、正确成图与导入；取消后没有迟到新图。新拖入及永久原图删除另见 C 组。 |
 | `real_browser_attachment` | 旧 Edge 158/ChatGPT 空测试草稿中的追加与不发送结论，及相同适配资源可作协议基线；105 自身未声称新的浏览器现场测试。[b-acceptance] | 本轮 QueueStore 选择/退休屏障和托盘命中有变，在一个实际支持的浏览器和专用未发送测试草稿中重新完成一次附加；核对附件、原图仍保留、未发送。删除/退休图不能被旧点击提交。无需全浏览器重跑。 |
 | `multiple_attachments_and_drag` | 历史多图追加和浏览器拖出协议未变，但旧 owned receiver 不等于浏览器。[b-acceptance] | 同一测试草稿完成两张不同图片的追加及一次拖出；真实从 Finder 拖入至少两份受控文件，显示接收反馈且形成自有副本，外部文件不变。慢 provider→停用/退出的已受理导入用确定性测试补齐，不能丢第二份文件。 |
@@ -37,11 +37,11 @@
 | `module_disable_delete_reinstall` | 105 停用/删除/下载重装保留用户资料和显式停用选择的原则有效。[b-modules] | 新兼容 PIN、导入等待、仓库删除恢复及全屏曝光参与生命周期：截图模块停用、删除、重新下载后原有未主动删除资料不变；停用时仓库可读；新版本不撤销 tombstone；显式重装走 107 目录。音乐只做受本轮播放/挂载改动影响的停用重开检查。 |
 | `combined_modules` | 105 两板共存、成熟板主体、错误提示不遮操作的原生基线有效。 | 同一 107 进程中两板共存；只音乐、只截图和两板组合没有幽灵入口/空文件夹格；全屏展开保留原板直接操作，正在截图时切换布局/收起仍能取消，音乐不换会话。 |
 | `four_edges_light_dark` | 不变的普通桌面布局和设计 Token 可引用 105 的限定原生矩阵；105 Mac Visual 原 FAIL 保留，不补写为通过。 | 新精简侧栏四边收起/展开和正常命中区；右侧主场景浅/深色、动画关键帧、三模式及 rail 取消；真实截图/悬停状态。物理旋转、热插拔、第二块屏幕只记实际执行的环境，计算几何测试不能冒充硬件实测。 |
-| `restart_and_data_preservation` | 105 的原资料归属、正常退出、既有迁移路径和旧生产升级清单可作为比较方法。 | 107 正常退出/重开；新导入受理后能落盘，删除失败/中断恢复正确，原图/附加记录/音乐绑定/模块选择/全屏和更新偏好保留。真实 105→107 前后核对资料清单；主动测试删除的 ID 单独列出，不能掩盖其他差异。 |
+| `restart_and_data_preservation` | 105 的原资料归属、正常退出、既有迁移路径和旧生产升级清单可作为比较方法。 | 发布前验证普通 107 正常退出/重开及私有更新前后资料：新导入受理后能落盘，删除失败/中断恢复正确，原图/附加记录/音乐绑定/模块选择/全屏和更新偏好保留。生产 105→107 的日常资料清单在 feed 发布后的真实升级中另行核对；主动测试删除的 ID 单独列出，不能掩盖其他差异。 |
 | `host_avoidance_disable_and_exit_restore` | 原普通窗口避让/关闭恢复服务未变部分及 105 几何子项可继承，不重跑所有历史窗口类型。[b-acceptance] | 一个受控普通窗口的进入/退出原生全屏：全屏时无预留和无窗口改写，普通桌面恢复原避让语义；正常关闭/退出恢复。补检查已识别全屏→空白普通 Space、Mission Control、菜单栏和 Dock，以确认新呈现链不持续隐藏或拦截系统操作。 |
 | `no_unreleased_services_and_resource_health` | 既有两模块边界、未改签名规则、历史短时资源样本可参考；105 十余秒采样不是 107 的资源证明。 | 精确 107 包清单无被禁止 helper；正式包保留的只读 reader 可独立观察全屏。运行、收起、停用、退出后核对 helper/poller/窗口归属，记录有限时长 CPU/RSS/退出结果；不声称长时间压测。 |
-| `website_download_readback` | 只继承发布方法、域名和渠道约定，旧字节/HTTP 结果不可继承。 | 实际生产官网的 107 文案、release manifest、DMG/ZIP 链接及完整匿名下载哈希与最终签名产物一致；正式 GitHub Release/模块资源读回一致；更新源逐字节回读。不以草稿 Release、成功上传或部署任务成功代替公开结果。 |
-| `application_automatic_update` | 原 Sparkle 实现、公钥、更新偏好策略可继承；105 的私有 100→105 或生产 101→105 不能证明新 107 成品升级。 | 先验证隔离工程通道将精确新成品安装并普通重开；取得资格后实际生产 **105→107** 正常检查/下载/退出安装/重开，核对新签名、新原图及全部原偏好。显式检查不能写成已重新验证 24 小时定时触发，私有 100→107 不能写成生产 105→107。 |
+| `website_download_readback` | 只继承发布方法、域名和渠道约定，旧字节/HTTP 结果不可继承。 | Host 发布后，回读实际官网处于 `READY_FOR_PUBLIC_READBACK` 的 107 文案、manifest、固定下载链接及完整匿名 DMG/ZIP/模块，确认与最终签名产物一致，形成首次 18 项 GO 的网站证据；此时生产 feed 仍为 105。新签名 feed 发布后的原字节回读单列为后续发行收据，不提前声称完成，也不以草稿、上传或部署成功代替公开下载。 |
+| `application_automatic_update` | 原 Sparkle 实现、公钥、更新偏好策略可继承；105 的私有 100→105 或生产 101→105 不能证明新 107 成品升级。 | 发布前以私有工程 **100→107** 的真实检查/下载/正常退出安装/同 home 普通重开及资料核对形成限定证据；准备命令不计执行，不宣称验证过自动 relaunch。生产 feed 放行后再完成真实 **105→107** 检查/下载/正常退出安装/普通重开，核对新签名、原图和全部原偏好，单列最终升级收据。显式检查不能写成已重新验证 24 小时定时触发，私有 100→107 不能写成生产 105→107。 |
 
 ## 3. 最小执行组合及现有自动化的实际覆盖
 
@@ -86,7 +86,7 @@
 
 签名、公证、安装容器、最终资源目录、官网资源和 feed 都是新身份，必须重新取证。旧验收可免去部分业务重跑，不能免去 107 的签名/公证和完整下载检查。
 
-[public-release.py gate][release-script] 要求源码与可执行文件匹配、Developer ID、Apple 接受、Gatekeeper 和 18 项受限定 PASS；`--prepublish` **仅**允许 `website_download_readback` 保持 `NOT_RUN`，输出 `READY_FOR_PUBLIC_READBACK`。它不允许以“稍后再测”为理由跳过音乐、截图或更新。公开资格完成前，生产官网及自动更新保持当前正式 105。
+[public-release.py gate][release-script] 要求源码与可执行文件匹配、Developer ID、Apple 接受、Gatekeeper 和 18 项受限定 PASS；`--prepublish` **仅**允许 `website_download_readback` 保持 `NOT_RUN`，输出 `READY_FOR_PUBLIC_READBACK`。它不允许以“稍后再测”为理由跳过音乐、截图或实际私有更新循环。17 项预门禁完成前，官网和生产 feed 保持 105；预门禁后发布精确 Host 并将官网置为 107 的 READY 状态，完成匿名下载，才取得首次 18 项 GO。新 feed 发布与生产 105→107 排在 GO 之后，继续各自产生真实收据。
 
 隔离更新排练与生产更新分两条证据：目前 [stage-private-upgrade-103.py][private-upgrade] 已显式支持 `--target-version 0.0.2 --target-build 107`，但仍使用已经登记的私有工程 **100** 基线，只生成准备命令；必须实际执行生成计划、完成精确 107 安装/重开/资料核对后，才能形成这一有限排练结论。真实生产 **105→107** 仍应在正式渠道发布后单独记录，不能把 100 的 PID、资料或截图改名替代。
 
@@ -108,25 +108,29 @@
 
 以下入口沿用现有工具；目录变量需绑定这次冻结候选的真实绝对路径，输出目录必须新建。签名身份、Keychain profile、发布工具 archive 和历史输入目录使用授权 Mac 已登记的实际值，不在文档中制造凭据或伪造旧路径。
 
-1. **冻结源码并取增量证据。** 完成本轮相关修复，记录 clean commit，执行 A–D 组；保存首次失败、修复后结果和关键原生画面。版本、依赖及产品源码变化后，重做对应受影响部分，其他已完成部分保留明确继承链。
-2. **构建、签名、公证唯一候选。** 使用现有命令，`notarize` 会按既定顺序提交 App/含原生代码的模块、staple、生成正式 DMG 并完成其公证；不要提前把 ad-hoc DMG 当正式安装包。
+1. **冻结源码并绑定已有增量证据。** 完成本轮相关修复，记录 clean commit，核对 A–D 中已完成的源码、DEBUG 原生和历史限定证据；普通正式进程项目在第 4 步完成。保留首次失败及修复后结果。版本、依赖及产品源码变化后只重做对应受影响部分，不把旧失败总状态改为通过。
+2. **构建、签名、公证唯一候选。** 使用现有私有 staging 入口，避免 File Provider 改写封包元数据；完整变量和身份见 [执行清单](RELEASE-EXECUTION.md)。`notarize` 提交 App/含原生代码的模块，完成 staple、最终 DMG 公证及 Gatekeeper；不要提前把 ad-hoc DMG 当正式安装包。用同一正式 DMG/ZIP 建立独立工程 draft，取得真实 asset ID，供干净安装 CI 和私有更新使用。
 
    ```sh
-   NEARPANE_PUBLIC_SIGNING_IDENTITY=installed-product bash scripts/build-public-release.sh "$NP_V24_CANDIDATE"
+   NP_V24_BASE="$(mktemp -d /private/tmp/nearpane-candidate-base.XXXXXX)"
+   NEARPANE_FROZEN_SOURCE=1 bash scripts/build-app.sh release --prepare-candidate-base "$NP_V24_BASE"
+   python3 scripts/public-release.py prepare "$NP_V24_BASE/Nearpane.app" "$NP_V24_CANDIDATE" --identity installed-product
    python3 scripts/public-release.py notarize "$NP_V24_CANDIDATE" --keychain-profile "$NP_NOTARY_PROFILE" --identity installed-product
    python3 scripts/public-release.py verify "$NP_V24_CANDIDATE/Nearpane.app" --distribution
    ```
 
-3. **用最终产物完成安装/隔离升级及正式进程增量。** 重新绑定 App/ZIP/DMG/模块哈希；如果前面只有 DEBUG 夹具，补充受影响关键真实正式流程。私有更新入口传入显式 `0.0.2/107`、实际新候选/草稿 asset ID 和新输出目录，读取生成的 `commands.json`；准备命令本身不计执行。生成符合现有结构的 acceptance，证据必须位于 receipt 的目录树内并有真实 SHA，继承原件复制后仍保留原字段与范围。
-4. **原门禁给预发布资格。** `python3 scripts/public-release.py gate "$NP_V24_CANDIDATE" --acceptance "$NP_V24_ACCEPTANCE" --prepublish`。此时仅网站读回可未运行；任何受影响核心项目缺证据就保持 HOLD。
-5. **发布精确资源和 Host，再准备原公钥签名 feed。** 正式模块与 Host 使用各自 107 tag，上传已经冻结的完整产物，不覆盖旧 101/103/105；核对公开 Release/asset 身份。现有 feed 入口是：
+3. **模块独立合格后，先公开固定模块资源。** 核对模块自身签名、含原生代码的模块公证、资源健康和新旧资源对照，才发布 `nearpane-modules-0.0.2-107` 的准确 ZIP 与目录；不覆盖任何已发布 URL。模块发布不表示 Host 已合格。新 Host 的真实 Riftlet 下载硬绑定该公开 URL，不能把模块发布推迟到包含下载门槛的 Host 预门禁之后。
+4. **用最终产物完成安装、私有更新及普通正式进程增量。** 绑定 App/ZIP/DMG/模块哈希；完成干净安装、A–D 中剩余正式进程项目、107 真实模块下载与受控旧安装资源离线沿用。私有更新入口显式传入 `--target-version 0.0.2 --target-build 107`、实际工程 draft/ZIP asset ID 和新输出目录，执行生成的 `feedCommand`、`sealOnlyCommand`，再完成真实私有 100→107 退出安装、同 home 普通重开与资料核对。准备命令本身不计执行。生成现有格式的 acceptance，证据须在 receipt 目录树内、有真实 SHA，并保留所有继承原件的字段与范围。
+5. **17 项预门禁后，发布 Host 与官网 READY。** 执行 `python3 scripts/public-release.py gate "$NP_V24_CANDIDATE" --acceptance "$NP_V24_ACCEPTANCE" --prepublish`；此时仅网站读回可未运行。取得 `READY_FOR_PUBLIC_READBACK` 后发布精确 `nearpane-v0.0.2` Host，tag 绑定候选原源码；官网 manifest 写入真实 107 元数据及 READY 状态，等待 Pages 完成。生产 feed 此时仍保持 105。
+6. **匿名下载，取得首次 18 项 GO。** 完整回读官网 READY 页面、manifest、公开 Host DMG/ZIP 与模块，核对固定 URL、版本、来源、完整字节数与哈希；用这些真实原件补足 `website_download_readback`。再执行 `python3 scripts/public-release.py gate "$NP_V24_CANDIDATE" --acceptance "$NP_V24_ACCEPTANCE"`。没有新 feed 或生产升级结果时，明确记录它们尚未执行，不能塞入该阶段证据。
+7. **生成、发布并回读原公钥签名 feed。** 在公开 Host ZIP 已存在、18 项 GO 已取得后使用现有入口：
 
    ```sh
    python3 scripts/prepare-update-appcast.py --tools-dir "$NP_SPARKLE_TOOLS" --tools-archive "$NP_SPARKLE_TOOLS_ARCHIVE" --output "$NP_V24_FEED" --candidate "$NP_V24_CANDIDATE" --acceptance "$NP_V24_ACCEPTANCE"
    ```
 
-   该入口会重新执行门禁并核对已公开的准确 Host ZIP；输出是签名准备收据，不代表网站已经部署。生产网页、版本/下载 manifest、发布说明和 feed 更新由已授权发行操作完成。
-6. **匿名回读与最终 gate。** 完整下载公开 DMG/ZIP/模块、检查实际官网指向及 feed 原字节，补足网站证据，再运行不带 `--prepublish` 的 `gate` 取得最终 `GO`。实际生产 105 检查→下载→正常退出安装→普通重新打开为 107，另外保存生产升级记录及偏好/资料清单；与最终发行索引相互绑定，不修改已签 feed 的原收据来掩盖先后阶段。
+   该入口会重新执行 prepublish gate 并核对已公开的准确 Host ZIP；输出仍是签名准备收据，不代表网站已部署，也不覆盖已有最终 GO。保留它的原始范围与 acceptance SHA，将网站 manifest 改为 GO，原字节发布生成的 `appcast.xml`。部署后匿名回读 manifest、feed 与资产，保存新的发布收据，不手改签名 XML 或准备收据。
+8. **最后单列生产 105→107。** 正常退出私有 107，再用原日常资料普通启动安装位置的 105，实际检查→下载→正常退出安装→普通重开为 107。核对原资料、偏好、原签成品和进程身份，保存最终生产升级记录与发行索引；不能拿私有 100 的 PID、资料或截图替代。这项未完成时保留未完成状态，不反向伪造发布前证据。
 
 ### 历史输入定位及隐私范围
 

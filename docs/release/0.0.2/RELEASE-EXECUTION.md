@@ -262,6 +262,8 @@ NP_UPGRADE_PID="$(np_upgrade_profile_pid 107)" || exit 1
 
 在 `$NP_ACCEPTANCE` 填入真实本轮证据及限定继承原件：格式、source SHA、Host executable SHA 必须匹配；证据是 receipt 目录树内的非链接文件，保存真实 SHA。仅 `website_download_readback` 可以为 `NOT_RUN`；其余 17 项包括新的实际私有更新循环均须完成。禁止复制 105 全 PASS 后只改版本号。
 
+此阶段的更新证据明确限定为已实际执行的私有工程 100→107；普通 107 的重开、资料保留和受控旧模块安装状态离线沿用也须已有真实结果。生产 105→107 依赖尚未发布的新 feed，因此在第 7 节最后单列，不能提前宣称已通过或用它形成循环前置条件。
+
 ```sh
 python3 scripts/public-release.py gate "$NP_CANDIDATE" --acceptance "$NP_ACCEPTANCE" --prepublish
 ```
@@ -284,7 +286,7 @@ gh release edit nearpane-v0.0.2 --repo "$NP_REPO" --draft=false --prerelease=fal
 官网通过 `.github/workflows/publish-nearpane-website.yml` 从 main 的 `website/` 发布到 GitHub Pages；没有另一个 Vercel 部署步骤。
 
 1. 将 `website/release.json` 的版本/build/source、真实 publishedAt、固定 DMG URL/大小/SHA、六项有证据的 verification 与实际兼容范围写成 **`READY_FOR_PUBLIC_READBACK`**；更新本版帮助与发行说明。先保留生产 feed 的 105 原字节。提交合入 main 后，等待该提交的 Pages run 成功。
-2. 匿名完整下载官网指向的 DMG、正式 ZIP/模块，并比对哈希；读取实际 canonical HTML、JS、manifest，核对版本/固定下载绑定。保存新 `website_download_readback` 证据，补全 acceptance 后执行下方不带 `--prepublish` 的 gate，取得真实 18 项 `GO`。
+2. 匿名完整下载官网指向的 DMG、正式 ZIP/模块，并比对哈希；读取实际 canonical HTML、JS、manifest，核对版本/固定下载绑定。保存新 `website_download_readback` 证据，补全 acceptance 后执行下方不带 `--prepublish` 的 gate，取得真实 18 项 `GO`。这份首次网站证据只覆盖 READY 页面及已公开成品；新 feed 尚未发布，其原字节回读留至第 4 步，不能提前计为完成。
 3. 在已公开准确 Host ZIP 的前提下生成唯一新 feed（命令如下）。它会重新跑 prepublish gate、匿名读取正式 Host ZIP、验证原始 Sparkle 工具、沿用 Keychain 原账户签名并验证 feed/archive。输出只是准备结果，尚未部署。
 4. 将 manifest 改为 `GO`，复制生成的 **原始** `appcast.xml` 到 `website/updates/nearpane/appcast.xml`，保存 `appcast-verification.json` 与绑定最终 GO 的发布记录，再提交 main。不能手工改写签名 XML。等待对应 Pages 部署完成，再匿名回读 manifest、页面、feed 与公开完整资产，和待发布原字节逐一相等。
 5. 正常退出本轮私有 107，确认其写入和更新任务结束；此时生产 feed 已放行，再普通启动正式安装位置的 105，核对它实际持有原日常资料锁，不携带私有 home。走真实生产检查→下载→正常退出安装→普通重新打开。保存新的 105→107 收据、原生画面、bundle/executable/live identity 与前后资料清单；原全屏开关、模块停用/删除选择和更新偏好保留。没有实际等到 24 小时定时触发，就不声称验证过定时触发。
