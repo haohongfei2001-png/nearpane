@@ -163,11 +163,54 @@ def prepare_predecessor(session, identity, release, work):
         require(any((storage / "Bindings").glob("*.json")), "Missing original controlled lyric content")
 
 
+def archive_ordinary(evidence):
+    folder = evidence / "ordinary"
+    if not folder.is_dir():
+        return
+    # Only the enrolled normal Host, its management page, and bounded samples are published.
+    names = ("opening.json", "observations.json", "resources.jsonl", "navigation.json",
+             "scroll-middle.json", "scroll-end.json", "management.stdout", "management.stderr",
+             "management/OfficialModules.json", "management/Info.plist", "management/management-index.json",
+             "management/closing-seal.json", "management/host-inventory.json", "management/management-reads.jsonl",
+             "management/management-preset.json", "management/observer.stderr")
+    with zipfile.ZipFile(OUTPUT / "ordinary-management.zip", "x", zipfile.ZIP_DEFLATED) as archive:
+        for name in names:
+            file = folder/name
+            if os.path.lexists(file):
+                require(file.resolve(strict=True).is_relative_to(folder) and upgrade.regular(file).stat().st_size<=8*1024*1024,
+                        "Unexpected ordinary management attachment")
+                archive.write(file,name)
+
+
+def verify_ordinary(evidence, installed):
+    live = installed["cycles"][1]["live"]
+    stopped = installed["cycles"][1]["exit"]
+    raw = upgrade.document(evidence/"ordinary/observations.json")
+    require(raw["target"]==live and raw["run"]==installed["run"] and raw["candidate"]==installed["candidate"]
+            and all(stopped[k]==live[k] for k in ("pid","birthSeconds","birthMicros"))
+            and stopped["normalRequestAccepted"] is True and stopped["kernelWaitStatus"]==0,
+            "Ordinary measurements did not span the same second normal launch and exit")
+    facts = raw["measurements"]
+    require(all(facts[k]["observed"] is True for k in ("resources","management")),
+            "Incomplete ordinary measurement; see the independent raw evidence")
+    closing = upgrade.document(upgrade.regular(evidence/"ordinary/management/closing-seal.json"))
+    require(closing["hostPID"]==live["pid"] and closing["hostBirth"]==live["birthSeconds"]*1_000_000+live["birthMicros"]
+            and closing["hostCDHash"]==live["liveCDHash"] and closing["window"]==facts["management"]["facts"]["window"],
+            "Public management evidence does not belong to the second normal Host")
+    from r4_hosted_ordinary import review_resources
+    samples = [json.loads(r) for r in (evidence/"ordinary/resources.jsonl").read_bytes().splitlines()]
+    require(facts["resources"]["facts"]==review_resources(samples,live["pid"]), "Ordinary resource samples differ")
+    return dict(status="OBSERVED_ORDINARY_MANAGEMENT_AND_BOUNDED_RESOURCES", run=raw["run"],target=live,
+                normalExit=stopped, measurements=facts,
+                archiveSHA256=upgrade.artifact_hash(OUTPUT/"ordinary-management.zip"))
+
+
 def measure(args):
     require(sys.platform == "darwin" and platform.machine() == "arm64" and os.geteuid() != 0
             and os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
             and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "A fresh hosted macOS job is required")
+    require(not args.hosted_management or args.build==105, "Use a single ordinary 105 upgrade session")
     source = os.environ["TARGET_SOURCE"]
     token = os.environ.pop("GH_TOKEN")
     frozen = args.frozen.resolve(strict=True)
@@ -199,9 +242,14 @@ def measure(args):
             for phase in ("begin", "install-dmg", "installed"):
                 stage = phase
                 extra = ["--kind","upgrade","--prior-dmg",dmg] if phase == "begin" else []
+                observe = phase=="installed" and args.hosted_management
+                if observe:
+                    extra.append("--hosted-management")
                 try:
-                    subprocess.run([str(x) for x in [*driver, phase, *common, *extra]], check=True, timeout=330)
+                    subprocess.run([str(x) for x in [*driver, phase, *common, *extra]], check=True, timeout=540 if observe else 330)
                 finally:
+                    if observe:
+                        archive_ordinary(evidence)
                     for file in evidence.glob("*.json"):
                         if not (OUTPUT / file.name).exists():
                             shutil.copyfile(file, OUTPUT / file.name)
@@ -215,6 +263,13 @@ def measure(args):
                 require(installed["before"]["moduleState"]["removed"] == [upgrade.TRAY], "Prior deletion was not observed")
             upgrade.dump(OUTPUT / "result.json", dict(status="PASS_PUBLIC_PREDECESSOR_UPGRADE", prior=args.build,
                          source=source, run=installed["run"], scope="direct DMG install, same profile and two normal exits"))
+            if args.hosted_management:
+                stage="ordinary-management-and-bounded-resources"
+                reviewed=verify_ordinary(evidence,installed)
+                replay=upgrade.run_json(sys.executable,"-B",upgrade.SCRIPTS/"r4_management_evidence.py",
+                                        "--candidate",work,"--candidate-source",frozen,"--replay",evidence/"ordinary/management")
+                require(replay["host"]["hostPID"]==reviewed["target"]["pid"],"Different Host during offline management replay")
+                upgrade.dump(OUTPUT/"ordinary-result.json",reviewed)
     except Exception as error:
         upgrade.dump(OUTPUT / "failure.json", dict(status="INCOMPLETE", prior=args.build, phase=stage, error=str(error)))
         raise
@@ -226,4 +281,5 @@ if __name__ == "__main__":
     parser.add_argument("--frozen", required=True, type=Path)
     parser.add_argument("--prior", required=True, type=Path)
     parser.add_argument("--seed", required=True, type=Path)
+    parser.add_argument("--hosted-management",action="store_true",help="Also read the second ordinary signed 106 session after the public 105 upgrade")
     measure(parser.parse_args())

@@ -29,6 +29,10 @@ on:
       expected_source:
         description: Exact 40-character source revision sealed in the target app
         type: string
+      observe_ordinary_105:
+        description: Observe the existing normal 106 manager and bounded health during the 105 upgrade
+        type: boolean
+        default: false
       module_release_id:
         description: R4 public profile runs use the unpublished measurement draft with the original Spaces module
         type: string
@@ -182,6 +186,7 @@ jobs:
     permissions: {contents: write}
     uses: ./.github/workflows/r4-public-profile-upgrades.yml
     with:
+      observe_ordinary_105: ${{ inputs.observe_ordinary_105 }}
       frozen_source: ${{ inputs.expected_source }}
       install_draft: ${{ inputs.engineering_release_id }}
       dmg_asset: ${{ inputs.dmg_asset_id }}

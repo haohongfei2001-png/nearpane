@@ -754,7 +754,12 @@ def main():
     parser.add_argument("--engineering-plan", type=Path, help="Original private R4 Sparkle measurement plan at begin")
     parser.add_argument("--engineering-host-sha256", help="Reviewed lower-build engineering executable, only for the separate Sparkle lane")
     parser.add_argument("--window", type=int, help="Real visible module management or ready update window")
+    parser.add_argument("--hosted-management", action="store_true", help="Observe the existing ordinary Host on the hosted 105 upgrade")
     args = parser.parse_args()
+    if args.hosted_management:
+        from r4_hosted_ordinary import observe, require_hosted
+        require_hosted()
+        require(args.phase == "installed", "Only the original installed cycle can be observed")
     require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "Set NEARPANE_PUBLIC_PRESET=spaces-r4")
     args.candidate = args.candidate.resolve(strict=True)
     release = candidate_release_module(args.candidate_source, args.candidate)
@@ -834,6 +839,8 @@ def main():
                                 "Original data root or active generation was replaced before relaunch")
                     elif not session.state()["hosts"]:
                         require(not os.path.lexists(session.root), "Clean run found a profile before its first launch")
+                    if args.hosted_management:
+                        require(kind=="upgrade" and base["prior"]["build"]==105, "Observe the original public 105 upgrade")
                     cycles, profiles = [], []
                     for index in range(2):
                         if index == 0 and session.state()["hosts"] and kind.startswith("sparkle-"):
@@ -853,6 +860,11 @@ def main():
                                     state = module_state(gen / "Nearpane/Modules", cat, release)
                                     return state["installed"].keys() == wanted["installed"].keys() and state["removed"] == wanted["removed"]
                                 until(migrated, 45)
+                            if index == 1 and args.hosted_management:
+                                try:
+                                    observe(session, target, args, base, output/"ordinary")
+                                except Exception as error:
+                                    dump(output/"ordinary-failure.json", dict(phase="supplement",reason=str(error)))
                         finally:
                             stopped = session.quit(expected, target)
                         cycles.append({"live":target, "exit":stopped})
