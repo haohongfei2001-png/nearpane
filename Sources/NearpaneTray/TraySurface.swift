@@ -44,8 +44,6 @@ public struct TraySurface: View {
                         .frame(width: outer.size.width, height: feedbackHeight, alignment: .topLeading)
                         .accessibilityIdentifier("tray-action-feedback")
                 }
-                .padding(pad)
-                .frame(width: viewport.naturalSize.width, height: viewport.naturalSize.height, alignment: .top)
             }
             .contentShape(Rectangle())
             .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
