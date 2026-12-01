@@ -490,15 +490,20 @@ def run(args):
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "use the R4 preset as the console owner")
     native = args.scenario == "sidebarNativeOwnership"
+    candidate_source = getattr(args,"candidate_source",None)
     if native:
-        from signed_sidebar_native import frozen_release, checked_observer
-        require(args.candidate_source is not None, "supply the exact clean checkout of the sealed candidate")
+        from signed_sidebar_native import checked_observer
+        require(candidate_source is not None, "supply the exact clean checkout of the sealed candidate")
         require(args.check_only or sys.stdin.isatty(), "a real operator terminal is required for the system mode change")
-        release = frozen_release(args.candidate_source, args.candidate)
         sidebar_binary, sidebar_pin = checked_observer(args.sidebar_observer,args.sidebar_observer_sha256)
     else:
-        require(not any(getattr(args,k,None) for k in ("candidate_source","sidebar_observer","sidebar_observer_sha256")),
-                "the external sidebar observer options require its native measurement scenario")
+        require(not any(getattr(args,k,None) for k in ("sidebar_observer","sidebar_observer_sha256")),
+                "the extra observation binary is only used for the native sidebar measurement")
+    if candidate_source:
+        from signed_sidebar_native import frozen_release
+        require(native or args.scenario in PRESSURE, "candidate-source requires a reviewed external sidebar measurement")
+        release = frozen_release(candidate_source, args.candidate)
+    else:
         release = importlib.import_module("public-release")
     if args.scenario == "physicalGestures":
         import signed_gesture_session
@@ -737,7 +742,7 @@ if __name__ == "__main__":
         parser.add_argument("--"+name,type=Path,required=True)
     parser.add_argument("--sidebar-observer",type=Path,help="Audited external native sidebar observation binary")
     parser.add_argument("--sidebar-observer-sha256",help="Reviewed SHA-256 of the external native observation binary")
-    parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external native sidebar observation")
+    parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external sidebar ownership or pressure observation")
     parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarNativeOwnership","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")

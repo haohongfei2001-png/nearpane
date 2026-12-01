@@ -67,6 +67,23 @@ def visible(rows):
     return {key for key,r in rows.items() if r.get("viewport") and fully_inside(r["frame"],r["viewport"])}
 
 
+def file_moves(rows, missing, sweep):
+    # Prioritize a measured clipped cell. Unmaterialized history lies along the
+    # two-column warehouse's vertical axis. Try another axis only when the
+    # original NSScrollView positively reports an absent bar or a reached end.
+    ranked = []
+    for key in sorted(missing & rows.keys()):
+        cell,clip = rows[key]["frame"],rows[key].get("viewport")
+        if not clip: continue
+        displacement = [min(0,cell[i]-clip[i])+max(0,cell[i]+cell[i+2]-clip[i]-clip[i+2]) for i in (0,1)]
+        for i, distance in enumerate(displacement):
+            if abs(distance) > .5:
+                ranked.append((sum(abs(x) for x in displacement),abs(distance),
+                               ("horizontal","vertical")[i],"forward" if distance>0 else "backward"))
+    moves = [(axis,direction) for _,_,axis,direction in sorted(ranked)]
+    return list(dict.fromkeys(moves + sweep))
+
+
 class PressureObserver(Observer):
     fixture_changes = False
 
@@ -161,7 +178,8 @@ class PressureObserver(Observer):
                 def scroll_to(required,category,axis):
                     nonlocal sample
                     reached=set()
-                    for step in range(20):
+                    sweep=[("vertical","forward"),("horizontal","forward"),("vertical","backward"),("horizontal","backward")]
+                    for step in range(36 if category=="file" else 20):
                         if category=="group":
                             rows=cards(sample,"current-desktop-window:")
                         else:
@@ -171,9 +189,21 @@ class PressureObserver(Observer):
                         if required<=reached: return
                         require(shown and current(),"no original fully visible anchored control for scroll")
                         anchor=rows[sorted(shown)[0]]
-                        info=subprocess.run([scroll,"pressure-scroll",str(self.child.pid),str(self.scope["hostBirth"]),HOST,
-                             self.scope["hostCDHash"],str(panel),self.session,uuid(req["challenge"]),axis,anchor["identifier"]],
-                             check=True,capture_output=True,timeout=5)
+                        moves = file_moves(rows,required-reached,sweep) if category=="file" else [(axis,"forward")]
+                        for seek,direction in moves:
+                            require(current(),"console changed before original native scroll")
+                            info=subprocess.run([scroll,"pressure-scroll",str(self.child.pid),str(self.scope["hostBirth"]),HOST,
+                                 self.scope["hostCDHash"],str(panel),self.session,uuid(req["challenge"]),seek,anchor["identifier"],direction],
+                                 capture_output=True,timeout=5)
+                            if info.returncode == 0: break
+                            reason = info.stderr.decode(errors="replace")
+                            write(folder/f"pressure-{index}-{category}-{step}-{seek}-{direction}-unknown.json",{"reason":reason})
+                            if category!="file" or reason not in ("innerScrollbarAbsent","innerScrollAtBoundary"):
+                                raise ValueError("original scrollbar observation or operation failed: "+reason)
+                            if (seek,direction)==sweep[0]:
+                                sweep = sweep[1:]+sweep[:1]
+                        else:
+                            raise ValueError("no original native scrollbar can reach the remaining files")
                         action=f"pressure-{index}-{category}-scroll-{step}.json"
                         with (folder/action).open("xb") as stream: stream.write(info.stdout)
                         stage["scroll"].append(action)
@@ -183,7 +213,7 @@ class PressureObserver(Observer):
                     raise ValueError("original native scrollbar did not expose every "+category)
                 if count==8:
                     scroll_to(target,"group","horizontal" if edge in ("top","bottom") else "vertical")
-                    scroll_to(files,"file","horizontal" if edge in ("top","bottom") else "vertical")
+                    scroll_to(files,"file",None)
                 if index<3:
                     before=mutate(("pressureThree","pressureEight","pressureZero")[index],index+1)
                 else:
@@ -235,7 +265,7 @@ def archive(session,folder,report,release):
     write(session/"sidebar-pressure-index.json",dict(edge=raw["edge"],nonce=raw["nonce"],files=kept))
 
 
-def assemble(candidate, sessions, output):
+def assemble(candidate, sessions, output, candidate_source=None):
     """Export four verified public arms. Workspace observations have separate producers."""
     import importlib
     from signed_selection import copy_original
@@ -243,7 +273,11 @@ def assemble(candidate, sessions, output):
     from r4_sidebar_controls_evidence import verify_controls
     from r4_lifecycle_gate import verify_worker_archive
 
-    release=importlib.import_module("public-release")
+    if candidate_source:
+        from signed_sidebar_native import frozen_release
+        release=frozen_release(candidate_source,candidate)
+    else:
+        release=importlib.import_module("public-release")
     require(os.environ.get("NEARPANE_PUBLIC_PRESET")=="spaces-r4","R4 release preset required")
     release.qualification_subject(candidate)
     package=json.loads((candidate/"package-verification.json").read_bytes())
@@ -289,7 +323,8 @@ if __name__=="__main__":
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate",type=Path,required=True)
+    parser.add_argument("--candidate-source",type=Path,help="Exact clean checkout of the sealed release candidate")
     parser.add_argument("--session",type=Path,action="append",required=True)
     parser.add_argument("--output",type=Path,required=True)
     a=parser.parse_args()
-    assemble(a.candidate.resolve(strict=True),a.session,a.output)
+    assemble(a.candidate.resolve(strict=True),a.session,a.output,a.candidate_source)

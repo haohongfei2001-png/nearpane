@@ -118,11 +118,13 @@ private func until<T>(_ read: () throws -> T?) throws -> T {
 // This action is on a retained scrollbar in the original signed Host. The
 // independent observer must subsequently show newly visible real cards/files.
 private func pressureScroll(_ a: [String]) throws -> Row {
-    guard a.count == 10, let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[5]),
+    guard (a.count == 10 || a.count == 11), let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]), AXIsProcessTrusted(),
           a[3] == "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
           a[8] == "horizontal" || a[8] == "vertical",
           a[9].hasPrefix("current-desktop-window:") || a[9].hasPrefix("tray-saved-file-") else { throw Refused("pressureContext") }
+    let forward = a.count == 10 || a[10] == "forward"
+    guard forward || (a[9].hasPrefix("tray-saved-file-") && a[10] == "backward") else { throw Refused("pressureDirection") }
     let dir = URL(fileURLWithPath:"/private/tmp/nearpane-r4-product." + nonce.uuidString.lowercased())
         .appendingPathComponent("host." + challenge.uuidString.lowercased())
     let grant = try JSONSerialization.jsonObject(with:Data(contentsOf:dir.appendingPathComponent("r4-cohort-request.json"))) as? Row
@@ -145,7 +147,10 @@ private func pressureScroll(_ a: [String]) throws -> Row {
     let (inner,clip) = try originalTrayViewport(tiles,panel:p,owner:pid)
     guard let position = frame(tiles[0]), clip.contains(position) else { throw Refused("pressureAnchorClipped") }
     let axis = a[8] == "horizontal" ? kAXHorizontalScrollBarAttribute : kAXVerticalScrollBarAttribute
-    guard let ref = value(inner,axis), CFGetTypeID(ref) == AXUIElementGetTypeID() else { throw Refused("innerScrollbarMissing") }
+    var rawBar: CFTypeRef?
+    let barStatus = AXUIElementCopyAttributeValue(inner,axis as CFString,&rawBar)
+    if barStatus == .attributeUnsupported || barStatus == .noValue { throw Refused("innerScrollbarAbsent") }
+    guard barStatus == .success, let ref = rawBar, CFGetTypeID(ref) == AXUIElementGetTypeID() else { throw Refused("innerScrollbarUnreadable") }
     let bar = ref as! AXUIElement
     var owner: pid_t = 0
     guard AXUIElementGetPid(bar,&owner) == .success, owner == pid,
@@ -153,27 +158,30 @@ private func pressureScroll(_ a: [String]) throws -> Row {
           let parent = value(bar,kAXParentAttribute), CFEqual(parent,inner),
           let before = value(bar,kAXValueAttribute) as? Double,
           let low = value(bar,kAXMinValueAttribute) as? Double, let high = value(bar,kAXMaxValueAttribute) as? Double,
-          before.isFinite, low.isFinite, high.isFinite, low <= before, before < high else { throw Refused("innerScrollRange") }
+          before.isFinite, low.isFinite, high.isFinite, low <= before, before <= high else { throw Refused("innerScrollRange") }
+    guard forward ? before < high : low < before else { throw Refused("innerScrollAtBoundary") }
     try validate()
     guard CFEqual(try panel(app,pid,win),p), CFEqual(value(inner,axis),bar) else { throw Refused("pressureScrollChanged") }
     var names: CFArray?, settable = DarwinBoolean(false)
     let method: String, result: AXError
-    if AXUIElementCopyActionNames(bar,&names) == .success, (names as? [String])?.contains(kAXIncrementAction) == true {
-        method="AXIncrement"; result=AXUIElementPerformAction(bar,kAXIncrementAction as CFString)
+    let step = forward ? kAXIncrementAction : kAXDecrementAction
+    if AXUIElementCopyActionNames(bar,&names) == .success, (names as? [String])?.contains(step) == true {
+        method=step; result=AXUIElementPerformAction(bar,step as CFString)
     } else if AXUIElementIsAttributeSettable(bar,kAXValueAttribute as CFString,&settable) == .success, settable.boolValue {
         method="AXValue"; result=AXUIElementSetAttributeValue(bar,kAXValueAttribute as CFString,
-                                                               NSNumber(value:min(high,before+(high-low)/8)))
+                                                               NSNumber(value:forward ? min(high,before+(high-low)/8) : max(low,before-(high-low)/8)))
     } else { throw Refused("scrollActionUnavailable") }
     guard result == .success else { throw Refused("innerScrollDeclined") }
     let after: Double = try until {
-        guard let pos = value(bar,kAXValueAttribute) as? Double, pos.isFinite, before < pos, pos <= high else { return nil }
+        guard let pos = value(bar,kAXValueAttribute) as? Double, pos.isFinite, low <= pos, pos <= high, forward ? before < pos : pos < before else { return nil }
         return pos
     }
     try validate()
     guard CFEqual(try panel(app,pid,win),p) else { throw Refused("pressurePanelChanged") }
     return ["schema":1,"event":"signedSidebarScroll","nonce":nonce.uuidString,"challenge":challenge.uuidString,
             "hostPID":pid,"hostBirth":born,"hostCDHash":a[4],"window":win,"anchor":a[9],"axis":a[8],"action":method,
-            "before":before,"after":after,"start":start,"end":ProcessInfo.processInfo.systemUptime]
+            "before":before,"after":after,"minimum":low,"maximum":high,"direction":forward ? "forward":"backward",
+            "anchorFrame":rect(position),"viewport":rect(clip),"start":start,"end":ProcessInfo.processInfo.systemUptime]
 }
 
 private func run() throws -> Row {

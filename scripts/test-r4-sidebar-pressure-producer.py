@@ -8,7 +8,8 @@ from uuid import uuid4
 
 sys.path.insert(0,str(Path(__file__).parent/"acceptance/independent-stage"))
 from signed_cohort import PRESSURE, disposable_mode
-from r4_sidebar_evidence import pressure_projections
+from r4_sidebar_evidence import pressure_projections, pressure_scroll
+from signed_sidebar_pressure import file_moves
 
 
 class PressureArms(unittest.TestCase):
@@ -17,6 +18,27 @@ class PressureArms(unittest.TestCase):
         for name in PRESSURE:
             self.assertEqual(disposable_mode(name),("signed-cohort-pressure","pressure"))
         self.assertEqual(disposable_mode("full"),("signed-cohort","ordinary"))
+
+    def test_file_history_uses_measured_clip_and_can_return_along_either_axis(self):
+        key="tray-saved-file-"+str(uuid4())
+        anchor=dict(identifier=key,panel=200,frame=[3,4,20,20],viewport=[0,0,45,45])
+        sample=dict(cards=[],controls=[anchor])
+        action=dict(anchor=key,window=200,action="AXValue",axis="vertical",direction="forward",
+                    before=.25,after=.75,minimum=0,maximum=1,anchorFrame=anchor["frame"],viewport=anchor["viewport"])
+        pressure_scroll(action,sample,"top")
+        pressure_scroll(dict(action,axis="horizontal",direction="backward",after=.1,action="AXDecrement"),sample,"top")
+        for field,wrong in (("window",201),("anchorFrame",[5,4,20,20]),("viewport",[0,0,80,45]),
+                            ("direction","backward"),("action","AXDecrement"),("minimum",.5),("axis","unknown")):
+            with self.subTest(field=field),self.assertRaises(ValueError):
+                pressure_scroll(dict(action,**{field:wrong}),sample,"top")
+        rail=dict(anchor,identifier="current-desktop-window:14:18")
+        with self.assertRaises(ValueError):
+            pressure_scroll(dict(action,anchor=rail["identifier"]),dict(sample,cards=[rail]),"top")
+        sweep=[("vertical","forward"),("horizontal","forward"),("vertical","backward"),("horizontal","backward")]
+        for frame,direction in (([3,40,20,20],("vertical","forward")),([-8,4,20,20],("horizontal","backward")),
+                                ([40,4,20,20],("horizontal","forward")),([3,-15,20,20],("vertical","backward"))):
+            self.assertEqual(file_moves({key:dict(anchor,frame=frame)},{key},sweep)[0],direction)
+        self.assertEqual(file_moves({}, {key},sweep),sweep)
 
     def packet(self):
         nonce,challenge,generation=(str(uuid4()) for _ in range(3))

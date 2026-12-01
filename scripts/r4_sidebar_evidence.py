@@ -222,6 +222,31 @@ def external_pressure(run, edge, read, file_witness):
             "file rows or accessible overflow")
 
 
+def pressure_scroll(action, first, edge):
+    anchor = action["anchor"]
+    file = anchor.startswith("tray-saved-file-")
+    source = first["controls"] if file else first["cards"]
+    matches = [r for r in source if r["identifier"] == anchor and r["panel"] == action["window"]
+               and r.get("viewport") and fully_inside(r["frame"],r["viewport"])]
+    require(len(matches)==1 and (file or anchor.startswith("current-desktop-window:")), "different native scroll anchor")
+    axis = "horizontal" if edge in ("top","bottom") else "vertical"
+    if not file or "direction" not in action:
+        require(action["axis"] == axis and action["action"] in ("AXIncrement","AXValue")
+                and action["before"] < action["after"], "wrong group rail or changed legacy scroll evidence")
+        return
+    before, after, low, high = (action[k] for k in ("before","after","minimum","maximum"))
+    direction = action["direction"]
+    anchor_frame = rect(matches[0]["frame"])
+    viewport = rect(matches[0]["viewport"])
+    require(action["axis"] in ("horizontal","vertical") and direction in ("forward","backward")
+            and all(finite(v) for v in (low,high,before,after)) and low<=min(before,after)<max(before,after)<=high
+            and (before < after) == (direction == "forward") and action["action"] in
+                ("AXValue","AXIncrement" if direction == "forward" else "AXDecrement")
+            and all(abs(a-b)<=1 for a,b in zip(rect(action["anchorFrame"]),anchor_frame))
+            and all(abs(a-b)<=1 for a,b in zip(rect(action["viewport"]),viewport)),
+            "file warehouse scroll lacks original clip, native range or change in the requested direction")
+
+
 def pressure_projections(run, edge, read, worker, nonce):
     """Tie the native cards to the signed Host's actual singleton group directory."""
     from r4_lifecycle_gate import check_readback
@@ -274,14 +299,12 @@ def pressure_projections(run, edge, read, worker, nonce):
                 "scroll and actual panel views are disconnected")
         for first, action, second in zip(samples, actions, samples[1:]):
             require(uuid(action["nonce"]) == nonce and uuid(action["challenge"]) == challenge
-                    and action["event"] == "signedSidebarScroll" and action["action"] in ("AXIncrement","AXValue")
+                    and action["event"] == "signedSidebarScroll"
                     and (action["hostPID"],action["hostBirth"],action["hostCDHash"]) ==
                     (worker["hostPID"],worker["hostBirth"],worker["hostCDHash"])
-                    and action["axis"] == ("horizontal" if edge in ("top","bottom") else "vertical")
-                    and action["before"] < action["after"] and first["end"] <= action["start"] < action["end"] < second["start"]
-                    and any(r["identifier"] == action["anchor"] and r["panel"] == action["window"]
-                            and r.get("viewport") and fully_inside(r["frame"],r["viewport"]) for r in first["controls"]+first["cards"]),
+                    and first["end"] <= action["start"] < action["end"] < second["start"],
                     "scroll did not act on the original visible panel control")
+            pressure_scroll(action,first,edge)
 
 
 def notebook(raw):
