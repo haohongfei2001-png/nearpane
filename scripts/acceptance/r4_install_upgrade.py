@@ -19,6 +19,7 @@ import sys
 import threading
 import tempfile
 import time
+import traceback
 import uuid
 from urllib.parse import urlsplit
 
@@ -743,6 +744,19 @@ def candidate_release_module(source, output):
     return release
 
 
+def failure_observation(phase, error):
+    # Only our explicit observation guards can supply public reason text. For
+    # library errors retain the original verifier call sites without user data,
+    # subprocess output, private URLs or exception messages.
+    frames = list(traceback.walk_tb(error.__traceback__))
+    sites = [{"function": frame.f_code.co_name, "line": line} for frame, line in frames
+             if frame.f_code.co_filename == __file__]
+    raised_here = bool(frames) and frames[-1][0].f_code.co_filename == __file__
+    detail = str(error) if raised_here and type(error) is ValueError else "System operation did not complete"
+    return {"phase": phase, "status": "HOLD", "error": type(error).__name__, "reason": detail,
+            "observerSites": sites}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("begin", "install-dmg", "installed", "sparkle-ready", "modules"))
@@ -867,9 +881,11 @@ def main():
                                     dump(output/"ordinary-failure.json", dict(phase="supplement",reason=str(error)))
                         finally:
                             stopped = session.quit(expected, target)
-                        cycles.append({"live":target, "exit":stopped})
-                        dump(output / f"cycle-{index+1}-{stamp}.json", cycles[-1])
+                            cycles.append({"live":target, "exit":stopped})
+                            dump(output / f"cycle-{index+1}-{stamp}.json", cycles[-1])
                         profiles.append(session.snapshot(cat, release, base["run"]))
+                        if sparkle:
+                            dump(output / f"stopped-profile-{index+1}-{stamp}.json", profiles[-1])
                     for observed in profiles:
                         compare_installed_modules(observed["moduleState"], subject)
                     continuity(profiles[0], profiles[1])
@@ -894,8 +910,7 @@ def main():
                     continuity(desired, cycle["after"])
                     dump(output / "module-cycle.json", cycle)
         except Exception as error:
-            dump(output / f"failure-{stamp}.json", {"phase": args.phase, "status":"HOLD", "error": type(error).__name__,
-                "reason":str(error) if isinstance(error, ValueError) else "System operation did not complete"})
+            dump(output / f"failure-{stamp}.json", failure_observation(args.phase, error))
             raise
 
 

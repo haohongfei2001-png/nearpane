@@ -128,9 +128,39 @@ class HostedFixtureTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "inventory"):
                 cloud.extract_packet(path, Path(folder), self.stem)
 
+    def test_failed_phase_preserves_guard_cycle_and_stopped_profile_before_cleanup(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            destination = root / "artifacts"
+            destination.mkdir()
+            evidence = root / "original"
+            evidence.mkdir()
+            stamp = "1796087156360783000"
+            try:
+                cloud.upgrade.require(False, "Incomplete or duplicate original module preference")
+            except ValueError as exc:
+                reason = cloud.upgrade.failure_observation("installed", exc)
+            self.assertEqual(reason["reason"], "Incomplete or duplicate original module preference")
+            self.assertEqual(reason["observerSites"][-1]["function"], "require")
+            with self.assertRaises(ValueError) as outside:
+                raise ValueError("https://private.invalid/signed")
+            error = cloud.upgrade.failure_observation("installed", outside.exception)
+            self.assertNotIn("private.invalid", str(error))
+            raw = {f"failure-{stamp}.json": reason, f"cycle-1-{stamp}.json": {"exit": {"kernelWaitStatus": 0}},
+                   f"stopped-profile-1-{stamp}.json": {"generation": [1, 2]}}
+            for name, value in raw.items():
+                cloud.upgrade.dump(evidence / name, value)
+            (evidence / "unrelated.json").write_text('{"private":true}')
+            with patch.object(cloud, "OUTPUT", destination), patch.object(cloud.upgrade, "cmd", side_effect=ValueError("exit 1")):
+                with self.assertRaisesRegex(ValueError, "exit 1"):
+                    cloud.observe_phase(["observer"], "installed", evidence, timeout=5)
+            self.assertEqual({f.name for f in destination.iterdir()}, set(raw))
+            for name in raw:
+                self.assertEqual((destination / name).read_bytes(), (evidence / name).read_bytes())
+
     def test_no_working_capability_export(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
+            root = Path(folder).resolve()
             destination = root / "artifacts"
             destination.mkdir()
             receipt = root / "before.json"

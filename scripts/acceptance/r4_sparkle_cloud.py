@@ -783,8 +783,10 @@ def fresh_for_runner(work, token, bound, feed, original, record, previous, run):
 
 
 def safe_copy(path):
-    require(path.name in {"before.json", "sparkle-ready.json", "installed.json"}, "Unexpected observation export")
-    raw = path.read_bytes()
+    allowed = {"before.json", "ready-before-quit.json", "sparkle-ready.json", "installed.json"}
+    partial = re.fullmatch(r"(?:(?:cycle|stopped-profile)-[12]|failure)-[0-9]{16,20}\.json", path.name)
+    require(path.name in allowed or partial, "Unexpected observation export")
+    raw = upgrade.regular(path).read_bytes()
     require(
         len(raw) < 1_000_000
         and b"release-assets.githubusercontent.com" not in raw
@@ -795,6 +797,19 @@ def safe_copy(path):
         "Private URL or credential in observation",
     )
     upgrade.dump(OUTPUT / path.name, json.loads(raw))
+
+
+def observe_phase(driver, phase, evidence, *arguments, timeout):
+    require(phase in {"sparkle-ready", "installed"}, "Unexpected private upgrade phase")
+    try:
+        upgrade.cmd(*driver, phase, *arguments, timeout=timeout)
+    finally:
+        # Keep intermediate proofs and the actual guard report before the
+        # private working directory is removed, including on a timeout.
+        for pattern in ("ready-before-quit.json", "cycle-*.json", "stopped-profile-*.json", "failure-*.json"):
+            for path in sorted(evidence.glob(pattern)):
+                if not (OUTPUT / path.name).exists():
+                    safe_copy(path)
 
 
 def measure(args):
@@ -984,10 +999,10 @@ def measure(args):
             stage = "normal-quit-and-sparkle-install"
             driver = [sys.executable, "-B", str(upgrade.HERE / "r4_install_upgrade.py")]
             arguments = ["--candidate", str(work), "--candidate-source", str(frozen), "--evidence", str(evidence)]
-            upgrade.cmd(*driver, "sparkle-ready", *arguments, "--window", str(window), timeout=200)
+            observe_phase(driver, "sparkle-ready", evidence, *arguments, "--window", str(window), timeout=200)
             safe_copy(evidence / "sparkle-ready.json")
             stage = "restart-and-profile-continuity"
-            upgrade.cmd(*driver, "installed", *arguments, timeout=220)
+            observe_phase(driver, "installed", evidence, *arguments, timeout=220)
             receipt = json.loads((evidence / "installed.json").read_bytes())
             upgrade.verify_run(receipt, json.loads((work / "package-verification.json").read_bytes()), sparkle=True)
             require(receipt["before"] == before["before"], "Archived original profile changed")
