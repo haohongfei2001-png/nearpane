@@ -1,0 +1,2 @@
+Processing: /private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app
+The validate action worked!

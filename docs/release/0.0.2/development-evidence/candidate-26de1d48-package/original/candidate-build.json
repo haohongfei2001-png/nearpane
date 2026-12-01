@@ -1,0 +1,43 @@
+{
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "version": "0.0.2",
+  "build": 107,
+  "candidate": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d",
+  "base": "/private/tmp/nearpane-candidate-base.rtczdki8",
+  "steps": [
+    {
+      "phase": "release-build",
+      "exitCode": 0,
+      "seconds": 289.24,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-release-build.log",
+      "bytes": 15850,
+      "sha256": "7585872b468ca859e3d2e898daaff245e17fec1feda3412c73680c980fa9f92d"
+    },
+    {
+      "phase": "prepare",
+      "exitCode": 0,
+      "seconds": 23.01,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-prepare.log",
+      "bytes": 4276,
+      "sha256": "363a3e5122335adb1f0161bd4a9ce6885d65697b46973743915d2ba7896d81e7"
+    },
+    {
+      "phase": "notarize",
+      "exitCode": 0,
+      "seconds": 267.49,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-notarize.log",
+      "bytes": 4910,
+      "sha256": "96c6c74e5130f484dd6a3c17685e9bdece54cb1dc2a3fe1b0609a12ef6534148"
+    },
+    {
+      "phase": "verify",
+      "exitCode": 0,
+      "seconds": 1.76,
+      "log": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/candidate-26de1d48-verify.log",
+      "bytes": 2336,
+      "sha256": "8189576f555a845ce457a3cd9733f5a536258c34e142a870031dbfb5bb78dd80"
+    }
+  ],
+  "releaseDecision": "HOLD",
+  "status": "CANDIDATE_PACKAGE_COMPLETE_NOT_RELEASE_QUALIFIED"
+}
