@@ -574,6 +574,7 @@ import RiftletCapture
                 // publish it. Wait only for this exact ID/PID, then immediately
                 // run every unchanged coverage/alpha/foreign-window guard below.
                 try await awaitPublishedCover(cover)
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: true)
                 let point = NSPoint(x: cover.rect.minX + min(120, cover.rect.width / 4),
                                     y: cover.rect.minY + min(100, cover.rect.height / 4))
@@ -582,6 +583,7 @@ import RiftletCapture
                 try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
                 // Recheck the same live WindowServer cover before retaining any
                 // evidence. Foreign windows above it fail this run honestly.
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: true)
                 fullScreens.append((cover, try await latestCapture()))
                 try require("full-screen-\(cover.displayID)-continuous", modules.tray.captureSelection == .fullScreen)
@@ -589,6 +591,10 @@ import RiftletCapture
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
             for (cover, product) in fullScreens {
+                guard let coveredScreen = NSScreen.screens.first(where: {
+                    ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == cover.displayID
+                }) else { throw Failure("Captured display disconnected before reference") }
+                try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: coveredScreen)
                 try requireControlledSurface(cover, covering: cover.rect, ignoringHost: false)
                 let reference = output.appendingPathComponent("full-screen-\(cover.displayID)-system-reference.png")
                 try systemCapture(rect: cover.rect, to: reference)

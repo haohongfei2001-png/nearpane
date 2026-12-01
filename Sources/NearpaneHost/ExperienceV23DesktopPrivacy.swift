@@ -127,6 +127,37 @@ import Security
                 "onscreenDockLayerWindows": dock.map { windowMetadata($0) }])
     }
 
+    /// Keep the actual pointer in the already-qualified system menu strip while
+    /// checking an owned full-display capture. This adds no surface exemption:
+    /// every cursor-layer row must still pass the existing live-owner, size and
+    /// menu-only bounds rule. The fixture caller restores its original pointer.
+    static func parkPointerForOwnedCapture(on screen: NSScreen) async throws {
+        guard let scope = activeScope else { throw failure("No active owned capture scope", detail: [:]) }
+        let height = max(screen.frame.maxY - screen.visibleFrame.maxY,
+            max(NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness))
+        guard height.isFinite, height > 0, height < screen.frame.height else {
+            throw failure("No measured system menu strip for the pointer", detail: [:])
+        }
+        let point = NSPoint(x: screen.frame.minX + min(80, screen.frame.width / 2),
+                            y: screen.frame.maxY - height / 2)
+        guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else {
+            throw failure("The pointer did not reach the measured menu strip", detail: [:])
+        }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+        while ContinuousClock.now < deadline {
+            if let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
+               hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1,
+               rows.filter({ ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == Int(CGWindowLevelForKey(.cursorWindow)) })
+                   .allSatisfy { allowsSystemMenuWindow($0) } {
+                scope.record(["point": NSStringFromPoint(point), "screenFrame": NSStringFromRect(screen.frame),
+                    "measuredMenuHeight": height, "surfaceAdmissionRulesUnchanged": true], key: "pointerParkingProofs")
+                return
+            }
+            try await Task.sleep(for: .milliseconds(40))
+        }
+        throw failure("The cursor surface did not settle inside the qualified menu strip", detail: [:])
+    }
+
     /// A system surface is not exempt merely because of its owner name or layer.
     /// Every physically visible part must fit inside a real menu strip. The
     /// cursor layer also requires a small original footprint and an exact live

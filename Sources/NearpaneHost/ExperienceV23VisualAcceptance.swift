@@ -71,6 +71,8 @@ import NearpaneUI
             let privacy = try await ExperienceV23DesktopPrivacy.begin(positiveControl: positiveControl, output: output)
             defer { privacy.restore() }
             privacyScope = privacy
+            guard let pointerScreen = NSScreen.screens.first else { throw Failure("Native pointer display unavailable") }
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: pointerScreen)
             mainWindow.orderOut(nil)
             for screen in NSScreen.screens {
                 let cover = NSWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),

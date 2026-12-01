@@ -301,7 +301,16 @@ import RiftletCore
             }
         }
         func picture(_ name: String, _ window: NSWindow) async throws {
-            var image = try await captureNativePicture(window, name: name, to: output)
+            let captured: [String: Any]
+            do { captured = try await captureNativePicture(window, name: name, to: output) }
+            catch {
+                checks.append(["name": name + "-native-capture", "passed": false,
+                    "detail": ["diagnostic": name + "-capture-diagnostic.json",
+                               "rawImageIfCaptured": name + "-raw-unqualified.png",
+                               "qualification": "UNQUALIFIED; not included in accepted pictures"]])
+                throw error
+            }
+            var image = captured
             try require(name + "-WindowServer-image", image["method"] as? String == "WindowServer SCScreenshotManager" &&
                 image["windowServerVisible"] as? Bool == true && image["renderFallback"] as? Bool == false)
             image["nativeFrame"] = NSStringFromRect(window.frame)
@@ -677,11 +686,25 @@ import RiftletCore
     private static func captureNativePicture(_ window: NSWindow, name: String,
                                              to output: URL) async throws -> [String: Any] {
         guard let view = window.contentView else { throw Failure("Missing native content view: " + name) }
-        view.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
-        try await Task.sleep(for: .milliseconds(400))
-        view.layoutSubtreeIfNeeded()
-        window.displayIfNeeded()
+        let diagnosticFile = name + "-capture-diagnostic.json"
+        var diagnostic: [String: Any] = ["schema": 1, "name": name, "status": "RUNNING",
+            "qualification": "UNQUALIFIED", "method": "WindowServer SCScreenshotManager",
+            "renderFallback": false, "ownerPID": getpid(),
+            "initialContentViewIdentity": String(describing: ObjectIdentifier(view)),
+            "scope": "Owned fixture window only; diagnostic pixels are not accepted visual evidence"]
+        func writeDiagnostic() throws {
+            try JSONSerialization.data(withJSONObject: diagnostic, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent(diagnosticFile), options: .atomic)
+        }
+        func windowState() -> [String: Any] {
+            ["windowNumber": window.windowNumber, "appKitFrame": NSStringFromRect(window.frame),
+             "visible": window.isVisible, "alpha": window.alphaValue,
+             "backingScale": window.backingScaleFactor, "sharingType": window.sharingType.rawValue,
+             "windowLevel": window.level.rawValue,
+             "contentViewIdentity": window.contentView.map { String(describing: ObjectIdentifier($0)) } ?? "absent",
+             "contentViewMatchesInitial": window.contentView === view,
+             "contentBounds": window.contentView.map { NSStringFromRect($0.bounds) } ?? "absent"]
+        }
 
         struct Sample {
             let number: Int
@@ -694,7 +717,9 @@ import RiftletCore
             abs(a.minX - b.minX) <= 1 && abs(a.minY - b.minY) <= 1 &&
                 abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
         }
-        func sample() throws -> Sample {
+        func sample(_ phase: String) throws -> Sample {
+            var observation = windowState()
+            diagnostic[phase] = observation
             guard window.isVisible, window.alphaValue > 0, window.windowNumber > 0,
                   window.contentView === view, window.backingScaleFactor > 0,
                   let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] else {
@@ -702,6 +727,17 @@ import RiftletCore
             }
             let matches = rows.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == window.windowNumber &&
                 ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }
+            observation["ownedWindowServerMatches"] = matches.count
+            if let row = matches.first {
+                observation["quartzAlpha"] = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? -1
+                observation["quartzSharingState"] = (row[kCGWindowSharingState as String] as? NSNumber)?.intValue ?? -1
+                observation["quartzLayer"] = (row[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1
+                if let bounds = row[kCGWindowBounds as String] as? [String: Any],
+                   let rectangle = CGRect(dictionaryRepresentation: bounds as CFDictionary) {
+                    observation["quartzFrame"] = NSStringFromRect(rectangle)
+                }
+            }
+            diagnostic[phase] = observation
             guard matches.count == 1, let row = matches.first,
                   ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0,
                   let values = row[kCGWindowBounds as String] as? [String: Any],
@@ -712,6 +748,9 @@ import RiftletCore
             guard let primary = NSScreen.screens.first else { throw Failure("No primary display for native geometry") }
             let frame = window.frame
             let expected = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+            observation["expectedQuartzFrame"] = NSStringFromRect(expected)
+            observation["appKitMatchesQuartzWithinOnePoint"] = close(quartz, expected)
+            diagnostic[phase] = observation
             guard close(quartz, expected) else { throw Failure("AppKit and WindowServer geometry disagree: " + name) }
             return .init(number: window.windowNumber, appKit: frame, quartz: quartz,
                          scale: window.backingScaleFactor, sharing: window.sharingType.rawValue)
@@ -721,41 +760,96 @@ import RiftletCore
                 close(current.quartz, first.quartz) && current.scale == first.scale && current.sharing == first.sharing
         }
 
-        let before = try sample()
-        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        let sources = content.windows.filter { Int($0.windowID) == before.number && $0.owningApplication?.processID == getpid() }
-        guard sources.count == 1, let source = sources.first, source.isOnScreen,
-              close(source.frame, before.quartz), unchanged(try sample(), from: before) else {
-            throw Failure("The owned ScreenCaptureKit source changed before capture: " + name)
+        do {
+            diagnostic["phase"] = "settling"
+            diagnostic["initialWindow"] = windowState()
+            view.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            try await Task.sleep(for: .milliseconds(400))
+            view.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            diagnostic["phase"] = "before-shareable-content"
+            let before = try sample("before")
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            let sources = content.windows.filter { Int($0.windowID) == before.number && $0.owningApplication?.processID == getpid() }
+            diagnostic["ownedScreenCaptureKitMatches"] = sources.count
+            if let source = sources.first {
+                diagnostic["screenCaptureKitSource"] = ["windowNumber": source.windowID,
+                    "ownerPID": source.owningApplication?.processID ?? -1, "onScreen": source.isOnScreen,
+                    "frame": NSStringFromRect(source.frame), "matchesBeforeQuartzWithinOnePoint": close(source.frame, before.quartz)]
+            }
+            diagnostic["phase"] = "before-capture-source-validation"
+            guard sources.count == 1, let source = sources.first, source.isOnScreen,
+                  close(source.frame, before.quartz), unchanged(try sample("immediatelyBeforeCapture"), from: before) else {
+                throw Failure("The owned ScreenCaptureKit source changed before capture: " + name)
+            }
+            let configuration = SCStreamConfiguration()
+            configuration.width = max(1, Int((before.appKit.width * before.scale).rounded()))
+            configuration.height = max(1, Int((before.appKit.height * before.scale).rounded()))
+            configuration.showsCursor = false
+            configuration.ignoreShadowsSingleWindow = true
+            diagnostic["configuration"] = ["width": configuration.width, "height": configuration.height,
+                "showsCursor": configuration.showsCursor, "ignoreShadowsSingleWindow": configuration.ignoreShadowsSingleWindow]
+            diagnostic["phase"] = "capture-requested"
+            try writeDiagnostic()
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: SCContentFilter(desktopIndependentWindow: source), configuration: configuration)
+            // Sample immediately after the await, before PNG encoding can add
+            // latency. Preserve its error until the owned raw pixels are saved.
+            let afterResult = Result { try sample("after") }
+            diagnostic["image"] = ["width": image.width, "height": image.height,
+                "bytesPerRow": image.bytesPerRow, "bitsPerPixel": image.bitsPerPixel]
+            diagnostic["pixelPredicates"] = ["widthEqualsConfiguration": image.width == configuration.width,
+                "heightEqualsConfiguration": image.height == configuration.height,
+                "widthGreaterThanTwenty": image.width > 20, "heightGreaterThanTwenty": image.height > 20]
+            diagnostic["phase"] = "preserving-unqualified-pixels"
+            let rawFile = name + "-raw-unqualified.png", rawTarget = output.appendingPathComponent(rawFile)
+            guard let destination = CGImageDestinationCreateWithURL(rawTarget as CFURL, "public.png" as CFString, 1, nil) else {
+                throw Failure("Compositor PNG output is unavailable: " + name)
+            }
+            CGImageDestinationAddImage(destination, image, nil)
+            guard CGImageDestinationFinalize(destination) else { throw Failure("Compositor PNG encoding failed: " + name) }
+            let data = try Data(contentsOf: rawTarget)
+            let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            diagnostic["rawImage"] = ["file": rawFile, "sha256": digest, "qualification": "UNQUALIFIED"]
+            diagnostic["phase"] = "after-capture-validation"
+            let after = try afterResult.get()
+            diagnostic["statePredicates"] = ["windowNumberUnchanged": after.number == before.number,
+                "appKitFrameExactlyUnchanged": after.appKit == before.appKit,
+                "quartzFrameUnchangedWithinOnePoint": close(after.quartz, before.quartz),
+                "backingScaleUnchanged": after.scale == before.scale,
+                "sharingTypeUnchanged": after.sharing == before.sharing,
+                "allStatePredicates": unchanged(after, from: before)]
+            try writeDiagnostic()
+            guard unchanged(after, from: before), image.width == configuration.width, image.height == configuration.height,
+                  image.width > 20, image.height > 20 else {
+                throw Failure("The compositor image did not retain its observed window and geometry: " + name)
+            }
+            let file = name + ".png", target = output.appendingPathComponent(file)
+            try FileManager.default.moveItem(at: rawTarget, to: target)
+            diagnostic.removeValue(forKey: "rawImage")
+            diagnostic["validatedImage"] = ["file": file, "sha256": digest]
+            diagnostic["status"] = "CAPTURE_CHECKS_PASSED"
+            diagnostic["qualification"] = "VISUAL_REVIEW_PENDING"
+            diagnostic["phase"] = "completed"
+            try writeDiagnostic()
+            return ["file": file, "method": "WindowServer SCScreenshotManager", "renderFallback": false,
+                    "windowNumber": before.number, "ownerPID": getpid(), "windowServerVisible": true,
+                    "windowServerVisibleBeforeAndAfter": true, "geometryStableBeforeAndAfter": true,
+                    "quartzFrameBefore": NSStringFromRect(before.quartz), "quartzFrameAfter": NSStringFromRect(after.quartz),
+                    "sharingTypeUnchanged": true, "sharingType": before.sharing,
+                    "contentWidth": view.bounds.width, "contentHeight": view.bounds.height,
+                    "pixelsWide": image.width, "pixelsHigh": image.height, "backingScale": before.scale,
+                    "appearance": window.effectiveAppearance.name.rawValue, "diagnostic": diagnosticFile,
+                    "sha256": digest]
+        } catch {
+            diagnostic["status"] = "FAIL"
+            diagnostic["qualification"] = "UNQUALIFIED"
+            diagnostic["error"] = error.localizedDescription
+            diagnostic["windowAtFailure"] = windowState()
+            try? writeDiagnostic()
+            throw error
         }
-        let configuration = SCStreamConfiguration()
-        configuration.width = max(1, Int((before.appKit.width * before.scale).rounded()))
-        configuration.height = max(1, Int((before.appKit.height * before.scale).rounded()))
-        configuration.showsCursor = false
-        configuration.ignoreShadowsSingleWindow = true
-        let image = try await SCScreenshotManager.captureImage(
-            contentFilter: SCContentFilter(desktopIndependentWindow: source), configuration: configuration)
-        let after = try sample()
-        guard unchanged(after, from: before), image.width == configuration.width, image.height == configuration.height,
-              image.width > 20, image.height > 20 else {
-            throw Failure("The compositor image did not retain its observed window and geometry: " + name)
-        }
-        let file = name + ".png", target = output.appendingPathComponent(file)
-        guard let destination = CGImageDestinationCreateWithURL(target as CFURL, "public.png" as CFString, 1, nil) else {
-            throw Failure("Compositor PNG output is unavailable: " + name)
-        }
-        CGImageDestinationAddImage(destination, image, nil)
-        guard CGImageDestinationFinalize(destination) else { throw Failure("Compositor PNG encoding failed: " + name) }
-        let data = try Data(contentsOf: target)
-        return ["file": file, "method": "WindowServer SCScreenshotManager", "renderFallback": false,
-                "windowNumber": before.number, "ownerPID": getpid(), "windowServerVisible": true,
-                "windowServerVisibleBeforeAndAfter": true, "geometryStableBeforeAndAfter": true,
-                "quartzFrameBefore": NSStringFromRect(before.quartz), "quartzFrameAfter": NSStringFromRect(after.quartz),
-                "sharingTypeUnchanged": true, "sharingType": before.sharing,
-                "contentWidth": view.bounds.width, "contentHeight": view.bounds.height,
-                "pixelsWide": image.width, "pixelsHigh": image.height, "backingScale": before.scale,
-                "appearance": window.effectiveAppearance.name.rawValue,
-                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
     }
 
     private static func clickWithKeyframes(_ identifier: String, in window: NSWindow,
