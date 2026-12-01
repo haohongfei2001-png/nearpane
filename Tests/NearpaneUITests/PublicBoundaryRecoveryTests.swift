@@ -240,6 +240,108 @@ struct PublicBoundaryRecoveryTests {
         #expect(!positiveAXOrdinaryButUnreadableFrame && !repeatedSameRound && stableOriginal)
     }
 
+    @Test func delayedWindowServerAdjustmentEventuallyConfirmsWithoutLosingTheOriginal() throws {
+        var proof = PublicBoundaryGeometryStability()
+        let record = pendingAdjustmentRecord(), token = UUID()
+        func observe(_ cg: SurfaceRect?, round: UInt64, time: Double) -> PublicBoundaryRecord? {
+            proof.confirmApplied(record: record, preparedAdjustment: record,
+                sample: cg.map { .init(pid: record.pid, launch: record.launch, window: record.window, frame: $0) },
+                axFrame: record.applied, ordinaryConfirmed: true, elementGeneration: token,
+                desktopGeneration: 1, round: round, uptime: time)
+        }
+        // Reproduce AX accepting both writes while WindowServer still publishes
+        // the original frame. A later tick must revisit the pending journal even
+        // though the final frame no longer needs another boundary correction.
+        let lagging = observe(record.original, round: 1, time: 1)
+        let unavailable = observe(nil, round: 2, time: 1.65)
+        let firstFinal = observe(record.applied, round: 3, time: 2.3)
+        let repeatedSameRound = observe(record.applied, round: 3, time: 2.6)
+        let confirmed = try #require(observe(record.applied, round: 4, time: 2.95))
+        #expect(lagging == nil && unavailable == nil && firstFinal == nil && repeatedSameRound == nil)
+        #expect(confirmed.original == record.original && confirmed.applied == record.applied)
+        #expect(confirmed.id == record.id && confirmed.bundle == record.bundle && confirmed.pendingFrames.isEmpty)
+        #expect(!confirmed.owns(record.original) && !confirmed.owns(record.pendingFrames[1]))
+        let restarted = try JSONDecoder().decode(PublicBoundaryRecord.self, from: JSONEncoder().encode(confirmed))
+        #expect(restarted == confirmed && restarted.valid && restarted.owns(record.applied))
+    }
+
+    @Test func pendingAdjustmentNeverConfirmsAnIntermediateForeignOrUncertainFrame() {
+        let record = pendingAdjustmentRecord(), token = UUID()
+        let final = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: record.applied)
+        let intermediate = record.pendingFrames[1]
+        let cases: [(PublicBoundaryRecoverySample?, SurfaceRect, Bool)] = [
+            (nil, record.applied, true),
+            (.init(pid: record.pid + 1, launch: record.launch, window: record.window, frame: record.applied), record.applied, true),
+            (.init(pid: record.pid, launch: record.launch + 1, window: record.window, frame: record.applied), record.applied, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window + 1, frame: record.applied), record.applied, true),
+            (final, record.applied, false),
+            (final, intermediate, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window, frame: intermediate), intermediate, true),
+            (.init(pid: record.pid, launch: record.launch, window: record.window, frame: record.original), record.applied, true)
+        ]
+        #expect(record.owns(intermediate))
+        for (sample, ax, ordinary) in cases {
+            var proof = PublicBoundaryGeometryStability()
+            let first = proof.confirmApplied(record: record, preparedAdjustment: record, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 1, uptime: 1)
+            let rejected = proof.confirmApplied(record: record, preparedAdjustment: record, sample: sample, axFrame: ax,
+                ordinaryConfirmed: ordinary, elementGeneration: token, desktopGeneration: 1, round: 2, uptime: 1.65)
+            let newFirst = proof.confirmApplied(record: record, preparedAdjustment: record, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 3, uptime: 2.3)
+            #expect(first == nil && rejected == nil && newFirst == nil)
+        }
+    }
+
+    @Test func pendingAdjustmentConfirmationCannotCrossADesktopElementOrJournalChange() {
+        var proof = PublicBoundaryGeometryStability()
+        let record = pendingAdjustmentRecord(), firstElement = UUID(), secondElement = UUID()
+        func observe(_ value: PublicBoundaryRecord, token: UUID, desktop: UInt64, round: UInt64, time: Double) -> PublicBoundaryRecord? {
+            proof.confirmApplied(record: value, preparedAdjustment: value,
+                sample: .init(pid: value.pid, launch: value.launch, window: value.window, frame: value.applied),
+                axFrame: value.applied, ordinaryConfirmed: true, elementGeneration: token,
+                desktopGeneration: desktop, round: round, uptime: time)
+        }
+        let first = observe(record, token: firstElement, desktop: 1, round: 1, time: 1)
+        let overviewEnded = observe(record, token: firstElement, desktop: 2, round: 2, time: 1.65)
+        let changedElement = observe(record, token: secondElement, desktop: 2, round: 3, time: 2.3)
+        var changed = record
+        changed.pendingFrames = [record.original]
+        let changedJournal = observe(changed, token: secondElement, desktop: 2, round: 4, time: 2.95)
+        let missedRound = observe(changed, token: secondElement, desktop: 2, round: 6, time: 3.6)
+        let stable = observe(changed, token: secondElement, desktop: 2, round: 7, time: 4.25)
+        #expect(first == nil && overviewEnded == nil && changedElement == nil && changedJournal == nil && missedRound == nil)
+        #expect(stable?.pendingFrames.isEmpty == true)
+        // A system-overview invalidation requires a new pair even if the same
+        // frame/record is observed immediately afterward.
+        proof.reset()
+        let afterReset = observe(record, token: secondElement, desktop: 2, round: 8, time: 4.9)
+        #expect(afterReset == nil)
+    }
+
+    @Test func loadedOrRestoringRecordsCannotUseTheCurrentAdjustmentConfirmation() {
+        let record = pendingAdjustmentRecord(), token = UUID()
+        var restoration = record
+        restoration.prepareRecovery(from: record.applied, to: record.original)
+        let final = PublicBoundaryRecoverySample(pid: record.pid, launch: record.launch, window: record.window, frame: record.applied)
+        let cases: [(PublicBoundaryRecord, PublicBoundaryRecord?)] = [(record, nil), (restoration, record)]
+        for (item, prepared) in cases {
+            var proof = PublicBoundaryGeometryStability()
+            let first = proof.confirmApplied(record: item, preparedAdjustment: prepared, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 1, uptime: 1)
+            let second = proof.confirmApplied(record: item, preparedAdjustment: prepared, sample: final, axFrame: record.applied,
+                ordinaryConfirmed: true, elementGeneration: token, desktopGeneration: 1, round: 2, uptime: 1.65)
+            #expect(first == nil && second == nil)
+        }
+    }
+
+    private func pendingAdjustmentRecord() -> PublicBoundaryRecord {
+        .init(pid: 42, launch: 123456, window: 101, bundle: "test.boundary",
+              original: .init(x: 70, y: 103, width: 1400, height: 763),
+              applied: .init(x: 0, y: 103, width: 1224, height: 763),
+              pendingFrames: [.init(x: 70, y: 103, width: 1400, height: 763),
+                              .init(x: 70, y: 103, width: 1224, height: 763)])
+    }
+
     private func geometryRecord() -> PublicBoundaryRecord {
         .init(pid: 42, launch: 123456, window: 101, bundle: "test.boundary",
               original: .init(x: 0, y: 33, width: 1470, height: 923),

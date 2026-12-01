@@ -270,6 +270,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     private var desktopGate = PublicBoundaryDesktopGate()
     private var userGeometry = PublicBoundaryGeometryStability()
     private var completedGeometry = PublicBoundaryGeometryStability()
+    private var appliedGeometry = PublicBoundaryGeometryStability()
+    // Only writes durably prepared by this running worker may use the delayed
+    // confirmation path. Loaded records and prepareRecovery phases still restore.
+    private var awaitingAdjustmentConfirmation: [String: PublicBoundaryRecord] = [:]
     private var elementGenerations: [String: (element: AXUIElement, generation: UUID)] = [:]
     private var observationRound: UInt64 = 0
 
@@ -367,6 +371,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 }
                 guard let prior, PublicBoundaryPolicy.close(prior, window.frame) else { continue }
                 guard ordinary(window.element, forRecovery: false) else { continue }
+                try confirmPendingAdjustment(window)
                 guard let target = try PublicBoundaryPolicy.correction(window.frame, reservation: reservation, minimum: minimum(window.element)) else {
                     if let record = entries[window.id], !record.owns(window.frame),
                        stableUserGeometry(record, element: window.element, current: window.frame) {
@@ -385,6 +390,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             elementGenerations = elementGenerations.filter { entries[$0.key] != nil }
             userGeometry.retain(Set(entries.keys))
             completedGeometry.retain(Set(entries.keys))
+            awaitingAdjustmentConfirmation = awaitingAdjustmentConfirmation.filter { entries[$0.key] == $0.value }
+            appliedGeometry.retain(Set(awaitingAdjustmentConfirmation.keys))
             return report(unavailable > 0 ? "有 \(unavailable) 扇窗口未完成避让：\(issue ?? "应用未接受尺寸调整")" :
                 "窗口避让已开启，已调整 \(entries.count) 扇普通窗口。原生全屏不预留边缘。")
         } catch { return report("窗口恢复记录未能保存，已停止调整。" + error.localizedDescription) }
@@ -431,6 +438,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         previous.removeAll()
         userGeometry.reset()
         completedGeometry.reset()
+        appliedGeometry.reset()
         elementGenerations.removeAll()
     }
 
@@ -492,7 +500,44 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         previous.removeValue(forKey: record.id)
         userGeometry.remove(record.id)
         completedGeometry.remove(record.id)
+        appliedGeometry.remove(record.id)
+        awaitingAdjustmentConfirmation.removeValue(forKey: record.id)
         elementGenerations.removeValue(forKey: record.id)
+    }
+
+    private func confirmPendingAdjustment(_ window: Window) throws {
+        guard let record = awaitingAdjustmentConfirmation[window.id], entries[window.id] == record,
+              !record.pendingFrames.isEmpty else { appliedGeometry.remove(window.id); return }
+        let generation = desktopGate.generation
+        var owner: pid_t = 0
+        guard ordinaryDesktop(), !CGEventSource.buttonState(.combinedSessionState, button: .left),
+              AXUIElementGetPid(window.element, &owner) == .success, owner == record.pid,
+              ordinary(window.element, forRecovery: false), let ax = frame(window.element),
+              PublicBoundaryPolicy.close(ax, window.frame), PublicBoundaryPolicy.close(ax, record.applied),
+              let image = try? OrdinaryProcessImage.read(record.pid), image.launch == record.launch,
+              let surface = recoveryGeometry(record.window), surface.pid == record.pid, surface.onScreen else {
+            appliedGeometry.remove(window.id); return
+        }
+        do { try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle) }
+        catch { appliedGeometry.remove(window.id); return }
+        guard let last = recoveryGeometry(record.window), last.pid == surface.pid, last.frame == surface.frame, last.onScreen,
+              ordinary(window.element, forRecovery: false), let lastAX = frame(window.element), PublicBoundaryPolicy.close(ax, lastAX),
+              (try? OrdinaryProcessImage.read(record.pid)) == image,
+              !CGEventSource.buttonState(.combinedSessionState, button: .left), ordinaryDesktop(),
+              generation == desktopGate.generation else { appliedGeometry.remove(window.id); return }
+        let elementGeneration = geometryGeneration(window.id, element: window.element)
+        guard let confirmed = appliedGeometry.confirmApplied(record: record, preparedAdjustment: awaitingAdjustmentConfirmation[window.id],
+            sample: .init(pid: surface.pid, launch: image.launch, window: surface.number, frame: surface.frame),
+            axFrame: lastAX, ordinaryConfirmed: true, elementGeneration: elementGeneration,
+            desktopGeneration: generation, round: observationRound, uptime: ProcessInfo.processInfo.systemUptime),
+              ordinaryDesktop(), generation == desktopGate.generation, entries[window.id] == record else { return }
+        entries[window.id] = confirmed
+        do { try save() }
+        catch { entries[window.id] = record; throw error }
+        // Keep the original/applied frames, retained AX element and window lease.
+        // This acknowledges an adjustment; it does not complete recovery.
+        awaitingAdjustmentConfirmation.removeValue(forKey: window.id)
+        appliedGeometry.remove(window.id)
     }
 
     private func adjust(_ window: Window, to target: SurfaceRect) throws -> Bool {
@@ -512,20 +557,26 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             throw WindowWriteError.desktopUnavailable
         }
         let original = existing?.owns(current) == true ? existing!.original : current
+        awaitingAdjustmentConfirmation.removeValue(forKey: window.id)
+        appliedGeometry.remove(window.id)
         entries[window.id] = .init(pid: window.pid, launch: window.launch, window: window.number, bundle: window.bundle,
             original: original, applied: target, pendingFrames: [current,
                 .init(x: current.x, y: current.y, width: target.width, height: target.height)])
         retained[window.id] = window.element
         try save()
+        awaitingAdjustmentConfirmation[window.id] = entries[window.id]
         do {
             try write(window.element, target, expectedCurrent: current)
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
             guard let actual = frame(window.element), ordinary(window.element, forRecovery: false),
                   surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual) else { throw WindowWriteError.inaccessible }
             guard ordinaryDesktop() else { throw WindowWriteError.desktopUnavailable }
+            let pending = entries[window.id]
             entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
             userGeometry.remove(window.id)
-            try save()
+            do { try save() }
+            catch { entries[window.id] = pending; throw error }
+            awaitingAdjustmentConfirmation.removeValue(forKey: window.id)
             guard PublicBoundaryPolicy.close(actual, target) else {
                 throw NSError(domain: "Nearpane.Boundary", code: 1, userInfo: [NSLocalizedDescriptionKey: "应用限制了窗口的最小尺寸或位置。"])
             }
@@ -536,7 +587,10 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             // interrupts the write; an overview frame is never our new baseline.
             if ordinaryDesktop(), ordinary(window.element, forRecovery: false), let actual = frame(window.element),
                surfaceMatches(pid: window.pid, launch: window.launch, number: window.number, frame: actual), ordinaryDesktop() {
-                entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []; try? save()
+                let pending = entries[window.id]
+                entries[window.id]?.applied = actual; entries[window.id]?.pendingFrames = []
+                do { try save(); awaitingAdjustmentConfirmation.removeValue(forKey: window.id) }
+                catch { entries[window.id] = pending }
             }
             throw error
         }
@@ -544,6 +598,8 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
     }
 
     private func restore(windows: [Window], visibleAreas: [SurfaceRect]) throws {
+        awaitingAdjustmentConfirmation.removeAll()
+        appliedGeometry.reset()
         recoveryReasons.removeAll()
         guard entries.isEmpty || ordinaryDesktop() else {
             recoveryReasons = Dictionary(uniqueKeysWithValues: entries.keys.map { ($0, .desktopUnavailable) })

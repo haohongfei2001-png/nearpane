@@ -63,6 +63,28 @@ struct PublicBoundaryGeometryStability: Sendable {
             desktopGeneration: desktopGeneration, round: round, uptime: uptime)
     }
 
+    /// AX may accept an adjustment before WindowServer publishes its final frame.
+    /// Confirm that existing target on later ordinary rounds without retiring the
+    /// original recovery obligation or accepting a partially written phase.
+    /// The caller supplies only its exact, durably prepared adjustment this session.
+    mutating func confirmApplied(record: PublicBoundaryRecord, preparedAdjustment: PublicBoundaryRecord?, sample: PublicBoundaryRecoverySample?,
+                                axFrame: SurfaceRect, ordinaryConfirmed: Bool, elementGeneration: UUID,
+                                desktopGeneration: UInt64, round: UInt64, uptime: TimeInterval) -> PublicBoundaryRecord? {
+        guard preparedAdjustment == record, record.valid, !record.pendingFrames.isEmpty, ordinaryConfirmed, uptime.isFinite, let sample,
+              sample.pid == record.pid, sample.launch == record.launch, sample.window == record.window,
+              sample.frame.geometry.isValid, axFrame.geometry.isValid,
+              PublicBoundaryPolicy.close(sample.frame, axFrame),
+              PublicBoundaryPolicy.close(sample.frame, record.applied),
+              PublicBoundaryPolicy.close(axFrame, record.applied) else {
+            remove(record.id); return nil
+        }
+        guard stable(record: record, sample: sample, axFrame: axFrame, elementGeneration: elementGeneration,
+            desktopGeneration: desktopGeneration, round: round, uptime: uptime) else { return nil }
+        var confirmed = record
+        confirmed.pendingFrames = []
+        return confirmed
+    }
+
     private mutating func stable(record: PublicBoundaryRecord, sample: PublicBoundaryRecoverySample, axFrame: SurfaceRect?,
                                  elementGeneration: UUID, desktopGeneration: UInt64, round: UInt64, uptime: TimeInterval) -> Bool {
         let next = Observation(record: record, sample: sample, axFrame: axFrame,
