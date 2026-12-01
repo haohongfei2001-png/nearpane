@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "root": "/private/tmp/nearpane-paused-seek-recovery-_psazejv",
+  "worktree": "/private/tmp/nearpane-paused-seek-recovery-_psazejv/checkout",
+  "sourceSHA": "a8809d239151a5c3748fd63b2e9f48a4af216b87",
+  "bundleSHA256": "cf6b9d622df3e98a3b96f9107690179887d767e23b3aaa5dbead6dc75742f7d4",
+  "clonedCaches": [
+    "domain-cache-v1",
+    "update-runtime",
+    "window-engine"
+  ],
+  "scope": "Focused source tests only; no app launch or player I/O.",
+  "exit": 1,
+  "log": "/private/tmp/nearpane-paused-seek-recovery-_psazejv/focused-tests.log",
+  "logSHA256": "12998c4e22c2e1dca9150fccc7e4696e19871827866cbb3354a675ee21faa3d7"
+}

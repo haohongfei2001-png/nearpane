@@ -66,6 +66,15 @@ gate. Any later helper revision must retain the original and treat the posted
 gesture and independent business observation separately. No second drag was
 performed and the failure has not been rewritten.
 
+The release operator subsequently prepared a separate, compiled private
+`music-slider-observed-template.swift` (SHA-256
+`6d3e6f00b39da58dec5e58ff676bd57e73ddc1e44973ee1a7fd810f5c0b556b8`;
+binary `44c3cea2fabef231422b9601af37902513e9b079be9f080a3e587de998a68c07`).
+It records event wall/monotonic times and post-release AX values without making
+temporary disabled state a failed gesture. It still has the old c5 identity
+pins, is **prepared, not executed**, and is not additional seek evidence. A later
+candidate needs a separate helper bound to its freshly observed identity.
+
 The existing controller has a definite experience gap: if a seek from paused
 reads back as playing, it reports failure and disables seeking for that song but
 does not restore pause. Its disabled state is another possible explanation, but

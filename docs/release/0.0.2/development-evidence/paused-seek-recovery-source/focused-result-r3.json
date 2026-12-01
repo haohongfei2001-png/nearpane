@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "sourceSHA": "a8809d239151a5c3748fd63b2e9f48a4af216b87",
+  "exit": 0,
+  "log": "/private/tmp/nearpane-paused-seek-recovery-_psazejv/focused-tests-r3.log",
+  "logSHA256": "222cdb4cc1449f5e0a00762c96a3aea90acf2759518a9b85f7e9f00759387cfc",
+  "scope": "Source tests only; no app launch or player I/O."
+}
