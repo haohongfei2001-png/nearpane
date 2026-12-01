@@ -8,7 +8,7 @@ from canary_focus import evaluate_canary
 
 class CanaryEvidenceTests(unittest.TestCase):
     def test_original_receiver_gap_is_not_a_successful_home_read(self):
-        for defect in (None, "wrongOwner", "partial", "otherReceiver", "missingDelay", "recycledPreGapSample"):
+        for defect in (None, "wrongOwner", "partial", "otherReceiver", "missingDelay", "recycledPreGapSample", "creditedGap", "wrongForwardMembership", "missingReverse", "floatKey"):
             with self.subTest(defect=defect), tempfile.TemporaryDirectory() as tmp:
                 out = Path(tmp)
                 (out/"FixtureA").mkdir()
@@ -23,18 +23,25 @@ class CanaryEvidenceTests(unittest.TestCase):
                        "observedBirth":9,"originalWindow":1,"focusNumber":1,"axError":-25204,"systemAppError":0,"focusError":0,
                        "numberError":0,"ownerAtStart":1,"retainedReceiverMatched":1,"visibleOrdinary":1,"ownerAtEnd":1}
                 if defect == "wrongOwner": gap["observedBirth"] += 1
-                sample = {"event":"spacesLaunchHome","phase":"sample","confirmedHome":12,"focusSame":1,"focusReadError":0,
+                sample = {"event":"spacesLaunchHome","phase":"sample","window":42,"confirmedHome":12,"previousHome":0,"focusSame":1,"focusReadError":0,
                           "reverseContains":True,"deadlineReached":False,"twoMatchingHomes":False}
-                reads = [sample, dict(sample,focusSame=0,focusReadError=-25204,frontmostGapWindow=1),sample,
-                         dict(sample,twoMatchingHomes=True)]
+                reads = [sample, dict(sample,focusSame=0,confirmedHome=0,previousHome=12,focusReadError=-25204,frontmostGapWindow=1),sample,
+                         dict(sample,previousHome=12,twoMatchingHomes=True)]
                 if defect == "partial": reads.pop()
                 if defect == "otherReceiver": reads[1]["frontmostGapWindow"] = 2
                 if defect == "recycledPreGapSample": reads[2] = dict(sample,twoMatchingHomes=True)
-                (out/"engine.stderr.log").write_text("\n".join(map(json.dumps,[gap]+reads)))
+                if defect == "creditedGap": reads[1]["confirmedHome"] = 12
+                if defect == "missingReverse": reads[1]["reverseContains"] = False
+                pairs = []
+                for index,row in enumerate(reads):
+                    memberships = [17] if defect == "wrongForwardMembership" and index == 1 else [12]
+                    pairs += [{"event":"spacesLaunchHome","phase":"membership","window":42,
+                               "memberships":memberships,"currentOrdinary":[12]}, row]
+                (out/"engine.stderr.log").write_text("\n".join(map(json.dumps,[gap]+pairs)))
                 if defect != "missingDelay":
                     (out/"FixtureA/canary-frontmost-delay.json").write_text(json.dumps({
                         "nonce":"session","pid":51,"birth":9,"window":1,"originalReadTimedOut":True,
-                        "actualFrontmostAtReturn":True,"originalStillKey":True}))
+                        "actualFrontmostAtReturn":True,"originalStillKey":1.0 if defect == "floatKey" else 1}))
                 engines = {"cleanup": True,"enrolledWindows":targets,"nonce":"session","engineCreated":True,"windowWrites":0,
                            "qualificationGranted":False,"originalSpaceInventory":[12],"ordinaryHome":12,
                            "status":"CANARY_FRONTMOST_OBSERVED","finalObservations":[{"verified":True,

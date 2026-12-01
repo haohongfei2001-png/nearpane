@@ -30,7 +30,8 @@ def evaluate_canary(out, mode, engine, config, children, workspace):
     tickets = [(i,e) for i,e in enumerate(trace) if e.get("event") == "engineReceipt" and e.get("operation") == 8]
     targets = engine.get("enrolledWindows") or []
     gap = [e for e in native if e.get("event") == "spacesLaunchFrontmostGap"]
-    reads = [e for e in native if e.get("event") == "spacesLaunchHome" and e.get("phase") == "sample"]
+    home_evidence = [e for e in native if e.get("event") == "spacesLaunchHome"]
+    reads = [e for e in home_evidence if e.get("phase") == "sample"]
     marker = out/"FixtureA/canary-frontmost-delay.json"
     delay = json.loads(marker.read_bytes()) if marker.is_file() else None
     cleanup = (engine.get("cleanup") is True and len(targets) == 3 and len(children) == 2
@@ -55,24 +56,53 @@ def evaluate_canary(out, mode, engine, config, children, workspace):
         if len(indices) == 1:
             i = indices[0]
             home = engine["ordinaryHome"]
+            pairs = list(zip(home_evidence[::2], home_evidence[1::2]))
+            complete_memberships = (len(home_evidence) == 2*len(reads) and all(
+                sample == reads[j] and membership.get("phase") == "membership"
+                and membership.get("window") == sample.get("window") and sample.get("window", 0) > 0
+                for j,(membership,sample) in enumerate(pairs)))
             recovery = (g.get("originalPID") == g.get("observedPID") == g.get("receiverPID") == a["pid"]
                 and g.get("originalBirth") == g.get("observedBirth") == a["birth"]
                 and g.get("originalWindow") == g.get("focusNumber") == a["number"] and g.get("axError") == -25204
                 and all(g.get(k) == 0 for k in ("systemAppError","focusError","numberError"))
                 and all(g.get(k) == 1 for k in ("ownerAtStart","retainedReceiverMatched","visibleOrdinary","ownerAtEnd"))
                 and 0 < i and i+3 == len(reads) and reads[i].get("focusReadError") == -25204 and reads[i].get("focusSame") == 0
-                and all(s.get("confirmedHome") == home and s.get("reverseContains") is True
-                        and s.get("deadlineReached") is False for s in reads[i-1:i+3])
+                and complete_memberships and reads[i].get("confirmedHome") == 0 and reads[i].get("previousHome") == home
+                and all(p.get("memberships") == [home] and p.get("currentOrdinary") == [home]
+                        and s.get("reverseContains") is True and s.get("deadlineReached") is False
+                        and s.get("window") == reads[i]["window"] for p,s in pairs[i-1:i+3])
+                and all(reads[j].get("confirmedHome") == home for j in (i-1, i+1, i+2))
+                and reads[i+1].get("previousHome") == 0 and reads[i+2].get("previousHome") == home
                 and all(s.get("focusSame") == 1 and s.get("focusReadError") == 0 for s in reads[i+1:i+3])
                 and reads[i+1].get("twoMatchingHomes") is False and reads[i+2].get("twoMatchingHomes") is True)
     live_delay = bool(delay and targets and delay["nonce"] == config["nonce"] and all(
         delay[k] == targets[0][k] for k in ("pid","birth")) and delay["window"] == targets[0]["number"]
         and delay.get("originalReadTimedOut") is True and delay.get("actualFrontmostAtReturn") is True
-        and delay.get("originalStillKey") is True)
+        and type(delay.get("originalStillKey")) in (bool, int) and delay["originalStillKey"] == 1)
     reached = bool(original and receiver and restored and cleanup
                    and (mode == "normal" or (live_delay and recovery)))
     return {"status":"OBSERVED" if reached else "INCOMPLETE", "mode":mode, "launchTicket":op,
             "originalReceiverBeforeAndAfter":receiver, "originalThreeAndInventoryReturned":restored,
             "originalProcessesAndDesktopReturned":bool(cleanup), "frontmostGapReproduced":bool(gap),
-            "verifiedRecovery":recovery, "fixtureDelay":delay, "gap":gap, "homeDiscovery":reads,
+            "verifiedRecovery":recovery, "fixtureDelay":delay, "gap":gap, "homeMemberships":[e for e in home_evidence if e.get("phase") == "membership"], "homeDiscovery":reads,
             "qualificationGranted":False, "R4ProductPath":"NOT_RUN"}
+
+
+def replay(runtime, mode):
+    def original(name):
+        return json.loads((runtime/name).read_bytes())
+    return evaluate_canary(runtime, mode, original("engine-result.json"), original("config.json"),
+                           original("fixture-cleanup.json"), original("ci-workspace-cleanup-receipt.json"))
+
+
+if __name__ == "__main__":
+    import argparse
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("runtime", type=Path)
+    parser.add_argument("mode", choices=("normal","receiver-delay"))
+    args = parser.parse_args()
+    result = replay(args.runtime, args.mode)
+    print(json.dumps(result, indent=2))
+    raise SystemExit(0 if result["status"] == "OBSERVED" else 1)
