@@ -1,0 +1,26 @@
+{
+  "activationPolicy" : 0,
+  "bundleIdentifier" : "com.nearpane.acceptance.fullscreen-target",
+  "bundleIsApplication" : true,
+  "bundleNonce" : "1d8420ce-c0fb-49ef-9c4d-a3ae8a091cfe",
+  "command" : "BEAEB843-7C4F-44EC-9202-25424F77317F",
+  "displayID" : 1,
+  "displayUUID" : "37D8832A-2D66-02CA-B9F7-8F30A301B230",
+  "frame" : [
+    0,
+    0,
+    1470,
+    923
+  ],
+  "key" : true,
+  "nativeFullscreen" : false,
+  "nonce" : "1d8420ce-c0fb-49ef-9c4d-a3ae8a091cfe",
+  "phase" : "ordinary",
+  "pid" : 12070,
+  "runningApplicationBundleIdentifier" : "com.nearpane.acceptance.fullscreen-target",
+  "schema" : 2,
+  "source" : "Owned NSWindow \/ real AppKit toggleFullScreen \/ delegate completion",
+  "sourceRevision" : "c5beef23271085d1608b7901da2d30a40e24465e",
+  "visible" : true,
+  "windowID" : 133093
+}

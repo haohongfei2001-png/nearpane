@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "sourceCommit": "c5beef23271085d1608b7901da2d30a40e24465e",
+  "currentNativeAnchorTest": {
+    "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/anchor-c5beef23-tests.log",
+    "bytes": 134591,
+    "sha256": "fe1a701d91c299779485a8fb89ee29536f6887ccac2e01b58d3bc6fe5acab8a9",
+    "tests": 1,
+    "suites": 1,
+    "summary": "✔ Test run with 1 test in 1 suite passed after 0.110 seconds.",
+    "testName": "collapsingRailKeepsItsScreenCornerAndViewportAtIntermediateWindowSizes",
+    "suiteName": "FullscreenRailAnchoringTests",
+    "scope": "Native NSView screen-corner and content alignment at intermediate window sizes; one focused regression, not the entire historical source suite."
+  },
+  "inheritedFocusedSourceTests": {
+    "sourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+    "metadataFile": "docs/release/0.0.2/development-evidence/native-34eec9a7/validation-metadata.json",
+    "metadataSHA256": "d755fc43b74c731020a7d1322243a8bf1d83d214621b49164eba950341d0e517",
+    "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/source-tests-r18.log",
+    "bytes": 200137,
+    "sha256": "ba24602439055e4e0ad5750558c106533da9e4556ef760c9501821fa135d6547",
+    "tests": 53,
+    "suites": 21,
+    "summary": "✔ Test run with 53 tests in 21 suites passed after 0.804 seconds.",
+    "suiteNames": [
+      "ActiveSpaceLayoutTests",
+      "DesktopFullscreenObservationTests",
+      "FullscreenHostObservationTests",
+      "FullscreenRuntimeTransitionTests",
+      "FullscreenToolSettingsTests",
+      "NativeDesktopPreviewTests",
+      "StageWindowAttributesTests",
+      "WorkspaceLayoutTests",
+      "EmptyDesktopPresentationTests",
+      "NativeTileInventoryTests",
+      "StageEngineHostScopeTests",
+      "ActionInventoryTests",
+      "TrayWarehouseTests",
+      "EnrolledFullscreenObservationTests",
+      "FullscreenAXWindowNumberABITests",
+      "FullscreenEmptyDesktopReturnTests",
+      "FullscreenLyricMountTests",
+      "FullscreenUnavailableTests",
+      "NativeSidebarNavigationTests",
+      "OrdinaryWindowManagerTests",
+      "WorkspacePanelTests"
+    ],
+    "qualification": "Only this focused source-test selection; not the complete historical suite or native product acceptance.",
+    "executedOnCurrentSource": false
+  },
+  "rawLogsCopied": false,
+  "scope": "Original log identity and exact result summaries; current one-test result and prior 53-test selection remain distinct."
+}
