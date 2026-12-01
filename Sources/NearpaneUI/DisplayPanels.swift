@@ -505,7 +505,8 @@ import NearpaneCore
         observeClicksIfNeeded()
         if let screen = screens.first(where: { $0.id == main.id }),
            displayID == nil || main.id == displayID {
-            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id) && !primary.captureSuppressed)
+            fullscreen.present(on: screen, allowed: !suspended && missionControl != .exposed && !paired.contains(screen.id),
+                               concealedForCapture: primary.captureSuppressed)
         } else { fullscreen.hide() }
 
         func place(_ controller: EdgeWindowController, on screen: ScreenGeometry, plan: DisplaySurfacePlan) {

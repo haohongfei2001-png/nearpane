@@ -57,6 +57,7 @@ public struct EdgeSurfaceView: View {
             let visibleLayout = layout.translated(x: horizontal && overflows ? scrollOffset : 0,
                                                   y: !horizontal && overflows ? scrollOffset : 0)
             // Each module owns its material. The gaps have no full-sidebar shell.
+            ScrollViewReader { reader in
             ScrollView(horizontal ? .horizontal : .vertical) {
                 moduleContents(layout: layout, width: horizontal ? geometry.size.height : geometry.size.width)
                     .frame(width: horizontal ? max(geometry.size.width, layout.contentWidth) : geometry.size.width,
@@ -85,6 +86,11 @@ public struct EdgeSurfaceView: View {
             }
             .onChange(of: notesHeight) { _, next in display?.updateMaterial?(visibleLayout, next) }
             .onChange(of: selectedEdge) { _, _ in scrollOffset = 0 }
+            .onChange(of: display?.revealModuleID, initial: true) { _, id in
+                guard let id else { return }
+                // Rail entries reveal the original board, never a preview or a second domain.
+                DispatchQueue.main.async { reader.scrollTo(id, anchor: horizontal ? .leading : .top) }
+            }
             #if canImport(NearpaneTray)
             .contentShape(Rectangle())
             .simultaneousGesture(SpatialTapGesture().onEnded { event in
@@ -94,6 +100,7 @@ public struct EdgeSurfaceView: View {
                 }
             })
             #endif
+            }
         }
         .productAccent(host.configuration.accent)
         .nativeVerificationAccessibility()
@@ -108,7 +115,7 @@ public struct EdgeSurfaceView: View {
                         Button("语音仓库…") { modules?.openManagementPage?(BuiltinCatalog.voice, "library") }
                         Button("语音设置…") { modules?.openManagementPage?(BuiltinCatalog.voice, nil) }
                     }
-                    .place(in: layout.voice)
+                    .place(in: layout.voice).id(BuiltinCatalog.voice)
             }
             if layout.screenshots.width > 0, layout.screenshots.height > 0 {
                 screenshots
@@ -117,23 +124,23 @@ public struct EdgeSurfaceView: View {
                         Button("截图仓库…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, "library") }
                         Button("截图设置…") { modules?.openManagementPage?(BuiltinCatalog.screenshots, nil) }
                     }
-                    .place(in: layout.screenshots)
+                    .place(in: layout.screenshots).id(BuiltinCatalog.screenshots)
             }
             #if canImport(NearpaneLyricsModule)
             if let lyrics = modules?.lyrics, let rect = layout.additionalTools[BuiltinCatalog.lyrics] {
                 HostLyricsCard(lyrics: lyrics)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.lyrics)
-                .place(in: rect)
+                .place(in: rect).id(BuiltinCatalog.lyrics)
             }
             #endif
             if let rect = layout.additionalTools[BuiltinCatalog.memo], let notebook = modules?.notebook {
                 notes(notebook)
                 .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.memo)
-                .place(in: rect)
+                .place(in: rect).id(BuiltinCatalog.memo)
             }
             if let rect = layout.additionalTools[BuiltinCatalog.clock] {
                 clock(horizontal: layout.isHorizontal)
-                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect)
+                    .surfaceCard(width: width, settings: settings, moduleID: BuiltinCatalog.clock).place(in: rect).id(BuiltinCatalog.clock)
             }
             if let rail = layout.moduleRail { moduleRail(width: rail.width, height: rail.height).place(in: rail) }
             // Stay mounted at zero height as an observer so an empty display can

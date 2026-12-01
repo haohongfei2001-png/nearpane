@@ -147,13 +147,13 @@ public final class HostSession {
         lastAction = result
         if result == .accepted {
             switch action {
-            case .setEnabled(let id, let enabled):
-                if id == BuiltinCatalog.desktop {
+            case .setEnabled(let id, _):
+                if id == BuiltinCatalog.desktop || (provider is any LiveDesktopObservationProvider && BuiltinCatalog.sidebarTools.contains(id)) {
                     refreshGeneration += 1
                     desktopTask?.cancel()
                     bus.resetDesktopSession()
-                    if enabled { restartDesktopUpdates() }
-                    else { (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces() }
+                    (provider as? any LiveDesktopObservationProvider)?.discardVisitedSpaces()
+                    restartDesktopUpdates()
                 }
                 persistModulePreferences()
                 presentationChanged?()
@@ -339,12 +339,21 @@ public final class HostSession {
         if !isRunning { await desktopTask?.value }
     }
 
+    /// Fullscreen presentation is a Host concern even when Spaces is not installed.
+    /// This is read-only observation; only an enabled Spaces module may request its private inventory.
+    private var needsDesktopObservation: Bool {
+        registry.preferences.contains { preference in
+            preference.enabled && (preference.id == BuiltinCatalog.desktop ||
+                (provider is any LiveDesktopObservationProvider && BuiltinCatalog.sidebarTools.contains(preference.id)))
+        }
+    }
+
     private func restartDesktopUpdates() {
         let previous = desktopTask
         previous?.cancel()
         let live = provider is any LiveDesktopObservationProvider
         guard isRunning, desktopPauses.isEmpty, !live || !configuration.surfaceHidden,
-              registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) else { return }
+              needsDesktopObservation else { return }
         desktopTask = Task { [weak self] in
             await previous?.value
             while !Task.isCancelled {
@@ -364,14 +373,15 @@ public final class HostSession {
 
     public func refreshDesktop() async {
         guard isRunning, provider.capabilities.observation != .unsupported,
-              registry.preferences.contains(where: { $0.id == BuiltinCatalog.desktop && $0.enabled }) else { return }
+              needsDesktopObservation else { return }
         refreshGeneration += 1
         let generation = refreshGeneration
         do {
             let snapshot: DesktopSnapshot
             if let live = provider as? any LiveDesktopObservationProvider {
                 guard !configuration.surfaceHidden, desktopPauses.isEmpty else { return }
-                snapshot = try await live.snapshot(experimentalSpaces: configuration.experimentalSpaceObservation)
+                let spacesEnabled = registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }
+                snapshot = try await live.snapshot(experimentalSpaces: !isPublicRelease && spacesEnabled && configuration.experimentalSpaceObservation)
             } else { snapshot = try await provider.snapshot() }
             guard isRunning, generation == refreshGeneration else { return }
             providerFailed = !bus.acceptDesktop(snapshot)

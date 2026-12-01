@@ -751,7 +751,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !independent { modules.workRect?.start() }
         #endif
         let provider: any DesktopObservationProvider
-        if PublicReleasePreset.isActive { provider = UnavailableDesktopProvider() }
+        // The signed read-only helper also supplies native-fullscreen presentation.
+        // Public HostSession never admits experimental Space inventory or scheduling.
+        if PublicReleasePreset.isActive { provider = NativeDesktopProvider.packaged() }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)

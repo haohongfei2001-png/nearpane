@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import QuartzCore
 import NearpaneCore
 #if canImport(NearpaneVoice)
 import NearpaneVoice
@@ -45,9 +46,10 @@ private struct ToolPresentation: Equatable {
     let presentationID: UUID?
     let expanded: FullscreenToolKind?
     let tools: [FullscreenToolKind]
+    let edge: SurfaceEdge
 }
 
-/// Owns only a desktop presentation. All modules retain the Host's existing lifetimes.
+/// Rail and full boards are states of one panel. The existing Host owns all business lifetimes.
 @MainActor public final class FullscreenToolPanelController {
     private let host: HostSession
     private let domains: EmbeddedModules?
@@ -59,46 +61,49 @@ private struct ToolPresentation: Equatable {
     private var requestOpen: ((FullscreenToolKind) -> Void)?
     private var requestClose: (() -> Void)?
     private var permitted: (() -> Bool)?
-    private var dragOrigin: SurfaceRect?
     private let display = SurfaceDisplay()
-    private var material: PanelGlassMaterial?
     private var presentedLayout: SurfaceLayout?
     private var presentedNotesHeight: Double?
+    private var refitScheduled = false
+    private var concealedForCapture = false
 
     public init(host: HostSession, domains: EmbeddedModules?) {
         self.host = host
         self.domains = domains
     }
 
-    public func show(on screen: ScreenGeometry, expanded: FullscreenToolKind?, presentationID: UUID? = nil, confirmedControls: [SurfaceRect] = [],
+    public func show(on screen: ScreenGeometry, expanded: FullscreenToolKind?, presentationID: UUID? = nil,
+                     confirmedControls: [SurfaceRect] = [], concealedForCapture: Bool = false,
                      permitInteraction: @escaping () -> Bool = { true },
                      open: @escaping (FullscreenToolKind) -> Void, close: @escaping () -> Void) {
         guard let cutouts = displayObstructions(on: screen) else { hide(); return }
         let obstructions = confirmedControls + cutouts
-        let settings = host.panelPresentationSettings(on: screen.id)
+        let settings = settings(on: screen.id)
         guard host.isRunning, !host.configuration.surfaceHidden, let domains, permitInteraction(),
-              let workspace = workspace(on: screen, settings: settings, domains: domains),
-              let frame = settings.fullscreenToolFrame(on: screen, expanded: expanded != nil, count: 1,
+              let workspace = workspace(on: screen, settings: settings, domains: domains) else { hide(); return }
+        let tools = workspace.visibleModuleIDs.compactMap(FullscreenToolKind.init(moduleID:))
+        guard let frame = settings.fullscreenToolFrame(on: screen, expanded: expanded != nil, count: tools.count,
                   confirmedControls: obstructions, workspace: workspace) else { hide(); return }
-        let next = ToolPresentation(display: screen.id, presentationID: presentationID,
-                                    expanded: expanded == nil ? nil : .workspace, tools: [.workspace])
+        let next = ToolPresentation(display: screen.id, presentationID: presentationID, expanded: expanded,
+                                    tools: tools, edge: settings.edge ?? .right)
         let panel = window ?? makePanel()
         window = panel
         requestOpen = open; requestClose = close; permitted = permitInteraction
+        let prior = state
         let geometryChanged = self.screen != screen || controls != obstructions
-        self.screen = screen
-        controls = obstructions
+        self.screen = screen; controls = obstructions
+        self.concealedForCapture = concealedForCapture
         display.id = screen.id; display.primaryID = screen.id
-        // This temporary tool surface retains its established upright layout;
-        // it never changes the user's ordinary desktop edge or reservation.
-        display.presentationEdge = .right
-        display.referenceHeight = screen.visibleFrame.height
+        display.presentationEdge = next.edge
+        display.referenceHeight = workspace.viewportHeight
+        display.referenceWidth = workspace.width
         display.content = .toolsOnly; display.secondary = false; display.sizeForm = .full
+        display.spaceCount = 0; display.spaceCountResolved = true
         if state != next || geometryChanged {
             state = next
-            dragOrigin = nil
             generation = UUID()
             let binding = generation
+            display.revealModuleID = expanded?.moduleID
             let view = FullscreenToolPanelView(host: host, domains: domains, state: next, display: display,
                 permit: { [weak self] in self?.isCurrent(binding) == true },
                 open: { [weak self] tool in
@@ -107,9 +112,6 @@ private struct ToolPresentation: Equatable {
                 }, close: { [weak self] in
                     guard let self, isCurrent(binding) else { return }
                     requestClose?()
-                }, move: { [weak self] gesture in
-                    guard let self, isCurrent(binding) else { return }
-                    move(gesture)
                 })
             let content = ToolHostingView(rootView: view)
             content.sizingOptions = []
@@ -117,48 +119,16 @@ private struct ToolPresentation: Equatable {
             let container = NSView()
             container.wantsLayer = true
             container.layer?.cornerCurve = .continuous
-            container.layer?.cornerRadius = next.expanded == nil ? 9 : 12
+            container.layer?.cornerRadius = FullscreenRailMetrics.cornerRadius
             container.layer?.masksToBounds = true
-            if next.expanded != nil {
-                let backdrop = PanelGlassMaterial(frame: .zero)
-                backdrop.material = .popover
-                backdrop.blendingMode = .behindWindow
-                backdrop.state = .active
-                material = backdrop
-                backdrop.translatesAutoresizingMaskIntoConstraints = false
-                container.addSubview(backdrop)
-                NSLayoutConstraint.activate([
-                    backdrop.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-                    backdrop.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-                    backdrop.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-                    backdrop.topAnchor.constraint(equalTo: container.topAnchor, constant: -FullscreenWorkspaceLayout.headerHeight)
-                ])
-                presentedLayout = workspace.content
-                display.updateMaterial = { [weak self, weak backdrop] layout, notesHeight in
-                    guard let self, let backdrop, binding == generation, state?.expanded != nil else { return }
-                    let extentChanged = presentedLayout?.contentHeight != layout.contentHeight || presentedNotesHeight != notesHeight
-                    presentedLayout = layout
-                    presentedNotesHeight = notesHeight
-                    backdrop.configure(size: backdrop.bounds.size, layout: layout,
-                                       settings: host.panelPresentationSettings(on: next.display))
-                    if extentChanged {
-                        // Refine the existing temporary surface as a note grows or
-                        // collapses, retaining its editor, focus and domain instance.
-                        DispatchQueue.main.async { [weak self] in
-                            guard let self, binding == generation, dragOrigin == nil,
-                                  let screen = self.screen, let domains = self.domains,
-                                  state?.expanded != nil, permitted?() == true else { return }
-                            let settings = host.panelPresentationSettings(on: screen.id)
-                            guard let workspace = self.workspace(on: screen, settings: settings, domains: domains),
-                                  let frame = settings.fullscreenToolFrame(on: screen, expanded: true, count: 1,
-                                      confirmedControls: controls, workspace: workspace),
-                                  window?.frame != frame.nsRect else { return }
-                            window?.setFrame(frame.nsRect, display: true)
-                        }
-                    }
-                }
-            } else {
-                material = nil; presentedLayout = nil; presentedNotesHeight = nil; display.updateMaterial = nil
+            presentedLayout = workspace.content
+            presentedNotesHeight = nil
+            display.updateMaterial = { [weak self] layout, notesHeight in
+                guard let self, binding == generation, state?.expanded != nil else { return }
+                let changed = presentedLayout?.contentHeight != layout.contentHeight ||
+                    presentedLayout?.contentWidth != layout.contentWidth || presentedNotesHeight != notesHeight
+                presentedLayout = layout; presentedNotesHeight = notesHeight
+                if changed { scheduleRefit(binding: binding) }
             }
             container.addSubview(content)
             NSLayoutConstraint.activate([
@@ -174,14 +144,62 @@ private struct ToolPresentation: Equatable {
                 panel.interactionInvalidated = { [weak self] in self?.hide() }
             }
         }
-        if dragOrigin == nil, panel.frame != frame.nsRect { panel.setFrame(frame.nsRect, display: true) }
+        let changesState = prior?.expanded != next.expanded && prior?.display == next.display &&
+            prior?.edge == next.edge && prior?.presentationID == next.presentationID
+        let animate = changesState && panel.isVisible && !concealedForCapture && !captureIsActive &&
+            !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        place(frame, animate: animate)
         panel.contentView?.layoutSubtreeIfNeeded()
-        if let material {
-            material.configure(size: material.bounds.size, layout: presentedLayout ?? workspace.content, settings: settings)
-        }
+        // A pixel capture temporarily conceals this same surface, retaining expanded
+        // state and controls. It never closes or recreates the capture session.
+        panel.alphaValue = concealedForCapture ? 0 : 1
+        panel.ignoresMouseEvents = concealedForCapture
         if !panel.isVisible { panel.orderFront(nil) }
-        display.interactionVisible = panel.isVisible
-        domains.setFullscreenInteractionVisible(panel.isVisible && next.expanded != nil)
+        display.interactionVisible = panel.isVisible && !concealedForCapture
+        domains.setFullscreenInteractionVisible(panel.isVisible)
+    }
+
+    private func settings(on id: String) -> DisplaySettings {
+        var settings = host.panelPresentationSettings(on: id)
+        settings.edge = settings.edge ?? host.configuration.edge
+        return settings
+    }
+
+    private var captureIsActive: Bool {
+        #if canImport(NearpaneTray)
+        domains?.tray.captureSelection != nil
+        #else
+        false
+        #endif
+    }
+
+    private func place(_ frame: SurfaceRect, animate: Bool = false) {
+        guard let window, window.frame != frame.nsRect else { return }
+        if animate {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = FullscreenRailMetrics.transitionDuration
+                context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                window.animator().setFrame(frame.nsRect, display: true)
+            }
+        } else { window.setFrame(frame.nsRect, display: true) }
+    }
+
+    private func scheduleRefit(binding: UUID) {
+        guard !refitScheduled else { return }
+        refitScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            refitScheduled = false
+            guard binding == generation, let screen, let state, let domains,
+                  state.expanded != nil, permitted?() == true else { return }
+            let settings = settings(on: screen.id)
+            guard let workspace = workspace(on: screen, settings: settings, domains: domains),
+                  let frame = settings.fullscreenToolFrame(on: screen, expanded: true, count: state.tools.count,
+                      confirmedControls: controls, workspace: workspace) else { return }
+            display.referenceHeight = workspace.viewportHeight
+            display.referenceWidth = workspace.width
+            place(frame)
+        }
     }
 
     /// The display's own insets and unobscured wings are public geometry. Avoid the actual
@@ -212,37 +230,42 @@ private struct ToolPresentation: Equatable {
     }
 
     private func workspace(on screen: ScreenGeometry, settings: DisplaySettings, domains: EmbeddedModules) -> FullscreenWorkspaceLayout? {
-        let showsNotebook = host.registry.manifests.contains { $0.id == BuiltinCatalog.memo }
-            && host.registry.preferences.contains { $0.id == BuiltinCatalog.memo && $0.enabled }
+        let enabled = host.registry.preferences.filter { preference in
+            preference.enabled && host.registry.manifests.contains { $0.id == preference.id }
+        }.map(\.id)
+        let showsNotebook = enabled.contains(BuiltinCatalog.memo)
+        let noteWidth = settings.edge?.isHorizontal == true ? 240
+            : WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)
         return FullscreenWorkspaceLayout(on: screen, settings: settings,
-            enabledModuleIDs: host.registry.preferences.filter(\.enabled).map(\.id),
-            pinnedCount: host.registry.pinnedModules.count, expandedSample: host.registry.expandedID != nil,
+            enabledModuleIDs: enabled, pinnedCount: host.registry.pinnedModules.count,
+            expandedSample: host.registry.expandedID != nil,
             voiceCompact: domains.voiceCompact, trayRows: domains.trayRowCount,
             trayFeedbackHeight: domains.trayFeedbackHeight, lyricsHeight: domains.lyricsHeight,
-            notesHeight: showsNotebook
-                ? domains.notebook.sidebarHeight(width: WorkbenchVisualPolicy.width(in: screen.visibleFrame.width, settings: settings)) : 44,
+            notesHeight: showsNotebook ? domains.notebook.sidebarHeight(width: noteWidth) : 44,
             notesMinimumHeight: showsNotebook ? domains.notebook.sidebarMinimumHeight : 80,
             voiceMinimumHeight: domains.voiceMinimumHeight)
     }
 
     private func isCurrent(_ binding: UUID) -> Bool {
-        guard binding == generation, window?.isVisible == true, host.isRunning, !host.configuration.surfaceHidden,
+        guard binding == generation, window?.isVisible == true, !concealedForCapture,
+              host.isRunning, !host.configuration.surfaceHidden,
               let state, let screen, let domains, permitted?() == true else { return false }
         let prefs = host.configuration.displays[state.display]?.fullscreenTools ?? .init()
-        return prefs.enabled && workspace(on: screen, settings: host.panelPresentationSettings(on: state.display), domains: domains) != nil
+        return prefs.enabled && workspace(on: screen, settings: settings(on: state.display), domains: domains) != nil
     }
 
     public func hide() {
         guard state != nil else { return }
         generation = UUID()
-        display.interactionVisible = false; display.updateMaterial = nil
+        display.interactionVisible = false; display.updateMaterial = nil; display.revealModuleID = nil
         domains?.setFullscreenInteractionVisible(false)
         (window as? ToolPanel)?.withdrawEditing()
         window?.orderOut(nil)
         window?.contentView = nil
-        material = nil; presentedLayout = nil; presentedNotesHeight = nil
-        state = nil; screen = nil; controls = []; dragOrigin = nil
+        presentedLayout = nil; presentedNotesHeight = nil
+        state = nil; screen = nil; controls = []
         requestOpen = nil; requestClose = nil; permitted = nil
+        concealedForCapture = false
     }
 
     private func makePanel() -> NSPanel {
@@ -259,36 +282,11 @@ private struct ToolPresentation: Equatable {
         panel.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces, .transient, .ignoresCycle]
         return panel
     }
-
-    private func move(_ gesture: ToolMove) {
-        guard let screen, let window, state?.expanded != nil else { return }
-        let current = SurfaceRect(window.frame)
-        switch gesture {
-        case .begin: dragOrigin = current
-        case let .offset(x, y, commit):
-            var proposed = dragOrigin ?? current
-            proposed.x += x; proposed.y += y
-            guard let placed = FloatingToolSurface(anchor: proposed).placement(safe: screen.visibleFrame, confirmedControls: controls)
-            else { dragOrigin = nil; return }
-            window.setFrame(placed.nsRect, display: true)
-            if commit {
-                dragOrigin = nil
-                var settings = host.configuration.displays[screen.id] ?? DisplaySettings()
-                settings.saveFullscreenToolFrame(placed, on: screen)
-                host.setDisplaySettings(settings, id: screen.id)
-            }
-        }
-    }
 }
 
 private extension SurfaceRect {
     init(_ rect: CGRect) { self.init(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height) }
     var nsRect: CGRect { CGRect(x: x, y: y, width: width, height: height) }
-}
-
-private enum ToolMove {
-    case begin
-    case offset(Double, Double, commit: Bool)
 }
 
 private final class ToolHostingView: NSHostingView<FullscreenToolPanelView> {
@@ -301,79 +299,111 @@ private struct FullscreenToolPanelView: View {
     let domains: EmbeddedModules, state: ToolPresentation
     let display: SurfaceDisplay
     let permit: @MainActor () -> Bool
-    let open: (FullscreenToolKind) -> Void, close: () -> Void, move: (ToolMove) -> Void
+    let open: (FullscreenToolKind) -> Void, close: () -> Void
+
+    private var settings: DisplaySettings { host.panelPresentationSettings(on: state.display) }
+    private var activeCapture: Bool {
+        #if canImport(NearpaneTray)
+        domains.tray.captureSelection != nil
+        #else
+        false
+        #endif
+    }
+    private var collapseGlyph: String {
+        switch state.edge {
+        case .left: "chevron.left"
+        case .right: "chevron.right"
+        case .top: "chevron.up"
+        case .bottom: "chevron.down"
+        }
+    }
+
     var body: some View {
         Group {
             if state.expanded != nil {
                 VStack(spacing: 0) {
-                    HStack(spacing: 8) {
-                        ToolDragHandle(move: move).frame(width: 22, height: 28).help("拖动浮层")
-                        Text("工具").font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
-                        Spacer(minLength: 4)
-                        Button { if permit() { close() } } label: {
-                            Image(systemName: "xmark").font(.system(size: 11, weight: .medium)).frame(width: 28, height: 28)
-                        }.buttonStyle(.plain).help("收起浮层")
-                            .accessibilityLabel("收起浮层").accessibilityIdentifier("np.fullscreen.close")
-                    }.padding(.horizontal, 6).frame(height: FullscreenWorkspaceLayout.headerHeight)
-                        .background(.regularMaterial)
+                    if state.edge != .bottom { collapseRow }
                     EdgeSurfaceView(host: host, modules: domains, display: display)
                         .accessibilityIdentifier("np.fullscreen.workspace")
+                    if state.edge == .bottom { collapseRow }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
-                Button { if permit() { open(.workspace) } } label: {
-                    Label("打开工具", systemImage: "rectangle.stack")
-                        .font(.system(size: 11, weight: .medium))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("打开已启用的工具")
-                    .accessibilityIdentifier("np.fullscreen.open.workspace")
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9))
+                let horizontal = state.edge.isHorizontal
+                let layout = horizontal ? AnyLayout(HStackLayout(spacing: FullscreenRailMetrics.gap))
+                    : AnyLayout(VStackLayout(spacing: FullscreenRailMetrics.gap))
+                ScrollView(horizontal ? .horizontal : .vertical) {
+                    layout {
+                        ForEach(state.tools, id: \.rawValue) { tool in railControl(tool) }
+                    }.padding(FullscreenRailMetrics.padding)
+                }
+                .scrollIndicators(.hidden)
+                .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius, settings: settings.glass) }
+                .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
+                .accessibilityIdentifier("np.fullscreen.rail")
+                #if canImport(NearpaneTray)
+                .trayCaptureControlLevel(active: activeCapture)
+                #endif
             }
-        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .disabled(!display.interactionVisible)
+        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
         .productAccent(host.configuration.accent)
+        .nativeVerificationAccessibility()
+    }
+
+    private var collapseRow: some View {
+        HStack(spacing: 0) {
+            if state.edge != .left { Spacer(minLength: 0) }
+            Button { if permit() { close() } } label: {
+                Image(systemName: collapseGlyph)
+                    .font(.system(size: 13, weight: .semibold))
+                    .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
+                    .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(FullscreenRailButtonStyle())
+            .background { SurfaceGlass(radius: 10, settings: settings.glass) }
+            .help("收起为精简侧栏").accessibilityLabel("收起为精简侧栏")
+            .accessibilityIdentifier("np.fullscreen.close")
+            if state.edge == .left { Spacer(minLength: 0) }
+        }.padding(.horizontal, FullscreenRailMetrics.padding)
+            .frame(height: FullscreenWorkspaceLayout.headerHeight)
+    }
+
+    @ViewBuilder private func railControl(_ tool: FullscreenToolKind) -> some View {
+        #if canImport(NearpaneTray)
+        if tool == .capture, activeCapture {
+            TrayCaptureCancelControl(module: domains.tray, size: FullscreenRailMetrics.controlSide, permitsAction: permit)
+        } else { openControl(tool) }
+        #else
+        openControl(tool)
+        #endif
+    }
+
+    private func openControl(_ tool: FullscreenToolKind) -> some View {
+        let identity: (String, String) = switch tool {
+        case .capture: ("camera", "截图与文件板")
+        case .lyrics: ("music.note", "音乐板")
+        case .voice: ("waveform", "语音板")
+        case .notes: ("square.and.pencil", "随手记")
+        case .clock: ("clock", "时钟")
+        case .workspace: ("rectangle.stack", "工具板")
+        }
+        return Button { if permit() { open(tool) } } label: {
+            Image(systemName: identity.0).font(.system(size: 16, weight: .regular))
+                .frame(width: FullscreenRailMetrics.controlSide, height: FullscreenRailMetrics.controlSide)
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }.buttonStyle(FullscreenRailButtonStyle())
+            .help("展开" + identity.1).accessibilityLabel("展开" + identity.1)
+            .accessibilityIdentifier("np.fullscreen.open." + tool.rawValue)
     }
 }
 
-private struct ToolDragHandle: NSViewRepresentable {
-    let move: (ToolMove) -> Void
-    func makeNSView(context: Context) -> DragView { DragView() }
-    func updateNSView(_ view: DragView, context: Context) { view.move = move }
-
-    final class DragView: NSView {
-        var move: ((ToolMove) -> Void)?
-        private var origin: NSPoint?
-        override var needsPanelToBecomeKey: Bool { false }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override init(frame: NSRect) {
-            super.init(frame: frame)
-            setAccessibilityElement(true)
-            setAccessibilityRole(.slider)
-            setAccessibilityLabel("移动浮层")
-            setAccessibilityIdentifier("np.fullscreen.move")
+private struct FullscreenRailButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(.primary.opacity(configuration.isPressed ? 0.14 : 0.045))
         }
-        required init?(coder: NSCoder) { nil }
-        override func draw(_ dirtyRect: NSRect) {
-            NSColor.secondaryLabelColor.setFill()
-            for x in [-2.5, 2.5] {
-                for y in [-5.0, 0.0, 5.0] {
-                    NSBezierPath(ovalIn: NSRect(x: bounds.midX+x-1, y: bounds.midY+y-1, width: 2, height: 2)).fill()
-                }
-            }
-        }
-        override func mouseDown(with event: NSEvent) {
-            origin = window?.convertPoint(toScreen: event.locationInWindow)
-            move?(.begin)
-        }
-        private func sendOffset(_ event: NSEvent, commit: Bool) {
-            guard let origin, let point = window?.convertPoint(toScreen: event.locationInWindow) else { return }
-            move?(.offset(point.x-origin.x, point.y-origin.y, commit: commit))
-            if commit { self.origin = nil }
-        }
-        override func mouseDragged(with event: NSEvent) { sendOffset(event, commit: false) }
-        override func mouseUp(with event: NSEvent) { sendOffset(event, commit: true) }
-        override func accessibilityPerformIncrement() -> Bool { move?(.offset(16, 0, commit: true)); return true }
-        override func accessibilityPerformDecrement() -> Bool { move?(.offset(-16, 0, commit: true)); return true }
-        override func accessibilityIsIgnored() -> Bool { false }
     }
 }

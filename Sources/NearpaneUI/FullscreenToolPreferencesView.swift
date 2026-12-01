@@ -16,29 +16,12 @@ struct FullscreenToolPreferencesView: View {
 
     var body: some View {
         Section("原生全屏") {
+            Toggle("在全屏中显示精简侧栏", isOn: preference(\.enabled))
+                .accessibilityIdentifier("np.fullscreen.enabled")
+            Text("精简侧栏贴在同一屏幕边缘。点击图标展开原来的工具板，再次收起时保留截图和音乐状态；全屏时不显示 Spaces，也不预留桌面空间。")
+                .font(.caption).foregroundStyle(.secondary)
             if let status = host.fullscreenStatus[display] {
                 Text(status).font(.caption).foregroundStyle(.secondary)
-            }
-            Toggle("显示精简工具状态条", isOn: preference(\.enabled))
-                .accessibilityIdentifier("np.fullscreen.enabled")
-            if host.configuration.displays[display]?.fullscreenTools.enabled == true {
-                Picker("状态条位置", selection: preference(\.corner)) {
-                    Text("左上").tag(FullscreenStripCorner.topLeft)
-                    Text("右上").tag(FullscreenStripCorner.topRight)
-                    Text("左下").tag(FullscreenStripCorner.bottomLeft)
-                    Text("右下").tag(FullscreenStripCorner.bottomRight)
-                }
-                if host.configuration.displays[display]?.toolAnchor != nil {
-                    Button("恢复浮层默认位置") {
-                        var latest = host.configuration.displays[display] ?? DisplaySettings()
-                        latest.toolAnchor = nil
-                        host.setDisplaySettings(latest, id: display)
-                    }
-                }
-                Text("确认全屏后，点击状态条展开已启用的工具。模块顺序与侧栏一致；Spaces 在全屏时收起。")
-                    .font(.caption).foregroundStyle(.secondary)
-                Text("关闭浮层只收起界面，正在进行的收音等操作仍由对应模块控制。")
-                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
