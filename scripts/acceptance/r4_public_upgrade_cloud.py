@@ -127,7 +127,15 @@ def prepare_predecessor(session, identity, release, work):
                 upgrade.until(has_button, 30)
                 action = session.ui(live, window, "press", control)
                 require(action["issued"] and action["axError"] == 0, "Predecessor module action failed")
-                upgrade.until(lambda: upgrade.TRAY in modules()[prefix], 95)
+                if verb == "delete":
+                    _, generation = upgrade.active_root(session.root)
+                    root = generation / "Nearpane/Modules"
+                    def removed():
+                        marker = root / (upgrade.TRAY + ".removed")
+                        return (not os.path.lexists(root / "Installed" / upgrade.TRAY)
+                                and upgrade.regular(marker).read_bytes() == b"removed\n")
+                    upgrade.until(removed, 95)
+                require(upgrade.until(lambda: upgrade.TRAY in modules()[prefix], 95), "Original module state incomplete")
                 upgrade.dump(OUTPUT / ("original-" + verb + ".json"), dict(window=window, live=live,
                              action={k: action[k] for k in ("identifier","axError","actionUptime")}, modules=modules()))
     finally:
@@ -155,7 +163,9 @@ def measure(args):
     stage = "candidate"
     try:
         with tempfile.TemporaryDirectory(prefix="nearpane-public-upgrade-") as temp:
-            work = Path(temp).resolve()
+            private_root = Path(temp).resolve()
+            work = private_root / "candidate"
+            work.mkdir()
             release, subject = original_candidate(work, frozen, token, source)
             go = json.loads(upgrade.cmd("git", "-C", ROOT, "show", PREDECESSORS[args.build] + ":website/release.json"))
             require(go["build"] == args.build, "Wrong public GO")
@@ -172,7 +182,7 @@ def measure(args):
             stage = "original-module-and-content"
             prepare_predecessor(session, old, release, work)
             driver = [sys.executable, "-B", str(SCRIPTS / "r4_install_upgrade.py")]
-            evidence = work / "upgrade"
+            evidence = private_root / "profile-observations"
             common = ["--candidate", work, "--candidate-source", frozen, "--evidence", evidence]
             for phase in ("begin", "install-dmg", "installed"):
                 stage = phase
