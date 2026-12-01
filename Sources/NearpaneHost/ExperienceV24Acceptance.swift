@@ -493,8 +493,9 @@ import RiftletCore
             }
             try await picture(restingControlsVisible ? "10a-paused-lyrics-voiceover-controls" : "10a-paused-lyrics-quiet", window)
             guard let musicFrame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).first(where: {
-                $0.identifier == "nearpane-lyrics-card" && ["AXScrollArea", "AXGroup"].contains($0.role) &&
-                    $0.frame.map { window.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
+                $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
+                    $0.frame.map { $0.width > 20 && $0.height > 20 &&
+                        window.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
             })?.frame else {
                 checks.append(["name": "mounted-music-board-native-tree", "passed": false,
                     "detail": UnifiedWorkbenchAcceptance.nativeAccessibilityDiagnostics(in: window)])
@@ -590,7 +591,7 @@ import RiftletCore
                           let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: ordinary),
                           ordinary.frame.insetBy(dx: -0.5, dy: -0.5).contains(camera) else { return false }
                     return UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: ordinary).contains {
-                        $0.identifier == "nearpane-lyrics-card" && ["AXScrollArea", "AXGroup"].contains($0.role) &&
+                        $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
                             $0.frame.map { $0.width > 20 && $0.height > 20 &&
                                 ordinary.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
                     }
