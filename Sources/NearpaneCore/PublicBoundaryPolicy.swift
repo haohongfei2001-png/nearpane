@@ -91,6 +91,37 @@ public enum PublicBoundaryPolicy {
         return .init(x: min(max(original.x, fallback.x), fallback.x + fallback.width - width),
                      y: min(max(original.y, fallback.y), fallback.y + fallback.height - height), width: width, height: height)
     }
+
+    /// A completed restoration needs no AX write. The caller must positively
+    /// confirm the original AX element is currently an ordinary window, obtain
+    /// each sample from one exact, unique WindowServer row and verify the recorded
+    /// application's code identity between the two fresh reads. Unknown fullscreen
+    /// state is insufficient: its temporary frame may equal the original geometry.
+    public static func recoveryAlreadyCompleted(_ record: PublicBoundaryRecord,
+                                               before: PublicBoundaryRecoverySample?, after: PublicBoundaryRecoverySample?,
+                                               visibleAreas: [SurfaceRect], ordinaryConfirmed: Bool,
+                                               readableAXFrame: SurfaceRect? = nil) -> Bool {
+        guard record.valid, ordinaryConfirmed, let before, let after,
+              before.pid == record.pid, after.pid == record.pid,
+              before.launch == record.launch, after.launch == record.launch,
+              before.window == record.window, after.window == record.window,
+              before.frame.geometry.isValid, after.frame.geometry.isValid,
+              before.frame == after.frame,
+              let target = recoveryTarget(record.original, visibleAreas: visibleAreas) else { return false }
+        guard close(before.frame, target) else { return false }
+        return readableAXFrame.map { $0.geometry.isValid && close($0, target) } ?? true
+    }
+}
+
+public struct PublicBoundaryRecoverySample: Equatable, Sendable {
+    public let pid: Int32
+    public let launch: UInt64
+    public let window: UInt32
+    public let frame: SurfaceRect
+
+    public init(pid: Int32, launch: UInt64, window: UInt32, frame: SurfaceRect) {
+        self.pid = pid; self.launch = launch; self.window = window; self.frame = frame
+    }
 }
 
 /// No window titles or document contents are persisted. Process birth and the

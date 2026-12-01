@@ -371,7 +371,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         do {
             try load()
             guard entries.isEmpty || trusted else { return report("等待辅助功能授权，以恢复尚未还原的窗口。") }
-            try restore(windows: snapshot(processes), visibleAreas: visibleAreas)
+            try restore(windows: entries.isEmpty ? [] : snapshot(processes), visibleAreas: visibleAreas)
             if entries.isEmpty, lease >= 0 { _ = flock(lease, LOCK_UN); _ = Darwin.close(lease); lease = -1; loaded = false }
             return report(entries.isEmpty ? "窗口已还原，避让已停止。" : recoveryMessage())
         } catch {
@@ -423,6 +423,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
 
     private func restore(windows: [Window], visibleAreas: [SurfaceRect]) throws {
         recoveryReasons.removeAll()
+        try retireCompletedRecoveries(windows: windows, visibleAreas: visibleAreas)
         let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
         for (key, record) in entries {
             if record.isClosed(windowLookup(record.window)) {
@@ -474,6 +475,71 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
             catch { recoveryReasons[key] = .writeFailed }
         }
         try save()
+    }
+
+    /// AX can still confirm the retained ordinary window while failing to expose
+    /// its position/size. Stable WindowServer geometry can then prove completion
+    /// without a write. No AX ordinary proof means no retirement: a fullscreen
+    /// surface can temporarily match the old ordinary frame while retaining a
+    /// different restore frame underneath it.
+    private func retireCompletedRecoveries(windows: [Window], visibleAreas: [SurfaceRect]) throws {
+        let matches = Dictionary(uniqueKeysWithValues: windows.map { ($0.id, $0) })
+        var completed: [PublicBoundaryRecord] = []
+        for record in entries.values {
+            guard !fullscreenObservations.contains(record.id),
+                  let element = matches[record.id]?.element ?? retained[record.id],
+                  ordinary(element, forRecovery: true) else { continue }
+            do {
+                let beforeImage = try OrdinaryProcessImage.read(record.pid)
+                guard beforeImage.launch == record.launch,
+                      let first = recoveryGeometry(record.window) else { continue }
+                let before = PublicBoundaryRecoverySample(pid: first.pid, launch: beforeImage.launch,
+                    window: first.number, frame: first.frame)
+                // Avoid signing work unless this first positive observation is
+                // already at the target. It never grants permission for a write.
+                guard PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: before, after: before,
+                    visibleAreas: visibleAreas, ordinaryConfirmed: true, readableAXFrame: frame(element)) else { continue }
+                try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
+                guard let last = recoveryGeometry(record.window), ordinary(element, forRecovery: true) else { continue }
+                let finalAXFrame = frame(element)
+                let afterImage = try OrdinaryProcessImage.read(record.pid)
+                guard beforeImage == afterImage else { continue }
+                let after = PublicBoundaryRecoverySample(pid: last.pid, launch: afterImage.launch,
+                    window: last.number, frame: last.frame)
+                guard PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: before, after: after,
+                    visibleAreas: visibleAreas, ordinaryConfirmed: true, readableAXFrame: finalAXFrame) else { continue }
+                completed.append(record)
+            } catch { continue }
+        }
+        guard !completed.isEmpty else { return }
+        for record in completed { entries.removeValue(forKey: record.id) }
+        do { try save() }
+        catch {
+            // Retain both the in-memory obligation and its existing window lease
+            // until the retirement has crossed the same durable save barrier.
+            for record in completed { entries[record.id] = record }
+            throw error
+        }
+        for record in completed {
+            retained.removeValue(forKey: record.id)
+            windowLeases.removeValue(forKey: record.id)
+            previous.removeValue(forKey: record.id)
+            recoveryReasons.removeValue(forKey: record.id)
+        }
+    }
+
+    private func recoveryGeometry(_ number: UInt32) -> Surface? {
+        guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]],
+              rows.count == 1, let row = rows.first,
+              (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number,
+              (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
+              let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0,
+              let values = row[kCGWindowBounds as String] as? [String: Any],
+              let rectangle = CGRect(dictionaryRepresentation: values as CFDictionary) else { return nil }
+        let frame = SurfaceRect(x: rectangle.minX, y: rectangle.minY, width: rectangle.width, height: rectangle.height)
+        guard frame.geometry.isValid else { return nil }
+        return .init(pid: pid, number: number, frame: frame,
+                     onScreen: (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true)
     }
 
     private func verifyProcess(_ pid: Int32, launch: UInt64, bundle: String) throws {
