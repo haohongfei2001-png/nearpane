@@ -1,0 +1,110 @@
+{
+  "before": {
+    "active": "cf2d089d-80e9-42c0-b702-bdc9d464d2cd",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 4,
+      "digest": "fd1afb4c41dc64cbda743379af649aaa67c6ab4f0035803f9b74dab6e5788957",
+      "personalFiles": 0
+    },
+    "generation": [
+      16777228,
+      3111553
+    ],
+    "generations": [
+      "cf2d089d-80e9-42c0-b702-bdc9d464d2cd"
+    ],
+    "index": "f15c5609bbbc3bd30c1e4c23b402563424c6640e0493e4c306e92cda71489045",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+          "bundleTree": "4c40b6a590bc57d9bf62d88e998bf5bf7f73c38d128d1dd3f858ade28dffb5f3"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3111551
+    ]
+  },
+  "candidate": {
+    "dmgSHA256": "16d011ac8ca92d48de0e61d506d73c887692df3af3ef186aa88f45b0323394ce",
+    "identity": {
+      "build": 106,
+      "cdhash": "b65d08015d65b8e099d978b080eaf06adabcf8f7",
+      "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "host": "89ca9a9344b0316e9db2e49b980ec513a70da228f64443a2b066b18b8a0208e1",
+      "id": "com.holdsnow.nearpane.alpha",
+      "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+      "source": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+      "team": "ZB9D4T66QB",
+      "tree": "344e587e18a5f196b68150593fa654c93ac390fa757b948834bfbb82afb2894c",
+      "version": "0.1.0"
+    },
+    "modules": {
+      "com.holdsnow.nearpane.desktop": {
+        "archive": "2c46fcdf153574a50b9638d9788a48583d58a559c3ed6cd9f977686d98e4f932",
+        "bundleTree": "bc906553e246c9f84fe57bf1a2ecded6d709da703be446be2626b88e5ddea959",
+        "worker": "0dec3f32620d1417b36ef004095b1f4aa451a418d6c13dc4d62de46a05e2bbc3"
+      },
+      "com.holdsnow.nearpane.lyrictile": {
+        "archive": "635fee3978c9a86cff007da95266ebd6d614733d6fac5d9d653e6ad5d6732210",
+        "bundleTree": "9a51a260dd9504be116981d10df4ef6e9f095be9eeda6e6b1971e3d936aa1458"
+      },
+      "com.holdsnow.nearpane.riftlet": {
+        "archive": "7a5d05087fb2742e9ca7f0213195aed531062f30e2d8384739e1e068527af55e",
+        "bundleTree": "efab315ea6cade758e3863a5dd7b2948b5763647ef82e2fc11f33d90aee4cdc6"
+      }
+    },
+    "workerSHA256": "0dec3f32620d1417b36ef004095b1f4aa451a418d6c13dc4d62de46a05e2bbc3"
+  },
+  "canonicalInstallation": "/Applications/Nearpane.app",
+  "kind": "sparkle-engineering",
+  "prior": {
+    "build": 100,
+    "cdhash": "97276b9d4c89dc21a6b4a9c815980809c486e6e6",
+    "feed": "signedEngineeringHTTPS",
+    "feedDigest": "c33cee67e9ee146b24f54f5187ef74060e8a505531913a5fbb2fa590805ebc61",
+    "host": "8780747603b428928942a9fcd4236261eb7a564862f7c9b4bf7ec3af411ce514",
+    "id": "com.holdsnow.nearpane.alpha",
+    "privateMeasurement": {
+      "archiveSHA256": "2cb139bae0e4daa9035e9412cd3a66d6887c083c2a573d4d695d0cd55cf13ac0",
+      "enclosureURLSHA256": "656a50ac6caac9e560cdab9425fdbf2b49e3a543278726cfa04ca9f6cf863cad",
+      "feedAssetID": 815169640,
+      "feedSHA256": "7a1edb350cb1895a8c5b3498d78293c465021c9cb53113232db5ec09b4a2b8b5",
+      "feedURLSHA256": "c33cee67e9ee146b24f54f5187ef74060e8a505531913a5fbb2fa590805ebc61",
+      "host": "8780747603b428928942a9fcd4236261eb7a564862f7c9b4bf7ec3af411ce514",
+      "planSHA256": "447d7813efdfb407a4cd197c013e9c8bda525f41ff9895b5f5e6ebbc9fbde7f5",
+      "releaseID": 464108058,
+      "source": "e8b83b9bc78c4889538839c9e39c80f564a562e2",
+      "targetAssetID": 815046772,
+      "tree": "abdb16a0cb7a249181f6dbb7d0a0e13d475da930a410e3e75f4d23776f9159c1"
+    },
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "team": "ZB9D4T66QB",
+    "tree": "abdb16a0cb7a249181f6dbb7d0a0e13d475da930a410e3e75f4d23776f9159c1"
+  },
+  "run": "8e2b9b14-f447-491c-a612-794f3cb8a364",
+  "schema": 1,
+  "uid": 501
+}

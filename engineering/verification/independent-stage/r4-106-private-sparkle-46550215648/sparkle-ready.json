@@ -1,0 +1,31 @@
+{
+  "archiveSHA256": "2cb139bae0e4daa9035e9412cd3a66d6887c083c2a573d4d695d0cd55cf13ac0",
+  "archiveSignatureVerified": true,
+  "feedEndpoint": "signedEngineeringHTTPS",
+  "feedSHA256": "7a1edb350cb1895a8c5b3498d78293c465021c9cb53113232db5ec09b4a2b8b5",
+  "feedSignatureVerified": true,
+  "oldLive": {
+    "birthMicros": 360783,
+    "birthSeconds": 1796087156,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/Applications/Nearpane.app",
+    "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "97276b9d4c89dc21a6b4a9c815980809c486e6e6",
+    "liveSignatureValid": true,
+    "pid": 3637,
+    "uid": 501
+  },
+  "oldQuit": {
+    "birthMicros": 360783,
+    "birthSeconds": 1796087156,
+    "kernelWaitStatus": 0,
+    "normalRequestAccepted": true,
+    "pid": 3637
+  },
+  "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+  "readyBuild": 106,
+  "readyHostCDHash": "97276b9d4c89dc21a6b4a9c815980809c486e6e6",
+  "readyStatusAndInstallControl": true,
+  "readyVersion": "0.1.0",
+  "readyWindow": 35
+}
