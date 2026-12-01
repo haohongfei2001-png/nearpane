@@ -284,6 +284,8 @@ static BOOL r4Save(int descriptor,NSDictionary *report) {
 }
 // Physical operator receipts bind the original pair and HID epoch to the
 // final AX action, after potentially slow out-of-process element discovery.
+#include "r4-feedback-baseline.h"
+
 static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host) {
     NSDictionary *scope=config[@"operatorRapid"];
     if(!scope)return YES;
@@ -348,6 +350,11 @@ static int runR4Press(NSString *requestPath) {
             application=AXUIElementCreateApplication([host[@"pid"] intValue]);AXUIElementSetMessagingTimeout(application,.25f);
             double deadline=NSProcessInfo.processInfo.systemUptime+6;
             NSDictionary *selected=nil;NSString *selectedIdentifier=nil;CGRect frame=CGRectNull;
+            NSString *framePath=[output stringByAppendingPathComponent:@"feedback-frames.jsonl"];
+            BOOL armFrames=[config[@"productScenario"] isEqual:@"mixedSelection"] &&
+                [NSFileManager.defaultManager fileExistsAtPath:framePath];
+            for (NSString *idString in identifiers)
+                if (![idString hasPrefix:@"native-held-group:"] && ![idString hasPrefix:@"stage-group-select:"]) armFrames=NO;
             report[@"discoveryBudgetMS"]=@6000;report[@"attributeTimeoutMS"]=@250;report[@"prePressRediscoveries"]=@0;
             do {
                 if(!r4HostMatches(host)){report[@"reason"]=@"parentChanged";break;}
@@ -376,6 +383,26 @@ static int runR4Press(NSString *requestPath) {
                         report[@"reason"]=buttons?@"buttonMissingOrAmbiguous":@"accessibilityTreeIncomplete";
                     } else {report[@"reason"]=@"panelAXGeometryUnconfirmed";report[@"panelFrameRead"]=@(error);}
                 } else report[@"reason"]=@"panelIdentityOrVisibilityUnconfirmed";
+                if (selected && armFrames) {
+                    // Keep the ordinary discovery deadline. Read the actual original control and reacquire it
+                    // through all normal AX/CG/owner checks after the independent pre-input observation.
+                    armFrames=NO;
+                    CGRect card=CGRectNull; AXError frameError=kAXErrorFailure;
+                    double began=NSProcessInfo.processInfo.systemUptime,limit=MIN(began+2.5,deadline-.75);
+                    NSDictionary *match=nil;
+                    if (r4Rect((__bridge AXUIElementRef)selected[@"element"],&card,&frameError)) {
+                        do {
+                            match=r4CleanBaseline(r4RecentRawFrames(framePath),host,nonce,frame,card,NSProcessInfo.processInfo.systemUptime);
+                            if (match || !r4HostMatches(host)) break;
+                            pump(.04);
+                        } while (NSProcessInfo.processInfo.systemUptime<limit);
+                    }
+                    report[@"feedbackPreparation"]=@{@"beganUptime":@(began),@"endedUptime":@(NSProcessInfo.processInfo.systemUptime),
+                        @"cleanBaseline":match ?: (id)NSNull.null,@"panel":r4Frame(frame),
+                        @"card":CGRectIsNull(card)?(id)NSNull.null:r4Frame(card)};
+                    selected=nil;
+                    continue;
+                }
                 if(selected) {
                     NSData *freshBytes=nil;r4ReadFile(configuration,&freshBytes);
                     NSMutableDictionary *last=[NSMutableDictionary dictionary];CGRect freshFrame=CGRectNull;

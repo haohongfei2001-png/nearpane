@@ -149,6 +149,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     }
     private var priorBounds: CGRect?
     private var priorScopeUptime = Double.infinity
+    private var firstCallback = true
     init?(panel: Panel, strip: CGRect, nonce: String, queue: DispatchQueue, cover: DockCover?, excludingPanel: Bool, captureID: UUID) {
         self.queue = queue; self.cover = cover; self.excludingPanel = excludingPanel; self.captureID = captureID
         let low = ProcessInfo.processInfo.systemUptime, ticks = mach_absolute_time()
@@ -160,12 +161,22 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         offsetHigh = high - Double(ticks) * factor
         self.panel = panel; self.strip = strip; self.nonce = nonce
     }
+    // On a static scene the first complete buffer can be the only pre-click image.
+    // Establish this sink's own earlier CG read immediately before starting its filter.
+    func prime() {
+        queue.sync {
+            priorBounds = panel.unobscured(strip, comparing: cover)
+            priorScopeUptime = ProcessInfo.processInfo.systemUptime
+            if priorBounds != nil { scopeRevision += 1 }
+        }
+    }
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         emit(["status":"UNAVAILABLE","reason":"captureStopped","code":(error as NSError).code])
     }
     func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
         callbacks += 1
-        let before = priorBounds, readStart = priorScopeUptime
+        let before = priorBounds, readStart = priorScopeUptime, primed = firstCallback
+        firstCallback = false
         priorBounds = panel.unobscured(strip, comparing: cover)
         priorScopeUptime = ProcessInfo.processInfo.systemUptime
         if before != priorBounds { scopeRevision += 1 }
@@ -182,7 +193,7 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         defer { CVPixelBufferUnlockBaseAddress(image, .readOnly) }
         let callback = ProcessInfo.processInfo.systemUptime, low = Double(ticks)*factor+offsetLow
         let high = Double(ticks)*factor+offsetHigh
-        guard readStart <= low, low <= callback, callback-low < 0.15, let base = CVPixelBufferGetBaseAddress(image) else { return }
+        guard readStart <= low, (!primed || low-readStart < 0.15), low <= callback, callback-low < 0.15, let base = CVPixelBufferGetBaseAddress(image) else { return }
         lastTicks = ticks
         let bytes = base.assumingMemoryBound(to: UInt8.self), stride = CVPixelBufferGetBytesPerRow(image)
         var top = [Int](), bottom = [Int](), lightTop = [Int](), lightBottom = [Int]()
@@ -437,11 +448,13 @@ private final class Frames: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
                                          configuration:config,delegate:without)
                     try other.addStreamOutput(without,type:.screen,sampleHandlerQueue:queue)
                     inventory("beforeExclusionStart", captureID)
+                    without.prime()
                     try await other.startCapture()
                     inventory("afterExclusionStart", captureID)
                     exclusion = other; exclusionSink = without
                 }
                 inventory("beforeDisplayStart", captureID)
+                sink.prime()
                 do { try await stream.startCapture() }
                 catch { try? await exclusion?.stopCapture(); throw error }
                 inventory("afterDisplayStart", captureID)
