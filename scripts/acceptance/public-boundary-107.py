@@ -224,7 +224,8 @@ class Runner:
 
     def scene(self):
         allowed = [value for value in (self.target.pid if self.target else None, self.host["pid"] if self.host else None) if value]
-        return self.native("scene", allowedPIDs=allowed)
+        tracked = [item["target"]["pid"] for item in self.hidden]
+        return self.native("scene", allowedPIDs=allowed, trackedPIDs=tracked)
 
     def isolate_desktop(self):
         scene = self.scene()
@@ -233,6 +234,8 @@ class Runner:
         require(not scene["hostProcesses"], "A Nearpane Host is already running; this runner never stops a daily Host", Blocked)
         self.original_front = scene["frontmost"]
         foreign_pids = {row["pid"] for row in scene["foreignVisibleOrdinaryWindows"]}
+        require(foreign_pids.issubset({app["pid"] for app in scene["applications"]}),
+                "A visible ordinary-window owner has no verified application identity", Blocked)
         require(not foreign_pids or self.args.temporarily_hide_other_apps,
                 "Other ordinary windows are visible; use an exclusive desktop or the explicit hide option", Blocked)
         for app in scene["applications"]:

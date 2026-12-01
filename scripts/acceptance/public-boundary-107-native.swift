@@ -66,24 +66,32 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
                                 $0.executableURL?.lastPathComponent == "NearpaneHost")
         }
     }
-    static func scene(_ allowed: Set<pid_t>) throws -> [String: Any] {
+    static func scene(_ allowed: Set<pid_t>, tracked: Set<pid_t>) throws -> [String: Any] {
         try console()
         let applications = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && !$0.isTerminated }
-        var appRows: [[String: Any]] = []
-        for app in applications {
-            var row = try pin(app)
-            row["hidden"] = app.isHidden
-            appRows.append(row)
-        }
         guard let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]] else { throw Refusal("WindowServerInventoryUnavailable") }
         var foreign: [[String: Any]] = []
+        var visibleOwners = Set<pid_t>()
         for row in rows {
             guard (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
-                  let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, !allowed.contains(pid),
+                  let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value,
                   let number = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value else { continue }
             if let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy != .regular { continue }
+            visibleOwners.insert(pid)
+            if allowed.contains(pid) { continue }
             foreign.append(["pid": pid, "windowID": number])
+        }
+        // Only apps that occupy this scene, plus the exact previously hidden
+        // generations, participate in isolation. An unrelated background app
+        // may legitimately retain an older code-sign clone after an update.
+        // Its absence from this pin list never erases a visible CG owner.
+        let relevant = visibleOwners.union(tracked)
+        var appRows: [[String: Any]] = []
+        for app in applications where relevant.contains(app.processIdentifier) {
+            var row = try pin(app)
+            row["hidden"] = app.isHidden
+            appRows.append(row)
         }
         let current = NSWorkspace.shared.frontmostApplication
         return ["applications": appRows, "foreignVisibleOrdinaryWindows": foreign,
@@ -209,7 +217,8 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         guard let action = request["action"] as? String else { throw Refusal("actionRequired") }
         switch action {
         case "scene":
-            return try scene(Set((request["allowedPIDs"] as? [NSNumber] ?? []).map(\.int32Value)))
+            return try scene(Set((request["allowedPIDs"] as? [NSNumber] ?? []).map(\.int32Value)),
+                tracked: Set((request["trackedPIDs"] as? [NSNumber] ?? []).map(\.int32Value)))
         case "dock": return try dock().receipt
         case "observe-target": return try observeTarget(request)
         case "visibility-state":
