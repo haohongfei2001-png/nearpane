@@ -5,6 +5,9 @@
 
 ## 12 月 1 日接续
 
+46542761973 的正常产品流程已完成 17 次双确认及黄钮恢复。两次墙纸点击都到达真实 Host，发送进程与事件标记匹配；第一次显示桌面的 33 次观察中，30 次读到原 A0 中心已变成桌面，Host 暂停为 0 次。两个回调的窗口号与独立读回均未对上。原三窗两次读回、三个原 worker 终态、两个夹具正常退出和原 CI 桌面归还通过。后续同资料崩溃重启和自动新窗尚未执行。已将指针移动与实际按下拆开，新增点击前原地双读的外部校验；待以同一原 Host 实测。[126 份原件与清理](../verification/independent-stage/product-lifecycle-46542761973/manifest.json)
+
+
 106 已在一台全新的托管 macOS 26.7.2（25G332）从原公证 DMG 安装到 `/Applications/Nearpane.app`。两次启动的签名、整包摘要相同，进程 1788 和 1817 正常退出，两次内核退出状态均为 0。重开后原资料目录及 generation inode、配置、模块顺序、音乐归档和安装收据一致。11 项安装检查通过；原机 R4、旧版升级及整体发布仍待各自验收。[托管安装与 30 份原件](../verification/independent-stage/clean-install-46545136152/manifest.json)
 
 106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。Apple 已接受音乐、Spaces、宿主和安装镜像四笔提交；每笔 Apple log 的 archive SHA-256 均与输入一致。App 和 DMG 均已装订并通过 Gatekeeper。已回读最终发布包和五件原验收工具的签名与身份。隔离 profile 中的原 Spaces 模块已按正式安装路径暂存和验签，worker 协议及 Host 拒绝未授权写入的 ABI 探测通过。[模块身份和原 worker](../verification/independent-stage/r4-106-signed-e8b83b9b/qualification-stage.json) 真实资料升级、原机调度资格和正式发布仍待执行。[装订成品、各模块和最终哈希](../verification/independent-stage/r4-106-signed-e8b83b9b/package-verification.json)
