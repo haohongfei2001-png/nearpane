@@ -174,6 +174,10 @@ def workspace_pressure(packet, root, paths, package):
 
 
 def verify_controls(case, packet, root, paths, package, verify_installed_worker):
+    if packet.get("kind") == "ordinaryManagement.v1":
+        require(case == "release-preset", "ordinary management cannot stand in for a worker or a file panel")
+        from r4_management_evidence import verify_management
+        return verify_management(packet,root,paths,package)
     if case == "workspace-pressure":
         return workspace_pressure(packet, root, paths, package)
     from r4_lifecycle_gate import archived_path, verify_worker_archive

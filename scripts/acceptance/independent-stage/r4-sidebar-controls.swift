@@ -16,7 +16,7 @@ private func stamp(_ pid: pid_t) -> UInt64 {
     guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &p, n) == n, p.pbi_uid == getuid() else { return 0 }
     return p.pbi_start_tvsec * 1_000_000 + p.pbi_start_tvusec
 }
-private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String, _ requirement: SecRequirement? = nil) throws {
+@discardableResult private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: String, _ requirement: SecRequirement? = nil) throws -> Row {
     var b = [CChar](repeating: 0, count: 4096)
     var live: SecCode?, code: SecStaticCode?, info: CFDictionary?
     try need(stamp(pid) == born && born > 0 && proc_pidpath(pid, &b, UInt32(b.count)) > 0 &&
@@ -27,6 +27,10 @@ private func verified(_ pid: pid_t, _ born: UInt64, _ path: String, _ hash: Stri
           SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
           let hashData = (info as? Row)?[kSecCodeInfoUnique as String] as? Data,
           hashData.map({ String(format: "%02x", $0) }).joined() == hash, stamp(pid) == born else { throw Refused("liveCode") }
+    return ["hostExecutable":String(cString:b),"hostCDHash":hashData.map { String(format:"%02x",$0) }.joined(),
+            "signingIdentifier":(info as? Row)?[kSecCodeInfoIdentifier as String] ?? NSNull(),
+            "team":(info as? Row)?[kSecCodeInfoTeamIdentifier as String] ?? NSNull(),"hostPID":pid,"hostBirth":born]
+
 }
 private func value(_ el: AXUIElement, _ name: String) -> CFTypeRef? {
     var result: CFTypeRef?
@@ -184,8 +188,124 @@ private func pressureScroll(_ a: [String]) throws -> Row {
             "anchorFrame":rect(position),"viewport":rect(clip),"start":start,"end":ProcessInfo.processInfo.systemUptime]
 }
 
+// The normal public management window can be inspected before dispatch qualification.
+// This path only reads the original installed app; it never opens a window or changes a module.
+private func ordinaryManagement(_ arguments: [String]) throws -> Row {
+    guard arguments.count == 3, let nonce = UUID(uuidString: arguments[1]), AXIsProcessTrusted() else {
+        throw Refused("ordinaryManagementEnrollmentOrAX")
+    }
+    let code = arguments[2], path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+    let identifier = "com.holdsnow.nearpane.alpha"
+    let apps = NSRunningApplication.runningApplications(withBundleIdentifier: identifier).filter { $0.executableURL?.path == path }
+    guard apps.count == 1, let process = apps.first, !process.isTerminated else { throw Refused("oneRunningCanonicalHostRequired") }
+    let pid = process.processIdentifier, born = stamp(pid), app = AXUIElementCreateApplication(pid)
+    var rule: SecRequirement?
+    let text = #"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"#
+    guard SecRequirementCreateWithString(text as CFString,[],&rule) == errSecSuccess, let rule else { throw Refused("ordinaryManagementSigningRule") }
+    func normalLaunch() throws -> Row {
+        try verified(pid,born,path,code,rule)
+        let ps = Process(), output = Pipe()
+        ps.executableURL = URL(fileURLWithPath:"/bin/ps")
+        ps.arguments = ["-ww","-p",String(pid),"-o","command="]
+        ps.standardOutput = output
+        try ps.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        ps.waitUntilExit()
+        try need(ps.terminationStatus == 0 && String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines) == path,
+                 "ordinaryLaunchWithoutMeasurementArgumentsRequired")
+        var identity = try verified(pid,born,path,code,rule)
+        identity["command"] = String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines)
+        identity["uptime"] = ProcessInfo.processInfo.systemUptime
+        return identity
+    }
+    let openingIdentity = try normalLaunch()
+    func opened() throws -> (AXUIElement,AXUIElement,CGWindowID)? {
+        guard let list = value(app,kAXWindowsAttribute) as? [AXUIElement] else { throw Refused("ordinaryManagementWindowsUnavailable") }
+        let matches = list.filter { value($0,kAXIdentifierAttribute) as? String == "nearpane-main-window" }
+        if matches.isEmpty { return nil }
+        try need(matches.count == 1,"ambiguousManagementWindow")
+        let p = matches[0]
+        var win: CGWindowID = 0
+        guard number(p,&win) == .success, win > 0, value(p,kAXRoleAttribute) as? String == kAXWindowRole,
+              value(p,kAXSubroleAttribute) as? String == kAXStandardWindowSubrole,
+              value(p,kAXTitleAttribute) as? String == "Nearpane" else { throw Refused("publicManagementWindowRequired") }
+        let pages = try nodes(p,pid).filter { value($0,kAXIdentifierAttribute) as? String == "module-management" }
+        if pages.isEmpty { return nil }
+        try need(pages.count == 1,"ambiguousManagementPage")
+        return (p,pages[0],win)
+    }
+    var binding = try opened()
+    let openDeadline = ProcessInfo.processInfo.systemUptime+25
+    while binding == nil && ProcessInfo.processInfo.systemUptime < openDeadline {
+        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+        try verified(pid,born,path,code,rule)
+        binding = try opened()
+    }
+    guard let (original,root,win) = binding else { throw Refused("publicManagementPageNotOpened") }
+    let prefixes = ["module-enabled-","module-download-","module-delete-"]
+    let expected = Set(["com.holdsnow.nearpane.lyrictile","com.holdsnow.nearpane.riftlet","com.holdsnow.nearpane.desktop"])
+    var seen = Set<String>(), count = 0
+    let deadline = ProcessInfo.processInfo.systemUptime+65
+    while ProcessInfo.processInfo.systemUptime < deadline {
+        try verified(pid,born,path,code,rule)
+        let start = ProcessInfo.processInfo.systemUptime
+        let p = try panel(app,pid,win)
+        try need(CFEqual(p, original) && CFEqual(try unique(try nodes(p,pid),"module-management"),root), "originalManagementPageChanged")
+        let members = try nodes(root,pid)
+        guard let screenFrame = frame(p),
+              let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly,0) as? [Row], cg.count <= 4096 else { throw Refused("managementSurfaceUnavailable") }
+        guard cg.allSatisfy({ row in
+            guard let raw = row[kCGWindowBounds as String] as? NSDictionary else { return false }
+            return CGRect(dictionaryRepresentation:raw) != nil
+        }) else { throw Refused("incompleteManagementStack") }
+        var controls = [Row]()
+        for item in members {
+            guard let id = value(item,kAXIdentifierAttribute) as? String, let prefix = prefixes.first(where:id.hasPrefix) else { continue }
+            let module = String(id.dropFirst(prefix.count))
+            try need(expected.contains(module),"unexpectedManagedModule")
+            guard let box = frame(item), !box.isEmpty, screenFrame.contains(box) else { continue }
+            let point = CGPoint(x:box.midX,y:box.midY)
+            let top = cg.first { row in
+                guard let raw = row[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation:raw) else { return false }
+                return box.contains(point)
+            }
+            guard top?[kCGWindowOwnerPID as String] as? pid_t == pid, top?[kCGWindowNumber as String] as? UInt32 == win else { continue }
+            var hit: AXUIElement?
+            guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
+                  var target = hit else { continue }
+            var matched = false
+            for _ in 0..<24 {
+                var owner: pid_t = 0
+                guard AXUIElementGetPid(target,&owner) == .success, owner==pid else { break }
+                if CFEqual(target,item) { matched = true; break }
+                guard let raw = value(target,kAXParentAttribute), CFGetTypeID(raw)==AXUIElementGetTypeID() else { break }
+                target = raw as! AXUIElement
+            }
+            guard matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
+            controls.append(["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":win,"exactAXHit":true])
+            seen.insert(module)
+        }
+        try verified(pid,born,path,code,rule)
+        try need(CFEqual(try panel(app,pid,win),original), "managementPanelLeftScreen")
+        let sample: Row = ["schema":1,"event":"ordinaryManagementRead","nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
+            "hostCDHash":code,"hostExecutable":path,"window":win,"windowIdentifier":"nearpane-main-window",
+            "windowRole":kAXStandardWindowSubrole,"management":"module-management","originalAX":true,"windowFrame":rect(screenFrame),
+            "start":start,"end":ProcessInfo.processInfo.systemUptime,"controls":controls]
+        FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:sample,options:.sortedKeys)+Data([10]))
+        count += 1
+        if count >= 2 && seen==expected {
+            let closingIdentity = try normalLaunch()
+            return ["schema":1,"event":"ordinaryManagementFinished","openingIdentity":openingIdentity,"closingIdentity":closingIdentity,"nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
+                    "hostCDHash":code,"hostExecutable":path,"window":win,"readCount":count,"ordinaryLaunch":true,"windowWrites":0]
+        }
+        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+    }
+    throw Refused("allThreeVisibleManagedModulesNotObserved")
+}
+
 private func run() throws -> Row {
     let a = Array(CommandLine.arguments.dropFirst())
+    if a.first == "ordinary-management" { return try ordinaryManagement(a) }
     if a.first == "pressure-scroll" { return try pressureScroll(a) }
     guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let window = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let workerPID = pid_t(a[7]), let workerBirth = UInt64(a[8]),

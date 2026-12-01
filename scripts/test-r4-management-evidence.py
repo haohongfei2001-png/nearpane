@@ -1,0 +1,79 @@
+from copy import deepcopy
+import json
+from pathlib import Path
+import plistlib
+import tempfile
+import unittest
+from uuid import uuid4
+
+from r4_management_evidence import FAMILY, digest, inventory_hash, verify_management, verify_reads
+from r4_sidebar_controls_evidence import CANON, HOST, IDS, verify_controls
+
+
+class OrdinaryManagement(unittest.TestCase):
+    def setUp(self):
+        self.nonce=str(uuid4())
+        self.code="b"*40
+        host=dict(schema=1,nonce=self.nonce,hostPID=90,hostBirth=123,window=30,hostCDHash=self.code,hostExecutable=CANON)
+        control=lambda module: dict(module=module,identifier="module-download-"+module,role="AXButton",
+                                    frame=[2,3,40,12],exactAXHit=True,topWindow=30)
+        rows=[control(m) for m in sorted(IDS)]
+        base=dict(host, event="ordinaryManagementRead",originalAX=True,windowIdentifier="nearpane-main-window",
+                  windowRole="AXStandardWindow",management="module-management",windowFrame=[0,0,190,200])
+        receipt = {k:host[k] for k in ("hostExecutable","hostCDHash","hostPID","hostBirth")}
+        receipt.update(signingIdentifier=HOST,team="ZB9D4T66QB",command=CANON)
+        self.reads=[dict(base,start=4,end=5,controls=rows[:2]),dict(base,start=6,end=7,controls=rows[1:]),
+                    dict(host,event="ordinaryManagementFinished",ordinaryLaunch=True,readCount=2,windowWrites=0,
+                         openingIdentity=dict(receipt,uptime=3),closingIdentity=dict(receipt,uptime=8))]
+
+    def test_user_scrolling_retains_original_signed_window_and_all_real_controls(self):
+        self.assertEqual(verify_reads(self.reads,self.nonce,self.code)["window"],30)
+        for i, key, value in ((0,"windowIdentifier","other"),(1,"hostPID",93),(1,"window",32),(1,"start",4),
+                              (1,"controls",[]),(1,"originalAX",False),(2,"ordinaryLaunch",False),(2,"windowWrites",1),
+                              (2,"hostCDHash","c"*40)):
+            raw=deepcopy(self.reads);raw[i][key]=value
+            with self.subTest(index=i,key=key),self.assertRaises(ValueError):
+                verify_reads(raw,self.nonce,self.code)
+        for key,value in (("topWindow",99),("exactAXHit",False),("frame",[180,3,50,12]),("role","AXGroup"),
+                          ("module","foreign")):
+            raw=deepcopy(self.reads);raw[1]["controls"][1][key]=value
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                verify_reads(raw,self.nonce,self.code)
+
+    def test_catalog_and_process_belong_to_same_candidate_and_scoped_operation(self):
+        package=dict(version="1.0",build=107,sourceRevision="7"*40,app=dict(hostCDHash=self.code,executableSHA256="4"*64),
+                     modules=[dict(id=m) for m in sorted(IDS)])
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp).resolve()
+            packet=dict(kind=FAMILY,nonce=self.nonce,catalog="catalog.json",info="Info.plist",reads="read.jsonl",
+                        inventory="tree.json",closingSeal="return.json")
+            paths={v for k,v in packet.items() if k not in {"nonce","kind"}}
+            (root/"catalog.json").write_text(json.dumps(dict(format=1,hostBuild=107,modules=package["modules"])))
+            (root/"Info.plist").write_bytes(plistlib.dumps(dict(CFBundleIdentifier=HOST,CFBundleShortVersionString="1.0",CFBundleVersion="107",
+                  NearpaneSourceRevision=package["sourceRevision"],NearpaneSourceState="clean",NearpaneReleasePreset="1.0")))
+            inv={"Contents/MacOS/NearpaneHost":{"sha256":package["app"]["executableSHA256"],"byteCount":1000}}
+            for name,path in (("catalog.json","Resources/OfficialModules.json"),("Info.plist","Info.plist")):
+                raw=(root/name).read_bytes()
+                inv["Contents/"+path]=dict(sha256=digest(raw),byteCount=len(raw))
+            (root/"tree.json").write_text(json.dumps(inv))
+            package["app"]["bundleTreeSHA256"]=inventory_hash(inv)
+            (root/"read.jsonl").write_text("\n".join(json.dumps(r) for r in self.reads))
+            (root/"return.json").write_text(json.dumps(dict(nonce=self.nonce,hostPID=90,hostBirth=123,window=30,hostCDHash=self.code,
+                bundleTreeSHA256=inventory_hash(inv),catalogSHA256=inv["Contents/Resources/OfficialModules.json"]["sha256"])))
+            self.assertEqual(verify_controls("release-preset",packet,root,paths,package,None)["catalogIDs"],sorted(IDS))
+            for kind in ("release-files","workspace-pressure","workspace-copy"):
+                with self.subTest(kind=kind),self.assertRaises(ValueError):
+                    verify_controls(kind,packet,root,paths,package,None)
+            for key in ("executableSHA256","bundleTreeSHA256","hostCDHash"):
+                wrong=deepcopy(package);wrong["app"][key]="0"*40
+                with self.subTest(key=key),self.assertRaises(ValueError):
+                    verify_management(packet,root,paths,wrong)
+            with self.assertRaises(ValueError):
+                verify_management(dict(packet,worker={"pid":90}),root,paths,package)
+            (root/"catalog.json").write_text("{}")
+            with self.assertRaises(ValueError):
+                verify_management(packet,root,paths,package)
+
+
+if __name__=="__main__":
+    unittest.main()
