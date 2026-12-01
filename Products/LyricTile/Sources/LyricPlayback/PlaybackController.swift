@@ -45,6 +45,19 @@ public actor PlaybackController {
     private var systemBuild = "unknown"
     private var commandTrace: [TransportTrace] = []
     private var remoteClocks: [PlayerID: RemoteClockContinuity] = [:]
+    private var pauseRecoveryPermit: PauseRecoveryPermit?
+
+    #if DEBUG
+    /// Replaces only external I/O for command regression tests. The production
+    /// controller, source selection and recovery sequence remain under test.
+    struct VerificationTransport: Sendable {
+        var read: @Sendable (PlayerProcess) async throws -> PlayerObservation
+        var send: @Sendable (TransportCommand, PlayerProcess) async throws -> Void
+        var pauseIfSameRecording: @Sendable (PlayerObservation, PauseRecoveryPermit) async throws -> Void
+        var wait: @Sendable (Int) async throws -> Void
+    }
+    private var verificationTransport: VerificationTransport?
+    #endif
 
     // Host supplies its installed, signature-checked official package directory.
     // Standalone builds keep their bundled helper layout.
@@ -61,11 +74,13 @@ public actor PlaybackController {
     /// reconciler and suspend its cache boundary without starting native players,
     /// pollers, helpers or transport. The fixture cache supplies the artwork.
     init(verificationArtworkCache: @escaping @Sendable (String) async -> Data?,
-         verificationProcessStart: @escaping @Sendable (Int32) async -> UInt64 = { _ in 0 }) {
+         verificationProcessStart: @escaping @Sendable (Int32) async -> UInt64 = { _ in 0 },
+         verificationTransport: VerificationTransport? = nil) {
         remote = MediaRemoteClient()
         artworkLoader = ArtworkLoader()
         cachedArtwork = verificationArtworkCache
         currentSourceProcessStart = verificationProcessStart
+        self.verificationTransport = verificationTransport
         running = true
     }
 
@@ -113,6 +128,7 @@ public actor PlaybackController {
         }
     }
     public func stop() async {
+        pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil
         running = false; lifecycle = UUID()
         reconnectID = nil
         observationEpoch &+= 1; sourceRevision &+= 1
@@ -130,6 +146,7 @@ public actor PlaybackController {
         if lifecycle == epoch && !running { await artworkLoader.clear() }
     }
     public func select(_ player: PlayerID?) async {
+        if preferred != player { pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil }
         preferred = player
         if let player { due[player] = 0 } else { for id in PlayerID.allCases { due[id] = 0 } }
         currentReadDue = 0
@@ -199,6 +216,7 @@ public actor PlaybackController {
         guard running else { return }
         switch signal {
         case .sleep:
+            pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil
             observationEpoch &+= 1
             sleeping = true; streamTask?.cancel(); streamTask = nil; await remote.stop()
             for id in observations.keys { observations[id]?.quality = .stale; observations[id]?.capabilities = .init() }
@@ -294,6 +312,9 @@ public actor PlaybackController {
     }
 
     private func read(_ process: PlayerProcess, artwork: Bool = false, forceCurrent: Bool = false) async throws -> PlayerObservation {
+        #if DEBUG
+        if let verificationTransport { return try await verificationTransport.read(process) }
+        #endif
         try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "before_read")
         if process.player.usesAppleEvents {
             let result = try await apple.read(process, artwork: artwork)
@@ -442,6 +463,7 @@ public actor PlaybackController {
         let previous = tracker.selection
         let selection = tracker.update(observation)
         if selection?.generation != previous?.generation || selection?.sessionID != previous?.sessionID {
+            pauseRecoveryPermit?.invalidate(); pauseRecoveryPermit = nil
             deniedCommands.removeAll(); artworkTask?.cancel(); artworkTask = nil; artworkRequest = nil
         }
         var capabilities = observation.capabilities
@@ -550,26 +572,39 @@ public actor PlaybackController {
         guard !deniedCommands.contains(command.name) else { throw PlaybackError.unsupported }
         let sentAt = PlaybackClock.now()
         traceOutcome = "dispatch_attempted_unconfirmed"
-        if id.usesAppleEvents { try await apple.send(command, to: process) }
-        else { try await remote.send(command) }
+        try await send(command, to: process)
         var lastFailure: PlaybackError = .notConfirmed(LyricLocalization.text("尚未读到目标状态", "The expected playback state has not been reported yet."))
         // Commands are sent once. Repeated reads are safe; previous/next retries are not.
         // QQ may publish its resumed play state more than two seconds after dispatch.
         let delays = id == .qqMusic ? [120, 250, 400, 650, 850, 1_100] : [120, 250, 400, 650]
         for delay in delays {
-            try await Task.sleep(for: .milliseconds(delay))
+            try await waitForReadback(delay)
             guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { throw CancellationError() }
             do {
                 let after = try await read(process, forceCurrent: !id.usesAppleEvents)
                 guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { throw CancellationError() }
-                let stillSelected = snapshot.player == id && snapshot.selection?.sessionID == expected.sessionID
+                let stillSelected = snapshot.player == id && processes[id] == process
+                    && PlaybackSelectionTracker.matches(snapshot.selection, expected)
                 guard stillSelected else { throw PlaybackError.selectionChanged }
                 accept(after); await reconcile()
                 if CommandReadback.confirms(command, before: before, after: after, sentAt: sentAt) {
                     traceOutcome = "readback_confirmed"; return
                 }
                 if before.state == .paused && after.state == .playing, case .seek = command {
-                    lastFailure = .notConfirmed(LyricLocalization.text("跳转使播放器恢复播放；暂停中跳转已停用", "Seeking resumed playback. Seeking while paused has been disabled."))
+                    // The user moved the position, not the play/pause state.
+                    // Never retry the seek or a global media command as recovery.
+                    let restored: Bool
+                    do {
+                        restored = try await restorePauseAfterSeek(before: before, expected: expected,
+                            epoch: epoch, sampleEpoch: sampleEpoch)
+                    } catch let error as PlaybackError {
+                        if error == .selectionChanged || error == .sourceNotCurrent || error == .playerExited { throw error }
+                        restored = false
+                    }
+                    traceOutcome = restored ? "seek_failed_pause_restored" : "seek_failed_pause_unconfirmed"
+                    lastFailure = .notConfirmed(restored
+                        ? LyricLocalization.text("跳转意外恢复了播放，现已恢复暂停。此歌曲的进度跳转暂不可用。", "Seeking unexpectedly resumed playback; playback is paused again. Seeking is unavailable for this track.")
+                        : LyricLocalization.text("跳转意外恢复了播放，尚未确认恢复暂停。请在播放器中确认播放状态。", "Seeking unexpectedly resumed playback. Pausing could not be confirmed; check the player."))
                     break
                 }
             } catch let error as PlaybackError {
@@ -579,6 +614,79 @@ public actor PlaybackController {
         }
         if PlaybackSelectionTracker.matches(tracker.selection, expected) { deniedCommands.insert(command.name); await reconcile() }
         throw lastFailure
+    }
+
+    private func send(_ command: TransportCommand, to process: PlayerProcess) async throws {
+        #if DEBUG
+        if let verificationTransport { return try await verificationTransport.send(command, process) }
+        #endif
+        if process.player.usesAppleEvents { try await apple.send(command, to: process) }
+        else { try await remote.send(command) }
+    }
+
+    private func waitForReadback(_ milliseconds: Int) async throws {
+        #if DEBUG
+        if let verificationTransport { return try await verificationTransport.wait(milliseconds) }
+        #endif
+        try await Task.sleep(for: .milliseconds(milliseconds))
+    }
+
+    private func requireRecoveryScope(_ process: PlayerProcess, expected: LyricDomain.Selection,
+                                      epoch: UUID, sampleEpoch: UInt64) throws {
+        try Task.checkCancellation()
+        guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { throw CancellationError() }
+        guard processes[process.player] == process, snapshot.player == process.player,
+              chosenPlayer() == process.player,
+              PlaybackSelectionTracker.matches(snapshot.selection, expected),
+              PlaybackSelectionTracker.matches(tracker.selection, expected) else { throw PlaybackError.selectionChanged }
+    }
+
+    /// One explicit pause, addressed to the original Apple Event process. A
+    /// global MediaRemote command cannot be pinned to that process/track, so it
+    /// must not be used for automatic compensation after the source may change.
+    private func restorePauseAfterSeek(before: PlayerObservation, expected: LyricDomain.Selection,
+                                       epoch: UUID, sampleEpoch: UInt64) async throws -> Bool {
+        let process = before.process
+        try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+        guard process.player.usesAppleEvents, let trackID = before.platformID, !trackID.isEmpty else { return false }
+        let fresh = try await read(process)
+        try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+        guard fresh.platformID == trackID, PlaybackSelectionTracker.sameRecording(before, fresh) else { throw PlaybackError.selectionChanged }
+        try TransportRoutePolicy.validate(.pause, expected: expected, current: tracker.selection, observation: fresh)
+        accept(fresh); await reconcile()
+        try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+        if fresh.state == .paused { return true }
+        guard fresh.state == .playing else { return false }
+        let sentAt = PlaybackClock.now()
+        transportDiagnostic("paused_seek_pause_recovery_begin", process: process)
+        let permit = PauseRecoveryPermit()
+        pauseRecoveryPermit = permit
+        defer {
+            permit.invalidate()
+            if pauseRecoveryPermit === permit { pauseRecoveryPermit = nil }
+        }
+        try await withTaskCancellationHandler {
+            #if DEBUG
+            if let verificationTransport { try await verificationTransport.pauseIfSameRecording(fresh, permit) }
+            else { try await apple.pauseIfSameRecording(fresh, permit: permit) }
+            #else
+            try await apple.pauseIfSameRecording(fresh, permit: permit)
+            #endif
+        } onCancel: { permit.invalidate() }
+        for delay in [120, 250, 400, 650] {
+            try await waitForReadback(delay)
+            try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+            let after = try await read(process)
+            try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+            guard after.platformID == trackID, PlaybackSelectionTracker.sameRecording(before, after) else { throw PlaybackError.selectionChanged }
+            accept(after); await reconcile()
+            try requireRecoveryScope(process, expected: expected, epoch: epoch, sampleEpoch: sampleEpoch)
+            if CommandReadback.confirms(.pause, before: fresh, after: after, sentAt: sentAt) {
+                transportDiagnostic("paused_seek_pause_recovery_confirmed", process: process)
+                return true
+            }
+        }
+        return false
     }
     private func playbackError(_ error: any Error) -> PlaybackError {
         (error as? PlaybackError) ?? .unavailable(error.localizedDescription)
