@@ -7,6 +7,10 @@
 
 ## 12 月 1 日接续
 
+106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。签名前完整编译与宿主、音乐、Riftlet、Spaces 四个 ZIP 已逐件回读。Apple 公证、安装及 R4 原机资格分别记录。[正式签名与原包清单](../verification/independent-stage/r4-106-signed-e8b83b9b/pre-notary-package.json)
+
+105 合并后，实体 macOS 服务环境的 17 个 suites 共 158 项定向回归通过。原始编译失败和沙箱服务不可访问时的失败记录一并保留。[编译与两次回归原件](../verification/independent-stage/105-merge-regression/result.json)
+
 原 PR 在 `7a0473af` 增量接入官网正式 0.0.1（105）的源代码与模块升级语义，main `1c7adc6d`、产品源码 `530027fb`。固定 appcast 已实际返回 105。R4 为 0.1.0（106），保留 101 直升及 105 相邻升级，后续 R4 发布待原机验证。[105 原包与现行升级源读回](../verification/independent-stage/public-105-upgrade-baseline/readback.json)
 
 在 `0a7501cf` 已将桌面暂停专项的原生点击交给外部已注册的发送进程，并把点击与 Host 实际观察的发送 PID、标记及系统原窗移开分别关联。专项 10 项离线回归通过。105 合并后的托盘已修复旧 viewport 引用，`e8b83b9b` 带有可单独启用的显示采集 Space 清册观察。真实桌面暂停及后续同资料恢复待执行。
