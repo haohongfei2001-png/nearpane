@@ -13,6 +13,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -38,9 +39,8 @@ def main():
     source_binary_sha = hashlib.sha256(
         (source / "Contents/MacOS" / source_info["CFBundleExecutable"]).read_bytes()).hexdigest()
     token = str(uuid.uuid4())
-    stage = ROOT / "build" / ("experience-v24-stage-" + token)
+    stage = Path(tempfile.mkdtemp(prefix="nearpane-experience-v24-" + token + "-", dir="/private/tmp"))
     app = stage / "Nearpane.app"
-    stage.mkdir(parents=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     subprocess.run(["ditto", "--norsrc", "--noextattr", str(source), str(app)], check=True)

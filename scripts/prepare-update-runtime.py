@@ -232,10 +232,12 @@ def remove_copied_finder_metadata(target):
     for path in (target, *target.rglob('*')):
         if path.is_symlink():
             continue
-        names = os.listxattr(path, follow_symlinks=False)
+        # Apple's command-line Python does not expose Linux's os.listxattr API.
+        # Query names only through the platform tool; never read attribute values.
+        names = subprocess.check_output(['/usr/bin/xattr', str(path)], text=True).splitlines()
         for name in ('com.apple.FinderInfo', 'com.apple.ResourceFork'):
             if name in names:
-                os.removexattr(path, name, follow_symlinks=False)
+                subprocess.run(['/usr/bin/xattr', '-d', name, str(path)], check=True)
 
 
 if __name__ == '__main__':

@@ -13,6 +13,7 @@ import plistlib
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
@@ -36,9 +37,8 @@ def main():
     source_binary_sha = hashlib.sha256(
         (source / "Contents/MacOS" / source_info["CFBundleExecutable"]).read_bytes()).hexdigest()
     token = str(uuid.uuid4())
-    stage = ROOT / "build" / ("experience-v23-stage-" + token)
+    stage = Path(tempfile.mkdtemp(prefix="nearpane-experience-v23-" + token + "-", dir="/private/tmp"))
     app = stage / "Nearpane.app"
-    stage.mkdir(parents=True)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     subprocess.run(["ditto", "--norsrc", "--noextattr", str(source), str(app)], check=True)
@@ -47,7 +47,8 @@ def main():
     info["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
     info["NearpaneUnifiedWorkbenchCommit"] = revision
     info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
-    subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
+    subprocess.run(["codesign", "--force", "--sign", args.identity, "--timestamp=none", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
     target_binary = stage / "experience-targets"
     subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v23-targets.swift"),
