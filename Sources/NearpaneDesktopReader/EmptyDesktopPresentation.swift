@@ -13,6 +13,7 @@ struct EmptyDesktopPresentationInventory: Equatable {
         let layer: Int
         let alpha: Double
         let frame: Rect
+        let sharing: Int?
     }
     private let surfaces: [Surface]
 
@@ -39,13 +40,15 @@ struct EmptyDesktopPresentationInventory: Equatable {
                 guard CFGetTypeID(value as CFTypeRef) == CFBooleanGetTypeID(),
                       (value as? NSNumber)?.boolValue == true else { return nil }
             }
-            result.append(.init(number: number, pid: pid, layer: layer, alpha: alpha.doubleValue, frame: frame))
+            let sharing = SpaceInventory.integer(row[kCGWindowSharingState as String]).flatMap { Int($0.stringValue) }
+            result.append(.init(number: number, pid: pid, layer: layer, alpha: alpha.doubleValue, frame: frame, sharing: sharing))
         }
         surfaces = result
     }
 
     func emptyDisplays(comparedTo later: Self?, displays: [DisplayObservation],
-                       parentPID: Int32, toolWindows: Set<UInt32>) -> [String] {
+                       parentPID: Int32, toolWindows: Set<UInt32>,
+                       screenshotOwner: ScreenshotPresentationOwner? = nil) -> [String] {
         guard let later, self == later else { return [] }
         return displays.compactMap { display in
             guard display.frame.geometry.isValid, let usable = display.usable, usable.geometry.isValid else { return nil }
@@ -60,6 +63,7 @@ struct EmptyDesktopPresentationInventory: Equatable {
                 // Only exact auxiliary panels supplied by the same live parent
                 // may be removed. A number from another owner never matches.
                 if surface.layer > 0, surface.pid == parentPID, toolWindows.contains(surface.number) { return false }
+                if isNoninteractiveScreenshot(surface, displays: displays, owner: screenshotOwner) { return false }
                 // A full-size nonstandard/high-level surface also blocks an empty
                 // claim. Geometry vetoes; it never positively identifies fullscreen.
                 guard let covered = surface.frame.intersection(area) else { return false }
@@ -67,6 +71,17 @@ struct EmptyDesktopPresentationInventory: Equatable {
             }
             return occupied ? nil : display.id
         }
+    }
+
+    private func isNoninteractiveScreenshot(_ surface: Surface, displays: [DisplayObservation],
+                                            owner: ScreenshotPresentationOwner?) -> Bool {
+        guard let owner, surface.pid == owner.image.pid, surface.alpha == 1,
+              surface.sharing == 1, // kCGWindowSharingReadOnly; missing/protected states are not this observed plane.
+              surface.layer == Int(CGWindowLevelForKey(.mainMenuWindow)) else { return false }
+        let intersected = displays.filter { surface.frame.intersection($0.frame.geometry) != nil }
+        // One physical, nonmirrored display only; an ordinary window, region
+        // selector, spanning overlay, or unknown level keeps the original veto.
+        return intersected.count == 1 && intersected[0].frame.geometry == surface.frame
     }
 }
 
@@ -111,12 +126,13 @@ extension EmptyDesktopPresentationInventory {
     }
 
     func diagnoseComparison(comparedTo later: Self?, displays: [DisplayObservation], parentPID: Int32,
-                            toolWindows: Set<UInt32>, into diagnostic: inout EmptyDesktopReadDiagnostic) {
+                            toolWindows: Set<UInt32>, screenshotOwner: ScreenshotPresentationOwner? = nil,
+                            into diagnostic: inout EmptyDesktopReadDiagnostic) {
         guard let later else { diagnostic.reasons["comparison"] = "secondInventoryUnavailable"; return }
         func record(_ surface: Surface, read: String, reason: String, index: Int, display: String? = nil) {
             diagnostic.append(.init(read: read, reason: reason, displayID: display, index: index,
                 number: surface.number, pid: surface.pid, layer: surface.layer, alpha: surface.alpha,
-                frame: .init(surface.frame)))
+                frame: .init(surface.frame), sharing: surface.sharing))
         }
         guard self == later else {
             diagnostic.reasons["comparison"] = "rawInventoriesDiffer"
@@ -143,6 +159,12 @@ extension EmptyDesktopPresentationInventory {
                     reason = "intersectingLayerZero"
                 } else {
                     if surface.layer > 0, surface.pid == parentPID, toolWindows.contains(surface.number) { continue }
+                    if isNoninteractiveScreenshot(surface, displays: displays, owner: screenshotOwner) {
+                        if surface.frame == display.frame.geometry {
+                            record(surface, read: "both", reason: "verifiedNoninteractiveAppleScreenshot", index: index, display: display.id)
+                        }
+                        continue
+                    }
                     guard let covered = surface.frame.intersection(area), covered.componentError(from: area) <= 2 else { continue }
                     reason = "coveringNonzeroLayer"
                 }

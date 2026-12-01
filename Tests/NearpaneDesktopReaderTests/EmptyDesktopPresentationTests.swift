@@ -19,12 +19,15 @@ struct EmptyDesktopPresentationTests {
          kCGWindowOwnerPID as String: NSNumber(value: pid),
          kCGWindowLayer as String: NSNumber(value: layer),
          kCGWindowAlpha as String: NSNumber(value: 1.0),
+         kCGWindowSharingState as String: NSNumber(value: 1),
          kCGWindowBounds as String: ["X": frame.x, "Y": frame.y, "Width": frame.width, "Height": frame.height] as NSDictionary]
     }
 
-    private func empty(_ rows: [[String: Any]], tools: Set<UInt32> = []) throws -> [String] {
+    private func empty(_ rows: [[String: Any]], tools: Set<UInt32> = [],
+                       screenshot: ScreenshotPresentationOwner? = nil) throws -> [String] {
         let inventory = try #require(EmptyDesktopPresentationInventory(rows: rows))
-        return inventory.emptyDisplays(comparedTo: inventory, displays: displays, parentPID: 55, toolWindows: tools)
+        return inventory.emptyDisplays(comparedTo: inventory, displays: displays, parentPID: 55,
+                                       toolWindows: tools, screenshotOwner: screenshot)
     }
 
     @Test func originalLayerZeroCandidatesIncludeUnknownOwnersAXAndHostWindowsOnEveryIntersectedDisplay() throws {
@@ -68,5 +71,73 @@ struct EmptyDesktopPresentationTests {
         let changed = try #require(EmptyDesktopPresentationInventory(rows: [row()]))
         #expect(before.emptyDisplays(comparedTo: changed, displays: displays, parentPID: 55, toolWindows: []).isEmpty)
         #expect(before.emptyDisplays(comparedTo: nil, displays: displays, parentPID: 55, toolWindows: []).isEmpty)
+    }
+
+    private func screenshot(pid: Int32 = 40, birth: UInt64 = 900,
+                            executable: String = ScreenshotPresentationOwner.executable,
+                            signed: Bool = true, axOwner: Int32? = 40, frontmost: Bool? = false,
+                            windows: Int? = 0, children: Int? = 0) -> ScreenshotPresentationOwner? {
+        .init(image: .init(pid: pid, birth: birth, executable: executable), liveAppleSignature: signed,
+              axOwner: axOwner, frontmost: frontmost, windows: windows, children: children)
+    }
+
+    @Test func screenshotExemptionRequiresTheSameVerifiedNoninteractiveProcessAcrossBothReads() throws {
+        let valid = try #require(screenshot())
+        #expect(ScreenshotPresentationOwner.matching(valid, valid) == valid)
+        for invalid in [screenshot(pid: 0), screenshot(birth: 0), screenshot(executable: "/tmp/screencaptureui"),
+                        screenshot(signed: false), screenshot(axOwner: nil), screenshot(axOwner: 41),
+                        screenshot(frontmost: nil), screenshot(frontmost: true), screenshot(windows: nil),
+                        screenshot(windows: 1), screenshot(children: nil), screenshot(children: 1)] {
+            #expect(invalid == nil)
+        }
+        let recycled = try #require(screenshot(birth: 901))
+        let replacement = try #require(screenshot(pid: 41, axOwner: 41))
+        let mismatched: [ScreenshotPresentationOwner?] = [nil, recycled, replacement]
+        for changed in mismatched {
+            #expect(ScreenshotPresentationOwner.matching(valid, changed) == nil)
+            #expect(ScreenshotPresentationOwner.matching(changed, valid) == nil)
+        }
+    }
+
+    @Test func exactScreenshotSystemPlaneDoesNotEraseUnknownWindowsOrOtherScreenshotShapes() throws {
+        let owner = try #require(screenshot())
+        let cover = displays[0].frame.geometry
+        let systemPlane = row(layer: 24, frame: cover)
+        #expect(try empty([systemPlane]) == ["right"])
+        #expect(try empty([systemPlane], screenshot: owner) == ["left", "right"])
+        #expect(try empty([row(layer: 24, frame: displays[1].frame.geometry)], screenshot: owner) == ["left", "right"])
+        for other in [row(pid: 41, layer: 24, frame: cover), row(layer: 0, frame: cover),
+                      row(layer: 25, frame: cover), row(layer: -1, frame: cover),
+                      row(layer: 24, frame: Rect(-1000, 124, 1000, 740)),
+                      row(layer: 24, frame: Rect(-1000, 100, 2200, 900))] {
+            let remaining = try empty([other], screenshot: owner)
+            #expect(!remaining.contains("left"))
+        }
+        var fading = systemPlane
+        fading[kCGWindowAlpha as String] = NSNumber(value: 0.5)
+        let remaining = try empty([fading], screenshot: owner)
+        #expect(!remaining.contains("left"))
+        var protected = systemPlane
+        protected[kCGWindowSharingState as String] = NSNumber(value: 0)
+        var unconfirmedSharing = systemPlane
+        unconfirmedSharing.removeValue(forKey: kCGWindowSharingState as String)
+        for differentSharing in [protected, unconfirmedSharing] {
+            let remaining = try empty([differentSharing], screenshot: owner)
+            #expect(!remaining.contains("left"))
+        }
+        let unknown = row(number: 8, pid: 41)
+        #expect(try empty([systemPlane, unknown], screenshot: owner) == ["right"])
+
+        let before = try #require(EmptyDesktopPresentationInventory(rows: [systemPlane]))
+        let changed = try #require(EmptyDesktopPresentationInventory(rows: [row(number: 8, layer: 24, frame: cover)]))
+        #expect(before.emptyDisplays(comparedTo: changed, displays: displays, parentPID: 55,
+            toolWindows: [], screenshotOwner: owner).isEmpty)
+        let sharingChanged = try #require(EmptyDesktopPresentationInventory(rows: [protected]))
+        #expect(before.emptyDisplays(comparedTo: sharingChanged, displays: displays, parentPID: 55,
+            toolWindows: [], screenshotOwner: owner).isEmpty)
+        let overlapping = DisplayObservation(id: "overlapping-physical-display", frame: displays[0].frame,
+            rotationDegrees: 0, backingScale: 2, usable: displays[0].usable)
+        #expect(!before.emptyDisplays(comparedTo: before, displays: displays + [overlapping], parentPID: 55,
+            toolWindows: [], screenshotOwner: owner).contains("left"))
     }
 }

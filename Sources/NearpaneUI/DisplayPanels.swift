@@ -221,6 +221,13 @@ import NearpaneCore
         start.isFinite && end.isFinite && now.isFinite && start <= end && end <= now && now - start <= 0.75
     }
 
+    func emptyDesktopSystemOverview(at uptime: TimeInterval) -> MissionControlVisibility {
+        guard missionControl == .ordinary, missionControlReader != nil else { return missionControl }
+        guard let interval = missionControlReadInterval,
+              Self.missionControlReadIsFresh(start: interval.start, end: interval.end, now: uptime) else { return .unknown }
+        return .ordinary
+    }
+
     func acceptMissionControl(_ sample: MissionControlVisibilityReader.Reading, requestedAt: TimeInterval,
                               now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         // Actor/main-queue wait is not the age of a later physical observation.
@@ -433,8 +440,9 @@ import NearpaneCore
         fullscreen.updateTopology(identified, uptime: uptime)
         let suppressed = Set(identified.compactMap { screen in
             let witness = fixtureFullscreen?(screen.id)
-            return fullscreen.sample(screen: screen, override: witness, now: now, uptime: ProcessInfo.processInfo.systemUptime,
-                                     suspended: suspended) ? screen.id : nil
+            let sampleUptime = ProcessInfo.processInfo.systemUptime
+            return fullscreen.sample(screen: screen, override: witness, now: now, uptime: sampleUptime,
+                                     suspended: suspended, systemOverview: emptyDesktopSystemOverview(at: sampleUptime)) ? screen.id : nil
         })
         let hasTools = prefs.contains { $0.enabled && BuiltinCatalog.sidebarTools.contains($0.id) && ($0.id != BuiltinCatalog.lyrics || lyricsActive) } || !host.registry.pinnedModules.isEmpty
         let plans = ordinary.map { plan -> DisplaySurfacePlan in
