@@ -48,7 +48,8 @@ struct EmptyDesktopPresentationInventory: Equatable {
 
     func emptyDisplays(comparedTo later: Self?, displays: [DisplayObservation],
                        parentPID: Int32, toolWindows: Set<UInt32>,
-                       screenshotOwner: ScreenshotPresentationOwner? = nil) -> [String] {
+                       screenshotOwner: ScreenshotPresentationOwner? = nil,
+                       dockOwner: DockPresentationOwner? = nil) -> [String] {
         guard let later, self == later else { return [] }
         return displays.compactMap { display in
             guard display.frame.geometry.isValid, let usable = display.usable, usable.geometry.isValid else { return nil }
@@ -64,6 +65,7 @@ struct EmptyDesktopPresentationInventory: Equatable {
                 // may be removed. A number from another owner never matches.
                 if surface.layer > 0, surface.pid == parentPID, toolWindows.contains(surface.number) { return false }
                 if isNoninteractiveScreenshot(surface, displays: displays, owner: screenshotOwner) { return false }
+                if isOrdinaryDockCanvas(surface, displays: displays, owner: dockOwner) { return false }
                 // A full-size nonstandard/high-level surface also blocks an empty
                 // claim. Geometry vetoes; it never positively identifies fullscreen.
                 guard let covered = surface.frame.intersection(area) else { return false }
@@ -81,6 +83,14 @@ struct EmptyDesktopPresentationInventory: Equatable {
         let intersected = displays.filter { surface.frame.intersection($0.frame.geometry) != nil }
         // One physical, nonmirrored display only; an ordinary window, region
         // selector, spanning overlay, or unknown level keeps the original veto.
+        return intersected.count == 1 && intersected[0].frame.geometry == surface.frame
+    }
+
+    private func isOrdinaryDockCanvas(_ surface: Surface, displays: [DisplayObservation],
+                                     owner: DockPresentationOwner?) -> Bool {
+        guard let owner, surface.pid == owner.image.pid, surface.alpha == 1, surface.sharing == 1,
+              surface.layer == Int(CGWindowLevelForKey(.dockWindow)) else { return false }
+        let intersected = displays.filter { surface.frame.intersection($0.frame.geometry) != nil }
         return intersected.count == 1 && intersected[0].frame.geometry == surface.frame
     }
 }
@@ -127,6 +137,7 @@ extension EmptyDesktopPresentationInventory {
 
     func diagnoseComparison(comparedTo later: Self?, displays: [DisplayObservation], parentPID: Int32,
                             toolWindows: Set<UInt32>, screenshotOwner: ScreenshotPresentationOwner? = nil,
+                            dockOwner: DockPresentationOwner? = nil,
                             into diagnostic: inout EmptyDesktopReadDiagnostic) {
         guard let later else { diagnostic.reasons["comparison"] = "secondInventoryUnavailable"; return }
         func record(_ surface: Surface, read: String, reason: String, index: Int, display: String? = nil) {
@@ -162,6 +173,12 @@ extension EmptyDesktopPresentationInventory {
                     if isNoninteractiveScreenshot(surface, displays: displays, owner: screenshotOwner) {
                         if surface.frame == display.frame.geometry {
                             record(surface, read: "both", reason: "verifiedNoninteractiveAppleScreenshot", index: index, display: display.id)
+                        }
+                        continue
+                    }
+                    if isOrdinaryDockCanvas(surface, displays: displays, owner: dockOwner) {
+                        if surface.frame == display.frame.geometry {
+                            record(surface, read: "both", reason: "verifiedOrdinaryAppleDockCanvas", index: index, display: display.id)
                         }
                         continue
                     }

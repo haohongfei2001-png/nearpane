@@ -234,6 +234,8 @@ struct Reader {
         var firstPresentation: EmptyDesktopPresentationInventory?
         let from = Date(), start = clock.systemUptime, before = try Topology()
         let screenshotBefore = request.fixtureWindows == nil ? ScreenshotPresentationOwner.read(deadline: start + 0.25) : nil
+        let dockBefore = request.fixtureWindows == nil ? DockPresentationOwner.read(
+            deadline: min(start + 0.5, clock.systemUptime + 0.25)) : nil
         let list = try windowList(presentation: { inventory, raw in
             firstPresentation = inventory
             #if DEBUG
@@ -264,6 +266,9 @@ struct Reader {
         let screenshotAfter = screenshotBefore == nil ? nil : ScreenshotPresentationOwner.read(
             deadline: min(start + 2.8, clock.systemUptime + 0.25))
         let screenshotOwner = ScreenshotPresentationOwner.matching(screenshotBefore, screenshotAfter)
+        let dockAfter = dockBefore == nil ? nil : DockPresentationOwner.read(
+            deadline: min(start + 2.8, clock.systemUptime + 0.25))
+        let dockOwner = DockPresentationOwner.matching(dockBefore, dockAfter)
         let end = clock.systemUptime
         let stageAfter = StageManagerPreference.read()
         let stable = before == topology && list == again && stageBefore == stageAfter && end-start <= 3
@@ -326,7 +331,7 @@ struct Reader {
         let emptyDisplays = stable && !list.limited && ax.status == .available && request.fixtureWindows == nil
             ? firstPresentation?.emptyDisplays(comparedTo: secondPresentation, displays: before.displays,
                 parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? []),
-                screenshotOwner: screenshotOwner) ?? [] : []
+                screenshotOwner: screenshotOwner, dockOwner: dockOwner) ?? [] : []
         let ordinaryEmptyDisplays = emptyDisplays.filter { id in
             !scopes.contains { scope in
                 scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
@@ -342,12 +347,18 @@ struct Reader {
             status == .unstable ? "unstableSpaces" : "eligible"
         firstPresentation?.diagnoseComparison(comparedTo: secondPresentation, displays: before.displays,
             parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? []),
-            screenshotOwner: screenshotOwner, into: &emptyDiagnostic)
+            screenshotOwner: screenshotOwner, dockOwner: dockOwner, into: &emptyDiagnostic)
         emptyDiagnostic.reasons["screenshotOwner"] = screenshotBefore == nil ? "beforeUnavailable" :
             screenshotAfter == nil ? "afterUnavailable" : screenshotOwner == nil ? "identityChanged" : "sameLiveAppleNoninteractiveOwner"
         if let screenshotOwner {
             emptyDiagnostic.reasons["screenshotOwnerPID"] = String(screenshotOwner.image.pid)
             emptyDiagnostic.reasons["screenshotOwnerBirth"] = String(screenshotOwner.image.birth)
+        }
+        emptyDiagnostic.reasons["dockOwner"] = dockBefore == nil ? "beforeUnavailable" :
+            dockAfter == nil ? "afterUnavailable" : dockOwner == nil ? "identityChanged" : "sameLiveAppleOrdinaryDock"
+        if let dockOwner {
+            emptyDiagnostic.reasons["dockOwnerPID"] = String(dockOwner.image.pid)
+            emptyDiagnostic.reasons["dockOwnerBirth"] = String(dockOwner.image.birth)
         }
         evidence.emptyDesktopDiagnostic = emptyDiagnostic
         #endif

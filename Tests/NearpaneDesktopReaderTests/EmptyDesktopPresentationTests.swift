@@ -24,10 +24,11 @@ struct EmptyDesktopPresentationTests {
     }
 
     private func empty(_ rows: [[String: Any]], tools: Set<UInt32> = [],
-                       screenshot: ScreenshotPresentationOwner? = nil) throws -> [String] {
+                       screenshot: ScreenshotPresentationOwner? = nil,
+                       dock: DockPresentationOwner? = nil) throws -> [String] {
         let inventory = try #require(EmptyDesktopPresentationInventory(rows: rows))
         return inventory.emptyDisplays(comparedTo: inventory, displays: displays, parentPID: 55,
-                                       toolWindows: tools, screenshotOwner: screenshot)
+                                       toolWindows: tools, screenshotOwner: screenshot, dockOwner: dock)
     }
 
     @Test func originalLayerZeroCandidatesIncludeUnknownOwnersAXAndHostWindowsOnEveryIntersectedDisplay() throws {
@@ -139,5 +140,80 @@ struct EmptyDesktopPresentationTests {
             rotationDegrees: 0, backingScale: 2, usable: displays[0].usable)
         #expect(!before.emptyDisplays(comparedTo: before, displays: displays + [overlapping], parentPID: 55,
             toolWindows: [], screenshotOwner: owner).contains("left"))
+    }
+
+    private func dock(pid: Int32 = 40, birth: UInt64 = 900,
+                      executable: String = DockPresentationOwner.executable,
+                      signed: Bool = true, axOwner: Int32? = 40, rootRole: String? = "AXApplication",
+                      children: [DockPresentationOwner.Child]? = [.init(pid: 40, role: "AXList", identifier: .absent)],
+                      windows: DockPresentationOwner.WindowsRead = .unsupported) -> DockPresentationOwner? {
+        .init(image: .init(pid: pid, birth: birth, executable: executable), liveAppleSignature: signed,
+              axOwner: axOwner, rootRole: rootRole, children: children, windows: windows)
+    }
+
+    @Test func dockCanvasRequiresOneVerifiedOrdinaryListAndTheSameLiveProcess() throws {
+        let valid = try #require(dock())
+        #expect(DockPresentationOwner.matching(valid, valid) == valid)
+        let invalid = [dock(pid: 0), dock(birth: 0), dock(executable: "/tmp/Dock"), dock(signed: false),
+            dock(axOwner: nil), dock(axOwner: 41), dock(rootRole: nil), dock(rootRole: "AXWindow"),
+            dock(children: nil), dock(children: []), dock(windows: .unavailable), dock(windows: .count(0)),
+            dock(windows: .count(1)), dock(children: [.init(pid: nil, role: "AXList", identifier: .absent)]),
+            dock(children: [.init(pid: 41, role: "AXList", identifier: .absent)]),
+            dock(children: [.init(pid: 40, role: nil, identifier: .absent)]),
+            dock(children: [.init(pid: 40, role: "AXList", identifier: .unavailable)])]
+        for owner in invalid { #expect(owner == nil) }
+        for identifier in ["mc", "appexpose", "unknown"] {
+            // Both an overview replacing the list and one next to the list must
+            // fail. An unknown identifier is not ordinary-Dock evidence either.
+            let group = DockPresentationOwner.Child(pid: 40, role: "AXGroup", identifier: .value(identifier))
+            #expect(dock(children: [group]) == nil)
+            #expect(dock(children: [.init(pid: 40, role: "AXList", identifier: .absent), group]) == nil)
+            #expect(dock(children: [.init(pid: 40, role: "AXList", identifier: .value(identifier))]) == nil)
+        }
+        let recycled = try #require(dock(birth: 901))
+        let replacement = try #require(dock(pid: 41, axOwner: 41,
+            children: [.init(pid: 41, role: "AXList", identifier: .absent)]))
+        let changed: [DockPresentationOwner?] = [nil, recycled, replacement]
+        for other in changed {
+            #expect(DockPresentationOwner.matching(valid, other) == nil)
+            #expect(DockPresentationOwner.matching(other, valid) == nil)
+        }
+    }
+
+    @Test func exactOrdinaryDockCanvasDoesNotHideRealWindowsOrDifferentSystemSurfaces() throws {
+        let owner = try #require(dock()), cover = displays[0].frame.geometry
+        let dockLayer = Int(CGWindowLevelForKey(.dockWindow))
+        let systemPlane = row(layer: dockLayer, frame: cover)
+        #expect(try empty([systemPlane]) == ["right"])
+        #expect(try empty([systemPlane], dock: owner) == ["left", "right"])
+        #expect(try empty([row(layer: dockLayer, frame: displays[1].frame.geometry)], dock: owner) == ["left", "right"])
+        let unknown = row(number: 8, pid: 41)
+        #expect(try empty([systemPlane, unknown], dock: owner) == ["right"])
+        for other in [row(pid: 41, layer: dockLayer, frame: cover), row(layer: 0, frame: cover),
+                      row(layer: 24, frame: cover), row(layer: -1, frame: cover),
+                      row(layer: dockLayer, frame: Rect(-1000, 124, 1000, 740)),
+                      row(layer: dockLayer, frame: Rect(-1000, 100, 2200, 900))] {
+            let remaining = try empty([other], dock: owner)
+            #expect(!remaining.contains("left"))
+        }
+        var fading = systemPlane, protected = systemPlane, unconfirmedSharing = systemPlane
+        fading[kCGWindowAlpha as String] = NSNumber(value: 0.5)
+        protected[kCGWindowSharingState as String] = NSNumber(value: 0)
+        unconfirmedSharing.removeValue(forKey: kCGWindowSharingState as String)
+        for other in [fading, protected, unconfirmedSharing] {
+            let remaining = try empty([other], dock: owner)
+            #expect(!remaining.contains("left"))
+        }
+
+        let before = try #require(EmptyDesktopPresentationInventory(rows: [systemPlane]))
+        for changed in [row(number: 8, layer: dockLayer, frame: cover), protected] {
+            let after = try #require(EmptyDesktopPresentationInventory(rows: [changed]))
+            #expect(before.emptyDisplays(comparedTo: after, displays: displays, parentPID: 55,
+                toolWindows: [], dockOwner: owner).isEmpty)
+        }
+        let overlapping = DisplayObservation(id: "overlapping-physical-display", frame: displays[0].frame,
+            rotationDegrees: 0, backingScale: 2, usable: displays[0].usable)
+        #expect(!before.emptyDisplays(comparedTo: before, displays: displays + [overlapping], parentPID: 55,
+            toolWindows: [], dockOwner: owner).contains("left"))
     }
 }
