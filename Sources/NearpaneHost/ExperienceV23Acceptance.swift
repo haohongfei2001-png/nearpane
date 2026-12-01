@@ -254,8 +254,8 @@ import RiftletCapture
                   message == "未能保存默认截图方式，原设置保持不变。" else { throw Failure("Expected settings feedback disappeared") }
             let frame = panel.frame, clip = clipFrame(scroll, in: panel), viewport = try warehouseViewport(scroll)
             let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel)
-            let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
-            let controlsContained = [camera, file].allSatisfy { value in
+            let retiredFileControl = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel)
+            let controlsContained = retiredFileControl == nil && [camera].allSatisfy { value in
                 value.map { $0.width >= 20 && $0.height >= 20 && clip.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
             }
             // Derive the separate area from the observed AppKit viewport and
@@ -274,7 +274,7 @@ import RiftletCapture
                 detail: ["feedbackPixelRegion": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
                          "footerFrame": NSStringFromRect(footer), "expectedMessage": message,
                          "textSemanticReview": "Required on the retained unmodified native image",
-                         "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "fileFrame": file.map(NSStringFromRect) ?? "not visible",
+                         "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "retiredFileControlAbsent": retiredFileControl == nil,
                          "naturalTrayHeight": expectedViewport + WorkbenchVisualPolicy.trayFeedbackHeight,
                          "warehouse": viewport.receipt])
             // Inspect the original native pixels inside the independently

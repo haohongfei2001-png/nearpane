@@ -324,10 +324,10 @@ import NearpaneUI
         if enabled.contains(BuiltinCatalog.screenshots) {
             guard let warehouse,
                   let camera = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-camera-entry", in: panel),
-                  let file = UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel) else {
+                  UnifiedWorkbenchAcceptance.nativeControlFrame("tray-file-drop", in: panel) == nil else {
                 throw Failure("Opaque tray cannot be associated with its actual clip and entry controls")
             }
-            controls = [camera, file]
+            controls = [camera]
             let matches = frames.indices.filter { index in
                 let card = frames[index], clip = warehouse.screenFrame
                 return abs(card.minX - clip.minX) < 0.75 && abs(card.minY - clip.minY) < 0.75 &&
