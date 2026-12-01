@@ -5,6 +5,14 @@
 
 ## 12 月 1 日接续
 
+原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
+
+普通启动探针实测 386.793 ms 完成。另一次在可丢弃原窗实际触发 AXFrontmost 的 -25204，原 PID/birth、接收者与双向归属保持一致，超时读数保持未确认。原 650 ms 窗口内第 164 和 183 ms 两读均成功，原操作共 523.346 ms。两臂均归还三窗及桌面。首次 workflow 因收据读取器误判零值失败，已在同份原附件核实。[两臂原件与回放](../verification/independent-stage/canary-frontmost-46550296550/replay.json)
+
+Xcode 26.6 优化编译已越过原三窗登记处，在单窗原接收者读取时报 actor 隔离错误。修订 `994b3fb5` 将该检查限定在主 actor 的同步观察函数。该版本的定向 Release 编译与产品生命周期已分别派发。[原编译诊断与此前实体定向回归](../verification/independent-stage/release-compiler-46548953990/result.json)
+
+混合性能收据显示第一笔实际点击比首对呈帧样本早 1778.488 ms，三笔双窗切换的点击前后侧栏高度分别为 568 和 376 pt。外部观察器现在会在原输入期限内等到当前组卡的实帧基线并重查按钮。历史呈帧结果仍为 3/12。[原时钟和三组几何变化](../verification/independent-stage/mixed-46540131302/capture-readiness.md)
+
 实体桌面 8020、8019 已按同一借用账本依次归还。两次原 ordinary 清册和台前调度设置一致，全 Space ID 与显示器清册回到开场；最终焦点重新读到原 PID 30208、窗口 130813。此次没有启动窗口夹具、写设置或取得真实手势。[归还与中途拒绝原件](../verification/independent-stage/target-105-desktop-loan/returned.json)
 
 105 在同卷实际升级为原签名 106，保留旧 App 与原 generation 的受控本地歌词。新 Host 第一次正常退出后，资料配置缺少新增 Spaces 模块一行。d881aa01 在现有选择末尾一次性追加新登记且禁用的 Spaces，保留原顺序、pin 与删除选择。101 原管理页实际下载、删除 Riftlet 并留有标记，随后 begin 发现安装身份变化，未覆盖原包。101 后续在测试账号选择关闭自动更新，另读回退出后的实际 App 身份。[实际安装与失败原件](../verification/independent-stage/public-upgrades-46547557136/manifest.json)
