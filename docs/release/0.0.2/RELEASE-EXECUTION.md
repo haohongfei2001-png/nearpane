@@ -72,7 +72,9 @@ gh release create "$NP_ENGINEERING_TAG" \
   "$NP_CANDIDATE/Nearpane-0.0.2-107-arm64.zip" \
   --repo "$NP_REPO" --target "$NP_SOURCE_SHA" --draft --prerelease --latest=false \
   --title 'Nearpane 0.0.2 (107) engineering candidate' --notes-file "$NP_CANDIDATE/engineering-notes.md"
-NP_DRAFT_ID="$(gh api "repos/$NP_REPO/releases/tags/$NP_ENGINEERING_TAG" --jq '.id')"
+# Draft tags can return 404 through the published-release-by-tag API. The
+# release-aware CLI resolves the authenticated draft; never create it twice.
+NP_DRAFT_ID="$(gh release view "$NP_ENGINEERING_TAG" --repo "$NP_REPO" --json databaseId --jq '.databaseId')"
 NP_DMG_ASSET_ID="$(gh api "repos/$NP_REPO/releases/$NP_DRAFT_ID" --jq '.assets[] | select(.name=="Nearpane-0.0.2-107-arm64.dmg") | .id')"
 NP_ZIP_ASSET_ID="$(gh api "repos/$NP_REPO/releases/$NP_DRAFT_ID" --jq '.assets[] | select(.name=="Nearpane-0.0.2-107-arm64.zip") | .id')"
 NP_DMG_SHA="$(shasum -a 256 "$NP_CANDIDATE/Nearpane-0.0.2-107-arm64.dmg" | cut -d ' ' -f 1)"
