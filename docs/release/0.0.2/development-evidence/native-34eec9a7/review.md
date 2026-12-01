@@ -20,7 +20,7 @@ receipt.emptyDesktop.beforeExit 为实际 native，目标 nativeFullscreen=true�
 
 [empty-desktop-restoration.json](empty-desktop-restoration.json) 逐项记录本轮暂时隐藏的 9 个原可见应用：均已发出恢复请求，主 RunLoop 前进后全部 currentlyHidden=false 且 terminated=false。同步 hide／unhide Bool 仍为原始信息，恢复依据是实际状态。自有 target／Host 不进入外部应用隐藏集合。本次归档没有再操作这些应用。
 
-## 原生图像与动画关键帧：待负责人视觉审阅
+## 原生图像与动画关键帧：21 个状态已审阅，收起对齐需修正
 
 保存全部 21 个本轮命名状态图与对应捕获诊断，使原 receipt 的图片引用可完整回读。所有图片都是仅自有板窗口的 WindowServer SCScreenshotManager 输出，像素尺寸与原回执／PNG 头一致；未复制个人全屏桌面，也未重新绘制、拼图或用设计合成图替代。
 
@@ -35,9 +35,9 @@ receipt.emptyDesktop.beforeExit 为实际 native，目标 nativeFullscreen=true�
 
 展开保存 04-expand-keyframe-00.png 至 05.png 六张原始帧；收起保存 11-collapse-keyframe-00.png 至 05.png 六张原始帧，包括内容哈希相同的稳定后帧。receipt.transitions 保留每帧请求／完成相对 mouseUp 的实际时间、当时窗口框与哈希。它们是有真实采集延迟的离散关键帧，不是连续录屏，不据此虚构帧率或补造中间帧。
 
-**人工视觉审阅为 PARTIAL_ROOT_REVIEW。** 负责人已亲自查看 02-right-rail-light、04-right-expanded、08-rail-with-reachable-cancel、11-collapse-keyframe-01、18-ordinary-empty-desktop-return 五张原图，确认其中的原生中性窄条与两个入口、成熟原板展开、可见取消入口、桌面返回板，以及没有用设计合成图替代实际界面。逐图结论、SHA 与来源见 [manual-review.json](manual-review.json)。
+**负责人已逐图查看全部 21 个命名状态及一张收起中间帧。** 原生中性窄条、两入口、成熟原板展开、三模式滑块、可见取消、歌词进入/离开、四边和普通桌面返回均有原图可回看。10a 与 10c 原 PNG 的 SHA 完全相同，单图复看也确认离开后五行恢复；一次多图查看器的局部显示不属于产品缺陷。逐图结论及 SHA 见 [manual-review.json](manual-review.json)。
 
-11-collapse-keyframe-01 的实际 322×420 透明画布内，窄条位于左上方；这张已经看过，但动画呈现是否需修正仍由另一项只读审阅判断。不能写成 flawless、完整动画已通过或连续视频已经验证。其余 28 张尚未人工审阅，像素存在、尺寸／哈希一致或 107 个检查通过不替代视觉判断。原始 capture-diagnostic 的 VISUAL_REVIEW_PENDING 标记保持原字节，后续人工结论单独追加，不追改原件。
+**收起对齐存在确定视觉问题。** 11-collapse-keyframe-01 的实际 322×420 透明画布内，窄条靠左；窗口右上角始终固定，但内容随窗口左缘横移。需修正内容锚点并重新取原生关键帧；原始自动化 107/107 PASS 不包含对此瑕疵的人工裁决。其余 11 张动画样本尚未逐张人工评审，不宣称完整动画已经通过。原 capture-diagnostic 的 VISUAL_REVIEW_PENDING 保持原字节，人工结论追加于独立文件。
 
 ## 同源辅助验证的有限结论
 

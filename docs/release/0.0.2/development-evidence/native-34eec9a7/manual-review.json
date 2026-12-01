@@ -1,11 +1,21 @@
 {
   "schema": 1,
   "sourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
-  "status": "PARTIAL_ROOT_REVIEW",
+  "status": "REVIEWED_STATES_WITH_COLLAPSE_ALIGNMENT_FAILURE",
   "date": "2026-12-01",
   "reviewer": "root release lead",
-  "provenance": "Explicit manual-review report supplied by the release lead after viewing these five original r18 PNGs; the archiving agent did not independently view the pixels.",
+  "provenance": "Root release lead directly viewed all 21 original state PNGs and the named intermediate collapse frame; raw files remain unchanged.",
   "reviewedImages": [
+    {
+      "file": "01-ordinary-before-fullscreen.png",
+      "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+      "pixelSize": [
+        480,
+        506
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
     {
       "file": "02-right-rail-light.png",
       "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
@@ -14,7 +24,17 @@
         164
       ],
       "status": "REVIEWED",
-      "finding": "Actual narrow neutral rail with two entries; 44pt geometry is independently recorded by the native receipt."
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "03-right-rail-dark.png",
+      "sha256": "de2a30354968874c9fdaed0dbae18338a0ed8639ce712cadde20f83260a431ff",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
     },
     {
       "file": "04-right-expanded.png",
@@ -24,7 +44,37 @@
         592
       ],
       "status": "REVIEWED",
-      "finding": "Existing mature boards are displayed in the expanded native panel."
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "05-fullscreen-window-capture.png",
+      "sha256": "5b3b9ceeef67f2e45670da0fc0c1a1ac4f85e0a62ebc27735cad8df27bf4b51e",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "06-fullscreen-region-capture.png",
+      "sha256": "adf5c498236d5062e18c59123896736332008d608466b4922fc5a10dc617f33d",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "07-fullscreen-screen-capture.png",
+      "sha256": "6be8b1aaf3001e44ce87440647d20f3126ca8991ca03e210f8e88d0bbd63acec",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
     },
     {
       "file": "08-rail-with-reachable-cancel.png",
@@ -34,7 +84,47 @@
         164
       ],
       "status": "REVIEWED",
-      "finding": "Capture cancellation control is visibly present in the collapsed rail."
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "09-right-cancelled.png",
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "10a-paused-lyrics-quiet.png",
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "10b-paused-lyrics-native-hover.png",
+      "sha256": "dffc9d37c6fc42230556cbaeecca5b2223b97af0840f5f31549ea95d34a975ba",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "10c-paused-lyrics-returned.png",
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Opened individually and confirmed all five lyric lines are visible. Original PNG bytes and SHA are identical to 10a; an apparent partial display in the initial multi-image viewer output was not a product defect."
     },
     {
       "file": "11-collapse-keyframe-01.png",
@@ -43,8 +133,88 @@
         322,
         420
       ],
-      "status": "REVIEWED_WITH_OPEN_QUESTION",
-      "finding": "Actual intermediate 322x420 transparent canvas places the rail at the upper-left; animation presentation/continuity remains under separate review."
+      "status": "VISUAL_FAIL",
+      "finding": "The window right/top corner stays fixed, but the collapsed rail content is aligned to the intermediate window left edge and travels sideways during shrink. A local content-alignment correction and native retest are required."
+    },
+    {
+      "file": "12-left-expanded.png",
+      "sha256": "24c85e7b4d5746def8cc39fe995f8e196cbd0f7dd8eb1a277d4a779579e4d29a",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "12-left-rail.png",
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "13-top-expanded.png",
+      "sha256": "a19129c0f46bab26dbe27230c44a58a93b16a5b1fa837042e335313c84dbd5ce",
+      "pixelSize": [
+        896,
+        472
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "13-top-rail.png",
+      "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+      "pixelSize": [
+        164,
+        88
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "14-bottom-expanded.png",
+      "sha256": "0defed36ca1309d3f3c275fc4a3a0fa0eb706f28d9357e74ba914eb92b6aa7d0",
+      "pixelSize": [
+        896,
+        472
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "14-bottom-rail.png",
+      "sha256": "44fa4b9a4af161c0bb68cbc38fc7ab5abdf899e079cb953bfa94fb0360b2d2e4",
+      "pixelSize": [
+        164,
+        88
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "16-ordinary-returned.png",
+      "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+      "pixelSize": [
+        480,
+        506
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
+    },
+    {
+      "file": "17-fullscreen-before-empty-return.png",
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
     },
     {
       "file": "18-ordinary-empty-desktop-return.png",
@@ -54,43 +224,26 @@
         506
       ],
       "status": "REVIEWED",
-      "finding": "Actual ordinary boards are visible after the empty-desktop return; strict empty-display classification is established separately by the native receipt."
+      "finding": "Root visually reviewed this original native state PNG; no additional visible defect identified in this bounded image."
     }
   ],
-  "reviewedImageCount": 5,
-  "remainingImageCount": 28,
+  "reviewedImageCount": 22,
+  "remainingImageCount": 11,
   "unreviewedImages": [
-    "01-ordinary-before-fullscreen.png",
-    "03-right-rail-dark.png",
     "04-expand-keyframe-00.png",
     "04-expand-keyframe-01.png",
     "04-expand-keyframe-02.png",
     "04-expand-keyframe-03.png",
     "04-expand-keyframe-04.png",
     "04-expand-keyframe-05.png",
-    "05-fullscreen-window-capture.png",
-    "06-fullscreen-region-capture.png",
-    "07-fullscreen-screen-capture.png",
-    "09-right-cancelled.png",
-    "10a-paused-lyrics-quiet.png",
-    "10b-paused-lyrics-native-hover.png",
-    "10c-paused-lyrics-returned.png",
     "11-collapse-keyframe-00.png",
     "11-collapse-keyframe-02.png",
     "11-collapse-keyframe-03.png",
     "11-collapse-keyframe-04.png",
-    "11-collapse-keyframe-05.png",
-    "12-left-expanded.png",
-    "12-left-rail.png",
-    "13-top-expanded.png",
-    "13-top-rail.png",
-    "14-bottom-expanded.png",
-    "14-bottom-rail.png",
-    "16-ordinary-returned.png",
-    "17-fullscreen-before-empty-return.png"
+    "11-collapse-keyframe-05.png"
   ],
-  "animationContinuity": "NOT_QUALIFIED; one intermediate frame has an open presentation question and there is no continuous video.",
+  "animationContinuity": "NOT_QUALIFIED; collapsed content drift was visually confirmed. Asynchronous sampled captures are not a continuous video.",
   "compositionFinding": "Release lead confirmed these viewed images are native product captures, not synthesized design images.",
   "rawEvidenceChanged": false,
-  "scope": "Only the named images and findings; no blanket flawless/visual PASS, no actual-player or public-release qualification."
+  "scope": "Only named images and findings. Automated receipt is preserved as originally generated; the collapse alignment finding remains release work. No actual-player or public-release qualification."
 }
