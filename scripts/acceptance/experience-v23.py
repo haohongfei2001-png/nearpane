@@ -27,7 +27,11 @@ def main():
     parser.add_argument("--identity", default="-")
     parser.add_argument("--menu-only", action="store_true",
                         help="Verify only the native status icon crop; no screenshot-business or layout-matrix claim")
+    parser.add_argument("--inspect-menu", action="store_true",
+                        help="Keep a failed menu-only fixture alive for 30 seconds for independent read-only observation")
     args = parser.parse_args()
+    if args.inspect_menu and not args.menu_only:
+        parser.error("--inspect-menu requires --menu-only")
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
         raise SystemExit("A native macOS candidate is required")
@@ -59,12 +63,20 @@ def main():
     target_manifest = stage / "targets.json"
     env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token)
     env.pop("NEARPANE_EXPERIENCE_V23_MENU_ONLY", None)
+    env.pop("NEARPANE_EXPERIENCE_V23_MENU_INSPECT", None)
     env.pop("NEARPANE_EXPERIENCE_TARGETS", None)
     if args.menu_only:
         env["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] = token
+        if args.inspect_menu:
+            env["NEARPANE_EXPERIENCE_V23_MENU_INSPECT"] = token
     else:
         env["NEARPANE_EXPERIENCE_TARGETS"] = str(target_manifest)
     session = ROOT / "build/native-acceptance" / token
+    if args.inspect_menu:
+        (output / "inspection-context.json").write_text(json.dumps({
+            "fixtureSession": token, "sessionPath": str(session),
+            "sourceCommit": revision, "scope": "Read-only private menu diagnosis; no product qualification"
+        }, indent=2) + "\n")
     result = 3
     error = None
     targets = None

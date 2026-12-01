@@ -78,6 +78,15 @@ import Security
             checks.append(["name": "native-menu-icon-geometry-privacy-and-glyph", "passed": false,
                            "detail": ["error": error.localizedDescription]])
             try receipt("FAIL", error: error)
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_INSPECT"] == session.directory.lastPathComponent {
+                // Explicit DEBUG-only diagnostic hold. The original FAIL is
+                // already durable; the observer cannot turn it into a PASS.
+                let marker: [String: Any] = ["pid": getpid(), "scope": "30-second read-only menu inspection",
+                    "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown"]
+                try JSONSerialization.data(withJSONObject: marker, options: [.prettyPrinted, .sortedKeys])
+                    .write(to: output.appendingPathComponent("menu-private-observation-ready.json"), options: .atomic)
+                try await Task.sleep(for: .seconds(30))
+            }
             throw error
         }
     }

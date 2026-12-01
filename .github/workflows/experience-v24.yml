@@ -2,6 +2,16 @@ name: Nearpane V2.4 experience regression
 on:
   push:
     branches: [feature/0.0.2-experience-v24]
+    paths:
+      - Package.swift
+      - Sources/**
+      - Products/**
+      - Tests/**
+      - Engine/**
+      - Resources/**
+      - Dependencies/**
+      - scripts/**
+      - .github/workflows/experience-v24.yml
   workflow_dispatch:
 permissions:
   contents: read

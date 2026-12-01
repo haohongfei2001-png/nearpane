@@ -991,6 +991,12 @@ import RiftletCore
             $0.owningApplication?.processID == getpid() }) else { throw Failure("Owned compositor source is missing") }
         let filter = SCContentFilter(desktopIndependentWindow: source)
         var frames: [[String: Any]] = []
+        func controls() -> [[String: String]] {
+            ["np.fullscreen.open.capture", "np.fullscreen.open.lyrics", "np.fullscreen.close"].compactMap { id in
+                guard let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(id, in: window) else { return nil }
+                return ["identifier": id, "appKitScreenFrame": NSStringFromRect(frame)]
+            }
+        }
         try await click(identifier, in: window, afterMouseUp: {
             let began = ProcessInfo.processInfo.systemUptime
             for index in 0..<6 {
@@ -999,8 +1005,11 @@ import RiftletCore
                 configuration.width = max(1, Int((frame.width * scale).rounded()))
                 configuration.height = max(1, Int((frame.height * scale).rounded()))
                 configuration.showsCursor = false
+                let controlsAtRequest = controls()
                 let requested = (ProcessInfo.processInfo.systemUptime - began) * 1_000
                 let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+                let completed = (ProcessInfo.processInfo.systemUptime - began) * 1_000
+                let frameAtCompletion = window.frame, controlsAtCompletion = controls()
                 let file = name + "-keyframe-" + String(format: "%02d", index) + ".png"
                 let url = output.appendingPathComponent(file)
                 guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
@@ -1011,7 +1020,9 @@ import RiftletCore
                 let data = try Data(contentsOf: url)
                 frames.append(["file": file, "method": "WindowServer SCScreenshotManager",
                     "requestedAfterMouseUpMS": requested,
-                    "completedAfterMouseUpMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
+                    "completedAfterMouseUpMS": completed,
+                    "nativeFrameAtCompletion": NSStringFromRect(frameAtCompletion),
+                    "nativeControlsAtRequest": controlsAtRequest, "nativeControlsAtCompletion": controlsAtCompletion,
                     "nativeFrameAtRequest": NSStringFromRect(frame), "pixelsWide": image.width, "pixelsHigh": image.height,
                     "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
                 try await Task.sleep(for: .milliseconds(12))
