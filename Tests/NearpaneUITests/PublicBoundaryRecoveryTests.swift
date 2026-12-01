@@ -5,9 +5,18 @@ import Testing
 
 @MainActor
 struct PublicBoundaryRecoveryTests {
+    private func temporarySupport() throws -> URL {
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("nearpane-recovery-" + UUID().uuidString, isDirectory: true)
+        // The simulated worker does not call the production worker's load(),
+        // which creates this directory before the setting is first changed.
+        try FileManager.default.createDirectory(at: support.appendingPathComponent("PublicBoundary", isDirectory: true),
+            withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return support.resolvingSymlinksInPath().standardizedFileURL
+    }
+
     @Test func aPartialQuitKeepsRestoredWindowsAndDoesNotRewriteTheSavedPreference() async throws {
-        let support = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent("nearpane-recovery-" + UUID().uuidString)
+        let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
         let worker = SimulatedBoundaryRecoveryWorker()
         let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
@@ -41,8 +50,7 @@ struct PublicBoundaryRecoveryTests {
     }
 
     @Test func backgroundRecoveryNeverCompletesQuitOrOverlooksAnUnconfirmedJournal() async throws {
-        let support = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-            .appendingPathComponent("nearpane-recovery-finish-" + UUID().uuidString)
+        let support = try temporarySupport()
         defer { try? FileManager.default.removeItem(at: support) }
         let worker = SimulatedBoundaryRecoveryWorker()
         let boundary = PublicBoundaryAvoidance(support: support, worker: worker)
