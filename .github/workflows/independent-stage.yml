@@ -34,6 +34,10 @@ on:
         description: 'Optional mixed-selection Release from product-lifecycle: runID@full 40-character source SHA'
         type: string
         default: ''
+      sidebar_source:
+        description: 'Optional exact source of the sealed candidate for the hosted sidebar measurement'
+        type: string
+        default: ''
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
@@ -184,9 +188,32 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
+      - name: Resolve the requested original sidebar source
+        if: ${{ inputs.sidebar_source != '' }}
+        env:
+          REQUESTED_SOURCE: ${{ inputs.sidebar_source }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$REQUESTED_SOURCE" =~ ^[0-9a-f]{40}$ ]]
+          base=$(gh api "repos/$GITHUB_REPOSITORY/compare/$REQUESTED_SOURCE...$GITHUB_SHA?per_page=1" --jq .merge_base_commit.sha)
+          [[ "$base" == "$REQUESTED_SOURCE" ]]
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: ${{ inputs.sidebar_source || github.sha }}
           persist-credentials: false
+      - name: Record the actual clean checkout
+        env:
+          MEASURED_SOURCE: ${{ inputs.sidebar_source || github.sha }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, pathlib, subprocess
+          actual = subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          if actual != os.environ["MEASURED_SOURCE"] or subprocess.check_output(["git","status","--porcelain"]):
+              raise SystemExit("original clean source unavailable")
+          out = pathlib.Path("build/sidebar-pressure-provenance.json")
+          out.parent.mkdir(exist_ok=True)
+          out.write_text(json.dumps({"workflowSource":os.environ["GITHUB_SHA"],"checkout":actual})+"\n")
+          PYTHON
       - name: Build the complete Debug Host
         run: bash scripts/build-app.sh debug
       - name: Verify native note completion and disclosure
@@ -205,6 +232,7 @@ jobs:
           path: |
             build/quick-notes-usage-evidence
             build/sidebar-pressure-evidence
+            build/sidebar-pressure-provenance.json
           if-no-files-found: warn
           retention-days: 30
   rapid-selection:
