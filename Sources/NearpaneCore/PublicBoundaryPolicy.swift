@@ -93,7 +93,7 @@ public enum PublicBoundaryPolicy {
     }
 
     /// A completed restoration needs no AX write. The caller must positively
-    /// confirm the original AX element is currently an ordinary window, obtain
+    /// confirm the original AX element is currently an unminimized ordinary window, obtain
     /// each sample from one exact, unique WindowServer row and verify the recorded
     /// application's code identity between the two fresh reads. Unknown fullscreen
     /// state is insufficient: its temporary frame may equal the original geometry.

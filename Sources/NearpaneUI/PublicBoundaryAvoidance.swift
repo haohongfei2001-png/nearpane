@@ -477,7 +477,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         try save()
     }
 
-    /// AX can still confirm the retained ordinary window while failing to expose
+    /// AX can still confirm the retained, unminimized ordinary window while failing to expose
     /// its position/size. Stable WindowServer geometry can then prove completion
     /// without a write. No AX ordinary proof means no retirement: a fullscreen
     /// surface can temporarily match the old ordinary frame while retaining a
@@ -488,7 +488,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
         for record in entries.values {
             guard !fullscreenObservations.contains(record.id),
                   let element = matches[record.id]?.element ?? retained[record.id],
-                  ordinary(element, forRecovery: true) else { continue }
+                  ordinary(element, forRecovery: false) else { continue }
             do {
                 let beforeImage = try OrdinaryProcessImage.read(record.pid)
                 guard beforeImage.launch == record.launch,
@@ -500,7 +500,7 @@ private actor PublicBoundaryWorker: PublicBoundaryWorking {
                 guard PublicBoundaryPolicy.recoveryAlreadyCompleted(record, before: before, after: before,
                     visibleAreas: visibleAreas, ordinaryConfirmed: true, readableAXFrame: frame(element)) else { continue }
                 try verifyProcess(record.pid, launch: record.launch, bundle: record.bundle)
-                guard let last = recoveryGeometry(record.window), ordinary(element, forRecovery: true) else { continue }
+                guard let last = recoveryGeometry(record.window), ordinary(element, forRecovery: false) else { continue }
                 let finalAXFrame = frame(element)
                 let afterImage = try OrdinaryProcessImage.read(record.pid)
                 guard beforeImage == afterImage else { continue }
