@@ -176,6 +176,7 @@ struct HostLyricsCard: View {
             }
             .scrollDisabled(geometry.size.height >= CGFloat(lyrics.height))
             .scrollIndicators(geometry.size.height < CGFloat(lyrics.height) ? .automatic : .hidden)
+            .accessibilityElement(children: .contain)
             .accessibilityLabel("音乐板")
             .accessibilityIdentifier("nearpane-lyrics-card")
         }

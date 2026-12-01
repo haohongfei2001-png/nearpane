@@ -541,6 +541,14 @@ enum UnifiedWorkbenchAcceptance {
         accessibilityNodes(in: window, includeHitTests: true).contains { $0.identifier == identifier }
     }
 
+    static func nativeAccessibilityDiagnostics(in window: NSWindow) -> [[String: Any]] {
+        accessibilityNodes(in: window, includeHitTests: true).prefix(300).map { row in
+            ["identifier": row.identifier, "role": row.role, "label": row.label,
+             "class": String(describing: type(of: row.object)),
+             "frame": accessibilityFrame(row.object).map(NSStringFromRect) ?? "unavailable"]
+        }
+    }
+
     /// Read module/container frames through the same bounded native AX discovery
     /// used for controls. SwiftUI can omit these nodes from its children arrays;
     /// hit tests and semantic parents discover them without performing an action.
