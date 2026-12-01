@@ -1,13 +1,15 @@
 # R4 空间调度：统一最终接续入口
 
-最后可见专项 46520392636 从真实 R4 单选 A0 直接进入原生黄钮。独立 Dock 图标与最小化均被观测到，原 owner 持续前台，原 notice 与 op14 未出现在本次对应 trace；系统屏幕参数通知触发冻结。三窗 frame、home、worker 终态和 CI 普通桌面均已归还。两次独立目录仍多出 Space 17，类型/占用者缺原件，整体保留 INCOMPLETE。[同场窗口、焦点与原始失败](../verification/independent-stage/last-visible-yellow-46520392636/README.md)
-
 > **本轮 Pro 代码开发已停止（2026-11-30，上海时间）。当前正式 R4 资格仍未通过。**
 > 只使用本文件作为本轮接续入口；原始证据与源码结论分别绑定精确版本。
 
 ## 12 月 1 日接续
 
-106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。Apple 已接受音乐、Spaces、宿主和安装镜像四笔提交；每笔 Apple log 的 archive SHA-256 均与输入一致。App 和 DMG 均已装订并通过 Gatekeeper。已回读最终发布包和五件原验收工具的签名与身份。真实资料升级、原机调度资格和正式发布仍待执行。[装订成品、各模块和最终哈希](../verification/independent-stage/r4-106-signed-e8b83b9b/package-verification.json)
+106 从干净源码 `e8b83b9b` 完成 Developer ID 嵌套签名，随包收录经过验证的 105 原模块目录和实体资格公钥。Apple 已接受音乐、Spaces、宿主和安装镜像四笔提交；每笔 Apple log 的 archive SHA-256 均与输入一致。App 和 DMG 均已装订并通过 Gatekeeper。已回读最终发布包和五件原验收工具的签名与身份。隔离 profile 中的原 Spaces 模块已按正式安装路径暂存和验签，worker 协议及 Host 拒绝未授权写入的 ABI 探测通过。[模块身份和原 worker](../verification/independent-stage/r4-106-signed-e8b83b9b/qualification-stage.json) 真实资料升级、原机调度资格和正式发布仍待执行。[装订成品、各模块和最终哈希](../verification/independent-stage/r4-106-signed-e8b83b9b/package-verification.json)
+
+106 的原 DMG 已置于本版专用未发布安装草稿 464106346。唯一资产 815040180，35,430,667 字节，GitHub 回读 SHA-256 与本地装订 DMG 一致。完整构建与全新托管 Mac 的实际安装、退出和资料重开各自记证。
+
+实体 Mac 上首轮创建的 8018 已按原账本销毁，原桌面与台前调度两次读回，原开场焦点也自然归还。第二轮在相同硬件输入计数下创建了普通桌面 8019、8020；系统图块缺独立位置命中，未发出选择。在该断点没有启动夹具或写入台前调度设置。[现场开场与归还原件](../verification/independent-stage/target-105-desktop-loan/opening.json)
 
 105 合并后，实体 macOS 服务环境的 17 个 suites 共 158 项定向回归通过。原始编译失败和沙箱服务不可访问时的失败记录一并保留。[编译与两次回归原件](../verification/independent-stage/105-merge-regression/result.json)
 
@@ -44,6 +46,8 @@
 本次修订让独立夹具把原 HID 与实读的可见 sibling 或原 held lease 交给已有 worker 接口。黄钮恢复及下一次桌面输入都等待各自原选择的事务和保留活动完成。墙纸实验分开记录系统物理展示、Host 处置和普通组归还，只在原窗中心持续显示真实桌面且原窗仍在 home 时作一次原地回切。27 项 Swift 定向回归通过。实体单屏的工程候选已从同一 CI 包取回并回读签名，原工程资料和用户实际三指手势留待现场。正式 0.1.0（106）仍需实测；首发 101 与 PR #35 的 105 独立。
 
 [46524580801 原始黄钮、窗口和清理收据](../verification/independent-stage/last-visible-yellow-46524580801/manifest.json) 确认 `85e85a83` 完整工程 Release Host 的最后可见 A0 能由原生黄钮直接退休。屏幕通知保留了已经在场的原注册，10.672 ms 后到达同一原对象的真实通知。原票内仅一次 HIDE_MINIMIZED，READBACK 与序号 17、18 的两次完整观测成功。目标进入 Space 17，Dock 原窗口项消失；同组同成员通过卡片恢复。17 份原生最小化采样及两次独立隐藏样本可复查，后一次距原票到期仍有 1.585 秒。原 worker 清账与三窗回家、两夹具退出和 CI 桌面归还均已核实。本次没有键盘实验。正常 full 及依赖的原 profile 生命周期另行实测。
+
+最后可见专项 46520392636 从真实 R4 单选 A0 直接进入原生黄钮。独立 Dock 图标与最小化均被观测到，原 owner 持续前台，原 notice 与 op14 未出现在本次对应 trace；系统屏幕参数通知触发冻结。三窗 frame、home、worker 终态和 CI 普通桌面均已归还。两次独立目录仍多出 Space 17，类型/占用者缺原件，整体保留 INCOMPLETE。[同场窗口、焦点与原始失败](../verification/independent-stage/last-visible-yellow-46520392636/README.md)
 
 工程候选 `85e85a83` 在唯一可见原窗已证实最小化、原前台 AX 明确 noValue、显示器与桌面未换且可用区域仅扩展的情况下，暂存原 AX 注册，最多 250 ms 等待原生通知。只有原回调能提供退休事件 UUID。原输入、原接收对象或两次完整观察失效会进入原归还路径。两个相关 Swift suites 的 27 项定向测试通过，真实 Release 专项为 [46524580801](https://github.com/haohongfei2001-png/nearpane/actions/runs/46524580801)。同窗上一次失败原件另存。普通业务 full 与依赖的同资料生命周期可以在专项及清理通过后单次选择 `product-lifecycle`，保留三轮序列和相同 Release Host。
 
