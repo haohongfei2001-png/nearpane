@@ -1,0 +1,54 @@
+{
+  "accessibilityGranted": true,
+  "applicationSupport": "/Users/runner/Library/Application Support",
+  "checkedAt": "2026-12-01T16:33:48Z",
+  "command": "state",
+  "console": {
+    "available": true,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "format": 1,
+  "home": "/Users/runner",
+  "matchingPIDs": [
+    2455
+  ],
+  "osMajor": 26,
+  "productProcesses": [
+    {
+      "bundleID": "com.holdsnow.nearpane.alpha",
+      "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/AE9F2F9C-1479-4D8C-8143-1512604B8303/d/Nearpane.app",
+      "finishedLaunching": true,
+      "pid": 2455,
+      "terminated": false
+    }
+  ],
+  "systemVersion": "Version 26.7.2 (Build 25G332)",
+  "uid": 501,
+  "visibleFrames": [
+    {
+      "height": 674,
+      "width": 1024,
+      "x": 0,
+      "y": 63
+    }
+  ],
+  "windowServerReadable": true,
+  "windows": [
+    {
+      "bounds": {
+        "height": 674,
+        "width": 920,
+        "x": 52,
+        "y": 31
+      },
+      "id": 39,
+      "layer": 0,
+      "onScreen": true,
+      "pid": 2455
+    }
+  ]
+}
