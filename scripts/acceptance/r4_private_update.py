@@ -152,6 +152,8 @@ def verify_seal_input(work, bound, url):
 
 
 def stage_sources(raw, bound, archive, work, version, build):
+    # plan.json is sorted. The generated scoped literals must survive the same round trip.
+    bound = dict(sorted(bound.items()))
     require(
         bound["release"] > 0 and bound["release"] != OLD_DRAFT and bound["asset"] > 0,
         "Require this candidate's own new private Draft and exact original ZIP asset",
