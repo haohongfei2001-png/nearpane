@@ -114,7 +114,16 @@ import Foundation
               let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let uuid = CGDisplayCreateUUIDFromDisplayID(number.uint32Value)?.takeRetainedValue() else { return }
         lastScreen = screen
-        let value: [String: Any] = ["schema": 1, "nonce": nonce, "pid": getpid(),
+        let bundle = Bundle.main
+        let application = NSRunningApplication.current
+        let value: [String: Any] = ["schema": 2, "nonce": nonce, "pid": getpid(),
+            "bundleIdentifier": bundle.bundleIdentifier ?? "absent",
+            "runningApplicationBundleIdentifier": application.bundleIdentifier ?? "absent",
+            "bundleIsApplication": bundle.bundleURL.pathExtension == "app" &&
+                bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String == "APPL",
+            "activationPolicy": application.activationPolicy.rawValue,
+            "bundleNonce": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String ?? "absent",
+            "sourceRevision": bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String ?? "absent",
             "command": lastCommand, "phase": phase, "nativeFullscreen": window.styleMask.contains(.fullScreen),
             "windowID": window.windowNumber, "visible": window.isVisible, "key": window.isKeyWindow,
             "displayID": number.uint32Value, "displayUUID": CFUUIDCreateString(nil, uuid) as String,

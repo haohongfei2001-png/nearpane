@@ -18,6 +18,52 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[2]
+TARGET_BUNDLE_ID = "com.nearpane.acceptance.fullscreen-target"
+TARGET_EXECUTABLE = "NearpaneFullscreenTarget"
+
+
+def build_target_app(stage, token, revision, identity):
+    """Build an independent regular application admitted by the real reader.
+
+    A bare swiftc executable has no NSRunningApplication bundle identity. The
+    production work-window reader correctly excludes such an unidentified owner.
+    This target therefore uses an ordinary APPL bundle, outside all Host namespaces.
+    """
+    target = stage / (TARGET_EXECUTABLE + ".app")
+    binary = target / "Contents/MacOS" / TARGET_EXECUTABLE
+    binary.parent.mkdir(parents=True)
+    metadata = {
+        "CFBundleIdentifier": TARGET_BUNDLE_ID,
+        "CFBundleExecutable": TARGET_EXECUTABLE,
+        "CFBundleName": "Nearpane Fullscreen Acceptance Target",
+        "CFBundleDisplayName": "Nearpane Fullscreen Acceptance Target",
+        "CFBundlePackageType": "APPL",
+        "CFBundleVersion": "1",
+        "CFBundleShortVersionString": "1.0",
+        "CFBundleSupportedPlatforms": ["MacOSX"],
+        "NSPrincipalClass": "NSApplication",
+        "NSHighResolutionCapable": True,
+        "NearpaneAcceptanceNonce": token,
+        "NearpaneAcceptanceSourceRevision": revision,
+    }
+    (target / "Contents/Info.plist").write_bytes(plistlib.dumps(metadata, sort_keys=False))
+    subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v24-targets.swift"),
+                    "-o", str(binary)], check=True)
+    subprocess.run(["codesign", "--force", "--sign", identity, "--timestamp=none", str(target)], check=True)
+    subprocess.run(["codesign", "--verify", "--strict", str(target)], check=True)
+    return target, binary
+
+
+def validate_target_identity(value, token, revision, pid):
+    expected = {
+        "nonce": token, "pid": pid, "bundleNonce": token, "sourceRevision": revision,
+        "bundleIdentifier": TARGET_BUNDLE_ID,
+        "runningApplicationBundleIdentifier": TARGET_BUNDLE_ID,
+        "bundleIsApplication": True, "activationPolicy": 0,
+    }
+    for key, item in expected.items():
+        if type(value.get(key)) is not type(item) or value[key] != item:
+            raise RuntimeError("Independent target identity mismatch: " + key)
 
 
 def main():
@@ -55,9 +101,7 @@ def main():
     subprocess.run(["codesign", "--force", "--sign", args.identity, "--timestamp=none", str(app)], check=True)
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
-    target_binary = stage / "experience-targets"
-    subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v24-targets.swift"),
-                    "-o", str(target_binary)], check=True)
+    target_app, target_binary = build_target_app(stage, token, revision, args.identity)
     session = ROOT / "build/native-acceptance" / token
     target_manifest = session / "v24-targets.json"
     env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V24=token,
@@ -78,6 +122,7 @@ def main():
                 time.sleep(0.05)
             if not target_manifest.exists():
                 raise RuntimeError("Independent native target windows did not open")
+            validate_target_identity(json.loads(target_manifest.read_text()), token, revision, targets.pid)
             result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
                                     cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=360).returncode
     except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
@@ -91,6 +136,8 @@ def main():
                 targets.kill()
                 targets.wait(timeout=5)
         evidence = session / "experience-v24"
+        if target_manifest.is_file():
+            shutil.copyfile(target_manifest, output / "target-manifest.json")
         if evidence.is_dir():
             for item in evidence.iterdir():
                 if item.is_file() and item.suffix in (".png", ".json"):
@@ -100,6 +147,9 @@ def main():
             "sourceCommit": info["NearpaneUnifiedWorkbenchCommit"], "fixtureSession": token,
             "sourceBinarySHA256": source_binary_sha,
             "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
+            "targetBundleIdentifier": TARGET_BUNDLE_ID,
+            "targetBinarySHA256": hashlib.sha256(target_binary.read_bytes()).hexdigest(),
+            "targetInfoSHA256": hashlib.sha256((target_app / "Contents/Info.plist").read_bytes()).hexdigest(),
             "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
             "sourceAppModified": False, "publicReleaseModified": False,
             "emptyDesktopReturnRequested": args.empty_desktop,

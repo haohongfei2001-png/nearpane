@@ -12,6 +12,8 @@ import RiftletCore
 /// The executable-bound, disposable profile observes a separate NSWindow making
 /// real AppKit fullscreen transitions. No presentation classification is injected.
 @MainActor enum ExperienceV24Acceptance {
+    private static let targetBundleIdentifier = "com.nearpane.acceptance.fullscreen-target"
+
     struct Failure: LocalizedError {
         let errorDescription: String?
         init(_ message: String) { errorDescription = message }
@@ -27,6 +29,12 @@ import RiftletCore
         let visible: Bool
         let displayUUID: String
         let frame: [Double]
+        let bundleIdentifier: String
+        let runningApplicationBundleIdentifier: String
+        let bundleIsApplication: Bool
+        let activationPolicy: Int
+        let bundleNonce: String
+        let sourceRevision: String
     }
 
     private struct Continuity: Equatable {
@@ -117,10 +125,24 @@ import RiftletCore
 
         func readTarget() throws -> Target {
             let target = try JSONDecoder().decode(Target.self, from: Data(contentsOf: targetURL))
-            guard target.nonce == nonce, target.pid > 0, target.pid != getpid(), target.windowID > 0,
+            guard target.nonce == nonce, target.pid > 0, target.pid != getpid(),
+                  target.windowID > 0, target.windowID <= Int(UInt32.max),
                   target.frame.count == 4, target.frame.allSatisfy(\.isFinite),
                   target.frame[2] > 0, target.frame[3] > 0,
                   UUID(uuidString: target.displayUUID) != nil else { throw Failure("Target identity is invalid") }
+            guard target.bundleIdentifier == targetBundleIdentifier,
+                  target.runningApplicationBundleIdentifier == targetBundleIdentifier,
+                  target.bundleIsApplication, target.activationPolicy == NSApplication.ActivationPolicy.regular.rawValue,
+                  target.bundleNonce == nonce,
+                  target.sourceRevision == Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String,
+                  let application = NSRunningApplication(processIdentifier: target.pid), !application.isTerminated,
+                  application.bundleIdentifier == targetBundleIdentifier, application.activationPolicy == .regular,
+                  let bundleURL = application.bundleURL, bundleURL.pathExtension == "app",
+                  let bundle = Bundle(url: bundleURL),
+                  bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String == "APPL",
+                  bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String == nonce,
+                  bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String == target.sourceRevision
+            else { throw Failure("Target must be an independent regular application with this session and source identity") }
             if let identity = targetIdentity {
                 guard target.pid == identity.pid, target.windowID == identity.window,
                       target.displayUUID == identity.display else { throw Failure("Independent target identity changed") }
@@ -164,6 +186,51 @@ import RiftletCore
                 "ordinaryPanelVisible": primary.window?.isVisible ?? false,
                 "emptyDesktopProofPresent": host.bus.desktop?.native?.emptyDesktopDisplayIDs != nil,
                 "emptyDesktopDisplayIDs": host.bus.desktop?.native?.emptyDesktopDisplayIDs ?? []]
+            if let snapshot = host.bus.desktop {
+                // Only diagnostic predicates and process/window numbers. Never
+                // persist foreign titles, application paths, or window content.
+                var sample: [String: Any] = ["revision": snapshot.revision,
+                    "structurallyValid": snapshot.isStructurallyValid,
+                    "nativeFresh": snapshot.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime),
+                    "freshness": snapshot.freshness.rawValue, "topologyConsistent": snapshot.topologyConsistent,
+                    "windowCount": snapshot.windows.count]
+                if let native = snapshot.native {
+                    sample["population"] = native.population.rawValue
+                    sample["accessibility"] = native.accessibility.rawValue
+                    sample["spaces"] = native.spaces.rawValue
+                    sample["windowLimitReached"] = native.windowLimitReached
+                    sample["sampleDuration"] = native.endedUptime - native.beganUptime
+                    sample["sampleAge"] = ProcessInfo.processInfo.systemUptime - native.endedUptime
+                }
+                if let identity = targetIdentity,
+                   let display = snapshot.displays.first(where: { $0.id == identity.display }) {
+                    let visible = snapshot.windows.filter {
+                        $0.metadata?.globalFrame.geometry.intersection(display.frame.geometry) != nil
+                    }
+                    sample["targetWindowInWorkInventory"] = snapshot.windows.contains {
+                        $0.metadata?.pid == identity.pid && $0.metadata?.number == UInt32(identity.window)
+                    }
+                    sample["targetDisplayWindowCount"] = visible.count
+                    sample["windowEvidenceTruncated"] = visible.count > 32
+                    sample["windowEvidence"] = visible.prefix(32).map { item -> [String: Any] in
+                        var detail: [String: Any] = ["confidence": item.confidence.rawValue,
+                            "assignedToTargetDisplay": item.displayID == identity.display]
+                        if let metadata = item.metadata {
+                            detail["pid"] = metadata.pid; detail["number"] = metadata.number
+                            detail["ownedTarget"] = metadata.pid == identity.pid && metadata.number == UInt32(identity.window)
+                            detail["presentation"] = metadata.presentation.rawValue
+                            detail["fullScreen"] = metadata.fullScreen.map { $0 as Any } ?? NSNull()
+                            detail["minimized"] = metadata.minimized.map { $0 as Any } ?? NSNull()
+                            detail["standardNumberMatches"] = metadata.axStandardWindowNumber == metadata.number
+                            detail["processBirthKnown"] = (metadata.launchMicroseconds ?? 0) > 0
+                            detail["elementKnown"] = metadata.element != nil
+                            detail["frontToBack"] = metadata.frontToBack
+                        }
+                        return detail
+                    }
+                }
+                value["snapshot"] = sample
+            } else { value["snapshotPresent"] = false }
             switch observation() {
             case let .native(window):
                 value["observation"] = "native"
@@ -174,7 +241,12 @@ import RiftletCore
             }
             if let target = try? readTarget() {
                 value["ownedTarget"] = ["pid": target.pid, "windowNumber": target.windowID,
-                    "phase": target.phase, "nativeFullscreen": target.nativeFullscreen, "display": target.displayUUID]
+                    "phase": target.phase, "nativeFullscreen": target.nativeFullscreen, "display": target.displayUUID,
+                    "bundleIdentifier": target.bundleIdentifier,
+                    "selfRunningApplicationBundleIdentifier": target.runningApplicationBundleIdentifier,
+                    "hostRunningApplicationBundleIdentifier": NSRunningApplication(processIdentifier: target.pid)?.bundleIdentifier ?? "absent",
+                    "bundleIsApplication": target.bundleIsApplication, "activationPolicy": target.activationPolicy,
+                    "sourceRevision": target.sourceRevision]
             }
             if let window = fullscreenPanel() {
                 value["panel"] = ["number": window.windowNumber, "frame": NSStringFromRect(window.frame),
@@ -322,6 +394,7 @@ import RiftletCore
         }
         do {
             _ = try readTarget()
+            try require("independent-target-application-identity", true, detail: evidence())
             try require("screen-recording-authorized", CGPreflightScreenCaptureAccess())
             try require("physical-input-authorized", CGPreflightPostEventAccess())
             try require("real-provider-no-injected-classification", panels.fixtureFullscreen == nil)
