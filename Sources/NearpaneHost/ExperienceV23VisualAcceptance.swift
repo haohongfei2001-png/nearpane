@@ -837,7 +837,8 @@ import Security
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneMenuCrop-" + UUID().uuidString)
         let url = temporary.appendingPathComponent("visual-menu-icon-unqualified.png")
         let qualifiedURL = output.appendingPathComponent("visual-menu-icon.png")
-        defer { try? FileManager.default.removeItem(at: temporary) }
+        var retainPrivateInspection = false
+        defer { if !retainPrivateInspection { try? FileManager.default.removeItem(at: temporary) } }
         let diagnostic = output.appendingPathComponent("visual-menu-icon-diagnostic.json")
         var evidence: [String: Any] = ["schema": 1, "status": "RUNNING", "qualification": "UNQUALIFIED",
             "rawImage": "not published; private crop pending qualification", "boundedMenuOnly": boundedMenuOnly,
@@ -882,6 +883,16 @@ import Security
             guard let installedImage = item.button?.image else { throw Failure("Installed status-image disappeared") }
             let glyph = try statusGlyphProof(bitmap, image: installedImage, scale: screen.backingScaleFactor)
             evidence["glyphProof"] = glyph.detail
+            if !glyph.passed, boundedMenuOnly, geometryQualified,
+               let privacyBefore, let privacyAfter, before == after,
+               privacyBefore.screenshotCovers == privacyAfter.screenshotCovers {
+                // Preserve only this authenticated tiny button crop for private
+                // diagnosis. It stays outside the runner's copied evidence and
+                // never qualifies an incorrect or hidden product glyph.
+                retainPrivateInspection = true
+                evidence["privateInspectionPath"] = url.path
+                evidence["privateInspectionQualification"] = "FAIL / UNQUALIFIED; private status-button crop only, not release evidence"
+            }
             try writeDiagnostic()
             guard glyph.passed else {
                 throw Failure("The native status-button crop does not contain Nearpane's installed glyph; visibility or menu-bar placement is unconfirmed")
@@ -914,7 +925,9 @@ import Security
             }
             if movedToEvidence { try? FileManager.default.removeItem(at: qualifiedURL) }
             evidence["identityGeometryQualified"] = geometryQualified
-            evidence["rawImage"] = "removed after failure; private crop never retained as evidence"
+            evidence["rawImage"] = retainPrivateInspection
+                ? "unqualified crop retained in exclusive private temporary directory; not copied into evidence"
+                : "removed after failure; private crop never retained as evidence"
             try? writeDiagnostic()
             throw error
         }
