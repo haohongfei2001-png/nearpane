@@ -193,7 +193,7 @@ import Security
         return true
     }
 
-    private static func verifiedAppleMenuOwner(_ pid: pid_t) -> Bool {
+    static func verifiedAppleMenuOwner(_ pid: pid_t) -> Bool {
         let allowed = [
             "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": "com.apple.WindowServer",
             "/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer": "com.apple.systemuiserver",

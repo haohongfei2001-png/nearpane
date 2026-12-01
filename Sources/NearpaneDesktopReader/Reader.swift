@@ -43,7 +43,7 @@ struct Reader {
     }
 
     func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
-                    presentation: ((EmptyDesktopPresentationInventory?) -> Void)? = nil) throws -> List {
+                    presentation: ((EmptyDesktopPresentationInventory?, [[String: Any]]) -> Void)? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
         let descriptions: CFArray?
@@ -55,7 +55,7 @@ struct Reader {
         }
         guard var list = descriptions as? [[String: Any]] else { throw DesktopActionError.unsupported }
         if let presentation {
-            presentation(!overview && fixture == nil ? EmptyDesktopPresentationInventory(rows: list) : nil)
+            presentation(!overview && fixture == nil ? EmptyDesktopPresentationInventory(rows: list) : nil, list)
         }
         var result = List()
         let requestedAudit = Array((request.sidebarAuditWindows ?? []).prefix(2))
@@ -228,9 +228,17 @@ struct Reader {
         #endif
         let build = clock.operatingSystemVersionString
         let stageBefore = StageManagerPreference.read()
+        #if DEBUG
+        var emptyDiagnostic = EmptyDesktopReadDiagnostic()
+        #endif
         var firstPresentation: EmptyDesktopPresentationInventory?
         let from = Date(), start = clock.systemUptime, before = try Topology()
-        let list = try windowList(presentation: { firstPresentation = $0 })
+        let list = try windowList(presentation: { inventory, raw in
+            firstPresentation = inventory
+            #if DEBUG
+            EmptyDesktopPresentationInventory.diagnoseRead("first", rows: raw, inventory: inventory, into: &emptyDiagnostic)
+            #endif
+        })
         var status: SpaceReadStatus = .disabled
         if request.experimentalSpaces {
             switch NPReadOnlySpacesOpen() {
@@ -246,7 +254,12 @@ struct Reader {
         let second = first?.inventory == nil ? nil : SpaceBoundary.read(displays: before.displays, windowIDs: ids)
         let activeAfter = activeNumbers()
         var secondPresentation: EmptyDesktopPresentationInventory?
-        let again = try windowList(presentation: { secondPresentation = $0 }), topology = try Topology(), end = clock.systemUptime
+        let again = try windowList(presentation: { inventory, raw in
+            secondPresentation = inventory
+            #if DEBUG
+            EmptyDesktopPresentationInventory.diagnoseRead("second", rows: raw, inventory: inventory, into: &emptyDiagnostic)
+            #endif
+        }), topology = try Topology(), end = clock.systemUptime
         let stageAfter = StageManagerPreference.read()
         let stable = before == topology && list == again && stageBefore == stageAfter && end-start <= 3
         if status == .observed {
@@ -313,12 +326,20 @@ struct Reader {
                 scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
             }
         }
+        var evidence = DesktopReadEvidence(population: request.fixtureWindows == nil ? .workWindows : .markedFixture,
+            accessibility: ax.status, spaces: status, rows: rows, windowLimitReached: list.limited,
+            beganUptime: start, endedUptime: end, stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil,
+            emptyDesktopDisplayIDs: status == .unstable ? [] : ordinaryEmptyDisplays)
+        #if DEBUG
+        emptyDiagnostic.reasons["readerGate"] = !stable ? "unstableWorkInventoryOrTopology" : list.limited ? "windowLimit" :
+            ax.status != .available ? "accessibilityUnavailable" : request.fixtureWindows != nil ? "fixture" :
+            status == .unstable ? "unstableSpaces" : "eligible"
+        firstPresentation?.diagnoseComparison(comparedTo: secondPresentation, displays: before.displays,
+            parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? []), into: &emptyDiagnostic)
+        evidence.emptyDesktopDiagnostic = emptyDiagnostic
+        #endif
         return .observed(request, from: from, to: Date(), build: build, topology: before.fingerprint, consistent: stable && status != .unstable,
-                         separateSpaces: before.separateSpaces, displays: before.displays, scopes: scopes, windows: windows,
-                         evidence: .init(population: request.fixtureWindows == nil ? .workWindows : .markedFixture, accessibility: ax.status,
-                                         spaces: status, rows: rows, windowLimitReached: list.limited, beganUptime: start, endedUptime: end,
-                                         stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil,
-                                         emptyDesktopDisplayIDs: status == .unstable ? [] : ordinaryEmptyDisplays))
+                         separateSpaces: before.separateSpaces, displays: before.displays, scopes: scopes, windows: windows, evidence: evidence)
     }
 }
 

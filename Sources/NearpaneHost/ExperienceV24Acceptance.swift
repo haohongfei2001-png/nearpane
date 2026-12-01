@@ -272,6 +272,11 @@ import RiftletCore
                     sample["windowLimitReached"] = native.windowLimitReached
                     sample["sampleDuration"] = native.endedUptime - native.beganUptime
                     sample["sampleAge"] = ProcessInfo.processInfo.systemUptime - native.endedUptime
+                    if let diagnostic = native.emptyDesktopDiagnostic,
+                       let data = try? JSONEncoder().encode(diagnostic),
+                       let detail = try? JSONSerialization.jsonObject(with: data) {
+                        sample["emptyDesktopDiagnostic"] = detail
+                    }
                 }
                 if let identity = targetIdentity,
                    let display = snapshot.displays.first(where: { $0.id == identity.display }) {

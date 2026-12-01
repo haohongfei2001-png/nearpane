@@ -69,3 +69,88 @@ struct EmptyDesktopPresentationInventory: Equatable {
         }
     }
 }
+
+#if DEBUG
+extension EmptyDesktopPresentationInventory {
+    /// Inspects the exact lists already read by the production path. No additional
+    /// WindowServer read, window content, or diagnostic fact participates in proof.
+    static func diagnoseRead(_ read: String, rows: [[String: Any]], inventory: Self?,
+                             into diagnostic: inout EmptyDesktopReadDiagnostic) {
+        diagnostic.reasons[read + ".rowCount"] = String(rows.count)
+        guard inventory == nil else { diagnostic.reasons[read + ".status"] = "complete"; return }
+        if rows.count > 16_384 { diagnostic.reasons[read + ".status"] = "rawRowLimit"; return }
+        var seen = Set<UInt32>()
+        for (index, row) in rows.enumerated() {
+            let number = SpaceInventory.integer(row[kCGWindowNumber as String]).flatMap { UInt32($0.stringValue) }
+            let invalid = Self(rows: [row]) == nil
+            let duplicate = number.map { !seen.insert($0).inserted } ?? false
+            guard invalid || duplicate else { continue }
+            let reason = duplicate ? "duplicateWindowNumber" : "invalidRequiredWindowMetadata"
+            diagnostic.reasons[read + ".status"] = reason
+            diagnostic.reasons[read + ".invalidIndex"] = String(index)
+            let keys = [kCGWindowNumber, kCGWindowOwnerPID, kCGWindowLayer, kCGWindowAlpha, kCGWindowBounds, kCGWindowIsOnscreen]
+            for key in keys {
+                let name = key as String
+                if let raw = row[name] {
+                    diagnostic.reasons[read + ".invalidType." + name] = String(CFGetTypeID(raw as CFTypeRef))
+                } else { diagnostic.reasons[read + ".invalidType." + name] = "missing" }
+            }
+            let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue
+            let rect = (row[kCGWindowBounds as String] as? NSDictionary).flatMap { CGRect(dictionaryRepresentation: $0) }
+            let finiteFrame = rect.flatMap { rect -> SurfaceRect? in
+                guard [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite) else { return nil }
+                return .init(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height)
+            }
+            diagnostic.append(.init(read: read, reason: reason, index: index, number: number,
+                pid: SpaceInventory.integer(row[kCGWindowOwnerPID as String]).flatMap { Int32($0.stringValue) },
+                layer: SpaceInventory.integer(row[kCGWindowLayer as String]).flatMap { Int($0.stringValue) },
+                alpha: alpha?.isFinite == true ? alpha : nil, frame: finiteFrame))
+            return
+        }
+        diagnostic.reasons[read + ".status"] = "excludedOrUnavailableInventory"
+    }
+
+    func diagnoseComparison(comparedTo later: Self?, displays: [DisplayObservation], parentPID: Int32,
+                            toolWindows: Set<UInt32>, into diagnostic: inout EmptyDesktopReadDiagnostic) {
+        guard let later else { diagnostic.reasons["comparison"] = "secondInventoryUnavailable"; return }
+        func record(_ surface: Surface, read: String, reason: String, index: Int, display: String? = nil) {
+            diagnostic.append(.init(read: read, reason: reason, displayID: display, index: index,
+                number: surface.number, pid: surface.pid, layer: surface.layer, alpha: surface.alpha,
+                frame: .init(surface.frame)))
+        }
+        guard self == later else {
+            diagnostic.reasons["comparison"] = "rawInventoriesDiffer"
+            for index in 0..<max(surfaces.count, later.surfaces.count) {
+                let a = surfaces.indices.contains(index) ? surfaces[index] : nil
+                let b = later.surfaces.indices.contains(index) ? later.surfaces[index] : nil
+                guard a != b else { continue }
+                if let a { record(a, read: "first", reason: "changedRawRow", index: index) }
+                if let b { record(b, read: "second", reason: "changedRawRow", index: index) }
+            }
+            return
+        }
+        diagnostic.reasons["comparison"] = "rawInventoriesMatch"
+        var blockers = 0
+        for display in displays {
+            guard display.frame.geometry.isValid, let usable = display.usable, usable.geometry.isValid else {
+                diagnostic.reasons["display." + display.id] = "invalidUsableGeometry"; continue
+            }
+            let area = Rect(display.frame.x + usable.x, display.frame.y + usable.y, usable.width, usable.height)
+            for (index, surface) in surfaces.enumerated() where surface.alpha > 0 {
+                let reason: String
+                if surface.layer == 0 {
+                    guard surface.frame.intersection(display.frame.geometry) != nil else { continue }
+                    reason = "intersectingLayerZero"
+                } else {
+                    if surface.layer > 0, surface.pid == parentPID, toolWindows.contains(surface.number) { continue }
+                    guard let covered = surface.frame.intersection(area), covered.componentError(from: area) <= 2 else { continue }
+                    reason = "coveringNonzeroLayer"
+                }
+                blockers += 1
+                record(surface, read: "both", reason: reason, index: index, display: display.id)
+            }
+        }
+        diagnostic.reasons["blockingSurfaceCount"] = String(blockers)
+    }
+}
+#endif

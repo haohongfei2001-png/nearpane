@@ -164,7 +164,39 @@ public struct SidebarWindowReaderProof: Equatable, Codable, Sendable {
     public init(_ window: NativeSpaceWindow, flags: [String: Bool]) { self.window = window; self.flags = flags }
 }
 
+#if DEBUG
+/// Diagnostic metadata only. No classifier or management admission consumes it.
+/// At most twelve relevant public surfaces; never titles, paths or screen pixels.
+public struct EmptyDesktopReadDiagnostic: Equatable, Codable, Sendable {
+    public struct Surface: Equatable, Codable, Sendable {
+        public let read, reason: String
+        public let displayID: String?
+        public let index: Int
+        public let number: UInt32?
+        public let pid: Int32?
+        public let layer: Int?
+        public let alpha: Double?
+        public let frame: SurfaceRect?
+        public init(read: String, reason: String, displayID: String? = nil, index: Int,
+                    number: UInt32?, pid: Int32?, layer: Int?, alpha: Double?, frame: SurfaceRect?) {
+            self.read = read; self.reason = reason; self.displayID = displayID; self.index = index
+            self.number = number; self.pid = pid; self.layer = layer; self.alpha = alpha; self.frame = frame
+        }
+    }
+    public var reasons: [String: String] = [:]
+    public private(set) var surfaces: [Surface] = []
+    public private(set) var truncated = false
+    public init() {}
+    public mutating func append(_ surface: Surface) {
+        if surfaces.count < 12 { surfaces.append(surface) } else { truncated = true }
+    }
+}
+#endif
+
 public struct DesktopReadEvidence: Equatable, Codable, Sendable {
+    #if DEBUG
+    public var emptyDesktopDiagnostic: EmptyDesktopReadDiagnostic? = nil
+    #endif
     public var sidebarWindowAudit: [SidebarWindowReaderProof]? = nil
     /// Bounded reason codes for an incomplete roster; never window titles or contents.
     public var catalogIssues: [String]? = nil

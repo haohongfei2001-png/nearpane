@@ -608,25 +608,7 @@ import Security
             visible = true
         }
         guard visible else { return false }
-        func executable() -> String? {
-            var bytes = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
-            guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
-            return URL(fileURLWithPath: String(decoding: bytes.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
-                .resolvingSymlinksInPath().path
-        }
-        let owners = [
-            "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": "com.apple.WindowServer",
-            "/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer": "com.apple.systemuiserver",
-            "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter": "com.apple.controlcenter"
-        ]
-        guard let path = executable(), let identifier = owners[path] else { return false }
-        var code: SecCode?, requirement: SecRequirement?
-        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary, [], &code) == errSecSuccess,
-              let code, SecRequirementCreateWithString(("anchor apple and identifier \"" + identifier + "\"") as CFString,
-                  [], &requirement) == errSecSuccess, let requirement,
-              SecCodeCheckValidity(code, [], requirement) == errSecSuccess,
-              executable() == path else { return false }
-        return true
+        return ExperienceV23DesktopPrivacy.verifiedAppleMenuOwner(pid)
     }
 
     private static func boundedMenuPrivacy(_ surface: StatusSurface, screen: NSScreen,
@@ -647,21 +629,46 @@ import Security
             throw Failure("Menu-only opaque backdrop does not cover the actual display")
         }
         var coveringMenuObserved = false, admitted: [[String: Any]] = []
+        func obstruction(_ message: String, row: [String: Any]) -> NSError {
+            let pointer = NSEvent.mouseLocation
+            let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue
+            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+            var detail: [String: Any] = [
+                "quartzCaptureRect": NSStringFromRect(rect),
+                "quartzBounds": bounds(row).map(NSStringFromRect) ?? "unavailable",
+                "pointerAppKit": NSStringFromPoint(pointer),
+                "isHostPID": pid == getpid(),
+                "isCursorLayer": layer == Int(CGWindowLevelForKey(.cursorWindow)),
+                "isMenuOrStatusLayer": layer.map { [NSWindow.Level.mainMenu.rawValue, NSWindow.Level.statusBar.rawValue].contains($0) } ?? false,
+                "isObservedCoveringMenuWindow": (row[kCGWindowNumber as String] as? NSNumber)?.intValue == surface.menuWindow,
+                "windowTitlesRecorded": false
+            ]
+            if let primary = NSScreen.screens.first {
+                detail["pointerQuartz"] = NSStringFromPoint(.init(x: pointer.x, y: primary.frame.maxY - pointer.y))
+            }
+            for (name, key) in [("windowID", kCGWindowNumber), ("ownerPID", kCGWindowOwnerPID),
+                                ("layer", kCGWindowLayer), ("alpha", kCGWindowAlpha),
+                                ("sharing", kCGWindowSharingState), ("onScreen", kCGWindowIsOnscreen)] {
+                if let value = row[key as String] as? NSNumber { detail[name] = value }
+            }
+            return NSError(domain: "Nearpane.ExperienceV23.MenuPrivacy", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message, "surface": detail])
+        }
         for row in rows.prefix(index) {
             guard let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
                   alpha.isFinite, (0...1).contains(alpha) else {
-                throw Failure("Menu-only front-surface alpha metadata unavailable")
+                throw obstruction("Menu-only front-surface alpha metadata unavailable", row: row)
             }
             if alpha == 0 { continue }
             guard let frame = bounds(row), frame.minX.isFinite, frame.minY.isFinite,
                   frame.width.isFinite, frame.height.isFinite, frame.width >= 0, frame.height >= 0 else {
-                throw Failure("Menu-only front-surface geometry metadata unavailable")
+                throw obstruction("Menu-only front-surface geometry metadata unavailable", row: row)
             }
             guard frame.intersects(rect) else { continue }
             guard boundedSystemMenuWindow(row),
                   let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
                   let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else {
-                throw Failure("An unauthenticated front surface intersects the small status-button rectangle")
+                throw obstruction("An unauthenticated front surface intersects the small status-button rectangle", row: row)
             }
             admitted.append(["windowID": id, "ownerPID": pid, "quartzBounds": NSStringFromRect(frame),
                              "alpha": alpha, "layer": (row[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1])
@@ -866,6 +873,11 @@ import Security
         } catch {
             evidence["status"] = "FAIL"; evidence["qualification"] = "UNQUALIFIED"
             evidence["error"] = error.localizedDescription
+            let failure = error as NSError
+            if failure.domain == "Nearpane.ExperienceV23.MenuPrivacy",
+               let surface = failure.userInfo["surface"] as? [String: Any] {
+                evidence["privacyObstruction"] = surface
+            }
             if !geometryQualified { try? FileManager.default.removeItem(at: url); evidence["rawImage"] = "removed: identity/privacy/geometry unconfirmed" }
             try? writeDiagnostic()
             throw error
