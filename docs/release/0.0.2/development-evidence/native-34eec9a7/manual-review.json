@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "sourceCommit": "34eec9a73256eb85a6380c8f6b0c73a73b3c91c2",
+  "status": "PARTIAL_ROOT_REVIEW",
+  "date": "2026-12-01",
+  "reviewer": "root release lead",
+  "provenance": "Explicit manual-review report supplied by the release lead after viewing these five original r18 PNGs; the archiving agent did not independently view the pixels.",
+  "reviewedImages": [
+    {
+      "file": "02-right-rail-light.png",
+      "sha256": "adb197816a6bed58cc01f984c406fe0228d62df798d5628cb16bdd23d522adc5",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Actual narrow neutral rail with two entries; 44pt geometry is independently recorded by the native receipt."
+    },
+    {
+      "file": "04-right-expanded.png",
+      "sha256": "d655cdf6bea602a974d678adec7af98f816a623d6b732052b24c5543c1f8b0b4",
+      "pixelSize": [
+        480,
+        592
+      ],
+      "status": "REVIEWED",
+      "finding": "Existing mature boards are displayed in the expanded native panel."
+    },
+    {
+      "file": "08-rail-with-reachable-cancel.png",
+      "sha256": "18a7b87908b224bf5c6e1cb4e98787ad77fbd49444554055925da7ecd1efe5ec",
+      "pixelSize": [
+        88,
+        164
+      ],
+      "status": "REVIEWED",
+      "finding": "Capture cancellation control is visibly present in the collapsed rail."
+    },
+    {
+      "file": "11-collapse-keyframe-01.png",
+      "sha256": "dd8a94e64a5400a1c7586928e55f7133cb0aab36a89cecc994ac3deb1666d981",
+      "pixelSize": [
+        322,
+        420
+      ],
+      "status": "REVIEWED_WITH_OPEN_QUESTION",
+      "finding": "Actual intermediate 322x420 transparent canvas places the rail at the upper-left; animation presentation/continuity remains under separate review."
+    },
+    {
+      "file": "18-ordinary-empty-desktop-return.png",
+      "sha256": "0304462f65826c3d6403ddbbf817cd9b1fbf4eef5765e64797a9e04d90906615",
+      "pixelSize": [
+        480,
+        506
+      ],
+      "status": "REVIEWED",
+      "finding": "Actual ordinary boards are visible after the empty-desktop return; strict empty-display classification is established separately by the native receipt."
+    }
+  ],
+  "reviewedImageCount": 5,
+  "remainingImageCount": 28,
+  "unreviewedImages": [
+    "01-ordinary-before-fullscreen.png",
+    "03-right-rail-dark.png",
+    "04-expand-keyframe-00.png",
+    "04-expand-keyframe-01.png",
+    "04-expand-keyframe-02.png",
+    "04-expand-keyframe-03.png",
+    "04-expand-keyframe-04.png",
+    "04-expand-keyframe-05.png",
+    "05-fullscreen-window-capture.png",
+    "06-fullscreen-region-capture.png",
+    "07-fullscreen-screen-capture.png",
+    "09-right-cancelled.png",
+    "10a-paused-lyrics-quiet.png",
+    "10b-paused-lyrics-native-hover.png",
+    "10c-paused-lyrics-returned.png",
+    "11-collapse-keyframe-00.png",
+    "11-collapse-keyframe-02.png",
+    "11-collapse-keyframe-03.png",
+    "11-collapse-keyframe-04.png",
+    "11-collapse-keyframe-05.png",
+    "12-left-expanded.png",
+    "12-left-rail.png",
+    "13-top-expanded.png",
+    "13-top-rail.png",
+    "14-bottom-expanded.png",
+    "14-bottom-rail.png",
+    "16-ordinary-returned.png",
+    "17-fullscreen-before-empty-return.png"
+  ],
+  "animationContinuity": "NOT_QUALIFIED; one intermediate frame has an open presentation question and there is no continuous video.",
+  "compositionFinding": "Release lead confirmed these viewed images are native product captures, not synthesized design images.",
+  "rawEvidenceChanged": false,
+  "scope": "Only the named images and findings; no blanket flawless/visual PASS, no actual-player or public-release qualification."
+}
