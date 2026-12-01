@@ -5,6 +5,17 @@
 
 ## 12 月 1 日接续
 
+实体桌面 8020、8019 已按同一借用账本依次归还。两次原 ordinary 清册和台前调度设置一致，全 Space ID 与显示器清册回到开场；最终焦点重新读到原 PID 30208、窗口 130813。此次没有启动窗口夹具、写设置或取得真实手势。[归还与中途拒绝原件](../verification/independent-stage/target-105-desktop-loan/returned.json)
+
+105 在同卷实际升级为原签名 106，保留旧 App 与原 generation 的受控本地歌词。新 Host 第一次正常退出后，资料配置缺少新增 Spaces 模块一行。d881aa01 在现有选择末尾一次性追加新登记且禁用的 Spaces，保留原顺序、pin 与删除选择。101 原管理页实际下载、删除 Riftlet 并留有标记，随后 begin 发现安装身份变化，未覆盖原包。101 后续在测试账号选择关闭自动更新，另读回退出后的实际 App 身份。[实际安装与失败原件](../verification/independent-stage/public-upgrades-46547557136/manifest.json)
+
+Xcode 26.6 复验 46547319325 显示仅声明局部函数的主 actor 仍会触发原编译诊断。16388417 改为在主 actor 独立采集两份原窗口表，再逐一核对每个原 AX 对象；仅授予开场持有的原对象。已派定向优化编译及模块迁移回归。
+
+云端统一宿主五臂分别完成 0→3→8→0 压力和恢复。左右托盘实际 2→1→1→2 行，顶底保持 2 行并能滚到溢出文件。暂停语音阅读与复制、23 项笔记操作与 CI 桌面归还均有原件。这轮 held=0；可见组与持有组共存仍须另验。[五臂 AppKit、AX 和收尾](../verification/independent-stage/sidebar-differences-aca3a280/README.md)
+
+同一工程 Host 和 worker 的 donor 复验完成 10 个单窗双确认。随后组合进入 canary 探测，AXFrontmost 返回 -25204；当时尚未建立该 canary 的 lease。原三窗双读、两个 fixture 及 CI 桌面归还成功，同资料崩溃尚待。[原进程、窗口探测与归还](../verification/independent-stage/product-lifecycle-46547556398/manifest.json)
+
+
 Xcode 26.6 的 Release 编译在签名验收入口发现局部函数捕获原 AX 接收者表时缺少显式主 actor 隔离。327a46e2 给该函数补上与所属类相同的隔离，保留原 AX 对象及两次核验。已签名的 e8b83b9b 包仍按其原源码记录。[原编译诊断](../verification/independent-stage/release-compiler-46545955078/swift-diagnostic.log)
 
 101 和 105 原公证 DMG 已在相互独立的全新托管 Mac 建立真实开场。101 从原管理页下载并验签 Riftlet；点击删除后，观察器读到了正在退出的签名目录，中断于删除标志读回之前。105 正常退出并写入可重开的受控本地歌词；验收器拒绝了错误嵌套的证据目录。两者均尚未完成 106 覆盖升级。已修正证据目录和删除完成的观测顺序。[原下载、退出与首次失败](../verification/independent-stage/public-upgrades-46546669924/manifest.json)
