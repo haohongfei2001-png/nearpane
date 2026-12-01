@@ -1,0 +1,37 @@
+{
+  "bundleID": "com.holdsnow.nearpane.alpha",
+  "bundlePath": "/tmp/nearpane-public-0.0.2-107-c5beef232710/Nearpane.app",
+  "command": "windows",
+  "issued": false,
+  "ok": true,
+  "pid": 18253,
+  "processBirth": 1796144460164171,
+  "schema": 1,
+  "uptime": 1108345.5503795417,
+  "windows": [
+    {
+      "bounds": [
+        1224,
+        37,
+        240,
+        192
+      ],
+      "layer": 3,
+      "number": 133176,
+      "onScreen": true,
+      "title": ""
+    },
+    {
+      "bounds": [
+        275,
+        149,
+        920,
+        692
+      ],
+      "layer": 0,
+      "number": 133175,
+      "onScreen": true,
+      "title": "Nearpane"
+    }
+  ]
+}
