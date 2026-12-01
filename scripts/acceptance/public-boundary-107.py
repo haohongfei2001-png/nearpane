@@ -50,6 +50,39 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def same_file(first, second):
+    try:
+        first, second = Path(first), Path(second)
+        return first.resolve(strict=True) == second.resolve(strict=True) and first.samefile(second)
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def original_host_matches(identity, app, hashes):
+    # Launch Services may report /tmp while Python resolves /private/tmp.
+    # Admit the same physical bundle and executable, never another signed copy.
+    try:
+        binary = app / "Contents/MacOS/NearpaneHost"
+        return (identity.get("bundleID") == HOST_ID and identity.get("liveSignatureValid") is True
+                and same_file(identity.get("bundlePath"), app)
+                and same_file(identity.get("executablePath"), binary)
+                and digest(binary) == hashes["binary"]
+                and digest(app / "Contents/Info.plist") == hashes["info"])
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
+def cleanup_navigation(nodes):
+    identifiers = [node.get("identifier") for node in nodes]
+    if "settings-public-boundary-enabled" in identifiers:
+        return None
+    for identifier in ("settings-nav-general", "main-nav-settings"):
+        if identifier in identifiers:
+            require(identifiers.count(identifier) == 1, "Ambiguous cleanup navigation: " + identifier, Blocked)
+            return identifier
+    raise Blocked("Observed settings navigation unavailable")
+
+
 def write_json(path, value):
     temporary = path.with_name(path.name + ".new")
     temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
@@ -313,7 +346,7 @@ class Runner:
         self.host_launch_requested = True
         launch = self.native("launch-host", app=str(self.app), home=str(self.home), build=self.args.build)
         self.host = self.session("inspect", launch["target"]["pid"])["target"]
-        require(self.host["bundlePath"] == str(self.app) and self.host["bundleID"] == HOST_ID,
+        require(original_host_matches(self.host, self.app, self.initial_hashes),
                 "Launch Services chose a different application", Blocked)
         root = self.home / PROFILE
         deadline = time.monotonic() + 25
@@ -479,12 +512,25 @@ class Runner:
         self.await_ordinary(timeout=5)
         self.session("activate", self.host)
         base, window, nodes = self.host_tree()
-        if not any(node.get("identifier") == "settings-public-boundary-enabled" for node in nodes):
-            require(any(node.get("identifier") == "settings-nav-general" for node in nodes),
-                    "Observed general-settings navigation unavailable", Blocked)
-            self.record("cleanup-open-general", json.loads(self.command([*base, "press", window, "settings-nav-general"]).stdout))
-            time.sleep(.25)
-            base, window, nodes = self.host_tree()
+        for _ in range(2):
+            identifier = cleanup_navigation(nodes)
+            if identifier is None:
+                break
+            action = json.loads(self.command([*base, "press", window, identifier]).stdout)
+            self.record("cleanup-open-" + identifier, action)
+            require(action.get("issued") and action.get("ok"), "Normal settings navigation was refused", Blocked)
+            deadline = time.monotonic() + 3
+            changed = False
+            while time.monotonic() < deadline:
+                time.sleep(.15)
+                base, window, nodes = self.host_tree()
+                try:
+                    changed = cleanup_navigation(nodes) != identifier
+                except Blocked:
+                    continue  # Read-only settling; never press an unobserved control.
+                if changed:
+                    break
+            require(changed, "The observed settings navigation did not finish", Blocked)
         matches = [node for node in nodes if node.get("identifier") == "settings-public-boundary-enabled"]
         require(len(matches) == 1 and matches[0].get("value") in (0, 1), "Unique real boundary toggle unavailable", Blocked)
         if matches[0]["value"] == 1:
@@ -522,6 +568,8 @@ class Runner:
                             and actual[0]["birth"] == self.host["birthSeconds"] * 1_000_000 + self.host["birthMicros"],
                             "A launched or replacement Host is not fully identified; no external unhide", Blocked)
             if self.host and not host_gone:
+                require(original_host_matches(self.host, self.app, self.initial_hashes),
+                        "The cleanup Host is not the original signed candidate", Blocked)
                 # Cleanup is separately labelled and can never rescue a failed
                 # qualification. It changes only this new isolated profile's UI.
                 self.disable_for_cleanup()
@@ -636,6 +684,49 @@ class Runner:
 
 
 def self_test():
+    with tempfile.TemporaryDirectory(prefix="nearpane-boundary-path-test-") as directory:
+        root = Path(directory)
+        app = root / "Nearpane.app"
+        binary = app / "Contents/MacOS/NearpaneHost"
+        binary.parent.mkdir(parents=True)
+        binary.write_bytes(b"offline host identity test")
+        info = app / "Contents/Info.plist"
+        info.write_bytes(b"offline bundle identity test")
+        alias = root / "same-app-alias"
+        alias.symlink_to(app, target_is_directory=True)
+        hashes = {"binary": digest(binary), "info": digest(info)}
+        identity = dict(bundleID=HOST_ID, bundlePath=str(alias),
+                        executablePath=str(alias / "Contents/MacOS/NearpaneHost"), liveSignatureValid=True)
+        require(original_host_matches(identity, app, hashes), "physical path alias acceptance")
+        other = root / "Another.app"
+        (other / "Contents/MacOS").mkdir(parents=True)
+        (other / "Contents/MacOS/NearpaneHost").write_bytes(binary.read_bytes())
+        (other / "Contents/Info.plist").write_bytes(info.read_bytes())
+        require(not original_host_matches(dict(identity, bundlePath=str(other)), app, hashes),
+                "another byte-identical bundle must not match")
+        require(not original_host_matches(dict(identity, executablePath=str(other / "Contents/MacOS/NearpaneHost")), app, hashes),
+                "another byte-identical executable must not match")
+        require(not original_host_matches(dict(identity, liveSignatureValid=False), app, hashes),
+                "unvalidated live signature must not match")
+        info.write_bytes(b"changed bundle metadata")
+        require(not original_host_matches(identity, app, hashes), "changed original bundle metadata rejection")
+        info.write_bytes(b"offline bundle identity test")
+        binary.write_bytes(b"changed executable")
+        require(not original_host_matches(identity, app, hashes), "changed original executable rejection")
+    require(cleanup_navigation([{"identifier": "main-nav-settings"}]) == "main-nav-settings",
+            "module-page navigation must enter observed Settings first")
+    require(cleanup_navigation([{"identifier": "main-nav-settings"}, {"identifier": "settings-nav-general"}])
+            == "settings-nav-general", "settings-page navigation must enter observed General")
+    require(cleanup_navigation([{"identifier": "settings-public-boundary-enabled"}]) is None,
+            "existing General page needs no navigation")
+    for nodes in ([{"identifier": "main-nav-modules"}],
+                  [{"identifier": "main-nav-settings"}, {"identifier": "main-nav-settings"}]):
+        try:
+            cleanup_navigation(nodes)
+        except Blocked:
+            pass
+        else:
+            raise RuntimeError("Unknown or ambiguous cleanup navigation must refuse")
     identity = dict(pid=42, birth=12345)
     original = [0, 33, 1470, 923]
     applied = [0, 33, 1224, 923]
@@ -657,7 +748,8 @@ def self_test():
         except RuntimeError:
             rejected += 1
     require(rejected == 6, "actual geometry rejection")
-    print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification", "negativeControls": rejected}))
+    print(json.dumps({"status": "PASS", "scope": "Offline runner predicates only; no native product qualification",
+                      "negativeControls": rejected, "pathIdentityCases": 6, "navigationCases": 5}))
     return 0
 
 
