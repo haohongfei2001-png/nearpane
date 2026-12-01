@@ -29,7 +29,7 @@ IN DEVELOPMENT / NATIVE VALIDATION. No 0.0.2 production release or update feed h
 
 The complete [V2.4 authority](../../../design/NEARPANE-VISUAL-AUTHORITY.md), [interaction specification](../../../design/INTERACTION-SPEC.md), [12-page atlas / editable SVG and generation source](../../../design/v24/README.md), and [tokens](../../../design/v24/tokens.json) are committed. All twelve exported pages were visually reviewed. They are explicitly design specifications, not application screenshots.
 
-Geometry is unified at 44pt thickness, 32pt controls, 6pt spacing/insets, 14pt radius, 44pt expanded header and 180ms motion. Fresh profiles enable fullscreen tools; legacy missing preferences and explicit capture opt-outs stay closed until a deliberate new choice. Existing scope exclusions and the owner-confirmed mature boards remain authoritative.
+Geometry is unified at 44pt thickness, 32pt controls, 6pt spacing/insets, 14pt radius, 44pt expanded header and 180ms motion. Fresh profiles and displays without a saved per-display record enable fullscreen tools. Existing per-display records preserve explicit choices; missing fullscreen fields in an existing record retain the legacy disabled interpretation. An empty display map is not a saved global opt-out. Explicit legacy capture opt-outs stay closed until a deliberate new choice. Existing scope exclusions and the owner-confirmed mature boards remain authoritative.
 
 ## Current verification checkpoint — 2026-12-02 (Asia/Shanghai)
 
