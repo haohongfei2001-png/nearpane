@@ -16,7 +16,11 @@ import RiftletCore
 
     struct Failure: LocalizedError {
         let errorDescription: String?
-        init(_ message: String) { errorDescription = message }
+        let targetPredicates: [String: Bool]?
+        let targetValues: [String: String]?
+        init(_ message: String, targetPredicates: [String: Bool]? = nil, targetValues: [String: String]? = nil) {
+            errorDescription = message; self.targetPredicates = targetPredicates; self.targetValues = targetValues
+        }
     }
 
     private struct Target: Decodable {
@@ -97,6 +101,7 @@ import RiftletCore
         var pictures: [[String: Any]] = []
         var transitions: [[String: Any]] = []
         var targetIdentity: (pid: Int32, window: Int, display: String)?
+        var targetIdentityFailure: [String: Any]?
         let emptyDesktopRequested = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] == nonce
         var emptyDesktop: [String: Any] = ["status": "not_exercised", "requested": emptyDesktopRequested,
             "reason": emptyDesktopRequested ? "stage_not_reached" : "session_nonce_not_enabled"]
@@ -201,19 +206,54 @@ import RiftletCore
                   target.frame.count == 4, target.frame.allSatisfy(\.isFinite),
                   target.frame[2] > 0, target.frame[3] > 0,
                   UUID(uuidString: target.displayUUID) != nil else { throw Failure("Target identity is invalid") }
-            guard target.bundleIdentifier == targetBundleIdentifier,
-                  target.runningApplicationBundleIdentifier == targetBundleIdentifier,
-                  target.bundleIsApplication, target.activationPolicy == NSApplication.ActivationPolicy.regular.rawValue,
-                  target.bundleNonce == nonce,
-                  target.sourceRevision == Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String,
-                  let application = NSRunningApplication(processIdentifier: target.pid), !application.isTerminated,
-                  application.bundleIdentifier == targetBundleIdentifier, application.activationPolicy == .regular,
-                  let bundleURL = application.bundleURL, bundleURL.pathExtension == "app",
-                  let bundle = Bundle(url: bundleURL),
-                  bundle.object(forInfoDictionaryKey: "CFBundlePackageType") as? String == "APPL",
-                  bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String == nonce,
-                  bundle.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String == target.sourceRevision
-            else { throw Failure("Target must be an independent regular application with this session and source identity") }
+            // Each live value is sampled once and shared by the unchanged
+            // conjunction and its failure receipt. Cleanup must not replace a
+            // transient failure with a later successful NSRunningApplication read.
+            let hostSource = Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String
+            let application = NSRunningApplication(processIdentifier: target.pid)
+            let terminated = application?.isTerminated
+            let runningBundleID = application?.bundleIdentifier
+            let runningPolicy = application?.activationPolicy
+            let bundleURL = application?.bundleURL
+            let bundle = bundleURL.flatMap { Bundle(url: $0) }
+            let packageType = bundle?.object(forInfoDictionaryKey: "CFBundlePackageType") as? String
+            let bundleNonce = bundle?.object(forInfoDictionaryKey: "NearpaneAcceptanceNonce") as? String
+            let bundleSource = bundle?.object(forInfoDictionaryKey: "NearpaneAcceptanceSourceRevision") as? String
+            let predicates: [String: Bool] = [
+                "manifestBundleIdentifier": target.bundleIdentifier == targetBundleIdentifier,
+                "manifestRunningBundleIdentifier": target.runningApplicationBundleIdentifier == targetBundleIdentifier,
+                "manifestIsApplication": target.bundleIsApplication,
+                "manifestRegular": target.activationPolicy == NSApplication.ActivationPolicy.regular.rawValue,
+                "manifestBundleNonce": target.bundleNonce == nonce,
+                "manifestSourceRevision": target.sourceRevision == hostSource,
+                "applicationExists": application != nil, "applicationNotTerminated": terminated == false,
+                "applicationBundleIdentifier": runningBundleID == targetBundleIdentifier,
+                "applicationRegular": runningPolicy == .regular,
+                "applicationBundleURLAvailable": bundleURL != nil,
+                "applicationBundleExtension": bundleURL?.pathExtension == "app", "bundleCanOpen": bundle != nil,
+                "bundlePackageType": packageType == "APPL", "bundleNonce": bundleNonce == nonce,
+                "bundleSourceRevision": bundleSource == target.sourceRevision]
+            guard predicates.values.allSatisfy({ $0 }) else {
+                let values: [String: String] = [
+                    "scope": "Same read that failed; owned target identity only; no retry",
+                    "uptime": String(ProcessInfo.processInfo.systemUptime),
+                    "manifestNonce": target.nonce, "expectedNonce": nonce, "pid": String(target.pid),
+                    "hostPID": String(getpid()), "windowID": String(target.windowID), "phase": target.phase,
+                    "manifestBundleIdentifier": target.bundleIdentifier,
+                    "manifestRunningBundleIdentifier": target.runningApplicationBundleIdentifier,
+                    "expectedBundleIdentifier": targetBundleIdentifier,
+                    "manifestIsApplication": String(target.bundleIsApplication),
+                    "manifestActivationPolicy": String(target.activationPolicy), "manifestBundleNonce": target.bundleNonce,
+                    "manifestSourceRevision": target.sourceRevision, "hostSourceRevision": hostSource ?? "absent",
+                    "applicationTerminated": terminated.map { String($0) } ?? "unavailable",
+                    "applicationBundleIdentifier": runningBundleID ?? "unavailable",
+                    "applicationActivationPolicy": runningPolicy.map { String($0.rawValue) } ?? "unavailable",
+                    "applicationBundleExtension": bundleURL?.pathExtension ?? "unavailable",
+                    "bundlePackageType": packageType ?? "unavailable", "bundleNonce": bundleNonce ?? "unavailable",
+                    "bundleSourceRevision": bundleSource ?? "unavailable"]
+                throw Failure("Target must be an independent regular application with this session and source identity",
+                              targetPredicates: predicates, targetValues: values)
+            }
             if let identity = targetIdentity {
                 guard target.pid == identity.pid, target.windowID == identity.window,
                       target.displayUUID == identity.display else { throw Failure("Independent target identity changed") }
@@ -350,6 +390,7 @@ import RiftletCore
                 "capturePermission": CGPreflightScreenCaptureAccess(), "eventPermission": CGPreflightPostEventAccess(),
                 "voiceOverEnabled": NSWorkspace.shared.isVoiceOverEnabled]
             if let error { value["error"] = error }
+            if let targetIdentityFailure { value["targetIdentityFailure"] = targetIdentityFailure }
             if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
             }
@@ -694,6 +735,10 @@ import RiftletCore
             }
             writeReceipt("PASS")
         } catch {
+            if let failure = error as? Failure, let predicates = failure.targetPredicates, let values = failure.targetValues {
+                targetIdentityFailure = ["predicates": predicates, "values": values,
+                    "failedPredicates": predicates.filter { !$0.value }.map(\.key).sorted()]
+            }
             let observedFailure = evidence()
             modules.tray.collapseMenu()
             let visibilityRestored = await restoreApplications()
