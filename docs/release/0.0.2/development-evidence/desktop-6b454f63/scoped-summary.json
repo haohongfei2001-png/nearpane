@@ -3,7 +3,7 @@
   "kind": "bounded-development-evidence",
   "sourceCommit": "6b454f637c559e3b6583967e6eb7f10b81bdb4a1",
   "remoteDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-6b454f63",
-  "archiveState": "METADATA_ONLY_ORIGINALS_REMAIN_ON_AUTHORIZED_MAC",
+  "archiveState": "SELECTED_ORIGINAL_BYTES_COPIED_AND_SHA256_VERIFIED",
   "result": {
     "productStatus": "PASS",
     "productChecks": 72,
@@ -96,8 +96,12 @@
   "verification": {
     "readOnlyMac": true,
     "guiActions": false,
+    "copiedOriginalFiles": 8,
+    "copiedOriginalBytes": 537495,
+    "allLocalByteCountsAndSHA256MatchRemoteOriginals": true,
+    "transfer": "Read-only remote image bytes and numbered base64 JSON chunks; payloads processed internally, decoded locally and verified before saving",
     "hashMethod": "Python hashlib.sha256 over the original Mac file bytes",
     "visualReview": "Original PNGs displayed directly; no resampling, redrawing or design composition was saved",
-    "copyRule": "Verify each file against the recorded bytes and SHA-256 before copying; preserve original PASS and FAIL receipts unchanged"
+    "copyRule": "All eight selected files are present beside this summary and match the recorded bytes and SHA-256; preserve original PASS and FAIL receipts unchanged"
   }
 }

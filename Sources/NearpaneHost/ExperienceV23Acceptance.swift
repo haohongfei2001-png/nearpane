@@ -527,18 +527,24 @@ import RiftletCapture
             let region = CGRect(x: regionWindow.rect.minX + 12, y: regionWindow.rect.minY + 32,
                 width: min(128, floor(regionWindow.rect.width * 0.30)),
                 height: min(96, floor(regionWindow.rect.height * 0.40))).integral
+            guard let regionScreen = NSScreen.screens.first(where: {
+                ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value == regionWindow.displayID
+            }) else { throw Failure("Region target display unavailable") }
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: true)
             let start = NSPoint(x: region.minX, y: region.minY), end = NSPoint(x: region.maxX, y: region.maxY)
             try await drag(in: selectionOverlay(at: start), from: start, to: end)
             expectedCaptures += 1
             try await settle { try await store.assets(includeUsed: true).count == expectedCaptures }
             let regionProduct = try await latestCapture()
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: true)
             try require("real-region-drag-keeps-session", modules.tray.captureSelection == .region)
             try await click("tray-capture-cancel", in: panel)
             try await settle { modules.tray.captureSelection == nil }
             // With the real selection session ended, a native screen rectangle
             // is an independent reference containing only this owned window.
+            try await ExperienceV23DesktopPrivacy.parkPointerForOwnedCapture(on: regionScreen)
             try requireControlledSurface(regionWindow, covering: region, ignoringHost: false)
             let regionReference = output.appendingPathComponent("region-system-reference.png")
             try systemCapture(rect: region, to: regionReference)

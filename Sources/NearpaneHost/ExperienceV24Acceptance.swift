@@ -263,6 +263,8 @@ import RiftletCore
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "profile": "Disposable executable-bound NativeAcceptanceSession; installed user profile untouched",
                 "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
+                "assistiveAccessibilityEnvironmentEnabled": NativeVerificationAccessibility.isEnabled,
+                "accessibilityScope": "Public SwiftUI accessibilityEnabled on this DEBUG nonce-bound fixture for native control discovery; normal product defaults and system permissions are unchanged",
                 "input": "CGEvent through the desktop; native local monitor verifies down/up and current control hit",
                 "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
                 "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",

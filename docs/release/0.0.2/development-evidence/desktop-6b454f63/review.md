@@ -2,7 +2,7 @@
 
 本次 `ExperienceV23Acceptance` 的产品收据为 **PASS：72 个检查全部为 true**。随后的 `ExperienceV23VisualAcceptance` 为 **FAIL：第一项外框几何检查失败，尚未留存任何视觉矩阵图片**；runner 退出码仍为 3。这份证据可以保留已经完成的截图与历史操作结果，不能表述为完整验收或发行通过。
 
-源提交为 `6b454f637c559e3b6583967e6eb7f10b81bdb4a1`。原始输出目录为 `/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-6b454f63`。范围、原收据摘要和最小图片清单见 [scoped-summary.json](scoped-summary.json)；原始文件目前仍留在授权 Mac，没有在本次整理中复制图片、操作 GUI 或修改 Mac 源码。
+源提交为 `6b454f637c559e3b6583967e6eb7f10b81bdb4a1`。原始输出目录为 `/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-6b454f63`。范围、原收据摘要和最小图片清单见 [scoped-summary.json](scoped-summary.json)。选定的 8 个原始文件已按原字节收录在本目录，每一项的大小与 SHA-256 都与 Mac 原文件一致；原始 PASS/FAIL 收据没有重写。Mac 侧只读取原文件，没有操作 GUI 或修改源码、配置。
 
 ## 已经实际完成的产品链
 
@@ -36,21 +36,21 @@
 
 这些数据与 AppKit 接受外框时的 1 pt 取整相符，但本次旧收据没有记录请求外框，不能倒填为已经通过的新证明。之后的夹具修订会分别记录精确 token 计算出的请求外框与系统接受外框，只给外框最多 1.01 pt 容差，模块尺寸和间距要求继续保留；该修订需要新的运行结果。本次视觉 FAIL 保持原样，后续四边、模块组合和菜单栏视觉均未完成。
 
-## 最小复制与可继承范围
+## 已收录的最小证据与可继承范围
 
-建议只复制 **3 份原始 JSON + 5 张 PNG，共 537,495 字节**：
+本目录已收录 **3 份原始 JSON + 5 张 PNG，共 537,495 字节**：
 
 | 文件 | 支撑的结论 |
 | --- | --- |
-| `receipt.json` | 72 项产品检查全部通过。 |
-| `visual-receipt.json` | 首个视觉几何检查失败，零张矩阵图片。 |
-| `runner.json` | 原提交、二进制来源与退出码 3。 |
-| `03-default-window-cancel.png` | 窗口模式的取消盖片。 |
-| `animation-2.png` | 窗口到区域的真实过渡帧。 |
-| `05-region-cancel.png` | 区域模式取消盖片及原缩略图保留。 |
-| `06-populated-dark.png` | 三种捕获结果、深色板和取消后相机入口恢复。 |
-| `07-history-no-camera.png` | 实际历史视口中没有相机格。 |
+| [receipt.json](receipt.json) | 72 项产品检查全部通过。 |
+| [visual-receipt.json](visual-receipt.json) | 首个视觉几何检查失败，零张矩阵图片。 |
+| [runner.json](runner.json) | 原提交、二进制来源与退出码 3。 |
+| [03-default-window-cancel.png](03-default-window-cancel.png) | 窗口模式的取消盖片。 |
+| [animation-2.png](animation-2.png) | 窗口到区域的真实过渡帧。 |
+| [05-region-cancel.png](05-region-cancel.png) | 区域模式取消盖片及原缩略图保留。 |
+| [06-populated-dark.png](06-populated-dark.png) | 三种捕获结果、深色板和取消后相机入口恢复。 |
+| [07-history-no-camera.png](07-history-no-camera.png) | 实际历史视口中没有相机格。 |
 
-复制前按 JSON 清单核对原始字节数与 SHA-256，无需复制全部动画、高亮覆盖图、全屏原图或日志。此前 [db9053e0 的失败说明](../desktop-db9053e0/review.md) 保留不变；新结果补足其未到达的产品链，不回写旧结果。
+收录时已按 JSON 清单核对原始字节数与 SHA-256。没有复制全部动画、高亮覆盖图、全屏原图或日志。此前 [db9053e0 的失败说明](../desktop-db9053e0/review.md) 保留不变；新结果补足其未到达的产品链，不回写旧结果。
 
 当最终候选继承的截图、托盘、历史逻辑及相关依赖没有进一步改变时，可以限定继承本次已完成的产品链，避免重复五次窗口、区域、全屏和整段历史填充流程。修订后的视觉矩阵、V24 原生全屏窄条链、真实拖入/删除与附加、真实播放器，以及最终签名公证成品的安装、105→107 升级和发行门禁仍需各自证据。本次原生截图延迟为 0，倒计时以及每个处理中瞬间的取消视觉不在此次通过范围内。
