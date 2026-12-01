@@ -1,0 +1,131 @@
+{
+  "schema": 1,
+  "kind": "bounded-development-evidence",
+  "sourceCommit": "db9053e023b03e47ecbc6cd46610c62a71750e59",
+  "fixture": "ExperienceV23Acceptance",
+  "remoteDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-db9053e0",
+  "archiveState": "METADATA_ONLY_IMAGES_REMAIN_ON_AUTHORIZED_MAC",
+  "run": {
+    "status": "FAIL",
+    "exitCode": 3,
+    "checks": 61,
+    "trueChecks": 60,
+    "falseChecks": 1,
+    "failedCheck": "protected-desktop-refusal",
+    "error": "Unapproved visible surface overlaps the protected capture; no screenshot was requested",
+    "visualReceiptExists": false,
+    "releaseQualified": false,
+    "note": "True-check count includes pixel-preservation and diagnostic checks; it is not a count of independently qualified user scenarios."
+  },
+  "minimumCopy": {
+    "fileCount": 4,
+    "totalBytes": 226447,
+    "files": [
+      {
+        "file": "receipt.json",
+        "bytes": 57878,
+        "sha256": "daf826f90eae1a3fa3ab39e885d6a766235d78fe06717ad45cabe179f4c3ffc6",
+        "role": "Original failed receipt, with the 60 true checks retained in context"
+      },
+      {
+        "file": "runner.json",
+        "bytes": 561,
+        "sha256": "0942fb2537b5803ca1f089350e5771cdbe5cb476d1a5742325ff8d7b2320c1f9",
+        "role": "Source, fixture binary and process exit provenance"
+      },
+      {
+        "file": "animation-2.png",
+        "bytes": 99556,
+        "sha256": "a74af283cd0f2139b7ade58c92c9d1231765c274618f83399adf1adf3b911b8c",
+        "role": "Visually reviewed intermediate cancel-cover frame, only fixture-owned content",
+        "elapsedMSFromCaptureLoopStart": 249.97791671194136,
+        "method": "WindowServer SCScreenshotManager"
+      },
+      {
+        "file": "window-3-product.png",
+        "bytes": 68452,
+        "sha256": "37e0b7377c9b300d865db2e42002cb516fb583b5478347657d92427792c1d725",
+        "role": "Visually reviewed actual capture of the independent fixture dialog window",
+        "pixels": [472, 398],
+        "windowLevel": 8,
+        "matchingSystemReference": {
+          "file": "window-3-system-reference.png",
+          "bytes": 68452,
+          "sha256": "37e0b7377c9b300d865db2e42002cb516fb583b5478347657d92427792c1d725",
+          "pixels": [472, 398],
+          "pixelDifferenceFraction": 0,
+          "copyRequired": false,
+          "reason": "Reference PNG has identical bytes; retain its path and digest without duplicating the image."
+        }
+      }
+    ]
+  },
+  "additionalFramesVisuallyReviewedOnMac": [
+    {
+      "file": "animation-0.png",
+      "bytes": 100034,
+      "sha256": "3323022c94b5f5cb216f058e6a4e7af3899c13840b76ee12a12a560963de3608",
+      "elapsedMSFromCaptureLoopStart": 85.51420830190182,
+      "role": "Before the requested window-to-region mode switch"
+    },
+    {
+      "file": "animation-1.png",
+      "bytes": 99507,
+      "sha256": "cde4acb62af0094139fd9e68b2ea5aebd4e1a3683b952a1b4f8bcbe71a77e419",
+      "elapsedMSFromCaptureLoopStart": 209.8507082555443,
+      "role": "Early transition"
+    },
+    {
+      "file": "animation-3.png",
+      "bytes": 99826,
+      "sha256": "185dd4041760fc695bc75bb3d9b0a6bf59ae31c360fb7fcd498ecce1d2ca96cf",
+      "elapsedMSFromCaptureLoopStart": 339.21716664917767,
+      "role": "Near the region slot"
+    },
+    {
+      "file": "animation-7.png",
+      "bytes": 99705,
+      "sha256": "f78844d28c0c2bf0e1009e62861c42850f0f029f8276e0ccdc68178aa4f399fb",
+      "elapsedMSFromCaptureLoopStart": 615.1689998805523,
+      "role": "Settled on the region slot"
+    }
+  ],
+  "boundedResults": {
+    "nativeWindowCaptures": 5,
+    "allFiveWindowPixelComparisons": "sameSize=true; pixelDifferenceFraction=0",
+    "nativeRegionCapture": {
+      "pixels": [252, 192],
+      "sameSize": true,
+      "pixelDifferenceFraction": 0
+    },
+    "cancelModeChange": "window to region, native frames retained and selected frames visually reviewed",
+    "cancelBusinessResult": "real-cancel-no-late-image=true",
+    "expiry": "single expired screenshot remains accessible in native history and survives return to latest",
+    "playback": "authored lyric fixture only",
+    "countdown": "delay=0 in this native run; no native countdown qualification",
+    "feedback": "nonce-profile setting persistence failure, not signed-app attachment failure"
+  },
+  "notReachedOrNotQualified": [
+    "Actual full-screen screenshot and its product/system pixel comparison",
+    "Later populated/dark tray, 12-image history arrival and expiry sequence",
+    "Visual combination matrix, four-edge visual matrix and menu visuals",
+    "Real music player, transport, cover, source handoff or online lyrics",
+    "Native countdown cancellation",
+    "Attachment success or failure in real target applications",
+    "Final 0.0.2 signed/notarized installation, upgrade or release qualification",
+    "Current V24 fullscreen rail capture diagnostics"
+  ],
+  "deliberatelyNotSelectedForCopy": [
+    "03-highlight-*.png: large overlay captures; no visual-highlight qualification claimed in this review",
+    "failed-native-state.png: diagnostic only; excluded from the selected publication images",
+    "native.log: not needed for this minimal visual archive",
+    "Duplicate matching system-reference image",
+    "Personal profile contents or any unrelated files"
+  ],
+  "verification": {
+    "macAccess": "Read-only task-output JSON, file metadata and selected owned-fixture PNGs; no GUI interaction",
+    "hashMethod": "Python hashlib.sha256 of the original file bytes on the authorized Mac",
+    "visualReviewMethod": "Displayed the original PNGs through remote file reading; no redraw or design synthesis",
+    "copyRule": "Recompute bytes and SHA-256 against this manifest before adding the four selected files; preserve the failed receipt unchanged."
+  }
+}

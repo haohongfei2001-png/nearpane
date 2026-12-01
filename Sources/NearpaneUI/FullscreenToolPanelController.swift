@@ -299,7 +299,10 @@ private struct ToolPresentation: Equatable {
         panel.becomesKeyOnlyIfNeeded = true
         panel.animationBehavior = .none
         panel.isMovable = false; panel.level = .floating
-        panel.sharingType = .none
+        // Legacy .none can produce empty native window captures on macOS.
+        // Our screenshots exclude Host windows/selection layers in their own
+        // capture filters; sharingType is not a screen-capture privacy guarantee.
+        panel.sharingType = .readOnly
         panel.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces, .transient, .ignoresCycle]
         if #available(macOS 15.0, *) { panel.collectionBehavior.insert(.canJoinAllApplications) }
         return panel

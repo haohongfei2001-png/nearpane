@@ -51,13 +51,13 @@ CI `Set up job` 原始日志明确给出 **macOS 26.7.2，系统构建 25G332，
 
 `Reader` 在非空但冲突的标准编号下会把置信度改为 `ambiguous`；本次仍为 `corroboratedMetadata` 且 `standardNumberMatches=false`，可据源码确定输出的标准编号为 `nil`，并非静默接受错号。目标是未覆写 AX 行为的常规 AppKit `NSWindow`，没有发现需要伪造其窗口号的夹具缺陷。
 
-**证据边界：** 当前收据没有保存 `AXWindowNumber` 原始错误码或原始 role/subrole，不能把其公开属性失败精确写成某一个 AXError。已直接证实的是：精确编号没有进入快照，且现有回退在这次系统构建上被自身 ABI 门禁必然禁止。这个门禁把 macOS 营销版本与实际 Darwin 构建族区别带到了只读 AX 身份读取，属于产品兼容范围问题，不能通过延长 timeout、修改目标窗口号或直接放宽普通窗口资格掩盖。
+**证据边界：** 当前收据没有保存 `AXWindowNumber` 原始错误码或原始 role/subrole，不能把其公开属性失败精确写成某一个 AXError。已直接证实的是：精确编号没有进入快照，且现有回退在这次系统构建上被自身 ABI 门禁必然禁止。门禁实际比较的是 `kern.osversion` 系统构建族；其前缀不能等同 macOS 营销版本或 `kern.osrelease`。这是产品兼容范围问题，不能通过延长 timeout、修改目标窗口号或直接放宽普通窗口资格掩盖。
 
 源码 `6b454f637c559e3b6583967e6eb7f10b81bdb4a1` 相对此失败版本没有修改上述读取链、身份分类器或目标实现；其恢复窗口修订不解决该缺口。
 
 ## 已落实的最小源码修复，等待原生验证
 
-将 **AX 窗口编号只读桥的资格**与 **Space 私有 ABI 资格**分开。前者现仅允许 arm64 Darwin 25、26 家族尝试读取；每次仍检查 AX 元素类型、运行时符号存在、调用成功及正窗口号，并由既有 PID／出生时间／CG 编号／角色／几何和唯一映射核对共同决定身份。`_AXUIElementGetWindow` 仍是未文档化符号，本修复没有将其称为 Apple 保证的公开 API。
+将 **AX 窗口编号只读桥的资格**与 **Space 私有 ABI 资格**分开。前者现仅允许 arm64 的 `kern.osversion` 系统构建族 25、26 尝试读取；每次仍检查 AX 元素类型、运行时符号存在、调用成功及正窗口号，并由既有 PID／出生时间／CG 编号／角色／几何和唯一映射核对共同决定身份。`_AXUIElementGetWindow` 仍是未文档化符号，本修复没有将其称为 Apple 保证的公开 API。
 
 `ReadOnlySpaces.c` 的独立 AX 门禁调用 `include/AXWindowNumberABI.h` 中的小型纯解析函数。它校验 `kern.osversion` 的返回长度、终止 NUL、明确构建族及构建语法；符号函数指针改为准确的 `AXError (*)(AXUIElementRef, CGWindowID *)`，编译时检查对应宽度，输出仍从零初始化。空符号、错误结果、零窗口号及未支持的平台继续返回不可用。
 

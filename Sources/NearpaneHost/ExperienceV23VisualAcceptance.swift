@@ -111,6 +111,7 @@ import NearpaneUI
                                 }
                             } else { warehouse = nil }
                             let frame = panel.frame, safe = native.visibleFrame
+                            guard let requested = edge.requestedFrame else { throw Failure("Production requested frame unavailable") }
                             let name = "visual-\(displayIndex)-\(configuration)-\(side.rawValue)-\(appearance == .aqua ? "light" : "dark")"
                             let materials = materialFrames(panel, horizontal: side.isHorizontal)
                             let reduced = materials.isEmpty && NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
@@ -143,13 +144,21 @@ import NearpaneUI
                                     frameSource = "Independent opaque components measured in the original WindowServer PNG; tray identified by actual clip and native entry controls"
                                 }
                             } else { cards = materials }
-                            let clearance: CGFloat
+                            let clearance: CGFloat, requestedClearance: CGFloat
                             switch side {
-                            case .left: clearance = frame.minX - safe.minX
-                            case .right: clearance = safe.maxX - frame.maxX
-                            case .top: clearance = safe.maxY - frame.maxY
-                            case .bottom: clearance = frame.minY - safe.minY
+                            case .left: clearance = frame.minX - safe.minX; requestedClearance = requested.minX - safe.minX
+                            case .right: clearance = safe.maxX - frame.maxX; requestedClearance = safe.maxX - requested.maxX
+                            case .top: clearance = safe.maxY - frame.maxY; requestedClearance = safe.maxY - requested.maxY
+                            case .bottom: clearance = frame.minY - safe.minY; requestedClearance = requested.minY - safe.minY
                             }
+                            // AppKit can round the requested fractional panel extent
+                            // by one point. Keep the design request exact, and bound
+                            // only the accepted outer window frame; module geometry,
+                            // native hit targets and gaps retain their strict checks.
+                            let acceptedFrameMatchesRequest = abs(frame.minX - requested.minX) <= 1.01 &&
+                                abs(frame.minY - requested.minY) <= 1.01 &&
+                                abs(frame.maxX - requested.maxX) <= 1.01 &&
+                                abs(frame.maxY - requested.maxY) <= 1.01
                             let gap = cards.count == 2 ? (side.isHorizontal ? cards[1].minX - cards[0].maxX : cards[0].minY - cards[1].maxY) : nil
                             let trayCards = warehouse.map { viewport in
                                 cards.indices.filter { cards[$0].insetBy(dx: -0.75, dy: -0.75).contains(viewport.screenFrame) }
@@ -166,6 +175,8 @@ import NearpaneUI
                                 return abs(card.minX - frame.minX) < 0.75 && abs(card.maxX - frame.maxX) < 0.75
                             }
                             let detail: [String: Any] = ["panel": NSStringFromRect(frame), "safeFrame": NSStringFromRect(safe), "edgeInset": clearance,
+                                "requestedFrame": NSStringFromRect(requested), "requestedEdgeInset": requestedClearance,
+                                "requestedTopInset": safe.maxY - requested.maxY, "acceptedFrameMatchesRequestWithinOnePoint": acceptedFrameMatchesRequest,
                                 "topInset": safe.maxY - frame.maxY, "moduleFrames": cards.map(NSStringFromRect), "moduleGap": gap as Any? ?? NSNull(),
                                 "commonOuterEdge": side.rawValue, "trayCardIndices": trayCards,
                                 "expectedHorizontalTrayHeight": expectedTrayHeight,
@@ -173,8 +184,11 @@ import NearpaneUI
                                 "backingScale": panel.backingScaleFactor, "panelLevel": panel.level.rawValue]
                             try require(name, panel.isVisible && panel.level == .floating && safe.contains(frame) && cards.count == enabled.count && aligned && dimensions &&
                                 (warehouse == nil || trayCards.count == 1) &&
-                                abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 0.75 &&
-                                (side.isHorizontal || abs(safe.maxY - frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 0.75) &&
+                                acceptedFrameMatchesRequest &&
+                                abs(requestedClearance - WorkbenchVisualPolicy.outerEdgeInset) < 0.01 &&
+                                abs(clearance - WorkbenchVisualPolicy.outerEdgeInset) <= 1.01 &&
+                                (side.isHorizontal || (abs(safe.maxY - requested.maxY - WorkbenchVisualPolicy.menuBarGap) < 0.01 &&
+                                    abs(safe.maxY - frame.maxY - WorkbenchVisualPolicy.menuBarGap) <= 1.01)) &&
                                 (gap == nil || abs(gap! - WorkbenchVisualPolicy.moduleGap) <= 0.75), detail)
                             if !reduced {
                                 for window in [panel as NSWindow?, nil] {

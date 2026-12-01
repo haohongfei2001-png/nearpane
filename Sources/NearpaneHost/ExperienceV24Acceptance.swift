@@ -759,6 +759,34 @@ import RiftletCore
             current.number == first.number && current.appKit == first.appKit &&
                 close(current.quartz, first.quartz) && current.scale == first.scale && current.sharing == first.sharing
         }
+        func pixelStatistics(_ image: CGImage) throws -> (visible: Bool, receipt: [String: Any]) {
+            let count = image.width * image.height
+            var rgba = [UInt8](repeating: 0, count: count * 4)
+            let decoded = rgba.withUnsafeMutableBytes { memory -> Bool in
+                guard let context = CGContext(data: memory.baseAddress, width: image.width, height: image.height,
+                    bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else {
+                    return false
+                }
+                context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+                return true
+            }
+            guard decoded else { throw Failure("Compositor pixel inspection failed: " + name) }
+            var positiveAlpha = 0, opaque = 0
+            var minimum = [UInt8](repeating: 255, count: 4), maximum = [UInt8](repeating: 0, count: 4)
+            for offset in stride(from: 0, to: rgba.count, by: 4) {
+                for channel in 0..<4 {
+                    minimum[channel] = min(minimum[channel], rgba[offset + channel])
+                    maximum[channel] = max(maximum[channel], rgba[offset + channel])
+                }
+                if rgba[offset + 3] > 0 { positiveAlpha += 1 }
+                if rgba[offset + 3] == 255 { opaque += 1 }
+            }
+            return (positiveAlpha > 0, ["decodedFormat": "premultiplied RGBA8, byteOrder32Big",
+                "totalPixels": count, "alphaZeroPixels": count - positiveAlpha,
+                "alphaPositivePixels": positiveAlpha, "alphaOpaquePixels": opaque,
+                "channelMin": minimum.map(Int.init), "channelMax": maximum.map(Int.init)])
+        }
 
         do {
             diagnostic["phase"] = "settling"
@@ -783,17 +811,29 @@ import RiftletCore
                   close(source.frame, before.quartz), unchanged(try sample("immediatelyBeforeCapture"), from: before) else {
                 throw Failure("The owned ScreenCaptureKit source changed before capture: " + name)
             }
+            let filter = SCContentFilter(desktopIndependentWindow: source)
+            diagnostic["screenCaptureKitFilter"] = ["contentRect": NSStringFromRect(filter.contentRect),
+                "pointPixelScale": filter.pointPixelScale,
+                "contentPixelsWide": Double(filter.contentRect.width) * Double(filter.pointPixelScale),
+                "contentPixelsHigh": Double(filter.contentRect.height) * Double(filter.pointPixelScale)]
             let configuration = SCStreamConfiguration()
+            diagnostic["configurationDefaults"] = ["width": configuration.width, "height": configuration.height,
+                "scalesToFit": configuration.scalesToFit, "captureResolution": configuration.captureResolution.rawValue,
+                "showsCursor": configuration.showsCursor, "ignoreShadowsSingleWindow": configuration.ignoreShadowsSingleWindow]
             configuration.width = max(1, Int((before.appKit.width * before.scale).rounded()))
             configuration.height = max(1, Int((before.appKit.height * before.scale).rounded()))
             configuration.showsCursor = false
             configuration.ignoreShadowsSingleWindow = true
+            // Independent-window output must use the requested pixel dimensions.
+            // This changes only the evidence capture, never the production panel.
+            configuration.scalesToFit = true
             diagnostic["configuration"] = ["width": configuration.width, "height": configuration.height,
-                "showsCursor": configuration.showsCursor, "ignoreShadowsSingleWindow": configuration.ignoreShadowsSingleWindow]
+                "showsCursor": configuration.showsCursor, "ignoreShadowsSingleWindow": configuration.ignoreShadowsSingleWindow,
+                "scalesToFit": configuration.scalesToFit, "captureResolution": configuration.captureResolution.rawValue]
             diagnostic["phase"] = "capture-requested"
             try writeDiagnostic()
             let image = try await SCScreenshotManager.captureImage(
-                contentFilter: SCContentFilter(desktopIndependentWindow: source), configuration: configuration)
+                contentFilter: filter, configuration: configuration)
             // Sample immediately after the await, before PNG encoding can add
             // latency. Preserve its error until the owned raw pixels are saved.
             let afterResult = Result { try sample("after") }
@@ -812,6 +852,9 @@ import RiftletCore
             let data = try Data(contentsOf: rawTarget)
             let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
             diagnostic["rawImage"] = ["file": rawFile, "sha256": digest, "qualification": "UNQUALIFIED"]
+            let pixels = try pixelStatistics(image)
+            diagnostic["pixelStatistics"] = pixels.receipt
+            diagnostic["hasVisiblePixels"] = pixels.visible
             diagnostic["phase"] = "after-capture-validation"
             let after = try afterResult.get()
             diagnostic["statePredicates"] = ["windowNumberUnchanged": after.number == before.number,
@@ -825,6 +868,7 @@ import RiftletCore
                   image.width > 20, image.height > 20 else {
                 throw Failure("The compositor image did not retain its observed window and geometry: " + name)
             }
+            guard pixels.visible else { throw Failure("The compositor returned a fully transparent owned window: " + name) }
             let file = name + ".png", target = output.appendingPathComponent(file)
             try FileManager.default.moveItem(at: rawTarget, to: target)
             diagnostic.removeValue(forKey: "rawImage")
@@ -840,6 +884,7 @@ import RiftletCore
                     "sharingTypeUnchanged": true, "sharingType": before.sharing,
                     "contentWidth": view.bounds.width, "contentHeight": view.bounds.height,
                     "pixelsWide": image.width, "pixelsHigh": image.height, "backingScale": before.scale,
+                    "hasVisiblePixels": true, "pixelStatistics": pixels.receipt,
                     "appearance": window.effectiveAppearance.name.rawValue, "diagnostic": diagnosticFile,
                     "sha256": digest]
         } catch {

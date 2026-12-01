@@ -1,0 +1,277 @@
+{
+  "allCapturesCompleted" : false,
+  "frontmostPIDAfter" : 87774,
+  "frontmostPIDBefore" : 87774,
+  "kernelBuild" : "26A428",
+  "kernelRelease" : "27.0.0",
+  "machine" : "arm64",
+  "operatingSystem" : "Version 27.0 (Build 26A428)",
+  "ownedPanelClosed" : true,
+  "pid" : 95978,
+  "privateContentCaptured" : false,
+  "purpose" : "same owned NSPanel sharingType none\/readOnly\/none native capture comparison",
+  "samples" : [
+    {
+      "after" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 0,
+        "sharingType" : 0,
+        "styleMask" : 136,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "before" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 0,
+        "sharingType" : 0,
+        "styleMask" : 128,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "configuration" : {
+        "capturesAudio" : false,
+        "filter" : "desktopIndependentWindow",
+        "filterPointPixelScale" : 2,
+        "height" : 164,
+        "ignoreShadowsSingleWindow" : true,
+        "showsCursor" : false,
+        "sourceFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "width" : 88
+      },
+      "error" : "changedWindow",
+      "nativeCaptureCompleted" : false,
+      "phase" : "01-none",
+      "uptime" : 1094307.8940105834
+    },
+    {
+      "after" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 1,
+        "sharingType" : 1,
+        "styleMask" : 136,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "before" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 1,
+        "sharingType" : 1,
+        "styleMask" : 136,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "configuration" : {
+        "capturesAudio" : false,
+        "filter" : "desktopIndependentWindow",
+        "filterPointPixelScale" : 2,
+        "height" : 164,
+        "ignoreShadowsSingleWindow" : true,
+        "showsCursor" : false,
+        "sourceFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "width" : 88
+      },
+      "identityGeometryAlphaStable" : true,
+      "image" : "02-readOnly.png",
+      "nativeCaptureCompleted" : true,
+      "phase" : "02-readOnly",
+      "pixels" : {
+        "allTransparent" : false,
+        "height" : 164,
+        "imageAlphaInfo" : 2,
+        "imageBitmapInfo" : 8194,
+        "maximumAlpha" : 255,
+        "nonzeroAlphaPixels" : 14432,
+        "nonzeroRGBAPixels" : 14432,
+        "opaquePixels" : 14432,
+        "totalPixels" : 14432,
+        "width" : 88
+      },
+      "sha256" : "eddb5c1785cf8c68de8f0d2acc144a399a788f7b73e72486578f2541025f48d5",
+      "uptime" : 1094308.56183275
+    },
+    {
+      "after" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 0,
+        "sharingType" : 0,
+        "styleMask" : 136,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "before" : {
+        "alpha" : 1,
+        "appKitFrame" : [
+          1402,
+          817,
+          44,
+          82
+        ],
+        "backingScale" : 2,
+        "collectionBehavior" : 262473,
+        "contentOpaque" : true,
+        "isOpaque" : false,
+        "level" : 3,
+        "onScreen" : true,
+        "pid" : 95978,
+        "quartzFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "quartzSharingState" : 0,
+        "sharingType" : 0,
+        "styleMask" : 136,
+        "visible" : true,
+        "windowID" : 132678,
+        "windowIdentity" : "ObjectIdentifier(0x0000007ca6d60000)"
+      },
+      "configuration" : {
+        "capturesAudio" : false,
+        "filter" : "desktopIndependentWindow",
+        "filterPointPixelScale" : 2,
+        "height" : 164,
+        "ignoreShadowsSingleWindow" : true,
+        "showsCursor" : false,
+        "sourceFrame" : [
+          1402,
+          57,
+          44,
+          82
+        ],
+        "width" : 88
+      },
+      "identityGeometryAlphaStable" : true,
+      "image" : "03-none.png",
+      "nativeCaptureCompleted" : true,
+      "phase" : "03-none",
+      "pixels" : {
+        "allTransparent" : true,
+        "height" : 82,
+        "imageAlphaInfo" : 2,
+        "imageBitmapInfo" : 8194,
+        "maximumAlpha" : 0,
+        "nonzeroAlphaPixels" : 0,
+        "nonzeroRGBAPixels" : 0,
+        "opaquePixels" : 0,
+        "totalPixels" : 3608,
+        "width" : 44
+      },
+      "sha256" : "544dd0ceeacc64bc3a182ff1e4a869ea5b5d4d2117f9de741c58a6790273efa1",
+      "uptime" : 1094309.2884954168
+    }
+  ],
+  "schema" : 1,
+  "screenCapturePreflight" : true,
+  "screenshotMethod" : "WindowServer SCScreenshotManager"
+}

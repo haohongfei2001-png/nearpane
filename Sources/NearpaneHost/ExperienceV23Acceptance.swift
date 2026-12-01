@@ -559,6 +559,9 @@ import RiftletCapture
             try await settle { modules.tray.captureSelection == .window }
             try await click("tray-capture-mode-fullScreen", in: panel)
             try await settle { modules.tray.captureSelection == .fullScreen }
+            try await picture("05b-full-screen-cancel-active", panel,
+                detail: ["captureMode": "fullScreen", "sessionActive": true,
+                         "scope": "Actual original board before the full-screen capture; cancel remains reachable"])
             // Do not use the host's backdrop here: production ScreenCaptureKit
             // correctly excludes all host windows. An independent opaque cover
             // must physically hide the user's desktop before any full capture.
