@@ -205,7 +205,7 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
     return rect
 }
 
-@MainActor private func perform(_ r: SplitRequest) -> Object {
+@MainActor private func perform(_ r: SplitRequest) async -> Object {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
     func blocked(_ reason: String) -> Object { result["reason"] = reason; return result }
@@ -243,7 +243,9 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
             }
             return hit(original) != Int(r.numbers[0]) && WallpaperRevealMonitor.isBlankDesktop(at: original, windowNumber: hit(original))
         }
-        guard matches(), let src = CGEventSource(stateID: .privateState),
+        let beforeHover = hit(point)
+        guard beforeHover > 0, matches(), let originalPointer = CGEvent(source: nil)?.location,
+              let src = CGEventSource(stateID: .privateState),
               let move = CGEvent(mouseEventSource: src, mouseType: .mouseMoved, mouseCursorPosition: point, mouseButton: .left),
               let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left),
@@ -252,10 +254,59 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
             event.setIntegerValueField(.mouseEventClickState, value: 1)
             event.setIntegerValueField(.eventSourceUserData, value: marker)
         }
+        // Pointer movement can uncover a panel or a desktop item. Keep the original HID
+        // counters and re-read both the desktop and the retained fixture after hovering.
+        guard CGWarpMouseCursorPosition(point) == .success else { return blocked("wallpaperPointerUnavailable") }
+        var sent = false
+        defer {
+            if !sent, inputCounters() == counters, CGEvent(source: nil)?.location == point {
+                CGWarpMouseCursorPosition(originalPointer)
+            }
+        }
+        move.post(tap: .cgSessionEventTap)
+        var hoverReads = [Object]()
+        for delay in [40, 60] {
+            try? await Task.sleep(for: .milliseconds(delay))
+            let observed = hit(point)
+            let sample = WallpaperInputProbe.sample(at: point, physical: observed, fixturePID: r.fixturePID)
+            hoverReads.append(sample)
+            result["beforeClick"] = hoverReads
+            guard WallpaperInputProbe.stableTarget(before: beforeHover, observed: observed, sample: sample),
+                  matches(), CGEvent(source: nil)?.location == point else { return blocked("wallpaperChangedDuringPointerApproach") }
+        }
+        // The original Host classifies its own event. This separate listener only observes
+        // this program's marked input, and never supplies evidence to the Host.
+        var observedEvent: Object?
+        let listener = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { e in
+            guard observedEvent == nil, let cg = e.cgEvent, cg.getIntegerValueField(.eventSourceUserData) == marker,
+                  cg.getIntegerValueField(.eventSourceUnixProcessID) == Int64(getpid()) else { return }
+            let physical = hit(cg.location)
+            let reported = Int(cg.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent))
+            let underPointer = Int(cg.getIntegerValueField(.mouseEventWindowUnderMousePointer))
+            observedEvent = ["received": ProcessInfo.processInfo.systemUptime, "eventUptime": e.timestamp,
+                "marker": marker, "senderPID": getpid(), "pointMatchesRequest": cg.location == point,
+                "reportedMatchesPhysical": reported > 0 && reported == physical,
+                "underPointerMatchesPhysical": underPointer > 0 && underPointer == physical,
+                "eventReported": WallpaperInputProbe.window(reported, fixturePID: r.fixturePID),
+                "eventUnderPointer": WallpaperInputProbe.window(underPointer, fixturePID: r.fixturePID),
+                "physical": WallpaperInputProbe.sample(at: cg.location, physical: physical, fixturePID: r.fixturePID)]
+        }
+        defer { if let listener { NSEvent.removeMonitor(listener) } }
+        guard matches(), CGEvent(source: nil)?.location == point, hit(point) == beforeHover, beforeInput() else {
+            return blocked("wallpaperChangedImmediatelyBeforeClick")
+        }
         let start = ProcessInfo.processInfo.systemUptime
-        move.post(tap: .cghidEventTap); down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        down.post(tap: .cghidEventTap); up.post(tap: .cghidEventTap)
+        sent = true
         result["status"] = "ISSUED"; result["issued"] = true; result["marker"] = marker
         result["senderPID"] = getpid(); result["began"] = start; result["ended"] = ProcessInfo.processInfo.systemUptime
+        var after = [Object]()
+        for delay in [0, 100, 250] {
+            if delay > 0 { try? await Task.sleep(for: .milliseconds(delay)) }
+            after.append(WallpaperInputProbe.sample(at: point, physical: hit(point), fixturePID: r.fixturePID))
+        }
+        result["afterClick"] = after
+        result["independentMarkedEvent"] = observedEvent as Any? ?? NSNull()
         return result
     }
     if r.operation == "tile" {
@@ -338,9 +389,9 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
         app.finishLaunching()
         // A true AppKit run loop makes NSWorkspace's foreground snapshot available;
         // this helper never shows a window or activates itself.
-        DispatchQueue.main.async {
+        Task { @MainActor in
             let result: Object
-            if let request { result = perform(request) }
+            if let request { result = await perform(request) }
             else { result = ["schema": 1, "status": "BLOCKED", "issued": false, "reason": "invalidJSONRequest"] }
             if let encoded = try? JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]) {
                 FileHandle.standardOutput.write(encoded); FileHandle.standardOutput.write(Data([10]))

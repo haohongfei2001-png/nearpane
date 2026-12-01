@@ -189,7 +189,10 @@ Clicking blank wallpaper pauses independent scheduling while retaining the real
 hidden Spaces. The runner uses a synthetic click only after the production
 wallpaper monitor's AX/CG hit test confirms a blank desktop location. The external
 `SplitViewHelper` independently checks the original fixture and the point, then
-marks the single click. The Host records its normal global monitor's handling
+moves the pointer, and verifies twice that the same physical window is still blank
+under the pointer. A changed hit or physical input cancels the click. The helper
+records the AX role and WindowServer owner category before and after the input and,
+when delivered, its own independent copy of the marked event. The Host records its normal global monitor's handling
 of that event only. Both entry and return require the original helper PID,
 marker and delivery interval. The resulting observations separately identify
 whether the OS revealed the desktop at the original window center, whether the
