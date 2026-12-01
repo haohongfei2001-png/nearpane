@@ -28,8 +28,9 @@ public enum FullscreenStripCorner: String, Codable, CaseIterable, Sendable {
 /// Stored per display. Expansion is transient; explicit historical opt-outs survive updates.
 public struct FullscreenToolSettings: Codable, Equatable, Sendable {
     public var enabled: Bool
-    /// Retained solely to decode earlier profiles. The one Host registry owns module visibility.
+    /// The unshipped voice preference cannot disable the released tools.
     public var voice = true
+    /// Historical capture opt-outs migrate to the one fullscreen switch, not a second module set.
     public var capture = true
     /// Retained alignment preference: top/bottom on a side, left/right on a horizontal edge.
     public var corner: FullscreenStripCorner = .topRight
@@ -39,8 +40,19 @@ public struct FullscreenToolSettings: Codable, Equatable, Sendable {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         enabled = try values.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
         voice = try values.decodeIfPresent(Bool.self, forKey: .voice) ?? true
-        capture = try values.decodeIfPresent(Bool.self, forKey: .capture) ?? true
+        let savedCapture = try values.decodeIfPresent(Bool.self, forKey: .capture)
+        capture = savedCapture ?? true
+        // Even though 0.0.1 no longer exposed this switch, a recorded false is
+        // an explicit earlier opt-out. Preserve that intent by leaving fullscreen
+        // tools off. Missing capture and legacy voice=false do not disable them.
+        if savedCapture == false { enabled = false }
         corner = try values.decodeIfPresent(FullscreenStripCorner.self, forKey: .corner) ?? .topRight
+    }
+    /// An explicit choice of the current unified switch supersedes the retired
+    /// capture opt-out. Preserve unrelated historical fields for a rollback.
+    public mutating func setEnabledByUser(_ value: Bool) {
+        enabled = value
+        if value { capture = true }
     }
     public func allows(_ kind: FullscreenToolKind) -> Bool { enabled }
 }

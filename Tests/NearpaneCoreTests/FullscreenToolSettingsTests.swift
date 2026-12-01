@@ -18,17 +18,43 @@ struct FullscreenToolSettingsTests {
             var saved = DisplaySettings()
             saved.fullscreenTools.enabled = selected
             saved.fullscreenTools.corner = .bottomLeft
-            saved.fullscreenTools.capture = false
+            saved.fullscreenTools.voice = false
             let restored = try JSONDecoder().decode(DisplaySettings.self, from: JSONEncoder().encode(saved))
             #expect(restored.fullscreenTools == saved.fullscreenTools)
         }
+    }
+
+    @Test func explicitLegacyCaptureOptOutDisablesFullscreenWhileVoiceDoesNot() throws {
+        let captured = try JSONDecoder().decode(FullscreenToolSettings.self,
+            from: Data(#"{"enabled":true,"capture":false,"voice":true,"corner":"bottomLeft"}"#.utf8))
+        #expect(!captured.enabled && !captured.capture && captured.voice)
+        #expect(captured.corner == .bottomLeft && !captured.allows(.capture) && !captured.allows(.lyrics))
+        let restored = try JSONDecoder().decode(FullscreenToolSettings.self, from: JSONEncoder().encode(captured))
+        #expect(restored == captured)
+
+        let voiceOnly = try JSONDecoder().decode(FullscreenToolSettings.self,
+            from: Data(#"{"enabled":true,"voice":false}"#.utf8))
+        #expect(voiceOnly.enabled && voiceOnly.capture && !voiceOnly.voice)
+        #expect(voiceOnly.allows(.capture) && voiceOnly.allows(.lyrics))
+    }
+
+    @Test func explicitlyEnablingTheUnifiedSwitchSurvivesRestartAfterLegacyCaptureOptOut() throws {
+        var settings = try JSONDecoder().decode(FullscreenToolSettings.self,
+            from: Data(#"{"enabled":true,"capture":false,"voice":false}"#.utf8))
+        #expect(!settings.enabled)
+        settings.setEnabledByUser(false)
+        #expect(!settings.capture)
+        settings.setEnabledByUser(true)
+        let restored = try JSONDecoder().decode(FullscreenToolSettings.self, from: JSONEncoder().encode(settings))
+        #expect(restored.enabled && restored.capture && !restored.voice)
+        #expect(restored.allows(.capture) && restored.allows(.lyrics))
     }
 
     @Test func retiredFloatingPositionRemainsRecoverableButCannotDetachTheSidebar() throws {
         let original = screen(-800, -40)
         var settings = DisplaySettings()
         settings.edge = .left
-        settings.fullscreenTools.capture = false
+        settings.fullscreenTools.voice = false
         settings.fullscreenTools.corner = .bottomLeft
         settings.saveFullscreenToolFrame(.init(x: -500, y: 320, width: 136, height: 34), on: original)
         let old = try #require(settings.toolAnchor)
@@ -44,7 +70,7 @@ struct FullscreenToolSettingsTests {
         #expect(rail.width == 44 && rail.height == 44)
         #expect(persisted.toolAnchor == old)
         #expect(persisted.fullscreenTools.allows(.capture)) // No second set of module toggles.
-        #expect(!persisted.fullscreenTools.capture)
+        #expect(!persisted.fullscreenTools.voice)
         #expect(persisted.fullscreenToolFrame(on: moved, expanded: true, count: 0) == nil)
     }
 

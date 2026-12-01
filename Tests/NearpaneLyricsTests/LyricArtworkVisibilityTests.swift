@@ -15,6 +15,7 @@ struct LyricArtworkVisibilityTests {
     @Test(arguments: [false, true])
     func compactArtworkExistsOnlyDuringControls(dark: Bool) async throws {
         _ = NSApplication.shared
+        let voiceOverEnabled = NSWorkspace.shared.isVoiceOverEnabled
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let suite = "nearpane-artwork-" + UUID().uuidString
         let defaults = try #require(UserDefaults(suiteName: suite))
@@ -41,13 +42,20 @@ struct LyricArtworkVisibilityTests {
             .frame(width: size.width, height: size.height)
             .background(dark ? Color.black : Color.white)
             .environment(\.colorScheme, dark ? .dark : .light)
-            .environment(\.accessibilityVoiceOverEnabled, false)
             .transaction { $0.disablesAnimations = true })
         panel.contentView = view
         view.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let label = dark ? "dark" : "light"
-        let quiet = try await capture(view, name: "lyrics-compact-quiet-" + label)
-        #expect(artworkMarkers(in: view).isEmpty)
+        // VoiceOver's environment value is read-only. Respect the actual system
+        // state: accessibility keeps the controls available without a pointer.
+        // Filenames distinguish that case from a verified quiet/hover cycle.
+        let initial = try await capture(view, name: "lyrics-compact-" +
+            (voiceOverEnabled ? "voiceover-controls-" : "quiet-") + label)
+        if voiceOverEnabled {
+            #expect(model.controlsVisible)
+        } else {
+            #expect(artworkMarkers(in: view).isEmpty)
+        }
 
         model.setControlsVisible(true)
         let controls = try await capture(view, name: "lyrics-compact-controls-" + label)
@@ -56,11 +64,15 @@ struct LyricArtworkVisibilityTests {
         #expect(abs(coverFrame.width - 36) <= 0.5 && abs(coverFrame.height - 36) <= 0.5)
         #expect(view.bounds.contains(coverFrame))
         #expect(artworkMarkers(in: view).count == 1)
-        #expect(quiet != controls)
+        if !voiceOverEnabled { #expect(initial != controls) }
 
-        model.setControlsVisible(false)
-        _ = try await capture(view, name: "lyrics-compact-returned-" + label)
-        #expect(artworkMarkers(in: view).isEmpty)
+        if !voiceOverEnabled {
+            model.setControlsVisible(false)
+            _ = try await capture(view, name: "lyrics-compact-returned-" + label)
+            #expect(artworkMarkers(in: view).isEmpty)
+        } else {
+            #expect(model.controlsVisible)
+        }
         #expect(model.snapshot.selection == selection)
         #expect(model.snapshot.state == .paused)
         #expect(!model.ownsSession)

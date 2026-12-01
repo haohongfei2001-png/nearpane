@@ -10,19 +10,19 @@ struct FullscreenToolPreferencesView: View {
     var openPermissions: (() -> Void)? = nil
     @ViewState private var accessibilityTrusted = AXIsProcessTrusted()
 
-    private func preference<T>(_ key: WritableKeyPath<FullscreenToolSettings, T>) -> Binding<T> {
+    private var enabled: Binding<Bool> {
         Binding(get: {
-            (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools[keyPath: key]
+            (host.configuration.displays[display] ?? DisplaySettings()).fullscreenTools.enabled
         }, set: { value in
             var latest = host.configuration.displays[display] ?? DisplaySettings()
-            latest.fullscreenTools[keyPath: key] = value
+            latest.fullscreenTools.setEnabledByUser(value)
             host.setDisplaySettings(latest, id: display)
         })
     }
 
     var body: some View {
         Section("原生全屏") {
-            Toggle("在全屏中显示精简侧栏", isOn: preference(\.enabled))
+            Toggle("在全屏中显示精简侧栏", isOn: enabled)
                 .accessibilityIdentifier("np.fullscreen.enabled")
             Text("精简侧栏贴在同一屏幕边缘。点击图标展开原来的工具板，再次收起时保留截图和音乐状态；全屏时不显示 Spaces，也不预留桌面空间。")
                 .font(.caption).foregroundStyle(.secondary)

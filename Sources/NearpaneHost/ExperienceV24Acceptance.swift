@@ -150,7 +150,8 @@ import RiftletCore
                 "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
                 "systemScope": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
                 "visualReview": "Raw WindowServer state images and timed transition keyframes require visual review; matching hashes/counts do not qualify visual polish",
-                "capturePermission": CGPreflightScreenCaptureAccess(), "eventPermission": CGPreflightPostEventAccess()]
+                "capturePermission": CGPreflightScreenCaptureAccess(), "eventPermission": CGPreflightPostEventAccess(),
+                "voiceOverEnabled": NSWorkspace.shared.isVoiceOverEnabled]
             if let error { value["error"] = error }
             if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
                 try? data.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
@@ -350,10 +351,13 @@ import RiftletCore
             try continuity("paused-lyrics-retained-after-capture", baseline: baseline)
             let ownedContent = NSPoint(x: enteredTarget.frame[0] + enteredTarget.frame[2] / 2,
                                        y: enteredTarget.frame[1] + enteredTarget.frame[3] / 2)
+            let restingControlsVisible = NSWorkspace.shared.isVoiceOverEnabled
             try require("owned-content-point-outside-sidebar", !window.frame.contains(ownedContent))
             try require("pointer-leaves-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
-            try await waitFor("paused-lyrics-quiet") { !modules.lyricsVerificationControlsVisible }
-            try await picture("10a-paused-lyrics-quiet", window)
+            try await waitFor("paused-lyrics-resting-controls") {
+                modules.lyricsVerificationControlsVisible == restingControlsVisible
+            }
+            try await picture(restingControlsVisible ? "10a-paused-lyrics-voiceover-controls" : "10a-paused-lyrics-quiet", window)
             guard let musicFrame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).first(where: {
                 $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
                     $0.frame.map { window.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
@@ -365,7 +369,9 @@ import RiftletCore
                 detail: ["boardFrame": NSStringFromRect(musicFrame), "input": "Real mouse move into mounted production card"])
             try await picture("10b-paused-lyrics-native-hover", window)
             try require("pointer-leaves-actual-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
-            try await waitFor("paused-hover-return") { !modules.lyricsVerificationControlsVisible }
+            try await waitFor("paused-hover-return") {
+                modules.lyricsVerificationControlsVisible == restingControlsVisible
+            }
             try await picture("10c-paused-lyrics-returned", window)
             let closingFrames = try await clickWithKeyframes("np.fullscreen.close", in: window,
                                                             name: "11-collapse", to: output)
