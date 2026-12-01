@@ -1,0 +1,168 @@
+#if DEBUG
+import Foundation
+import Testing
+@testable import LyricCore
+@testable import LyricPlayback
+
+/// Exercises the production reconciler with a deliberately delayed artwork
+/// cache. Synthetic observations never launch or control a real player.
+struct PlaybackPublicationTests {
+    @Test func delayedPlayingSnapshotCannotUndoAConfirmedPause() async throws {
+        try await verifyLatestWins(oldState: .playing, newState: .paused,
+                                   oldPosition: 42_000, newPosition: 43_000)
+    }
+
+    @Test func delayedPauseCannotReplaceAConfirmedResume() async throws {
+        try await verifyLatestWins(oldState: .paused, newState: .playing,
+                                   oldPosition: 42_000, newPosition: 42_000)
+    }
+
+    @Test func delayedSameStateSnapshotCannotRewindASeekWithinTheSameSong() async throws {
+        try await verifyLatestWins(oldState: .paused, newState: .paused,
+                                   oldPosition: 42_000, newPosition: 120_000)
+    }
+
+    @Test func oneBoardFollowsTheNewPlayingSourceAndKeepsItsPause() async throws {
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) })
+        await controller.receiveVerificationObservation(observation(state: .paused, position: 42_000))
+        let music = try await currentSnapshot(controller)
+        #expect(music.player == .appleMusic && music.state == .paused)
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .playing, position: 12_000))
+        let qq = try await currentSnapshot(controller)
+        #expect(qq.player == .qqMusic && qq.state == .playing)
+        #expect(qq.selection?.sessionID != music.selection?.sessionID)
+        await controller.receiveVerificationObservation(observation(player: .qqMusic, state: .paused, position: 13_000))
+        let pausedQQ = try await currentSnapshot(controller)
+        #expect(pausedQQ.player == .qqMusic && pausedQQ.state == .paused)
+        #expect(pausedQQ.selection == qq.selection)
+        await controller.receiveVerificationObservation(observation(state: .playing, position: 43_000))
+        let returned = try await currentSnapshot(controller)
+        #expect(returned.player == .appleMusic && returned.state == .playing)
+        #expect(returned.selection?.playerBundleID == PlayerID.appleMusic.bundleID)
+        #expect(returned.selection?.sessionID != qq.selection?.sessionID)
+        await controller.stop()
+    }
+
+    @Test func supersededNativeSourceLookupCannotRestoreThePreviousSong() async throws {
+        let identity = SuspendedNativeIdentity()
+        let controller = PlaybackController(verificationArtworkCache: { _ in Data([1]) },
+            verificationProcessStart: { pid in await identity.start(for: pid) })
+        var initial = observation(player: .qqMusic, state: .paused, position: 42_000)
+        initial.title = "Previous song"; initial.platformID = "old-item"
+        await controller.receiveVerificationObservation(initial)
+        let delayed = Task { await controller.receiveVerificationPayload(payload(title: "Previous song", id: "old-item")) }
+        await identity.waitForFirstRead()
+        await controller.receiveVerificationPayload(payload(title: "Current song", id: "new-item"))
+        let latest = try await currentSnapshot(controller)
+        #expect(latest.player == .qqMusic)
+        #expect(latest.selection?.recording.title == "Current song")
+        await identity.releaseFirstRead()
+        await delayed.value
+        let after = try await currentSnapshot(controller)
+        #expect(after == latest)
+        await controller.stop()
+    }
+
+    private func verifyLatestWins(oldState: LyricDomain.PlaybackState,
+                                 newState: LyricDomain.PlaybackState,
+                                 oldPosition: Int64, newPosition: Int64) async throws {
+        let cache = SuspendedArtworkCache()
+        let controller = PlaybackController(verificationArtworkCache: { key in await cache.cached(key) })
+        let old = observation(state: oldState, position: oldPosition)
+        let latest = observation(state: newState, position: newPosition)
+        let pending = Task { await controller.receiveVerificationObservation(old) }
+        await cache.waitForFirstRead()
+        await controller.receiveVerificationObservation(latest)
+        let before = try await currentSnapshot(controller)
+        #expect(before.state == newState)
+        #expect(before.anchor?.positionMS == newPosition)
+        await cache.releaseFirstRead()
+        await pending.value
+        let after = try await currentSnapshot(controller)
+        // The original guard checked only song/session/generation; those are
+        // intentionally identical for these three real interaction sequences.
+        #expect(after == before)
+        #expect(after.selection?.recording.title == "Publication regression")
+        await controller.stop()
+    }
+
+    private func currentSnapshot(_ controller: PlaybackController) async throws -> PlaybackSnapshot {
+        let stream = await controller.updates()
+        var iterator = stream.makeAsyncIterator()
+        let value = await iterator.next()
+        return try #require(value)
+    }
+
+    private func observation(player: PlayerID = .appleMusic, state: LyricDomain.PlaybackState,
+                             position: Int64) -> PlayerObservation {
+        let process = PlayerProcess(player: player, pid: 42, startMicros: 100, version: "fixture")
+        return PlayerObservation(process: process, mediaPID: 42, mediaProcessStart: 100,
+            title: "Publication regression", artist: "Fixture", album: "Fixture", platformID: "same-recording",
+            durationMS: 180_000, positionMS: position, state: state, rate: state == .playing ? 1 : 0,
+            stamp: PlaybackClock.now(), capabilities: .init(canPlay: true, canPause: true),
+            artwork: nil, artworkURL: nil, sourceIsCurrent: true)
+    }
+
+    private func payload(title: String, id: String) -> MediaRemotePayload {
+        MediaRemotePayload(fields: [
+            "bundleIdentifier": .string(PlayerID.qqMusic.bundleID), "processIdentifier": .int(42),
+            "title": .string(title), "artist": .string("Fixture"), "album": .string("Fixture"),
+            "contentItemIdentifier": .string(id), "durationMicros": .int(180_000_000),
+            "elapsedTimeMicros": .int(42_000_000), "playing": .bool(true), "playbackRate": .double(1),
+            "timestampEpochMicros": .int(Int64(Date().timeIntervalSince1970 * 1_000_000))
+        ])
+    }
+}
+
+private actor SuspendedArtworkCache {
+    private var requests = 0
+    private var firstRead: CheckedContinuation<Data?, Never>?
+    private var waitingForRead: [CheckedContinuation<Void, Never>] = []
+
+    func cached(_ key: String) async -> Data? {
+        requests += 1
+        guard requests == 1 else { return Data([1]) }
+        return await withCheckedContinuation { continuation in
+            firstRead = continuation
+            for waiter in waitingForRead { waiter.resume() }
+            waitingForRead.removeAll()
+        }
+    }
+
+    func waitForFirstRead() async {
+        if requests > 0 { return }
+        await withCheckedContinuation { waitingForRead.append($0) }
+    }
+
+    func releaseFirstRead() {
+        firstRead?.resume(returning: Data([1]))
+        firstRead = nil
+    }
+}
+
+private actor SuspendedNativeIdentity {
+    private var requests = 0
+    private var firstRead: CheckedContinuation<UInt64, Never>?
+    private var waitingForRead: [CheckedContinuation<Void, Never>] = []
+
+    func start(for pid: Int32) async -> UInt64 {
+        requests += 1
+        guard requests == 1 else { return 100 }
+        return await withCheckedContinuation { continuation in
+            firstRead = continuation
+            for waiter in waitingForRead { waiter.resume() }
+            waitingForRead.removeAll()
+        }
+    }
+
+    func waitForFirstRead() async {
+        if requests > 0 { return }
+        await withCheckedContinuation { waitingForRead.append($0) }
+    }
+
+    func releaseFirstRead() {
+        firstRead?.resume(returning: 100)
+        firstRead = nil
+    }
+}
+#endif

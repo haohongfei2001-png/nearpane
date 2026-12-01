@@ -6,7 +6,9 @@ import LyricCore
 public actor PlaybackController {
     private let apple = AppleEventClient()
     private let remote: MediaRemoteClient
-    private let artworkLoader = ArtworkLoader()
+    private let artworkLoader: ArtworkLoader
+    private let cachedArtwork: @Sendable (String) async -> Data?
+    private let currentSourceProcessStart: @Sendable (Int32) async -> UInt64
     private var continuations: [UUID: AsyncStream<PlaybackSnapshot>.Continuation] = [:]
     private var snapshot: PlaybackSnapshot = .empty
     private var running = false
@@ -14,6 +16,7 @@ public actor PlaybackController {
     private var lifecycle = UUID()
     private var observationEpoch: UInt64 = 0
     private var sourceRevision: UInt64 = 0
+    private var reconciliationRevision: UInt64 = 0
     private var preferred: PlayerID?
     private var loopTask: Task<Void, Never>?
     private var streamTask: Task<Void, Never>?
@@ -45,7 +48,39 @@ public actor PlaybackController {
 
     // Host supplies its installed, signature-checked official package directory.
     // Standalone builds keep their bundled helper layout.
-    public init(helperDirectory: URL? = nil) { remote = MediaRemoteClient(directory: helperDirectory) }
+    public init(helperDirectory: URL? = nil) {
+        remote = MediaRemoteClient(directory: helperDirectory)
+        let loader = ArtworkLoader()
+        artworkLoader = loader
+        cachedArtwork = { key in await loader.cached(key) }
+        currentSourceProcessStart = { pid in await PlayerEnvironment.processStart(pid) }
+    }
+
+    #if DEBUG
+    /// Isolated source regression: feed synthetic observations through the real
+    /// reconciler and suspend its cache boundary without starting native players,
+    /// pollers, helpers or transport. The fixture cache supplies the artwork.
+    init(verificationArtworkCache: @escaping @Sendable (String) async -> Data?,
+         verificationProcessStart: @escaping @Sendable (Int32) async -> UInt64 = { _ in 0 }) {
+        remote = MediaRemoteClient()
+        artworkLoader = ArtworkLoader()
+        cachedArtwork = verificationArtworkCache
+        currentSourceProcessStart = verificationProcessStart
+        running = true
+    }
+
+    func receiveVerificationObservation(_ observation: PlayerObservation) async {
+        precondition(loopTask == nil && observer == nil && streamTask == nil)
+        processes[observation.process.player] = observation.process
+        accept(observation)
+        await reconcile()
+    }
+
+    func receiveVerificationPayload(_ payload: MediaRemotePayload) async {
+        precondition(loopTask == nil && observer == nil && streamTask == nil)
+        await streamUpdate(payload, epoch: lifecycle, sampleEpoch: observationEpoch)
+    }
+    #endif
 
     /// Does not run during polling. The Host invokes it after the user chooses a player.
     public func authorize(_ player: PlayerID) async -> Int32 { await apple.authorize(player) }
@@ -275,7 +310,7 @@ public actor PlaybackController {
         } else if matches.count > 1 { throw PlaybackError.ambiguousSession }
         else if forceCurrent { throw PlaybackError.sourceNotCurrent }
         else { throw PlaybackError.unavailable(LyricLocalization.text("播放器暂未提供媒体信息", "The player has not reported media information yet.")) }
-        if forceCurrent { await acceptCurrent(payload) }
+        if forceCurrent, !(await acceptCurrent(payload)) { throw PlaybackError.sourceNotCurrent }
         guard let pid = payload.pid else { throw PlaybackError.malformedPayload }
         let start = await PlayerEnvironment.processStart(pid)
         try NativePlayerIdentityPolicy.validate(process, observedStart: await PlayerEnvironment.processStart(process.pid), phase: "after_remote_read")
@@ -306,12 +341,12 @@ public actor PlaybackController {
         }
         observations[id] = observation; errors.removeValue(forKey: id)
     }
-    private func acceptCurrent(_ payload: MediaRemotePayload?) async {
+    @discardableResult private func acceptCurrent(_ payload: MediaRemotePayload?) async -> Bool {
         sourceRevision &+= 1
         let revision = sourceRevision
         let start: UInt64
-        if let pid = payload?.pid { start = await PlayerEnvironment.processStart(pid) } else { start = 0 }
-        guard revision == sourceRevision else { return }
+        if let pid = payload?.pid { start = await currentSourceProcessStart(pid) } else { start = 0 }
+        guard revision == sourceRevision else { return false }
         let previousPlayer = currentSource?.player
         currentSource = payload; sourcePIDStart = start
         if let player = payload?.player, payload?.state == .playing, player != previousPlayer {
@@ -326,6 +361,7 @@ public actor PlaybackController {
             if observation.quality == .stale { observation.capabilities = .init() }
             observations[id] = observation
         }
+        return true
     }
     private func beginStream(epoch: UUID) {
         let sampleEpoch = observationEpoch
@@ -348,7 +384,10 @@ public actor PlaybackController {
     private func streamUpdate(_ payload: MediaRemotePayload, epoch: UUID, sampleEpoch: UInt64) async {
         guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         streamFailures = 0
-        await acceptCurrent(payload)
+        // A later global read may win while the native birth identity is being
+        // resolved. Never apply this older payload with that newer source's PID
+        // birth stamp or let it restore the previous song.
+        guard await acceptCurrent(payload) else { return }
         guard running, lifecycle == epoch, !sleeping, observationEpoch == sampleEpoch else { return }
         if let id = payload.player, !id.usesAppleEvents, let process = processes[id],
            let observation = remoteObservation(payload, process: process, mediaStart: sourcePIDStart, isCurrent: sourcePIDStart != 0) {
@@ -381,6 +420,8 @@ public actor PlaybackController {
     }
     private func reconcile() async {
         guard running else { return }
+        reconciliationRevision &+= 1
+        let revision = reconciliationRevision
         let epoch = lifecycle
         guard let chosen = chosenPlayer() else {
             tracker.clear(); publish(.empty); return
@@ -414,9 +455,12 @@ public actor PlaybackController {
             observedAt: observation.stamp, playbackRate: observation.rate, state: observation.state,
             quality: sleeping ? .stale : observation.quality, expectedErrorMS: observation.expectedErrorMS) }
         let cover: Data?
-        if let selection { cover = await artworkLoader.cached(selection.recording.fingerprint) } else { cover = nil }
-        // Reentrancy: a newer selection may have arrived while reading the cache.
-        guard running, lifecycle == epoch, tracker.selection?.sessionID == selection?.sessionID, tracker.selection?.generation == selection?.generation else { return }
+        if let selection { cover = await cachedArtwork(selection.recording.fingerprint) } else { cover = nil }
+        // A newer pause, resume or seek can retain the same song identity. Its
+        // publication must also win over a suspended older cache lookup.
+        guard running, lifecycle == epoch, reconciliationRevision == revision,
+              tracker.selection?.sessionID == selection?.sessionID,
+              tracker.selection?.generation == selection?.generation else { return }
         let message: String?
         if observation.quality == .stale || sleeping { message = LyricLocalization.text("重新连接播放器", "Reconnecting to player…") }
         else if observation.clockNeedsReanchor { message = LyricLocalization.text("正在重新同步播放进度", "Resyncing playback position…") }
