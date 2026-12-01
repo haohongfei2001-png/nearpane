@@ -37,6 +37,20 @@ import RiftletCore
         let sourceRevision: String
     }
 
+    private struct ApplicationVisibility {
+        let app: NSRunningApplication
+        let originallyHidden: Bool
+        let eligible: Bool
+        var hideRequested = false
+        var hideAccepted: Bool?
+        var hiddenObserved = false
+        var restoreAccepted: Bool?
+        var restoreRequests = 0
+        var lastRestoreUptime: TimeInterval?
+
+        var restorationOwed: Bool { eligible && !originallyHidden && hideRequested }
+    }
+
     private struct Continuity: Equatable {
         let tray: ObjectIdentifier
         let lyricModel: String
@@ -86,41 +100,98 @@ import RiftletCore
         let emptyDesktopRequested = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] == nonce
         var emptyDesktop: [String: Any] = ["status": "not_exercised", "requested": emptyDesktopRequested,
             "reason": emptyDesktopRequested ? "stage_not_reached" : "session_nonce_not_enabled"]
-        var applicationVisibility: [(app: NSRunningApplication, originallyHidden: Bool, eligible: Bool,
-                                     hideAccepted: Bool?, restoreAccepted: Bool?)] = []
+        var applicationVisibility: [ApplicationVisibility] = []
         var applicationRestoreRequested = false
+        var applicationRestoreVerified = false
 
         func applicationVisibilityEvidence() -> [[String: Any]] {
             applicationVisibility.map { item in
                 // Process IDs and visibility only. No window title, document,
                 // application path or other user's content enters the receipt.
                 ["pid": item.app.processIdentifier, "originallyHidden": item.originallyHidden,
-                 "eligibleForTemporaryHide": item.eligible, "hideRequested": item.hideAccepted != nil,
-                 "hideAccepted": item.hideAccepted ?? false, "restoreRequested": item.restoreAccepted != nil,
+                 "eligibleForTemporaryHide": item.eligible, "hideRequested": item.hideRequested,
+                 "hideAccepted": item.hideAccepted ?? false, "hiddenObservedAfterRequest": item.hiddenObserved,
+                 "restorationOwed": item.restorationOwed, "restoreRequested": item.restoreRequests > 0,
                  "restoreAccepted": item.restoreAccepted ?? false,
+                 "restoreRequestCount": item.restoreRequests,
                  "terminated": item.app.isTerminated, "currentlyHidden": item.app.isHidden]
             }
         }
-        func restoreApplications() {
-            applicationRestoreRequested = true
-            for index in applicationVisibility.indices where applicationVisibility[index].hideAccepted == true {
-                let application = applicationVisibility[index].app
-                guard !application.isTerminated,
-                      applicationVisibility[index].restoreAccepted == nil || application.isHidden else { continue }
-                applicationVisibility[index].restoreAccepted = application.unhide()
+        func observeApplicationVisibility() {
+            for index in applicationVisibility.indices where applicationVisibility[index].restorationOwed {
+                if applicationVisibility[index].app.isHidden { applicationVisibility[index].hiddenObserved = true }
             }
         }
         func applicationRestorationComplete() -> Bool {
-            applicationVisibility.allSatisfy { $0.hideAccepted != true || $0.app.isTerminated || !$0.app.isHidden }
+            !applicationVisibility.contains(where: \.restorationOwed) || (applicationRestoreVerified &&
+                applicationVisibility.allSatisfy { !$0.restorationOwed || $0.app.isTerminated || !$0.app.isHidden })
         }
         func writeApplicationRestoration() {
             guard emptyDesktopRequested else { return }
-            let value: [String: Any] = ["schema": 1, "restoreRequested": applicationRestoreRequested,
+            let value: [String: Any] = ["schema": 2, "restoreRequested": applicationRestoreRequested,
+                "visibilityVerifiedAcrossRunLoopTurns": applicationRestoreVerified,
                 "restoredOrTerminated": applicationRestorationComplete(), "applications": applicationVisibilityEvidence(),
-                "scope": "Only original-visible regular applications successfully hidden by this nonce-bound trial; no process was quit or relaunched"]
+                "scope": "Original-visible applications on the retained NSRunningApplication instances for which this trial issued hide, regardless of synchronous Bool returns; no process was quit or relaunched"]
             if let bytes = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
                 try? bytes.write(to: output.appendingPathComponent("empty-desktop-restoration.json"), options: .atomic)
             }
+        }
+        func visibilityRunLoopTurn() async {
+            // isHidden is cached until the next common-mode main RunLoop turn:
+            // https://developer.apple.com/documentation/appkit/nsrunningapplication
+            // A continuation-backed timer also lets cleanup proceed after task
+            // cancellation; repeatedly swallowing Task.sleep cancellation would
+            // spin on the MainActor and keep those cached properties stale.
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                let timer = Timer(timeInterval: 0.2, repeats: false) { _ in continuation.resume() }
+                RunLoop.main.add(timer, forMode: .common)
+            }
+        }
+        func restoreApplications() async -> Bool {
+            applicationRestoreRequested = true
+            applicationRestoreVerified = false
+            guard applicationVisibility.contains(where: \.restorationOwed) else {
+                applicationRestoreVerified = true
+                writeApplicationRestoration()
+                return true
+            }
+            observeApplicationVisibility()
+            // A failed/cancelled stage can reach cleanup before an asynchronous
+            // hide becomes visible. Observe that case longer, even if every
+            // hide() returned false and all cached states initially say visible.
+            let lateHidePossible = applicationVisibility.contains {
+                $0.restorationOwed && !$0.hiddenObserved && !$0.app.isTerminated
+            }
+            let began = ProcessInfo.processInfo.systemUptime
+            var visibleSince: TimeInterval?
+            while ProcessInfo.processInfo.systemUptime - began < 20 {
+                let now = ProcessInfo.processInfo.systemUptime
+                for index in applicationVisibility.indices where applicationVisibility[index].restorationOwed {
+                    // Reuse the original instance, never a PID lookup that might
+                    // target a replacement process. Originally-hidden apps are
+                    // outside this loop, including on every failure path.
+                    let application = applicationVisibility[index].app
+                    guard !application.isTerminated else { continue }
+                    if applicationVisibility[index].restoreRequests == 0 ||
+                        (application.isHidden && now - (applicationVisibility[index].lastRestoreUptime ?? 0) >= 1) {
+                        applicationVisibility[index].restoreRequests += 1
+                        applicationVisibility[index].lastRestoreUptime = now
+                        applicationVisibility[index].restoreAccepted = application.unhide()
+                    }
+                }
+                await visibilityRunLoopTurn()
+                observeApplicationVisibility()
+                let observed = ProcessInfo.processInfo.systemUptime
+                if applicationVisibility.allSatisfy({ !$0.restorationOwed || $0.app.isTerminated || !$0.app.isHidden }) {
+                    if visibleSince == nil { visibleSince = observed }
+                    if observed - (visibleSince ?? observed) >= 0.6 && observed - began >= (lateHidePossible ? 8 : 0.6) {
+                        applicationRestoreVerified = true
+                        break
+                    }
+                } else { visibleSince = nil }
+            }
+            writeApplicationRestoration()
+            return applicationRestorationComplete()
         }
 
         func readTarget() throws -> Target {
@@ -397,7 +468,9 @@ import RiftletCore
             // The runner also terminates only its own target process. A command
             // here leaves no intentionally stranded fullscreen test window.
             try? sendTarget("exit")
-            restoreApplications()
+            // Every path that issued hide awaits restoreApplications before
+            // reaching this synchronous teardown. Never launch cleanup here and
+            // allow Host termination to race its asynchronous visibility change.
             writeApplicationRestoration()
             modules.tray.collapseMenu()
             panels.stop(); primary.close()
@@ -570,18 +643,20 @@ import RiftletCore
                     let hidden = application.isHidden
                     let eligible = application.processIdentifier != getpid() && application.processIdentifier != targetPID &&
                         !hidden && !application.isTerminated
-                    return (application, hidden, eligible, nil, nil)
+                    return ApplicationVisibility(app: application, originallyHidden: hidden, eligible: eligible)
                 }
                 for index in applicationVisibility.indices where applicationVisibility[index].eligible {
                     let application = applicationVisibility[index].app
+                    applicationVisibility[index].hideRequested = true
                     applicationVisibility[index].hideAccepted = application.hide()
                 }
-                try require("empty-return-hide-requests-accepted", applicationVisibility.allSatisfy {
-                    !$0.eligible || $0.app.isTerminated || $0.hideAccepted == true
-                }, detail: ["applications": applicationVisibilityEvidence()])
                 try await waitFor("empty-return-other-applications-hidden") {
-                    applicationVisibility.allSatisfy { !$0.eligible || $0.app.isTerminated || $0.app.isHidden }
+                    observeApplicationVisibility()
+                    return applicationVisibility.allSatisfy { !$0.eligible || $0.app.isTerminated || $0.app.isHidden }
                 }
+                try require("empty-return-other-applications-observed-hidden", applicationVisibility.allSatisfy {
+                    !$0.eligible || $0.app.isTerminated || ($0.hideRequested && $0.app.isHidden)
+                }, detail: ["applications": applicationVisibilityEvidence()])
                 mainWindow.orderOut(nil)
                 try await targetCommand("exit-hide", finalPhase: "ordinary-hidden")
                 try await waitFor("native-exit-restores-empty-desktop", refreshProvider: true) {
@@ -605,9 +680,8 @@ import RiftletCore
                 try require("empty-desktop-return-keeps-existing-data", emptyReturnAssets == originalAssets &&
                     modules.tray.visibleIDs == originalVisible && modules.tray.captureSelection == nil && modules.tray.defaultCapture == .window)
 
-                restoreApplications()
-                try await waitFor("temporary-application-hiding-restored") { applicationRestorationComplete() }
-                try require("only-temporarily-hidden-applications-restored", applicationRestorationComplete(),
+                let visibilityRestored = await restoreApplications()
+                try require("only-temporarily-hidden-applications-restored", visibilityRestored,
                             detail: ["applications": applicationVisibilityEvidence()])
                 try await targetCommand("show", finalPhase: "ordinary")
                 emptyDesktop["status"] = "PASS"
@@ -615,14 +689,15 @@ import RiftletCore
             }
             writeReceipt("PASS")
         } catch {
+            let observedFailure = evidence()
             modules.tray.collapseMenu()
-            restoreApplications()
-            if !applicationVisibility.isEmpty {
-                try? await waitFor("application-visibility-recovery") { applicationRestorationComplete() }
+            let visibilityRestored = await restoreApplications()
+            if applicationVisibility.contains(where: \.restorationOwed) {
+                checks.append(["name": "failure-cleanup-application-visibility-observed",
+                               "passed": visibilityRestored, "detail": ["applications": applicationVisibilityEvidence()]])
             }
             if emptyDesktop["status"] as? String == "RUNNING" { emptyDesktop["status"] = "FAIL" }
             if let window = fullscreenPanel() { try? await picture("failed-fullscreen-state", window) }
-            let observedFailure = evidence()
             if (try? readTarget().phase) == "ordinary-hidden" {
                 try? await targetCommand("show", finalPhase: "ordinary")
             } else { try? await targetCommand("exit", finalPhase: "ordinary") }

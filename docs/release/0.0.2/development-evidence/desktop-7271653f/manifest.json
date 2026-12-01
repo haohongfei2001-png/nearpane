@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "kind": "bounded-development-evidence-with-manual-exception",
+  "sourceCommit": "7271653f1122cc95910841e19a4826789fa835c6",
+  "remoteDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/experience-v24/desktop-7271653f",
+  "archiveState": "SELECTED_ORIGINAL_BYTES_COPIED_AND_SHA256_VERIFIED",
+  "automatedResult": {
+    "productStatus": "PASS",
+    "productChecks": 73,
+    "visualStatus": "PASS",
+    "visualChecks": 23,
+    "visualPictures": 27,
+    "runnerExitCode": 0
+  },
+  "manualReview": {
+    "status": "LAYOUT_AND_CAPTURE_STATES_REVIEWED_MENU_ICON_NOT_QUALIFIED",
+    "reviewedSelectedPNGs": 9,
+    "qualifiedSelectedPNGs": 8,
+    "menuIcon": {
+      "file": "visual-menu-icon.png",
+      "qualification": "UNQUALIFIED_DIAGNOSTIC",
+      "observation": "The actual 44x46 crop contains a clipped left-pointing chevron at its right edge, not the required Nearpane n plus rail mark.",
+      "reason": "Stable proxy/button geometry, signed menu-strip coverage and a nonzero luminance range do not prove that the crop contains Nearpane's glyph.",
+      "rawAutomatedReceiptPreserved": true
+    },
+    "releaseQualified": false
+  },
+  "observedScope": {
+    "displayCount": 1,
+    "backingScale": 2,
+    "displayPoints": [
+      1470,
+      956
+    ],
+    "reduceTransparency": false,
+    "normalDockAvoidance": false,
+    "lyricsSource": "Authored paused fixture",
+    "nativeCountdown": false,
+    "menuAppearance": "NSAppearanceNameVibrantDark",
+    "menuInput": "NSStatusBarButton.performClick(nil); not a physical pointer menu test",
+    "unobservedMenuScales": [
+      1
+    ],
+    "renderFallback": false,
+    "composited": false
+  },
+  "layout": {
+    "bothModulesEdges": [
+      "right",
+      "left",
+      "top",
+      "bottom"
+    ],
+    "appearances": [
+      "light",
+      "dark"
+    ],
+    "singleModuleCombinations": [
+      "music-right",
+      "tray-right"
+    ],
+    "expiredLatestViewportChecks": 10,
+    "measuredModuleGap": 8,
+    "outerFrameRounding": {
+      "rightRequested": "{{1224, 667}, {240, 252.00000000000003}}",
+      "rightAccepted": "{{1224, 667}, {240, 253}}",
+      "requestedTopInset": 4,
+      "acceptedTopInset": 3,
+      "acceptedTolerance": 1.01,
+      "internalModuleRequirementsRetained": true
+    }
+  },
+  "capture": {
+    "threeModesBusinessPassed": true,
+    "activeFullscreenCancelCoverVisuallyReviewed": true,
+    "activeFullscreenCancelImage": "05b-full-screen-cancel-active.png",
+    "previousProductEvidence": "../desktop-6b454f63/review.md"
+  },
+  "files": [
+    {
+      "file": "receipt.json",
+      "bytes": 86683,
+      "sha256": "9c70a9cd16ad676ddc457b584ed0e8b7ded43c4fbc07661ca02bec48b2170f78"
+    },
+    {
+      "file": "visual-receipt.json",
+      "bytes": 292685,
+      "sha256": "c96f35662aef26a82f52030d84d228aec435ef8cd9728c387cad7170e14a4934"
+    },
+    {
+      "file": "runner.json",
+      "bytes": 561,
+      "sha256": "0fe7caf9c17210f4698d13a38064d2367b97f038df8d6e74888bed0030608b60"
+    },
+    {
+      "file": "05b-full-screen-cancel-active.png",
+      "bytes": 101825,
+      "sha256": "1bdd506bf68bf03593ec2ae306f96f9f128b472c58a59afe7b5108ad0a800c48"
+    },
+    {
+      "file": "visual-0-both-right-light-panel.png",
+      "bytes": 56321,
+      "sha256": "3fb5e298795957ac58def78a559dbc941605064bc20e7bc3dd60a86813c5f354"
+    },
+    {
+      "file": "visual-0-both-right-dark-panel.png",
+      "bytes": 53561,
+      "sha256": "180264ab0b05201b5185919a52cf11a2898096b1a2ab91149ebd38120bc06de3"
+    },
+    {
+      "file": "visual-0-both-left-light-panel.png",
+      "bytes": 55975,
+      "sha256": "c02f3b820c25520f757cbfddaef72537788e801cd714be7362ad838f55f262dc"
+    },
+    {
+      "file": "visual-0-both-top-light-panel.png",
+      "bytes": 62588,
+      "sha256": "c1b45d0357cfb647c8c81e1f2db65afad3ea17bfffccf3b04a3dc51966f03e7d"
+    },
+    {
+      "file": "visual-0-both-bottom-light-panel.png",
+      "bytes": 62389,
+      "sha256": "4751e2dfb5fdbdc1430d49cbbfcd5aaea69e64a05b96ebef0ebd49d6bc6a9216"
+    },
+    {
+      "file": "visual-0-music-right-light-panel.png",
+      "bytes": 47984,
+      "sha256": "cdc1fcba74a9f68ce89e11b3f1d39e99ccfa75c547912846d6fbf86188316a5c"
+    },
+    {
+      "file": "visual-0-tray-right-light-panel.png",
+      "bytes": 12277,
+      "sha256": "f61fa16b7dcad3f4ec91f5154e063df086ef24189ed4d8884a08404f71b0d1a3"
+    },
+    {
+      "file": "visual-menu-icon.png",
+      "bytes": 4607,
+      "sha256": "cb385e55b40aac84e6952104bf864a80e9c838be5806266bdbc15e4eeca6c860"
+    }
+  ],
+  "fileCount": 12,
+  "pngCount": 9,
+  "totalOriginalBytes": 837456,
+  "notQualified": [
+    "Correct native menu icon and physical menu click",
+    "V24 native fullscreen rail/expanded chain",
+    "Additional displays, 1x menu rendering or reduced-transparency native matrix",
+    "Real-player transport or matching; native countdown and all in-flight cancellation phases",
+    "Real Finder drag/drop, archive deletion/recovery or target-app attachment",
+    "Final signed/notarized installation, 105-to-107 upgrade and release gates"
+  ],
+  "verification": {
+    "allByteCountsAndSHA256Match": true,
+    "remoteReadOnly": true,
+    "guiActions": false,
+    "macSourceOrGitChanges": false,
+    "rawReceiptsRewritten": false,
+    "fullDesktopOrFullscreenOriginalsCopied": false
+  }
+}

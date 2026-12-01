@@ -1468,7 +1468,10 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if experienceV24 {
                 try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
             } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
-                try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                let menuOnly = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent
+                if !menuOnly {
+                    try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                }
                 installMenu()
                 guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
                 defer {
@@ -1476,8 +1479,12 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     NSStatusBar.system.removeStatusItem(item)
                     statusItem = nil
                 }
-                try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
-                    mainWindow: window, statusItem: item)
+                if menuOnly {
+                    try await ExperienceV23VisualAcceptance.runMenuOnly(session: session, mainWindow: window, statusItem: item)
+                } else {
+                    try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
+                        mainWindow: window, statusItem: item)
+                }
             } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {

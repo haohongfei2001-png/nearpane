@@ -25,6 +25,8 @@ def main():
     parser.add_argument("app", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "build/experience-v23/native")
     parser.add_argument("--identity", default="-")
+    parser.add_argument("--menu-only", action="store_true",
+                        help="Verify only the native status icon crop; no screenshot-business or layout-matrix claim")
     args = parser.parse_args()
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
@@ -51,11 +53,17 @@ def main():
     subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
     target_binary = stage / "experience-targets"
-    subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v23-targets.swift"),
-                    "-o", str(target_binary)], check=True)
+    if not args.menu_only:
+        subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v23-targets.swift"),
+                        "-o", str(target_binary)], check=True)
     target_manifest = stage / "targets.json"
-    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token,
-               NEARPANE_EXPERIENCE_TARGETS=str(target_manifest))
+    env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V23=token)
+    env.pop("NEARPANE_EXPERIENCE_V23_MENU_ONLY", None)
+    env.pop("NEARPANE_EXPERIENCE_TARGETS", None)
+    if args.menu_only:
+        env["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] = token
+    else:
+        env["NEARPANE_EXPERIENCE_TARGETS"] = str(target_manifest)
     session = ROOT / "build/native-acceptance" / token
     result = 3
     error = None
@@ -64,13 +72,14 @@ def main():
         with (output / "native.log").open("wb") as log:
             subprocess.run([str(executable), "--verify-bundled-resources", "--native-acceptance-prepare-draft", token],
                            cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=60)
-            targets = subprocess.Popen([str(target_binary), str(target_manifest), token],
-                                       stdout=log, stderr=subprocess.STDOUT)
-            deadline = time.monotonic() + 15
-            while not target_manifest.exists() and targets.poll() is None and time.monotonic() < deadline:
-                time.sleep(0.05)
-            if not target_manifest.exists():
-                raise RuntimeError("Independent native target windows did not open")
+            if not args.menu_only:
+                targets = subprocess.Popen([str(target_binary), str(target_manifest), token],
+                                           stdout=log, stderr=subprocess.STDOUT)
+                deadline = time.monotonic() + 15
+                while not target_manifest.exists() and targets.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                if not target_manifest.exists():
+                    raise RuntimeError("Independent native target windows did not open")
             result = subprocess.run([str(executable), "--verify-bundled-resources", "--native-settings-readback", token],
                                     cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=300).returncode
     except (subprocess.SubprocessError, OSError, RuntimeError) as exc:
@@ -95,8 +104,18 @@ def main():
             "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
             "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
             "sourceAppModified": False, "publicReleaseModified": False,
+            "executionMode": "MENU_ICON_ONLY" if args.menu_only else "PRODUCT_AND_VISUAL_MATRIX",
             "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
         }, indent=2) + "\n")
+    if args.menu_only:
+        path = output / "menu-receipt.json"
+        if not path.is_file():
+            print("Native fixture did not produce the menu-only receipt", file=sys.stderr)
+            return result or 3
+        menu = json.loads(path.read_text())
+        print(json.dumps({"menuStatus": menu.get("status"), "productStatus": "NOT_RUN",
+                          "matrixStatus": "NOT_RUN", "error": menu.get("error")}))
+        return result or (0 if menu.get("status") == "PASS" else 3)
     if not all((output / name).is_file() for name in ("receipt.json", "visual-receipt.json")):
         print("Native fixture did not produce both product and visual receipts", file=sys.stderr)
         return result or 3

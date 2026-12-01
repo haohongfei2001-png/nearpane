@@ -1,8 +1,10 @@
 #if DEBUG && canImport(SaytileKit) && canImport(RiftletCore)
 import AppKit
 import CryptoKit
+import Darwin
 import NearpaneCore
 import NearpaneUI
+import Security
 
 /// Production windows on actual displays. Disposable profile only; no OS appearance/display-mode changes.
 @MainActor enum ExperienceV23VisualAcceptance {
@@ -24,6 +26,62 @@ import NearpaneUI
             if note.object as? NSMenu === menu { beganAt = ProcessInfo.processInfo.systemUptime }
         }
     }
+
+    /// A narrow native rerun. This never creates a product or matrix PASS, uses
+    /// no screenshot positive-control exception, and captures only the button.
+    static func runMenuOnly(session: NativeAcceptanceSession, mainWindow: NSWindow,
+                            statusItem: NSStatusItem) async throws {
+        let output = session.directory.appendingPathComponent("experience-v23")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        var checks: [[String: Any]] = [], pictures: [[String: Any]] = []
+        var cover: NSWindow?
+        let mainVisible = mainWindow.isVisible
+        defer {
+            cover?.close()
+            if mainVisible { mainWindow.orderFront(nil) }
+        }
+        func receipt(_ status: String, error: Error? = nil) throws {
+            var value: [String: Any] = ["schema": 1, "status": status, "scope": "MENU_ICON_ONLY",
+                "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                "checks": checks, "pictures": pictures, "productChecksRun": false, "matrixChecksRun": false,
+                "menuInteractionTested": false, "renderFallback": false, "composited": false,
+                "privacy": "Only the measured status-button rectangle; owned opaque cover below the signed system menu strip; every intersecting front surface authenticated before and after capture; no zero-contribution exception",
+                "profile": "Nonce-bound disposable host; no product, Dock, display or appearance preferences changed"]
+            if let error { value["error"] = error.localizedDescription }
+            try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
+                .write(to: output.appendingPathComponent("menu-receipt.json"), options: .atomic)
+        }
+        do {
+            let environment = ProcessInfo.processInfo.environment
+            guard environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent,
+                  environment["NEARPANE_EXPERIENCE_V23_MENU_ONLY"] == session.directory.lastPathComponent,
+                  CGPreflightScreenCaptureAccess(), let screen = statusItem.button?.window?.screen else {
+                throw Failure("Authenticated menu-only session/display/capture permission missing")
+            }
+            checks.append(["name": "menu-only-authenticated-session", "passed": true])
+            mainWindow.orderOut(nil)
+            let backdrop = NSWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),
+                styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
+            backdrop.isReleasedWhenClosed = false; backdrop.isOpaque = true; backdrop.hasShadow = false
+            backdrop.backgroundColor = NSColor(white: 0.84, alpha: 1)
+            backdrop.level = .floating; backdrop.ignoresMouseEvents = true
+            backdrop.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone]
+            backdrop.setFrame(screen.frame, display: false); backdrop.orderFront(nil); cover = backdrop
+            try await Task.sleep(for: .milliseconds(350))
+            let picture = try captureStatusItem(statusItem, screen: screen, backdrop: backdrop,
+                externalPID: nil, output: output, boundedMenuOnly: true)
+            pictures.append(picture)
+            checks.append(["name": "native-menu-icon-geometry-privacy-and-glyph", "passed": true,
+                           "detail": picture])
+            try receipt("PASS")
+        } catch {
+            checks.append(["name": "native-menu-icon-geometry-privacy-and-glyph", "passed": false,
+                           "detail": ["error": error.localizedDescription]])
+            try receipt("FAIL", error: error)
+            throw error
+        }
+    }
+
     static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
                     mainWindow: NSWindow, statusItem: NSStatusItem) async throws {
         guard ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent,
@@ -525,22 +583,121 @@ import NearpaneUI
             "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh, "displayScale": screen.backingScaleFactor,
             "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), "renderFallback": false, "composited": false]
     }
+    /// Independent of the full-matrix privacy scope: a small button crop cannot
+    /// inherit the product positive control or a full-display overlay exception.
+    private static func boundedSystemMenuWindow(_ row: [String: Any]) -> Bool {
+        guard let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue,
+              [NSWindow.Level.mainMenu.rawValue, NSWindow.Level.statusBar.rawValue].contains(layer),
+              let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, pid > 0,
+              (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
+              let frame = bounds(row), frame.width.isFinite, frame.height.isFinite,
+              frame.minX.isFinite, frame.minY.isFinite, frame.width > 0, frame.height > 0,
+              let primary = NSScreen.screens.first else { return false }
+        let appKit = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY,
+                            width: frame.width, height: frame.height)
+        let menuHeight = max(NSApp.mainMenu?.menuBarHeight ?? 0, NSStatusBar.system.thickness)
+        guard menuHeight.isFinite, menuHeight > 0 else { return false }
+        var visible = false
+        for screen in NSScreen.screens {
+            let part = appKit.intersection(screen.frame)
+            guard !part.isNull, part.width > 0, part.height > 0 else { continue }
+            let height = max(screen.frame.maxY - screen.visibleFrame.maxY, menuHeight)
+            let strip = CGRect(x: screen.frame.minX, y: screen.frame.maxY - height,
+                               width: screen.frame.width, height: height)
+            guard height > 0, height < screen.frame.height, strip.contains(part) else { return false }
+            visible = true
+        }
+        guard visible else { return false }
+        func executable() -> String? {
+            var bytes = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+            guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0 else { return nil }
+            return URL(fileURLWithPath: String(decoding: bytes.prefix { $0 != 0 }.map(UInt8.init(bitPattern:)), as: UTF8.self))
+                .resolvingSymlinksInPath().path
+        }
+        let owners = [
+            "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/WindowServer": "com.apple.WindowServer",
+            "/System/Library/CoreServices/SystemUIServer.app/Contents/MacOS/SystemUIServer": "com.apple.systemuiserver",
+            "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter": "com.apple.controlcenter"
+        ]
+        guard let path = executable(), let identifier = owners[path] else { return false }
+        var code: SecCode?, requirement: SecRequirement?
+        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary, [], &code) == errSecSuccess,
+              let code, SecRequirementCreateWithString(("anchor apple and identifier \"" + identifier + "\"") as CFString,
+                  [], &requirement) == errSecSuccess, let requirement,
+              SecCodeCheckValidity(code, [], requirement) == errSecSuccess,
+              executable() == path else { return false }
+        return true
+    }
+
+    private static func boundedMenuPrivacy(_ surface: StatusSurface, screen: NSScreen,
+                                            backdrop: NSWindow) throws -> [String: Any] {
+        guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
+              let index = rows.firstIndex(where: {
+                  ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == backdrop.windowNumber &&
+                  ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid()
+              }) else { throw Failure("Menu-only privacy backdrop not observed by WindowServer") }
+        let display = CGDisplayBounds(number.uint32Value), rect = surface.captureRect
+        guard rect.width > 0, rect.height > 0, display.contains(rect),
+              backdrop.isOpaque, backdrop.level == .floating,
+              (rows[index][kCGWindowLayer as String] as? NSNumber)?.intValue == NSWindow.Level.floating.rawValue,
+              (rows[index][kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
+              let cover = bounds(rows[index]), cover.contains(display),
+              ((rows[index][kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) >= 0.999 else {
+            throw Failure("Menu-only opaque backdrop does not cover the actual display")
+        }
+        var coveringMenuObserved = false, admitted: [[String: Any]] = []
+        for row in rows.prefix(index) {
+            guard let alpha = (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue,
+                  alpha.isFinite, (0...1).contains(alpha) else {
+                throw Failure("Menu-only front-surface alpha metadata unavailable")
+            }
+            if alpha == 0 { continue }
+            guard let frame = bounds(row), frame.minX.isFinite, frame.minY.isFinite,
+                  frame.width.isFinite, frame.height.isFinite, frame.width >= 0, frame.height >= 0 else {
+                throw Failure("Menu-only front-surface geometry metadata unavailable")
+            }
+            guard frame.intersects(rect) else { continue }
+            guard boundedSystemMenuWindow(row),
+                  let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                  let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else {
+                throw Failure("An unauthenticated front surface intersects the small status-button rectangle")
+            }
+            admitted.append(["windowID": id, "ownerPID": pid, "quartzBounds": NSStringFromRect(frame),
+                             "alpha": alpha, "layer": (row[kCGWindowLayer as String] as? NSNumber)?.intValue ?? -1])
+            if id == surface.menuWindow && pid == surface.menuPID && frame == surface.menuBounds &&
+                alpha >= 0.999 && frame.contains(rect) { coveringMenuObserved = true }
+        }
+        guard coveringMenuObserved else { throw Failure("The authenticated menu strip no longer covers the button rectangle") }
+        return ["scope": "only measured status-button rectangle", "quartzCaptureRect": NSStringFromRect(rect),
+                "backdropWindowID": backdrop.windowNumber, "coveringMenuWindowID": surface.menuWindow,
+                "intersectingFrontSurfaces": admitted, "preexistingProductProofUsed": false,
+                "zeroContributionExceptionUsed": false, "persistentPresentationSettingsChanged": false]
+    }
+
     private struct StatusSurface: Equatable {
         let button: ObjectIdentifier
         let proxyNumber: Int
         let buttonFrame: CGRect
+        let convertedFrame: CGRect
+        let accessibilityFrame: CGRect?
+        let frameSource: String
         let captureRect: CGRect
         let menuWindow: Int
         let menuPID: Int32
         let menuBounds: CGRect
         var receipt: [String: Any] {
             ["appKitProxyWindowNumber": proxyNumber, "buttonScreenFrame": NSStringFromRect(buttonFrame),
+             "convertedProxyFrame": NSStringFromRect(convertedFrame),
+             "accessibilityFrame": accessibilityFrame.map(NSStringFromRect) ?? "unavailable",
+             "frameSource": frameSource,
              "quartzCaptureRect": NSStringFromRect(captureRect), "menuWindowID": menuWindow,
              "menuOwnerPID": menuPID, "menuQuartzBounds": NSStringFromRect(menuBounds),
-             "qualification": "Same visible NSStatusItem/button and stable native geometry; live authenticated menu-strip WindowServer coverage above the privacy backdrop"]
+             "qualification": "Same NSStatusItem/button and stable native geometry; authenticated menu-strip coverage. Actual glyph identity is separately required; isVisible may remain true when the menu bar has no room for this item."]
         }
     }
-    private static func statusSurface(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow) throws -> StatusSurface {
+    private static func statusSurface(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow,
+                                      boundedMenuOnly: Bool = false) throws -> StatusSurface {
         guard item.isVisible, let button = item.button, let window = button.window,
               window.isVisible, window.alphaValue > 0.99, window.screen == screen,
               !button.isHiddenOrHasHiddenAncestor, button.alphaValue > 0.99, button.image?.isTemplate == true,
@@ -548,7 +705,17 @@ import NearpaneUI
               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
               let back = rows.firstIndex(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == backdrop.windowNumber &&
                   ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }) else { throw Failure("Visible installed status button/backdrop missing") }
-        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let converted = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let nativeAX = button.accessibilityFrame()
+        func validButtonRect(_ rect: CGRect) -> Bool {
+            !rect.isNull && !rect.isInfinite && rect.width.isFinite && rect.height.isFinite &&
+                rect.width >= 18 && rect.height >= 18 && rect.width <= 2 * NSStatusBar.system.thickness &&
+                rect.height <= 2 * NSStatusBar.system.thickness && screen.frame.contains(rect)
+        }
+        // The AX frame is explicitly in screen coordinates. The status window
+        // may only be an AppKit proxy, so retain both independent observations.
+        let ax = validButtonRect(nativeAX) ? nativeAX : nil
+        let rect = ax ?? converted
         guard rect.width >= 18, rect.height >= 18, rect.width <= 2 * NSStatusBar.system.thickness,
               rect.height <= 2 * NSStatusBar.system.thickness, screen.frame.contains(rect),
               button.visibleRect.contains(button.bounds) else { throw Failure("Status button has no complete bounded native frame") }
@@ -559,7 +726,7 @@ import NearpaneUI
                   (row[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue == true,
                   ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) >= 0.999,
                   bounds(row)?.contains(quartz) == true else { return false }
-            return ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row)
+            return boundedMenuOnly ? boundedSystemMenuWindow(row) : ExperienceV23DesktopPrivacy.allowsSystemMenuWindow(row)
         }), let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
            let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value, let menuBounds = bounds(row) else {
             throw Failure("Actual status-button rectangle is not covered by an authenticated visible menu strip")
@@ -567,26 +734,117 @@ import NearpaneUI
         // macOS may expose 2^32 as NSStatusBarWindow.windowNumber. It is an
         // AppKit proxy, not a CGWindowID; never truncate it or capture it with -l.
         return .init(button: ObjectIdentifier(button), proxyNumber: window.windowNumber, buttonFrame: rect,
+            convertedFrame: converted, accessibilityFrame: ax,
+            frameSource: ax == nil ? "converted AppKit proxy frame" : "NSStatusBarButton.accessibilityFrame",
             captureRect: quartz, menuWindow: id, menuPID: pid, menuBounds: menuBounds)
     }
+    /// The production image is a comparison mask only. Its rendered pixels
+    /// are never written to a native evidence image.
+    private static func statusGlyphProof(_ bitmap: NSBitmapImageRep, image: NSImage,
+                                         scale: CGFloat) throws -> (passed: Bool, detail: [String: Any]) {
+        guard scale.isFinite, scale >= 1, scale <= 4,
+              image.size.width >= 8, image.size.height >= 8, image.size.width <= 32, image.size.height <= 32,
+              let reference = image.copy() as? NSImage, let nativeImage = bitmap.cgImage else {
+            throw Failure("Installed status-image reference is unavailable")
+        }
+        reference.isTemplate = false
+        let width = Int((reference.size.width * scale).rounded()), height = Int((reference.size.height * scale).rounded())
+        let nativeWidth = bitmap.pixelsWide, nativeHeight = bitmap.pixelsHigh
+        guard width > 0, height > 0, width <= nativeWidth, height <= nativeHeight else {
+            throw Failure("Installed status-image reference does not fit the measured native crop")
+        }
+        let format = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        var referenceBytes = [UInt8](repeating: 0, count: width * height * 4)
+        let referenceDrawn = referenceBytes.withUnsafeMutableBytes { memory -> Bool in
+            guard let context = CGContext(data: memory.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: format) else { return false }
+            context.scaleBy(x: scale, y: scale)
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            reference.draw(in: CGRect(origin: .zero, size: reference.size))
+            return true
+        }
+        var nativeBytes = [UInt8](repeating: 0, count: nativeWidth * nativeHeight * 4)
+        let nativeDrawn = nativeBytes.withUnsafeMutableBytes { memory -> Bool in
+            guard let context = CGContext(data: memory.baseAddress, width: nativeWidth, height: nativeHeight,
+                bitsPerComponent: 8, bytesPerRow: nativeWidth * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: format) else { return false }
+            context.draw(nativeImage, in: CGRect(x: 0, y: 0, width: nativeWidth, height: nativeHeight))
+            return true
+        }
+        guard referenceDrawn && nativeDrawn else { throw Failure("Status-image pixel comparison is unavailable") }
+        let count = width * height
+        let mask = stride(from: 3, to: referenceBytes.count, by: 4).map { Double(referenceBytes[$0]) / 255 }
+        let meanMask = mask.reduce(0, +) / Double(count)
+        let centeredMask = mask.map { $0 - meanMask }
+        let maskVariance = centeredMask.reduce(0) { $0 + $1 * $1 }
+        guard meanMask > 0.05, meanMask < 0.8, maskVariance > 1 else { throw Failure("Installed status-image mask has no valid glyph") }
+        let luminance = stride(from: 0, to: nativeBytes.count, by: 4).map { offset in
+            (Double(nativeBytes[offset]) + Double(nativeBytes[offset + 1]) + Double(nativeBytes[offset + 2])) / (3 * 255)
+        }
+        var bestScore = 0.0, bestContrast = 0.0, bestX = 0, bestY = 0
+        for y in 0...(nativeHeight - height) { for x in 0...(nativeWidth - width) {
+            var sum = 0.0, squares = 0.0, covariance = 0.0
+            for row in 0..<height { for column in 0..<width {
+                let value = luminance[(y + row) * nativeWidth + x + column]
+                sum += value; squares += value * value
+                covariance += centeredMask[row * width + column] * value
+            } }
+            let nativeVariance = max(0, squares - sum * sum / Double(count))
+            guard nativeVariance > 0.0001 else { continue }
+            let score = min(1, abs(covariance) / sqrt(maskVariance * nativeVariance))
+            let contrast = abs(covariance) / maskVariance
+            if score > bestScore { bestScore = score; bestContrast = contrast; bestX = x; bestY = y }
+        } }
+        let passed = bestScore >= 0.82 && bestContrast >= 0.15
+        return (passed, ["method": "Normalized luminance correlation against the installed production image alpha mask",
+            "referenceOnly": true, "referencePixelsUsedAsEvidence": false,
+            "referencePixels": [width, height], "referenceForegroundFraction": meanMask,
+            "bestCorrelation": bestScore, "minimumCorrelation": 0.82,
+            "bestForegroundContrast": bestContrast, "minimumForegroundContrast": 0.15,
+            "bestPixelOffset": [bestX, bestY], "passed": passed])
+    }
+
     private static func captureStatusItem(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow,
-        externalPID: Int32?, output: URL) throws -> [String: Any] {
-        _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID)
-        let before = try statusSurface(item, screen: screen, backdrop: backdrop), rect = before.captureRect
-        let url = output.appendingPathComponent("visual-menu-icon.png")
-        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-        let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
-        process.arguments = ["-x", "-t", "png", "-R", "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))", url.path]
-        process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
-        try process.run(); process.waitUntilExit()
-        var qualified = false
+        externalPID: Int32?, output: URL, boundedMenuOnly: Bool = false) throws -> [String: Any] {
+        let url = output.appendingPathComponent("visual-menu-icon-unqualified.png")
+        let diagnostic = output.appendingPathComponent("visual-menu-icon-diagnostic.json")
+        var evidence: [String: Any] = ["schema": 1, "status": "RUNNING", "qualification": "UNQUALIFIED",
+            "rawImage": url.lastPathComponent, "boundedMenuOnly": boundedMenuOnly,
+            "scope": "Bounded native status-button crop; current production glyph must be present before qualification"]
+        func writeDiagnostic() throws {
+            try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys])
+                .write(to: diagnostic, options: .atomic)
+        }
+        var geometryQualified = false
         do {
-            _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID)
-            guard before == (try statusSurface(item, screen: screen, backdrop: backdrop)), process.terminationStatus == 0,
+            let before = try statusSurface(item, screen: screen, backdrop: backdrop, boundedMenuOnly: boundedMenuOnly)
+            let rect = before.captureRect
+            evidence["nativeSurface"] = before.receipt
+            if boundedMenuOnly { evidence["privacyBefore"] = try boundedMenuPrivacy(before, screen: screen, backdrop: backdrop) }
+            else { _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID) }
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+            process.arguments = ["-x", "-t", "png", "-R", "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))", url.path]
+            process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
+            try process.run(); process.waitUntilExit()
+            let after = try statusSurface(item, screen: screen, backdrop: backdrop, boundedMenuOnly: boundedMenuOnly)
+            evidence["nativeSurfaceAfter"] = after.receipt
+            if boundedMenuOnly { evidence["privacyAfter"] = try boundedMenuPrivacy(after, screen: screen, backdrop: backdrop) }
+            else { _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID) }
+            guard before == after, process.terminationStatus == 0,
                   let data = try? Data(contentsOf: url), let bitmap = NSBitmapImageRep(data: data),
                   bitmap.pixelsWide == Int((rect.width * screen.backingScaleFactor).rounded()),
                   bitmap.pixelsHigh == Int((rect.height * screen.backingScaleFactor).rounded()) else { throw Failure("Native status-button capture identity or dimensions changed") }
-            qualified = true
+            geometryQualified = true
+            evidence["sha256"] = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+            guard let installedImage = item.button?.image else { throw Failure("Installed status-image disappeared") }
+            let glyph = try statusGlyphProof(bitmap, image: installedImage, scale: screen.backingScaleFactor)
+            evidence["glyphProof"] = glyph.detail
+            try writeDiagnostic()
+            guard glyph.passed else {
+                throw Failure("The native status-button crop does not contain Nearpane's installed glyph; visibility or menu-bar placement is unconfirmed")
+            }
             var minimum: CGFloat = 1, maximum: CGFloat = 0
             for x in 0..<bitmap.pixelsWide { for y in 0..<bitmap.pixelsHigh {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB) else { throw Failure("Status-button PNG pixel could not be read") }
@@ -594,12 +852,22 @@ import NearpaneUI
                 minimum = min(minimum, light); maximum = max(maximum, light)
             } }
             guard maximum - minimum >= 0.10 else { throw Failure("Native status-button rectangle contains no visible contrasting mark") }
-            return ["file": url.lastPathComponent, "method": "WindowServer screencapture -R of measured status button",
+            let qualifiedURL = output.appendingPathComponent("visual-menu-icon.png")
+            try FileManager.default.moveItem(at: url, to: qualifiedURL)
+            evidence["rawImage"] = qualifiedURL.lastPathComponent
+            evidence["status"] = "CAPTURE_AND_GLYPH_CHECKS_PASSED"
+            evidence["qualification"] = "VISUAL_REVIEW_PENDING"
+            try writeDiagnostic()
+            return ["file": qualifiedURL.lastPathComponent, "method": "WindowServer screencapture -R of measured status button",
                 "pixelsWide": bitmap.pixelsWide, "pixelsHigh": bitmap.pixelsHigh, "displayScale": screen.backingScaleFactor,
                 "nativeLuminanceRange": maximum - minimum, "nativeSurface": before.receipt,
+                "glyphProof": glyph.detail, "diagnostic": diagnostic.lastPathComponent,
                 "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined(), "renderFallback": false, "composited": false]
         } catch {
-            if !qualified { try? FileManager.default.removeItem(at: url) }
+            evidence["status"] = "FAIL"; evidence["qualification"] = "UNQUALIFIED"
+            evidence["error"] = error.localizedDescription
+            if !geometryQualified { try? FileManager.default.removeItem(at: url); evidence["rawImage"] = "removed: identity/privacy/geometry unconfirmed" }
+            try? writeDiagnostic()
             throw error
         }
     }

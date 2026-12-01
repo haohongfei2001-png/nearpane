@@ -1,0 +1,2610 @@
+{
+  "capturePermission" : true,
+  "checks" : [
+    {
+      "detail" : {
+
+      },
+      "name" : "01-empty-two-modules-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : true,
+        "viewport" : "{{0, 0}, {240, 52}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 6}, {111, 40}}",
+            "identity" : "camera",
+            "relativeY" : 6
+          }
+        ]
+      },
+      "name" : "empty-board-one-camera-in-normal-grid-cell",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "only-two-modules",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "panel" : "{{1224, 667}, {240, 253}}",
+        "safeFrame" : "{{0, 0}, {1470, 923}}"
+      },
+      "name" : "safe-edge-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "safe-top-position",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "02-paused-retained-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "errorKind" : "generalIssue, not an attachment result",
+        "producer" : "setDefaultCapture(.region) with nonce-owned settings path temporarily occupied by a directory",
+        "settingsRestoredByteForByte" : true
+      },
+      "name" : "empty-feedback-real-settings-failure",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "02-empty-feedback-separated-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualNativeHeight" : 292,
+        "cameraFrame" : "{{1230, 873}, {111, 40}}",
+        "clipFrame" : "{{1224, 867}, {240, 52}}",
+        "expectedMessage" : "未能保存默认截图方式，原设置保持不变。",
+        "feedbackPixelRegion" : "{{1230, 834}, {228, 27}}",
+        "footerFrame" : "{{1224, 828}, {240, 39}}",
+        "maximumNativeOuterFrameRounding" : 1.01,
+        "naturalTrayHeight" : 92,
+        "originalNativePanelHeight" : 253,
+        "originalRequestedHeight" : 252.00000000000003,
+        "requestedHeight" : 292,
+        "retiredFileControlAbsent" : true,
+        "textSemanticReview" : "Required on the retained unmodified native image",
+        "warehouse" : {
+          "cameraIntersectsViewport" : true,
+          "viewport" : "{{0, 0}, {240, 52}}",
+          "visibleItems" : [
+            {
+              "frame" : "{{6, 6}, {111, 40}}",
+              "identity" : "camera",
+              "relativeY" : 6
+            }
+          ]
+        }
+      },
+      "name" : "02-empty-feedback-separated-separate-native-layout",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "luminanceRange" : 0.78396639642715449,
+        "pixelBounds" : [
+          12,
+          116,
+          456,
+          54
+        ],
+        "sampledVisiblePixels" : 6156,
+        "visualReviewRequired" : true
+      },
+      "name" : "02-empty-feedback-separated-native-feedback-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "02-feedback-default-window-cancel-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "feedback-entry-cancel-no-capture",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-default-window-cancel-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualFrame" : "{{45, 341}, {420, 273}}",
+        "ownerPID" : 508,
+        "windowID" : 132779
+      },
+      "name" : "independent-target-0",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cancelBoard" : 103,
+        "selection" : 102,
+        "target" : 0
+      },
+      "name" : "window-1-native-input-layers",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-window-1-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-1",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          932,
+          638
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "expectedFrame" : "{{45, 341}, {420, 273}}",
+        "mouseDown" : {
+          "appKitPoint" : "{255, 477.5}",
+          "frontToBackHits" : [
+            {
+              "alpha" : 1,
+              "frontToBack" : 3,
+              "hostOwned" : true,
+              "layer" : 102,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132793
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 6,
+              "hostOwned" : false,
+              "layer" : 24,
+              "ownerPID" : 13874,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : true,
+              "windowID" : 127760
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 8,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{45, 342}, {420, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132779
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 9,
+              "hostOwned" : true,
+              "layer" : 0,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132785
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 10,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{246, 258}, {421, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132780
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 26,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132776
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 27,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 702,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 52
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 28,
+              "hostOwned" : false,
+              "layer" : -2147483624,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 18
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 29,
+              "hostOwned" : false,
+              "layer" : -2147483625,
+              "ownerPID" : 678,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132325
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 30,
+              "hostOwned" : false,
+              "layer" : -2147483626,
+              "ownerPID" : 421,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 2
+            }
+          ],
+          "quartzPoint" : "{255, 478.5}"
+        },
+        "ownerPID" : 508,
+        "pixelDifferenceFraction" : 0,
+        "referencePixels" : [
+          932,
+          638
+        ],
+        "sameSize" : true,
+        "windowID" : 132779,
+        "windowLevel" : 0
+      },
+      "name" : "window-1-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-shot-1-natural-layout-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : true,
+        "viewport" : "{{0, 0}, {240, 52}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 6}, {111, 40}}",
+            "identity" : "camera",
+            "relativeY" : 6
+          },
+          {
+            "frame" : "{{123, 6}, {111, 40}}",
+            "identity" : "spacer",
+            "relativeY" : 6
+          }
+        ]
+      },
+      "name" : "single-expired-compact-latest",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-single-expired-latest-empty-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : false,
+        "viewport" : "{{0, 46}, {240, 144}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 52}, {111, 63}}",
+            "identity" : "shot(2C4D0E27-5335-44EA-856A-02BE52626D60)",
+            "relativeY" : 6
+          }
+        ]
+      },
+      "name" : "single-expired-native-history",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-single-expired-history-no-camera-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : true,
+        "viewport" : "{{0, 0}, {240, 52}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 6}, {111, 40}}",
+            "identity" : "camera",
+            "relativeY" : 6
+          },
+          {
+            "frame" : "{{123, 6}, {111, 40}}",
+            "identity" : "spacer",
+            "relativeY" : 6
+          }
+        ]
+      },
+      "name" : "single-expired-return-to-latest",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-single-expired-latest-restored-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualFrame" : "{{246, 425}, {421, 273}}",
+        "ownerPID" : 508,
+        "windowID" : 132780
+      },
+      "name" : "independent-target-1",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cancelBoard" : 103,
+        "selection" : 102,
+        "target" : 0
+      },
+      "name" : "window-2-native-input-layers",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-2",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          934,
+          638
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "expectedFrame" : "{{246, 425}, {421, 273}}",
+        "mouseDown" : {
+          "appKitPoint" : "{309.14999389648438, 561.5}",
+          "frontToBackHits" : [
+            {
+              "alpha" : 1,
+              "frontToBack" : 3,
+              "hostOwned" : true,
+              "layer" : 102,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132794
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 6,
+              "hostOwned" : false,
+              "layer" : 24,
+              "ownerPID" : 13874,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : true,
+              "windowID" : 127760
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 8,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{246, 258}, {421, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132780
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 9,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{45, 342}, {420, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132779
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 10,
+              "hostOwned" : true,
+              "layer" : 0,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132785
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 26,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132776
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 27,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 702,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 52
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 28,
+              "hostOwned" : false,
+              "layer" : -2147483624,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 18
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 29,
+              "hostOwned" : false,
+              "layer" : -2147483625,
+              "ownerPID" : 678,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132325
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 30,
+              "hostOwned" : false,
+              "layer" : -2147483626,
+              "ownerPID" : 421,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 2
+            }
+          ],
+          "quartzPoint" : "{309.14999389648438, 394.5}"
+        },
+        "ownerPID" : 508,
+        "pixelDifferenceFraction" : 0,
+        "referencePixels" : [
+          934,
+          638
+        ],
+        "sameSize" : true,
+        "windowID" : 132780,
+        "windowLevel" : 0
+      },
+      "name" : "window-2-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-shot-2-natural-layout-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualFrame" : "{{448, 509}, {190, 153}}",
+        "ownerPID" : 508,
+        "windowID" : 132781
+      },
+      "name" : "independent-target-2",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cancelBoard" : 103,
+        "selection" : 102,
+        "target" : 8
+      },
+      "name" : "window-3-native-input-layers",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-window-3-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-3",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          472,
+          398
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "expectedFrame" : "{{448, 509}, {190, 153}}",
+        "mouseDown" : {
+          "appKitPoint" : "{543, 585.5}",
+          "frontToBackHits" : [
+            {
+              "alpha" : 1,
+              "frontToBack" : 3,
+              "hostOwned" : true,
+              "layer" : 102,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132794
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 6,
+              "hostOwned" : false,
+              "layer" : 24,
+              "ownerPID" : 13874,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : true,
+              "windowID" : 127760
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 7,
+              "hostOwned" : false,
+              "layer" : 8,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{448, 294}, {190, 153}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132781
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 8,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{246, 258}, {421, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132780
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 10,
+              "hostOwned" : true,
+              "layer" : 0,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132785
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 26,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132776
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 27,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 702,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 52
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 28,
+              "hostOwned" : false,
+              "layer" : -2147483624,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 18
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 29,
+              "hostOwned" : false,
+              "layer" : -2147483625,
+              "ownerPID" : 678,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132325
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 30,
+              "hostOwned" : false,
+              "layer" : -2147483626,
+              "ownerPID" : 421,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 2
+            }
+          ],
+          "quartzPoint" : "{543, 370.5}"
+        },
+        "ownerPID" : 508,
+        "pixelDifferenceFraction" : 0,
+        "referencePixels" : [
+          472,
+          398
+        ],
+        "sameSize" : true,
+        "windowID" : 132781,
+        "windowLevel" : 8
+      },
+      "name" : "window-3-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-shot-3-natural-layout-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualFrame" : "{{649, 593}, {190, 153}}",
+        "ownerPID" : 508,
+        "windowID" : 132782
+      },
+      "name" : "independent-target-3",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cancelBoard" : 103,
+        "selection" : 102,
+        "target" : 101
+      },
+      "name" : "window-4-native-input-layers",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-window-4-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-4",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          472,
+          398
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "expectedFrame" : "{{649, 593}, {190, 153}}",
+        "mouseDown" : {
+          "appKitPoint" : "{744, 669.5}",
+          "frontToBackHits" : [
+            {
+              "alpha" : 1,
+              "frontToBack" : 3,
+              "hostOwned" : true,
+              "layer" : 102,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132794
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 4,
+              "hostOwned" : false,
+              "layer" : 101,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{649, 210}, {190, 153}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132782
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 6,
+              "hostOwned" : false,
+              "layer" : 24,
+              "ownerPID" : 13874,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : true,
+              "windowID" : 127760
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 10,
+              "hostOwned" : true,
+              "layer" : 0,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132785
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 26,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132776
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 27,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 702,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 52
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 28,
+              "hostOwned" : false,
+              "layer" : -2147483624,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 18
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 29,
+              "hostOwned" : false,
+              "layer" : -2147483625,
+              "ownerPID" : 678,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132325
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 30,
+              "hostOwned" : false,
+              "layer" : -2147483626,
+              "ownerPID" : 421,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 2
+            }
+          ],
+          "quartzPoint" : "{744, 286.5}"
+        },
+        "ownerPID" : 508,
+        "pixelDifferenceFraction" : 0,
+        "referencePixels" : [
+          472,
+          398
+        ],
+        "sameSize" : true,
+        "windowID" : 132782,
+        "windowLevel" : 101
+      },
+      "name" : "window-4-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-shot-4-natural-layout-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-before-window-move-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "03-highlight-after-window-move-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "stationary-pointer-retained-during-window-move",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualFrame" : "{{69, 323}, {420, 273}}",
+        "ownerPID" : 508,
+        "windowID" : 132779
+      },
+      "name" : "independent-target-4",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cancelBoard" : 103,
+        "selection" : 102,
+        "target" : 0
+      },
+      "name" : "window-5-native-input-layers",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "continuous-shot-5",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          932,
+          638
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "expectedFrame" : "{{69, 323}, {420, 273}}",
+        "mouseDown" : {
+          "appKitPoint" : "{255, 477.5}",
+          "frontToBackHits" : [
+            {
+              "alpha" : 1,
+              "frontToBack" : 3,
+              "hostOwned" : true,
+              "layer" : 102,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132794
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 6,
+              "hostOwned" : false,
+              "layer" : 24,
+              "ownerPID" : 13874,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : true,
+              "windowID" : 127760
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 8,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{69, 360}, {420, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132779
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 9,
+              "hostOwned" : false,
+              "layer" : 0,
+              "ownerPID" : 508,
+              "quartzBounds" : "{{246, 258}, {421, 273}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132780
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 10,
+              "hostOwned" : true,
+              "layer" : 0,
+              "ownerPID" : 509,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132785
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 26,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132776
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 27,
+              "hostOwned" : false,
+              "layer" : -2147483603,
+              "ownerPID" : 702,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 52
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 28,
+              "hostOwned" : false,
+              "layer" : -2147483624,
+              "ownerPID" : 647,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 18
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 29,
+              "hostOwned" : false,
+              "layer" : -2147483625,
+              "ownerPID" : 678,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 132325
+            },
+            {
+              "alpha" : 1,
+              "frontToBack" : 30,
+              "hostOwned" : false,
+              "layer" : -2147483626,
+              "ownerPID" : 421,
+              "quartzBounds" : "{{0, 0}, {1470, 956}}",
+              "reservedSystemLayer" : false,
+              "windowID" : 2
+            }
+          ],
+          "quartzPoint" : "{255, 478.5}"
+        },
+        "ownerPID" : 508,
+        "pixelDifferenceFraction" : 0,
+        "referencePixels" : [
+          932,
+          638
+        ],
+        "sameSize" : true,
+        "windowID" : 132779,
+        "windowLevel" : 0
+      },
+      "name" : "window-5-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "04-shot-5-natural-layout-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "closedWindowID" : 132781,
+        "ownerPID" : 508
+      },
+      "name" : "closed-window-never-falls-through-to-sibling",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "applicationActive" : true,
+        "currentSystemPresentationOptions" : 2,
+        "nativeCapturePositiveControl" : {
+          "file" : "window-1-system-reference.png",
+          "nonce" : "23cb4c4d-7c37-4ba8-a3f9-c1166dd24475",
+          "nonzeroAlpha" : 561667,
+          "ownerPID" : 508,
+          "pixels" : [
+            932,
+            638
+          ],
+          "qualifiedBy" : "window-1-native-match; same native screencapture -l channel",
+          "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f",
+          "windowID" : 132779
+        },
+        "onscreenDockLayerWindows" : 0,
+        "originalPresentationOptions" : 0,
+        "preferencesChanged" : false,
+        "privateProbeImagesRetained" : false,
+        "restore" : "Caller restores the original application presentation options on every exit",
+        "scope" : "Owned region\/full-screen and visual fixture only; window-selection regression ran with Dock visible",
+        "systemMenuScope" : "Existing mainMenu\/statusBar owners; public cursorWindow layer additionally requires an exact live Apple menu owner, original bounds no larger than twice the measured menu height, and all physically visible pixels inside menu strips",
+        "zeroContributionScope" : "Only live Apple-signed screencaptureui, layer 24, stable readable full-display window; a fresh original native PNG must have every alpha sample exactly zero at each pre\/post capture guard"
+      },
+      "name" : "temporary-protected-desktop",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "assessment" : "Actual cancel-cover movement must be visually reviewed; whole-window hash changes are not an animation assertion",
+        "elapsedMS" : 948.13095848076046,
+        "frames" : 8
+      },
+      "name" : "cancel-cover-native-frames-retained",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "cancel-cover-switches-mode",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "05-region-cancel-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "real-region-drag-keeps-session",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          252,
+          192
+        ],
+        "displayID" : 1,
+        "pixelDifferenceFraction" : 0,
+        "rect" : "{{81, 355}, {126, 96}}",
+        "referencePixels" : [
+          252,
+          192
+        ],
+        "sameSize" : true
+      },
+      "name" : "region-native-pixels-and-bounds",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "real-cancel-no-late-image",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "05b-full-screen-cancel-active-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "protected-screen-count",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "full-screen-1-continuous",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualPixels" : [
+          2940,
+          1912
+        ],
+        "backingScale" : 2,
+        "displayID" : 1,
+        "pixelDifferenceFraction" : 0.00025634730879799621,
+        "referencePixels" : [
+          2940,
+          1912
+        ],
+        "sameSize" : true,
+        "screenRect" : "{{0, 0}, {1470, 956}}"
+      },
+      "name" : "full-screen-1-native-match",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "06-populated-dark-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : false,
+        "viewport" : "{{0, 160}, {240, 144}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 144}, {111, 63}}",
+            "identity" : "shot(291C8075-8D1C-4210-8415-3BFF90A0C1A6)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{123, 144}, {111, 63}}",
+            "identity" : "shot(3E249739-9495-45E5-A0E9-169291ADAC50)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{6, 213}, {111, 63}}",
+            "identity" : "shot(E208E858-4C45-4E9F-B260-F4F7CB8555E0)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{123, 213}, {111, 63}}",
+            "identity" : "shot(8AAD0B73-AD23-4EA8-BFDB-E081997CEFA1)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{6, 282}, {111, 63}}",
+            "identity" : "shot(68DA411C-A7E4-49DD-990B-758BC1E7DA85)",
+            "relativeY" : 122
+          },
+          {
+            "frame" : "{{123, 282}, {111, 63}}",
+            "identity" : "shot(14994F78-23A1-49AF-BEB4-9AB963EA9B88)",
+            "relativeY" : 122
+          }
+        ]
+      },
+      "name" : "native-continuous-history-no-camera",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "07-history-no-camera-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : false,
+        "viewport" : "{{0, 160}, {240, 144}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 144}, {111, 63}}",
+            "identity" : "shot(53C9CEC5-6305-4F0F-ABC8-AA330252E51F)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{123, 144}, {111, 63}}",
+            "identity" : "shot(291C8075-8D1C-4210-8415-3BFF90A0C1A6)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{6, 213}, {111, 63}}",
+            "identity" : "shot(3E249739-9495-45E5-A0E9-169291ADAC50)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{123, 213}, {111, 63}}",
+            "identity" : "shot(E208E858-4C45-4E9F-B260-F4F7CB8555E0)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{6, 282}, {111, 63}}",
+            "identity" : "shot(8AAD0B73-AD23-4EA8-BFDB-E081997CEFA1)",
+            "relativeY" : 122
+          },
+          {
+            "frame" : "{{123, 282}, {111, 63}}",
+            "identity" : "shot(68DA411C-A7E4-49DD-990B-758BC1E7DA85)",
+            "relativeY" : 122
+          }
+        ]
+      },
+      "name" : "arrival-keeps-history",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "cameraIntersectsViewport" : false,
+        "viewport" : "{{0, 206}, {240, 144}}",
+        "visibleItems" : [
+          {
+            "frame" : "{{6, 190}, {111, 63}}",
+            "identity" : "shot(291C8075-8D1C-4210-8415-3BFF90A0C1A6)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{123, 190}, {111, 63}}",
+            "identity" : "shot(3E249739-9495-45E5-A0E9-169291ADAC50)",
+            "relativeY" : -16
+          },
+          {
+            "frame" : "{{6, 259}, {111, 63}}",
+            "identity" : "shot(E208E858-4C45-4E9F-B260-F4F7CB8555E0)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{123, 259}, {111, 63}}",
+            "identity" : "shot(8AAD0B73-AD23-4EA8-BFDB-E081997CEFA1)",
+            "relativeY" : 53
+          },
+          {
+            "frame" : "{{6, 328}, {111, 63}}",
+            "identity" : "shot(68DA411C-A7E4-49DD-990B-758BC1E7DA85)",
+            "relativeY" : 122
+          },
+          {
+            "frame" : "{{123, 328}, {111, 63}}",
+            "identity" : "shot(14994F78-23A1-49AF-BEB4-9AB963EA9B88)",
+            "relativeY" : 122
+          }
+        ]
+      },
+      "name" : "expiry-keeps-data-and-history",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "08-expired-history-retained-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "errorKind" : "generalIssue, not an attachment result",
+        "producer" : "setDefaultCapture(.region) with nonce-owned settings path temporarily occupied by a directory",
+        "settingsRestoredByteForByte" : true
+      },
+      "name" : "history-feedback-real-settings-failure",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "09-history-feedback-separated-real-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "actualNativeHeight" : 384,
+        "cameraFrame" : "not visible",
+        "clipFrame" : "{{1224, 775}, {240, 144}}",
+        "expectedMessage" : "未能保存默认截图方式，原设置保持不变。",
+        "feedbackPixelRegion" : "{{1230, 741}, {228, 28}}",
+        "footerFrame" : "{{1224, 735}, {240, 40}}",
+        "maximumNativeOuterFrameRounding" : 1.01,
+        "naturalTrayHeight" : 184,
+        "originalNativePanelHeight" : 344,
+        "originalRequestedHeight" : 344,
+        "requestedHeight" : 384,
+        "retiredFileControlAbsent" : true,
+        "textSemanticReview" : "Required on the retained unmodified native image",
+        "warehouse" : {
+          "cameraIntersectsViewport" : false,
+          "viewport" : "{{0, 206}, {240, 144}}",
+          "visibleItems" : [
+            {
+              "frame" : "{{6, 190}, {111, 63}}",
+              "identity" : "shot(291C8075-8D1C-4210-8415-3BFF90A0C1A6)",
+              "relativeY" : -16
+            },
+            {
+              "frame" : "{{123, 190}, {111, 63}}",
+              "identity" : "shot(3E249739-9495-45E5-A0E9-169291ADAC50)",
+              "relativeY" : -16
+            },
+            {
+              "frame" : "{{6, 259}, {111, 63}}",
+              "identity" : "shot(E208E858-4C45-4E9F-B260-F4F7CB8555E0)",
+              "relativeY" : 53
+            },
+            {
+              "frame" : "{{123, 259}, {111, 63}}",
+              "identity" : "shot(8AAD0B73-AD23-4EA8-BFDB-E081997CEFA1)",
+              "relativeY" : 53
+            },
+            {
+              "frame" : "{{6, 328}, {111, 63}}",
+              "identity" : "shot(68DA411C-A7E4-49DD-990B-758BC1E7DA85)",
+              "relativeY" : 122
+            },
+            {
+              "frame" : "{{123, 328}, {111, 63}}",
+              "identity" : "shot(14994F78-23A1-49AF-BEB4-9AB963EA9B88)",
+              "relativeY" : 122
+            }
+          ]
+        }
+      },
+      "name" : "09-history-feedback-separated-separate-native-layout",
+      "passed" : true
+    },
+    {
+      "detail" : {
+        "luminanceRange" : 0.70981302857398976,
+        "pixelBounds" : [
+          12,
+          300,
+          456,
+          56
+        ],
+        "sampledVisiblePixels" : 6384,
+        "visualReviewRequired" : true
+      },
+      "name" : "09-history-feedback-separated-native-feedback-pixels",
+      "passed" : true
+    },
+    {
+      "detail" : {
+
+      },
+      "name" : "history-feedback-keeps-original-assets",
+      "passed" : true
+    }
+  ],
+  "countdownScope" : "Production entry uses delay=0; countdown cancellation is covered by controller component tests, not claimed as native runtime verification",
+  "desktopPrivacy" : {
+    "allowedMenuSurfaceProofs" : [
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Existing menu\/status layer and owner rule; all physically visible pixels inside menu strips",
+        "quartzBounds" : "{{0, 0}, {1470, 33}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{0, 923}, {1470, 33}}"
+          }
+        ],
+        "windowID" : 131052
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Existing menu\/status layer and owner rule; all physically visible pixels inside menu strips",
+        "quartzBounds" : "{{0, 0}, {1470, 33}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{0, 923}, {1470, 33}}"
+          }
+        ],
+        "windowID" : 131052
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Existing menu\/status layer and owner rule; all physically visible pixels inside menu strips",
+        "quartzBounds" : "{{0, 0}, {1470, 33}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{0, 923}, {1470, 33}}"
+          }
+        ],
+        "windowID" : 131052
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131120
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 2147483630,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Exact live Apple menu owner; public cursorWindow layer; bounded menu-only footprint",
+        "quartzBounds" : "{{1443, 1}, {28, 28}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{1443, 927}, {27, 28}}"
+          }
+        ],
+        "windowID" : 131119
+      },
+      {
+        "alpha" : 1,
+        "kernelExecutablePath" : "\/System\/Library\/PrivateFrameworks\/SkyLight.framework\/Versions\/A\/Resources\/WindowServer",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.WindowServer",
+        "ownerPID" : 421,
+        "qualification" : "Existing menu\/status layer and owner rule; all physically visible pixels inside menu strips",
+        "quartzBounds" : "{{0, 0}, {1470, 33}}",
+        "sharingState" : 1,
+        "titlesRetained" : false,
+        "visibleDisplayIntersections" : [
+          {
+            "coordinates" : "AppKit global points",
+            "menuStrip" : "{{0, 923}, {1470, 33}}",
+            "screenFrame" : "{{0, 0}, {1470, 956}}",
+            "visibleRect" : "{{0, 923}, {1470, 33}}"
+          }
+        ],
+        "windowID" : 131052
+      }
+    ],
+    "applicationActive" : true,
+    "currentSystemPresentationOptions" : 2,
+    "nativeCapturePositiveControl" : {
+      "file" : "window-1-system-reference.png",
+      "nonce" : "23cb4c4d-7c37-4ba8-a3f9-c1166dd24475",
+      "nonzeroAlpha" : 561667,
+      "ownerPID" : 508,
+      "pixels" : [
+        932,
+        638
+      ],
+      "qualifiedBy" : "window-1-native-match; same native screencapture -l channel",
+      "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f",
+      "windowID" : 132779
+    },
+    "onscreenDockLayerWindows" : 0,
+    "originalPresentationOptions" : 0,
+    "pointerParkingProofs" : [
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      },
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      },
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      },
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      },
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      },
+      {
+        "measuredMenuHeight" : 33,
+        "point" : "{80, 939.5}",
+        "screenFrame" : "{{0, 0}, {1470, 956}}",
+        "surfaceAdmissionRulesUnchanged" : true
+      }
+    ],
+    "preferencesChanged" : false,
+    "privateProbeImagesRetained" : false,
+    "restore" : "Caller restores the original application presentation options on every exit",
+    "scope" : "Owned region\/full-screen and visual fixture only; window-selection regression ran with Dock visible",
+    "systemMenuScope" : "Existing mainMenu\/statusBar owners; public cursorWindow layer additionally requires an exact live Apple menu owner, original bounds no larger than twice the measured menu height, and all physically visible pixels inside menu strips",
+    "zeroContributionProofs" : [
+      {
+        "alpha" : 1,
+        "captureExitCode" : 0,
+        "checkedAtUnixSeconds" : 1796133944.2617559,
+        "executable" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "expectedPixels" : [
+          2940,
+          1912
+        ],
+        "identityGeometrySharingStableAfterCapture" : true,
+        "kernelExecutablePath" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveAppleSignatureVerified" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.screencaptureui",
+        "maximumAlpha" : 0,
+        "method" : "Fresh native screencapture -x -o -t png -l; entire unscaled alpha plane",
+        "minimumAlpha" : 0,
+        "nonzeroAlpha" : 0,
+        "ownerPID" : 13874,
+        "pixelCount" : 5621280,
+        "pixels" : [
+          2940,
+          1912
+        ],
+        "privatePNGPublished" : false,
+        "quartzBounds" : "{{0, 0}, {1470, 956}}",
+        "sha256" : "b4794b86bcb2354ec5f2a284b9711965d5b5a8acff48523d77402765ccf4be78",
+        "sharingState" : 1,
+        "signingIdentifier" : "com.apple.screencaptureui",
+        "status" : "PASS",
+        "titlesRetained" : false,
+        "windowID" : 127760
+      },
+      {
+        "alpha" : 1,
+        "captureExitCode" : 0,
+        "checkedAtUnixSeconds" : 1796133947.0683842,
+        "executable" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "expectedPixels" : [
+          2940,
+          1912
+        ],
+        "identityGeometrySharingStableAfterCapture" : true,
+        "kernelExecutablePath" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveAppleSignatureVerified" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.screencaptureui",
+        "maximumAlpha" : 0,
+        "method" : "Fresh native screencapture -x -o -t png -l; entire unscaled alpha plane",
+        "minimumAlpha" : 0,
+        "nonzeroAlpha" : 0,
+        "ownerPID" : 13874,
+        "pixelCount" : 5621280,
+        "pixels" : [
+          2940,
+          1912
+        ],
+        "privatePNGPublished" : false,
+        "quartzBounds" : "{{0, 0}, {1470, 956}}",
+        "sha256" : "b4794b86bcb2354ec5f2a284b9711965d5b5a8acff48523d77402765ccf4be78",
+        "sharingState" : 1,
+        "signingIdentifier" : "com.apple.screencaptureui",
+        "status" : "PASS",
+        "titlesRetained" : false,
+        "windowID" : 127760
+      },
+      {
+        "alpha" : 1,
+        "captureExitCode" : 0,
+        "checkedAtUnixSeconds" : 1796133949.7634768,
+        "executable" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "expectedPixels" : [
+          2940,
+          1912
+        ],
+        "identityGeometrySharingStableAfterCapture" : true,
+        "kernelExecutablePath" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveAppleSignatureVerified" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.screencaptureui",
+        "maximumAlpha" : 0,
+        "method" : "Fresh native screencapture -x -o -t png -l; entire unscaled alpha plane",
+        "minimumAlpha" : 0,
+        "nonzeroAlpha" : 0,
+        "ownerPID" : 13874,
+        "pixelCount" : 5621280,
+        "pixels" : [
+          2940,
+          1912
+        ],
+        "privatePNGPublished" : false,
+        "quartzBounds" : "{{0, 0}, {1470, 956}}",
+        "sha256" : "b4794b86bcb2354ec5f2a284b9711965d5b5a8acff48523d77402765ccf4be78",
+        "sharingState" : 1,
+        "signingIdentifier" : "com.apple.screencaptureui",
+        "status" : "PASS",
+        "titlesRetained" : false,
+        "windowID" : 127760
+      },
+      {
+        "alpha" : 1,
+        "captureExitCode" : 0,
+        "checkedAtUnixSeconds" : 1796133951.2917609,
+        "executable" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "expectedPixels" : [
+          2940,
+          1912
+        ],
+        "identityGeometrySharingStableAfterCapture" : true,
+        "kernelExecutablePath" : "\/System\/Library\/CoreServices\/screencaptureui.app\/Contents\/MacOS\/screencaptureui",
+        "kernelExecutablePathStable" : true,
+        "layer" : 24,
+        "liveAppleSignatureValid" : true,
+        "liveAppleSignatureVerified" : true,
+        "liveCodeLookupStatus" : 0,
+        "liveSigningIdentifier" : "com.apple.screencaptureui",
+        "maximumAlpha" : 0,
+        "method" : "Fresh native screencapture -x -o -t png -l; entire unscaled alpha plane",
+        "minimumAlpha" : 0,
+        "nonzeroAlpha" : 0,
+        "ownerPID" : 13874,
+        "pixelCount" : 5621280,
+        "pixels" : [
+          2940,
+          1912
+        ],
+        "privatePNGPublished" : false,
+        "quartzBounds" : "{{0, 0}, {1470, 956}}",
+        "sha256" : "b4794b86bcb2354ec5f2a284b9711965d5b5a8acff48523d77402765ccf4be78",
+        "sharingState" : 1,
+        "signingIdentifier" : "com.apple.screencaptureui",
+        "status" : "PASS",
+        "titlesRetained" : false,
+        "windowID" : 127760
+      }
+    ],
+    "zeroContributionScope" : "Only live Apple-signed screencaptureui, layer 24, stable readable full-display window; a fresh original native PNG must have every alpha sample exactly zero at each pre\/post capture guard"
+  },
+  "feedbackScope" : "Real default-setting persistence failure in the nonce-owned profile produces generalIssue; native geometry\/pixels and physical entry\/cancel input are checked. This is not the signed-app attachment-error qualification.",
+  "fullScreenPrivacy" : "Independent-process opaque covers; foreign visible surfaces rejected; bounded authenticated menu bars and fresh all-zero-alpha proofs for the exact live Apple Screenshot overlay are the only system exceptions; screen captures checked before and after",
+  "moduleScope" : [
+    "screenshots",
+    "lyrics"
+  ],
+  "nativeCapturePositiveControl" : {
+    "file" : "window-1-system-reference.png",
+    "nonce" : "23cb4c4d-7c37-4ba8-a3f9-c1166dd24475",
+    "nonzeroAlpha" : 561667,
+    "ownerPID" : 508,
+    "pixels" : [
+      932,
+      638
+    ],
+    "qualifiedBy" : "window-1-native-match; same native screencapture -l channel",
+    "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f",
+    "windowID" : 132779
+  },
+  "nativeUI" : "Production EdgeWindowController\/TraySurface; CGEvent desktop routing with observed delivery; independent-process windows; raw WindowServer images",
+  "pictures" : [
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "01-empty-two-modules.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "e30cedfb9b923e615cd69345527596fc19520e5416d0d8ca98a1acd56a2b76b4",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "02-paused-retained.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "e30cedfb9b923e615cd69345527596fc19520e5416d0d8ca98a1acd56a2b76b4",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "clipFrame" : "{{1224, 867}, {240, 52}}",
+      "contentHeight" : 292,
+      "contentWidth" : 240,
+      "feedbackObservation" : "Native clip\/window geometry plus original interior pixels; message appearance requires visual review",
+      "feedbackRegion" : "{{1224, 828}, {240, 39}}",
+      "file" : "02-empty-feedback-separated.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 584,
+      "pixelsWide" : 480,
+      "producer" : "generalIssue from real settings failure",
+      "sha256" : "7b8f6f4d409fc5a7247b12a35b520d0c1290738e898f9da982971faa235fa51a",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "02-feedback-default-window-cancel.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "8fdc9fbf3ffdc671e85a00b5e2d6e49faf1b7e16d37e8ab2f07eea9e2043c57c",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "03-default-window-cancel.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "8fdc9fbf3ffdc671e85a00b5e2d6e49faf1b7e16d37e8ab2f07eea9e2043c57c",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 956,
+      "contentWidth" : 1470,
+      "expectedTargetFrame" : "{{45, 341}, {420, 273}}",
+      "expectedTargetWindowID" : 132779,
+      "file" : "03-highlight-window-1.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "aad23956141073851df631826b2973a40f620f72a9796ef04bcf9e4f21424ba0",
+      "windowNumber" : 132793,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "window-1-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 638,
+      "pixelsWide" : 932,
+      "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-shot-1-natural-layout.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "3ad05cc937beb7c2974d546731b8c221f32bf7fa6fec0675a704314a5ee483ac",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "04-single-expired-latest-empty.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "e30cedfb9b923e615cd69345527596fc19520e5416d0d8ca98a1acd56a2b76b4",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-single-expired-history-no-camera.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "ce68b74d8b101bdeeac127575ce7284ce3ed14c2a362330d7b74a016585a1c97",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 253,
+      "contentWidth" : 240,
+      "file" : "04-single-expired-latest-restored.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 506,
+      "pixelsWide" : 480,
+      "sha256" : "34053055e02fae7d71f1550c8fcd2e46ca6f396e3bf13871054d0e6d017c8fc3",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "window-2-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 638,
+      "pixelsWide" : 934,
+      "sha256" : "bbe7df0d232ec438266a56e67b0d9bdf3ad37af6c18b866f4ddba16bb22b2fcb"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-shot-2-natural-layout.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "26da19df98c5fec40b91527a4cd2977ad811e038fa50edd9280061b73940e20a",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 956,
+      "contentWidth" : 1470,
+      "expectedTargetFrame" : "{{448, 509}, {190, 153}}",
+      "expectedTargetWindowID" : 132781,
+      "file" : "03-highlight-window-3.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "027865ddbdd3c9dc96a06957132fb3303d45572b23e007b736036870a4c777b1",
+      "windowNumber" : 132794,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "window-3-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 398,
+      "pixelsWide" : 472,
+      "sha256" : "37e0b7377c9b300d865db2e42002cb516fb583b5478347657d92427792c1d725"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-shot-3-natural-layout.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "0e10b9e665b9aa9a3d9c1a34157df12cb4e4a272225b5b0719616db737b3fc38",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 956,
+      "contentWidth" : 1470,
+      "expectedTargetFrame" : "{{649, 593}, {190, 153}}",
+      "expectedTargetWindowID" : 132782,
+      "file" : "03-highlight-window-4.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "1f6d20167d1ceccd2db3141fbe9835e4e7af99cf3c10adf64997653ae0b2d5bb",
+      "windowNumber" : 132794,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "window-4-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 398,
+      "pixelsWide" : 472,
+      "sha256" : "833513a036f352f5ae808ac57fb90c362eabc13811a30a91ef93fa2caef3699c"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-shot-4-natural-layout.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "9c66a3171af93f844ff64a162a6f575e4e009b71d28adc61a3622f75f82e39cf",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 956,
+      "contentWidth" : 1470,
+      "expectedTargetFrame" : "{{45, 341}, {420, 273}}",
+      "expectedTargetWindowID" : 132779,
+      "file" : "03-highlight-before-window-move.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "aad23956141073851df631826b2973a40f620f72a9796ef04bcf9e4f21424ba0",
+      "windowNumber" : 132794,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 956,
+      "contentWidth" : 1470,
+      "expectedTargetFrame" : "{{69, 323}, {420, 273}}",
+      "expectedTargetWindowID" : 132779,
+      "file" : "03-highlight-after-window-move.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "18c661f6ce7b579945e2255b65ce1589bbcb9865e96736bd9d66dbb2e2470d75",
+      "windowNumber" : 132794,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "window-5-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 638,
+      "pixelsWide" : 932,
+      "sha256" : "35f415e97e1943f7c370fc183d2d49632b555592462eb60414e95abfa8867d5f"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "04-shot-5-natural-layout.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "2e00dc54882ee1384f9733f6678a75dbd1801f0acfa80211e6a6977be9e3dc5c",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "elapsedMS" : 121.71958340331912,
+      "file" : "animation-0.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "8908864462d45cff433b39fdc23554d96e9371932c513774f2c9b138ca7da550"
+    },
+    {
+      "elapsedMS" : 415.39791668765247,
+      "file" : "animation-1.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "b6d344b1bb91c6dca5e0243d1dd9706c5151b8e65647a9fea7b2685b626b367b"
+    },
+    {
+      "elapsedMS" : 518.9328333362937,
+      "file" : "animation-2.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "1d8a1967af0b5a509d42631ef1f105d84cd7fb7e35df241ffe418f2c3a44b01d"
+    },
+    {
+      "elapsedMS" : 606.1658333055675,
+      "file" : "animation-3.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "e0163ebe54ae61a070c5df97ffb2c23054a22e36c940d58605bbadfe8b4577b1"
+    },
+    {
+      "elapsedMS" : 671.20958352461457,
+      "file" : "animation-4.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "e0163ebe54ae61a070c5df97ffb2c23054a22e36c940d58605bbadfe8b4577b1"
+    },
+    {
+      "elapsedMS" : 752.8679168317467,
+      "file" : "animation-5.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "e0163ebe54ae61a070c5df97ffb2c23054a22e36c940d58605bbadfe8b4577b1"
+    },
+    {
+      "elapsedMS" : 886.2230833619833,
+      "file" : "animation-6.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "e0163ebe54ae61a070c5df97ffb2c23054a22e36c940d58605bbadfe8b4577b1"
+    },
+    {
+      "elapsedMS" : 948.13095848076046,
+      "file" : "animation-7.png",
+      "method" : "WindowServer SCScreenshotManager",
+      "sha256" : "e0163ebe54ae61a070c5df97ffb2c23054a22e36c940d58605bbadfe8b4577b1"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "05-region-cancel.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "b492fdf62907cf6c53161c72f7f4fa1963952cdf2ec108b01c9693e29ba8f0b6",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "region-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 192,
+      "pixelsWide" : 252,
+      "sha256" : "05ee06c008668c88ab9bbb217556e266ca8936f03ef59b1892acd84ab8bf6427"
+    },
+    {
+      "appearance" : "NSAppearanceNameAqua",
+      "captureMode" : "fullScreen",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "05b-full-screen-cancel-active.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "scope" : "Actual original board before the full-screen capture; cancel remains reachable",
+      "sessionActive" : true,
+      "sha256" : "1bdd506bf68bf03593ec2ae306f96f9f128b472c58a59afe7b5108ad0a800c48",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "file" : "full-screen-1-product.png",
+      "method" : "Original product capture bytes; comparison outcome recorded separately",
+      "pixelsHigh" : 1912,
+      "pixelsWide" : 2940,
+      "sha256" : "40ff8b58950e74a7c573b39445ef84ae6d34295b856dd88bc69e582e9e6e9b00"
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "06-populated-dark.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "02e0dcff11ef52f15ed693ee2cd1e173ee15014a2b4aae9706526f45fb33ee6f",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "07-history-no-camera.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "a8b6ca78c763870d40b39b6144b657f9c39a67b9a464a1863c9903a36c734ad6",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "contentHeight" : 344,
+      "contentWidth" : 240,
+      "file" : "08-expired-history-retained.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 688,
+      "pixelsWide" : 480,
+      "sha256" : "fd0d0d39639ba8188c8afab52f89da421dd03d1507c35804a7642d89b653f74c",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    },
+    {
+      "appearance" : "NSAppearanceNameDarkAqua",
+      "clipFrame" : "{{1224, 775}, {240, 144}}",
+      "contentHeight" : 384,
+      "contentWidth" : 240,
+      "feedbackObservation" : "Native clip\/window geometry plus original interior pixels; message appearance requires visual review",
+      "feedbackRegion" : "{{1224, 735}, {240, 40}}",
+      "file" : "09-history-feedback-separated.png",
+      "method" : "WindowServer screencapture",
+      "pixelsHigh" : 768,
+      "pixelsWide" : 480,
+      "producer" : "generalIssue from real settings failure",
+      "sha256" : "c18b31b233d99f14371cc9ec451b60533813aacde8d8cabbdaf84e8a14c8849a",
+      "windowNumber" : 132786,
+      "windowServerVisible" : true
+    }
+  ],
+  "playbackScope" : "Authored lyric fixture, not real-player or online-content qualification",
+  "profile" : "Disposable NativeAcceptanceSession only; installed app and user profile untouched",
+  "schema" : 1,
+  "sourceCommit" : "7271653f1122cc95910841e19a4826789fa835c6",
+  "status" : "PASS",
+  "visualReview" : "Native cancel-cover keyframes and hover highlights require visual review; frame counts and hashes alone do not qualify their appearance or motion"
+}
