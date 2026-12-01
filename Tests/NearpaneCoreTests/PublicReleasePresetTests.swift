@@ -2,6 +2,21 @@ import Testing
 @testable import NearpaneCore
 
 @MainActor struct PublicReleasePresetTests {
+    @Test func predecessorKeepsItsExactChoicesAndAppendsTheNewDisabledSpacesModuleOnce() {
+        let previous = [
+            ModulePreference(id: BuiltinCatalog.screenshots, enabled: false, pinned: false),
+            ModulePreference(id: "remembered-unavailable-module", enabled: false),
+            ModulePreference(id: BuiltinCatalog.lyrics, enabled: true)
+        ]
+        let spaces = ModulePreference(id: BuiltinCatalog.desktop, enabled: false)
+        let registered = [spaces, previous[2], previous[0]]
+        let saved = PublicReleasePreset.persistedModules(previous, registered: registered)
+        #expect(saved == previous + [spaces])
+        #expect(PublicReleasePreset.persistedModules(saved, registered: registered) == saved)
+        #expect(PublicReleasePreset.persistedModules(previous, registered: Array(registered.dropFirst())) == previous)
+        #expect(PublicReleasePreset.persistedModules([], registered: registered) == registered)
+    }
+
     @Test func freshProfileStartsOnlyPreinstalledMusicAndPersistsItsChoice() async {
         let store = MemoryConfigurationStore()
         let music = PublicPresetModule(), tray = PublicPresetModule(), unreleased = PublicPresetModule()

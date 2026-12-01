@@ -25,6 +25,14 @@ public enum PublicReleasePreset {
     public static var isActive: Bool {
         isFirstRelease || Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == currentVersion || isR4
     }
+    static func persistedModules(_ saved: [ModulePreference], registered: [ModulePreference]) -> [ModulePreference] {
+        guard !saved.isEmpty else { return registered }
+        guard !saved.contains(where: { $0.id == BuiltinCatalog.desktop }),
+              let spaces = registered.first(where: { $0.id == BuiltinCatalog.desktop && !$0.enabled })
+        else { return saved }
+        return saved + [spaces]
+    }
+
     static func moduleIDs(for build: Int) -> Set<String> {
         var ids: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
         if build == r4Build { ids.insert(BuiltinCatalog.desktop) }

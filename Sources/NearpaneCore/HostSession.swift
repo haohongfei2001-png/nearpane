@@ -106,9 +106,9 @@ public final class HostSession {
         let storedModules = configuration.modules
         configuration.modules = QuickNotesModuleMigration.merge(storedModules)
         registry.restore(configuration.modules)
-        // Record a new profile once. Restarting after the user deletes a preinstalled
-        // module must not replay its initial enabled preset.
-        if isPublicRelease && storedModules.isEmpty { configuration.modules = registry.preferences }
+        if isPublicRelease {
+            configuration.modules = PublicReleasePreset.persistedModules(configuration.modules, registered: registry.preferences)
+        }
         lastAction = nil
         configurationSaveFailed = false
         // Commit only the migration, not a new installation preset over old preferences.
