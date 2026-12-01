@@ -38,8 +38,15 @@ def sha(path):
         return digest.hexdigest()
 
 
-def adapt(name, raw, target_build=103):
-    require(target_build in (103, 104, 105), "Unreviewed target build")
+def adapt(name, raw, target_build=103, *, r4_version=None):
+    if r4_version is None:
+        require(target_build in (103, 104, 105), "Unreviewed target build")
+    else:
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from r4_release_versions import reviewed_preset
+        require((r4_version, target_build) == reviewed_preset(Path(__file__).resolve().parents[2]), "Unreviewed R4 target")
+    version = r4_version or "0.0.1"
     require(hashlib.sha256(raw).hexdigest() == PINS[name], "Legacy helper differs: " + name)
     if name == "build100-update-baseline.py":
         return None  # The original enrolled, compiled predecessor stays unchanged.
@@ -54,9 +61,9 @@ def adapt(name, raw, target_build=103):
             except (SyntaxError, ValueError):
                 value = None
             if value in ("0.0.0", "101"):
-                replacement = repr({"0.0.0": "0.0.1", "101": str(target_build)}[value])
+                replacement = repr({"0.0.0": version, "101": str(target_build)}[value])
             elif isinstance(value, str) and "0.0.0 (101)" in value:
-                replacement = repr(value.replace("0.0.0 (101)", f"0.0.1 ({target_build})"))
+                replacement = repr(value.replace("0.0.0 (101)", f"{version} ({target_build})"))
         if replacement is not None:
             token = token._replace(string=replacement)
             changed += 1

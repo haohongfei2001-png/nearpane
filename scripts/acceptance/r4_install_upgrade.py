@@ -32,6 +32,12 @@ FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
 MUSIC = "com.holdsnow.nearpane.lyrictile"
 TRAY = "com.holdsnow.nearpane.riftlet"
 SPACES = "com.holdsnow.nearpane.desktop"
+PUBLIC_105_GO = "1c7adc6df68d8c43930ef944163c022d1bcb3d9c"
+PUBLIC_105_IDENTITY = (
+    "0.0.1", 105, "530027fb992a1f756993a199c39c6441d1095805",
+    "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "8018ff174642713a0049398d5541efe1e75c41e7",
+)
 PUBLIC_101 = "abd5668f918bfed8739ddf7bfd3831e53c36a609"
 HEX = r"[a-f0-9]{64}"
 
@@ -294,7 +300,7 @@ def predecessor(dmg, output, release):
     current = [r for r in inventory["sources"] if r["source"] == "publicWebsite"]
     require(len(current) == 1, "Missing sealed public predecessor release")
     expected = {}
-    for rev in {PUBLIC_101, current[0]["revision"]}:
+    for rev in {PUBLIC_101, PUBLIC_105_GO, current[0]["revision"]}:
         raw = cmd("git", "-C", ROOT, "show", rev + ":website/release.json")
         if rev == current[0]["revision"]:
             require(digest(raw) == current[0]["sha256"], "Wrong sealed GO manifest")
@@ -407,7 +413,7 @@ def until(read, seconds):
         time.sleep(0.15)
 
 
-def host_child(release):
+def host_child(release, private_binding=None):
     # Engineering lower-build controls are a separate Sparkle exercise. They can
     # never satisfy an original public baseline or change the target's signed feed.
     metadata = release.info(APP)
@@ -418,14 +424,22 @@ def host_child(release):
             and type(metadata.get("SUSignedFeedFailureExpirationInterval")) is int and metadata["SUSignedFeedFailureExpirationInterval"] == 0
             and 0 < int(metadata["CFBundleVersion"]) < release.BUILD, "Invalid lower-build Sparkle source")
     url = urlsplit(metadata["SUFeedURL"])
-    require(url.scheme == "https" and url.hostname and not (url.username or url.password or url.query or url.fragment)
+    require(url.scheme == "https" and url.hostname and not (url.username or url.password or url.fragment)
+            and (not url.query or (private_binding and url.hostname == "release-assets.githubusercontent.com"
+                                   and digest(metadata["SUFeedURL"].encode()) == private_binding["feedURLSHA256"]))
             and metadata["SUFeedURL"] != FEED, "Expected a separate anonymous signed engineering HTTPS feed")
     release.bundle_signature(APP, HOST, distribution=True)
     cmd("xcrun", "stapler", "validate", APP)
     cmd("/usr/sbin/spctl", "--assess", "--type", "execute", APP)
-    return {"cdhash": release.arm64_cdhash(APP), "host": release.sha(APP / "Contents/MacOS/NearpaneHost"),
+    result = {"cdhash": release.arm64_cdhash(APP), "host": release.sha(APP / "Contents/MacOS/NearpaneHost"),
             "build": int(metadata["CFBundleVersion"]), "tree": release.inventory_digest(APP), "feed": "signedEngineeringHTTPS", "feedDigest": digest(metadata["SUFeedURL"].encode()),
             "publicKey": metadata["SUPublicEDKey"], "team": TEAM, "id": HOST}
+    if private_binding is not None:
+        require(metadata.get("NearpaneEngineeringFixture") is True and result["build"] == 100
+                and result["host"] == private_binding["host"] and result["tree"] == private_binding["tree"]
+                and result["feedDigest"] == private_binding["feedURLSHA256"], "Wrong enrolled engineering Host")
+        result["privateMeasurement"] = private_binding
+    return result
 
 
 def signed_feed_parts(raw):
@@ -443,9 +457,12 @@ def ready_feed(session, target, args, baseline, release):
     feed = release.info(APP)["SUFeedURL"]
     require(feed == FEED if baseline["feed"] == FEED else digest(feed.encode()) == baseline["feedDigest"],
             "Ready Host points at a different feed")
-    with urllib.request.urlopen(feed, timeout=30) as response:
-        require(response.status == 200 and response.url == feed, "Signed predecessor feed redirected")
-        raw = response.read(1_000_001)
+    try:
+        with urllib.request.urlopen(feed, timeout=30) as response:
+            require(response.status == 200 and response.url == feed, "Signed predecessor feed redirected")
+            raw = response.read(1_000_001)
+    except OSError:
+        raise ValueError("Could not read the original signed predecessor feed") from None
     require(len(raw) <= 1_000_000, "Unexpected appcast size")
     zip_path = regular(args.candidate / f"Nearpane-{release.VERSION}-{release.BUILD}-arm64.zip")
     recorded = document(args.candidate / "package-verification.json")["artifacts"][zip_path.name]
@@ -458,6 +475,9 @@ def ready_feed(session, target, args, baseline, release):
         parsed = urllib.parse.urlsplit(url)
         require(parsed.scheme == "https" and parsed.hostname and parsed.username is None and parsed.password is None,
                 "Invalid signed enclosure origin")
+        if (binding := baseline.get("privateMeasurement")) is not None:
+            require(digest(url.encode()) == binding["enclosureURLSHA256"] and digest(raw) == binding["feedSHA256"]
+                    and recorded["sha256"] == binding["archiveSHA256"], "Different original private feed or enclosure")
         signature = appcast.validate_feed(feed_file, dict(url=url, byteCount=recorded["byteCount"]))
         # Sparkle signs the exact byte prefix before its trailing signature comment.
         public = baseline["publicKey"]
@@ -641,6 +661,17 @@ def verify_run(run, package, *, sparkle):
                 f"Nearpane-{expected['version']}-{expected['build']}-arm64.zip"]["sha256"]
             and sf["feedEndpoint"] == ("fixedPublic" if run["kind"] == "sparkle-public" else "signedEngineeringHTTPS"),
             "Missing actual signed Sparkle preparation, original process exit or matching update archive")
+    if (binding := prior.get("privateMeasurement")) is not None:
+        require(run["kind"] == "sparkle-engineering" and prior["build"] == 100 and binding["source"] == expected["source"]
+                and binding["host"] == prior["host"] and binding["tree"] == prior["tree"]
+                and binding["feedURLSHA256"] == prior["feedDigest"] and binding["feedSHA256"] == sf["feedSHA256"]
+                and binding["archiveSHA256"] == sf["archiveSHA256"], "Unrelated private Sparkle measurement")
+
+
+
+def verify_public_105(prior):
+    require(tuple(prior[key] for key in ("version", "build", "source", "host", "cdhash")) == PUBLIC_105_IDENTITY,
+            "Missing the actual published 105 predecessor upgrade")
 
 
 def verify_module_upgrade(name, data, root, paths, package, verify_installed_worker):
@@ -656,14 +687,11 @@ def verify_module_upgrade(name, data, root, paths, package, verify_installed_wor
              baseline["prior"]["host"], baseline["prior"]["cdhash"]) == ("0.0.0",101,"51e81b81f07c683ff26b2f68cb7abdf07932e38e",
              "7da7acd9b94dfe71e9a069e063fe98ce62d23b114792db0ec29ee4670634654b","129c071964a6c3f9e5f78d0f841c47c497b71b05"),
             "Missing the released 101 baseline")
-    public = [row for row in package.get("r4CurrentReleaseTracks", {}).get("sources", [])
-              if row["source"] == "publicWebsite" and row["version"] == "0.0.1"]
-    if public:
-        extra = evidence(data.get("publishedPredecessorUpgrade", ""))
-        verify_run(extra, package, sparkle=False)
-        require(len(public) == 1 and (extra["prior"]["version"], extra["prior"]["build"], extra["prior"]["source"]) ==
-                (public[0]["version"], public[0]["build"], public[0]["releaseSourceRevision"]),
-                "Missing actual upgrade from the subsequently published predecessor")
+    # Both previously published DMGs remain mandatory when the website advances.
+    extra = evidence(data.get("publishedPredecessorUpgrade", ""))
+    verify_run(extra, package, sparkle=False)
+    verify_public_105(extra["prior"])
+    require(extra["run"] != baseline["run"], "Expected independent 101 and 105 profile upgrades")
     for fact in ("sameProfile","moduleOrderAndEnablement","deletedStaysDeleted"):
         require(raw(fact) == baseline, "Original 101 upgrade observations refer to different runs")
     old = baseline["before"]
@@ -698,6 +726,23 @@ def verify_module_upgrade(name, data, root, paths, package, verify_installed_wor
     verify_run(raw("signedSparkleUpgrade"), package, sparkle=True)
 
 
+def candidate_release_module(source, output):
+    # The observer can advance independently of the actual signed product.
+    # Import its original packager only after validating both Git identities.
+    source = source.resolve(strict=True)
+    rev = document(output / "package-verification.json")["sourceRevision"]
+    require(re.fullmatch("[0-9a-f]{40}", rev), "Missing frozen product revision")
+    require(cmd("git", "-C", ROOT, "rev-parse", "--verify", rev + "^{commit}").decode().strip() == rev
+            and cmd("git", "-C", source, "rev-parse", "--show-toplevel").decode().strip() == str(source)
+            and cmd("git", "-C", source, "rev-parse", "HEAD").decode().strip() == rev
+            and not cmd("git", "-C", source, "status", "--porcelain", "--untracked-files=all").strip(),
+            "Select the exact clean original candidate checkout")
+    sys.path.insert(0, str(source / "scripts"))
+    release = importlib.import_module("public-release")
+    require(release.ROOT == source, "Loaded a packager from another checkout")
+    return release
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("phase", choices=("begin", "install-dmg", "installed", "sparkle-ready", "modules"))
@@ -705,13 +750,14 @@ def main():
     parser.add_argument("--candidate", required=True, type=Path, help="Final R4 packaging output")
     parser.add_argument("--evidence", required=True, type=Path, help="Fresh private directory for begin; the same path for later steps")
     parser.add_argument("--prior-dmg", type=Path, help="Original public DMG for upgrade or sparkle-public")
+    parser.add_argument("--candidate-source", type=Path, default=ROOT, help="Clean original R4 product checkout")
+    parser.add_argument("--engineering-plan", type=Path, help="Original private R4 Sparkle measurement plan at begin")
     parser.add_argument("--engineering-host-sha256", help="Reviewed lower-build engineering executable, only for the separate Sparkle lane")
     parser.add_argument("--window", type=int, help="Real visible module management or ready update window")
     args = parser.parse_args()
     require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "Set NEARPANE_PUBLIC_PRESET=spaces-r4")
-    sys.path.insert(0, str(SCRIPTS))
-    release = importlib.import_module("public-release")
     args.candidate = args.candidate.resolve(strict=True)
+    release = candidate_release_module(args.candidate_source, args.candidate)
     output = args.evidence.absolute()
     require(output.resolve() == output and not output.is_relative_to(ROOT) and not output.is_relative_to(args.candidate),
             "Use a separate canonical evidence directory")
@@ -719,7 +765,7 @@ def main():
         require(args.kind is not None, "Select the actual install or upgrade baseline")
         output.mkdir(mode=0o700)
     else:
-        require(args.kind is None and args.prior_dmg is None and args.engineering_host_sha256 is None, "Continue the original recorded session")
+        require(args.kind is None and args.prior_dmg is None and args.engineering_host_sha256 is None and args.engineering_plan is None, "Continue the original recorded session")
     require(directory(output).stat().st_mode & 0o077 == 0, "Evidence must be owner-only")
     stamp = str(time.time_ns())
     with (output / ".observer.lock").open("a") as lock, tempfile.TemporaryDirectory(prefix="nearpane-r4-install-tools-") as temp:
@@ -737,7 +783,11 @@ def main():
                             "Clean installation requires an empty normal account and installation")
                 else:
                     if args.kind == "sparkle-engineering":
-                        base["prior"] = host_child(release)
+                        binding = None
+                        if args.engineering_plan is not None:
+                            from r4_private_update import measurement_binding
+                            binding = measurement_binding(args.engineering_plan.absolute(),args.candidate,release)
+                        base["prior"] = host_child(release,binding)
                         require(base["prior"]["host"] == args.engineering_host_sha256 and base["prior"]["feed"] != FEED,
                                 "Expected explicitly reviewed independent engineering feed Host")
                     else:
@@ -756,7 +806,7 @@ def main():
                     require(kind.startswith("sparkle-") and args.window and not (output / "sparkle-ready.json").exists(),
                             "Recorded Sparkle session and its real ready window required")
                     prior = base["prior"]
-                    actual = host_child(release) if kind == "sparkle-engineering" else signed_app(APP, release)
+                    actual = host_child(release,prior.get("privateMeasurement")) if kind == "sparkle-engineering" else signed_app(APP, release)
                     require(prior == actual, "Original Sparkle predecessor changed")
                     live = session.live(prior)
                     ready = ready_feed(session, live, args, prior, release)
