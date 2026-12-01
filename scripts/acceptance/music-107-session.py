@@ -135,8 +135,8 @@ def validate(session, h):
     lines = run(['/usr/sbin/lsof', '-a', '-p', str(session['host']['pid']), '-Fpn', str(lock)]).splitlines()
     need('p' + str(session['host']['pid']) in lines and any(x.startswith('n') and Path(x[1:]).resolve() == lock for x in lines),
          'Host no longer owns the supplied profile writer.lock')
-    for relative, digest in session['mediaRemoteFiles'].items():
-        need(file_sha(app / relative) == digest, 'Packaged read-only media adapter changed')
+    need(observer.installed_lyric_resources(app, profile, session['generation'], '0.0.2', 107)
+         == session['mediaRemoteModule'], 'Installed music module or read-only media adapter changed')
 
 
 def ui(session, h, *args):
@@ -147,7 +147,7 @@ def ui(session, h, *args):
 
 
 def remote(session, bundle=None):
-    base = Path(session['app']) / 'Contents/Resources/MediaRemote'
+    base = Path(session['mediaRemoteModule']['mediaRemoteDirectory'])
     argv = ['/usr/bin/perl', str(base / 'mediaremote-adapter.pl'), str(base / 'MediaRemoteAdapter.framework'),
             'get', '--micros', '--allow-missing-title', '--no-artwork']
     if bundle:
@@ -199,12 +199,10 @@ def begin(args, h):
     run(['/usr/bin/codesign', '--verify', '--deep', '--strict', '-R=' + requirement, str(app)], timeout=45)
     pin = inspect(h, args.pid)
     need(pin['bundleID'] == HOST and Path(pin['bundlePath']).resolve() == app, 'PID is not the selected public App')
-    resource = 'Contents/Resources/MediaRemote/'
-    resources = {resource + name: file_sha(app / resource / name) for name in
-                 ('mediaremote-adapter.pl', 'MediaRemoteAdapter.framework/MediaRemoteAdapter')}
+    media_module = observer.installed_lyric_resources(app, profile, args.generation, '0.0.2', 107)
     session = dict(schema=1, status='PREPARED_NOT_QUALIFIED', app=str(app), revision=args.revision,
                    version='0.0.2', build=107, binarySHA256=args.binary_sha256, infoSHA256=sha(info),
-                   host=pin, profile=str(profile), generation=args.generation, mediaRemoteFiles=resources,
+                   host=pin, profile=str(profile), generation=args.generation, mediaRemoteModule=media_module,
                    helpers={key: dict(path=h[key], sha256=value[1]) for key, value in HELPERS.items()},
                    observerSHA256=file_sha(HERE / 'observe-public-music.py'), sessionScriptSHA256=file_sha(Path(__file__)))
     validate(session, h)

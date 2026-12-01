@@ -21,10 +21,15 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import stat
 import subprocess
 import time
+import zipfile
 
 TARGETS = frozenset({('0.0.1', 103), ('0.0.1', 104), ('0.0.1', 105), ('0.0.2', 107)})
+TEAM = 'ZB9D4T66QB'
+LYRICS = 'com.holdsnow.nearpane.lyrictile'
+LYRICS_BUNDLE = 'com.holdsnow.nearpane.module.lyrics'
 
 MUSIC = '''if application id "com.apple.Music" is not running then error "Music is not running"
 tell application id "com.apple.Music"
@@ -92,6 +97,92 @@ def run(args, timeout=20):
     result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     need(result.returncode == 0, result.stderr.strip()[:500] or 'Command failed: ' + Path(args[0]).name)
     return result.stdout
+
+
+def installed_lyric_resources(app, profile, generation_id, version, build):
+    """Bind the one installed module to its Host-sealed official archive.
+
+    Public packaging moves MediaRemote out of the Host into LyricTile. Never
+    search another profile, use an unpacked staging bundle, or add a Host copy.
+    Framework entry-point symlinks are normal, but must resolve inside this
+    module and to exact regular-file bytes in the authenticated bundled ZIP.
+    """
+    need(re.fullmatch(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', generation_id),
+         'Expected exact active profile generation UUID')
+    active, _ = read_json(profile / 'profile-index.json')
+    need(active.get('format') == 1 and active.get('active') == generation_id,
+         'Active profile generation changed')
+    generation = profile / 'generations' / generation_id
+    need(generation.is_dir() and generation.resolve() == generation, 'Unexpected generation directory')
+    requirement = ('anchor apple generic and identifier "{}" and '
+                   'certificate leaf[subject.OU] = "' + TEAM + '" and '
+                   'certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+    run(['/usr/bin/codesign', '--verify', '--deep', '--strict',
+         '-R=' + requirement.format('com.holdsnow.nearpane.alpha'), str(app)], timeout=45)
+    catalog, catalog_sha = read_json(app / 'Contents/Resources/OfficialModules.json')
+    need(catalog.get('format') == 1 and catalog.get('hostBuild') == build,
+         'Official module catalog differs from the selected Host build')
+    matches = [item for item in catalog.get('modules', []) if item.get('id') == LYRICS]
+    need(len(matches) == 1, 'Expected one official music module')
+    item = matches[0]
+    need(item.get('bundleIdentifier') == LYRICS_BUNDLE and item.get('bundleName') == 'LyricTile.nearmodule'
+         and item.get('version') == version and item.get('teamID') == TEAM and item.get('preinstalled') is True
+         and isinstance(item.get('minimumHostBuild'), int) and isinstance(item.get('maximumHostBuild'), int)
+         and item['minimumHostBuild'] <= build <= item['maximumHostBuild'],
+         'Official music module identity or Host compatibility differs')
+    archive_name = item.get('archiveName', '')
+    need(isinstance(archive_name, str) and archive_name.endswith('.zip') and
+         '/' not in archive_name and '\\' not in archive_name and
+         re.fullmatch('[0-9a-f]{64}', item.get('sha256', '')) and
+         isinstance(item.get('byteCount'), int) and 0 < item['byteCount'] <= 128 * 1024 * 1024,
+         'Invalid official music archive pin')
+    modules = generation / 'Nearpane/Modules'
+    removed = modules / (LYRICS + '.removed')
+    need(not removed.exists() and not removed.is_symlink(), 'Music module is marked removed')
+    container = modules / 'Installed' / LYRICS
+    module = container / item['bundleName']
+    need(module.is_dir() and module.resolve() == module, 'Installed music module path is not canonical')
+    receipt, receipt_sha = read_json(container / 'install-receipt.json')
+    need(receipt.get('format') == 1 and receipt.get('id') == LYRICS and
+         receipt.get('archiveSHA256') == item['sha256'] and receipt.get('version') == item['version'],
+         'Installed music receipt differs from the signed catalog')
+    info_path = module / 'Contents/Info.plist'
+    need(info_path.resolve() == info_path and info_path.is_file() and info_path.stat().st_size <= 64 * 1024,
+         'Invalid installed music manifest path')
+    info_bytes = info_path.read_bytes()
+    info = plistlib.loads(info_bytes)
+    need(info.get('CFBundleIdentifier') == LYRICS_BUNDLE and info.get('NearpaneModuleID') == LYRICS
+         and info.get('CFBundleShortVersionString') == item['version']
+         and info.get('NearpaneMinimumHostBuild') == item['minimumHostBuild']
+         and info.get('NearpaneMaximumHostBuild') == item['maximumHostBuild'],
+         'Installed music manifest differs from the signed catalog')
+    run(['/usr/bin/codesign', '--verify', '--deep', '--strict',
+         '-R=' + requirement.format(LYRICS_BUNDLE), str(module)], timeout=45)
+    archive = app / 'Contents/Resources/BundledModules' / archive_name
+    need(archive.resolve() == archive and archive.is_file() and archive.stat().st_size == item['byteCount']
+         and file_sha(archive) == item['sha256'], 'Bundled music archive differs from the signed catalog')
+    media = module / 'Contents/Resources/MediaRemote'
+    need(media.is_dir() and media.resolve() == media, 'Installed MediaRemote directory is not canonical')
+    resources = {}
+    with zipfile.ZipFile(archive) as packed:
+        entries = packed.infolist()
+        for path in [info_path, *(media / name for name in
+                     ('mediaremote-adapter.pl', 'MediaRemoteAdapter.framework/MediaRemoteAdapter', 'SOURCE.json'))]:
+            resolved = path.resolve()
+            need(resolved.is_relative_to(module) and resolved.is_file(), 'Music resource escapes the installed module')
+            relative = str(resolved.relative_to(module))
+            name = item['bundleName'] + '/' + relative
+            found = [entry for entry in entries if entry.filename == name]
+            need(len(found) == 1 and stat.S_ISREG(found[0].external_attr >> 16)
+                 and 0 < found[0].file_size <= 16 * 1024 * 1024,
+                 'Music archive resource must be one bounded regular file')
+            expected = sha(packed.read(found[0]))
+            need(file_sha(resolved) == expected, 'Installed music resource differs from the Host-sealed archive')
+            resources[str(path.relative_to(module))] = dict(resolvedRelativePath=relative, sha256=expected)
+    return dict(layout='official-installed-lyrics-module', generation=generation_id, modulePath=str(module),
+                mediaRemoteDirectory=str(media), catalogSHA256=catalog_sha, installReceiptSHA256=receipt_sha,
+                moduleInfoSHA256=sha(info_bytes), archiveSHA256=item['sha256'], resources=resources,
+                signature='HOST_AND_MODULE_DEVELOPER_ID_DEEP_STRICT')
 
 
 def music():
@@ -243,6 +334,7 @@ def main():
     open_files = run(['/usr/sbin/lsof', '-a', '-p', str(args.pid), '-Fpn', str(lease)]).splitlines()
     need('p' + str(args.pid) in open_files and any(line.startswith('n') and Path(line[1:]).resolve() == lease for line in open_files),
          'Specified Host does not have the supplied profile writer.lock open')
+    media_module = installed_lyric_resources(app, profile, args.generation, args.version, args.build)
     ui = [str(args.ui.resolve()), str(args.pid), info['CFBundleIdentifier'], str(app)]
     preflight = json.loads(run(ui + ['preflight']))
     need(preflight.get('ok') and preflight.get('accessibility') and preflight.get('screenCapture'), 'Required existing observation access unavailable')
@@ -252,6 +344,7 @@ def main():
                   infoSHA256=sha(info_bytes), codesignVerification='PASSED_READ_ONLY',
                   profileGeneration=args.generation, profileRootSHA256=sha(str(profile).encode()),
                   profileBinding='Host has supplied writer.lock open; active generation checked before/after',
+                  installedMusicModule=media_module,
                   inMemorySelectionGeneration='NOT_EXPOSED', visualReview='NOT_PERFORMED', lyricSemanticReview='NOT_PERFORMED',
                   uiHelperSHA256=file_sha(args.ui.resolve()), captureHelperSHA256=file_sha(args.capture_helper.resolve()))
     try:
@@ -300,6 +393,8 @@ def main():
         final = json.loads(run(ui + ['preflight']))
         need(final.get('ok') and final['processBirth'] == result['processBirth'], 'Host restarted during observation')
         need(info_path.read_bytes() == info_bytes and file_sha(executable) == executable_sha, 'App changed during observation')
+        need(installed_lyric_resources(app, profile, args.generation, args.version, args.build) == media_module,
+             'Installed music module changed during observation')
         result['status'] = 'OBSERVED_NOT_QUALIFIED'
     except Exception as error:
         result.update(status='INCOMPLETE', error=str(error))

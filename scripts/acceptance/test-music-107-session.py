@@ -4,6 +4,7 @@ import copy
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 spec = importlib.util.spec_from_file_location('music107', Path(__file__).with_name('music-107-session.py'))
 music = importlib.util.module_from_spec(spec)
@@ -11,6 +12,17 @@ spec.loader.exec_module(music)
 
 
 class Music107ScopeTests(unittest.TestCase):
+    def test_media_observation_uses_the_bound_installed_module(self):
+        bound = '/owned-profile/generations/active/Nearpane/Modules/Installed/music/LyricTile.nearmodule/Contents/Resources/MediaRemote'
+        session = {'app': '/original-host-without-adapter/Nearpane.app',
+                   'mediaRemoteModule': {'mediaRemoteDirectory': bound}}
+        with patch.object(music, 'run', return_value='[]') as run:
+            self.assertEqual(music.remote(session, music.QQ), [])
+        command = run.call_args.args[0]
+        self.assertEqual(command[:3], ['/usr/bin/perl', bound + '/mediaremote-adapter.pl',
+                                       bound + '/MediaRemoteAdapter.framework'])
+        self.assertEqual(command[-1], '--bundle-id=' + music.QQ)
+
     def test_position_restore_requires_the_exact_paused_context(self):
         original = dict(process={'pid': 10, 'birthSeconds': 1}, state='paused', persistentID='owned-track',
                         currentPlaylistPersistentID='actual-current-list', volume=50, shuffle='false',
