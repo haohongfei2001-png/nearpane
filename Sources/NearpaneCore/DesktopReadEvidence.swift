@@ -49,6 +49,10 @@ public struct ObservedWindowMetadata: Codable, Equatable, Sendable {
     public let axFrame: SurfaceRect?
     /// Returned by the unique, twice-read standard AX window. May be absent in an older sample.
     public let axStandardWindowNumber: UInt32?
+    /// Presentation only: this otherwise unmatched CG surface is the exact,
+    /// twice-read AXToolbar of this native-fullscreen window. It gains no AX
+    /// window identity, Space witness, focus target or management capability.
+    public package(set) var fullscreenToolbarOwner: ManagedWindowID?
     public let isOnscreen: Bool?
     /// Two public AppKit current-Space reads around the CG/AX sample. Absent in older snapshots.
     public let onActiveDesktop: Bool?
@@ -79,7 +83,9 @@ public struct ObservedWindowMetadata: Codable, Equatable, Sendable {
                 frontToBack: Int, minimized: Bool?, fullScreen: Bool?, axFrame: SurfaceRect? = nil, isOnscreen: Bool? = nil,
                 axStandardWindowNumber: UInt32? = nil, onActiveDesktop: Bool? = nil, overviewSpaceID: String? = nil, hasCatalogGeometry: Bool? = nil,
                 catalogLogicalFrame: SurfaceRect? = nil, overviewIsPresented: Bool? = nil, overviewOrdinaryRole: Bool? = nil,
-                activeFullscreenSpaceID: String? = nil, matchesNativeTile: Bool? = nil) {
+                activeFullscreenSpaceID: String? = nil, matchesNativeTile: Bool? = nil,
+                fullscreenToolbarOwner: ManagedWindowID? = nil) {
+        self.fullscreenToolbarOwner = fullscreenToolbarOwner
         self.activeFullscreenSpaceID = activeFullscreenSpaceID
         self.matchesNativeTile = matchesNativeTile
         self.overviewOrdinaryRole = overviewOrdinaryRole
@@ -283,6 +289,11 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
                   w.bounds == SurfaceRect(x: m.globalFrame.x - display.frame.x, y: m.globalFrame.y - display.frame.y,
                                           width: m.globalFrame.width, height: m.globalFrame.height) else { return false }
             if let ax = m.axFrame, !ax.geometry.isValid { return false }
+            if let owner = m.fullscreenToolbarOwner {
+                guard population == .workWindows, catalogComplete == nil,
+                      snapshot.windows.contains(where: { w.isToolbarSurface(of: $0, identity: owner) })
+                else { return false }
+            }
             if let logical = m.catalogLogicalFrame, catalogComplete == nil || !logical.geometry.isValid { return false }
             if let id = m.activeFullscreenSpaceID {
                 guard m.overviewSpaceID == nil, catalogComplete != nil, spaces == .observed,

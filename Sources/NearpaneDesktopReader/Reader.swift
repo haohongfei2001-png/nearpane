@@ -157,20 +157,23 @@ struct Reader {
     private struct ReadAX {
         var values = [Int32: [AXWindowMetadata]]()
         var fullScreen = [UUID: Bool]()
+        var fullscreenToolbars = [UUID: [AXFullscreenToolbar]]()
         var status: AXReadStatus = .available
     }
 
     private func accessibility(_ windows: [CGWindowMetadata], deadline: Double) -> ReadAX {
         var result = ReadAX()
         guard AXIsProcessTrusted() else { result.status = .denied; return result }
-        let reader = AXMetadataReader(titleToken: titleToken)
+        let reader = AXMetadataReader(titleToken: titleToken, cgWindows: windows)
         var seen = Set<Int32>()
         for window in windows where seen.insert(window.process.pid).inserted {
             guard clock.systemUptime < deadline else { result.status = .partial; break }
             var issues = [MetadataIssue]()
             let first = reader.read(window.process, deadline: deadline, issues: &issues)
             let states = reader.fullScreen
+            let toolbars = reader.fullscreenToolbars
             reader.fullScreen.removeAll()
+            reader.fullscreenToolbars.removeAll()
             let second = reader.read(window.process, deadline: deadline, issues: &issues)
             guard issues.isEmpty, first == second, clock.systemUptime <= deadline,
                   first.allSatisfy({ states[$0.elementToken] == reader.fullScreen[$0.elementToken] }),
@@ -179,6 +182,7 @@ struct Reader {
             }
             result.values[window.process.pid] = second
             result.fullScreen.merge(reader.fullScreen) { _, new in new }
+            result.fullscreenToolbars.merge(FullscreenToolbarEvidence.matchingReads(toolbars, reader.fullscreenToolbars)) { _, new in new }
         }
         return result
     }
@@ -322,6 +326,12 @@ struct Reader {
             if observed.canWitnessCurrentSpace, entry.process.pid != request.parentPID,
                activeBefore.contains(entry.windowID), activeAfter.contains(entry.windowID) {
                 candidates.append(.init(number: entry.windowID, displayID: display.id, globalFrame: data.globalFrame, witness: .appKitActiveList))
+            }
+        }
+        if stable, ax.status == .available, request.fixtureWindows == nil, !list.limited {
+            let owners = FullscreenToolbarEvidence.owners(in: windows, toolbars: ax.fullscreenToolbars)
+            for index in windows.indices {
+                if let number = windows[index].metadata?.number { windows[index].metadata?.fullscreenToolbarOwner = owners[number] }
             }
         }
         let rows = boundary?.confirmedRows(displays: before.displays, separateSpaces: before.separateSpaces,

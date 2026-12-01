@@ -27,7 +27,8 @@ extension DesktopSnapshot {
                   display.frame.geometry.intersection(m.globalFrame.geometry) == m.globalFrame.geometry,
                   let coverage = m.globalFrame.geometry.intersection(workArea),
                   coverage.componentError(from: workArea) <= 2,
-                  visible.allSatisfy({ ($0.metadata?.frontToBack ?? -1) >= m.frontToBack })
+                  visible.allSatisfy({ ($0.metadata?.frontToBack ?? -1) >= m.frontToBack ||
+                      $0.isToolbarSurface(of: candidate, identity: window) })
             else { return .unknown }
             return .native(window: window)
         }
@@ -53,5 +54,28 @@ extension DesktopSnapshot {
               m.axStandardWindowNumber == m.number, let launch = m.launchMicroseconds, launch > 0,
               let element = m.element else { return nil }
         return .init(pid: m.pid, launch: launch, number: m.number, element: element)
+    }
+}
+
+extension WindowObservation {
+    /// AppKit can draw a native window's toolbar in a separate layer-zero CG
+    /// window. Only the reader's explicit AX parent receipt permits that surface
+    /// in front of its own fullscreen owner; geometry alone is never sufficient.
+    func isToolbarSurface(of candidate: WindowObservation, identity: ManagedWindowID) -> Bool {
+        guard confidence == .unknown, displayID == candidate.displayID,
+              let m = metadata, let parent = candidate.metadata,
+              m.fullscreenToolbarOwner == identity, m.number != identity.number,
+              m.pid == identity.pid, m.launchMicroseconds == identity.launch,
+              parent.pid == identity.pid, parent.launchMicroseconds == identity.launch,
+              parent.number == identity.number, parent.element == identity.element,
+              parent.axStandardWindowNumber == parent.number, parent.fullScreen == true,
+              parent.minimized == false, parent.presentation == .confirmed,
+              candidate.confidence == .geometryOnly || candidate.confidence == .corroboratedMetadata,
+              m.element == nil, m.axFrame == nil, m.axStandardWindowNumber == nil,
+              m.fullScreen == nil, m.minimized == nil, m.isOnscreen == true, m.onActiveDesktop == true,
+              m.globalFrame != parent.globalFrame,
+              parent.globalFrame.geometry.intersection(m.globalFrame.geometry) == m.globalFrame.geometry
+        else { return false }
+        return true
     }
 }

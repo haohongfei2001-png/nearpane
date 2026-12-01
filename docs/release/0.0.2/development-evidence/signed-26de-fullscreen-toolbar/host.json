@@ -1,0 +1,13 @@
+{
+  "status": "ORDINARY_SIGNED_HOST_READY_NOT_PRODUCT_PASS",
+  "pid": 26667,
+  "app": "/private/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+  "runtimeApp": "/tmp/nearpane-public-0.0.2-107-26de1d48713d/Nearpane.app",
+  "hostSHA256": "dc109ab1c3fd54270cbd34a17032f7330788de05e4dce8be7e3b9221b6a79987",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "profileRoot": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.18uyi24i/home/Library/Application Support/Nearpane Alpha Profiles",
+  "generation": "1d4e6104-f5cd-4152-ba4b-9f5fa76fda24",
+  "avoidanceExplicitlyDisabledInIsolatedUI": true,
+  "kit": "/Users/hhf/Library/Caches/nearpane-native-acceptance.boundary107.18uyi24i/kit",
+  "output": "/private/tmp/nearpane-v002-fullscreen26-ccxfhcp4"
+}

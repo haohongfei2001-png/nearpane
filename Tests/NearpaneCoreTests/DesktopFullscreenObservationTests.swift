@@ -51,6 +51,56 @@ struct DesktopFullscreenObservationTests {
         #expect(observe(fixture.sample([])) == .unknown)
     }
 
+    func toolbar(owner: ManagedWindowID?, pid: Int32 = 120, launch: UInt64 = 995,
+                 display: String = "portrait", frame: SurfaceRect? = nil, number: UInt32 = 8) -> WindowObservation {
+        let parent = fixture.portrait.frame
+        let rect = frame ?? SurfaceRect(x: parent.x, y: parent.y + 20, width: parent.width, height: 52)
+        return .init(id: "toolbar-\(number)", displayID: display,
+            bounds: .init(x: rect.x - parent.x, y: rect.y - parent.y, width: rect.width, height: rect.height),
+            membership: .unknown, confidence: .unknown,
+            metadata: .init(number: number, pid: pid, launchMicroseconds: launch, element: nil,
+                globalFrame: rect, frontToBack: 0, minimized: nil, fullScreen: nil, isOnscreen: true,
+                onActiveDesktop: true, fullscreenToolbarOwner: owner))
+    }
+
+    @Test func explicitlyOwnedNativeToolbarDoesNotHideItsFullscreenBoardOrGrantManagement() throws {
+        let main = window(full: true, z: 1)
+        let element = try #require(main.metadata?.element)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let chrome = toolbar(owner: owner)
+        var snapshot = fixture.sample([chrome, main]); snapshot.scopes = []; snapshot.native?.spaces = .disabled
+        #expect(snapshot.isStructurallyValid)
+        #expect(observe(snapshot) == .native(window: owner))
+        #expect(snapshot.windows.count == 2 && snapshot.native?.rows.isEmpty == true)
+        #expect(ManagedWindowID(chrome) == nil && !chrome.canWitnessCurrentSpace)
+        #expect(!snapshot.capabilities.spaceSwitching && !snapshot.capabilities.windowActivation)
+        let decoded = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(observe(decoded) == .native(window: owner))
+
+        // Old readers and unproved geometry keep their existing unknown result.
+        snapshot.windows[0].metadata?.fullscreenToolbarOwner = nil
+        let legacy = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONEncoder().encode(snapshot))
+        #expect(observe(legacy) == .unknown)
+    }
+
+    @Test func toolbarReceiptCannotAuthorizeAnotherOwnerGenerationWindowDisplayOrOrdinarySurface() throws {
+        let main = window(full: true, z: 1)
+        let element = try #require(main.metadata?.element)
+        let owner = ManagedWindowID(pid: 120, launch: 995, number: 7, element: element)
+        let incorrect = [toolbar(owner: nil), toolbar(owner: owner, pid: 121), toolbar(owner: owner, launch: 996),
+            toolbar(owner: .init(pid: 120, launch: 995, number: 9, element: element)),
+            toolbar(owner: .init(pid: 120, launch: 995, number: 7, element: UUID())),
+            toolbar(owner: owner, display: fixture.landscape.id),
+            toolbar(owner: owner, frame: .init(x: -810, y: 20, width: 800, height: 52))]
+        for chrome in incorrect { #expect(observe(fixture.sample([chrome, main])) == .unknown) }
+        var standard = window(full: false, number: 8, axNumber: 8)
+        standard.metadata?.fullscreenToolbarOwner = owner
+        #expect(observe(fixture.sample([standard, main])) == .unknown)
+        #expect(observe(fixture.sample([toolbar(owner: owner), window(full: false, z: 1)])) == .unknown)
+        let second = window(full: true, number: 9, axNumber: 9, z: 2)
+        #expect(observe(fixture.sample([toolbar(owner: owner), main, second])) == .unknown)
+    }
+
     @Test func matchingSmallFramesAndAnAXFullscreenFlagCannotExposeToolsOnTheDesktop() throws {
         let thumbnail = SurfaceRect(x: -64, y: 602, width: 49, height: 76)
         for stageManager in [true, false] {
