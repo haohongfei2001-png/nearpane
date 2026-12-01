@@ -7,6 +7,7 @@ on:
       zip_asset: {required: true, type: string}
       zip_sha: {required: true, type: string}
       frozen_source: {required: true, type: string}
+      startup_only: {default: false, type: boolean}
 
 jobs:
   actual-upgrade:
@@ -32,7 +33,11 @@ jobs:
           TARGET_ZIP_SHA256: ${{ inputs.zip_sha }}
           TARGET_SOURCE: ${{ inputs.frozen_source }}
           NEARPANE_PUBLIC_PRESET: spaces-r4
-        run: python3 -B scripts/acceptance/r4_sparkle_cloud.py measure --frozen-source build/frozen-sparkle-source
+          STARTUP_ONLY: ${{ inputs.startup_only }}
+        run: |
+          args=()
+          if [[ "$STARTUP_ONLY" == "true" ]]; then args+=(--startup-only); fi
+          python3 -B scripts/acceptance/r4_sparkle_cloud.py measure --frozen-source build/frozen-sparkle-source "${args[@]}"
       - name: Retain only redacted measurements
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

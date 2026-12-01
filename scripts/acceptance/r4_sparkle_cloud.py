@@ -566,9 +566,24 @@ def measure(args):
             work.mkdir()
             evidence = private_root / "profile-observations"
             evidence.mkdir(mode=0o700)
-            metadata, _ = split_renewal(
-                git_api(f"releases/{rid}", token=token), source, int(os.environ["GITHUB_RUN_ID"])
-            )
+            remote = git_api(f"releases/{rid}", token=token)
+            enrolled_run = int(os.environ["GITHUB_RUN_ID"])
+            if args.startup_only:
+                prefix = f"private-r4-sparkle-baseline-{source[:12]}-"
+                matches = [
+                    re.fullmatch(re.escape(prefix) + r"([0-9]+)\.zip", row["name"]) for row in remote["assets"]
+                ]
+                (previous,) = [int(m.group(1)) for m in matches if m]
+                prior_run = git_api(f"actions/runs/{previous}", token=token)
+                require(
+                    prior_run.get("conclusion") == "failure"
+                    and prior_run["event"] == "workflow_dispatch"
+                    and prior_run["head_branch"] == "pro/independent-stage-engine-20261126"
+                    and prior_run["path"] == ".github/workflows/public-release-000.yml",
+                    "Require the completed original R4 measurement",
+                )
+                enrolled_run = previous
+            metadata, _ = split_renewal(remote, source, enrolled_run)
             bound, feed, row = metadata_inputs(metadata, source, zip_id, zip_sha, rid)
             packet = work / "packet.zip"
             git_api(f"releases/assets/{row['id']}", token=token, destination=packet)
@@ -615,18 +630,16 @@ def measure(args):
                 and not os.path.lexists(upgrade.APP),
                 "Wrong engineering baseline tree",
             )
-            if remaining(release.info(low / "Nearpane.app")["SUFeedURL"]) < 120:
+            if args.startup_only or remaining(release.info(low / "Nearpane.app")["SUFeedURL"]) < 120:
                 stage = "await-signed-baseline-for-this-assigned-runner"
-                source_zip, binding = replacement_for_runner(
-                    work, token, bound, feed, row, record, int(os.environ["GITHUB_RUN_ID"])
-                )
+                source_zip, binding = replacement_for_runner(work, token, bound, feed, row, record, enrolled_run)
                 low = work / "refreshed-low"
                 low.mkdir()
                 upgrade.cmd("/usr/bin/ditto", "-x", "-k", source_zip, low)
                 release.bundle_signature(low / "Nearpane.app", upgrade.HOST, distribution=True)
                 require(
                     release.inventory_digest(low / "Nearpane.app") == binding["tree"]
-                    and remaining(release.info(low / "Nearpane.app")["SUFeedURL"]) >= 60,
+                    and (args.startup_only or remaining(release.info(low / "Nearpane.app")["SUFeedURL"]) >= 60),
                     "Fresh signed lower Host is unusable",
                 )
             upgrade.cmd("/usr/bin/ditto", low / "Nearpane.app", upgrade.APP)
@@ -645,6 +658,13 @@ def measure(args):
             require(before["before"]["moduleState"]["installed"], "Missing real prior module/profile")
             upgrade.dump(evidence / "before.json", before)
             safe_copy(evidence / "before.json")
+            if args.startup_only:
+                import r4_sparkle_startup
+
+                stage = "original-process-window-readback"
+                r4_sparkle_startup.observe(session, old, OUTPUT)
+                stage = "startup-readback-complete"
+                return {"scope": "startup-readback-only", "qualificationGranted": False}
             stage = "observe-ready-update"
             live = session.start(old)
             upgrade.cmd("/usr/bin/open", upgrade.APP)
@@ -696,7 +716,9 @@ def main():
     renew_parser.add_argument("--notary-profile", required=True)
     renew_parser.add_argument("--plan", type=Path, required=True)
     renew_parser.add_argument("--candidate", type=Path, required=True)
-    for parser in (t, renew_parser, sub.add_parser("measure")):
+    measure_parser = sub.add_parser("measure")
+    measure_parser.add_argument("--startup-only", action="store_true")
+    for parser in (t, renew_parser, measure_parser):
         parser.add_argument("--frozen-source", type=Path, required=True)
     args = p.parse_args()
     try:

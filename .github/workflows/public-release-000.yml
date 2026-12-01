@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke, r4-installation-smoke, r4-private-sparkle, r4-public-profile-upgrades]
+        options: [candidate, installation-smoke, r4-installation-smoke, r4-sparkle-startup, r4-private-sparkle, r4-public-profile-upgrades]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (installation or private Sparkle)
@@ -190,7 +190,7 @@ jobs:
       module_packet_sha: ${{ inputs.module_packet_sha256 }}
 
   r4-private-sparkle:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'r4-private-sparkle' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'r4-private-sparkle' || inputs.validation_mode == 'r4-sparkle-startup') }}
     permissions: {contents: write}
     uses: ./.github/workflows/r4-private-sparkle.yml
     with:
@@ -198,6 +198,7 @@ jobs:
       zip_asset: ${{ inputs.dmg_asset_id }}
       zip_sha: ${{ inputs.dmg_sha256 }}
       frozen_source: ${{ inputs.expected_source }}
+      startup_only: ${{ inputs.validation_mode == 'r4-sparkle-startup' }}
 
   installation-smoke:
     if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'installation-smoke' || inputs.validation_mode == 'r4-installation-smoke') }}
