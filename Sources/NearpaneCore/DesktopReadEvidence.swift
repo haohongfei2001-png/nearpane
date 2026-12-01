@@ -177,10 +177,12 @@ public struct EmptyDesktopReadDiagnostic: Equatable, Codable, Sendable {
         public let layer: Int?
         public let alpha: Double?
         public let frame: SurfaceRect?
+        public let sharing: Int?
         public init(read: String, reason: String, displayID: String? = nil, index: Int,
-                    number: UInt32?, pid: Int32?, layer: Int?, alpha: Double?, frame: SurfaceRect?) {
+                    number: UInt32?, pid: Int32?, layer: Int?, alpha: Double?, frame: SurfaceRect?, sharing: Int? = nil) {
             self.read = read; self.reason = reason; self.displayID = displayID; self.index = index
             self.number = number; self.pid = pid; self.layer = layer; self.alpha = alpha; self.frame = frame
+            self.sharing = sharing
         }
     }
     public var reasons: [String: String] = [:]
