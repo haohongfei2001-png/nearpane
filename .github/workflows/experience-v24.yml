@@ -65,6 +65,13 @@ jobs:
       - name: Exercise the real native board in an isolated profile
         if: ${{ success() }}
         run: python3 -B scripts/acceptance/experience-v24.py build/debug/Nearpane.app --empty-desktop
+      - name: Record read-only system-surface identities after native acceptance
+        if: ${{ always() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          mkdir -p build/experience-v24
+          xcrun swift scripts/acceptance/ci-system-surfaces.swift > build/experience-v24/system-surfaces-postmortem.json 2> build/experience-v24/system-surfaces-postmortem.log
       - name: Recheck inherited desktop capture contracts
         if: ${{ success() }}
         run: python3 -B scripts/acceptance/experience-v23.py build/debug/Nearpane.app --output build/experience-v24/desktop-native
