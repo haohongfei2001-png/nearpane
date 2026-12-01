@@ -301,8 +301,9 @@ import RiftletCore
             }
         }
         func picture(_ name: String, _ window: NSWindow) async throws {
-            var image = try await UnifiedWorkbenchAcceptance.capture(window, name: name, to: output)
-            try require(name + "-WindowServer-image", image["method"] as? String == "WindowServer screencapture")
+            var image = try await captureNativePicture(window, name: name, to: output)
+            try require(name + "-WindowServer-image", image["method"] as? String == "WindowServer SCScreenshotManager" &&
+                image["windowServerVisible"] as? Bool == true && image["renderFallback"] as? Bool == false)
             image["nativeFrame"] = NSStringFromRect(window.frame)
             pictures.append(image)
         }
@@ -668,6 +669,93 @@ import RiftletCore
             return
         }
         throw Failure("The visible control did not stabilize: " + identifier)
+    }
+
+    /// Read the real compositor surface without changing the production panel's
+    /// sharing policy. The legacy screencapture -l path can reject sharingType.none;
+    /// a view render is never evidence for the fullscreen rail or its boards.
+    private static func captureNativePicture(_ window: NSWindow, name: String,
+                                             to output: URL) async throws -> [String: Any] {
+        guard let view = window.contentView else { throw Failure("Missing native content view: " + name) }
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        try await Task.sleep(for: .milliseconds(400))
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+
+        struct Sample {
+            let number: Int
+            let appKit: CGRect
+            let quartz: CGRect
+            let scale: CGFloat
+            let sharing: UInt
+        }
+        func close(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) <= 1 && abs(a.minY - b.minY) <= 1 &&
+                abs(a.width - b.width) <= 1 && abs(a.height - b.height) <= 1
+        }
+        func sample() throws -> Sample {
+            guard window.isVisible, window.alphaValue > 0, window.windowNumber > 0,
+                  window.contentView === view, window.backingScaleFactor > 0,
+                  let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] else {
+                throw Failure("Native window is no longer visible: " + name)
+            }
+            let matches = rows.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == window.windowNumber &&
+                ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }
+            guard matches.count == 1, let row = matches.first,
+                  ((row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 0) > 0,
+                  let values = row[kCGWindowBounds as String] as? [String: Any],
+                  let quartz = CGRect(dictionaryRepresentation: values as CFDictionary),
+                  quartz.width > 0, quartz.height > 0, !quartz.isInfinite, !quartz.isNull else {
+                throw Failure("WindowServer has no unambiguous visible owned window: " + name)
+            }
+            guard let primary = NSScreen.screens.first else { throw Failure("No primary display for native geometry") }
+            let frame = window.frame
+            let expected = CGRect(x: frame.minX, y: primary.frame.maxY - frame.maxY, width: frame.width, height: frame.height)
+            guard close(quartz, expected) else { throw Failure("AppKit and WindowServer geometry disagree: " + name) }
+            return .init(number: window.windowNumber, appKit: frame, quartz: quartz,
+                         scale: window.backingScaleFactor, sharing: window.sharingType.rawValue)
+        }
+        func unchanged(_ current: Sample, from first: Sample) -> Bool {
+            current.number == first.number && current.appKit == first.appKit &&
+                close(current.quartz, first.quartz) && current.scale == first.scale && current.sharing == first.sharing
+        }
+
+        let before = try sample()
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        let sources = content.windows.filter { Int($0.windowID) == before.number && $0.owningApplication?.processID == getpid() }
+        guard sources.count == 1, let source = sources.first, source.isOnScreen,
+              close(source.frame, before.quartz), unchanged(try sample(), from: before) else {
+            throw Failure("The owned ScreenCaptureKit source changed before capture: " + name)
+        }
+        let configuration = SCStreamConfiguration()
+        configuration.width = max(1, Int((before.appKit.width * before.scale).rounded()))
+        configuration.height = max(1, Int((before.appKit.height * before.scale).rounded()))
+        configuration.showsCursor = false
+        configuration.ignoreShadowsSingleWindow = true
+        let image = try await SCScreenshotManager.captureImage(
+            contentFilter: SCContentFilter(desktopIndependentWindow: source), configuration: configuration)
+        let after = try sample()
+        guard unchanged(after, from: before), image.width == configuration.width, image.height == configuration.height,
+              image.width > 20, image.height > 20 else {
+            throw Failure("The compositor image did not retain its observed window and geometry: " + name)
+        }
+        let file = name + ".png", target = output.appendingPathComponent(file)
+        guard let destination = CGImageDestinationCreateWithURL(target as CFURL, "public.png" as CFString, 1, nil) else {
+            throw Failure("Compositor PNG output is unavailable: " + name)
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw Failure("Compositor PNG encoding failed: " + name) }
+        let data = try Data(contentsOf: target)
+        return ["file": file, "method": "WindowServer SCScreenshotManager", "renderFallback": false,
+                "windowNumber": before.number, "ownerPID": getpid(), "windowServerVisible": true,
+                "windowServerVisibleBeforeAndAfter": true, "geometryStableBeforeAndAfter": true,
+                "quartzFrameBefore": NSStringFromRect(before.quartz), "quartzFrameAfter": NSStringFromRect(after.quartz),
+                "sharingTypeUnchanged": true, "sharingType": before.sharing,
+                "contentWidth": view.bounds.width, "contentHeight": view.bounds.height,
+                "pixelsWide": image.width, "pixelsHigh": image.height, "backingScale": before.scale,
+                "appearance": window.effectiveAppearance.name.rawValue,
+                "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()]
     }
 
     private static func clickWithKeyframes(_ identifier: String, in window: NSWindow,

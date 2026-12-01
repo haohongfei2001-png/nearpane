@@ -242,12 +242,17 @@ import RiftletCapture
             panel.convertToScreen(scroll.contentView.convert(scroll.contentView.bounds, to: nil))
         }
         func observeFeedback(_ phase: String, in panel: NSWindow, scroll: NSScrollView,
-                             originalPanelHeight: CGFloat, latest: Bool,
+                             originalPanelHeight: CGFloat, originalRequestedHeight: CGFloat, latest: Bool,
                              anchor: WarehouseViewport.Item? = nil) async throws {
             let expectedViewport: CGFloat = latest ? 52 : 144
+            // EdgeWindowController retains the requested and accepted frame:
+            // AppKit may round the original fractional placement by one point.
+            // Require the exact requested growth and the actual unchanged clip;
+            // bound only that native outer-frame rounding, not the visible cells.
             try await settle(phase + "-layout") {
                 modules.tray.feedbackHeight == WorkbenchVisualPolicy.trayFeedbackHeight &&
-                    abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.75 &&
+                    abs((edge.requestedFrame?.height ?? -1) - originalRequestedHeight - WorkbenchVisualPolicy.trayFeedbackHeight) < 0.01 &&
+                    abs(panel.frame.height - originalPanelHeight - WorkbenchVisualPolicy.trayFeedbackHeight) <= 1.01 &&
                     abs(clipFrame(scroll, in: panel).height - expectedViewport) < 0.75
             }
             guard modules.tray.captureSelection == nil, let message = modules.tray.issue,
@@ -272,6 +277,9 @@ import RiftletCapture
                 frame.contains(footer) && !feedback.isEmpty && !feedback.intersects(clip) &&
                 (latest ? viewport.cameraOnlyEntry && controlsContained : !viewport.cameraVisible && anchor.map { viewport.retains($0) } == true),
                 detail: ["feedbackPixelRegion": NSStringFromRect(feedback), "clipFrame": NSStringFromRect(clip),
+                         "originalNativePanelHeight": originalPanelHeight, "originalRequestedHeight": originalRequestedHeight,
+                         "requestedHeight": edge.requestedFrame?.height ?? -1, "actualNativeHeight": frame.height,
+                         "maximumNativeOuterFrameRounding": 1.01,
                          "footerFrame": NSStringFromRect(footer), "expectedMessage": message,
                          "textSemanticReview": "Required on the retained unmodified native image",
                          "cameraFrame": camera.map(NSStringFromRect) ?? "not visible", "retiredFileControlAbsent": retiredFileControl == nil,
@@ -332,13 +340,15 @@ import RiftletCapture
             guard CGPreflightScreenCaptureAccess() else { throw Failure("Screen capture permission unavailable; no synthetic PASS or permission bypass") }
             guard CGPreflightPostEventAccess() else { throw Failure("Desktop input permission unavailable; no direct window dispatch substituted") }
             let emptyPanelHeight = panel.frame.height
+            guard let emptyRequestedHeight = edge.requestedFrame?.height else { throw Failure("Native requested frame missing") }
             try settingsFeedback("empty-feedback")
             try await observeFeedback("02-empty-feedback-separated", in: panel, scroll: emptyScroll,
-                                      originalPanelHeight: emptyPanelHeight, latest: true)
+                                      originalPanelHeight: emptyPanelHeight, originalRequestedHeight: emptyRequestedHeight, latest: true)
             try await click("tray-camera-entry", in: panel)
             try await settle("feedback-physical-default-entry") {
                 modules.tray.captureSelection == .window && modules.tray.feedbackHeight == 0 &&
-                    abs(panel.frame.height - emptyPanelHeight) < 0.75 &&
+                    abs((edge.requestedFrame?.height ?? -1) - emptyRequestedHeight) < 0.01 &&
+                    abs(panel.frame.height - emptyPanelHeight) <= 1.01 &&
                     UnifiedWorkbenchAcceptance.nativeControlFrame("tray-capture-cancel", in: panel) != nil
             }
             try await picture("02-feedback-default-window-cancel", panel)
@@ -631,9 +641,11 @@ import RiftletCapture
                 detail: expired.receipt)
             try await picture("08-expired-history-retained", panel)
             let historyPanelHeight = panel.frame.height
+            guard let historyRequestedHeight = edge.requestedFrame?.height else { throw Failure("History native requested frame missing") }
             try settingsFeedback("history-feedback")
             try await observeFeedback("09-history-feedback-separated", in: panel, scroll: scroll,
-                                      originalPanelHeight: historyPanelHeight, latest: false, anchor: anchor)
+                                      originalPanelHeight: historyPanelHeight, originalRequestedHeight: historyRequestedHeight,
+                                      latest: false, anchor: anchor)
             // Return through real scrolling/input so this scoped error cannot
             // leak into the separately executed visual-layout fixture.
             try await scrollWarehouse(scroll, in: panel, towardHistory: false) {
