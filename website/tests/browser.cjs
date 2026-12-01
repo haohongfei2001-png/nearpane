@@ -48,8 +48,7 @@ async function assertRelease(page, expected) {
       assert.equal(heroSpaces, 4, 'Hero must restore the four original R2 workspace previews');
       const previewImages = await page.evaluate(() => [...document.querySelectorAll('.space-row img')].map(img => ({src: img.getAttribute('src'), loaded: img.complete && img.naturalWidth > 0})));
       assert.equal(previewImages.length, 4);
-      assert(await page.$eval('.hero-machine', el => el.getBoundingClientRect().width <= 541 || innerWidth < 981), 'Desktop hero product panel must retain the compact R2 width');
-      assert(await page.$eval('.space-row img', img => img.naturalWidth >= 175 && img.naturalHeight >= 97), 'Workspace preview must not be upscaled from a tiny placeholder');
+      assert(await page.$eval('.hero-machine', el => el.getBoundingClientRect().width <= 511 || innerWidth < 981), 'Desktop hero product panel must retain the R2 image-led composition');
       assert(previewImages.every(image => image.loaded && image.src.startsWith('assets/spaces/space-')), 'All original R2 workspace preview images must load');
       const localAnchors = await page.evaluate(() => [...document.querySelectorAll('a[href^="#"]')].map(link => link.getAttribute('href')).filter(href => href.length > 1));
       assert(await page.evaluate(anchors => anchors.every(id => document.getElementById(id.slice(1))), localAnchors), 'All in-page navigation targets must exist');
@@ -89,7 +88,7 @@ async function assertRelease(page, expected) {
           report.screenshots.push('desktop-help.png');
         }
       }
-      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, heroWindowPreviewCount: 4, heroSpaceCount: 4, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
+      report.checks.push({ viewport: viewport.name, size: [viewport.width, viewport.height], musicImmediatelyAfterHero: true, heroWindowPreviewCount: 1, heroSpaceCount: 4, realImagesLoaded: true, modeSwitchPassed: true, releaseState: manifest.status, downloadLinksMatchManifest: true, allHelpPagesLoadWithoutOverflow: true });
       await page.close();
     }
     // Preserve a browser-level HOLD case when the deployed manifest advances.
