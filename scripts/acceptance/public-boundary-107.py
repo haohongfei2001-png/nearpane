@@ -472,14 +472,22 @@ class Runner:
     def minimized_quit(self):
         self.target_action("minimize-first")
         deadline = time.monotonic() + 8
+        failures = []
         while time.monotonic() < deadline:
             try:
                 observed_frames(self.observe(), self.applied, minimized_index=0)
                 break
-            except RuntimeError:
+            except RuntimeError as error:
+                failures.append(str(error))
                 time.sleep(.2)
         else:
-            raise RuntimeError("The owned first window did not actually minimize")
+            # A native observation refusal is not proof that AppKit failed to
+            # minimize. Preserve the precise last failure and all refusal reasons.
+            self.receipt["minimizedObservationFailure"] = {
+                "attempts": len(failures), "reasons": sorted(set(failures)),
+                "lastError": failures[-1] if failures else "No observation was obtained"}
+            raise RuntimeError("The owned minimized window could not be verified: " +
+                               self.receipt["minimizedObservationFailure"]["lastError"])
         require(self.journal() == self.managed_journal, "Minimizing the window lost its recovery obligation")
         self.passed("real-minimized-window-remains-in-the-production-journal")
         self.normal_quit("single-normal-quit")

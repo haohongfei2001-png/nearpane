@@ -7,7 +7,16 @@ import Darwin
 import Foundation
 import Security
 
-private struct Refusal: Error { let reason: String; init(_ reason: String) { self.reason = reason } }
+private struct Refusal: Error {
+    let reason: String
+    // Errors cross the async main boundary. Store only Sendable encoded data;
+    // the receipt decodes the owned-window diagnostics after the refusal.
+    let observation: Data?
+    init(_ reason: String, observation: [String: Any]? = nil) {
+        self.reason = reason
+        self.observation = observation.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+    }
+}
 
 @main @MainActor struct BoundaryNative {
     static func attribute(_ element: AXUIElement, _ key: String) -> CFTypeRef? {
@@ -175,28 +184,96 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
     static func observeTarget(_ request: [String: Any]) throws -> [String: Any] {
         let (app, manifest) = try target(request), identity = try pin(app)
         guard let windows = manifest["windows"] as? [[String: Any]], windows.count == 2 else { throw Refusal("ownedTargetCountChanged") }
-        let root = AXUIElementCreateApplication(app.processIdentifier)
-        _ = AXUIElementSetMessagingTimeout(root, 0.3)
-        guard let elements = attribute(root, kAXWindowsAttribute) as? [AXUIElement], elements.count <= 8 else { throw Refusal("ownedAXWindowsUnavailable") }
         var observed: [[String: Any]] = []
+        var diagnostics: [[String: Any]] = []
         for window in windows {
             guard let number = (window["windowID"] as? NSNumber)?.uint32Value,
                   let identifier = window["identifier"] as? String, let title = window["title"] as? String else { throw Refusal("ownedManifestMalformed") }
-            let matches = elements.filter {
-                attribute($0, kAXIdentifierAttribute) as? String == identifier || attribute($0, kAXTitleAttribute) as? String == title
+            var detail: [String: Any] = ["manifestWindowNumber": number, "manifestIdentifier": identifier,
+                "manifestMinimized": window["minimized"] ?? NSNull(),
+                "manifestNativeFullscreen": window["nativeFullscreen"] ?? NSNull(),
+                "manifestUptime": manifest["uptime"] ?? NSNull(), "target": identity]
+            // Read the exact WindowServer row even if AX subsequently refuses.
+            // No other window's title, owner name or pixels are collected.
+            let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]]
+            let exact = rows?.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number } ?? []
+            detail["cgReadSucceeded"] = rows != nil
+            detail["cgExactRows"] = exact.map { cg -> [String: Any] in
+                var value: [String: Any] = [:]
+                for key in [kCGWindowNumber, kCGWindowOwnerPID, kCGWindowLayer, kCGWindowIsOnscreen, kCGWindowAlpha] {
+                    value[key as String] = cg[key as String] ?? NSNull()
+                }
+                if let bounds = cg[kCGWindowBounds as String] as? NSDictionary,
+                   let frame = CGRect(dictionaryRepresentation: bounds), numbers(frame).allSatisfy(\.isFinite) {
+                    value["frame"] = numbers(frame)
+                } else { value["frame"] = NSNull() }
+                return value
             }
-            guard matches.count == 1, let element = matches.first else { throw Refusal("ownedAXWindowNotUnique") }
-            var pid: pid_t = 0
-            guard AXUIElementGetPid(element, &pid) == .success, pid == app.processIdentifier,
-                  attribute(element, kAXRoleAttribute) as? String == kAXWindowRole,
-                  attribute(element, kAXSubroleAttribute) as? String == kAXStandardWindowSubrole else { throw Refusal("ownedAXWindowIdentityChanged") }
-            guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]] else { throw Refusal("WindowServerReadFailed") }
-            let exact = rows.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == number }
-            guard exact.count <= 1, exact.isEmpty || (exact[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == app.processIdentifier else { throw Refusal("ownedWindowServerOwnerChanged") }
+            guard rows != nil else { throw Refusal("WindowServerReadFailed", observation: detail) }
+            guard exact.count <= 1, exact.isEmpty || (exact[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == app.processIdentifier else {
+                throw Refusal("ownedWindowServerOwnerChanged", observation: detail)
+            }
+            var attempts: [[String: Any]] = []
+            var selected: (AXUIElement, [String: Any])?
+            var reason = "ownedAXWindowsUnavailable"
+            // AppKit can invalidate an AX object during miniaturization. Discard
+            // it and obtain one fresh array; a retry still needs every original
+            // positive identity predicate. Unknown roles never become a pass.
+            for attempt in 0..<2 {
+                _ = try pinned(identity)
+                let root = AXUIElementCreateApplication(app.processIdentifier)
+                _ = AXUIElementSetMessagingTimeout(root, 0.3)
+                var raw: CFTypeRef?
+                let status = AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw)
+                let elements = raw as? [AXUIElement]
+                var sample: [String: Any] = ["attempt": attempt, "uptime": ProcessInfo.processInfo.systemUptime,
+                    "windowsStatus": status.rawValue, "windowCount": elements?.count as Any? ?? NSNull()]
+                if status == .success, let elements, elements.count <= 8 {
+                    let values = elements.enumerated().map { index, element -> [String: Any] in
+                        _ = AXUIElementSetMessagingTimeout(element, 0.06)
+                        var owner: pid_t = 0
+                        let ownerStatus = AXUIElementGetPid(element, &owner)
+                        var value: [String: Any] = ["index": index, "elementHash": String(CFHash(element)),
+                            "pidStatus": ownerStatus.rawValue, "pid": owner]
+                        for key in [kAXIdentifierAttribute, kAXTitleAttribute, kAXRoleAttribute,
+                                    kAXSubroleAttribute, kAXMinimizedAttribute, "AXFullScreen"] {
+                            var rawValue: CFTypeRef?
+                            let code = AXUIElementCopyAttributeValue(element, key as CFString, &rawValue)
+                            value[key + "Status"] = code.rawValue
+                            if code == .success, let text = rawValue as? String { value[key] = text }
+                            else if code == .success, let boolean = rawValue as? Bool { value[key] = boolean }
+                            else { value[key] = NSNull() }
+                        }
+                        value["axFrame"] = axFrame(element) as Any? ?? NSNull()
+                        return value
+                    }
+                    sample["elements"] = values
+                    let matches = values.indices.filter {
+                        values[$0][kAXIdentifierAttribute] as? String == identifier || values[$0][kAXTitleAttribute] as? String == title
+                    }
+                    sample["matchingIndices"] = matches
+                    reason = "ownedAXWindowNotUnique"
+                    if matches.count == 1, let index = matches.first {
+                        let value = values[index]
+                        reason = "ownedAXWindowIdentityChanged"
+                        if value["pidStatus"] as? Int32 == AXError.success.rawValue,
+                           value["pid"] as? Int32 == app.processIdentifier,
+                           value[kAXRoleAttribute] as? String == kAXWindowRole,
+                           value[kAXSubroleAttribute] as? String == kAXStandardWindowSubrole {
+                            selected = (elements[index], value)
+                        }
+                    }
+                } else { reason = "ownedAXWindowsUnavailable" }
+                attempts.append(sample)
+                if selected != nil { break }
+            }
+            detail["axAttempts"] = attempts
+            guard let (element, value) = selected else { throw Refusal(reason, observation: detail) }
+            diagnostics.append(detail)
             var row: [String: Any] = ["windowID": number, "identifier": identifier,
                 "axFrame": axFrame(element) as Any? ?? NSNull(),
-                "axFullscreen": attribute(element, "AXFullScreen") as? Bool as Any? ?? NSNull(),
-                "axMinimized": attribute(element, kAXMinimizedAttribute) as? Bool as Any? ?? NSNull(),
+                "axFullscreen": value["AXFullScreen"] ?? NSNull(),
+                "axMinimized": value[kAXMinimizedAttribute] ?? NSNull(),
                 "cgPresent": exact.count == 1, "cgOnScreen": false,
                 "cgFrame": NSNull(), "appKitMinimized": window["minimized"] ?? NSNull()]
             if let cg = exact.first, let bounds = cg[kCGWindowBounds as String] as? NSDictionary,
@@ -209,7 +286,7 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
         _ = try pinned(identity)
         return ["target": identity, "windows": observed, "targetCommand": manifest["command"] ?? "",
                 "geometryMutatorsAfterInitialPlacement": manifest["geometryMutatorsAfterInitialPlacement"] ?? NSNull(),
-                "uptime": ProcessInfo.processInfo.systemUptime]
+                "uptime": ProcessInfo.processInfo.systemUptime, "observationDiagnostics": diagnostics]
     }
 
     static func run(_ request: [String: Any]) async throws -> [String: Any] {
@@ -314,6 +391,10 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
             receipt["ok"] = true
         } catch {
             receipt["reason"] = (error as? Refusal)?.reason ?? String(describing: error)
+            if let data = (error as? Refusal)?.observation,
+               let observation = try? JSONSerialization.jsonObject(with: data) {
+                receipt["observationDiagnostics"] = observation
+            }
             result = 2
         }
         if let data = try? JSONSerialization.data(withJSONObject: receipt, options: [.sortedKeys]) {
