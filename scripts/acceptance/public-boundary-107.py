@@ -420,7 +420,9 @@ class Runner:
             self.receipt["normalQuitRequests"].append({"label": label, "issued": action.get("issued"),
                 "accepted": action.get("accepted"), "unix": time.time()})
             self.save()
-            require(action.get("issued") and action.get("accepted"), "Normal Host Quit request was refused", Blocked)
+            # Keep the synchronous AppKit result as evidence; completion is the
+            # identity-bound kernel exit below, not the request's Boolean return.
+            require(action.get("issued"), "Normal Host Quit request was not issued", Blocked)
             events = queue.control([], 1, 30)
             require(len(events) == 1, "The normal Host Quit did not finish; no force quit is used")
             event = events[0]

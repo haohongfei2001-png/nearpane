@@ -45,7 +45,7 @@ import Security
                 "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
                 "checks": checks, "pictures": pictures, "productChecksRun": false, "matrixChecksRun": false,
                 "menuInteractionTested": false, "renderFallback": false, "composited": false,
-                "privacy": "Only the measured status-button rectangle; owned opaque cover below the signed system menu strip; every intersecting front surface authenticated before and after capture; no zero-contribution exception",
+                "privacy": "Only the measured status-button rectangle; opaque owned backdrop and signed menu strip; an exact live Apple Screenshot cover may defer to the private crop's glyph check; unknown covers remain refused; no whole-overlay zero-alpha claim",
                 "profile": "Nonce-bound disposable host; no product, Dock, display or appearance preferences changed"]
             if let error { value["error"] = error.localizedDescription }
             try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
@@ -611,8 +611,13 @@ import Security
         return ExperienceV23DesktopPrivacy.verifiedAppleMenuOwner(pid)
     }
 
+    private struct BoundedMenuPrivacyProof {
+        let receipt: [String: Any]
+        let screenshotCovers: [ExperienceV23DesktopPrivacy.MenuScreenshotCover]
+    }
+
     private static func boundedMenuPrivacy(_ surface: StatusSurface, screen: NSScreen,
-                                            backdrop: NSWindow) throws -> [String: Any] {
+                                            backdrop: NSWindow) throws -> BoundedMenuPrivacyProof {
         guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
               let rows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [[String: Any]],
               let index = rows.firstIndex(where: {
@@ -629,6 +634,7 @@ import Security
             throw Failure("Menu-only opaque backdrop does not cover the actual display")
         }
         var coveringMenuObserved = false, admitted: [[String: Any]] = []
+        var screenshotCovers: [ExperienceV23DesktopPrivacy.MenuScreenshotCover] = []
         func obstruction(_ message: String, row: [String: Any]) -> NSError {
             let pointer = NSEvent.mouseLocation
             let layer = (row[kCGWindowLayer as String] as? NSNumber)?.intValue
@@ -665,6 +671,12 @@ import Security
                 throw obstruction("Menu-only front-surface geometry metadata unavailable", row: row)
             }
             guard frame.intersects(rect) else { continue }
+            // Identification only: CG layer alpha is not pixel evidence. The
+            // crop stays private until the same covers and actual glyph pass.
+            if let known = ExperienceV23DesktopPrivacy.menuScreenshotCover(row, display: display) {
+                screenshotCovers.append(known)
+                continue
+            }
             guard boundedSystemMenuWindow(row),
                   let id = (row[kCGWindowNumber as String] as? NSNumber)?.intValue,
                   let pid = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value else {
@@ -676,10 +688,13 @@ import Security
                 alpha >= 0.999 && frame.contains(rect) { coveringMenuObserved = true }
         }
         guard coveringMenuObserved else { throw Failure("The authenticated menu strip no longer covers the button rectangle") }
-        return ["scope": "only measured status-button rectangle", "quartzCaptureRect": NSStringFromRect(rect),
+        let receipt: [String: Any] = ["scope": "only measured status-button rectangle", "quartzCaptureRect": NSStringFromRect(rect),
                 "backdropWindowID": backdrop.windowNumber, "coveringMenuWindowID": surface.menuWindow,
                 "intersectingFrontSurfaces": admitted, "preexistingProductProofUsed": false,
-                "zeroContributionExceptionUsed": false, "persistentPresentationSettingsChanged": false]
+                "knownScreenshotCoversPendingGlyph": screenshotCovers.map(\.receipt),
+                "zeroContributionExceptionUsed": false, "wholeOverlayZeroAlphaClaimed": false,
+                "persistentPresentationSettingsChanged": false]
+        return .init(receipt: receipt, screenshotCovers: screenshotCovers)
     }
 
     private struct StatusSurface: Equatable {
@@ -786,8 +801,13 @@ import Security
         let centeredMask = mask.map { $0 - meanMask }
         let maskVariance = centeredMask.reduce(0) { $0 + $1 * $1 }
         guard meanMask > 0.05, meanMask < 0.8, maskVariance > 1 else { throw Failure("Installed status-image mask has no valid glyph") }
-        let luminance = stride(from: 0, to: nativeBytes.count, by: 4).map { offset in
-            (Double(nativeBytes[offset]) + Double(nativeBytes[offset + 1]) + Double(nativeBytes[offset + 2])) / (3 * 255)
+        var luminance: [Double] = []
+        luminance.reserveCapacity(nativeWidth * nativeHeight)
+        for offset in stride(from: 0, to: nativeBytes.count, by: 4) {
+            let red = Double(nativeBytes[offset])
+            let green = Double(nativeBytes[offset + 1])
+            let blue = Double(nativeBytes[offset + 2])
+            luminance.append((red + green + blue) / 765.0)
         }
         var bestScore = 0.0, bestContrast = 0.0, bestX = 0, bestY = 0
         for y in 0...(nativeHeight - height) { for x in 0...(nativeWidth - width) {
@@ -814,32 +834,46 @@ import Security
 
     private static func captureStatusItem(_ item: NSStatusItem, screen: NSScreen, backdrop: NSWindow,
         externalPID: Int32?, output: URL, boundedMenuOnly: Bool = false) throws -> [String: Any] {
-        let url = output.appendingPathComponent("visual-menu-icon-unqualified.png")
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("NearpaneMenuCrop-" + UUID().uuidString)
+        let url = temporary.appendingPathComponent("visual-menu-icon-unqualified.png")
+        let qualifiedURL = output.appendingPathComponent("visual-menu-icon.png")
+        defer { try? FileManager.default.removeItem(at: temporary) }
         let diagnostic = output.appendingPathComponent("visual-menu-icon-diagnostic.json")
         var evidence: [String: Any] = ["schema": 1, "status": "RUNNING", "qualification": "UNQUALIFIED",
-            "rawImage": url.lastPathComponent, "boundedMenuOnly": boundedMenuOnly,
+            "rawImage": "not published; private crop pending qualification", "boundedMenuOnly": boundedMenuOnly,
+            "privateCaptureThenQualification": true, "wholeOverlayZeroAlphaClaimed": false,
             "scope": "Bounded native status-button crop; current production glyph must be present before qualification"]
         func writeDiagnostic() throws {
             try JSONSerialization.data(withJSONObject: evidence, options: [.prettyPrinted, .sortedKeys])
                 .write(to: diagnostic, options: .atomic)
         }
-        var geometryQualified = false
+        var geometryQualified = false, movedToEvidence = false
         do {
             let before = try statusSurface(item, screen: screen, backdrop: backdrop, boundedMenuOnly: boundedMenuOnly)
             let rect = before.captureRect
             evidence["nativeSurface"] = before.receipt
-            if boundedMenuOnly { evidence["privacyBefore"] = try boundedMenuPrivacy(before, screen: screen, backdrop: backdrop) }
+            var privacyBefore: BoundedMenuPrivacyProof?, privacyAfter: BoundedMenuPrivacyProof?
+            if boundedMenuOnly {
+                privacyBefore = try boundedMenuPrivacy(before, screen: screen, backdrop: backdrop)
+                evidence["privacyBefore"] = privacyBefore?.receipt
+            }
             else { _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID) }
-            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o700])
             let process = Process(); process.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
             process.arguments = ["-x", "-t", "png", "-R", "\(Int(rect.minX)),\(Int(rect.minY)),\(Int(rect.width)),\(Int(rect.height))", url.path]
             process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice
             try process.run(); process.waitUntilExit()
             let after = try statusSurface(item, screen: screen, backdrop: backdrop, boundedMenuOnly: boundedMenuOnly)
             evidence["nativeSurfaceAfter"] = after.receipt
-            if boundedMenuOnly { evidence["privacyAfter"] = try boundedMenuPrivacy(after, screen: screen, backdrop: backdrop) }
+            if boundedMenuOnly {
+                privacyAfter = try boundedMenuPrivacy(after, screen: screen, backdrop: backdrop)
+                evidence["privacyAfter"] = privacyAfter?.receipt
+            }
             else { _ = try privacy(screen, backdrop: backdrop, externalPID: externalPID) }
-            guard before == after, process.terminationStatus == 0,
+            let coversUnchanged = privacyBefore?.screenshotCovers == privacyAfter?.screenshotCovers
+            evidence["knownScreenshotCoverIdentitiesUnchanged"] = coversUnchanged
+            guard before == after, coversUnchanged, process.terminationStatus == 0,
                   let data = try? Data(contentsOf: url), let bitmap = NSBitmapImageRep(data: data),
                   bitmap.pixelsWide == Int((rect.width * screen.backingScaleFactor).rounded()),
                   bitmap.pixelsHigh == Int((rect.height * screen.backingScaleFactor).rounded()) else { throw Failure("Native status-button capture identity or dimensions changed") }
@@ -859,8 +893,8 @@ import Security
                 minimum = min(minimum, light); maximum = max(maximum, light)
             } }
             guard maximum - minimum >= 0.10 else { throw Failure("Native status-button rectangle contains no visible contrasting mark") }
-            let qualifiedURL = output.appendingPathComponent("visual-menu-icon.png")
             try FileManager.default.moveItem(at: url, to: qualifiedURL)
+            movedToEvidence = true
             evidence["rawImage"] = qualifiedURL.lastPathComponent
             evidence["status"] = "CAPTURE_AND_GLYPH_CHECKS_PASSED"
             evidence["qualification"] = "VISUAL_REVIEW_PENDING"
@@ -878,7 +912,9 @@ import Security
                let surface = failure.userInfo["surface"] as? [String: Any] {
                 evidence["privacyObstruction"] = surface
             }
-            if !geometryQualified { try? FileManager.default.removeItem(at: url); evidence["rawImage"] = "removed: identity/privacy/geometry unconfirmed" }
+            if movedToEvidence { try? FileManager.default.removeItem(at: qualifiedURL) }
+            evidence["identityGeometryQualified"] = geometryQualified
+            evidence["rawImage"] = "removed after failure; private crop never retained as evidence"
             try? writeDiagnostic()
             throw error
         }

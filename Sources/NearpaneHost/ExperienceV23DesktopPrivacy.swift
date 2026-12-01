@@ -242,6 +242,46 @@ import Security
         }
     }
 
+    /// This identifies a known system cover for a private button-sized crop.
+    /// It makes no claim about that cover's pixels or its full-screen opacity.
+    struct MenuScreenshotCover: Equatable {
+        let number: Int
+        let pid: Int32
+        let birth: UInt64
+        let frame: CGRect
+        let layer, sharing: Int
+        let alpha: Double
+        var receipt: [String: Any] {
+            ["windowID": number, "ownerPID": pid, "ownerBirthMicroseconds": birth,
+             "quartzBounds": NSStringFromRect(frame), "layer": layer, "sharing": sharing,
+             "windowServerAlpha": alpha, "exactAppleScreenshotOwnerVerified": true,
+             "pixelContribution": "unverified; private measured-button crop must independently match the production glyph",
+             "wholeOverlayZeroAlphaClaimed": false]
+        }
+    }
+
+    static func menuScreenshotCover(_ row: [String: Any], display: CGRect) -> MenuScreenshotCover? {
+        guard let window = WindowIdentity(row), window.frame == display,
+              window.layer == NSWindow.Level.mainMenu.rawValue, [1, 2].contains(window.sharing),
+              let alphaValue = row[kCGWindowAlpha as String] as? NSNumber,
+              CFGetTypeID(alphaValue) != CFBooleanGetTypeID() else { return nil }
+        let alpha = alphaValue.doubleValue
+        guard alpha.isFinite, alpha > 0, alpha <= 1 else { return nil }
+        func birth() -> UInt64? {
+            var value = proc_bsdinfo()
+            let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+            guard proc_pidinfo(window.pid, PROC_PIDTBSDINFO, 0, &value, size) == size,
+                  value.pbi_pid == UInt32(window.pid), value.pbi_uid == getuid() else { return nil }
+            return value.pbi_start_tvsec * 1_000_000 + value.pbi_start_tvusec
+        }
+        let path = "/System/Library/CoreServices/screencaptureui.app/Contents/MacOS/screencaptureui"
+        guard let started = birth(), started > 0,
+              verifiedAppleOwner(window.pid, path: path, identifier: "com.apple.screencaptureui"),
+              birth() == started else { return nil }
+        return .init(number: window.id, pid: window.pid, birth: started, frame: window.frame,
+                     layer: window.layer, sharing: window.sharing, alpha: alpha)
+    }
+
     /// A pixel qualification, not an owner-name exemption. Some live Screenshot
     /// windows retain display-sized bounds and CG alpha=1 while their original
     /// window surface contains no nonzero alpha samples. Never close an unknown
