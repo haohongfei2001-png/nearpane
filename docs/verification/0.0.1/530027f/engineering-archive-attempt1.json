@@ -1,0 +1,35 @@
+{
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "build": 105,
+  "scope": "Engineering draft and exact clean-install only; formal Host/site/feed HOLD",
+  "applicationStarts": 0,
+  "profileWrites": 0,
+  "status": "FAILED",
+  "hostSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+  "expected": {
+    "Nearpane-0.0.1-105-arm64.dmg": {
+      "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8",
+      "byteCount": 29312182
+    },
+    "Nearpane-0.0.1-105-arm64.zip": {
+      "sha256": "fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf",
+      "byteCount": 25395801
+    },
+    "package-verification.json": {
+      "sha256": "1b5f1ed2d4a830f941ea7eb681333c97413f409f29c2be61c151255d7051e4e9",
+      "byteCount": 4910
+    },
+    "SHA256SUMS": {
+      "sha256": "dc5e492e759f077a7915eb69773addddd840cb6033a6394fcd228fef3ed1eb10",
+      "byteCount": 383
+    }
+  },
+  "independentVerification": {
+    "codesign": "PASS",
+    "app-stapler": "PASS",
+    "app-gatekeeper": "PASS",
+    "dmg-stapler": "PASS",
+    "dmg-gatekeeper": "PASS"
+  },
+  "error": "AssertionError: (['/opt/homebrew/bin/gh', 'api', 'repos/haohongfei2001-png/nearpane/releases/tags/nearpane-engineering-0.0.1-105-530027f'], '{\"message\":\"Not Found\",\"documentation_url\":\"https://docs.github.com/rest/releases/releases#get-a-release-by-tag-name\",\"status\":\"404\"}gh: Not Found (HTTP 404)\\n')"
+}

@@ -1,0 +1,44 @@
+{
+  "command": "inspect",
+  "console": {
+    "available": true,
+    "idleSeconds": 174.944280458,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 2314,
+  "finishedAt": "2026-11-30T22:38:36Z",
+  "finishedUptime": 182.98561233333334,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 566952,
+    "birthSeconds": 1796078314,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "liveSignatureValid": true,
+    "pid": 2314,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "issued": false,
+  "ok": true,
+  "schema": 1,
+  "startedAt": "2026-11-30T22:38:36Z",
+  "startedUptime": 182.96065504166668,
+  "target": {
+    "birthMicros": 566952,
+    "birthSeconds": 1796078314,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/B61C1225-3AA2-458F-84EE-A92306EFCC78/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "liveSignatureValid": true,
+    "pid": 2314,
+    "uid": 501
+  }
+}

@@ -127,16 +127,23 @@ class SuccessorTests(unittest.TestCase):
                     CFBundleShortVersionString="0.0.1" if sha == "2" * 40 else "0.0.0"))
             return heads, read
         subject = tools.reviewed_preset(release.ROOT)
-        receipt = tools.freeze_inventory(release.ROOT, subject, resolve)
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        dependencies = root / "Dependencies"
+        dependencies.mkdir()
+        (dependencies / "nearpane-release-tracks.json").write_text(json.dumps(dict(schema=1, pending=[
+            dict(pullRequest=35, version="0.0.1", reviewedBuild=105, reviewedRevision="b" * 40)])))
+        receipt = tools.freeze_inventory(root, subject, resolve)
         self.assertEqual(receipt["highestOtherBuild"], 105)
-        tools.validate_inventory(receipt, subject, tools.tracks(release.ROOT))
+        tools.validate_inventory(receipt, subject, tools.tracks(root))
         for versions in (("0.1.0", 104), ("0.1.0", 105)):
             with self.assertRaises(ValueError):
-                tools.freeze_inventory(release.ROOT, versions, resolve)
+                tools.freeze_inventory(root, versions, resolve)
         for missing in ("publicFeed", "pendingHost"):
             broken = {**receipt, "sources": [r for r in receipt["sources"] if r["source"] != missing]}
             with self.assertRaises(ValueError):
-                tools.validate_inventory(broken, subject, tools.tracks(release.ROOT))
+                tools.validate_inventory(broken, subject, tools.tracks(root))
 
     def test_a_pending_reservation_and_a_published_predecessor_have_distinct_freeze_requirements(self):
         v = release.release_versions

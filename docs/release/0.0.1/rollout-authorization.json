@@ -1,0 +1,12 @@
+{
+  "format": 1,
+  "status": "GO_AUTHORIZED_FOR_PRODUCTION_FEED_DEPLOYMENT",
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "build": 105,
+  "releaseVerificationSHA256": "9b38d003fbdd7f2522fd60d1c6d990451815258660fbdbce8d734ff5da5bf189",
+  "finalAcceptanceSHA256": "89b534a58d73a7159d8aad8c8b2884e5f2c7a17a36129e5a2cf3b58cf7c60c73",
+  "signedFeedPreparationSHA256": "b0696c57219aa8ce9e52288b628b78e3de51ba0ac9d9a6e6e0cebe5e45662b18",
+  "feedSHA256": "2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f",
+  "originalKeyUnchanged": true,
+  "scope": "Full18 gate plus previously signed exact feed; production endpoint and installed101 run follow deployment."
+}

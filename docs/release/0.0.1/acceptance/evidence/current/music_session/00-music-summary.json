@@ -1,0 +1,450 @@
+{
+  "format": 1,
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "version": "0.0.1",
+  "build": 105,
+  "archivedAtUTC": "2026-11-30 23:20:55 UTC",
+  "releaseQualification": "HOLD_PENDING_REMAINING_RELEASE_GATES",
+  "scope": "Final signed 105 ordinary-profile music: physical controls, paused retention, exact known-bad saved online body suppression, return to a trusted online source and a bounded playing cue. This summary is not a release decision.",
+  "identity": {
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "hostSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "allFiveTransportInputsBindSameProcessPin": true,
+    "processPinDigest": "04e221f15b6dc8baee8f03c78f7781a4b541205f4956eead34444bd1a3825659",
+    "actualWholeCardIdentifier": "nearpane-lyrics-card",
+    "actualWholeCardRole": "AXScrollArea"
+  },
+  "archiveMethod": {
+    "mode": "READ_COMPLETED_SESSION_FILES_ONLY",
+    "liveGUIOrAXQueries": 0,
+    "liveMusicQueries": 0,
+    "profileReads": 0,
+    "profileWrites": 0,
+    "originalFilesModified": 0,
+    "rawMusicImagesPublished": 0,
+    "rawArtworkPublished": 0,
+    "fullLyricTextPublished": false,
+    "notes": "This archival pass hashes completed originals and extracts bounded facts. Native/AX/Music observations were recorded earlier by the release owner."
+  },
+  "humanQualification": {
+    "status": "PASS_SCOPED_MUSIC_REGRESSIONS",
+    "decidedBy": "Release owner / root, combining actual native-picture review with independent Music state and source-clock evidence",
+    "rawStatusesUnchanged": true,
+    "cases": [
+      "Five physical controls produced the corresponding independently observed Music business results.",
+      "Paused Rush retained artwork, visible normal lyric text and controls across the measured 12.455670416-second interval.",
+      "The exact known-bad protected LRCLIB10481852 body was absent from the actual compact Good To Go panel while the protected source remained intact.",
+      "Rush artwork and normal lyric text returned after the rejected-source case.",
+      "Two bounded playing frames remained within one normal source cue; actual time advanced and no interlude label replaced the words."
+    ]
+  },
+  "transport": {
+    "originalStatus": "PASS_PHYSICAL_TRANSPORT_AND_INDEPENDENT_MUSIC_STATE",
+    "originalRestoreStatus": "PASS_RECORDED_STATE",
+    "inputs": [
+      {
+        "file": "actions/music-play-105-01/input.json",
+        "status": "EVENTS_POSTED",
+        "action": "click",
+        "eventTypes": [
+          "mouseMoved",
+          "leftMouseDown",
+          "leftMouseUp"
+        ],
+        "automaticRetry": false,
+        "businessResultInOriginalInput": "NOT_OBSERVED"
+      },
+      {
+        "file": "actions/music-pause-105-01/input.json",
+        "status": "EVENTS_POSTED",
+        "action": "click",
+        "eventTypes": [
+          "mouseMoved",
+          "leftMouseDown",
+          "leftMouseUp"
+        ],
+        "automaticRetry": false,
+        "businessResultInOriginalInput": "NOT_OBSERVED"
+      },
+      {
+        "file": "actions/music-seek-midpoint-105-01/input.json",
+        "status": "EVENTS_POSTED",
+        "action": "click",
+        "eventTypes": [
+          "mouseMoved",
+          "leftMouseDown",
+          "leftMouseUp"
+        ],
+        "automaticRetry": false,
+        "businessResultInOriginalInput": "NOT_OBSERVED"
+      },
+      {
+        "file": "actions/music-next-105-01/input.json",
+        "status": "EVENTS_POSTED",
+        "action": "click",
+        "eventTypes": [
+          "mouseMoved",
+          "leftMouseDown",
+          "leftMouseUp"
+        ],
+        "automaticRetry": false,
+        "businessResultInOriginalInput": "NOT_OBSERVED"
+      },
+      {
+        "file": "actions/music-previous-105-01/input.json",
+        "status": "EVENTS_POSTED",
+        "action": "click",
+        "eventTypes": [
+          "mouseMoved",
+          "leftMouseDown",
+          "leftMouseUp"
+        ],
+        "automaticRetry": false,
+        "businessResultInOriginalInput": "NOT_OBSERVED"
+      }
+    ],
+    "actions": [
+      {
+        "label": "play",
+        "inputStatus": "EVENTS_POSTED",
+        "before": {
+          "state": "paused",
+          "positionSeconds": 141.809997558594,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "after": {
+          "state": "playing",
+          "positionSeconds": 142.996994018555,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "samePlaylist": true
+      },
+      {
+        "label": "pause",
+        "inputStatus": "EVENTS_POSTED",
+        "before": {
+          "state": "playing",
+          "positionSeconds": 145.184005737305,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "after": {
+          "state": "paused",
+          "positionSeconds": 147.227996826172,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "samePlaylist": true
+      },
+      {
+        "label": "seek-midpoint",
+        "inputStatus": "EVENTS_POSTED",
+        "before": {
+          "state": "paused",
+          "positionSeconds": 147.227996826172,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "after": {
+          "state": "paused",
+          "positionSeconds": 78.194999694824,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "samePlaylist": true
+      },
+      {
+        "label": "next",
+        "inputStatus": "EVENTS_POSTED",
+        "before": {
+          "state": "paused",
+          "positionSeconds": 78.194999694824,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "after": {
+          "state": "paused",
+          "positionSeconds": 0,
+          "title": "Lost in Yesterday",
+          "artist": "Tame Impala",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "samePlaylist": true
+      },
+      {
+        "label": "previous",
+        "inputStatus": "EVENTS_POSTED",
+        "before": {
+          "state": "paused",
+          "positionSeconds": 0,
+          "title": "Lost in Yesterday",
+          "artist": "Tame Impala",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "after": {
+          "state": "paused",
+          "positionSeconds": 0,
+          "title": "Rush",
+          "artist": "Troye Sivan",
+          "volume": 0,
+          "shuffle": "false",
+          "repeat": "off"
+        },
+        "samePlaylist": true
+      }
+    ],
+    "externalPreparation": {
+      "temporaryVolume": 0,
+      "previousTrackStartedAtZero": true,
+      "classification": "Preparation only, not product-control results"
+    },
+    "restorationMatchesOriginal": true
+  },
+  "pausedRetention": {
+    "originalSummaryStatus": "OBSERVED_REVIEW_REQUIRED",
+    "originalSnapshotStatuses": [
+      "OBSERVED_NOT_QUALIFIED",
+      "OBSERVED_NOT_QUALIFIED"
+    ],
+    "gapSeconds": 12.455670416005887,
+    "allPaused": true,
+    "contextUnchanged": true,
+    "positionSpanSeconds": 0,
+    "sameArtworkHash": true,
+    "identicalNativePNG": true,
+    "positionSeconds": 68.400001525879,
+    "providerID": "lrclib",
+    "recordID": "3067201",
+    "bodySHA256": "4f38c18de2b60335cca3f87f0c02684a75da95226bd311c32ebce61756b012f8",
+    "cueID": "lyricsfile-18",
+    "cueTextSHA256": "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf",
+    "expectedCueInBothAXSamplesOfBothSnapshots": true,
+    "nativePNG_SHA256": "16e71796b34476789fc1be4a3f92d3526e4bde861beb0f47ed348a11dfd023a2",
+    "artworkSHA256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+    "visualReview": {
+      "reviewer": "Release owner / root",
+      "viewed": "Original snapshot-0 PNG; snapshot-1 original bytes independently hash-identical",
+      "finding": "Correct Rush artwork and artist, readable normal lead lyric, all three transport controls and 68.4-second clock remained visible.",
+      "notAnAutomaticPixelQualification": true
+    }
+  },
+  "knownBadSavedOnlineBody": {
+    "originalSummaryStatuses": [
+      "OBSERVED_REVIEW_REQUIRED",
+      "OBSERVED_REVIEW_REQUIRED"
+    ],
+    "originalSnapshotStatuses": [
+      "OBSERVED_NOT_QUALIFIED",
+      "OBSERVED_NOT_QUALIFIED"
+    ],
+    "song": "Good To Go / Josh Woodward",
+    "state": "paused",
+    "positionSeconds": 131.768997192383,
+    "providerID": "lrclib",
+    "recordID": "10481852",
+    "bodySHA256": "1a1e9582dea796caea064c5228a81fdbe3ad3b7af05bb49198dcd7f8d0ce2319",
+    "protectedBindingEnvelopeSHA256": "6ac9a0292c82d33e50d20c392f1e8ee7987a2a1d3a435f08c46e97e610312806",
+    "protectedBindingBeforeAndAfterUnchanged": true,
+    "sourceFolder": "Bindings",
+    "indexedBadSourceCountPerSnapshot": [
+      1,
+      1
+    ],
+    "matchedBadCueCounts": [
+      0,
+      0
+    ],
+    "expectedBadCueID": "lyricsfile-28",
+    "expectedBadCueTextSHA256": "e2ceb4e8db5149667a58d398b4af8ea5ecfc8d594744d26242586cf778757f8a",
+    "expectedBadCueAbsentFromBothAXSamples": true,
+    "newUserRejectionApplied": false,
+    "localLRCUsedAsOnlineProof": false,
+    "nativePNG_SHA256": "69ca22e8ab7b69261b0b30cb990e8a0dee0bedbd18c0e455abe1fd61fa237ca6",
+    "stableFollowupPNGIdentical": true,
+    "artworkSHA256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+    "visualReview": {
+      "reviewer": "Release owner / root",
+      "finding": "Actual compact panel showed the correct Good To Go artwork and controls without the known wrong lyric text."
+    },
+    "interpretation": "Qualification is for suppressing this exact already-saved online body while preserving the protected source. Indexed provenance is not in-memory selection; automatic-cache invalidation is not counted as body-rejection proof."
+  },
+  "positiveSourceAfterBad": {
+    "originalSummaryStatus": "OBSERVED_REVIEW_REQUIRED",
+    "originalSnapshotStatus": "OBSERVED_NOT_QUALIFIED",
+    "song": "Rush / Troye Sivan",
+    "state": "paused",
+    "positionSeconds": 68.199996948242,
+    "providerID": "lrclib",
+    "recordID": "3067201",
+    "bodySHA256": "4f38c18de2b60335cca3f87f0c02684a75da95226bd311c32ebce61756b012f8",
+    "sourceFolder": "Automatic",
+    "lineClock": {
+      "status": "COMPARED",
+      "totalAdvanceMS": 0,
+      "expectedBefore": {
+        "id": "lyricsfile-18",
+        "startMS": 68100,
+        "textSHA256": "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf"
+      },
+      "expectedAfter": {
+        "id": "lyricsfile-18",
+        "startMS": 68100,
+        "textSHA256": "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf"
+      },
+      "stableCueAcrossRead": true,
+      "expectedTextInBothAXSamples": true,
+      "limitation": "AX/source-clock comparison only; native pixels, source correctness and manual lyric browsing require review"
+    },
+    "nativePNG_SHA256": "16e71796b34476789fc1be4a3f92d3526e4bde861beb0f47ed348a11dfd023a2",
+    "artworkSHA256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+    "visualReview": {
+      "reviewer": "Release owner / root",
+      "finding": "Correct Rush artwork, artist and normal lead lyric returned; paused play icon and 1:08 clock were visible."
+    }
+  },
+  "boundedPlaying": {
+    "originalReceiptStatus": "OBSERVED_REVIEW_REQUIRED",
+    "originalVisualReviewField": "NOT_PERFORMED",
+    "sourceRecord": "lrclib/3067201",
+    "sourceBodySHA256": "4f38c18de2b60335cca3f87f0c02684a75da95226bd311c32ebce61756b012f8",
+    "cueID": "lyricsfile-18",
+    "cueIntervalSeconds": [
+      68.1,
+      73.76
+    ],
+    "cueTextSHA256": "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf",
+    "checks": {
+      "allPlayingRush": true,
+      "clocksInsideOneSourceCue": true,
+      "clockAdvanced": true,
+      "expectedCueInBothActualAXSamples": true,
+      "noInterludeLabel": true
+    },
+    "frames": [
+      {
+        "beforeSeconds": 69.523002624512,
+        "afterSeconds": 70.323997497559,
+        "stateBefore": "playing",
+        "stateAfter": "playing",
+        "cueTextPresent": true,
+        "actualAXTextSHA256": [
+          "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf"
+        ],
+        "interludePresent": false,
+        "nativePNG_SHA256": "4bda13278e567bb452805395eb6532cb9fd357df5b40f88f997ce9163559aa1e"
+      },
+      {
+        "beforeSeconds": 71.008003234863,
+        "afterSeconds": 71.718002319336,
+        "stateBefore": "playing",
+        "stateAfter": "playing",
+        "cueTextPresent": true,
+        "actualAXTextSHA256": [
+          "ade39bbd83c332de2967c6d6027278cde4de44412016adcd49a299519e373cbf"
+        ],
+        "interludePresent": false,
+        "nativePNG_SHA256": "764a5b3109af34d6932a21732f80d52caca4a77bc487d5f165a5900ab39b10c3"
+      }
+    ],
+    "untruncatedAXTrees": true,
+    "actualPlaybackToggleDescriptions": [
+      [
+        "暂停"
+      ],
+      [
+        "暂停"
+      ]
+    ],
+    "physicalFastPlayPause": {
+      "statusReportedByReleaseOwner": "EVENTS_POSTED for each",
+      "scope": "Supplementary actions reported by the executing owner; five original transport input files are independently included above."
+    },
+    "visualReview": {
+      "reviewer": "Release owner / root",
+      "viewed": "Both original fast-playing PNGs",
+      "finding": "Correct Rush artwork and artist; playing pause icon; the same correct normal lyric remained visible as the clock moved from 1:09 to 1:11."
+    }
+  },
+  "preservedFailuresAndIncompleteObservations": [
+    {
+      "file": "music-lyrics-round-01/receipt.json",
+      "originalStatus": "INCOMPLETE",
+      "originalRestoreStatus": "REFUSED_UNEXPECTED_CURRENT_CONTEXT",
+      "explanation": "The test script assumed a Music library container would also be the active playback playlist. Music started asynchronously with a different actual playback context, and immediate preparation pause did not settle. Restoration correctly refused the unexpected context. The original failure remains unchanged.",
+      "reasonAttribution": "Executing release owner observed the Music container/current-playlist mismatch; subsequent fixed observations preserve the actual recovery.",
+      "recoveryFiles": [
+        "music-lyrics-round-01/owned-good-to-go-paused.json",
+        "music-lyrics-round-01/return-rush-observations.json",
+        "music-lyrics-round-01/rush-return-paused.json"
+      ],
+      "subsequentRecovery": "Owner repinned the actual Good To Go context, physically paused it, recorded stable bad-body observations, returned to Rush and physically paused. These are separate recovery evidence, not a rewrite of the failed attempt."
+    },
+    {
+      "file": "music-rush-playing-01/snapshot-0/snapshot.json",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "originalLineClockStatus": "NOT_EVALUATED",
+      "observedClockSeconds": [
+        72.710998535156,
+        73.778999328613
+      ],
+      "expectedCueBefore": "lyricsfile-18",
+      "expectedCueAfter": "lyricsfile-19",
+      "explanation": "The Music bracket crossed the 73.760-second cue boundary. Keep NOT_EVALUATED for the same-cue assertion; later bounded frames provide a separate valid observation."
+    }
+  ],
+  "finalRestoration": {
+    "originalStatus": "PASS_RECORDED_STATE",
+    "independentlyComparedToTransportOriginal": true,
+    "sampleCount": 2,
+    "sampleGapSeconds": 0.5789355830056593,
+    "restored": {
+      "song": "Rush / Troye Sivan",
+      "state": "paused",
+      "positionSeconds": 141.809997558594,
+      "volume": 100,
+      "shuffle": "false",
+      "repeat": "off",
+      "sameOriginalTrack": true,
+      "sameOriginalPlaylist": true,
+      "sameMusicProcess": true
+    },
+    "scope": "Recorded playback and current-playlist state only. Complete custom Up Next queue was not read or claimed."
+  },
+  "limitations": [
+    "Only the specified songs, source bodies, controls and bounded intervals are newly qualified.",
+    "Fresh LRCLIB server exact/search/fetch responses and all possible song semantics are not newly established by these snapshots.",
+    "No direct local-LRC substitute is used to prove online correctness.",
+    "No runtime claim is made for a corrected future body at the quarantined record ID.",
+    "Observed source/AX hashes are supporting evidence; the separately attributed native-picture review is required.",
+    "Original OBSERVED_REVIEW_REQUIRED, OBSERVED_NOT_QUALIFIED, NOT_EVALUATED and INCOMPLETE statuses are retained.",
+    "No music screenshot, artwork or complete lyric text is copied into this public archive."
+  ]
+}

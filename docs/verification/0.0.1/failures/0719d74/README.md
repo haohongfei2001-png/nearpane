@@ -1,0 +1,3 @@
+# Native window-selection failure
+
+Exact source `0719d74a90ba6f29a351214001164fa74ec53077`; GitHub Actions run [46442716770](https://github.com/haohongfei2001-png/nearpane/actions/runs/46442716770). The 176 scoped tests and candidate packaging passed, but native result comparison failed. The independent target was a 390×248 application window; the actual tray image was a Dock strip and the hover highlight covered the screen. These are unaltered fixture-only WindowServer images. This failure is retained to demonstrate why source/AX checks do not qualify window capture. It is not a regression reference for the intended appearance or a release PASS.

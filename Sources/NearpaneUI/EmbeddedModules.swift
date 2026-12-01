@@ -96,6 +96,14 @@ public final class EmbeddedModules {
         if lyricsHeight > 0 { state.activeTools.insert(BuiltinCatalog.lyrics) }
         return state
     }
+
+    var trayFeedbackHeight: Double {
+        #if canImport(NearpaneTray)
+        tray.feedbackHeight
+        #else
+        0
+        #endif
+    }
     let windowPreviews: WindowContentPreview
     public func connectIndependentStageObservation() {
         guard IndependentStagePolicy.candidateHasScope || PublicReleasePreset.isR4 else { return }

@@ -5,7 +5,7 @@
 // Build: swiftc -parse-as-library public-000-session.swift -o public-000-session
 // Usage: public-000-session inspect PID
 //        public-000-session activate|terminate PID BIRTH_SECONDS BIRTH_MICROS BUNDLE_ID BUNDLE_PATH LIVE_CDHASH
-//        public-000-session inspect-installation-copy|confirm-first-open <same identity fields> INSTALLED_APP SOURCE_SHA HOST_SHA BUILD
+//        public-000-session inspect-installation-copy|confirm-first-open <same identity fields> INSTALLED_APP SOURCE_SHA HOST_SHA BUILD VERSION
 // Copy action arguments from an inspect receipt. Paths must match its canonical paths.
 import AppKit
 import ApplicationServices
@@ -153,13 +153,14 @@ private struct Refusal: Error {
 
     static func installationCopy(_ args: [String], identity observed: Identity) throws -> [String: Any] {
         let environment = ProcessInfo.processInfo.environment
-        guard args.count == 11, environment["GITHUB_ACTIONS"] == "true",
+        guard args.count == 12, environment["GITHUB_ACTIONS"] == "true",
               environment["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane",
               environment["RUNNER_OS"] == "macOS", let runner = environment["RUNNER_TEMP"],
               environment["CFFIXED_USER_HOME"] == nil, !environment.keys.contains(where: { $0.hasPrefix("NEARPANE_") }),
               args[8].count == 40, args[9].count == 64,
               (args[8] + args[9]).allSatisfy({ "0123456789abcdef".contains($0) }),
               let build = UInt(args[10]), build > 0,
+              args[11].range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               observed.bundleID == "com.holdsnow.nearpane.alpha" else { throw Refusal("freshCIInstallationArgumentsRequired") }
         let original = try canonical(args[7]), runtime = try canonical(observed.bundlePath)
         let prefix = try canonical(runner) + "/nearpane-install-"
@@ -178,11 +179,11 @@ private struct Refusal: Error {
             guard let info = try PropertyListSerialization.propertyList(from: Data(contentsOf: root.appendingPathComponent("Contents/Info.plist")), format: nil) as? [String: Any],
                   info["CFBundleIdentifier"] as? String == observed.bundleID,
                   info["CFBundleExecutable"] as? String == "NearpaneHost",
-                  info["CFBundleShortVersionString"] as? String == "0.0.0",
+                  info["CFBundleShortVersionString"] as? String == args[11],
                   info["CFBundleVersion"] as? String == args[10],
                   info["NearpaneSourceRevision"] as? String == args[8],
                   info["NearpaneSourceState"] as? String == "clean",
-                  info["NearpaneReleasePreset"] as? String == "0.0.0" else { throw Refusal("sealedSourceIdentityMismatch") }
+                  info["NearpaneReleasePreset"] as? String == args[11] else { throw Refusal("sealedSourceIdentityMismatch") }
             let host = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
             let sha = SHA256.hash(data: try Data(contentsOf: host, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
             guard sha == args[9], try staticHash(path, requirement: rule) == observed.liveCDHash else {
@@ -193,6 +194,7 @@ private struct Refusal: Error {
         guard expected.matches(try identity(observed.pid)) else { throw Refusal("candidateChangedDuringCopyValidation") }
         return ["installedPath": original, "runtimePath": runtime, "translocated": runtime != original,
                 "sourceRevision": args[8], "hostSHA256": args[9], "cdHash": observed.liveCDHash,
+                "version": args[11], "build": args[10],
                 "teamID": "ZB9D4T66QB", "fullResourceSealValidated": true]
     }
 

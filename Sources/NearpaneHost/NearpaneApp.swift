@@ -1093,8 +1093,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func installMenu() {
         let (menu, update) = makeStatusMenu()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "sidebar.right", accessibilityDescription: "Nearpane")
+        item.button?.image = NearpaneMenuBarIcon.image()
         item.button?.toolTip = "Nearpane"
+        item.button?.setAccessibilityLabel("Nearpane")
         item.menu = menu
         statusItem = item
         item.isVisible = host?.configuration.showsMenuBarIcon ?? true
@@ -1479,7 +1480,18 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if desktopVisual {
+            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
+                try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+                installMenu()
+                guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }
+                defer {
+                    item.menu?.cancelTracking()
+                    NSStatusBar.system.removeStatusItem(item)
+                    statusItem = nil
+                }
+                try await ExperienceV23VisualAcceptance.run(session: session, host: host, modules: embedded,
+                    mainWindow: window, statusItem: item)
+            } else if desktopVisual {
                 try await SidebarDesktopAcceptance.run(session: session, host: host, modules: embedded, window: window)
             } else if let mode = ProcessInfo.processInfo.environment["NEARPANE_QUICK_NOTES_ACCEPTANCE"] {
                 try await QuickNotesAcceptance.run(mode: mode, session: session, host: host, modules: embedded,

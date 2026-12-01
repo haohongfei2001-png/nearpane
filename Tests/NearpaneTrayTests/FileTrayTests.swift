@@ -37,7 +37,7 @@ struct FileTrayTests {
         #expect(TrayContentSlot.visible(shots: [a, b], files: [c, d], camera: true, capacity: 2) == [.shot(a), .file(c)])
     }
 
-    @Test func expiryRemovesOnlyTheTileAndSameNamedImportsKeepTheirOwnBytes() async throws {
+    @Test func storedFilesDoNotExpireAndSameNamedImportsKeepTheirOwnBytes() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -49,7 +49,7 @@ struct FileTrayTests {
         let second = try await store.save(original)
         #expect(first.id != second.id && first.url.lastPathComponent == second.url.lastPathComponent)
         #expect(try await store.recent(now: first.savedAt.addingTimeInterval(58)).count == 2)
-        #expect(try await store.recent(now: second.savedAt.addingTimeInterval(62)).isEmpty)
+        #expect(try await store.recent(now: second.savedAt.addingTimeInterval(62)).count == 2)
         #expect(try Data(contentsOf: first.url) == Data("one".utf8))
         #expect(try Data(contentsOf: second.url) == Data("two".utf8))
     }

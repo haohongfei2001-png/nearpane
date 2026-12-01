@@ -1,0 +1,240 @@
+{
+  "observations" : [
+    {
+      "exactFeedbackIDCount" : 0,
+      "nodeCount" : 12,
+      "nodes" : [
+        {
+          "class" : "NSHostingView<Fixture>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 720}, {240, 252}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityHitTest",
+          "role" : "AXGroup"
+        },
+        {
+          "class" : "NSPanel",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 720}, {240, 252}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityParent",
+          "role" : "AXWindow"
+        },
+        {
+          "class" : "AppKitPlatformViewHost<PlatformViewRepresentableAdaptor<NativeEntries>>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSScrollView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXScrollArea"
+        },
+        {
+          "class" : "NSButtonCell",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{182, 925}, {113, 42}}",
+          "identifier" : "",
+          "label" : "Files",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXButton"
+        },
+        {
+          "class" : "NSButtonCell",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{65, 925}, {113, 42}}",
+          "identifier" : "",
+          "label" : "Camera",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXButton"
+        },
+        {
+          "class" : "NSClipView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSButton",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{182, 925}, {113, 42}}",
+          "identifier" : "tray-file-drop",
+          "label" : "Files",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "_NSCoreHostingView<AppKitButton>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{183, 926}, {111, 40}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSButton",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{65, 925}, {113, 42}}",
+          "identifier" : "tray-camera-entry",
+          "label" : "Camera",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "_NSCoreHostingView<AppKitButton>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{66, 926}, {111, 40}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        }
+      ],
+      "phase" : "initial-no-feedback",
+      "primaryMaxY" : 1080,
+      "window" : "{{60, 720}, {240, 252}}"
+    },
+    {
+      "exactFeedbackIDCount" : 0,
+      "nodeCount" : 12,
+      "nodes" : [
+        {
+          "class" : "NSHostingView<Fixture>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 680}, {240, 292}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityHitTest",
+          "role" : "AXGroup"
+        },
+        {
+          "class" : "NSPanel",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 680}, {240, 292}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityParent",
+          "role" : "AXWindow"
+        },
+        {
+          "class" : "AppKitPlatformViewHost<PlatformViewRepresentableAdaptor<NativeEntries>>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSScrollView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXScrollArea"
+        },
+        {
+          "class" : "NSButtonCell",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{182, 925}, {113, 42}}",
+          "identifier" : "",
+          "label" : "Files",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXButton"
+        },
+        {
+          "class" : "NSButtonCell",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{65, 925}, {113, 42}}",
+          "identifier" : "",
+          "label" : "Camera",
+          "relation" : "accessibilityChildrenInNavigationOrder",
+          "role" : "AXButton"
+        },
+        {
+          "class" : "NSClipView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSView",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{60, 920}, {240, 52}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSButton",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{182, 925}, {113, 42}}",
+          "identifier" : "tray-file-drop",
+          "label" : "Files",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "_NSCoreHostingView<AppKitButton>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{183, 926}, {111, 40}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "NSButton",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{65, 925}, {113, 42}}",
+          "identifier" : "tray-camera-entry",
+          "label" : "Camera",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        },
+        {
+          "class" : "_NSCoreHostingView<AppKitButton>",
+          "containedInAppKitWindow" : true,
+          "frame" : "{{66, 926}, {111, 40}}",
+          "identifier" : "",
+          "label" : "",
+          "relation" : "NSView.subviews",
+          "role" : "AXUnknown"
+        }
+      ],
+      "phase" : "actual-visible-feedback",
+      "primaryMaxY" : 1080,
+      "window" : "{{60, 680}, {240, 292}}"
+    }
+  ],
+  "pid" : 75954,
+  "scope" : "One owned nonactivating SwiftUI window; native AX reads only; no input, capture, Music or profile operations"
+}

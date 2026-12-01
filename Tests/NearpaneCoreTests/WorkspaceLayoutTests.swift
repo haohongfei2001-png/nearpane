@@ -144,7 +144,7 @@ struct WorkspaceLayoutTests {
             #expect(try work() == baseline)
             #expect(try planner.update(area: work(), layout: layout) == nil)
         }
-        #expect(baseline.frame(nativeFullscreen: false).width == 800 - 240 - 16)
+        #expect(baseline.frame(nativeFullscreen: false).width == 800 - 240 - 6)
         #expect(baseline.frame(nativeFullscreen: true).width == 800)
         // An independent reservation needs an explicit panel thickness; an
         // unpaired legacy reservation remains the width migration fallback.

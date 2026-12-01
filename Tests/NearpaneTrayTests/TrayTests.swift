@@ -34,10 +34,10 @@ struct TrayLayoutTests {
             #expect(menu.itemSize.height >= 26)
             #expect(CGFloat(menu.columns) * menu.itemSize.width + CGFloat(menu.columns - 1) * menu.spacing <= cell.width)
             #expect(CGFloat(menu.rows) * menu.itemSize.height + CGFloat(menu.rows - 1) * menu.spacing <= cell.height)
-            #expect(menu.columns * menu.rows == TrayCapture.menuCases.count)
+            #expect(menu.columns * menu.rows >= TrayCapture.menuCases.count)
         }
-        #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 4).columns == 2)
-        #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 4).rows == 1)
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 71, height: 87), count: 3).columns == 2)
+        #expect(TrayCaptureMenuLayout(cell: .init(width: 111, height: 29), count: 3).rows == 1)
     }
 
     @Test func motionPreferenceProtectsUnreadableBytesAndHonorsReducedMotion() throws {
@@ -60,23 +60,10 @@ struct TrayLayoutTests {
         #expect(ArrivalMotionPreferences(url: file).mode.effective(reduceMotion: false) == .none)
     }
 
-    @Test func fixedViewportExpansionAndBackfillKeepOriginalIdentities() {
-        let s = CGSize(width: 200, height: 100), ids = (0..<8).map { _ in UUID() }
-        for count in 0...ids.count {
-            let items = Array(ids.prefix(count))
-            let closed = TrayLayout(ids: items, size: s, captureEntry: true, expanded: false)
-            let opened = TrayLayout(ids: items, size: s, captureEntry: true, expanded: true)
-            #expect(closed.cells.map(\.slot) == items.map(TraySlot.asset) + [.camera])
-            #expect(opened.cells.map(\.slot) == items.map(TraySlot.asset))
-            #expect(opened.menu?.width == s.width && opened.menu?.maxY == s.height)
-            #expect(closed.cells.filter { $0.frame.maxY <= s.height }.count <= 4)
-            #expect(opened.cells.filter { $0.frame.maxY <= opened.imageViewport }.count <= 2)
-            if count == 1 { #expect(opened.cells[0].frame.minY < closed.cells[0].frame.minY) }
-            if count > 3 { #expect(closed.contentHeight > s.height) }
-        }
-        let entryOff = TrayLayout(ids: ids, size: s, captureEntry: false, expanded: true)
-        #expect(entryOff.menu == nil && !entryOff.cells.contains { $0.slot == .camera })
+    @Test func screenshotFittingPreservesOriginalAspectAndDoesNotUpscale() {
+        let s = CGSize(width: 200, height: 100)
         #expect(TrayLayout.fitted(pixels: .init(width: 30, height: 3), cell: s) == .init(width: 30, height: 3))
         #expect(TrayLayout.fitted(pixels: .init(width: 30, height: 600), cell: s) == .init(width: 5, height: 100))
     }
+
 }

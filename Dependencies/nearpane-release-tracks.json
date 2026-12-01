@@ -1,11 +1,4 @@
 {
   "schema": 1,
-  "pending": [
-    {
-      "pullRequest": 35,
-      "version": "0.0.1",
-      "reviewedBuild": 105,
-      "reviewedRevision": "c5190db78b9a28c0df351dbe742332e803e84868"
-    }
-  ]
+  "pending": []
 }

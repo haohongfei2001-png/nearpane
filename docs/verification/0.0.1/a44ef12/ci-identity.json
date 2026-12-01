@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "sourceCommit": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+  "version": "0.0.1",
+  "build": 104,
+  "scope": "Original controlled native fixtures and exact CI identity. No ordinary-profile database, music screenshot or private user media.",
+  "qualification": "Not an authorization to publish the Host or update feed. Signed-candidate business gates remain separate.",
+  "focused": {
+    "runID": 46502105301,
+    "attempt": 2,
+    "jobID": 142160300640,
+    "conclusion": "success",
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46502105301",
+    "tests": 276,
+    "suites": 37,
+    "testDurationSeconds": 36.97,
+    "attempt1": {
+      "jobID": 142142564494,
+      "jobConclusion": "cancelled",
+      "stepsRun": 0,
+      "reason": "Hosted macOS arm64 runner not acquired; capacity notice. This first attempt did not test the product."
+    },
+    "artifactID": 15423790601,
+    "artifactByteCount": 39590351,
+    "artifactSHA256": "75b285145e6439ae0bdd945cfa90ca31a4e65ddbd1eb9de975fb1f987570b412",
+    "sourceBinarySHA256": "e90a796173472a3d6e2a6a3d3c21fb9f881fab45f7e07182bc10351b1438b5d2",
+    "originalRunnerReceiptSHA256": "9994b81423fc39d4f2c1b9bc864f4d871b7fe62db56e12f280ba8e27cbc1ee28"
+  },
+  "native": {
+    "core": {
+      "status": "PASS",
+      "checks": 61,
+      "pictures": 35,
+      "receiptSHA256": "8ff009771d9d0f64072ff5fecde87853655dc5ade45d425d0cc191c4d3a1c604"
+    },
+    "visual": {
+      "status": "PASS",
+      "checks": 35,
+      "pictures": 27,
+      "receiptSHA256": "68feebe345e20ad9a3556bd0cd9ec8cdda0bd45e6a70683be881100df8cfa5d3",
+      "reduceTransparency": true,
+      "display": [
+        {
+          "backingScale": 1,
+          "frame": "{{0, 0}, {1024, 768}}",
+          "visibleFrame": "{{0, 0}, {1024, 737}}"
+        }
+      ],
+      "countDifferenceFromMac": "CI runs the same 12 native layout states; actual Reduce Transparency additionally requires 12 opaque-component pixel assertions. Mac checked 23 assertions under its material environment. Counts do not expand scope."
+    },
+    "menu": {
+      "trackingObserved": true,
+      "popupWindowIDs": [
+        71
+      ],
+      "popupQuartzFrames": [
+        "{{752, 31}, {136, 283}}"
+      ],
+      "buttonQuartzAnchor": "{{764, 4}, {22, 22}}",
+      "originalPNG": "visual-menu-open-desktop.png",
+      "sha256": "0d6362cf488c2f3d4176271b11ee1fba4fb08ff08271b04a88a2119411cbdced",
+      "input": "NSStatusBarButton.performClick(nil), actual installed menu; not a physical pointer test",
+      "scale": 1,
+      "appearance": "NSAppearanceNameVibrantLight",
+      "manualReview": "Original popup PNG inspected: visible Nearpane icon and open menu with legible entries; no compositor or rendered fallback."
+    },
+    "limits": {
+      "animation": "Actual eight original cancel-cover keyframes retained. Their count or whole-window hashes alone do not qualify motion; visual review remains necessary.",
+      "music": "Controlled lyric fixture, not real player/online matching.",
+      "privacy": "Temporary Dock hiding within isolated acceptance; real macOS safeguards preserved. Original Mac popup privacy refusal was not changed or relabelled."
+    }
+  },
+  "fullCandidate": {
+    "runID": 46502226455,
+    "jobID": 142143005261,
+    "conclusion": "success",
+    "tests": 1191,
+    "suites": 187,
+    "testDurationSeconds": 54.684,
+    "url": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46502226455",
+    "actualCaptureInputAggregateSHA256": "0446ea90029d1709be8ab68f4ce50afb969dc40c6e7e0216c6f1696df2b85d6a",
+    "nativeInputArtifactID": 15421251638,
+    "artifactSHA256": "5dee6d91f8af08a02a69c3c8918a0647268f44db256c8ed8308a2cb11dd6a73f",
+    "innerNativeInputZIP_SHA256": "f62d664c8e6f35cf3d9f9df7a9fe255a2441ccfd9526227e778b09896fc4cbbf",
+    "manifest": "full-native-input.json",
+    "independentVerification": "full-native-input-summary.json",
+    "inputRelationship": "The full candidate native-input is a separate build from the focused DEBUG native fixture. Both use the same frozen source; binary hashes are not conflated."
+  },
+  "installationSmoke": {
+    "runID": 46508425589,
+    "attempt1": {
+      "runID": 46508425589,
+      "jobID": 142164870891,
+      "status": "completed",
+      "conclusion": "cancelled",
+      "steps": [],
+      "checkRunID": "142164870891",
+      "annotations": [
+        {
+          "annotation_level": "failure",
+          "title": "",
+          "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+        },
+        {
+          "annotation_level": "notice",
+          "title": "",
+          "message": "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times."
+        }
+      ]
+    },
+    "attempt2JobID": 142179032772,
+    "attempt2StatusAtThisObservation": "completed",
+    "qualification": "Verified clean install, normal first launch, normal exit and restart only. Real music, capture, browser attachment, permission denial recovery and website download were not tested by this smoke.",
+    "attempt2Conclusion": "success",
+    "status": "PASS_CLEAN_INSTALL_START_RESTART",
+    "decision": "HOLD",
+    "artifactID": 15423985351,
+    "artifactByteCount": 298466,
+    "artifactSHA256": "4186b40be72efbb4a140759271a6d606cbac841d6106b847a5f7f84e4043e958",
+    "artifactName": "Nearpane-0.0.0-clean-install-46508425589",
+    "artifactNameNote": "Historical workflow label; exact download, source, Info and runtime identity bind this artifact to 0.0.1 build 104.",
+    "receipt": "installation-smoke.json",
+    "receiptSHA256": "a0253e2bbc21fb7d61d2f38a4e72c4115db75e5c60178ecdfc2d6c2c6335bbf5",
+    "observedRuntimeHostSHA256": "8646feeb7c1aef8b086bb9e83a5969ea0c10ad32ec046c5755338081cd82e02d",
+    "systemVersion": "Version 26.7.2 (Build 25G332)"
+  },
+  "signedCandidate": {
+    "engineeringDraftReleaseID": 463913989,
+    "dmgAssetID": 814351151,
+    "zipAssetID": 814351190,
+    "hostSHA256": "8646feeb7c1aef8b086bb9e83a5969ea0c10ad32ec046c5755338081cd82e02d",
+    "dmgSHA256": "dd57a8a9b7b0c3578174833f6dad1031e4190914a5c0a7df33db8632a4b3aa94",
+    "zipSHA256": "d1a54e411a0e5cb8f0c1273cd1f9e8fa0f29c63e210c97c0da193785e16a9acb",
+    "relationship": "Separately Developer-ID signed and notarized from full candidate input. These DEBUG native fixtures are not a claim that the signed app was modified or used as the fixture runner."
+  }
+}

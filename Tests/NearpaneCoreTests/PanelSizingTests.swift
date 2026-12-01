@@ -11,11 +11,11 @@ struct PanelSizingTests {
     @Test func factoryUses240PointThicknessAndNaturalToolLength() throws {
         let settings = defaults
         let frame = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-        #expect(frame == SurfaceRect(x: -256, y: 16, width: 240, height: 1248))
+        #expect(frame == SurfaceRect(x: -246, y: 6, width: 240, height: 1270))
         let tools = LayoutComposer.compose(width: frame.width, height: frame.height, pinnedCount: 0,
             expanded: false, settings: settings, content: .toolsOnly, spaceCount: 0)
-        #expect(tools.voice.height == 144 && tools.screenshots.height == 76)
-        #expect(tools.screenshots.y == 152 && tools.contentHeight == 228)
+        #expect(tools.voice.height == 144 && tools.screenshots.height == 52)
+        #expect(tools.screenshots.y == 152 && tools.contentHeight == 204)
         #expect(tools.windowArea.height == 0)
         #expect(settings.sizeForm(width: frame.width, height: frame.height,
             content: .full, voice: true, tray: true) == .full)
@@ -28,7 +28,7 @@ struct PanelSizingTests {
                            .sideInset: .init(16000), .topInset: .init(16000), .bottomInset: .init(16000)]
         var settings = legacy.applyingWorkbenchVisualPolicy()
         let narrow = try #require(settings.panel(on: portrait, fallbackEdge: .right))
-        #expect(narrow.width == 220 && narrow.height == 1248)
+        #expect(narrow.width == 220 && narrow.height == 1270)
         #expect(settings.retiredVisualOverrides[.panelHeight] == legacy.measures[.panelHeight])
         #expect(settings.retiredVisualOverrides[.sideInset] == .init(16000))
         #expect(settings.measures[.sideInset] == nil)
@@ -143,7 +143,7 @@ struct PanelSizingTests {
             #expect(shortened.geometry.maxY <= full.geometry.maxY + 0.0001)
             let work = try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
                                           settings: settings, fallbackEdge: .right)
-            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 208 : work.ordinary.width == usable.width - 256)
+            #expect(edge.isHorizontal ? work.ordinary.height == usable.height - 198 : work.ordinary.width == usable.width - 246)
             #expect(work.frame(nativeFullscreen: true) == usable)
         }
     }
@@ -185,10 +185,10 @@ struct PanelSizingTests {
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
             settings: settings, fallbackEdge: .right).ordinary == usable)
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: true,
-            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 256)
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 246)
         settings.placement = .docked
         #expect(try DesktopWorkArea(display: portrait.id, screen: usable, usable: usable, primary: false,
-            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 256)
+            settings: settings, fallbackEdge: .right).ordinary.width == usable.width - 246)
     }
 
     @Test func invalidAndInsufficientReservationsRemainRejected() throws {
@@ -198,7 +198,7 @@ struct PanelSizingTests {
                                 settings: settings, fallbackEdge: .right).ordinary
         }
         settings.measures[.panelWidth] = .init(0.5)
-        #expect(try work().width == 564) // 220 pt supported minimum + 16 pt edge gap.
+        #expect(try work().width == 574) // 220 pt supported minimum + 6 pt edge gap.
         settings.measures[.reservedWidth] = .init(6)
         #expect(throws: DesktopWorkArea.ReservationError.narrowerThanPanel) { try work() }
         settings.measures[.panelWidth] = .init(340)

@@ -7,6 +7,8 @@ public enum PublicReleasePreset {
     public static let initiallyEnabled: Set<String> = [BuiltinCatalog.lyrics]
 
     // The release tooling reads the same reviewed literals when freezing a candidate.
+    static let currentVersion = "0.0.1"
+    static let currentBuild = 105
     public static let r4Build = 106
     public static let r4Version = "0.1.0"
 
@@ -17,8 +19,11 @@ public enum PublicReleasePreset {
             && bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == r4Version
             && bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String == String(r4Build)
     }
+    private static var isFirstRelease: Bool {
+        Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.0"
+    }
     public static var isActive: Bool {
-        Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == "0.0.0" || isR4
+        isFirstRelease || Bundle.main.object(forInfoDictionaryKey: "NearpaneReleasePreset") as? String == currentVersion || isR4
     }
     static func moduleIDs(for build: Int) -> Set<String> {
         var ids: Set<String> = [BuiltinCatalog.lyrics, BuiltinCatalog.screenshots]
@@ -26,6 +31,6 @@ public enum PublicReleasePreset {
         return ids
     }
     public static var moduleIDs: Set<String> { moduleIDs(for: build) }
-    public static var version: String { isR4 ? r4Version : "0.0.0" }
-    public static var build: Int { isR4 ? r4Build : 101 }
+    public static var version: String { isR4 ? r4Version : (isFirstRelease ? "0.0.0" : currentVersion) }
+    public static var build: Int { isR4 ? r4Build : (isFirstRelease ? 101 : currentBuild) }
 }

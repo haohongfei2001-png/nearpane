@@ -35,7 +35,7 @@ import NearpaneCore
                 let frame = SurfaceCardGeometry.frame(in: section, width: width, settings: settings)
                 #expect(frame == CGRect(x: section.x, y: section.y, width: section.width, height: section.height))
             }
-            #expect(layout.voice.height == 144 && layout.screenshots.height == 76)
+            #expect(layout.voice.height == 144 && layout.screenshots.height == 52)
             #expect(layout.screenshots.y - layout.voice.y - layout.voice.height == 8)
             #expect(layout.desktop.y - layout.screenshots.y - layout.screenshots.height == 12)
         }
@@ -107,15 +107,15 @@ import NearpaneCore
                     SurfaceGlassRendering(radius: 20, dark: scheme == .dark, reduceTransparency: true)
                         .frame(width: 240, height: 144)
                     SurfaceGlassRendering(radius: 16, dark: scheme == .dark, reduceTransparency: true)
-                        .frame(width: 240, height: 76)
-                }.frame(width: 240, height: 228)
+                        .frame(width: 240, height: 52)
+                }.frame(width: 240, height: 204)
                 .environment(\.colorScheme, scheme))
             renderer.scale = 2
             let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
             func sample(_ x: Int, _ y: Int) throws -> NSColor {
                 try #require(rep.colorAt(x: x * 2, y: y * 2)?.usingColorSpace(NSColorSpace.sRGB))
             }
-            let corner = try sample(0, 0), voice = try sample(120, 72), tray = try sample(120, 190)
+            let corner = try sample(0, 0), voice = try sample(120, 72), tray = try sample(120, 178)
             #expect(corner.alphaComponent < 0.08)
             #expect(voice.alphaComponent > 0.99 && tray.alphaComponent > 0.99)
             // A soft edge shadow may enter the 8pt gap; a continuous material may not.

@@ -1,0 +1,120 @@
+{
+  "format": 1,
+  "reconstructedFrom": "Completed original Mac files; new summary serialization, not an unavailable Linux hash claim",
+  "targetSourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "releaseQualification": "HOLD",
+  "source": {
+    "build": 100,
+    "version": "0.0.0",
+    "versionObserved": "版本 0.0.0（100）",
+    "role": "Private sealed baseline",
+    "liveCDHash": "061661c8d586dde6fe1c1849489d97a965888c6b"
+  },
+  "target": {
+    "build": 105,
+    "version": "0.0.1",
+    "versionObserved": "版本 0.0.1（105）",
+    "hostSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+    "bundleTreeSHA256": "17db169a8f9c61ccfb2d1c23a0528a3c3d1e70df503d1222d99b9652577728fa",
+    "liveCDHash": "8018ff174642713a0049398d5541efe1e75c41e7",
+    "fullBundleMatchesFinalSignedCandidate": true
+  },
+  "processIdentity": {
+    "samePrivatePath": true,
+    "newProcessBirth": true,
+    "reopenedLiveSignatureValid": true
+  },
+  "inputActions": [
+    {
+      "receipt": "manual-check-trigger.json",
+      "method": "AXPress",
+      "label": "检查更新…",
+      "issued": true,
+      "axError": 0
+    },
+    {
+      "receipt": "manual-download-trigger.json",
+      "method": "AXPress",
+      "label": "下载更新",
+      "issued": true,
+      "axError": 0
+    },
+    {
+      "receipt": "install-on-quit-choice.json",
+      "method": "AXPress",
+      "label": "退出时安装",
+      "issued": true,
+      "axError": 0
+    }
+  ],
+  "preparedState": {
+    "originalPNG": "prepared-before-normal-exit.png",
+    "sha256": "aab48b81cdd9f146d59495e1704859bce4e252dd48fcba119e547eaa822baad6",
+    "originalPixelsReviewedByReleaseOwner": true
+  },
+  "normalExit": {
+    "accepted": true,
+    "originalOutcome": "requestAcceptedObserveResultSeparately",
+    "independentObservation": [
+      {
+        "elapsed": 1.418895959854126,
+        "hostPIDs": [],
+        "build": "105"
+      }
+    ]
+  },
+  "installedVerification": {
+    "originalStatus": "PASS_EXACT_SIGNED_105_AND_PRESERVED_PREUPGRADE_DATA",
+    "codesignExitCode": 0,
+    "staplerExitCode": 0,
+    "gatekeeperExitCode": 0,
+    "gatekeeperSource": "Notarized Developer ID"
+  },
+  "dataPreservation": {
+    "inspectionPoint": "After replacement and before normal reopen",
+    "rows": {
+      "assets": {
+        "beforeCount": 13,
+        "afterCount": 13,
+        "exact": true
+      },
+      "operations": {
+        "beforeCount": 2,
+        "afterCount": 2,
+        "exact": true
+      }
+    },
+    "imageCount": 24,
+    "allImageBytesExact": true,
+    "indexExact": true,
+    "activeGenerationUnchanged": true
+  },
+  "normalReopen": {
+    "ownerAction": "Normal open -n of same private App",
+    "receiptCommand": "inspect",
+    "receiptIssued": false,
+    "inspectionOK": true,
+    "observedAt": "2026-11-30T22:43:53Z",
+    "modules": [
+      {
+        "id": "com.holdsnow.nearpane.riftlet",
+        "available": true,
+        "enabled": 1
+      },
+      {
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "available": true,
+        "enabled": 1
+      }
+    ],
+    "legacy101RiftletBasis": "Release-owner preparation observation; archive rereads AX availability, not profile/module files"
+  },
+  "notExercised": [
+    "24-hour scheduled check",
+    "automatic download trigger",
+    "automatic relaunch",
+    "production installed101 replacement",
+    "public update feed rollout"
+  ],
+  "privacy": "Private paths, profile rows, generation identities and media digests omitted; fixed files only"
+}

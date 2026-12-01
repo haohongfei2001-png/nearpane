@@ -64,7 +64,10 @@ public actor LyricRepository {
         try loadIfNeeded()
         let fingerprint = selection.recording.fingerprint
         if let bound = index.bindings[fingerprint] {
-            return .document(try readDocument(file: bound, protected: true, for: selection.recording))
+            let document = try readDocument(file: bound, protected: true, for: selection.recording)
+            // Keep the user's saved file even if its online source is now known
+            // to be wrong. Local imports are never changed by source quarantine.
+            if !isRejected(document, for: selection.recording) { return .document(document) }
         }
         if let cached = try cachedDocument(for: selection.recording) { return .document(cached) }
         guard onlineEnabled else { return .notFound }
@@ -76,7 +79,7 @@ public actor LyricRepository {
         guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
         let request = LyricDomain.Request(requestID: UUID(), selection: selection)
         var exactAlternative: LyricDomain.Candidate?
-        if let exact = try await provider.exact(request) {
+        if let exact = try await provider.exact(request, excluding: rejections(for: selection.recording)) {
             try ensureNetworkCurrent(selection, state: state)
             if matcher.mayAutomaticallyAccept(exact.evidence) {
                 return .document(try await fetchAndCache(exact, state: state))
@@ -84,7 +87,7 @@ public actor LyricRepository {
             exactAlternative = exact
         }
         try ensureNetworkCurrent(selection, state: state)
-        var candidates = try await provider.search(request)
+        var candidates = try await provider.search(request, excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
         if let exactAlternative, !candidates.contains(where: { $0.providerRecordID == exactAlternative.providerRecordID }) {
             candidates.append(exactAlternative)
@@ -103,12 +106,14 @@ public actor LyricRepository {
     /// An explicit "choose version" action bypasses bindings and positive/negative cache preference.
     public func searchCandidates(for selection: LyricDomain.Selection) async throws -> [LyricDomain.Candidate] {
         try activate(selection)
+        try loadIfNeeded()
         guard onlineEnabled else { throw LyricDomain.SourceFailure.accessUnavailable }
         let state = networkRequestState
         let descriptor = await provider.descriptor()
         try ensureNetworkCurrent(selection, state: state)
         guard descriptor.releaseDisposition != .disabled else { throw LyricDomain.SourceFailure.accessUnavailable }
-        let candidates = try await provider.search(.init(requestID: UUID(), selection: selection))
+        let candidates = try await provider.search(.init(requestID: UUID(), selection: selection),
+                                                    excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
         return candidates
     }
@@ -138,7 +143,33 @@ public actor LyricRepository {
         try loadIfNeeded()
         let raw = await provider.rawPayload(contentHash: document.contentHash)
         try Task.checkCancellation()
+        guard !isRejected(document, for: recording) else { throw LyricContentError.rejected }
         try storeBinding(document, raw: raw, for: recording)
+    }
+
+    /// Explicitly withdraw this source version for this recording. Keep all
+    /// imported/bound files and timing adjustments; only detach this binding.
+    /// This user decision survives restart and clearing the automatic cache.
+    public func reject(_ document: LyricDomain.Document, for recording: LyricDomain.RecordingIdentity) throws {
+        try loadIfNeeded()
+        guard document.recording.fingerprint == recording.fingerprint,
+              let rejection = LyricContentRejection(document) else { throw LyricRepositoryError.corruptDocument }
+        let previous = index
+        var rejected = index.rejections ?? [:]
+        rejected[recording.fingerprint, default: []].insert(rejection)
+        guard rejected.values.reduce(0, { $0 + $1.count }) <= 10_000 else { throw LyricRepositoryError.storageUnavailable }
+        index.rejections = rejected
+        let automatic = index.automatic.removeValue(forKey: recording.fingerprint)
+        if let binding = index.bindings[recording.fingerprint],
+           let saved = try? readDocument(file: binding, protected: true, for: recording),
+           LyricContentRejection(saved) == rejection {
+            index.bindings.removeValue(forKey: recording.fingerprint)
+        }
+        index.notFoundUntil.removeValue(forKey: negativeCacheKey(recording))
+        do { try saveIndex() }
+        catch { index = previous; throw error }
+        if let automatic { try? FileManager.default.removeItem(at: safeURL(file: automatic.file, protected: false)) }
+        if active?.fingerprint == recording.fingerprint { selectionRevision &+= 1 }
     }
 
     public func adjustment(for recording: LyricDomain.RecordingIdentity,
@@ -174,9 +205,11 @@ public actor LyricRepository {
 
     private func fetchAndCache(_ candidate: LyricDomain.Candidate, state: NetworkRequestState) async throws -> LyricDomain.Document {
         let selection = candidate.request.selection
+        try loadIfNeeded()
         try ensureNetworkCurrent(selection, state: state)
-        let document = try await provider.fetch(candidate)
+        let document = try await provider.fetch(candidate, excluding: rejections(for: selection.recording))
         try ensureNetworkCurrent(selection, state: state)
+        guard !isRejected(document, for: selection.recording) else { throw LyricContentError.rejected }
         let raw = await provider.rawPayload(contentHash: document.contentHash)
         try ensureNetworkCurrent(selection, state: state)
         if state.cacheEpoch == cacheEpoch {
@@ -239,6 +272,8 @@ public actor LyricRepository {
         var bindings: [String: String] = [:]
         var adjustments: [String: Int64] = [:]
         var notFoundUntil: [String: Date] = [:]
+        // Optional for backward-compatible decoding of the 0.0.0 index.
+        var rejections: [String: Set<LyricContentRejection>]?
     }
     private struct Envelope: Codable {
         let document: LyricDomain.Document
@@ -258,6 +293,7 @@ public actor LyricRepository {
                 catch { throw LyricRepositoryError.corruptIndex }
                 guard saved.version == 1, saved.automatic.count <= 10_000, saved.bindings.count <= 10_000,
                       saved.adjustments.count <= 20_000, saved.notFoundUntil.count <= 10_000,
+                      (saved.rejections?.values.reduce(0, { $0 + $1.count }) ?? 0) <= 10_000,
                       saved.automatic.values.allSatisfy({ $0.bytes >= 0 && $0.bytes <= maximumDocumentBytes }) else {
                     throw LyricRepositoryError.corruptIndex
                 }
@@ -321,6 +357,15 @@ public actor LyricRepository {
             guard document.schemaVersion == 1, document.recording.fingerprint == recording.fingerprint else {
                 throw LyricRepositoryError.corruptDocument
             }
+            if !protected, document.source.providerID == "lrclib" {
+                // Fingerprint reuse or metadata enrichment must not relabel an
+                // old automatic cache as the current song. User bindings remain
+                // explicit and are never invalidated by this automatic policy.
+                guard let matched = document.matchedRecording,
+                      matcher.mayAutomaticallyAccept(matcher.evidence(for: matched, against: recording)) else {
+                    throw LyricRepositoryError.corruptDocument
+                }
+            }
             if let raw = envelope.raw, ContentDigest.sha256(raw.bytes) != document.contentHash {
                 throw LyricRepositoryError.corruptDocument
             }
@@ -332,7 +377,7 @@ public actor LyricRepository {
         .init(id: document.id, schemaVersion: document.schemaVersion, contentHash: document.contentHash,
             recording: recording, source: document.source, originalFormat: document.originalFormat,
             timingLevel: document.timingLevel, sourceTiming: document.sourceTiming,
-            lanes: document.lanes, instrumental: document.instrumental)
+            lanes: document.lanes, instrumental: document.instrumental, matchedRecording: document.matchedRecording)
     }
     private func cachedDocument(for recording: LyricDomain.RecordingIdentity) throws -> LyricDomain.Document? {
         guard var entry = index.automatic[recording.fingerprint] else { return nil }
@@ -343,6 +388,7 @@ public actor LyricRepository {
         }
         do {
             let document = try readDocument(file: entry.file, protected: false, for: recording)
+            guard !isRejected(document, for: recording) else { throw LyricContentError.rejected }
             entry.accessedAt = Date(); index.automatic[recording.fingerprint] = entry
             try saveIndex()
             return document
@@ -414,6 +460,14 @@ public actor LyricRepository {
     private func hasSearchMetadata(_ recording: LyricDomain.RecordingIdentity) -> Bool {
         recording.title?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
             && recording.artists.first?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+    }
+
+    private func rejections(for recording: LyricDomain.RecordingIdentity) -> Set<LyricContentRejection> {
+        index.rejections?[recording.fingerprint] ?? []
+    }
+
+    private func isRejected(_ document: LyricDomain.Document, for recording: LyricDomain.RecordingIdentity) -> Bool {
+        LyricContentPolicy.rejects(document, excluding: rejections(for: recording))
     }
 }
 

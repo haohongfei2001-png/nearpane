@@ -81,7 +81,7 @@ import RiftletCore
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("queue.sqlite").path))
     }
 
-    @Test func failedClickStaysInRecentHistoryAndCanReturnAfterHistoryEviction() async throws {
+    @Test func failedClickStaysInContinuousWarehouseAndRemainsSelectableBeyondTwenty() async throws {
         let root = directory()
         defer { try? FileManager.default.removeItem(at: root) }
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
@@ -106,13 +106,13 @@ import RiftletCore
             #expect(try await store.asset(id: image.id)?.activeOperationID == nil)
             selected.append(image.id)
         }
-        #expect(tray.recentRows.count == 20 && !tray.recentRows.contains { $0.id == selected[0] })
-        tray.showRecentHistory(true)
-        #expect(tray.showingRecentHistory && tray.slots.count == 4)
-        tray.navigate(up: true)
-        #expect(tray.pageIndex == 1)
-        tray.navigate(up: false); tray.navigate(up: false)
-        #expect(!tray.showingRecentHistory && tray.pageIndex == 0)
+        #expect(tray.warehouseRows.count == 22)
+        #expect(tray.slots.filter { if case .shot = $0 { true } else { false } }.count == 22)
+        #expect(tray.slots.filter { $0 == .camera }.count == 1)
+        let retained = try #require(tray.warehouseRows.first { $0.id == selected[0] })
+        let again = try #require(tray.beginPress(retained))
+        await tray.finishPress(again)
+        #expect(!tray.visibleIDs.contains(retained.id))
         let oldest = try #require(try await store.asset(id: selected[0]))
         let session = try #require(tray.archiveSession)
         #expect(await tray.archiveRestoration(oldest, session: session) == "恢复到托盘")
@@ -122,7 +122,7 @@ import RiftletCore
         #expect(!tray.active && !tray.connected && !tray.collectionEnabled)
         #expect(try await store.assets(includeUsed: true).count == 22)
         try tray.start(); await tray.connect()
-        #expect(tray.visibleIDs == [oldest.id] && tray.recentRows.count == 20)
+        #expect(tray.visibleIDs == [oldest.id] && tray.warehouseRows.count == 22)
         tray.stop(); await tray.finishStopping()
     }
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the 0.0.0 public preset using the existing native build and signing tools.
+"""Package the versioned two-module public preset using the existing native build and signing tools.
 
 This entry never installs an app, edits a keychain, publishes a Release, or treats
 an engineering package as a public release. Notarization is a separate operation.

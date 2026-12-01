@@ -1,0 +1,277 @@
+import AppKit
+import SwiftUI
+
+/// A stable screenshot identity and a point offset, not a page number.
+struct TrayWarehouseAnchor: Equatable {
+    let slot: TrayContentSlot
+    let offsetWithinRow: CGFloat
+}
+struct TrayWarehouseScrollGeometry {
+    let slots: [TrayContentSlot]
+    let cell: CGSize
+    let gap: CGFloat
+    let padding: CGFloat
+    var compactEntryHeight: CGFloat? = nil
+    var pitch: CGFloat { cell.height + gap }
+    var rowCount: Int { (slots.count + 1) / 2 }
+    var firstRowHeight: CGFloat { compactEntryHeight ?? cell.height }
+    func rowTop(_ index: Int) -> CGFloat {
+        padding + (index == 0 ? 0 : firstRowHeight + gap + CGFloat(index - 1) * pitch)
+    }
+    func size(at index: Int) -> CGSize {
+        CGSize(width: cell.width, height: index < 2 ? firstRowHeight : cell.height)
+    }
+    var contentHeight: CGFloat {
+        guard rowCount > 0 else { return 2 * padding }
+        return rowTop(rowCount - 1) + (rowCount == 1 ? firstRowHeight : cell.height) + padding
+    }
+    func documentHeight(viewport: CGFloat, hasOverflow: Bool) -> CGFloat {
+        // The final history row may align with the top inset. This is essential
+        // when one old screenshot expands an otherwise empty 52pt board: a
+        // taller viewport must not clamp it to zero and immediately collapse it.
+        let lastRowAlignment = hasOverflow && rowCount > 1 ? rowTop(rowCount - 1) - padding + viewport : viewport
+        return max(contentHeight, viewport, lastRowAlignment)
+    }
+    func captureOffset(viewport: CGFloat) -> CGFloat {
+        guard let index = slots.firstIndex(of: .camera) else { return 0 }
+        return max(0, rowTop(index / 2) + size(at: index).height + padding - viewport)
+    }
+    func anchor(at offset: CGFloat) -> TrayWarehouseAnchor? {
+        guard offset > 0.5, pitch > 0, !slots.isEmpty else { return nil }
+        let afterFirst = offset - padding - firstRowHeight - gap
+        let row = min(rowCount - 1, afterFirst < 0 ? 0 : 1 + Int(floor(afterFirst / pitch)))
+        let index = row * 2
+        let chosen = slots[index] == .spacer && index + 1 < slots.count ? index + 1 : index
+        return .init(slot: slots[chosen], offsetWithinRow: offset - rowTop(row))
+    }
+    func offset(for anchor: TrayWarehouseAnchor?) -> CGFloat? {
+        guard let anchor, let index = slots.firstIndex(of: anchor.slot) else { return nil }
+        return max(0, rowTop(index / 2) + anchor.offsetWithinRow)
+    }
+}
+
+/// Native continuous scrolling and cell reuse. Only the currently visible cells
+/// host SwiftUI/image views; an old warehouse is not rendered into one giant bitmap.
+struct TrayWarehouseScroll: NSViewRepresentable {
+    @Environment(\.accessibilityEnabled) private var accessibilityEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    let module: TrayModule
+    let slots: [TrayContentSlot]
+    let viewport: CGSize
+    let cell: CGSize
+    let columnGap: CGFloat
+    let rowGap: CGFloat
+    let padding: CGFloat
+    let compactEntryHeight: CGFloat?
+    let hasOverflow: Bool
+    let captureActive: Bool
+    let content: (TrayContentSlot, CGSize) -> AnyView
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeNSView(context: Context) -> CaptureAwareScrollView {
+        let scroll = CaptureAwareScrollView()
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.horizontalScrollElasticity = .none
+        scroll.verticalScrollElasticity = .automatic
+        scroll.contentView = CaptureAwareClipView()
+        scroll.contentView.drawsBackground = false
+        scroll.contentView.postsBoundsChangedNotifications = true
+        let collection = NSCollectionView()
+        collection.backgroundColors = [.clear]
+        collection.isSelectable = false
+        collection.collectionViewLayout = NSCollectionViewFlowLayout()
+        collection.register(WarehouseItem.self, forItemWithIdentifier: WarehouseItem.identifier)
+        collection.dataSource = context.coordinator
+        collection.delegate = context.coordinator
+        scroll.documentView = collection
+        context.coordinator.scroll = scroll
+        context.coordinator.observer = NotificationCenter.default.addObserver(
+            forName: NSScrollView.didLiveScrollNotification, object: scroll, queue: .main) { [weak coordinator = context.coordinator] _ in
+                MainActor.assumeIsolated {
+                    guard let coordinator, let scroll = coordinator.scroll else { return }
+                    coordinator.userScrolled(in: scroll)
+                }
+            }
+        return scroll
+    }
+    func updateNSView(_ scroll: CaptureAwareScrollView, context: Context) { context.coordinator.update(self, in: scroll) }
+    static func dismantleNSView(_ scroll: CaptureAwareScrollView, coordinator: Coordinator) {
+        if let observer = coordinator.observer { NotificationCenter.default.removeObserver(observer) }
+        coordinator.observer = nil
+        (scroll.documentView as? NSCollectionView)?.dataSource = nil
+        (scroll.documentView as? NSCollectionView)?.delegate = nil
+        scroll.documentView = nil
+    }
+
+    final class CaptureAwareScrollView: NSScrollView {
+        var captureActive = false
+        // AppKit can replace an explicitly selected overlay style when input
+        // devices or the system scroll-bar preference change. A legacy gutter
+        // steals 17pt and wraps these two normal-size columns into one, hiding
+        // the file entry in the compact row. Keep this board's indicator over
+        // its content; wheel, trackpad and native scrollbar access remain intact.
+        override var scrollerStyle: NSScroller.Style {
+            get { super.scrollerStyle }
+            set { super.scrollerStyle = .overlay }
+        }
+        override func scrollWheel(with event: NSEvent) {
+            // The same visible cancel cover must remain reachable throughout a shot.
+            if !captureActive { super.scrollWheel(with: event) }
+        }
+    }
+    final class CaptureAwareClipView: NSClipView {
+        var captureOffset: CGFloat?
+        var captureX: CGFloat = 0
+        override func constrainBoundsRect(_ proposedBounds: NSRect) -> NSRect {
+            var constrained = super.constrainBoundsRect(proposedBounds)
+            if let captureOffset { constrained.origin = CGPoint(x: captureX, y: captureOffset) }
+            return constrained
+        }
+    }
+    @MainActor final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
+        weak var scroll: CaptureAwareScrollView?
+        weak var module: TrayModule?
+        var observer: NSObjectProtocol?
+        private(set) var updating = false
+        private var updateGeneration: UInt64 = 0
+        private var slots: [TrayContentSlot] = []
+        private var geometry: TrayWarehouseScrollGeometry?
+        private var builder: (TrayContentSlot, CGSize) -> AnyView = { _, _ in AnyView(EmptyView()) }
+        private var browsingAnchor: TrayWarehouseAnchor?
+        private var suspendedAnchor: TrayWarehouseAnchor?
+        private var suspendedX: CGFloat?
+
+        func userScrolled(in scroll: CaptureAwareScrollView) {
+            guard !updating, !scroll.captureActive else { return }
+            let offset = scroll.contentView.bounds.minY
+            // didLiveScroll covers wheel, trackpad and native scroller input.
+            // Layout/clamp notifications must not select a different row mate
+            // after an arrival moved the retained image into the second column.
+            browsingAnchor = geometry?.anchor(at: offset)
+            module?.recordScrollOffset(offset)
+        }
+
+        func update(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
+            guard let collection = scroll.documentView as? NSCollectionView,
+                  let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
+            updating = true
+            defer { updating = false }
+            updateGeneration &+= 1
+            let generation = updateGeneration
+            let oldOffset = scroll.contentView.bounds.minY
+            var horizontalOffset = scroll.contentView.bounds.minX
+            var anchor = browsingAnchor
+            let endedCapture = !value.captureActive && scroll.captureActive
+            if value.captureActive && !scroll.captureActive {
+                suspendedAnchor = anchor
+                suspendedX = horizontalOffset
+            }
+            if endedCapture {
+                // nil is a meaningful saved location: the latest end, before
+                // pressure temporarily scrolled its fourth camera cell into view.
+                anchor = suspendedAnchor
+                suspendedAnchor = nil
+                horizontalOffset = suspendedX ?? horizontalOffset
+                suspendedX = nil
+            }
+            let next = TrayWarehouseScrollGeometry(slots: value.slots, cell: value.cell, gap: value.rowGap,
+                padding: value.padding, compactEntryHeight: value.compactEntryHeight)
+            // Explicit user removal can delete the top item; choose its nearest
+            // surviving neighbour instead of jumping back to the camera.
+            if let saved = anchor, !value.slots.contains(saved.slot), let old = slots.firstIndex(of: saved.slot) {
+                let neighbours = Array(slots.dropFirst(old + 1)) + Array(slots.prefix(old).reversed())
+                anchor = neighbours.first(where: value.slots.contains).map { .init(slot: $0, offsetWithinRow: saved.offsetWithinRow) }
+            }
+            if !value.captureActive { browsingAnchor = anchor }
+            let changed = slots != value.slots
+            slots = value.slots
+            // New reusable NSHostingViews form their own environment roots.
+            // Propagate writable, view-scoped values. Reduce Motion,
+            // Reduce Transparency and contrast are read-only system values;
+            // each hosting root obtains those directly from AppKit.
+            builder = { slot, size in AnyView(value.content(slot, size)
+                .environment(\.accessibilityEnabled, value.accessibilityEnabled)
+                .environment(\.colorScheme, value.colorScheme)) }
+            module = value.module
+            scroll.captureActive = value.captureActive
+            // V2.3 keeps two natural columns even when the horizontal sidebar
+            // can show only one. Use the existing native clip for both axes.
+            let documentWidth = max(value.viewport.width, 2 * value.padding + 2 * value.cell.width + value.columnGap)
+            let maximumX = max(0, documentWidth - value.viewport.width)
+            scroll.hasHorizontalScroller = maximumX > 0.5 && !value.captureActive
+            scroll.hasVerticalScroller = !value.captureActive
+            (scroll.contentView as? CaptureAwareClipView)?.captureOffset = nil
+            layout.itemSize = value.cell
+            layout.minimumInteritemSpacing = value.columnGap
+            layout.minimumLineSpacing = value.rowGap
+            scroll.frame.size = value.viewport
+            let height = next.documentHeight(viewport: value.viewport.height, hasOverflow: value.hasOverflow)
+            layout.sectionInset = NSEdgeInsets(top: value.padding, left: value.padding,
+                bottom: value.padding + max(0, height - next.contentHeight), right: value.padding)
+            geometry = next
+            collection.frame = CGRect(origin: .zero, size: CGSize(width: documentWidth, height: height))
+            if changed { collection.reloadData() }
+            layout.invalidateLayout()
+            collection.layoutSubtreeIfNeeded()
+            for index in collection.indexPathsForVisibleItems() where index.item < slots.count {
+                (collection.item(at: index) as? WarehouseItem)?.configure(builder(slots[index.item], next.size(at: index.item)))
+            }
+            // At the latest end a constrained viewport gives the entry its
+            // normal hit area before older thumbnail content. This physical
+            // offset is not a user history anchor, including when feedback
+            // temporarily takes a separate row from a horizontal board.
+            let requested = value.captureActive || anchor == nil
+                ? next.captureOffset(viewport: value.viewport.height) : (next.offset(for: anchor) ?? oldOffset)
+            let offset = min(max(0, requested), max(0, height - value.viewport.height))
+            if value.captureActive, let camera = value.slots.firstIndex(of: .camera) {
+                let x = CGFloat(camera % 2) * (value.cell.width + value.columnGap)
+                horizontalOffset = min(x, max(horizontalOffset, x + value.cell.width + 2 * value.padding - value.viewport.width))
+            }
+            let x = min(max(0, horizontalOffset), maximumX)
+            if let clip = scroll.contentView as? CaptureAwareClipView {
+                clip.captureX = x
+                clip.captureOffset = value.captureActive ? offset : nil
+            }
+            scroll.contentView.scroll(to: CGPoint(x: x, y: offset))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            // Do not publish Observable state from inside updateNSView. Ignore
+            // transient AppKit clamp notifications while applying the snapshot.
+            DispatchQueue.main.async { [weak self, weak scroll] in
+                guard let self, self.updateGeneration == generation, let scroll else { return }
+                self.module?.recordScrollOffset(self.browsingAnchor == nil ? 0 : scroll.contentView.bounds.minY)
+            }
+        }
+        func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { slots.count }
+        func collectionView(_ collectionView: NSCollectionView, itemForRepresentedObjectAt indexPath: IndexPath) -> NSCollectionViewItem {
+            let item = collectionView.makeItem(withIdentifier: WarehouseItem.identifier, for: indexPath)
+            if let item = item as? WarehouseItem, indexPath.item < slots.count, let geometry {
+                item.representedObject = String(describing: slots[indexPath.item])
+                item.configure(builder(slots[indexPath.item], geometry.size(at: indexPath.item)))
+            }
+            return item
+        }
+        func collectionView(_ collectionView: NSCollectionView, layout collectionViewLayout: NSCollectionViewLayout,
+                            sizeForItemAt indexPath: IndexPath) -> NSSize {
+            geometry?.size(at: indexPath.item) ?? .zero
+        }
+    }
+    @MainActor final class WarehouseHostingView: NSHostingView<AnyView> {
+        override var needsPanelToBecomeKey: Bool { false }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+    @MainActor final class WarehouseItem: NSCollectionViewItem {
+        static let identifier = NSUserInterfaceItemIdentifier("NearpaneWarehouseCell")
+        private var host: NSHostingView<AnyView>!
+        override func loadView() {
+            host = WarehouseHostingView(rootView: AnyView(EmptyView()))
+            view = host
+        }
+        func configure(_ content: AnyView) { _ = view; host.rootView = content }
+        override func prepareForReuse() { super.prepareForReuse(); host?.rootView = AnyView(EmptyView()) }
+    }
+}

@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "scope": "native_build_input_not_distribution",
+  "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+  "sourceState": "clean",
+  "archive": "Nearpane-0.0.1-104-native-input.zip",
+  "byteCount": 25133692,
+  "sha256": "f62d664c8e6f35cf3d9f9df7a9fe255a2441ccfd9526227e778b09896fc4cbbf",
+  "sdk": "26.5"
+}

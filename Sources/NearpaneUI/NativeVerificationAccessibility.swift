@@ -7,7 +7,8 @@ import SwiftUI
 public enum NativeVerificationAccessibility {
     public static var isEnabled: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" &&
+        (ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true" ||
+         UUID(uuidString: ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] ?? "") != nil) &&
             ProcessInfo.processInfo.environment["NEARPANE_ACCEPTANCE_CHECKOUT"] != nil &&
             Bundle.main.bundleIdentifier == "com.holdsnow.nearpane.alpha" &&
             CommandLine.arguments.contains("--native-settings-readback")

@@ -220,6 +220,9 @@ public enum LyricDomain {
         public let schemaVersion: UInt32
         public let contentHash: String
         public let recording: RecordingIdentity
+        /// Provider metadata retained independently of the requested player track.
+        /// Nil in legacy caches and user-authored local documents.
+        public let matchedRecording: RecordingIdentity?
         public let source: SourceProvenance
         public let originalFormat: Format
         public let timingLevel: TimingLevel
@@ -228,11 +231,11 @@ public enum LyricDomain {
         public let instrumental: Bool
         public init(id: UUID, schemaVersion: UInt32, contentHash: String, recording: RecordingIdentity,
                     source: SourceProvenance, originalFormat: Format, timingLevel: TimingLevel,
-                    sourceTiming: SourceTiming, lanes: [Lane], instrumental: Bool) {
+                    sourceTiming: SourceTiming, lanes: [Lane], instrumental: Bool, matchedRecording: RecordingIdentity? = nil) {
             self.id = id; self.schemaVersion = schemaVersion; self.contentHash = contentHash
             self.recording = recording; self.source = source; self.originalFormat = originalFormat
             self.timingLevel = timingLevel; self.sourceTiming = sourceTiming; self.lanes = lanes
-            self.instrumental = instrumental
+            self.instrumental = instrumental; self.matchedRecording = matchedRecording
         }
     }
 

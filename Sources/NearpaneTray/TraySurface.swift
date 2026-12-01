@@ -21,73 +21,33 @@ public struct TraySurface: View {
 
     public var body: some View {
         GeometryReader { outer in
-            let viewport = TrayBoardViewport(size: outer.size, naturalRows: module.rowCount,
-                                             horizontal: horizontal, settings: settings)
-            let pad = viewport.padding, gap = viewport.columnGap, rowGap = viewport.rowGap
+            let message = module.boardFeedback
+            let feedbackHeight = CGFloat(module.feedbackHeight)
+            let viewport = CGSize(width: outer.size.width, height: max(0, outer.size.height - feedbackHeight))
+            let board = TrayBoardViewport(size: viewport, naturalRows: module.rowCount,
+                                          horizontal: horizontal, settings: settings)
+            let pad = board.padding, cell = board.cell
             let slots = module.slots
-            let cell = viewport.cell
-            ScrollView(horizontal ? .horizontal : .vertical) {
-                LazyVGrid(columns: [GridItem(.fixed(cell.width), spacing: gap), GridItem(.fixed(cell.width))], spacing: rowGap) {
-                    ForEach(slots, id: \.self) { slot in
-                        Group {
-                            switch slot {
-                            case .shot(let id):
-                                if let row = module.displayedRows.first(where: { $0.id == id }) {
-                                    thumbnail(row, cell: cell, unit: viewport.naturalSize.width / 246)
-                                        .accessibilityIdentifier("tray-saved-screenshot-" + id.uuidString)
-                                }
-                            case .camera:
-                                if module.expanded {
-                                    TrayCaptureControls(module: module, cell: cell)
-                                } else {
-                                    Button {
-                                        Task {
-                                            if !module.connected { await module.connect() }
-                                            module.toggleMenu()
-                                        }
-                                    } label: {
-                                        TrayCameraGlyph(width: 20)
-                                            .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                            .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
-                                    }.buttonStyle(TrayEntryStyle()).accessibilityLabel("展开截图方式").accessibilityIdentifier("tray-camera-entry")
-                                }
-                            case .folder:
-                                Image(systemName: "folder").font(.system(size: 18, weight: .regular))
-                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .accessibilityLabel("文件拖放区").accessibilityIdentifier("tray-file-drop")
-                            case .file(let id):
-                                if let file = module.files.first(where: { $0.id == id }) {
-                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
-                                        .resizable().scaledToFit().padding(6)
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        .onDrag { NSItemProvider(object: file.url as NSURL) }
-                                        .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
-                                        .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
-                                }
-                            }
-                        }
-                        .frame(width: cell.width, height: cell.height)
-                        .background {
-                            // A screenshot already owns a fitted rim. Its unused
-                            // slot stays clear instead of becoming a second card.
-                            if case .shot = slot { Color.clear }
-                            else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
-                        }
-                    }
+            let entryHeight: CGFloat? = module.hasCompactLatestRow ? (cell.width < 80 ? 57 : 40) : nil
+            VStack(spacing: 0) {
+                TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
+                                    columnGap: board.columnGap, rowGap: board.rowGap, padding: pad,
+                                    compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
+                                    captureActive: module.captureSelection != nil) { slot, itemSize in
+                    AnyView(slotView(slot, cell: itemSize, unit: board.naturalSize.width / 246))
+                }
+                .frame(width: viewport.width, height: viewport.height)
+                if let message {
+                    Text(message).font(.caption2).lineLimit(2, reservesSpace: true).help(message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, pad).padding(.vertical, 6)
+                        .frame(width: outer.size.width, height: feedbackHeight, alignment: .topLeading)
+                        .accessibilityIdentifier("tray-action-feedback")
                 }
                 .padding(pad)
                 .frame(width: viewport.naturalSize.width, height: viewport.naturalSize.height, alignment: .top)
             }
-            .scrollDisabled(!viewport.overflows)
-            .scrollIndicators(.hidden)
-            .frame(width: outer.size.width, height: outer.size.height, alignment: .top)
             .contentShape(Rectangle())
-            .background {
-                // Let the native viewport reveal the remaining full-size cells.
-                // Page and history actions also remain available in the menu.
-                if !viewport.overflows { TrayScrollObserver(module: module) }
-            }
             .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
             .onHover { inside in if inside { module.prepareAttachments() } }
             .onDrop(of: [.fileURL], isTargeted: nil) { providers in
@@ -107,33 +67,88 @@ public struct TraySurface: View {
             }
             .accessibilityElement(children: .contain).accessibilityLabel("截图与文件托盘").accessibilityIdentifier("tray-content")
             .onExitCommand { module.collapseMenu() }
-            .contextMenu {
-                if module.hasRecentHistory {
-                    Button(module.showingRecentHistory ? "返回当前托盘" : "最近截图") {
-                        module.showRecentHistory(!module.showingRecentHistory)
-                    }.disabled(module.captureSelection != nil)
-                }
-                Button("向前翻页") { module.navigate(up: true) }
-                Button("向后翻页") { module.navigate(up: false) }
-            }
-            .overlay(alignment: .bottomLeading) {
-                if let message = module.issue ?? module.attachmentFeedback {
-                    Text(message).font(.caption2).lineLimit(2).help(message)
-                        .padding(3).background(.background, in: RoundedRectangle(cornerRadius: 4)).allowsHitTesting(false)
-                }
-            }
         }
     }
 
+    @ViewBuilder
+    private func slotView(_ slot: TrayContentSlot, cell: CGSize, unit: CGFloat) -> some View {
+                    Group {
+                        switch slot {
+                        case .spacer:
+                            Color.clear.accessibilityHidden(true)
+                        case .shot(let id):
+                            if let row = module.displayedRows.first(where: { $0.id == id }) {
+                                thumbnail(row, cell: cell, unit: unit)
+                            }
+                        case .camera:
+                            if module.expanded {
+                                TrayCaptureControls(module: module, cell: cell)
+                            } else {
+                                Button {
+                                    Task {
+                                        if !module.connected { await module.connect() }
+                                        module.toggleMenu()
+                                    }
+                                } label: {
+                                    TrayCameraGlyph(width: 20)
+                                        .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                                        .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                                }.buttonStyle(TrayEntryStyle()).accessibilityLabel("开始" + module.defaultCapture.label).accessibilityIdentifier("tray-camera-entry")
+                            }
+                        case .folder:
+                            Button {
+                                let picker = NSOpenPanel()
+                                picker.canChooseDirectories = false; picker.canChooseFiles = true
+                                picker.allowsMultipleSelection = true
+                                picker.prompt = "添加文件"
+                                picker.begin { response in
+                                    if response == .OK { Task { await module.importFiles(picker.urls) } }
+                                }
+                            } label: {
+                                Image(systemName: "folder.badge.plus").font(.system(size: 18, weight: .regular))
+                                    .foregroundStyle(Color(nsColor: SidebarTextColor.primary))
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                            }.buttonStyle(TrayEntryStyle())
+                                .help("添加文件，也可直接拖入")
+                                .accessibilityLabel("添加文件或拖入文件").accessibilityIdentifier("tray-file-drop")
+                        case .file(let id):
+                            if let file = module.files.first(where: { $0.id == id }) {
+                                VStack(spacing: 2) {
+                                    Image(nsImage: NSWorkspace.shared.icon(forFile: file.url.path))
+                                        .resizable().scaledToFit().frame(width: 24, height: 24)
+                                    Text(file.url.lastPathComponent).font(.caption2).lineLimit(1).truncationMode(.middle)
+                                }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .onDrag { NSItemProvider(object: file.url as NSURL) }
+                                    .help(file.url.lastPathComponent).accessibilityLabel(file.url.lastPathComponent)
+                                    .accessibilityIdentifier("tray-saved-file-" + id.uuidString)
+                            }
+                        }
+                    }
+                    .frame(width: cell.width, height: cell.height)
+                    .background {
+                        // A screenshot already owns a fitted rim. Its unused
+                        // slot stays clear instead of becoming a second card.
+                        if case .shot = slot { Color.clear }
+                        else if case .spacer = slot { Color.clear }
+                        else { RoundedRectangle(cornerRadius: 9, style: .continuous).fill(.primary.opacity(0.035)) }
+                    }
+    }
+
     private func thumbnail(_ row: AssetRecord, cell: CGSize, unit: CGFloat) -> some View {
-        let rim = min(2.75 * unit, cell.width / 8, cell.height / 8)
-        let foot = min(0.75 * unit, cell.height / 10)
+        // Leave only transparent space for the shallow shadow. A filled padded
+        // backing turns the screenshot into a second card inside the board.
+        let inset = min(2 * unit, cell.width / 8, cell.height / 8)
         let size = TrayLayout.fitted(pixels: .init(width: row.image.pixelWidth, height: row.image.pixelHeight),
-                                     cell: .init(width: cell.width - 2 * rim, height: cell.height - 2 * rim - foot))
+                                     cell: .init(width: cell.width - 2 * inset, height: cell.height - 2 * inset))
+        let radius = min(size.width * 4 / 114, size.height / 2)
         let leaving = module.swallowing.contains(row.id)
         return ZStack(alignment: .center) {
             TrayImage(row: row, size: size, module: module)
                 .opacity(module.flyingID == row.id ? 0 : 1)
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay { TrayImageRim(radius: radius).allowsHitTesting(false).accessibilityHidden(true) }
+                .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
                 .overlay(alignment: .bottomTrailing) {
                     if let symbol = statusSymbol(row.status) {
                         Image(systemName: symbol).font(.caption2.weight(.medium)).padding(3)
@@ -144,11 +159,6 @@ public struct TraySurface: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .overlay { ThumbnailHit(row: row, module: module, arrivalID: module.arrival?.id, left: left) }
-                .padding(rim).padding(.bottom, foot)
-                .background {
-                    TrayTileBackground(radius: min((size.width + 2 * rim) * 9 / 114, (size.height + 2 * rim + foot) / 2))
-                        .allowsHitTesting(false).accessibilityHidden(true)
-                }
                 .offset(x: leaving && !reducedMotion ? (left ? -56 : 56) : 0)
                 .opacity(leaving ? 0 : 1)
                 .animation(reducedMotion ? nil : .easeIn(duration: 0.12), value: leaving)
@@ -175,54 +185,67 @@ struct TrayCaptureControls: View {
 
     var body: some View {
         let layout = TrayCaptureMenuLayout(cell: cell, count: module.menuOrder.count)
-        Grid(horizontalSpacing: layout.spacing, verticalSpacing: layout.spacing) {
-            ForEach(0..<layout.rows, id: \.self) { row in
-                GridRow {
-                    ForEach(0..<layout.columns, id: \.self) { column in
-                        let index = row * layout.columns + column
-                        if index < module.menuOrder.count {
-                            let action = module.menuOrder[index]
-                            Button { module.capture(action) } label: {
-                                Group {
-                                    if action == .defaultMode { TrayCameraGlyph(width: 15) }
-                                    else { Image(systemName: action.symbol) }
-                                }
-                                .opacity(module.captureSelection == action ? 0 : 1)
-                                .frame(width: layout.itemSize.width, height: layout.itemSize.height)
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityLabel(module.captureLabel(for: action))
-                            .help(module.captureLabel(for: action))
-                            .accessibilityIdentifier(module.captureSelection == action
-                                ? "tray-capture-cancel" : "tray-capture-mode-" + String(describing: action))
-                        }
-                    }
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(module.menuOrder.enumerated()), id: \.element) { index, action in
+                let frame = layout.frame(at: index)
+                Button { module.capture(action) } label: {
+                    Image(systemName: action.symbol)
+                        .opacity(module.captureSelection == action ? 0 : 1)
+                        .frame(width: frame.width, height: frame.height)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(TrayEntryStyle(radius: 7))
+                .help(action.label)
+                .accessibilityLabel(action.label)
+                .accessibilityIdentifier("tray-capture-mode-" + String(describing: action))
+                .accessibilityHidden(module.captureSelection == action)
+                .offset(x: frame.minX, y: frame.minY)
             }
-        }
-        .buttonStyle(TrayEntryStyle(radius: 7))
-        .font(.system(size: 13, weight: .regular))
-        .overlay(alignment: .topLeading) {
             if let action = module.captureSelection, let index = module.menuOrder.firstIndex(of: action) {
                 let frame = layout.frame(at: index)
-                Image(systemName: "xmark")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.primary)
-                    .frame(width: max(0, frame.width - 2), height: max(0, frame.height - 2))
-                    .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.16), lineWidth: 1)
-                    }
-                    .offset(x: frame.minX + 1, y: frame.minY + 1)
-                    .transition(reduceMotion ? .identity : .move(edge: .leading).combined(with: .opacity))
-                    .allowsHitTesting(false).accessibilityHidden(true)
+                Button { module.collapseMenu() } label: {
+                    TrayCancelCover(size: frame.size)
+                        .overlay(alignment: .topTrailing) {
+                            if module.activeCaptureFeedback != nil {
+                                Image(systemName: "exclamationmark.circle.fill")
+                                    .font(.system(size: 9, weight: .medium)).foregroundStyle(.primary)
+                                    .padding(2).allowsHitTesting(false).accessibilityHidden(true)
+                            }
+                        }
+                }
+                .buttonStyle(TrayEntryStyle(radius: 6))
+                .accessibilityLabel("退出截图")
+                .accessibilityHint(module.activeCaptureFeedback ?? "")
+                .help(module.activeCaptureFeedback.map { $0 + "\n点击退出截图。" } ?? "退出截图")
+                .accessibilityIdentifier("tray-capture-cancel")
+                .offset(x: frame.minX, y: frame.minY)
+                .transition(reduceMotion ? .identity : .opacity)
+                .zIndex(1)
             }
         }
-        .frame(width: cell.width, height: cell.height)
+        .font(.system(size: 13, weight: .regular))
+        .frame(width: cell.width, height: cell.height, alignment: .topLeading)
         .clipped()
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: module.captureSelection)
         .accessibilityAction(named: "退出截图") { module.collapseMenu() }
+    }
+}
+
+private struct TrayCancelCover: View {
+    let size: CGSize
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        Image(systemName: "xmark")
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.primary)
+            .frame(width: size.width, height: size.height)
+            .background(.background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(.primary.opacity(contrast == .increased ? 0.55 : 0.20), lineWidth: 1)
+            }
+            .contentShape(Rectangle())
     }
 }
 
@@ -251,24 +274,18 @@ struct TrayCameraGlyph: View {
     }
 }
 
-/// Riftlet's glass card follows the fitted bitmap. The grid slot stays fixed;
-/// only the image above this passive backing accepts draft input.
-private struct TrayTileBackground: View {
+/// A single border follows the fitted bitmap, with no second opaque backing.
+private struct TrayImageRim: View {
     let radius: CGFloat
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.displayScale) private var scale
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: radius, style: .continuous) }
     var body: some View {
-        shape.fill(Color(nsColor: .controlBackgroundColor))
-            .opacity(reduceTransparency || contrast == .increased ? 1 : 0.90)
-            .overlay {
-                shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55) : Color.white.opacity(colorScheme == .dark ? 0.25 : 0.6),
-                                   lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
-            }
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.16 : 0.08), radius: min(2.5, radius / 3), y: 1)
+        shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.55)
+                           : (colorScheme == .dark ? Color.white.opacity(0.22) : Color.black.opacity(0.14)),
+                           lineWidth: contrast == .increased ? 1 : 1 / max(1, scale))
     }
 }
 
@@ -436,7 +453,7 @@ private struct ThumbnailHit: NSViewRepresentable {
             return
         }
         view.setAccessibilityRole(.button)
-        let action = module.showingRecentHistory ? "再次附加到草稿" : "附加到草稿"
+        let action = row.visibility != .visible ? "再次附加到草稿" : "附加到草稿"
         view.setAccessibilityLabel(action + "，截图 " + String(row.sequence))
         view.toolTip = action
     }
@@ -497,48 +514,6 @@ private struct ThumbnailHit: NSViewRepresentable {
         override func accessibilityPerformPress() -> Bool {
             guard let module, let row, let press = module.beginPress(row) else { return false }
             Task { await module.finishPress(press) }; return true
-        }
-    }
-}
-
-private struct TrayScrollObserver: NSViewRepresentable {
-    let module: TrayModule
-    func makeNSView(context: Context) -> ScrollView { ScrollView(module: module) }
-    func updateNSView(_ view: ScrollView, context: Context) { view.module = module }
-    static func dismantleNSView(_ view: ScrollView, coordinator: ()) { view.stop() }
-
-    final class ScrollView: NSView {
-        var module: TrayModule
-        private var monitor: Any?
-        private var sum: CGFloat = 0
-        private var used = false
-        private var lastTime: TimeInterval = 0
-        init(module: TrayModule) { self.module = module; super.init(frame: .zero) }
-        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow(); stop()
-            guard window != nil else { return }
-            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-                guard let self, event.window === self.window,
-                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                self.scroll(event); return nil
-            }
-        }
-        func stop() { if let monitor { NSEvent.removeMonitor(monitor) }; monitor = nil }
-        private func scroll(_ event: NSEvent) {
-            guard event.momentumPhase.isEmpty else { return }
-            let delta = event.isDirectionInvertedFromDevice ? -event.scrollingDeltaY : event.scrollingDeltaY
-            if !event.hasPreciseScrollingDeltas && event.phase.isEmpty {
-                if delta != 0 { module.navigate(up: delta > 0) }; return
-            }
-            if event.phase.contains(.began) || (event.phase.isEmpty && event.timestamp - lastTime > 0.35) {
-                used = false; sum = 0
-            }
-            lastTime = event.timestamp
-            guard !used else { return }
-            sum += delta
-            if abs(sum) >= 8 { used = true; module.navigate(up: sum > 0); sum = 0 }
         }
     }
 }

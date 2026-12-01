@@ -1,0 +1,276 @@
+{
+  "format": 1,
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "build": 105,
+  "scope": "Fixed completed ordinary-session music evidence; relative filenames and hashes only. No raw music image, artwork, lyric body, profile or personal full path is published.",
+  "privateSessionRelativeRoot": "105-530027f",
+  "originalFilesModified": false,
+  "originalStatusesPreserved": true,
+  "privateFiles": [
+    {
+      "file": "actions/music-next-105-01/input.json",
+      "byteCount": 875,
+      "sha256": "c99976d256839149bc4d574632ea0ccc16d80e02c37d9c14ffd83dc636186c81",
+      "originalStatus": "EVENTS_POSTED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "actions/music-pause-105-01/input.json",
+      "byteCount": 880,
+      "sha256": "59779e73ffedd44956c9770ef75dc379604ed61b988b5eccdd6c9a6bd8996b40",
+      "originalStatus": "EVENTS_POSTED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "actions/music-play-105-01/input.json",
+      "byteCount": 879,
+      "sha256": "2e515f1b91e7edc87f5fef81c76a6b94a96412bb859de513ced8f62f2d944de8",
+      "originalStatus": "EVENTS_POSTED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "actions/music-previous-105-01/input.json",
+      "byteCount": 880,
+      "sha256": "b3d761a31fd87ac8331666ab30d5cafac1d34883a0f919842c9f2275df0b29d3",
+      "originalStatus": "EVENTS_POSTED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "actions/music-seek-midpoint-105-01/input.json",
+      "byteCount": 882,
+      "sha256": "eb263e0f615145654cd8436c7000a834e33c00692f28f4a44449930f538cd6f9",
+      "originalStatus": "EVENTS_POSTED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-fast-playing-01/frame-0-tree.json",
+      "byteCount": 14198,
+      "sha256": "e4fa6556a941150c239bf010329cfd2e34eed5c3430e7c0b276c865ca5f23968",
+      "originalStatus": null,
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-fast-playing-01/frame-0.png",
+      "byteCount": 65754,
+      "sha256": "4bda13278e567bb452805395eb6532cb9fd357df5b40f88f997ce9163559aa1e",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-fast-playing-01/frame-1-tree.json",
+      "byteCount": 14196,
+      "sha256": "1916ffa92d4308b8b9b0c0396c3b96aad516d5710038d8ec97313af816c117e9",
+      "originalStatus": null,
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-fast-playing-01/frame-1.png",
+      "byteCount": 65194,
+      "sha256": "764a5b3109af34d6932a21732f80d52caca4a77bc487d5f165a5900ab39b10c3",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-fast-playing-01/receipt.json",
+      "byteCount": 6832,
+      "sha256": "a525203479bdabcbef299976e12e1b93da6b570deb39f13d96e6c7fc616e7660",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-good-to-go-01/snapshot-0/music-artwork.jpg",
+      "byteCount": 486932,
+      "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-good-to-go-01/snapshot-0/snapshot.json",
+      "byteCount": 5224,
+      "sha256": "80b0ae30526b0f92d2e4d064d4c150b17ba2af323149e427685b4cfe90abfeab",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-good-to-go-01/snapshot-0/window.png",
+      "byteCount": 51067,
+      "sha256": "69ca22e8ab7b69261b0b30cb990e8a0dee0bedbd18c0e455abe1fd61fa237ca6",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-good-to-go-01/summary.json",
+      "byteCount": 5025,
+      "sha256": "cc445ac9a4736a47502f831d35c46af1e5649dae90daaafe4904c042e1968e94",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-good-to-go-stable-01/snapshot-0/music-artwork.jpg",
+      "byteCount": 486932,
+      "sha256": "1f309a4fb2127300b32495720f9a83cf44484dd12e3d6fc1826e08d0885e7682",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-good-to-go-stable-01/snapshot-0/snapshot.json",
+      "byteCount": 5225,
+      "sha256": "e41946fbbc8ed7f265ebea1ce5bedca62cbbf037869be03c3c4d73f2584b900a",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-good-to-go-stable-01/snapshot-0/window.png",
+      "byteCount": 51067,
+      "sha256": "69ca22e8ab7b69261b0b30cb990e8a0dee0bedbd18c0e455abe1fd61fa237ca6",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-good-to-go-stable-01/summary.json",
+      "byteCount": 5025,
+      "sha256": "4856f06f41291fdcb665ab43a3c289f71d8aea0edf4b611f3d1a626d0f71cc16",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-lyrics-round-01/owned-good-to-go-paused.json",
+      "byteCount": 1207,
+      "sha256": "07252187a3e7541a25937c0b0a1bda597c37f7e645f4b15a79e11c244c02fd5d",
+      "originalStatus": null,
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-lyrics-round-01/receipt.json",
+      "byteCount": 4110,
+      "sha256": "ff996b4145e86d18a7dd6a938c09faed6b5f46d1c9cc70aee70669b9757ad4f2",
+      "originalStatus": "INCOMPLETE",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-lyrics-round-01/return-rush-observations.json",
+      "byteCount": 1249,
+      "sha256": "d2dfb5fa355472aaff3988fd598ad2d9b1d3d46b3dd8479a6184813abaf9d303",
+      "originalStatus": null,
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-lyrics-round-01/rush-return-paused.json",
+      "byteCount": 555,
+      "sha256": "923c824065e55dc06cc0179c260afc6680c5a5af359b8baaae930000cebad68b",
+      "originalStatus": null,
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-after-bad-source-01/snapshot-0/music-artwork.jpg",
+      "byteCount": 381599,
+      "sha256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-after-bad-source-01/snapshot-0/snapshot.json",
+      "byteCount": 5933,
+      "sha256": "c27ab749a6488f1cfe785fb6f4ee5eb4bc0c65aa1bae10e7814fd19e60e14655",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-after-bad-source-01/snapshot-0/window.png",
+      "byteCount": 66030,
+      "sha256": "16e71796b34476789fc1be4a3f92d3526e4bde861beb0f47ed348a11dfd023a2",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-after-bad-source-01/summary.json",
+      "byteCount": 5024,
+      "sha256": "a104760909c601d3af715a917128fed10c2ef45076bde5b1b4d31ff2d6b04081",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-0/music-artwork.jpg",
+      "byteCount": 381599,
+      "sha256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-0/snapshot.json",
+      "byteCount": 5936,
+      "sha256": "e0a6c1d5c54da906063fcd28d22c53fc1862a7bac7f25bc8e068d395c546a588",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-0/window.png",
+      "byteCount": 66030,
+      "sha256": "16e71796b34476789fc1be4a3f92d3526e4bde861beb0f47ed348a11dfd023a2",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-1/music-artwork.jpg",
+      "byteCount": 381599,
+      "sha256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-1/snapshot.json",
+      "byteCount": 5931,
+      "sha256": "d22fa254fb31bdccab8da3f6371d7df851ef82dc426ae335f10b0f473de4a475",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-pause12-01/snapshot-1/window.png",
+      "byteCount": 66030,
+      "sha256": "16e71796b34476789fc1be4a3f92d3526e4bde861beb0f47ed348a11dfd023a2",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-pause12-01/summary.json",
+      "byteCount": 8008,
+      "sha256": "e345578556e979f659ded597f7664b859c1f559875c78dc741a755d3d920a315",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-playing-01/snapshot-0/music-artwork.jpg",
+      "byteCount": 381599,
+      "sha256": "c869e84bdea7dd9f8b2a91d66829d155d5418fa6ad1d078a05bacb08a7210f24",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-playing-01/snapshot-0/snapshot.json",
+      "byteCount": 5944,
+      "sha256": "5a043fe88b9acd74d571945f4eb9a7583a9aed73f9206b2300c3332793eb32d0",
+      "originalStatus": "OBSERVED_NOT_QUALIFIED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-rush-playing-01/snapshot-0/window.png",
+      "byteCount": 65157,
+      "sha256": "387efd7a2690dfb85a7f3766268e90630e747568a7b13a265f95cccdf741dd16",
+      "kind": "private_original_image_not_published"
+    },
+    {
+      "file": "music-rush-playing-01/summary.json",
+      "byteCount": 5032,
+      "sha256": "3cef4c9fe97b24446d164901b2c4f1c37ca0b3a140692666c285398c43ee4ca0",
+      "originalStatus": "OBSERVED_REVIEW_REQUIRED",
+      "kind": "private_original_json"
+    },
+    {
+      "file": "music-transport-01/receipt.json",
+      "byteCount": 11078,
+      "sha256": "cfebadd2d6836470f16626e5a5f3ddb00da6bae08c6f9d9ebba752044c224e92",
+      "originalStatus": "PASS_PHYSICAL_TRANSPORT_AND_INDEPENDENT_MUSIC_STATE",
+      "kind": "private_original_json"
+    }
+  ],
+  "privateImages": {
+    "originalBytesRehashed": true,
+    "humanVisualReviewAttribution": "Release owner / root, as explicitly described in music-summary.json",
+    "copiedOrVisuallyOpenedByArchive": false
+  },
+  "publicFiles": [
+    {
+      "file": "music-summary.json",
+      "byteCount": 17207,
+      "sha256": "3fbcbe98b424ac441752d60a0dd5da32c671d9df3469133f462b411e1b3d40d2",
+      "kind": "derived_scoped_summary"
+    }
+  ]
+}

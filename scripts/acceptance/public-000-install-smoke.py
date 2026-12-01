@@ -31,6 +31,9 @@ TEAM = "ZB9D4T66QB"
 LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
 SCRIPTS = Path(__file__).resolve().parent
+RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
+VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
+BUILD = str(RELEASE_IDENTITY["CFBundleVersion"])
 
 
 class Blocked(Exception):
@@ -54,6 +57,30 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def fixed_draft_asset(release, args):
+    require(release["draft"] is True and release["prerelease"] is True and release["published_at"] is None,
+            "Only an unpublished engineering draft may be used")
+    require(release["tag_name"].startswith("nearpane-engineering-" + VERSION + "-") and
+            release["target_commitish"] == args.expected_source, "Draft source/tag mismatch")
+    matches = [item for item in release["assets"] if item["id"] == args.asset_id]
+    require(len(matches) == 1, "Fixed asset ID is not in this draft")
+    asset = matches[0]
+    require(asset["name"] == f"Nearpane-{VERSION}-{BUILD}-arm64.dmg" and
+            asset["state"] == "uploaded" and type(asset["size"]) is int and 0 < asset["size"] <= 512 * 1024 * 1024,
+            "Expected the current release's final arm64 DMG, never an unnotarized artifact")
+    require(not asset.get("digest") or asset["digest"] == "sha256:" + args.sha256,
+            "Server asset digest differs from the explicit input")
+    return asset
+
+
+def validate_app_identity(info, source):
+    require((info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"])
+            == (HOST, VERSION, BUILD), "App identity differs from the fixed asset")
+    require(info.get("NearpaneSourceRevision") == source and
+            info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == VERSION,
+            "App source/preset differs from the expected candidate")
+
+
 class Smoke:
     def __init__(self, args):
         self.args = args
@@ -69,10 +96,12 @@ class Smoke:
         self.support = None
         self.active_identity = None
         self.runtime_app = None
+        self.version, self.build = VERSION, BUILD
         self.confirmation_attempted = False
         self.cdhash = None
         self.console_ready = False
         self.receipt = {"format": 1, "sourceRevision": args.expected_source, "decision": "HOLD",
+            "version": self.version, "build": int(self.build),
             "scope": "fresh_macos_install_first_launch_normal_exit_restart_and_data_paths_only",
             "repository": REPOSITORY, "startedAt": now(), "checks": {}, "status": "RUNNING",
             "browserDownloadTested": False, "businessAcceptanceTested": False,
@@ -160,19 +189,7 @@ class Smoke:
 
     def acquire(self):
         release = self.api("/releases/" + str(self.args.release_id))
-        require(release["draft"] is True and release["prerelease"] is True and release["published_at"] is None,
-                "Only an unpublished engineering draft may be used")
-        require(release["tag_name"].startswith("nearpane-engineering-0.0.0-") and
-                release["target_commitish"] == self.args.expected_source, "Draft source/tag mismatch")
-        matches = [item for item in release["assets"] if item["id"] == self.args.asset_id]
-        require(len(matches) == 1, "Fixed asset ID is not in this draft")
-        asset = matches[0]
-        match = re.fullmatch(r"Nearpane-0\.0\.0-(\d+)-arm64\.dmg", asset["name"])
-        require(match is not None and asset["state"] == "uploaded" and 0 < asset["size"] <= 512 * 1024 * 1024,
-                "Expected one final arm64 DMG, never an unnotarized artifact")
-        require(not asset.get("digest") or asset["digest"] == "sha256:" + self.args.sha256,
-                "Server asset digest differs from the explicit input")
-        self.build = match[1]
+        asset = fixed_draft_asset(release, self.args)
         dmg = self.work / asset["name"]
         # gh follows the authenticated API redirect without exposing the token in
         # command arguments or passing it to an arbitrary caller-supplied URL.
@@ -220,11 +237,7 @@ class Smoke:
             self.signature(enclosed, HOST)
             self.run("enclosed_app_staple", ["xcrun", "stapler", "validate", enclosed])
             info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
-            require((info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"])
-                    == (HOST, "0.0.0", self.build), "App identity differs from the fixed asset")
-            require(info.get("NearpaneSourceRevision") == self.args.expected_source and
-                    info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == "0.0.0",
-                    "App source/preset differs from the expected candidate")
+            validate_app_identity(info, self.args.expected_source)
             self.app.parent.mkdir(mode=0o700)
             self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
             require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
@@ -350,7 +363,7 @@ class Smoke:
     def copy_arguments(self, command, target):
         return [self.session, command, target["pid"], target["birthSeconds"], target["birthMicros"],
                 target["bundleID"], target["bundlePath"], target["liveCDHash"], self.app,
-                self.args.expected_source, self.receipt["executableSHA256"], self.build]
+                self.args.expected_source, self.receipt["executableSHA256"], self.build, self.version]
 
     def bind_runtime_copy(self, label, observed):
         # A matching bundle ID is only a discovery hint. The native helper must
@@ -376,6 +389,7 @@ class Smoke:
         copy = proof["installationCopy"]
         require(copy["installedPath"] == str(self.app.resolve()) and copy["cdHash"] == self.cdhash and
                 copy["sourceRevision"] == self.args.expected_source and
+                copy["version"] == self.version and copy["build"] == self.build and
                 copy["hostSHA256"] == self.receipt["executableSHA256"] and copy["fullResourceSealValidated"] is True,
                 "Native copy proof differs from the fixed installation")
         require(Path(target["bundlePath"]).resolve() == Path(copy["runtimePath"]), "Native runtime proof path mismatch")

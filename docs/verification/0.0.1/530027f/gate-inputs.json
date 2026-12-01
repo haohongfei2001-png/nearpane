@@ -1,0 +1,123 @@
+{
+  "format": 1,
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "inputPaths": {
+    "signed_candidate": [
+      "final-package-verification.json",
+      "engineering-archive.json"
+    ],
+    "ci_native": [
+      "full-ci.json",
+      "ci-native-input.json",
+      "focused-ci.json",
+      "ci-native/receipt.json",
+      "ci-native/visual-receipt.json",
+      "mac-core-receipt.json",
+      "mac-core-runner.json",
+      "mac-native-manifest.json",
+      "mac-visual-receipt.json",
+      "mac-core/02-feedback-default-window-cancel.png",
+      "mac-core/02-empty-feedback-separated.png",
+      "mac-core/09-history-feedback-separated.png"
+    ],
+    "installation": [
+      "clean-install-ci.json",
+      "clean-install/installation-smoke.json"
+    ],
+    "resource_readback": [
+      "final-resource-readback.json",
+      "module-release-readback.json"
+    ],
+    "music_session": [
+      "../530027f-ordinary/music-summary.json",
+      "../530027f-ordinary/music-evidence-manifest.json"
+    ],
+    "tray_session": [
+      "../530027f-ordinary/module-and-tray-summary.json",
+      "../530027f-ordinary/module-and-tray-evidence-manifest.json"
+    ],
+    "module_session": [
+      "../530027f-ordinary/module-and-tray-summary.json",
+      "../530027f-ordinary/module-and-tray-evidence-manifest.json"
+    ],
+    "external_collection": [],
+    "data_and_restart": [
+      "../530027f-ordinary/final-session-summary.json",
+      "../530027f-ordinary/final-session-evidence-manifest.json",
+      "../530027f-ordinary/private-upgrade-summary.json"
+    ],
+    "bounded_health": [
+      "../530027f-ordinary/final-session-summary.json",
+      "../530027f-ordinary/final-session-evidence-manifest.json"
+    ],
+    "incremental_qualification": [
+      "incremental-qualification.json"
+    ],
+    "private_upgrade": [
+      "../530027f-ordinary/private-upgrade-summary.json",
+      "../530027f-ordinary/evidence-manifest.json",
+      "../530027f-ordinary/prepared-before-normal-exit.png"
+    ],
+    "website_readback": []
+  },
+  "suggestedPaths": {
+    "signed_candidate": [
+      "final-package-verification.json",
+      "engineering-archive.json"
+    ],
+    "ci_native": [
+      "full-ci.json",
+      "ci-native-input.json",
+      "focused-ci.json",
+      "ci-native/receipt.json",
+      "ci-native/visual-receipt.json",
+      "mac-core-receipt.json",
+      "mac-core-runner.json",
+      "mac-native-manifest.json",
+      "mac-visual-receipt.json",
+      "mac-core/02-feedback-default-window-cancel.png",
+      "mac-core/02-empty-feedback-separated.png",
+      "mac-core/09-history-feedback-separated.png"
+    ],
+    "installation": [
+      "clean-install-ci.json",
+      "clean-install/installation-smoke.json"
+    ],
+    "resource_readback": [
+      "final-resource-readback.json",
+      "module-release-readback.json"
+    ],
+    "music_session": [
+      "../530027f-ordinary/music-summary.json",
+      "../530027f-ordinary/music-evidence-manifest.json"
+    ],
+    "tray_session": [
+      "../530027f-ordinary/module-and-tray-summary.json",
+      "../530027f-ordinary/module-and-tray-evidence-manifest.json"
+    ],
+    "module_session": [
+      "../530027f-ordinary/module-and-tray-summary.json",
+      "../530027f-ordinary/module-and-tray-evidence-manifest.json"
+    ],
+    "external_collection": [],
+    "data_and_restart": [
+      "../530027f-ordinary/final-session-summary.json",
+      "../530027f-ordinary/final-session-evidence-manifest.json",
+      "../530027f-ordinary/private-upgrade-summary.json"
+    ],
+    "bounded_health": [
+      "../530027f-ordinary/final-session-summary.json",
+      "../530027f-ordinary/final-session-evidence-manifest.json"
+    ],
+    "incremental_qualification": [
+      "incremental-qualification.json"
+    ],
+    "private_upgrade": [
+      "../530027f-ordinary/private-upgrade-summary.json",
+      "../530027f-ordinary/evidence-manifest.json",
+      "../530027f-ordinary/prepared-before-normal-exit.png"
+    ],
+    "website_readback": []
+  },
+  "note": "Explicit regular files only. Relative paths are relative to this input file. Same receipt may serve multiple groups; missing groups stay PENDING. No autoPASS."
+}

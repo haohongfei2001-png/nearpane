@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "sourceRevision": "a44ef12f6ccc404814a0082df68f9135f1e64d34",
+  "build": 104,
+  "releaseQualification": "BLOCKED_FEEDBACK_OBSCURES_LATEST_ENTRIES",
+  "scope": "Digests of privately retained original observations, not public copies or release GO",
+  "evidenceSHA256": {
+    "actions/history-down-01/input.json": "0aa16b1f6e840bc1c0dfe05aff3b8ee313e67b42a0fed204f073b6418aa1acbb",
+    "actions/history-up-01/input.json": "f7aac39dac8718c0bfb0ed254342a54f87e7208fefe9b23ecc780b75205eb7b8",
+    "history-beta-drag-01/input.json": "2f3ccf755b3d44c88ad67490c4b6d3d35671976f12c781a60e6cba6b8cced615",
+    "history-alpha-drag-01/input.json": "a7e6e7d7b12fd293c34e1ddb52983643875e3569746c766e043b5695d38113f1",
+    "actions/history-beta-click-01/input.json": "06182b098ff69df86009004ad39f686390f638146cb79eb78f6a46468c15d05d",
+    "actions/camera-after-history-failure-01/input.json": "81d4cabdd5da8243cfcea95843399e219e9dcb44ca331d1cd4952db4ec7a5182",
+    "new-capture-after-attachment-failure.png": "b5ded60ab8b71fa93d6abed8fa203f49e2a1be28cf6947329f3970bd2c78b084",
+    "original-data-before-exit.json": "7ee5d1db1e5f1b67de89984aa4424898c10ecf49e9c62c8d734e613ca00ab4b0",
+    "owned-assets-after-history-click.json": "ac1e719f1400388e145786957a6c4a9538d4ef91d2a5ab94c65ae502f7257061",
+    "normal-exit.json": "82775f90f60771589d0d10c561b0a99cf8d9058baeb1fcc291b261c2e2f68428",
+    "screen-access-native-consent-01/input.json": "a2a8a73cad60afd2a053fed0630ef5c1a81a26c4c65465601b7d151f6375b27e",
+    "owned-capture-comparison.json": "f4dbb2b2958936681f744e3c9aa0c711f4b140abe415151ac44fcd600405d3b0",
+    "ownedDrop/target-manifest.json": "eb9c1c4023f5b07a4232b32c6c29786b4d1837b9254a00fc70737ab0f82546a9",
+    "ownedDrop/drop-0001.json": "54f22a0f08ba27849a1222f1924bf5b358f94b8dcd0d8680e5f8a5964281dded",
+    "ownedDrop/drop-0002.json": "c68399a6c4a124682f1a712e17c3d6f6c877f4173b963f92d592ca936c12632d"
+  }
+}

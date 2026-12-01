@@ -1,0 +1,89 @@
+{
+  "format": 1,
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "version": "0.0.1",
+  "build": 105,
+  "executableSHA256": "ddddfc3311127ca6273405c9b708b31744b26ba845b46221084fdca122110c40",
+  "status": "PASS_SCOPED_FINAL_DATA_MODULE_IDENTITIES_AND_BOUNDED_HEALTH",
+  "kind": "INDEPENDENT_REVIEW_OF_FIXED_FINAL_SESSION_OBSERVATIONS",
+  "reviewedAtUTC": "2026-11-30T23:24:40.864529+00:00",
+  "originalReceiptStatuses": {
+    "liveAudit": "OBSERVING",
+    "closeout": "OBSERVED_REVIEW_REQUIRED"
+  },
+  "data": {
+    "assetCount": 13,
+    "originalAssetCount": 11,
+    "originalAssetRowsExact": true,
+    "operationsCount": 2,
+    "originalOperationsExact": true,
+    "pre105ImageCount": 24,
+    "pre105ImageFilesExact": true,
+    "profileIndexExact": true
+  },
+  "modules": [
+    {
+      "id": "com.holdsnow.nearpane.riftlet",
+      "version": "0.0.1",
+      "infoBuild": "105",
+      "receiptArchiveSHA256": "d589fc39f477cc23892131265f8b6132c6bebdfadbaabe292d0f4564fc97db44"
+    },
+    {
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "version": "0.0.1",
+      "infoBuild": "105",
+      "receiptArchiveSHA256": "ca9622844e0467d585033d118e3e501975f3af804fb141c29f6ec0038f7b6f3d"
+    }
+  ],
+  "musicRestoration": {
+    "rootReviewedOriginalTrackRestored": true,
+    "closeoutOriginalMusicRestored": true,
+    "state": "paused",
+    "positionSeconds": 141.809997558594,
+    "volume": 100,
+    "privateTrackIdentityOmitted": true
+  },
+  "resourceObservation": {
+    "elapsedSeconds": 10.839968624990433,
+    "CPUSeconds": 0.3100000000000023,
+    "meanOneCorePercent": 2.859786875077564,
+    "RSSRangeKiB": [
+      90960,
+      91136
+    ],
+    "scope": "Bounded six-sample observation with restored Music paused; not a long soak, peak benchmark or proof of every system process.",
+    "sampleCount": 6,
+    "observedRelatedExecutableNames": [
+      "NearpaneHost"
+    ]
+  },
+  "preferences": {
+    "semanticDifferences": [
+      {
+        "domain": "anyHost",
+        "key": "SULastCheckTime",
+        "beforeType": "datetime",
+        "afterType": "datetime"
+      }
+    ],
+    "allOtherSemanticKeysEqual": true,
+    "equivalentSerializationChanges": [],
+    "allowedDifferenceMeaning": "Sparkle last check timestamp after an explicitly requested update check"
+  },
+  "cleanup": {
+    "noCaptureSelectorRemains": true,
+    "noNearpaneHostRemains": true,
+    "normalExit": "Root reports ordinary termination; retained closeout proves no remaining Host. No unobserved native process exit code claimed."
+  },
+  "evidenceManifest": {
+    "path": "final-session-evidence-manifest.json",
+    "sha256": "cc7d59859278b7f043f550c46e7dab47eac2b472d06655b6018d8c1dfd57c383"
+  },
+  "limits": [
+    "Final audit compares11 original asset rows,2 original operations and24 pre105 image files;13 total assets include2 task-owned captures. Do not relabel this as13 original baseline rows.",
+    "Private upgrade and post-upgrade module lifecycle have separate receipts; this summary does not replace their earlier exact13-asset comparisons.",
+    "No105 browser interaction or public website/production101 rollout was executed by this reviewer.",
+    "No GUI or live profile access: only the two fixed completed audit JSON files were read."
+  ],
+  "releaseDecision": "HOLD_PENDING_ROOT_QUALIFICATION"
+}

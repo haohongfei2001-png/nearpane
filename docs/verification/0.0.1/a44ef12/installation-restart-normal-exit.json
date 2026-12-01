@@ -1,0 +1,58 @@
+{
+  "accepted": true,
+  "actionAt": "2026-11-30T21:03:55Z",
+  "actionUptime": 183.269017375,
+  "command": "terminate",
+  "console": {
+    "available": true,
+    "idleSeconds": 176.205992625,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "consoleBeforeAction": {
+    "available": true,
+    "idleSeconds": 176.225530542,
+    "loggedIn": true,
+    "onConsole": true,
+    "sameUser": true,
+    "screenLocked": false,
+    "unlockedConsole": true
+  },
+  "currentAppPID": 2133,
+  "currentAppPIDImmediatelyAfter": 2133,
+  "finishedAt": "2026-11-30T21:03:55Z",
+  "finishedUptime": 183.27285216666667,
+  "frontmostBefore": {
+    "available": true,
+    "birthMicros": 934028,
+    "birthSeconds": 1796072633,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "34ce498ae3ebef3e2dee554caa533688c8aa7015",
+    "liveSignatureValid": true,
+    "pid": 2133,
+    "stillFrontmost": true,
+    "uid": 501
+  },
+  "issued": true,
+  "ok": true,
+  "outcome": "requestAcceptedObserveResultSeparately",
+  "schema": 1,
+  "startedAt": "2026-11-30T21:03:55Z",
+  "startedUptime": 183.24555820833334,
+  "target": {
+    "birthMicros": 934028,
+    "birthSeconds": 1796072633,
+    "bundleID": "com.holdsnow.nearpane.alpha",
+    "bundlePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app",
+    "executablePath": "/var/folders/q2/p1t6rgxj5fj32g1dc7dmd49r0000gn/T/AppTranslocation/17A62798-3FF1-44CA-A5C4-D2E74435E960/d/Nearpane.app/Contents/MacOS/NearpaneHost",
+    "liveCDHash": "34ce498ae3ebef3e2dee554caa533688c8aa7015",
+    "liveSignatureValid": true,
+    "pid": 2133,
+    "uid": 501
+  }
+}

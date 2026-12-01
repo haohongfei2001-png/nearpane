@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -40,6 +41,9 @@ class PublicReleaseGates(unittest.TestCase):
     def test_current_identity_uses_info_and_preserves_historical_pin(self):
         self.assertEqual(release.VERSION, release.RELEASE_IDENTITY["CFBundleShortVersionString"])
         self.assertEqual(str(release.BUILD), release.RELEASE_IDENTITY["CFBundleVersion"])
+        preset = (Path(__file__).resolve().parents[1] / "Sources/NearpaneCore/PublicReleasePreset.swift").read_text()
+        self.assertEqual(re.search(r'static let currentVersion = "([^"]+)"', preset).group(1), release.VERSION)
+        self.assertEqual(int(re.search(r'static let currentBuild = ([0-9]+)', preset).group(1)), release.BUILD)
         self.assertEqual(release.MODULE_TAG, f"nearpane-modules-{release.VERSION}-{release.BUILD}")
         self.assertEqual(release.PUBLISHED_RIFTLET_BY_TAG[release.PUBLISHED_RIFTLET["moduleTag"]],
                          release.PUBLISHED_RIFTLET)
@@ -112,6 +116,13 @@ class PublicReleaseGates(unittest.TestCase):
                     release.requires_published_riftlet()
 
     def test_all_published_101_modules_keep_their_original_source_and_bytes(self):
+        # This is a historical immutable seal, independent of the version being built.
+        pin = release.PUBLISHED_MODULES
+        with patch.multiple(release, VERSION="0.0.0", BUILD=pin["hostBuild"], MODULE_TAG=pin["moduleTag"],
+                            DOWNLOAD_BASE=release.DOWNLOAD_BASE.rsplit("/", 1)[0] + "/" + pin["moduleTag"]):
+            self.check_all_published_101_modules_keep_their_original_source_and_bytes()
+
+    def check_all_published_101_modules_keep_their_original_source_and_bytes(self):
         value = catalog()
         for item in value['modules']:
             item.update(release.PUBLISHED_MODULES['modules'][item['id']])

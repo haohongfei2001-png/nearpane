@@ -13,6 +13,7 @@ struct DomainPin: Decodable {
     let draftWitness: Adaptation?
     let resourceRouting: Adaptation?
     let filteredCapture: Adaptation?
+    let warehouseCore: Adaptation?
     var key: String { commit + "-" + treeSHA256 }
 }
 struct DomainLock: Decodable {
@@ -76,6 +77,7 @@ if full {
     let cache = (run.isEmpty ? ".build" : "build/standalone." + run + "/cache") + "/domain-cache-v1/"
     let saytile = cache + speech.key + "/Sources/"
     let riftlet = cache + tray.key + "/Sources/"
+    let riftletCore = tray.warehouseCore.map { cache + "core-" + tray.key + "-" + $0.compiledSHA256 } ?? riftlet + "RiftletCore"
     guard let witness = tray.resourceRouting ?? tray.draftWitness else { fatalError("Missing Riftlet resource routing") }
     guard let capture = tray.filteredCapture else { fatalError("Missing Riftlet filtered capture adaptation") }
     let voiceSuffix = speech.captureReadiness.map { "-" + $0.compiledSHA256 } ?? ""
@@ -89,7 +91,7 @@ if full {
         .target(name: "TileKit", dependencies: ["CTileLock"], path: lyricSources + "TileKit"),
         .target(name: "LyricUI", dependencies: ["LyricCore", "LyricServices", "LyricPlayback", "TileKit"], path: lyricSources + "LyricUI"),
         .target(name: "NearpaneLyricsModule", dependencies: ["LyricCore", "LyricPlayback", "LyricUI", "TileKit"], path: lyricSources + "NearpaneLyricsModule"),
-        .testTarget(name: "NearpaneLyricsTests", dependencies: ["LyricCore", "LyricPlayback", "LyricUI", "NearpaneLyricsModule"]),
+        .testTarget(name: "NearpaneLyricsTests", dependencies: ["LyricCore", "LyricServices", "LyricPlayback", "LyricUI", "NearpaneLyricsModule"]),
         .binaryTarget(name: "Sparkle", path: updateCache),
         .systemLibrary(name: "CSQLite", path: saytile + "CSQLite"),
         .target(name: "CAudio", path: saytile + "CAudio",
@@ -99,7 +101,7 @@ if full {
                 exclude: speech.captureReadiness == nil ? [] : ["Upstream/AudioCapture.swift"],
                 resources: [.copy("Upstream/Resources/ConnectionSample.pcm"), .copy("Upstream/Resources/LocalASR")]),
         .target(name: "SaytileVoiceUI", path: saytile + "SaytileVoiceUI"),
-        .target(name: "RiftletCore", dependencies: ["CSQLite"], path: riftlet + "RiftletCore",
+        .target(name: "RiftletCore", dependencies: ["CSQLite"], path: riftletCore,
                 swiftSettings: [.swiftLanguageMode(.v5)]),
         .target(name: "RiftletFeedback", dependencies: ["CSQLite"], path: riftlet + "RiftletFeedback",
                 swiftSettings: [.swiftLanguageMode(.v5)]),

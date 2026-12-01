@@ -315,6 +315,9 @@ public struct LyricAuxiliaryView: View {
                     if let url = document.source.sourceURL { Link(localized("打开来源页面", "Open source page"), destination: url) }
                     if let url = document.source.rights.apiEvidenceURL { Link(localized("接口使用条件", "API terms"), destination: url) }
                     if let url = document.source.rights.contentEvidenceURL { Link(localized("内容使用条件", "Content terms"), destination: url) }
+                    if model.canRejectCurrentLyrics {
+                        Button(localized("歌词不对，停用这份歌词", "Wrong lyrics — stop using this version")) { model.rejectCurrentLyrics() }
+                    }
                     Text(localized("本地绑定与时间调整只应用于当前录音和歌词版本。", "Local bindings and timing adjustments apply only to this recording and lyric version.")).font(.system(size: 11)).foregroundStyle(.secondary)
                 }.font(.system(size: 12)).padding(contentInsets(24)).frame(maxWidth: .infinity, alignment: .leading)
             }.textSelection(.enabled)

@@ -393,12 +393,44 @@ public struct SettingsView: View {
                 Form {
                     Text(domains?.candidate == true ? "收录的截图保存在 Nearpane 的截图档案。" : "使用已有的 Riftlet 资料库。连接期间由 Nearpane 独占；断开后原库仍由 Riftlet 使用。")
                     if tray.connected {
+                        Picker("默认截图方式", selection: Binding(get: { tray.defaultCapture }, set: { tray.setDefaultCapture($0) })) {
+                            Text("窗口截图").tag(TrayCapture.window)
+                            Text("区域截图").tag(TrayCapture.region)
+                            Text("全屏截图").tag(TrayCapture.fullScreen)
+                        }
+                        Text("点击托盘的截图入口立即开始；会话内切换方式不会改变默认设置。")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Picker("截图在托盘中的显示时间", selection: Binding(get: { tray.screenshotDisplaySeconds }, set: { tray.setScreenshotDisplaySeconds($0) })) {
+                            ForEach([30.0, 60, 120, 300, 600, 1800], id: \.self) { seconds in
+                                Text(seconds < 60 ? "30 秒" : "\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
+                            }
+                            if let saved = tray.screenshotDisplaySeconds, ![30.0, 60, 120, 300, 600, 1800].contains(saved) {
+                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
+                            }
+                            Text("不自动收起").tag(Optional<Double>.none)
+                        }
+                        Text("从每张截图收录时独立计时；修改后立即按原收录时间重算。到期不删除，向下滚动仍可附加或拖拽。")
+                            .font(.callout).foregroundStyle(.secondary)
+                        Picker("文件在托盘中的显示时间", selection: Binding(get: { tray.fileDisplaySeconds }, set: { tray.setFileDisplaySeconds($0) })) {
+                            ForEach([60.0, 300, 600, 1800], id: \.self) { seconds in
+                                Text("\(Int(seconds / 60)) 分钟").tag(Optional(seconds))
+                            }
+                            if let saved = tray.fileDisplaySeconds, ![60.0, 300, 600, 1800].contains(saved) {
+                                Text("\(saved.formatted()) 秒（已保存）").tag(Optional(saved))
+                            }
+                            Text("不自动收起").tag(Optional<Double>.none)
+                        }
+                        if let directory = tray.savedFilesDirectory {
+                            Button("打开暂存文件夹") { NSWorkspace.shared.open(directory) }
+                        }
+                        Text("文件默认暂存显示十分钟，适合跨应用交接；到期仅收起托盘入口，不删除原文件或暂存副本。")
+                            .font(.callout).foregroundStyle(.secondary)
                         if tray.collectionEnabled {
                             Button("停止收录系统截图") { tray.stopCollecting() }
                         } else if domains?.candidate != true || tray.productAttachments {
-                            Text("按 ⌘⇧5 →「选项」确认系统截图的保存位置，再选择同一文件夹。开启后照常使用 macOS 截图。")
+                            Text("托盘内拍摄的截图会自动收录。若还想收录 macOS 系统截图，请选择系统截图工具「选项」中设置的保存文件夹。")
                                 .font(.callout).foregroundStyle(.secondary)
-                            Button("选择当前系统截图目录并收录…") {
+                            Button("选择系统截图保存文件夹…") {
                                 let picker = NSOpenPanel()
                                 picker.canChooseDirectories = true; picker.canChooseFiles = false
                                 picker.canCreateDirectories = false; picker.allowsMultipleSelection = false

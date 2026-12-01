@@ -1,0 +1,97 @@
+{
+  "format": 1,
+  "targetSourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "sourceBuild": 100,
+  "targetBuild": 105,
+  "reconstruction": "New manifest of unchanged private originals",
+  "privateOriginals": [
+    {
+      "file": "installed-verification.json",
+      "byteCount": 6039,
+      "sha256": "e84d3caf4d4656d7ba2305dccfaef3e6a46276eba99fbf2f84ed0a98ce5fb14a"
+    },
+    {
+      "file": "baseline-pin.json",
+      "byteCount": 312,
+      "sha256": "a0778341db62a30a6b6a82b470c99edcbfaaf62bcc26fbc5861e724c7be3dbb0"
+    },
+    {
+      "file": "reopen105-pin.json",
+      "byteCount": 312,
+      "sha256": "421dc4ed663cf096fc914f0be7f1d658cec3a2faeb3542eeba5a7dd254621ede"
+    },
+    {
+      "file": "launch100.json",
+      "byteCount": 1434,
+      "sha256": "27e750059edcbb236f5a46154a71bb9d59d887568f82e216fa0b6a8f2b71155d"
+    },
+    {
+      "file": "reopen105.json",
+      "byteCount": 1435,
+      "sha256": "d4e84f9f2b0a9de0fa763c638780cf9512e5d6b1e1694835485b6877c8c6176b"
+    },
+    {
+      "file": "manual-check-trigger.json",
+      "byteCount": 631,
+      "sha256": "f687649d62cf5bde1c5281a45245bd2ba269905f79b802f972ffd75a32b81ab4"
+    },
+    {
+      "file": "manual-download-trigger.json",
+      "byteCount": 598,
+      "sha256": "b74d91867f224d0cdcc9894cfecaa11aca892b6dba31ed9d8a5f90d501477a25"
+    },
+    {
+      "file": "install-on-quit-choice.json",
+      "byteCount": 606,
+      "sha256": "b756e586b305c4e93e2859c2f7d295e1a4a4c099bcca9ed792a3503f16972391"
+    },
+    {
+      "file": "normal-exit-request.json",
+      "byteCount": 2029,
+      "sha256": "19998d602a09264ea38f6cde067940e2d5940a289dfca374c852ce9248166267"
+    },
+    {
+      "file": "normal-exit-install-observations.json",
+      "byteCount": 85,
+      "sha256": "b4d54c3e602611ce4a551010a13e82c0d74f7132d5c23289e6f14a0c026de19b"
+    },
+    {
+      "file": "reopen105-tree-130775.json",
+      "byteCount": 11439,
+      "sha256": "73c5b824ff3071b193915ea112e8c637bc4ab2e1847b07751d623aaebb1f4136"
+    },
+    {
+      "file": "launch100-tree-130767.json",
+      "byteCount": 12965,
+      "sha256": "833e05dbb67764eae3fabe4802d271657c73d6cf6cccfe7cc9acdb2c645943e8"
+    },
+    {
+      "file": "prepared-before-exit-tree.json",
+      "byteCount": 12888,
+      "sha256": "8171917204234fca077f7c47695e1b3d33f770bab05dbe0f2c2ac7b51ece909e"
+    },
+    {
+      "file": "prepared-capture-receipt.json",
+      "byteCount": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "qualification": "EMPTY_NOT_QUALIFYING_EVIDENCE"
+    }
+  ],
+  "publicFiles": [
+    {
+      "file": "private-upgrade-summary.json",
+      "byteCount": 3516,
+      "sha256": "862c83e94112729743423c0e54c32ef77d8c76cb8a17b7168bf2248c1f500548"
+    },
+    {
+      "file": "prepared-before-normal-exit.png",
+      "byteCount": 190614,
+      "sha256": "aab48b81cdd9f146d59495e1704859bce4e252dd48fcba119e547eaa822baad6"
+    },
+    {
+      "file": "README.md",
+      "byteCount": 1485,
+      "sha256": "7038466a70f9c09e577b2b5c13310ae293f1a1f69cceaae01082e3087b175b65"
+    }
+  ]
+}

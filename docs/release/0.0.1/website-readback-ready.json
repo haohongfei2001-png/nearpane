@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "status": "PASS_CANONICAL_WEBSITE_AND_EXACT_DMG",
+  "phase": "ready",
+  "observedAtUTC": "2026-11-30T23:42:39.828004+00:00",
+  "sourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "build": 105,
+  "manifestStatus": "READY_FOR_PUBLIC_READBACK",
+  "pages": {
+    "release.json": {
+      "url": "https://nearpane.com/release.json",
+      "bytes": 1010,
+      "sha256": "5c4d25f19636ff8cf378505c8fa96d5c9d0118edbb3dddafc761f419edb4de00",
+      "matchesPublishedSource": true
+    },
+    "index.html": {
+      "url": "https://nearpane.com/index.html",
+      "bytes": 19350,
+      "sha256": "785dd614ee3d35dd48b30903848356d22847a27823233e57d75af98fd1078e38",
+      "matchesPublishedSource": true
+    },
+    "assets/release.js": {
+      "url": "https://nearpane.com/assets/release.js",
+      "bytes": 5011,
+      "sha256": "9f406898d39bcb9fe96c8e9111c69e60269dfae535f48300ed46c7eb2b9efe9d",
+      "matchesPublishedSource": true
+    },
+    "assets/styles.css": {
+      "url": "https://nearpane.com/assets/styles.css",
+      "bytes": 31746,
+      "sha256": "d52134cf5694c931c133efb3e114089d76eb4942f8cb57c53ed61d73c78eb015",
+      "matchesPublishedSource": true
+    },
+    "help.html": {
+      "url": "https://nearpane.com/help.html",
+      "bytes": 9480,
+      "sha256": "12a953dcf24f9beee413d79c740af31296e213636f357b170fe4b68b8cdfde90",
+      "matchesPublishedSource": true
+    },
+    "release-notes.html": {
+      "url": "https://nearpane.com/release-notes.html",
+      "bytes": 8355,
+      "sha256": "52e887949c055b98d68e241d5761f99bfa60098464431501e4af2ccc7ec33424",
+      "matchesPublishedSource": true
+    }
+  },
+  "download": {
+    "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg",
+    "byteCount": 29312182,
+    "sha256": "a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8",
+    "anonymousHTTPS200": true
+  },
+  "scope": "Canonical HTML/JS/manifest binding and full anonymous final DMG byte readback; no new live browser visual audit is claimed."
+}
