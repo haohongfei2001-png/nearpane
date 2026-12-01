@@ -194,6 +194,7 @@ def embed(app, source):
     target = app / FRAMEWORK
     target.parent.mkdir(exist_ok=True)
     shutil.copytree(source, target, symlinks=True)
+    remove_copied_finder_metadata(target)
     resources = app / 'Contents/Resources/Updates'
     resources.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / 'Dependencies/update-runtime.json', resources / 'source.json')
@@ -217,6 +218,24 @@ def embed(app, source):
         args = [value for path in sorted(extra) for value in ('-delete_rpath', path)]
         subprocess.run(['/usr/bin/install_name_tool', *args, host], check=True)
     validate_layout(app)
+
+
+def remove_copied_finder_metadata(target):
+    """Normalize only the new build copy; never clear quarantine or follow links.
+
+    File Provider-backed caches can attach FinderInfo to Sparkle's nested apps.
+    copytree carries that metadata to the stage, where codesign rejects it even
+    though the pinned resource bytes are unchanged. Keep every other attribute.
+    """
+    if target.is_symlink() or not target.is_dir():
+        raise ValueError('Expected a real copied framework directory')
+    for path in (target, *target.rglob('*')):
+        if path.is_symlink():
+            continue
+        names = os.listxattr(path, follow_symlinks=False)
+        for name in ('com.apple.FinderInfo', 'com.apple.ResourceFork'):
+            if name in names:
+                os.removexattr(path, name, follow_symlinks=False)
 
 
 if __name__ == '__main__':

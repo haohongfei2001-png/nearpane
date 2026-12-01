@@ -30,6 +30,7 @@ import WindowGeometryCore
     private let read: Read
     private let anchors: @MainActor () -> [ActiveSpaceAnchor]
     private let activeNumbers: @MainActor () -> Set<UInt32>
+    private let presentationTools: @MainActor () -> [UInt32]
 
     // Constructing a provider performs no system sampling and opens no windows.
     public static func packaged(fixtureWindows: @escaping @MainActor () -> [NSWindow]? = { nil },
@@ -43,7 +44,8 @@ import WindowGeometryCore
             return try await read(request)
         }
         return NativeDesktopProvider(fixtureWindows: fixtureWindows,
-            anchors: { currentAnchors(fixtureWindows() ?? NSApp.windows) }, read: guarded)
+            anchors: { currentAnchors(fixtureWindows() ?? NSApp.windows) },
+            presentationTools: { currentPresentationTools(NSApp.windows) }, read: guarded)
     }
 
     static func packagedReader(overview: Bool = false) -> Read? {
@@ -69,8 +71,18 @@ import WindowGeometryCore
     init(fixtureWindows: @escaping @MainActor () -> [NSWindow]?, anchors: @escaping @MainActor () -> [ActiveSpaceAnchor],
          activeNumbers: @escaping @MainActor () -> Set<UInt32> = {
              Set((NSWindow.windowNumbers(options: .allApplications) ?? []).compactMap { UInt32(exactly: $0.int64Value) })
-         }, read: @escaping Read) {
+         }, presentationTools: @escaping @MainActor () -> [UInt32] = { [] }, read: @escaping Read) {
         self.fixtureWindows = fixtureWindows; self.anchors = anchors; self.activeNumbers = activeNumbers; self.read = read
+        self.presentationTools = presentationTools
+    }
+
+    static func currentPresentationTools(_ windows: [NSWindow]) -> [UInt32] {
+        windows.compactMap { window -> UInt32? in
+            guard window is NSPanel, window.identifier?.rawValue == "np.fullscreen.panel", window.isVisible,
+                  window.level.rawValue > NSWindow.Level.normal.rawValue,
+                  window.collectionBehavior.contains(.fullScreenAuxiliary), window.windowNumber > 0 else { return nil }
+            return UInt32(exactly: window.windowNumber)
+        }.prefix(2).map { $0 }
     }
 
     static func currentAnchors(_ windows: [NSWindow]) -> [ActiveSpaceAnchor] {
@@ -105,9 +117,11 @@ import WindowGeometryCore
         }
         let witnesses = experimentalSpaces ? anchors() : []
         let ids = fixtureWindows()?.compactMap { UInt32(exactly: $0.windowNumber) }
+        let tools = ids == nil ? presentationTools() : []
         func request(_ experimental: Bool) -> DesktopReadRequest {
             DesktopReadRequest(session: session, revision: current, parentPID: getpid(), fixtureWindows: ids,
-                               anchors: experimental ? witnesses : [], experimentalSpaces: experimental)
+                               anchors: experimental ? witnesses : [], experimentalSpaces: experimental,
+                               presentationToolWindows: tools.isEmpty ? nil : tools)
         }
         let attemptPrivate = experimentalSpaces && privateFailure == nil
         var result: DesktopSnapshot

@@ -32,6 +32,13 @@ extension DesktopSnapshot {
             return .native(window: window)
         }
 
+        // A missing/filtered work-window list cannot prove an empty desktop.
+        // This separate reader receipt covers the original, unfiltered CG lists;
+        // it resumes presentation only and deliberately has no Space identity.
+        if visible.isEmpty, native.emptyDesktopDisplayIDs?.contains(displayID) == true {
+            return .ordinary(workspace: nil)
+        }
+
         let workspace = native.rows.first(where: { $0.displayID == displayID })
             .flatMap { workspaceID(display: displayID, record: $0.recordID) }
         guard !visible.isEmpty || workspace != nil, visible.allSatisfy({

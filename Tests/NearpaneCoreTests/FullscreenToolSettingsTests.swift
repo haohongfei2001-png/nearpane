@@ -117,13 +117,19 @@ struct FullscreenToolSettingsTests {
             let rail = try #require(settings.fullscreenToolFrame(on: screen, expanded: false, count: 2, workspace: workspace))
             let expanded = try #require(settings.fullscreenToolFrame(on: screen, expanded: true, count: 2, workspace: workspace))
             #expect(workspace.content.isHorizontal == edge.isHorizontal)
-            #expect(workspace.content.windowArea.height == 0)
+            #expect(workspace.content.frame(for: BuiltinCatalog.desktop) == nil)
+            #expect(workspace.content.windowArea.width * workspace.content.windowArea.height == 0)
             #expect(screen.visibleFrame.geometry.intersection(expanded.geometry) == expanded.geometry)
             if edge.isHorizontal {
                 #expect(rail.width == 82 && rail.height == 44)
-                #expect(workspace.content.screenshots.height == 224)
+                // The original tray's two-row viewport stays 144pt, so a taller
+                // horizontal bar cannot expose historical images without scrolling.
+                #expect(workspace.content.screenshots.height == 144)
+                #expect(workspace.content.screenshots.y == (edge == .bottom ? 80 : 0))
                 #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]?.height == 224)
                 #expect(workspace.content.additionalTools[BuiltinCatalog.lyrics]!.x > workspace.content.screenshots.x)
+                let last = workspace.content.additionalTools[BuiltinCatalog.lyrics]!
+                #expect(workspace.content.contentWidth == last.x + last.width)
             } else {
                 #expect(rail.width == 44 && rail.height == 82)
                 #expect(workspace.content.screenshots.height == 144)

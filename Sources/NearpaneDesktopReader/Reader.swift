@@ -42,7 +42,8 @@ struct Reader {
         var unhiddenOwners = Set<Int32>()
     }
 
-    func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil) throws -> List {
+    func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
+                    presentation: ((EmptyDesktopPresentationInventory?) -> Void)? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
         let descriptions: CFArray?
@@ -53,6 +54,9 @@ struct Reader {
             descriptions = CGWindowListCopyWindowInfo([overview ? .optionAll : .optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
         }
         guard var list = descriptions as? [[String: Any]] else { throw DesktopActionError.unsupported }
+        if let presentation {
+            presentation(!overview && fixture == nil ? EmptyDesktopPresentationInventory(rows: list) : nil)
+        }
         var result = List()
         let requestedAudit = Array((request.sidebarAuditWindows ?? []).prefix(2))
         func auditRows(_ name: String, in rows: [[String: Any]]) {
@@ -224,7 +228,9 @@ struct Reader {
         #endif
         let build = clock.operatingSystemVersionString
         let stageBefore = StageManagerPreference.read()
-        let from = Date(), start = clock.systemUptime, before = try Topology(), list = try windowList()
+        var firstPresentation: EmptyDesktopPresentationInventory?
+        let from = Date(), start = clock.systemUptime, before = try Topology()
+        let list = try windowList(presentation: { firstPresentation = $0 })
         var status: SpaceReadStatus = .disabled
         if request.experimentalSpaces {
             switch NPReadOnlySpacesOpen() {
@@ -239,7 +245,8 @@ struct Reader {
         let ax = accessibility(list.windows, deadline: start + 1.25)
         let second = first?.inventory == nil ? nil : SpaceBoundary.read(displays: before.displays, windowIDs: ids)
         let activeAfter = activeNumbers()
-        let again = try windowList(), topology = try Topology(), end = clock.systemUptime
+        var secondPresentation: EmptyDesktopPresentationInventory?
+        let again = try windowList(presentation: { secondPresentation = $0 }), topology = try Topology(), end = clock.systemUptime
         let stageAfter = StageManagerPreference.read()
         let stable = before == topology && list == again && stageBefore == stageAfter && end-start <= 3
         if status == .observed {
@@ -296,11 +303,22 @@ struct Reader {
         }
         let rows = boundary?.confirmedRows(displays: before.displays, separateSpaces: before.separateSpaces,
             complete: stable && !list.limited, candidates: candidates, windows: list.windows, parent: request.parentPID) ?? []
+        // This independent receipt does not change List equality, ordinary Space
+        // witnesses, memberships or any existing management admission condition.
+        let emptyDisplays = stable && !list.limited && ax.status == .available && request.fixtureWindows == nil
+            ? firstPresentation?.emptyDisplays(comparedTo: secondPresentation, displays: before.displays,
+                parentPID: request.parentPID, toolWindows: Set(request.presentationToolWindows ?? [])) ?? [] : []
+        let ordinaryEmptyDisplays = emptyDisplays.filter { id in
+            !scopes.contains { scope in
+                scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
+            }
+        }
         return .observed(request, from: from, to: Date(), build: build, topology: before.fingerprint, consistent: stable && status != .unstable,
                          separateSpaces: before.separateSpaces, displays: before.displays, scopes: scopes, windows: windows,
                          evidence: .init(population: request.fixtureWindows == nil ? .workWindows : .markedFixture, accessibility: ax.status,
                                          spaces: status, rows: rows, windowLimitReached: list.limited, beganUptime: start, endedUptime: end,
-                                         stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil))
+                                         stageManagerEnabled: stageBefore == stageAfter ? stageAfter : nil,
+                                         emptyDesktopDisplayIDs: status == .unstable ? [] : ordinaryEmptyDisplays))
     }
 }
 
@@ -348,7 +366,10 @@ struct Reader {
             guard bytes.count <= 8192 else { exit(2) }
             let request = try JSONDecoder().decode(DesktopReadRequest.self, from: bytes)
             guard request.version == 1, request.revision > 0, request.parentPID == getppid(),
-                  request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32 else { exit(2) }
+                  request.anchors.count <= 16, (request.fixtureWindows?.count ?? 0) <= 32,
+                  (request.presentationToolWindows?.count ?? 0) <= 2,
+                  Set(request.presentationToolWindows ?? []).count == (request.presentationToolWindows?.count ?? 0),
+                  request.presentationToolWindows?.allSatisfy({ $0 > 0 }) != false else { exit(2) }
             if let targets = request.sidebarAuditWindows {
                 var path = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
                 guard arguments.first == "--window-overview", (1...2).contains(targets.count),

@@ -145,9 +145,14 @@ public struct DesktopReadRequest: Codable, Sendable {
     public let anchors: [ActiveSpaceAnchor]
     public let experimentalSpaces: Bool
     public let sidebarAuditWindows: [NativeSpaceWindow]?
+    /// Exact Host-owned auxiliary tool panels. Only presentation completeness may
+    /// exclude these numbers after independently matching their owner and level.
+    public let presentationToolWindows: [UInt32]?
     public init(session: UUID, revision: UInt64, parentPID: Int32, fixtureWindows: [UInt32]?,
-                anchors: [ActiveSpaceAnchor], experimentalSpaces: Bool, sidebarAuditWindows: [NativeSpaceWindow]? = nil) {
+                anchors: [ActiveSpaceAnchor], experimentalSpaces: Bool, sidebarAuditWindows: [NativeSpaceWindow]? = nil,
+                presentationToolWindows: [UInt32]? = nil) {
         self.sidebarAuditWindows = sidebarAuditWindows
+        self.presentationToolWindows = presentationToolWindows
         version = 1; self.session = session; self.revision = revision; self.parentPID = parentPID
         self.fixtureWindows = fixtureWindows; self.anchors = anchors; self.experimentalSpaces = experimentalSpaces
     }
@@ -163,6 +168,9 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
     public var sidebarWindowAudit: [SidebarWindowReaderProof]? = nil
     /// Bounded reason codes for an incomplete roster; never window titles or contents.
     public var catalogIssues: [String]? = nil
+    /// Two complete public on-screen lists found no work window on these displays.
+    /// Missing in old messages means no evidence. This cannot name or authorize a Space.
+    public var emptyDesktopDisplayIDs: [String]? = nil
     public let population: DesktopReadPopulation
     public package(set) var accessibility: AXReadStatus
     public var spaces: SpaceReadStatus
@@ -176,7 +184,8 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
 
     public init(population: DesktopReadPopulation, accessibility: AXReadStatus, spaces: SpaceReadStatus,
                 rows: [ObservedSpaceRow], windowLimitReached: Bool, beganUptime: Double, endedUptime: Double, stageManagerEnabled: Bool? = nil,
-                catalogComplete: Bool? = nil) {
+                catalogComplete: Bool? = nil, emptyDesktopDisplayIDs: [String]? = nil) {
+        self.emptyDesktopDisplayIDs = emptyDesktopDisplayIDs
         self.catalogComplete = catalogComplete
         self.stageManagerEnabled = stageManagerEnabled
         self.population = population; self.accessibility = accessibility; self.spaces = spaces; self.rows = rows
@@ -194,6 +203,21 @@ public struct DesktopReadEvidence: Equatable, Codable, Sendable {
               Set(snapshot.windows.compactMap { $0.metadata?.number }).count == snapshot.windows.count,
               snapshot.userSpaceSemantics == (rows.isEmpty ? .unknown : .witnessedCurrent) else { return false }
         if spaces != .observed && (!rows.isEmpty || !snapshot.scopes.isEmpty) { return false }
+        if let empty = emptyDesktopDisplayIDs, !empty.isEmpty {
+            guard Set(empty).count == empty.count, population == .workWindows, catalogComplete == nil,
+                  accessibility == .available, !windowLimitReached, snapshot.topologyConsistent,
+                  snapshot.freshness == .fresh,
+                  empty.allSatisfy({ id in
+                      guard let display = snapshot.displays.first(where: { $0.id == id }),
+                            !rows.contains(where: { $0.displayID == id }),
+                            !snapshot.scopes.contains(where: { scope in
+                                scope.displayID == id && scope.records.contains { $0.isCurrent && $0.nativeKind == .fullscreen }
+                            }) else { return false }
+                      return snapshot.windows.allSatisfy {
+                          $0.metadata?.globalFrame.geometry.intersection(display.frame.geometry) == nil
+                      }
+                  }) else { return false }
+        }
         if !rows.isEmpty && (!snapshot.topologyConsistent || windowLimitReached ||
             (snapshot.displays.count > 1 && snapshot.separateSpaces != true)) { return false }
         for row in rows {

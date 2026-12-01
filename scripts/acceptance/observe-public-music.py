@@ -24,6 +24,8 @@ import re
 import subprocess
 import time
 
+TARGETS = frozenset({('0.0.1', 103), ('0.0.1', 104), ('0.0.1', 105), ('0.0.2', 107)})
+
 MUSIC = '''if application id "com.apple.Music" is not running then error "Music is not running"
 tell application id "com.apple.Music"
     set t to current track
@@ -67,6 +69,15 @@ def file_sha(path):
         for block in iter(lambda: stream.read(1024 * 1024), b''):
             digest.update(block)
     return digest.hexdigest()
+
+
+def validate_package_identity(info, version, build, revision):
+    need((version, build) in TARGETS, 'Unreviewed public version/build pair')
+    need(info['CFBundleIdentifier'] == 'com.holdsnow.nearpane.alpha' and info['CFBundleShortVersionString'] == version
+         and str(info['CFBundleVersion']) == str(build), f'Expected public Nearpane {version} ({build})')
+    need(info.get('NearpaneSourceRevision') == revision and info.get('NearpaneSourceState') == 'clean',
+         'Public packaged source identity mismatch')
+    need(info['CFBundleExecutable'] == 'NearpaneHost', 'Unexpected public executable')
 
 
 def read_json(path, limit=4 * 1024 * 1024):
@@ -200,13 +211,16 @@ def main():
     for name in ('app', 'ui', 'capture-helper', 'profile-root', 'out'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--revision', required=True, help='Expected 40-character public NearpaneSourceRevision')
-    parser.add_argument('--build', type=int, choices=(103, 104, 105), default=103,
-                        help='Expected public 0.0.1 build; specify 105 for the current successor candidate')
+    parser.add_argument('--version', choices=('0.0.1', '0.0.2'), default='0.0.1',
+                        help='Expected public package version; 107 requires explicit --version 0.0.2')
+    parser.add_argument('--build', type=int, choices=(103, 104, 105, 107), default=103,
+                        help='Reviewed package build; use --version 0.0.2 --build 107 for this release')
     parser.add_argument('--generation', required=True, help='Active UUID from the launch profile-index.json')
     parser.add_argument('--pid', type=int, required=True, help='Already running public Host PID')
     parser.add_argument('--window', type=int, required=True,
                         help='Observed WindowServer window ID containing nearpane-lyrics-card (legacy lyric-panel supported)')
     args = parser.parse_args()
+    need((args.version, args.build) in TARGETS, 'Unreviewed public version/build pair')
     app, profile, out = args.app.resolve(), args.profile_root.resolve(), args.out.resolve()
     need(re.fullmatch(r'[0-9a-f]{40}', args.revision), 'Expected full source revision')
     need(re.fullmatch(r'[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}', args.generation), 'Expected profile generation UUID')
@@ -215,11 +229,7 @@ def main():
     info_path = app / 'Contents/Info.plist'
     info_bytes = info_path.read_bytes()
     info = plistlib.loads(info_bytes)
-    need(info['CFBundleIdentifier'] == 'com.holdsnow.nearpane.alpha' and info['CFBundleShortVersionString'] == '0.0.1'
-         and str(info['CFBundleVersion']) == str(args.build), f'Expected public Nearpane 0.0.1 ({args.build})')
-    need(info.get('NearpaneSourceRevision') == args.revision and info.get('NearpaneSourceState') == 'clean',
-         'Public packaged source identity mismatch')
-    need(info['CFBundleExecutable'] == 'NearpaneHost', 'Unexpected public executable')
+    validate_package_identity(info, args.version, args.build, args.revision)
     executable = app / 'Contents/MacOS/NearpaneHost'
     executable_sha = file_sha(executable)
     run(['/usr/bin/codesign', '--verify', '--deep', '--strict', str(app)], timeout=45)
@@ -237,7 +247,7 @@ def main():
     preflight = json.loads(run(ui + ['preflight']))
     need(preflight.get('ok') and preflight.get('accessibility') and preflight.get('screenCapture'), 'Required existing observation access unavailable')
     out.mkdir(mode=0o700, parents=False, exist_ok=False)
-    result = dict(schema=1, status='OBSERVING', sourceRevision=args.revision, version='0.0.1', build=args.build,
+    result = dict(schema=1, status='OBSERVING', sourceRevision=args.revision, version=args.version, build=args.build,
                   pid=args.pid, processBirth=preflight['processBirth'], executableSHA256=executable_sha,
                   infoSHA256=sha(info_bytes), codesignVerification='PASSED_READ_ONLY',
                   profileGeneration=args.generation, profileRootSHA256=sha(str(profile).encode()),

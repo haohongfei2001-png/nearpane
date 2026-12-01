@@ -81,4 +81,66 @@ struct DesktopFullscreenObservationTests {
             rows: [], windowLimitReached: true, beganUptime: 40, endedUptime: 41)
         #expect(observe(snapshot) == .unknown)
     }
+
+    @Test func completeEmptyPresentationReceiptReturnsFromFullscreenWithoutNamingAnySpace() throws {
+        var snapshot = fixture.sample([])
+        snapshot.scopes = []
+        snapshot.native = .init(population: .workWindows, accessibility: .available, spaces: .disabled,
+            rows: [], windowLimitReached: false, beganUptime: 40, endedUptime: 41,
+            emptyDesktopDisplayIDs: [fixture.portrait.id])
+        #expect(snapshot.isStructurallyValid)
+        #expect(observe(snapshot) == .ordinary(workspace: nil))
+        #expect(observe(snapshot, display: fixture.landscape.id) == .unknown)
+        #expect(snapshot.userSpaceSemantics == .unknown && snapshot.scopes.isEmpty && snapshot.native?.rows.isEmpty == true)
+        #expect(!snapshot.capabilities.spaceSwitching && !snapshot.capabilities.windowActivation)
+
+        var transition = FullscreenTransitionCoordinator()
+        let native = ManagedWindowID(pid: 91, launch: 10, number: 7, element: UUID())
+        transition.observe(.init(session: snapshot.sessionID, revision: 1, validUntil: 52,
+                                 observation: .native(window: native)), uptime: 40)
+        transition.clickStatusStrip()
+        transition.observe(.init(session: snapshot.sessionID, revision: 2, validUntil: 52,
+                                 observation: observe(snapshot)), uptime: 42)
+        #expect(transition.phase == .ordinary && !transition.toolsOpen)
+        #expect(transition.returnEvidence == .unconfirmedSource && transition.origin == nil)
+
+        let encoded = try JSONEncoder().encode(snapshot)
+        let restored = try JSONDecoder().decode(DesktopSnapshot.self, from: encoded)
+        #expect(observe(restored) == .ordinary(workspace: nil))
+        var legacy = try #require(try JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        var evidence = try #require(legacy["native"] as? [String: Any])
+        evidence.removeValue(forKey: "emptyDesktopDisplayIDs")
+        legacy["native"] = evidence
+        let old = try JSONDecoder().decode(DesktopSnapshot.self, from: JSONSerialization.data(withJSONObject: legacy))
+        #expect(old.isStructurallyValid && observe(old) == .unknown)
+    }
+
+    @Test func invalidEmptyReceiptCannotEraseUnknownWindowsOrBypassScopeAndFreshness() {
+        func empty(population: DesktopReadPopulation = .workWindows, access: AXReadStatus = .available,
+                   limited: Bool = false, catalog: Bool? = nil, ids: [String] = ["portrait"]) -> DesktopSnapshot {
+            var result = fixture.sample([])
+            result.scopes = []
+            result.native = .init(population: population, accessibility: access, spaces: .disabled,
+                rows: [], windowLimitReached: limited, beganUptime: 40, endedUptime: 41,
+                catalogComplete: catalog, emptyDesktopDisplayIDs: ids)
+            return result
+        }
+        for invalid in [empty(population: .markedFixture), empty(access: .partial), empty(access: .denied),
+                        empty(limited: true), empty(catalog: true), empty(ids: ["missing"]),
+                        empty(ids: ["portrait", "portrait"])] {
+            #expect(!invalid.isStructurallyValid && observe(invalid) == .unknown)
+        }
+        var unknown = empty()
+        unknown.windows = [window(full: nil)]
+        #expect(!unknown.isStructurallyValid && observe(unknown) == .unknown)
+        var moving = empty()
+        moving.freshness = .transient
+        #expect(!moving.isStructurallyValid && observe(moving) == .unknown)
+        var conflictingInventory = empty()
+        conflictingInventory.native?.spaces = .observed
+        conflictingInventory.scopes = [.init(id: "scope", displayID: "portrait",
+            records: [.init(id: "fullscreen", isCurrent: true, fullscreenUUID: UUID())])]
+        #expect(!conflictingInventory.isStructurallyValid && observe(conflictingInventory) == .unknown)
+        #expect(empty().fullscreenObservation(for: "portrait", now: fixture.date, uptime: 54) == .unknown)
+    }
 }

@@ -24,6 +24,8 @@ def main():
     parser.add_argument("app", type=Path)
     parser.add_argument("--output", type=Path, default=ROOT / "build/experience-v24/native")
     parser.add_argument("--identity", default="-")
+    parser.add_argument("--empty-desktop", action="store_true",
+                        help="Temporarily hide and restore other regular apps for a real empty-desktop return")
     args = parser.parse_args()
     source = args.app.resolve()
     if sys.platform != "darwin" or not source.is_dir() or source.name != "Nearpane.app":
@@ -47,7 +49,11 @@ def main():
     info["CFBundleIdentifier"] = "com.holdsnow.nearpane.alpha"
     info["NearpaneUnifiedWorkbenchCommit"] = revision
     info_path.write_bytes(plistlib.dumps(info, sort_keys=False))
-    subprocess.run(["codesign", "--force", "--deep", "--sign", args.identity, str(app)], check=True)
+    # Keep the copied, already sealed helper bytes intact: the production reader
+    # verifies its exact Info.plist SHA before every launch. Deep re-signing with
+    # Developer ID would change that helper hash and invalidate the observation.
+    subprocess.run(["codesign", "--force", "--sign", args.identity, "--timestamp=none", str(app)], check=True)
+    subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], check=True)
     executable = app / "Contents/MacOS" / info["CFBundleExecutable"]
     target_binary = stage / "experience-targets"
     subprocess.run(["xcrun", "swiftc", str(ROOT / "scripts/acceptance/experience-v24-targets.swift"),
@@ -56,6 +62,8 @@ def main():
     target_manifest = session / "v24-targets.json"
     env = dict(os.environ, NEARPANE_ACCEPTANCE_CHECKOUT=str(ROOT), NEARPANE_EXPERIENCE_V24=token,
                NEARPANE_EXPERIENCE_V24_TARGETS=str(target_manifest))
+    if args.empty_desktop:
+        env["NEARPANE_EXPERIENCE_V24_EMPTY_DESKTOP"] = token
     result = 3
     error = None
     targets = None
@@ -94,6 +102,7 @@ def main():
             "binarySHA256": hashlib.sha256(executable.read_bytes()).hexdigest(),
             "signingIdentity": "ad-hoc" if args.identity == "-" else "authorized Developer ID",
             "sourceAppModified": False, "publicReleaseModified": False,
+            "emptyDesktopReturnRequested": args.empty_desktop,
             "scope": "Candidate-only native input/pixel/result verification; not a release qualification"
         }, indent=2) + "\n")
     if not (output / "receipt.json").is_file():
