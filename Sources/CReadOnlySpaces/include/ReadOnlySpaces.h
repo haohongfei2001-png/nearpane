@@ -1,10 +1,12 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CGGeometry.h>
 #include <stdint.h>
+#include "AXWindowNumberABI.h"
 
 // The Host, ordinary-window controller and disposable readers share this read-only
-// shim. arm64 Darwin 26-family symbol/shape reads do not grant engine write
-// qualification; callers retain their independent TCC, process and AX identity checks.
+// shim. Space symbol/shape reads remain limited to arm64 Darwin 26 and grant no
+// engine write qualification. The AX identity bridge has its own gate below;
+// callers retain their independent TCC, process and AX identity checks.
 int NPReadOnlySpacesOpen(void);
 // Metadata-only inventory on that ABI family, including a runtime shape probe.
 int NPProbeReadOnlyCatalog(void);
@@ -25,7 +27,8 @@ CFArrayRef _Nullable NPReadCatalogSpaceWindowNumbers(uint64_t space) CF_RETURNS_
 // Returns zero outside the supported ABI family, for absent symbols or invalid bounds.
 int NPReadCatalogLogicalBounds(uint32_t window, CGRect * _Nonnull bounds);
 
-// Private read of an existing AX element on the supported ABI family. A positive
+// AX-only private read of an existing element on arm64 Darwin 25/26. Its narrow
+// symbol attempt is independent of the Darwin 26 Space ABI gate above. A positive
 // number alone never replaces retained AX equality or the process-birth witness.
 uint32_t NPReadAXWindowNumber(CFTypeRef _Nonnull element);
 

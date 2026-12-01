@@ -1,0 +1,194 @@
+{
+  "schema": 1,
+  "kind": "selected_native_ci_diagnostics",
+  "retrievedDateUTC": "2026-12-01",
+  "scope": "Read-only extraction of actual GitHub CI evidence; owned fixture metadata only. This is not a full original receipt or a qualified native acceptance.",
+  "source": {
+    "repository": "haohongfei2001-png/nearpane",
+    "runID": 46647602101,
+    "jobID": 142643112286,
+    "headSHA": "db9053e023b03e47ecbc6cd46610c62a71750e59",
+    "runURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46647602101",
+    "jobURL": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46647602101/job/142643112286",
+    "artifactID": 15488653842,
+    "artifactName": "Nearpane-v24-db9053e023b03e47ecbc6cd46610c62a71750e59",
+    "artifactZipBytes": 37947884,
+    "receiptEntry": "native/receipt.json",
+    "nativeLogEntry": "native/native.log"
+  },
+  "runner": {
+    "macOSVersion": "26.7.2",
+    "osBuild": "25G332",
+    "image": "macos-26-arm64",
+    "imageVersion": "20261123.0526.1",
+    "setupEvidence": [
+      "native\tSet up job\t2026-12-01T12:35:45.3878770Z ##[group]Operating System",
+      "native\tSet up job\t2026-12-01T12:35:45.3879880Z macOS",
+      "native\tSet up job\t2026-12-01T12:35:45.3880970Z 26.7.2",
+      "native\tSet up job\t2026-12-01T12:35:45.3881830Z 25G332",
+      "native\tSet up job\t2026-12-01T12:35:45.3884740Z Image: macos-26-arm64",
+      "native\tSet up job\t2026-12-01T12:35:45.3886490Z Version: 20261123.0526.1"
+    ]
+  },
+  "steps": [
+    {
+      "number": 4,
+      "name": "Prepare the pinned engine dependencies",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:35:59Z",
+      "completedAt": "2026-12-01T12:36:00Z"
+    },
+    {
+      "number": 5,
+      "name": "Verify changed product contracts",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:36:00Z",
+      "completedAt": "2026-12-01T12:44:28Z"
+    },
+    {
+      "number": 6,
+      "name": "Build the isolated candidate",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:44:28Z",
+      "completedAt": "2026-12-01T12:50:20Z"
+    },
+    {
+      "number": 7,
+      "name": "Exercise the real native board in an isolated profile",
+      "conclusion": "failure",
+      "startedAt": "2026-12-01T12:50:20Z",
+      "completedAt": "2026-12-01T12:50:51Z"
+    },
+    {
+      "number": 8,
+      "name": "Recheck inherited desktop capture contracts",
+      "conclusion": "skipped",
+      "startedAt": "2026-12-01T12:50:51Z",
+      "completedAt": "2026-12-01T12:50:51Z"
+    },
+    {
+      "number": 10,
+      "name": "Run actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "conclusion": "success",
+      "startedAt": "2026-12-01T12:51:14Z",
+      "completedAt": "2026-12-01T12:51:16Z"
+    }
+  ],
+  "receipt": {
+    "status": "FAIL",
+    "error": "Native state did not complete: ordinary-desktop-before-fullscreen",
+    "sourceCommit": "db9053e023b03e47ecbc6cd46610c62a71750e59",
+    "capturePermission": true,
+    "eventPermission": true,
+    "voiceOverEnabled": false,
+    "checks": [
+      {
+        "name": "independent-target-application-identity",
+        "passed": true
+      },
+      {
+        "name": "screen-recording-authorized",
+        "passed": true
+      },
+      {
+        "name": "physical-input-authorized",
+        "passed": true
+      },
+      {
+        "name": "real-provider-no-injected-classification",
+        "passed": true
+      },
+      {
+        "name": "real-tray-connected",
+        "passed": true
+      },
+      {
+        "name": "paused-lyric-fixture-installed",
+        "passed": true
+      },
+      {
+        "name": "saved-right-fullscreen-true",
+        "passed": true
+      },
+      {
+        "name": "timeout-ordinary-desktop-before-fullscreen",
+        "passed": false
+      },
+      {
+        "name": "failure-context-before-target-cleanup",
+        "passed": false
+      }
+    ],
+    "lastObservedState": {
+      "captureSelection": "idle",
+      "emptyDesktopDisplayIDs": [],
+      "emptyDesktopProofPresent": true,
+      "fixtureFullscreenSet": false,
+      "missionControl": "ordinary",
+      "missionControlEvidence": "signedDockAXListWithoutMC",
+      "observation": "unknown",
+      "ordinaryPanelVisible": true,
+      "ownedTarget": {
+        "activationPolicy": 0,
+        "bundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "bundleIsApplication": true,
+        "display": "EEBC8EBB-1747-4179-8CB3-7038F756154C",
+        "hostRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "nativeFullscreen": false,
+        "phase": "ordinary",
+        "pid": 23080,
+        "selfRunningApplicationBundleIdentifier": "com.nearpane.acceptance.fullscreen-target",
+        "sourceRevision": "db9053e023b03e47ecbc6cd46610c62a71750e59",
+        "windowNumber": 37
+      },
+      "provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+      "snapshot": {
+        "accessibility": "available",
+        "freshness": "fresh",
+        "nativeFresh": true,
+        "population": "workWindows",
+        "revision": 50,
+        "sampleAge": 0.45205025000007026,
+        "sampleDuration": 0.010084666666671183,
+        "spaces": "disabled",
+        "structurallyValid": true,
+        "targetDisplayWindowCount": 1,
+        "targetWindowInWorkInventory": true,
+        "topologyConsistent": true,
+        "windowCount": 1,
+        "windowEvidence": [
+          {
+            "assignedToTargetDisplay": true,
+            "confidence": "corroboratedMetadata",
+            "elementKnown": true,
+            "frontToBack": 0,
+            "fullScreen": false,
+            "minimized": false,
+            "number": 37,
+            "ownedTarget": true,
+            "pid": 23080,
+            "presentation": "confirmed",
+            "processBirthKnown": true,
+            "standardNumberMatches": false
+          }
+        ],
+        "windowEvidenceTruncated": false,
+        "windowLimitReached": false
+      },
+      "trayIssue": "none"
+    },
+    "emptyDesktop": {
+      "reason": "stage_not_reached",
+      "requested": true,
+      "status": "not_exercised"
+    },
+    "applicationVisibilityRestoration": []
+  },
+  "nativeLog": [
+    "Packaged Saytile and Riftlet resources verified.",
+    "/Users/runner/work/nearpane/nearpane/build/native-acceptance/34fcb65c-a9c7-477f-bf7c-b6a4508511f2",
+    "Native product window readback failed: Failure(errorDescription: Optional(\"Native state did not complete: ordinary-desktop-before-fullscreen\"))",
+    "Packaged Saytile and Riftlet resources verified."
+  ],
+  "inferenceBoundary": "The actual receipt records a missing exact AX/CG number match, but no raw AXWindowNumber error or raw AX role/subrole. Static source inspection proves the fallback rejects osBuild25G332 before its symbol read; it does not independently reveal the raw public-attribute error."
+}
