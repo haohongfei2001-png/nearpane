@@ -28,6 +28,8 @@ OPEN = "np.fullscreen.open.workspace"
 LEGACY_OPEN = "np.fullscreen.open.voice"
 LEGACY_CAPTURE = "np.fullscreen.open.capture"
 CLOSE = "np.fullscreen.close"
+RAIL = "np.fullscreen.rail"
+RAIL_ENTRIES = tuple("np.fullscreen.open." + module for module in ("capture", "lyrics", "voice", "notes", "clock"))
 
 
 def digest(path):
@@ -122,19 +124,25 @@ def same_domains(states):
             and s.get("recordings") == [] and s.get("trayCount") == 0 for s in states))
 
 
-def controls_match(details, *, expanded, open_control=OPEN, required_shared=()):
-    if open_control not in (OPEN, LEGACY_OPEN):
+def controls_match(details, *, expanded, open_control=OPEN, required_shared=(), rail=False):
+    ids = details["controls"]
+    rail = rail or (not expanded and RAIL in ids)
+    if open_control not in (RAIL_ENTRIES if rail else (OPEN, LEGACY_OPEN)):
         return False
     shown = CLOSE if expanded else open_control
-    hidden = (OPEN, LEGACY_OPEN, LEGACY_CAPTURE) if expanded else (CLOSE, LEGACY_OPEN, LEGACY_CAPTURE) if open_control == OPEN else (CLOSE, OPEN)
-    ids = details["controls"]
+    if rail:
+        hidden = (OPEN, RAIL, *RAIL_ENTRIES) if expanded else (CLOSE, OPEN)
+        if not expanded and ids.count(RAIL) != 1:
+            return False
+    else:
+        hidden = (OPEN, LEGACY_OPEN, LEGACY_CAPTURE) if expanded else (CLOSE, LEGACY_OPEN, LEGACY_CAPTURE) if open_control == OPEN else (CLOSE, OPEN)
     matches = [r for r in details["details"] if r["id"] == shown]
     if not (ids.count(shown) == 1 and all(value not in ids for value in hidden) and len(matches) == 1
             and matches[0]["role"] == "AXButton" and matches[0]["enabled"] is True and "AXPress" in matches[0]["actions"]):
         return False
     # Only read these existing domain controls. This observation never starts
     # recording, opens a capture picker, or changes the unchanged-domain gate.
-    for identifier in required_shared if expanded and open_control == OPEN else ():
+    for identifier in required_shared if expanded and (open_control == OPEN or rail) else ():
         controls = [r for r in details["details"] if r["id"] == identifier]
         if ids.count(identifier) != 1 or len(controls) != 1:
             return False
@@ -147,8 +155,9 @@ def controls_match(details, *, expanded, open_control=OPEN, required_shared=()):
 
 
 def entry_control(details):
-    return next((identifier for identifier in (OPEN, LEGACY_OPEN)
-                 if controls_match(details, expanded=False, open_control=identifier)), None)
+    rail = RAIL in details["controls"]
+    return next((identifier for identifier in (RAIL_ENTRIES if rail else (OPEN, LEGACY_OPEN))
+                 if controls_match(details, expanded=False, open_control=identifier, rail=rail)), None)
 
 
 def checked_host_events(rows, host_pid, witness_pid):
@@ -254,8 +263,9 @@ def observe(args):
                 need(child.poll() is None and time.monotonic() < deadline and read(folder/"fullscreen-tools-challenge.json") == c,
                      "Host, time window or challenge changed")
             selected_entry = None
+            selected_rail = None
             def inspect(expanded):
-                nonlocal selected_entry
+                nonlocal selected_entry, selected_rail
                 active()
                 row = read(host_file)
                 if not row.get("token") or not surface(row, c, child.pid, run_host):
@@ -267,11 +277,14 @@ def observe(args):
                     observed_entry = entry_control(info)
                     if observed_entry is None or selected_entry not in (None, observed_entry):
                         return None
-                    selected_entry = observed_entry
-                if not controls_match(info, expanded=expanded, open_control=selected_entry, required_shared=required_shared):
+                    observed_rail = RAIL in info["controls"]
+                    if selected_rail not in (None, observed_rail):
+                        return None
+                    selected_entry, selected_rail = observed_entry, observed_rail
+                if not controls_match(info, expanded=expanded, open_control=selected_entry, required_shared=required_shared, rail=selected_rail):
                     return None
                 return dict(host=row, controls=info["controls"], openControl=selected_entry,
-                            interface="workspace" if selected_entry == OPEN else "legacy-single-tool", uptime=time.monotonic())
+                            interface="rail-v24" if selected_rail else "workspace" if selected_entry == OPEN else "legacy-single-tool", uptime=time.monotonic())
             for phase, expanded, action in [("strip",False,"open"),("tools",True,"close"),("closed",False,None)]:
                 state = wait(lambda: inspect(expanded), deadline)
                 receipt["states"].append(dict(phase=phase, **state))

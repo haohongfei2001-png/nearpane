@@ -753,7 +753,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let provider: any DesktopObservationProvider
         // The signed read-only helper also supplies native-fullscreen presentation.
         // Public HostSession never admits experimental Space inventory or scheduling.
-        if PublicReleasePreset.isActive { provider = NativeDesktopProvider.packaged() }
+        if PublicReleasePreset.isActive { provider = NativeDesktopProvider.packaged(toolsPresentationOnly: true) }
         else if testSession == nil { provider = NativeDesktopProvider.packaged() }
         else {
             #if canImport(RiftletCore) && canImport(SaytileKit)
@@ -1449,7 +1449,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         modules = embedded
         connectManagementNavigation(embedded)
         let store = FileConfigurationStore(url: session.support.appendingPathComponent("Nearpane/host-configuration.json"))
-        let host = embedded.makeHost(store: store)
+        let experienceV24 = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == session.directory.lastPathComponent
+        let host = embedded.makeHost(store: store, provider: experienceV24
+            ? NativeDesktopProvider.packaged(toolsPresentationOnly: true) : UnavailableDesktopProvider())
         self.host = host
         await host.start()
         await embedded.voice.waitForTransition()
@@ -1463,7 +1465,9 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let window = settings?.window else { throw CocoaError(.validationMissingMandatoryProperty) }
         window.appearance = NSAppearance(named: .aqua)
         do {
-            if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
+            if experienceV24 {
+                try await ExperienceV24Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
+            } else if ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V23"] == session.directory.lastPathComponent {
                 try await ExperienceV23Acceptance.run(session: session, host: host, modules: embedded, mainWindow: window)
                 installMenu()
                 guard let item = statusItem else { throw CocoaError(.validationMissingMandatoryProperty) }

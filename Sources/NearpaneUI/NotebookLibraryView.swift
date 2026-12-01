@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 enum NotebookLibraryKind { case notes, tasks, vocabulary }
 
 /// One retained main-window library, sharing the sidebar's canonical records.
@@ -8,14 +10,14 @@ struct NotebookLibraryView: View {
     let notebook: SidebarNotebook
     let kind: NotebookLibraryKind
     var navigation: SettingsNavigation?
-    @State private var query = ""
-    @State private var filter: SidebarNotebook.Filter = .all
-    @State private var selectedID: UUID?
-    @State private var pendingRemoval: UUID?
-    @State private var copied = false
-    @State private var editorFocus = 0
-    @State private var showsCalculation = false
-    @State private var calculationResult: String?
+    @ViewState private var query = ""
+    @ViewState private var filter: SidebarNotebook.Filter = .all
+    @ViewState private var selectedID: UUID?
+    @ViewState private var pendingRemoval: UUID?
+    @ViewState private var copied = false
+    @ViewState private var editorFocus = 0
+    @ViewState private var showsCalculation = false
+    @ViewState private var calculationResult: String?
 
     private var matches: [SidebarNotebook.Record] { notebook.records(matching: query, filter: filter) }
     private var selected: SidebarNotebook.Record? { selectedID.flatMap { notebook.record($0) } }

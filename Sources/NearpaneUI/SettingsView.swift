@@ -552,7 +552,7 @@ public struct SettingsView: View {
                 Text("按使用需要授权。更改系统权限后，Nearpane 会重新读取当前状态。")
                     .font(.callout).foregroundStyle(.secondary)
                 if !host.isPublicRelease { WindowAccessSteps(showPictures: true) }
-                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary) }
+                if let boundary = domains?.boundary { PublicBoundarySettings(boundary: boundary, includesFullscreenAccess: true) }
                 Divider().opacity(0.5)
                 VStack(alignment: .leading, spacing: 12) {
                     Text("模块权限").font(.system(size: 12, weight: .semibold))
@@ -645,7 +645,7 @@ public struct SettingsView: View {
     private var appearance: some View {
         DisplayPlacementSettings(host: host, screens: screens,
             request: requestSecondary, dismiss: dismissSpaces,
-            stillCurrent: inventory.contains, placementChanged: placementChanged)
+            stillCurrent: inventory.contains, placementChanged: placementChanged, openPermissions: navigation.showPermissions)
             .padding(.horizontal, 28).padding(.bottom, 24)
     }
 

@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import CryptoKit
 import NearpaneCore
 import WindowGeometryCore
@@ -31,9 +32,18 @@ import WindowGeometryCore
     private let activeNumbers: @MainActor () -> Set<UInt32>
 
     // Constructing a provider performs no system sampling and opens no windows.
-    public static func packaged(fixtureWindows: @escaping @MainActor () -> [NSWindow]? = { nil }) -> any DesktopObservationProvider {
+    public static func packaged(fixtureWindows: @escaping @MainActor () -> [NSWindow]? = { nil },
+                                toolsPresentationOnly: Bool = false) -> any DesktopObservationProvider {
         guard let read = packagedReader() else { return UnavailableDesktopProvider() }
-        return NativeDesktopProvider(fixtureWindows: fixtureWindows, anchors: { currentAnchors(fixtureWindows() ?? NSApp.windows) }, read: read)
+        let guarded: Read = { request in
+            // A tools-only release needs an AX fullscreen fact, never screen pixels.
+            // Check silently in the Host before launching a helper. The existing
+            // permission UI owns requests; later periodic/event reads notice a grant.
+            if toolsPresentationOnly && !AXIsProcessTrusted() { throw ReaderFailure.unavailable }
+            return try await read(request)
+        }
+        return NativeDesktopProvider(fixtureWindows: fixtureWindows,
+            anchors: { currentAnchors(fixtureWindows() ?? NSApp.windows) }, read: guarded)
     }
 
     static func packagedReader(overview: Bool = false) -> Read? {

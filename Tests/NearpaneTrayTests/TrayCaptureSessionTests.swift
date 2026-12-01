@@ -332,6 +332,33 @@ struct TrayCaptureSessionTests {
         await f.close()
     }
 
+    @Test func overlappingBoardAndRailMountsShareTheOriginalPanelLevelUntilBothDetach() {
+        _ = NSApplication.shared
+        let panel = NSPanel(contentRect: CGRect(x: 10_000, y: 10_000, width: 240, height: 144),
+            styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false; panel.level = .floating
+        let content = NSView(frame: CGRect(x: 0, y: 0, width: 240, height: 144))
+        panel.contentView = content
+        defer { panel.close() }
+        let board = CaptureControlWindowView(), rail = CaptureControlWindowView()
+        content.addSubview(board); board.setActive(true)
+        content.addSubview(rail); rail.setActive(true)
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        board.restore(); board.removeFromSuperview()
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        // Repeated SwiftUI updates do not acquire extra leases.
+        rail.setActive(true); rail.setActive(true)
+        rail.restore(); rail.removeFromSuperview()
+        #expect(panel.level == .floating)
+        // The reverse transition can dismantle the rail after the new board mounts.
+        content.addSubview(rail); rail.setActive(true)
+        content.addSubview(board); board.setActive(true)
+        rail.restore(); rail.removeFromSuperview()
+        #expect(panel.level == InteractiveScreenshotController.controlsWindowLevel)
+        board.restore(); board.removeFromSuperview()
+        #expect(panel.level == .floating)
+    }
+
     @Test func windowMovementKeepsItsIdentityAndUsesItsCurrentBounds() async throws {
         let initial = InteractiveScreenshotWindow(id: 41, ownerPID: 2026, rect: CGRect(x: 100, y: 200, width: 400, height: 240))
         var windows = [initial]

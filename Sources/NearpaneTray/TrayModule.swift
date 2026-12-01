@@ -60,6 +60,9 @@ public final class TrayModule: HostModule {
     public var screenshotDisplaySeconds: TimeInterval? { displayPreferences.screenshotSeconds }
     public var fileDisplaySeconds: TimeInterval? { displayPreferences.fileSeconds }
     @ObservationIgnored private(set) var historyScrollOffset: CGFloat = 0
+    // One presentation anchor follows this same module through a full-screen
+    // collapse, view remount or display rotation. It is not a second queue.
+    @ObservationIgnored var warehouseScrollAnchor: TrayWarehouseAnchor?
     private(set) var browsingWarehouse = false
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []
@@ -536,6 +539,7 @@ public final class TrayModule: HostModule {
         for (center, token) in lifecycleObservers { center.removeObserver(token) }
         lifecycleObservers = []
         rows = []; warehouseRows = []; exitingRows = []; historyScrollOffset = 0; browsingWarehouse = false
+        warehouseScrollAnchor = nil
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
         captureSelection = nil

@@ -119,13 +119,16 @@ final class TrayOwner {
                 return Task { target }
             }
         }
+        // A terminated explicit delete may have committed retirement just
+        // before moving the file. Archive-only opens hold the same lock and
+        // must also recover the unchanged local original; a disabled module
+        // must not make those saved bytes inaccessible. No collector or
+        // external attachment starts here. Files already in the Trash remain
+        // retired because their original media path is absent.
+        try await owner.importer.reconcileInterruptedMoves()
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
         if recoverImports {
-            // A terminated explicit delete may have committed retirement just
-            // before moving the file. Recover the unchanged original instead
-            // of hiding it forever; moved files remain retired in the Trash.
-            try await owner.importer.reconcileInterruptedMoves()
             let recovered = try await owner.importer.recover()
             if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
                 report("部分截图缺失或无法校验，已保留原记录。")

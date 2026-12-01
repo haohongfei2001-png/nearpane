@@ -5,6 +5,8 @@ import LyricPlayback
 import ServiceManagement
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 @MainActor
 public final class LyricAuxiliaryController: NSObject, NSWindowDelegate {
     private let model: LyricAppModel
@@ -81,11 +83,11 @@ public struct LyricAuxiliaryView: View {
     private let language: LyricLanguage?
     private let embedded: Bool
     let close: () -> Void
-    @State private var loginStatus = SMAppService.mainApp.status
-    @State private var loginBusy = false
-    @State private var sourceExpanded = false
-    @State private var positionExpanded = false
-    @State private var followsCurrentLine = true
+    @ViewState private var loginStatus = SMAppService.mainApp.status
+    @ViewState private var loginBusy = false
+    @ViewState private var sourceExpanded = false
+    @ViewState private var positionExpanded = false
+    @ViewState private var followsCurrentLine = true
 
     public init(model: LyricAppModel, page: LyricAuxiliaryPage, language: LyricLanguage? = nil,
                 embedded: Bool = false, close: @escaping () -> Void = {}) {

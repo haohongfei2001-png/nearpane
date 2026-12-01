@@ -10,6 +10,8 @@ import NearpaneLyricsModule
 import Observation
 import SwiftUI
 
+private typealias ViewState<Value> = State<Value>
+
 /// One resident lyric session per Host, not a separate app or NSPanel.
 @Observable @MainActor
 final class HostLyrics: HostModule {
@@ -160,7 +162,7 @@ final class HostLyrics: HostModule {
 
 struct HostLyricsCard: View {
     let lyrics: HostLyrics
-    @State private var surfaceID = UUID()
+    @ViewState private var surfaceID = UUID()
     var body: some View {
         GeometryReader { geometry in
             // Preserve the mature lyric/control geometry at small horizontal

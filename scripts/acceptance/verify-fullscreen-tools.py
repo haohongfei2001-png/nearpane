@@ -196,10 +196,10 @@ def main(sid, app, inspect=False, resume=False):
             capture = "np.fullscreen.open.capture"
             close = "np.fullscreen.close"
             observed = read(wid)
-            if "np.fullscreen.open.workspace" in observed["controls"]:
+            if "np.fullscreen.open.workspace" in observed["controls"] or "np.fullscreen.rail" in observed["controls"]:
                 blocked = {"status": "BLOCKED", "reason": "The legacy synthetic backdrop is 300 by 100 points and cannot contain the unified workspace.",
                            "binarySHA256": sha256(binary.read_bytes()).hexdigest(), "controls": observed["controls"],
-                           "next": "verify-native-fullscreen-overlay.py with the existing enrolled real-fullscreen protocol"}
+                           "next": "experience-v24.py for current rail lifecycle; verify-native-fullscreen-overlay.py for the enrolled real-fullscreen protocol"}
                 (out / "workspace-blocked.json").write_text(json.dumps(blocked, indent=2))
                 raise ValueError("BLOCKED: unified workspace requires the enrolled native fullscreen verifier; the legacy backdrop cannot contain it")
             collapsed = state(wid,voice)

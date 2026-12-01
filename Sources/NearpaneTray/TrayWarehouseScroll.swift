@@ -103,6 +103,8 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     static func dismantleNSView(_ scroll: CaptureAwareScrollView, coordinator: Coordinator) {
         if let observer = coordinator.observer { NotificationCenter.default.removeObserver(observer) }
         coordinator.observer = nil
+        coordinator.module = nil
+        coordinator.scroll = nil
         (scroll.documentView as? NSCollectionView)?.dataSource = nil
         (scroll.documentView as? NSCollectionView)?.delegate = nil
         scroll.documentView = nil
@@ -141,7 +143,6 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var slots: [TrayContentSlot] = []
         private var geometry: TrayWarehouseScrollGeometry?
         private var builder: (TrayContentSlot, CGSize) -> AnyView = { _, _ in AnyView(EmptyView()) }
-        private var browsingAnchor: TrayWarehouseAnchor?
         private var suspendedAnchor: TrayWarehouseAnchor?
 
         func userScrolled(in scroll: CaptureAwareScrollView) {
@@ -150,7 +151,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // didLiveScroll covers wheel, trackpad and native scroller input.
             // Layout/clamp notifications must not select a different row mate
             // after an arrival moved the retained image into the second column.
-            browsingAnchor = geometry?.anchor(at: offset)
+            module?.warehouseScrollAnchor = geometry?.anchor(at: offset)
             module?.recordScrollOffset(offset)
         }
 
@@ -159,10 +160,16 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                   let layout = collection.collectionViewLayout as? NSCollectionViewFlowLayout else { return }
             updating = true
             defer { updating = false }
+            if module !== value.module {
+                suspendedAnchor = nil
+            }
             updateGeneration &+= 1
             let generation = updateGeneration
             let oldOffset = scroll.contentView.bounds.minY
-            var anchor = browsingAnchor
+            // A hidden ordinary surface can still receive layout updates while
+            // the full-screen surface is visible. Read the shared latest user
+            // anchor so its older coordinator cannot overwrite newer browsing.
+            var anchor = value.module.warehouseScrollAnchor
             let endedCapture = !value.captureActive && scroll.captureActive
             if value.captureActive && !scroll.captureActive { suspendedAnchor = anchor }
             if endedCapture {
@@ -179,7 +186,9 @@ struct TrayWarehouseScroll: NSViewRepresentable {
                 let neighbours = Array(slots.dropFirst(old + 1)) + Array(slots.prefix(old).reversed())
                 anchor = neighbours.first(where: value.slots.contains).map { .init(slot: $0, offsetWithinRow: saved.offsetWithinRow) }
             }
-            if !value.captureActive { browsingAnchor = anchor }
+            if !value.captureActive {
+                value.module.warehouseScrollAnchor = anchor
+            }
             let changed = slots != value.slots
             slots = value.slots
             // New reusable NSHostingViews form their own environment roots.
@@ -222,7 +231,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // transient AppKit clamp notifications while applying the snapshot.
             DispatchQueue.main.async { [weak self, weak scroll] in
                 guard let self, self.updateGeneration == generation, let scroll else { return }
-                self.module?.recordScrollOffset(self.browsingAnchor == nil ? 0 : scroll.contentView.bounds.minY)
+                self.module?.recordScrollOffset(self.module?.warehouseScrollAnchor == nil ? 0 : scroll.contentView.bounds.minY)
             }
         }
         func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int { slots.count }

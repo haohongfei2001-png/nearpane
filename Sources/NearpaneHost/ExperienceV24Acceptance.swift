@@ -1,0 +1,517 @@
+#if DEBUG && canImport(RiftletCore) && canImport(NearpaneLyricsModule)
+import AppKit
+import CoreGraphics
+import CryptoKit
+import Foundation
+import ImageIO
+import ScreenCaptureKit
+import NearpaneCore
+import NearpaneUI
+import RiftletCore
+
+/// The executable-bound, disposable profile observes a separate NSWindow making
+/// real AppKit fullscreen transitions. No presentation classification is injected.
+@MainActor enum ExperienceV24Acceptance {
+    struct Failure: LocalizedError {
+        let errorDescription: String?
+        init(_ message: String) { errorDescription = message }
+    }
+
+    private struct Target: Decodable {
+        let nonce: String
+        let pid: Int32
+        let command: String
+        let phase: String
+        let nativeFullscreen: Bool
+        let windowID: Int
+        let visible: Bool
+        let displayUUID: String
+        let frame: [Double]
+    }
+
+    private struct Continuity: Equatable {
+        let tray: ObjectIdentifier
+        let lyricModel: String
+        let lyricSession: UUID?
+        let recording: String?
+        let playback: String
+
+        @MainActor init(_ modules: EmbeddedModules) {
+            tray = ObjectIdentifier(modules.tray)
+            lyricModel = modules.lyricsVerificationModelIdentity
+            lyricSession = modules.lyricsVerificationSessionID
+            recording = modules.lyricsVerificationRecordingFingerprint
+            playback = modules.lyricsVerificationPlaybackState
+        }
+        var receipt: [String: Any] {
+            ["trayIdentity": String(describing: tray), "lyricModelIdentity": lyricModel,
+             "lyricSession": lyricSession?.uuidString ?? "absent", "recording": recording ?? "absent",
+             "playback": playback, "contentSource": "Authored isolated lyric fixture; no player is controlled"]
+        }
+    }
+
+    static func run(session: NativeAcceptanceSession, host: HostSession, modules: EmbeddedModules,
+                    mainWindow: NSWindow) async throws {
+        let nonce = session.directory.lastPathComponent
+        guard ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24"] == nonce,
+              let path = ProcessInfo.processInfo.environment["NEARPANE_EXPERIENCE_V24_TARGETS"] else {
+            throw Failure("Executable-bound V2.4 session and independent target are required")
+        }
+        let targetURL = URL(fileURLWithPath: path).standardizedFileURL
+        guard targetURL.deletingLastPathComponent() == session.directory.standardizedFileURL,
+              targetURL.resolvingSymlinksInPath() == targetURL else {
+            throw Failure("The target manifest must belong to this disposable session")
+        }
+        let output = session.directory.appendingPathComponent("experience-v24")
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let library = session.support.appendingPathComponent("Riftlet")
+        let store = try QueueStore(databaseURL: library.appendingPathComponent("queue.sqlite"))
+        let commandURL = session.directory.appendingPathComponent("v24-target-command.json")
+        let primary = EdgeWindowController(host: host, modules: modules)
+        let panels = DisplayPanels(host: host, primary: primary, domains: modules)
+        let pointer = NSEvent.mouseLocation
+        let previousPresentationChanged = host.presentationChanged
+        var checks: [[String: Any]] = []
+        var pictures: [[String: Any]] = []
+        var transitions: [[String: Any]] = []
+        var targetIdentity: (pid: Int32, window: Int, display: String)?
+
+        func readTarget() throws -> Target {
+            let target = try JSONDecoder().decode(Target.self, from: Data(contentsOf: targetURL))
+            guard target.nonce == nonce, target.pid > 0, target.pid != getpid(), target.windowID > 0,
+                  target.frame.count == 4, target.frame.allSatisfy(\.isFinite),
+                  target.frame[2] > 0, target.frame[3] > 0,
+                  UUID(uuidString: target.displayUUID) != nil else { throw Failure("Target identity is invalid") }
+            if let identity = targetIdentity {
+                guard target.pid == identity.pid, target.windowID == identity.window,
+                      target.displayUUID == identity.display else { throw Failure("Independent target identity changed") }
+            } else { targetIdentity = (target.pid, target.windowID, target.displayUUID) }
+            return target
+        }
+        @discardableResult func sendTarget(_ action: String) throws -> String {
+            let id = UUID().uuidString
+            let bytes = try JSONSerialization.data(withJSONObject: ["id": id, "nonce": nonce, "action": action])
+            try bytes.write(to: commandURL, options: .atomic)
+            return id
+        }
+        func refresh() { panels.update(screens: SystemScreens.geometry(), presentingOnly: targetIdentity?.display) }
+        func fullscreenPanel() -> NSWindow? {
+            NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }
+        }
+        func observation() -> DesktopFullscreenObservation {
+            guard let identity = targetIdentity else { return .unknown }
+            return host.bus.desktop?.fullscreenObservation(for: identity.display, now: Date(),
+                uptime: ProcessInfo.processInfo.systemUptime) ?? .unknown
+        }
+        func nativeTargetObserved() -> Bool {
+            guard let identity = targetIdentity, case let .native(window) = observation() else { return false }
+            return window.pid == identity.pid && Int(window.number) == identity.window
+        }
+        func ordinaryObserved() -> Bool {
+            if case .ordinary = observation() { return true }
+            return false
+        }
+        func evidence() -> [String: Any] {
+            var value: [String: Any] = ["provider": "Production NativeDesktopProvider.packaged; public read-only snapshot",
+                "fixtureFullscreenSet": panels.fixtureFullscreen != nil,
+                "missionControl": panels.missionControlDispatchState,
+                "missionControlEvidence": panels.missionControlDispatchEvidence,
+                "captureSelection": modules.tray.captureSelection.map { String(describing: $0) } ?? "idle",
+                "trayIssue": modules.tray.issue ?? "none",
+                "ordinaryPanelVisible": primary.window?.isVisible ?? false]
+            switch observation() {
+            case let .native(window):
+                value["observation"] = "native"
+                value["observedWindow"] = ["pid": window.pid, "number": window.number, "processBirth": window.launch]
+            case .ordinary: value["observation"] = "ordinary"
+            case .unknown: value["observation"] = "unknown"
+            }
+            if let target = try? readTarget() {
+                value["ownedTarget"] = ["pid": target.pid, "windowNumber": target.windowID,
+                    "phase": target.phase, "nativeFullscreen": target.nativeFullscreen, "display": target.displayUUID]
+            }
+            if let window = fullscreenPanel() {
+                value["panel"] = ["number": window.windowNumber, "frame": NSStringFromRect(window.frame),
+                    "controls": UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).map {
+                        ["id": $0.identifier, "role": $0.role, "frame": $0.frame.map(NSStringFromRect) ?? "unavailable"]
+                    }]
+            }
+            return value
+        }
+        func writeReceipt(_ status: String, error: String? = nil) {
+            var value: [String: Any] = ["schema": 1, "status": status, "checks": checks,
+                "pictures": pictures, "transitions": transitions, "lastObservedState": evidence(),
+                "sourceCommit": Bundle.main.object(forInfoDictionaryKey: "NearpaneUnifiedWorkbenchCommit") as? String ?? "unknown",
+                "profile": "Disposable executable-bound NativeAcceptanceSession; installed user profile untouched",
+                "nativeUI": "Production DisplayPanels + FullscreenToolPanelController + EdgeSurfaceView; no classified fixture snapshot",
+                "input": "CGEvent through the desktop; native local monitor verifies down/up and current control hit",
+                "playbackScope": "Authored paused lyric fixture checks model/selection continuity; no actual player or remote lyric claim",
+                "captureScope": "Real screenshot selection/mode changes and cancellation; no screenshot is intentionally committed",
+                "displayScope": "Real connected display geometry; all four edges on the owned target display. Physical display rotation and hotplug are not simulated or claimed",
+                "systemScope": "Actual enter/exit of an owned native-fullscreen window. Mission Control, Dock and trackpad gestures are not synthesized or claimed",
+                "visualReview": "Raw WindowServer state images and timed transition keyframes require visual review; matching hashes/counts do not qualify visual polish",
+                "capturePermission": CGPreflightScreenCaptureAccess(), "eventPermission": CGPreflightPostEventAccess()]
+            if let error { value["error"] = error }
+            if let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: output.appendingPathComponent("receipt.json"), options: .atomic)
+            }
+        }
+        func require(_ name: String, _ condition: Bool, detail: [String: Any] = [:]) throws {
+            checks.append(["name": name, "passed": condition, "detail": detail])
+            if !condition { throw Failure(name) }
+        }
+        func waitFor(_ name: String, refreshProvider: Bool = false,
+                     _ condition: @MainActor () throws -> Bool) async throws {
+            let deadline = ContinuousClock.now.advanced(by: .seconds(15))
+            while ContinuousClock.now < deadline {
+                if refreshProvider { await host.refreshDesktop() }
+                refresh()
+                if try condition() { return }
+                try await Task.sleep(for: .milliseconds(refreshProvider ? 250 : 40))
+            }
+            checks.append(["name": "timeout-" + name, "passed": false, "detail": evidence()])
+            throw Failure("Native state did not complete: " + name)
+        }
+        func targetCommand(_ action: String, finalPhase: String? = nil) async throws {
+            let id = try sendTarget(action)
+            try await waitFor("target-" + action) {
+                let target = try readTarget()
+                if target.phase.hasSuffix("failed") { throw Failure("AppKit target reported " + target.phase) }
+                return target.command == id && finalPhase.map { target.phase == $0 } != false
+            }
+        }
+        func picture(_ name: String, _ window: NSWindow) async throws {
+            var image = try await UnifiedWorkbenchAcceptance.capture(window, name: name, to: output)
+            try require(name + "-WindowServer-image", image["method"] as? String == "WindowServer screencapture")
+            image["nativeFrame"] = NSStringFromRect(window.frame)
+            pictures.append(image)
+        }
+        func configure(_ edge: SurfaceEdge, enabled: Bool = true) throws {
+            guard let id = targetIdentity?.display else { throw Failure("No target display") }
+            var settings = host.panelPresentationSettings(on: id)
+            settings.edge = edge; settings.fullscreenTools.enabled = enabled
+            settings.fullscreenTools.corner = .topRight
+            host.setDisplaySettings(settings, id: id)
+            refresh()
+            try require("saved-" + edge.rawValue + "-fullscreen-" + String(enabled),
+                host.configuration.displays[id]?.edge == edge && host.configuration.displays[id]?.fullscreenTools.enabled == enabled)
+        }
+        func continuity(_ name: String, baseline: Continuity) throws {
+            let current = Continuity(modules)
+            try require(name, current == baseline && modules.tray.connected && !modules.lyricsVerificationOwnsSession,
+                        detail: current.receipt)
+        }
+        func verifyRail(_ edge: SurfaceEdge, _ name: String) async throws -> NSWindow {
+            try await waitFor(name, refreshProvider: true) {
+                guard nativeTargetObserved(), let window = fullscreenPanel() else { return false }
+                return UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.close", in: window) == nil
+            }
+            guard let window = fullscreenPanel(), let identity = targetIdentity,
+                  let screen = SystemScreens.geometry().first(where: { $0.id == identity.display }) else {
+                throw Failure("No actual fullscreen rail window")
+            }
+            let frame = window.frame, visible = screen.visibleFrame
+            let physical = CGRect(x: screen.frame.x, y: screen.frame.y, width: screen.frame.width, height: screen.frame.height)
+            guard let nativeScreen = NSScreen.screens.first(where: { $0.frame == physical }) else {
+                throw Failure("The target display has no matching native screen")
+            }
+            // The menu's reveal area remains reachable even when macOS expands
+            // visibleFrame during fullscreen. Measure it from public system
+            // geometry rather than treating the physical top row as usable UI.
+            let menuHeight = max(NSStatusBar.system.thickness, nativeScreen.safeAreaInsets.top)
+            let safeTop = min(visible.y + visible.height, physical.maxY - menuHeight)
+            let screenRect = CGRect(x: visible.x, y: visible.y, width: visible.width, height: safeTop - visible.y)
+            let controls = ["np.fullscreen.open.capture", "np.fullscreen.open.lyrics"]
+                .compactMap { UnifiedWorkbenchAcceptance.nativeControlFrame($0, in: window) }
+            let thickness = edge.isHorizontal ? frame.height : frame.width
+            let length = edge.isHorizontal ? frame.width : frame.height
+            let anchorInset = edge.isHorizontal ? screenRect.maxX - frame.maxX : screenRect.maxY - frame.maxY
+            let distance: Double
+            switch edge {
+            case .left: distance = frame.minX - screenRect.minX
+            case .right: distance = screenRect.maxX - frame.maxX
+            case .top: distance = screenRect.maxY - frame.maxY
+            case .bottom: distance = frame.minY - screenRect.minY
+            }
+            try require(name + "-44pt-edge-rail", abs(thickness - 44) <= 0.5 && abs(length - 82) <= 0.5 &&
+                abs(distance - 6) <= 0.5 && abs(anchorInset - 6) <= 0.5 && screenRect.contains(frame),
+                detail: ["frame": NSStringFromRect(frame), "edge": edge.rawValue,
+                    "observedThickness": thickness, "observedEdgeInset": distance,
+                    "observedLength": length, "observedAnchorInset": anchorInset,
+                    "displayFrame": NSStringFromRect(screenRect), "menuRevealHeight": menuHeight])
+            try require(name + "-normal-control-hit-areas", controls.count == 2 && controls.allSatisfy {
+                abs($0.width - 32) <= 1 && abs($0.height - 32) <= 1 && frame.insetBy(dx: -0.5, dy: -0.5).contains($0)
+            }, detail: ["controls": controls.map(NSStringFromRect)])
+            try require(name + "-one-panel-no-Spaces", primary.window?.isVisible != true &&
+                NSApp.windows.filter { $0.isVisible && $0.identifier?.rawValue == "np.fullscreen.panel" }.count == 1 &&
+                !host.registry.preferences.contains { $0.id == BuiltinCatalog.desktop && $0.enabled } &&
+                !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("desktop-reserved-region", in: window))
+            return window
+        }
+        func verifyExpanded(_ name: String, sameAs window: NSWindow) async throws {
+            try await waitFor(name) {
+                fullscreenPanel() === window &&
+                    UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.workspace", in: window) &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.close", in: window) != nil
+            }
+            try require(name + "-same-window", fullscreenPanel() === window && primary.window?.isVisible != true)
+            try require(name + "-no-Spaces", !UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("desktop-reserved-region", in: window))
+        }
+
+        host.presentationChanged = refresh
+        panels.refresh = refresh
+        defer {
+            // The runner also terminates only its own target process. A command
+            // here leaves no intentionally stranded fullscreen test window.
+            try? sendTarget("exit")
+            modules.tray.collapseMenu()
+            panels.stop(); primary.close()
+            host.presentationChanged = previousPresentationChanged
+            CGWarpMouseCursorPosition(CGPoint(x: pointer.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - pointer.y))
+        }
+        do {
+            _ = try readTarget()
+            try require("screen-recording-authorized", CGPreflightScreenCaptureAccess())
+            try require("physical-input-authorized", CGPreflightPostEventAccess())
+            try require("real-provider-no-injected-classification", panels.fixtureFullscreen == nil)
+            for preference in host.registry.preferences {
+                _ = host.handle(.setEnabled(preference.id,
+                    [BuiltinCatalog.screenshots, BuiltinCatalog.lyrics].contains(preference.id)))
+            }
+            await modules.tray.connect()
+            modules.tray.setDefaultCapture(.window)
+            try require("real-tray-connected", modules.tray.connected && modules.tray.captureEntry)
+            try require("paused-lyric-fixture-installed", modules.installLyricsVerificationState("paused"))
+            _ = modules.clearLyricsVerificationControls()
+            let baseline = Continuity(modules)
+            let originalAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+            let originalVisible = modules.tray.visibleIDs
+            try configure(.right)
+            mainWindow.orderOut(nil)
+            try await targetCommand("front", finalPhase: "ordinary")
+            try await waitFor("ordinary-desktop-before-fullscreen", refreshProvider: true) {
+                ordinaryObserved() && primary.window?.isVisible == true && fullscreenPanel() == nil
+            }
+            try require("ordinary-native-observation", ordinaryObserved(), detail: evidence())
+            if let window = primary.window { try await picture("01-ordinary-before-fullscreen", window) }
+
+            try await targetCommand("enter", finalPhase: "fullscreen")
+            var window = try await verifyRail(.right, "02-right-rail")
+            let enteredTarget = try readTarget()
+            try require("actual-native-fullscreen-identified", enteredTarget.nativeFullscreen && nativeTargetObserved(), detail: evidence())
+            try continuity("entering-fullscreen-retains-domains", baseline: baseline)
+            window.appearance = NSAppearance(named: .aqua)
+            try await picture("02-right-rail-light", window)
+            window.appearance = NSAppearance(named: .darkAqua)
+            try await picture("03-right-rail-dark", window)
+            window.appearance = NSAppearance(named: .aqua)
+
+            // Time-stamped, raw compositor frames accompany the state images;
+            // visual quality is reviewed from those frames, never inferred from
+            // control identifiers or the existence of an animation declaration.
+            let openingFrames = try await clickWithKeyframes("np.fullscreen.open.capture", in: window,
+                                                            name: "04-expand", to: output)
+            transitions.append(["name": "right-expand", "frames": openingFrames,
+                "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
+            try await verifyExpanded("right-expanded", sameAs: window)
+            try continuity("expanding-retains-domains", baseline: baseline)
+            try await picture("04-right-expanded", window)
+
+            try await click("tray-camera-entry", in: window)
+            try await waitFor("default-window-capture") { modules.tray.captureSelection == .window }
+            try await picture("05-fullscreen-window-capture", window)
+            try await click("tray-capture-mode-region", in: window)
+            try await waitFor("region-capture") { modules.tray.captureSelection == .region }
+            try await picture("06-fullscreen-region-capture", window)
+            try await click("tray-capture-mode-fullScreen", in: window)
+            try await waitFor("fullscreen-capture-mode") { modules.tray.captureSelection == .fullScreen }
+            try await picture("07-fullscreen-screen-capture", window)
+            try require("mode-switch-keeps-saved-default", modules.tray.defaultCapture == .window)
+
+            try await click("np.fullscreen.close", in: window)
+            try await waitFor("active-capture-collapsed-cancel") {
+                modules.tray.captureSelection == .fullScreen && fullscreenPanel() === window &&
+                    UnifiedWorkbenchAcceptance.nativeControlFrame("fullscreen-capture-cancel", in: window) != nil
+            }
+            try require("capture-survives-collapse", modules.tray.captureSelection == .fullScreen &&
+                Continuity(modules) == baseline, detail: evidence())
+            try await picture("08-rail-with-reachable-cancel", window)
+            try await click("fullscreen-capture-cancel", in: window)
+            try await waitFor("rail-cancel-stops-selection") { modules.tray.captureSelection == nil }
+            try await Task.sleep(for: .milliseconds(350))
+            let afterCancel = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+            try require("cancel-no-late-screenshot-or-data-loss", afterCancel == originalAssets && modules.tray.visibleIDs == originalVisible)
+            window = try await verifyRail(.right, "09-right-returned-rail")
+            try await picture("09-right-cancelled", window)
+
+            try await click("np.fullscreen.open.lyrics", in: window)
+            try await verifyExpanded("paused-lyrics-expanded", sameAs: window)
+            try continuity("paused-lyrics-retained-after-capture", baseline: baseline)
+            let ownedContent = NSPoint(x: enteredTarget.frame[0] + enteredTarget.frame[2] / 2,
+                                       y: enteredTarget.frame[1] + enteredTarget.frame[3] / 2)
+            try require("owned-content-point-outside-sidebar", !window.frame.contains(ownedContent))
+            try require("pointer-leaves-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
+            try await waitFor("paused-lyrics-quiet") { !modules.lyricsVerificationControlsVisible }
+            try await picture("10a-paused-lyrics-quiet", window)
+            guard let musicFrame = UnifiedWorkbenchAcceptance.nativeSemanticFrames(in: window).first(where: {
+                $0.identifier == "nearpane-lyrics-card" && $0.role == "AXScrollArea" &&
+                    $0.frame.map { window.frame.insetBy(dx: -0.5, dy: -0.5).contains($0) } == true
+            })?.frame else { throw Failure("The actual mounted music board has no visible native frame") }
+            try require("pointer-enters-actual-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(
+                to: NSPoint(x: musicFrame.midX, y: musicFrame.midY)))
+            try await waitFor("paused-native-hover-controls") { modules.lyricsVerificationControlsVisible }
+            try require("hover-keeps-paused-playback", Continuity(modules) == baseline,
+                detail: ["boardFrame": NSStringFromRect(musicFrame), "input": "Real mouse move into mounted production card"])
+            try await picture("10b-paused-lyrics-native-hover", window)
+            try require("pointer-leaves-actual-lyric-board", await UnifiedWorkbenchAcceptance.movePointer(to: ownedContent))
+            try await waitFor("paused-hover-return") { !modules.lyricsVerificationControlsVisible }
+            try await picture("10c-paused-lyrics-returned", window)
+            let closingFrames = try await clickWithKeyframes("np.fullscreen.close", in: window,
+                                                            name: "11-collapse", to: output)
+            transitions.append(["name": "right-collapse", "frames": closingFrames,
+                "reduceMotion": NSWorkspace.shared.accessibilityDisplayShouldReduceMotion])
+            _ = try await verifyRail(.right, "11-right-collapsed")
+
+            for (index, edge) in [SurfaceEdge.left, .top, .bottom].enumerated() {
+                try configure(edge)
+                let prefix = String(format: "%02d", index + 12) + "-" + edge.rawValue
+                let sameWindow = try await verifyRail(edge, prefix + "-rail")
+                try require(prefix + "-same-native-window", sameWindow === window)
+                try await picture(prefix + "-rail", sameWindow)
+                try await click("np.fullscreen.open.lyrics", in: sameWindow)
+                try await verifyExpanded(prefix + "-expanded", sameAs: sameWindow)
+                try continuity(prefix + "-domain-continuity", baseline: baseline)
+                try await picture(prefix + "-expanded", sameWindow)
+                try await click("np.fullscreen.close", in: sameWindow)
+                _ = try await verifyRail(edge, prefix + "-returned")
+            }
+
+            try configure(.right, enabled: false)
+            try await waitFor("fullscreen-opt-out", refreshProvider: true) {
+                nativeTargetObserved() && fullscreenPanel() == nil && primary.window?.isVisible != true
+            }
+            try require("opt-out-hides-tools-without-reserving-fullscreen", nativeTargetObserved() &&
+                fullscreenPanel() == nil && primary.window?.isVisible != true, detail: evidence())
+            try continuity("opt-out-keeps-domains", baseline: baseline)
+            try configure(.right)
+            _ = try await verifyRail(.right, "15-reenabled-default-collapsed")
+            let retainedTarget = try readTarget()
+            try require("fullscreen-application-keeps-its-entire-native-frame", retainedTarget.nativeFullscreen &&
+                retainedTarget.frame == enteredTarget.frame,
+                detail: ["enteredFrame": enteredTarget.frame, "retainedFrame": retainedTarget.frame])
+
+            try await targetCommand("exit", finalPhase: "ordinary")
+            try await waitFor("native-exit-restores-ordinary", refreshProvider: true) {
+                ordinaryObserved() && fullscreenPanel() == nil && primary.window?.isVisible == true
+            }
+            try require("native-exit-restores-same-boards", try !readTarget().nativeFullscreen && ordinaryObserved(), detail: evidence())
+            try continuity("returned-desktop-keeps-domains", baseline: baseline)
+            let finalAssets = try await store.assets(includeUsed: true).map(\.id).sorted { $0.uuidString < $1.uuidString }
+            try require("final-assets-and-saved-capture-preference-preserved", finalAssets == originalAssets &&
+                modules.tray.visibleIDs == originalVisible && modules.tray.defaultCapture == .window && modules.tray.captureSelection == nil)
+            if let ordinary = primary.window { try await picture("16-ordinary-returned", ordinary) }
+            writeReceipt("PASS")
+        } catch {
+            modules.tray.collapseMenu()
+            if let window = fullscreenPanel() { try? await picture("failed-fullscreen-state", window) }
+            let observedFailure = evidence()
+            try? await targetCommand("exit", finalPhase: "ordinary")
+            checks.append(["name": "failure-context-before-target-cleanup", "passed": false, "detail": observedFailure])
+            writeReceipt("FAIL", error: error.localizedDescription)
+            throw error
+        }
+    }
+
+    private static func click(_ identifier: String, in window: NSWindow,
+                              afterMouseUp: (@MainActor () async throws -> Void)? = nil) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        func same(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) <= 0.5 && abs(a.minY - b.minY) <= 0.5 &&
+                abs(a.width - b.width) <= 0.5 && abs(a.height - b.height) <= 0.5
+        }
+        while ContinuousClock.now < deadline {
+            guard window.isVisible, let frame = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+                  frame.width >= 20, frame.height >= 20, window.frame.insetBy(dx: -0.5, dy: -0.5).contains(frame) else {
+                try await Task.sleep(for: .milliseconds(40)); continue
+            }
+            let before = window.frame, point = NSPoint(x: frame.midX, y: frame.midY)
+            guard await UnifiedWorkbenchAcceptance.movePointer(to: point) else { throw Failure("Pointer did not reach " + identifier) }
+            try await Task.sleep(for: .milliseconds(60))
+            guard let current = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window),
+                  same(frame, current), same(before, window.frame),
+                  hypot(NSEvent.mouseLocation.x - point.x, NSEvent.mouseLocation.y - point.y) <= 1 else { continue }
+            var downDelivered = false, upDelivered = false, expectedHit = false
+            let monitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { event in
+                MainActor.assumeIsolated {
+                    if event.windowNumber == window.windowNumber {
+                        if event.type == .leftMouseDown {
+                            downDelivered = true
+                            expectedHit = UnifiedWorkbenchAcceptance.nativeControlFrame(identifier, in: window)?
+                                .contains(window.convertPoint(toScreen: event.locationInWindow)) == true
+                        }
+                        if event.type == .leftMouseUp { upDelivered = true }
+                    }
+                }
+                return event
+            }
+            func post(_ type: CGEventType) throws {
+                let quartz = CGPoint(x: point.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - point.y)
+                guard let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: quartz,
+                                          mouseButton: .left) else { throw Failure("No mouse event") }
+                event.post(tap: .cghidEventTap)
+            }
+            var released = false
+            defer {
+                if !released { try? post(.leftMouseUp) }
+                if let monitor { NSEvent.removeMonitor(monitor) }
+            }
+            try post(.leftMouseDown)
+            try await Task.sleep(for: .milliseconds(30))
+            guard downDelivered && expectedHit else { throw Failure("Physical mouse-down missed " + identifier) }
+            try post(.leftMouseUp); released = true
+            try await afterMouseUp?()
+            try await Task.sleep(for: .milliseconds(130))
+            guard upDelivered else { throw Failure("Physical mouse-up missed " + identifier) }
+            return
+        }
+        throw Failure("The visible control did not stabilize: " + identifier)
+    }
+
+    private static func clickWithKeyframes(_ identifier: String, in window: NSWindow,
+                                          name: String, to output: URL) async throws -> [[String: Any]] {
+        let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+        guard let source = content.windows.first(where: { Int($0.windowID) == window.windowNumber &&
+            $0.owningApplication?.processID == getpid() }) else { throw Failure("Owned compositor source is missing") }
+        let filter = SCContentFilter(desktopIndependentWindow: source)
+        var frames: [[String: Any]] = []
+        try await click(identifier, in: window, afterMouseUp: {
+            let began = ProcessInfo.processInfo.systemUptime
+            for index in 0..<6 {
+                let configuration = SCStreamConfiguration()
+                let frame = window.frame, scale = window.backingScaleFactor
+                configuration.width = max(1, Int((frame.width * scale).rounded()))
+                configuration.height = max(1, Int((frame.height * scale).rounded()))
+                configuration.showsCursor = false
+                let requested = (ProcessInfo.processInfo.systemUptime - began) * 1_000
+                let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration)
+                let file = name + "-keyframe-" + String(format: "%02d", index) + ".png"
+                let url = output.appendingPathComponent(file)
+                guard let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else {
+                    throw Failure("Keyframe output is unavailable")
+                }
+                CGImageDestinationAddImage(destination, image, nil)
+                guard CGImageDestinationFinalize(destination) else { throw Failure("Keyframe encoding failed") }
+                let data = try Data(contentsOf: url)
+                frames.append(["file": file, "method": "WindowServer SCScreenshotManager",
+                    "requestedAfterMouseUpMS": requested,
+                    "completedAfterMouseUpMS": (ProcessInfo.processInfo.systemUptime - began) * 1_000,
+                    "nativeFrameAtRequest": NSStringFromRect(frame), "pixelsWide": image.width, "pixelsHigh": image.height,
+                    "sha256": SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()])
+                try await Task.sleep(for: .milliseconds(12))
+            }
+        })
+        return frames
+    }
+}
+#endif

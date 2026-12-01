@@ -7,7 +7,7 @@ import RiftletCore
 
 @MainActor @Suite(.serialized)
 struct ScreenshotArchiveDeletionTests {
-    private final class Fixture {
+    @MainActor private final class Fixture {
         let root: URL
         let external: URL
         let media: URL
@@ -31,12 +31,12 @@ struct ScreenshotArchiveDeletionTests {
             image = ImportedAsset(id: id, sourceKey: "explicit-delete-" + id.uuidString, fileName: media.lastPathComponent,
                 sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
                 byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 20, mediaType: "image/png", origin: .synthetic)
-            let root = root
+            let root = self.root
             module = TrayModule { changed, report in
                 TrayOwner(store: store, root: root, adapter: UnavailableAdapter(), policy: .init(), captureEntry: true,
                     pin: { throw CancellationError() }, permission: { _, _ in .denied }, notify: changed, report: report)
             }
-            let trash = trash
+            let trash = self.trash
             module.moveArchiveFileToTrash = { source in
                 try FileManager.default.moveItem(at: source, to: trash.appendingPathComponent(source.lastPathComponent))
             }
@@ -132,5 +132,33 @@ struct ScreenshotArchiveDeletionTests {
         #expect(try Data(contentsOf: fixture.external) == fixture.bytes)
         #expect(try await !fixture.store.isRetiredMedia(row.id))
         await fixture.close()
+    }
+
+    @Test func disabledModuleArchiveRecoversAnInterruptedDeleteWithoutStartingBusiness() async throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("Nearpane-disabled-delete-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = try ExistingLibrary.open(root, createIfMissing: true)
+        let id = UUID(), bytes = Data("saved original during an interrupted explicit delete".utf8)
+        let media = root.appendingPathComponent("media", isDirectory: true)
+            .appendingPathComponent(id.uuidString.lowercased() + ".png")
+        try FileManager.default.createDirectory(at: media.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try bytes.write(to: media)
+        let image = ImportedAsset(id: id, sourceKey: "disabled-delete-" + id.uuidString, fileName: media.lastPathComponent,
+            sha256: SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined(),
+            byteCount: Int64(bytes.count), pixelWidth: 40, pixelHeight: 20, mediaType: "image/png", origin: .synthetic)
+        let row = try await library.store.importAsset(image)
+        try await library.store.retireUserSelectedMedia(row.id, revision: row.visibilityRevision, batch: UUID())
+        library.lock.close()
+
+        let module = TrayModule(existingRoot: root, productAttachments: true)
+        await module.openArchive()
+        let session = try #require(module.archiveSession)
+        let page = try await module.archivePage(offset: 0, session: session)
+        #expect(page.entries.map(\.id) == [row.id])
+        #expect(page.entries.first?.record.image.importedAt == row.image.importedAt)
+        #expect(try Data(contentsOf: media) == bytes)
+        #expect(!module.active && !module.connected && !module.collectionEnabled && !module.mayAttach)
+        module.closeArchive(); await module.finishStopping()
     }
 }

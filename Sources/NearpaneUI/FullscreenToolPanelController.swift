@@ -64,6 +64,7 @@ private struct ToolPresentation: Equatable {
     private let display = SurfaceDisplay()
     private var presentedLayout: SurfaceLayout?
     private var presentedNotesHeight: Double?
+    private var placementTarget: SurfaceRect?
     private var refitScheduled = false
     private var concealedForCapture = false
 
@@ -76,6 +77,7 @@ private struct ToolPresentation: Equatable {
                      confirmedControls: [SurfaceRect] = [], concealedForCapture: Bool = false,
                      permitInteraction: @escaping () -> Bool = { true },
                      open: @escaping (FullscreenToolKind) -> Void, close: @escaping () -> Void) {
+        let screen = presentationScreen(on: screen)
         guard let cutouts = displayObstructions(on: screen) else { hide(); return }
         let obstructions = confirmedControls + cutouts
         let settings = settings(on: screen.id)
@@ -95,6 +97,7 @@ private struct ToolPresentation: Equatable {
         self.concealedForCapture = concealedForCapture
         display.id = screen.id; display.primaryID = screen.id
         display.presentationEdge = next.edge
+        display.isFullscreenPresentation = true
         display.referenceHeight = workspace.viewportHeight
         display.referenceWidth = workspace.width
         display.content = .toolsOnly; display.secondary = false; display.sizeForm = .full
@@ -174,7 +177,13 @@ private struct ToolPresentation: Equatable {
     }
 
     private func place(_ frame: SurfaceRect, animate: Bool = false) {
-        guard let window, window.frame != frame.nsRect else { return }
+        guard let window else { return }
+        // Module layout and exposure publish again while AppKit is interpolating.
+        // Reapplying the same destination without animation would snap an opening
+        // transition to its last frame on the next run-loop turn.
+        guard placementTarget != frame || !window.isVisible else { return }
+        placementTarget = frame
+        guard window.frame != frame.nsRect else { return }
         if animate {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = FullscreenRailMetrics.transitionDuration
@@ -200,6 +209,17 @@ private struct ToolPresentation: Equatable {
             display.referenceWidth = workspace.width
             place(frame)
         }
+    }
+
+    /// Leave the system menu strip reachable even while it is automatically hidden.
+    /// This is overlay placement only; it never changes a fullscreen application's frame.
+    private func presentationScreen(on screen: ScreenGeometry) -> ScreenGeometry {
+        guard let native = NSScreen.screens.first(where: { $0.frame == screen.frame.nsRect }) else { return screen }
+        let menuHeight = max(Double(NSStatusBar.system.thickness), Double(native.safeAreaInsets.top))
+        let top = min(screen.visibleFrame.y + screen.visibleFrame.height, screen.frame.y + screen.frame.height - menuHeight)
+        let safe = SurfaceRect(x: screen.visibleFrame.x, y: screen.visibleFrame.y,
+                               width: screen.visibleFrame.width, height: max(0, top - screen.visibleFrame.y))
+        return ScreenGeometry(id: screen.id, frame: screen.frame, visibleFrame: safe)
     }
 
     /// The display's own insets and unobscured wings are public geometry. Avoid the actual
@@ -263,6 +283,7 @@ private struct ToolPresentation: Equatable {
         window?.orderOut(nil)
         window?.contentView = nil
         presentedLayout = nil; presentedNotesHeight = nil
+        placementTarget = nil
         state = nil; screen = nil; controls = []
         requestOpen = nil; requestClose = nil; permitted = nil
         concealedForCapture = false
@@ -280,6 +301,7 @@ private struct ToolPresentation: Equatable {
         panel.isMovable = false; panel.level = .floating
         panel.sharingType = .none
         panel.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces, .transient, .ignoresCycle]
+        if #available(macOS 15.0, *) { panel.collectionBehavior.insert(.canJoinAllApplications) }
         return panel
     }
 }
@@ -331,12 +353,18 @@ private struct FullscreenToolPanelView: View {
                 let horizontal = state.edge.isHorizontal
                 let layout = horizontal ? AnyLayout(HStackLayout(spacing: FullscreenRailMetrics.gap))
                     : AnyLayout(VStackLayout(spacing: FullscreenRailMetrics.gap))
-                ScrollView(horizontal ? .horizontal : .vertical) {
-                    layout {
-                        ForEach(state.tools, id: \.rawValue) { tool in railControl(tool) }
-                    }.padding(FullscreenRailMetrics.padding)
+                ScrollViewReader { reader in
+                    ScrollView(horizontal ? .horizontal : .vertical) {
+                        layout {
+                            ForEach(state.tools, id: \.rawValue) { tool in railControl(tool).id(tool.rawValue) }
+                        }.padding(FullscreenRailMetrics.padding)
+                    }
+                    .scrollIndicators(.hidden)
+                    .scrollDisabled(activeCapture)
+                    .onChange(of: activeCapture, initial: true) { _, active in
+                        if active { DispatchQueue.main.async { reader.scrollTo(FullscreenToolKind.capture.rawValue, anchor: .center) } }
+                    }
                 }
-                .scrollIndicators(.hidden)
                 .background { SurfaceGlass(radius: FullscreenRailMetrics.cornerRadius, settings: settings.glass) }
                 .accessibilityElement(children: .contain).accessibilityLabel("全屏精简侧栏")
                 .accessibilityIdentifier("np.fullscreen.rail")

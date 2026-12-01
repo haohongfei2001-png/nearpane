@@ -173,6 +173,44 @@ struct TrayWarehouseTests {
         clip.captureOffset = nil
     }
 
+    @Test func remountAfterFullscreenCollapseRestoresTheSameHistoryImageAndOffset() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-remount-" + UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let tray = module(root, store: try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation))
+        let ids = (0..<20).map { _ in UUID() }
+        let slots: [TrayContentSlot] = [.shot(ids[2]), .shot(ids[1]), .shot(ids[0]), .camera]
+            + ids.dropFirst(3).map(TrayContentSlot.shot)
+        func mounted(height: CGFloat) -> (TrayWarehouseScroll.Coordinator, TrayWarehouseScroll.CaptureAwareScrollView) {
+            let coordinator = TrayWarehouseScroll.Coordinator()
+            let scroll = TrayWarehouseScroll.CaptureAwareScrollView(frame: NSRect(x: 0, y: 0, width: 240, height: height))
+            scroll.borderType = .noBorder; scroll.hasHorizontalScroller = false
+            scroll.contentView = TrayWarehouseScroll.CaptureAwareClipView()
+            let collection = NSCollectionView()
+            collection.collectionViewLayout = NSCollectionViewFlowLayout()
+            collection.register(TrayWarehouseScroll.WarehouseItem.self, forItemWithIdentifier: TrayWarehouseScroll.WarehouseItem.identifier)
+            collection.dataSource = coordinator; collection.delegate = coordinator
+            scroll.documentView = collection; coordinator.scroll = scroll
+            coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 240, height: height),
+                cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,
+                compactEntryHeight: nil, hasOverflow: true, captureActive: false) { _, _ in AnyView(EmptyView()) }, in: scroll)
+            return (coordinator, scroll)
+        }
+        let (first, original) = mounted(height: 144)
+        original.contentView.scroll(to: NSPoint(x: 0, y: 161.5)); first.userScrolled(in: original)
+        let saved = try #require(tray.warehouseScrollAnchor)
+        let offset = original.contentView.bounds.minY
+        TrayWarehouseScroll.dismantleNSView(original, coordinator: first)
+        let (second, restored) = mounted(height: 120)
+        #expect(abs(restored.contentView.bounds.minY - offset) <= 0.5)
+        #expect(tray.warehouseScrollAnchor == saved)
+        restored.contentView.scroll(to: .zero); second.userScrolled(in: restored)
+        #expect(tray.warehouseScrollAnchor == nil)
+        TrayWarehouseScroll.dismantleNSView(restored, coordinator: second)
+        let (third, latest) = mounted(height: 144)
+        #expect(latest.contentView.bounds.minY == 0)
+        TrayWarehouseScroll.dismantleNSView(latest, coordinator: third)
+    }
+
     @Test func moreThanThreeFilesRemainReachableWithoutAdoptingScreenshotExpiry() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("Nearpane-file-overflow-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
