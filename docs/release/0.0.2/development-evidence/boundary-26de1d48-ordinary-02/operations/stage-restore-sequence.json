@@ -1,0 +1,96 @@
+[
+  {
+    "label": "no-host-preflight",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-boundary26-operations-pf82d567/FinalStateReadOnly.swift"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"controlCenterAXWindows\" : {\n    \"count\" : 0,\n    \"status\" : 0\n  },\n  \"hostPIDs\" : [\n\n  ],\n  \"musicPID\" : 71702,\n  \"musicStillOriginalRunning\" : true,\n  \"selectedOnscreenWindows\" : [\n\n  ],\n  \"targetPIDs\" : [\n\n  ]\n}\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:52.409560+00:00"
+  },
+  {
+    "label": "stage-before",
+    "argv": [
+      "/usr/bin/defaults",
+      "read",
+      "com.apple.WindowManager",
+      "GloballyEnabled"
+    ],
+    "exit": 0,
+    "stdout": "0\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:52.438598+00:00"
+  },
+  {
+    "label": "open-control-center",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/ControlCenterPress.swift"
+    ],
+    "exit": 0,
+    "stdout": "Control Center native AXPress status=0 pid=688\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:53.713328+00:00"
+  },
+  {
+    "label": "stage-restore-on",
+    "argv": [
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/stage-toggle",
+      "restore-on"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"actionStatus\" : 0,\n  \"before\" : 0,\n  \"dateUTC\" : \"2026-12-01T18:27:55Z\",\n  \"frame\" : [\n    1316,\n    225,\n    64,\n    64\n  ],\n  \"method\" : \"Existing Apple Control Center checkbox AXPress; no defaults write\",\n  \"pid\" : 698,\n  \"requested\" : 1,\n  \"uiAfter\" : 1\n}\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:55.304999+00:00"
+  },
+  {
+    "label": "stage-on-readback",
+    "argv": [
+      "/usr/bin/defaults",
+      "read",
+      "com.apple.WindowManager",
+      "GloballyEnabled"
+    ],
+    "exit": 0,
+    "stdout": "1\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:55.324350+00:00"
+  },
+  {
+    "label": "close-control-center",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-menu-readonly-xuc5cuoz/ControlCenterPress.swift"
+    ],
+    "exit": 0,
+    "stdout": "Control Center native AXPress status=0 pid=688\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:56.349502+00:00"
+  },
+  {
+    "label": "final-owned-state",
+    "argv": [
+      "/usr/bin/swift",
+      "/private/tmp/nearpane-boundary26-operations-pf82d567/FinalStateReadOnly.swift"
+    ],
+    "exit": 0,
+    "stdout": "{\n  \"controlCenterAXWindows\" : {\n    \"count\" : 0,\n    \"status\" : 0\n  },\n  \"hostPIDs\" : [\n\n  ],\n  \"musicPID\" : 71702,\n  \"musicStillOriginalRunning\" : true,\n  \"selectedOnscreenWindows\" : [\n\n  ],\n  \"targetPIDs\" : [\n\n  ]\n}\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:57.468298+00:00"
+  },
+  {
+    "label": "final-stage-readback",
+    "argv": [
+      "/usr/bin/defaults",
+      "read",
+      "com.apple.WindowManager",
+      "GloballyEnabled"
+    ],
+    "exit": 0,
+    "stdout": "1\n",
+    "stderr": "",
+    "at": "2026-12-01T18:27:57.492562+00:00"
+  }
+]

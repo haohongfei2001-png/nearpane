@@ -1,0 +1,1010 @@
+{
+  "schema": 1,
+  "run": "26de1d48-ordinary-02",
+  "sourceRevision": "26de1d48713d110eb5b4c1ceffdf440b2bd979f2",
+  "helperCommit": "8c822eb890303dbbe88ed132e2f151adf05f0a18",
+  "macSourceDirectory": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02",
+  "operationsDirectory": "/private/tmp/nearpane-boundary26-run02-phzj0tz8",
+  "originalReceiptStatus": "FAIL",
+  "inclusionScope": "Selected original owned-window records, six passed increments, explicit observation refusal and complete cleanup; no pixels, personal documents or profile contents.",
+  "selectedOriginals": [
+    {
+      "path": "receipt.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/receipt.json",
+      "bytes": 7222,
+      "sha256": "ba15bfa044404b40a18b31abd0eb5a7e939ef7f18717d88e9f734076187dc927"
+    },
+    {
+      "path": "006-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/006-observe-target.json",
+      "bytes": 7105,
+      "sha256": "4ea3d7eb4ed1cdf2ca0f429e6975825a3bbb6c596ad6665f89d679a48467a67b"
+    },
+    {
+      "path": "010-launch-host.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/010-launch-host.json",
+      "bytes": 487,
+      "sha256": "b747d7e7ff6f965d07201714d4ad048d889eea2927e5a8da7a117a7444625368"
+    },
+    {
+      "path": "028-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/028-enter-overview.json",
+      "bytes": 610,
+      "sha256": "3aa79de14e60836aaf1e402addba8b7c9694884f5febf1a3b7931a02f68ce1e5"
+    },
+    {
+      "path": "030-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/030-dock.json",
+      "bytes": 485,
+      "sha256": "8be27156837eda584f03ff038ede2894c05f400c8f8809ae9664742a383d6271"
+    },
+    {
+      "path": "042-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/042-exit-overview.json",
+      "bytes": 577,
+      "sha256": "a40af19f27f003f17d37b0ae6f6eaf186f52c7ac40a3a7659be1b0b8cb332abb"
+    },
+    {
+      "path": "044-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/044-dock.json",
+      "bytes": 479,
+      "sha256": "9789ce2f28bca6a9fe2216a1ddbeaab9e65593c038ae120944230ef248775556"
+    },
+    {
+      "path": "053-enter-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/053-enter-overview.json",
+      "bytes": 588,
+      "sha256": "ff79c86d5c908dbe9701c3f2b8fa00132bf30eabe208e1e218674bb6421317aa"
+    },
+    {
+      "path": "055-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/055-dock.json",
+      "bytes": 478,
+      "sha256": "5adb4662a35d46a1159fc81197905c7aa9aaf221d5d18b717f6320b95994a0a7"
+    },
+    {
+      "path": "070-exit-overview.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/070-exit-overview.json",
+      "bytes": 568,
+      "sha256": "e6d93da2145209f0c83ecce5b1dddf77e004ca290bacfeb95cda80d041d96f48"
+    },
+    {
+      "path": "072-dock.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/072-dock.json",
+      "bytes": 477,
+      "sha256": "837d5e60c61eacf5bba186be43a22f02dac5ed40b237d3465c18549d11785cc4"
+    },
+    {
+      "path": "076-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/076-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9"
+    },
+    {
+      "path": "077-target-command-minimize-first.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/077-target-command-minimize-first.json",
+      "bytes": 7495,
+      "sha256": "c43c1a1df69e122fdf77210e48a400f93c769fa8a0e97e6093212be6cb440b68"
+    },
+    {
+      "path": "078-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/078-observe-target.json",
+      "bytes": 4463,
+      "sha256": "e41cf5ef0dbefe944501ad02aa318b6ad4c6d80c1adf9ff192045b191b337914"
+    },
+    {
+      "path": "101-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/101-observe-target.json",
+      "bytes": 4188,
+      "sha256": "5780661bbdd38f0f61f91c31a0e8c63f70cabfe22db48a86874f4a2a62b06e4e"
+    },
+    {
+      "path": "109-cleanup-explicit-boundary-disable.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/109-cleanup-explicit-boundary-disable.json",
+      "bytes": 565,
+      "sha256": "618c975d41fce8c7a40b7c32e4c4544d92bfad51f409a4020139530ac9bf8655"
+    },
+    {
+      "path": "110-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/110-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9"
+    },
+    {
+      "path": "111-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/111-production-journal.json",
+      "bytes": 136,
+      "sha256": "14fc133595565abd0ae2ec58962e22c5865636a5d504441fab331cb062a57813"
+    },
+    {
+      "path": "113-cleanup-normal-quit-kernel-exit.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/113-cleanup-normal-quit-kernel-exit.json",
+      "bytes": 96,
+      "sha256": "8687d33decae400d9cf06eee761e4ba3890e8e0ecba088551e864935bd661f3a"
+    },
+    {
+      "path": "130-external-visibility-readback.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/130-external-visibility-readback.json",
+      "bytes": 1623,
+      "sha256": "0cb09f4b6bfc5c3e4202a8e400c4f59bce7c42e3e0b03b4376afe3e7439b8499"
+    },
+    {
+      "path": "133-final-owned-target-manifest.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/133-final-owned-target-manifest.json",
+      "bytes": 11174,
+      "sha256": "9e2a8f8513443c84508f9a2a188e75e265322c4caa5d8287d9edd8ed86a5e078"
+    },
+    {
+      "path": "022-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/022-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9"
+    },
+    {
+      "path": "031-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/031-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9"
+    },
+    {
+      "path": "032-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/032-observe-target.json",
+      "bytes": 7144,
+      "sha256": "c606e16bea5f47ba503f406671a5b00ea9a8bcca5e7e5431c1a148d9d0b9d152"
+    },
+    {
+      "path": "056-production-journal.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/056-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9"
+    },
+    {
+      "path": "057-observe-target.json",
+      "sourcePath": "/Users/hhf/Documents/GitHub/nearpane-v002-experience/build/public-boundary-107/26de1d48-ordinary-02/057-observe-target.json",
+      "bytes": 7147,
+      "sha256": "fdfc79e2a68b1a87a1fea18eba4c900af9bc45dcda84fa26b2e180a0a1ee1eec"
+    },
+    {
+      "path": "operations/staged-source.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-run02-phzj0tz8/staged-source.json",
+      "bytes": 890,
+      "sha256": "b3597c3b124b14c2b89143c80de305d8653ad454b30a03aacfd1bc58c723acfd"
+    },
+    {
+      "path": "operations/runner.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-run02-phzj0tz8/runner.json",
+      "bytes": 710,
+      "sha256": "40e7a55a5d4785c55a844bb4ff50af4d25321c4049e7f21f74a456c38120e8ce"
+    },
+    {
+      "path": "operations/stage-off-sequence.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-run02-phzj0tz8/stage-off-sequence.json",
+      "bytes": 2199,
+      "sha256": "073865dfff273c544ccda0ec4f24ad2367f77a037cb4e16419e406227b092551"
+    },
+    {
+      "path": "operations/stage-restore-sequence.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-run02-phzj0tz8/stage-restore-sequence.json",
+      "bytes": 2998,
+      "sha256": "35bcb24d1903beabb520019a6920a3aef48df18c615d03ac670f4e5267e9c901"
+    },
+    {
+      "path": "operations/restored-state.json",
+      "sourcePath": "/private/tmp/nearpane-boundary26-run02-phzj0tz8/restored-state.json",
+      "bytes": 232,
+      "sha256": "805a36f81c2f61342dcdaf380da7091f759b680c18e053832b894747ccfe1fed"
+    }
+  ],
+  "allRunFileIdentities": [
+    {
+      "name": "001-scene.json",
+      "bytes": 1606,
+      "sha256": "e26ac741984fc5d4a86279c56fa3fb089fb395bc5176f8203a19b80f6c9548ad",
+      "included": false
+    },
+    {
+      "name": "002-visibility.json",
+      "bytes": 467,
+      "sha256": "52a3f76edf6e416e30b5d56e100ef52125a4f1e41d4ccdcfd573e15f60ba6315",
+      "included": false
+    },
+    {
+      "name": "003-visibility.json",
+      "bytes": 453,
+      "sha256": "19c11682adf9c94b30fd65f7f9ed74cf0b16e8729534481ec498886a21474ab0",
+      "included": false
+    },
+    {
+      "name": "004-visibility.json",
+      "bytes": 462,
+      "sha256": "a85a801f5fc6ffc3d7e15f886609eb2d1c4c435a1e1a29fa20b0c079fb4717fa",
+      "included": false
+    },
+    {
+      "name": "005-scene.json",
+      "bytes": 1315,
+      "sha256": "3d54065bca3e45effefd49823a0cbb25be31618aa4c5af5cec41aba2aef50e9f",
+      "included": false
+    },
+    {
+      "name": "006-observe-target.json",
+      "bytes": 7105,
+      "sha256": "4ea3d7eb4ed1cdf2ca0f429e6975825a3bbb6c596ad6665f89d679a48467a67b",
+      "included": true
+    },
+    {
+      "name": "007-session-inspect.json",
+      "bytes": 1626,
+      "sha256": "39cc3dc4e716ec88ceb06a02afd4974465ecba48bb7c7f61dcaf2ed67083fa42",
+      "included": false
+    },
+    {
+      "name": "008-observe-target.json",
+      "bytes": 7108,
+      "sha256": "060c18a8698dbe199c2da0a01ee82327f61813d5155318fd55a5be85f0a16f4e",
+      "included": false
+    },
+    {
+      "name": "009-scene.json",
+      "bytes": 1946,
+      "sha256": "1e99c72341def895e45d67574355c5ee828f156f80f411ec1dcdca9724d45db1",
+      "included": false
+    },
+    {
+      "name": "010-launch-host.json",
+      "bytes": 487,
+      "sha256": "b747d7e7ff6f965d07201714d4ad048d889eea2927e5a8da7a117a7444625368",
+      "included": true
+    },
+    {
+      "name": "011-session-inspect.json",
+      "bytes": 1512,
+      "sha256": "0738ee106d9939e3340bdc07c716ca6450ebedb13a33f4c740aa9d947e4231fd",
+      "included": false
+    },
+    {
+      "name": "012-scene.json",
+      "bytes": 2140,
+      "sha256": "72efb68387bd6c4bc71daa7c893bf5e2bbb344cd5566c512ac5d14c574f90704",
+      "included": false
+    },
+    {
+      "name": "013-scene.json",
+      "bytes": 2136,
+      "sha256": "75cfb34dd3e2826e128671ad7d0b9c8e4c4d27d0bbc6ee82815674ffcd8b6e34",
+      "included": false
+    },
+    {
+      "name": "014-production-journal.json",
+      "bytes": 136,
+      "sha256": "14fc133595565abd0ae2ec58962e22c5865636a5d504441fab331cb062a57813",
+      "included": false
+    },
+    {
+      "name": "015-scene.json",
+      "bytes": 2140,
+      "sha256": "c0d978357b700648f970c425e1ee2946571a1f220c43f40c6119c611ecbf821a",
+      "included": false
+    },
+    {
+      "name": "016-production-journal.json",
+      "bytes": 1485,
+      "sha256": "55e336c3c5d84a89b0ed9f6e5b380510e1611ea7f2ff2a4ed5ca2913fc397900",
+      "included": false
+    },
+    {
+      "name": "017-scene.json",
+      "bytes": 2140,
+      "sha256": "42367ffd60d51ae77dbb10a2110c7ae1950e1766930757a5de2f768ae9906dff",
+      "included": false
+    },
+    {
+      "name": "018-production-journal.json",
+      "bytes": 1485,
+      "sha256": "55e336c3c5d84a89b0ed9f6e5b380510e1611ea7f2ff2a4ed5ca2913fc397900",
+      "included": false
+    },
+    {
+      "name": "019-scene.json",
+      "bytes": 2140,
+      "sha256": "75b26ce844573998dc0294a2e9a9f7034052c88af127b1583a96342337de98de",
+      "included": false
+    },
+    {
+      "name": "020-production-journal.json",
+      "bytes": 1485,
+      "sha256": "55e336c3c5d84a89b0ed9f6e5b380510e1611ea7f2ff2a4ed5ca2913fc397900",
+      "included": false
+    },
+    {
+      "name": "021-scene.json",
+      "bytes": 2140,
+      "sha256": "33666cd542d72b078159ba096e5ab1837d3629fc2baf8e5f3df81aed6d7097dc",
+      "included": false
+    },
+    {
+      "name": "022-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": true
+    },
+    {
+      "name": "023-observe-target.json",
+      "bytes": 7105,
+      "sha256": "8f12cd0289721993062c923be4c20b454c48f635c8b57e222076639d99706b9a",
+      "included": false
+    },
+    {
+      "name": "024-dock.json",
+      "bytes": 477,
+      "sha256": "981894a42a2235186ffa3a047ce36b956ac3424d58fc3d996584113775cb63bb",
+      "included": false
+    },
+    {
+      "name": "025-dock.json",
+      "bytes": 479,
+      "sha256": "dcf474517a0e1d3bca9ab03f8d4bc41c8590ab75a6b158777f26535a6f1f8033",
+      "included": false
+    },
+    {
+      "name": "026-target-command-front.json",
+      "bytes": 5677,
+      "sha256": "0af6413c68a6f2b534677d0a504d6cbbb7fa59590b4bb7c05814b2d0c6ddf031",
+      "included": false
+    },
+    {
+      "name": "027-scene.json",
+      "bytes": 2254,
+      "sha256": "d1ea49228248ba0431534bb1c42364b848920a3a2ad010ea20158a41a6ee242d",
+      "included": false
+    },
+    {
+      "name": "028-enter-overview.json",
+      "bytes": 610,
+      "sha256": "3aa79de14e60836aaf1e402addba8b7c9694884f5febf1a3b7931a02f68ce1e5",
+      "included": true
+    },
+    {
+      "name": "029-dock.json",
+      "bytes": 482,
+      "sha256": "bb0dafabbe857b3cda7916ad217ee16624de44c88f6bf1a6ee77753baa6de05c",
+      "included": false
+    },
+    {
+      "name": "030-dock.json",
+      "bytes": 485,
+      "sha256": "8be27156837eda584f03ff038ede2894c05f400c8f8809ae9664742a383d6271",
+      "included": true
+    },
+    {
+      "name": "031-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": true
+    },
+    {
+      "name": "032-observe-target.json",
+      "bytes": 7144,
+      "sha256": "c606e16bea5f47ba503f406671a5b00ea9a8bcca5e7e5431c1a148d9d0b9d152",
+      "included": true
+    },
+    {
+      "name": "033-dock.json",
+      "bytes": 484,
+      "sha256": "56ad59828ff536594b863ac7d01133523990753a7712bab8db7dc0c359746b2a",
+      "included": false
+    },
+    {
+      "name": "034-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "035-observe-target.json",
+      "bytes": 7144,
+      "sha256": "ed770be45e516e02d06c79aec2ca997a318ec655f82a97d2ca3e6acf98ace466",
+      "included": false
+    },
+    {
+      "name": "036-dock.json",
+      "bytes": 483,
+      "sha256": "2aa86e82720a6a4384b9fc813d40babdf997683d447a1c885181312b9b88449c",
+      "included": false
+    },
+    {
+      "name": "037-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "038-observe-target.json",
+      "bytes": 7143,
+      "sha256": "753b5f688c2e03fb52b3946e391e96b4216c040e82a07f55d887a322ff7d920d",
+      "included": false
+    },
+    {
+      "name": "039-dock.json",
+      "bytes": 485,
+      "sha256": "9ac21de22d78422cf1c8937d4abdfbaa72bc71af183b2ff9410a6cb07293214e",
+      "included": false
+    },
+    {
+      "name": "040-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "041-observe-target.json",
+      "bytes": 7138,
+      "sha256": "7b36159b228ba3770451c474cb186bf473d3dcb7072942066c9e8782d1c33b54",
+      "included": false
+    },
+    {
+      "name": "042-exit-overview.json",
+      "bytes": 577,
+      "sha256": "a40af19f27f003f17d37b0ae6f6eaf186f52c7ac40a3a7659be1b0b8cb332abb",
+      "included": true
+    },
+    {
+      "name": "043-dock.json",
+      "bytes": 479,
+      "sha256": "ab5b138926cb805c0d5ead3f6be774ab8b2d69a8ea5090eb1e79456eeae2ebad",
+      "included": false
+    },
+    {
+      "name": "044-dock.json",
+      "bytes": 479,
+      "sha256": "9789ce2f28bca6a9fe2216a1ddbeaab9e65593c038ae120944230ef248775556",
+      "included": true
+    },
+    {
+      "name": "045-observe-target.json",
+      "bytes": 7139,
+      "sha256": "7bdf80d11185429c4f554c9cc8e0d05b21599018b1f0577436f5d90927fbcd5b",
+      "included": false
+    },
+    {
+      "name": "046-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "047-observe-target.json",
+      "bytes": 7141,
+      "sha256": "1604fdd38f6ce7190b0a3e95fde241ea8cb4f9680702aa2a05c20a1dab9bfbe2",
+      "included": false
+    },
+    {
+      "name": "048-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "049-dock.json",
+      "bytes": 477,
+      "sha256": "f7a88aedd4028a4764a7ab21a9402fb08fee331b245cc33d572fbeeaf06fc09a",
+      "included": false
+    },
+    {
+      "name": "050-dock.json",
+      "bytes": 477,
+      "sha256": "222ccee45b0423d265fb3c8d45032c5448cc0f2f34cedbebf3eb2f0327a8facb",
+      "included": false
+    },
+    {
+      "name": "051-target-command-front.json",
+      "bytes": 6586,
+      "sha256": "61f5fd261e81029ef7ec7d1d93d611b9b94b1a2195f600cb0f9a88b122a1ab6a",
+      "included": false
+    },
+    {
+      "name": "052-scene.json",
+      "bytes": 2254,
+      "sha256": "c0ee70e052c9e97a95e4a5d16ec7685f8e188c7b41374f5c4d9572e889db227c",
+      "included": false
+    },
+    {
+      "name": "053-enter-overview.json",
+      "bytes": 588,
+      "sha256": "ff79c86d5c908dbe9701c3f2b8fa00132bf30eabe208e1e218674bb6421317aa",
+      "included": true
+    },
+    {
+      "name": "054-dock.json",
+      "bytes": 478,
+      "sha256": "abf9b4437eca11106dbbe4d9b499bfd4e3d62bd6fa6acd92db78a3914dc0a810",
+      "included": false
+    },
+    {
+      "name": "055-dock.json",
+      "bytes": 478,
+      "sha256": "5adb4662a35d46a1159fc81197905c7aa9aaf221d5d18b717f6320b95994a0a7",
+      "included": true
+    },
+    {
+      "name": "056-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": true
+    },
+    {
+      "name": "057-observe-target.json",
+      "bytes": 7147,
+      "sha256": "fdfc79e2a68b1a87a1fea18eba4c900af9bc45dcda84fa26b2e180a0a1ee1eec",
+      "included": true
+    },
+    {
+      "name": "058-dock.json",
+      "bytes": 478,
+      "sha256": "c36a853b2d4349b5ddadec47a720afb833abd45fd7acfc12593f9540a105419b",
+      "included": false
+    },
+    {
+      "name": "059-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "060-observe-target.json",
+      "bytes": 7146,
+      "sha256": "80cd5540307f41fbd40d77ebb09b94d5c3e644da291558e6ba1d4091f451a368",
+      "included": false
+    },
+    {
+      "name": "061-dock.json",
+      "bytes": 476,
+      "sha256": "976aa0884f526ecc113402f8da25b90c13bc845c26134ffee8f9fee8583bb0e4",
+      "included": false
+    },
+    {
+      "name": "062-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "063-observe-target.json",
+      "bytes": 7147,
+      "sha256": "2a3e2d2bc8712d715977c49fb984068afaa0195dc8bf2ead19baa782af680ed7",
+      "included": false
+    },
+    {
+      "name": "064-dock.json",
+      "bytes": 477,
+      "sha256": "ae63ecba782cb360121be39a6d27e67e3339df522c54d2d32f271f944984eae1",
+      "included": false
+    },
+    {
+      "name": "065-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "066-observe-target.json",
+      "bytes": 7145,
+      "sha256": "d6cb6a8c645ed1ff8ec0c423176d2a7102fcfc835c4323f8dd0ac0631aaa8bff",
+      "included": false
+    },
+    {
+      "name": "067-dock.json",
+      "bytes": 477,
+      "sha256": "be3fab0970ca69c6fdb297f5bb72b844e34cc63d52f3a5ed5eaf89dbead6ca8c",
+      "included": false
+    },
+    {
+      "name": "068-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "069-observe-target.json",
+      "bytes": 7141,
+      "sha256": "564391a1d38fac583e56bf82bbe6d06ccf68ccfd74a7a944cb11348ea88968ce",
+      "included": false
+    },
+    {
+      "name": "070-exit-overview.json",
+      "bytes": 568,
+      "sha256": "e6d93da2145209f0c83ecce5b1dddf77e004ca290bacfeb95cda80d041d96f48",
+      "included": true
+    },
+    {
+      "name": "071-dock.json",
+      "bytes": 479,
+      "sha256": "4c167dfd5a83ba7e8b592d0ed9658238db7505e1d39a67582fa8009e3f33e5b5",
+      "included": false
+    },
+    {
+      "name": "072-dock.json",
+      "bytes": 477,
+      "sha256": "837d5e60c61eacf5bba186be43a22f02dac5ed40b237d3465c18549d11785cc4",
+      "included": true
+    },
+    {
+      "name": "073-observe-target.json",
+      "bytes": 7139,
+      "sha256": "bafd622ec7636b7fa003655f9ec75966d42528a29610aeb89327241d54e21c31",
+      "included": false
+    },
+    {
+      "name": "074-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": false
+    },
+    {
+      "name": "075-observe-target.json",
+      "bytes": 7141,
+      "sha256": "6d09b23aab3f13f065dbc84e6101d8107ff33ce35adf6028b4d131a0e1d02fd3",
+      "included": false
+    },
+    {
+      "name": "076-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": true
+    },
+    {
+      "name": "077-target-command-minimize-first.json",
+      "bytes": 7495,
+      "sha256": "c43c1a1df69e122fdf77210e48a400f93c769fa8a0e97e6093212be6cb440b68",
+      "included": true
+    },
+    {
+      "name": "078-observe-target.json",
+      "bytes": 4463,
+      "sha256": "e41cf5ef0dbefe944501ad02aa318b6ad4c6d80c1adf9ff192045b191b337914",
+      "included": true
+    },
+    {
+      "name": "079-observe-target.json",
+      "bytes": 4192,
+      "sha256": "0ede27376ce9eabeb0206c5248f1a8fa68482cdaf2ac1b6f22cd6be769e6f826",
+      "included": false
+    },
+    {
+      "name": "080-observe-target.json",
+      "bytes": 4192,
+      "sha256": "e6e671f20fb813f4e4924b80ce01188e7e6615b705d46ddf7386159bb253620f",
+      "included": false
+    },
+    {
+      "name": "081-observe-target.json",
+      "bytes": 4192,
+      "sha256": "8486ccbddab25fd566a0a09f6c582dd8b7dc843d87c30e0b0dea14df6e9bd547",
+      "included": false
+    },
+    {
+      "name": "082-observe-target.json",
+      "bytes": 4187,
+      "sha256": "2f385fd4a7fa2861a64aceaab27c1e80fa4b4423245098e338ef3ffbf97ea15f",
+      "included": false
+    },
+    {
+      "name": "083-observe-target.json",
+      "bytes": 4190,
+      "sha256": "b0634557f76c674f8aa735bd604fb72ef642f66eead6ebd3a4646e5cdbb0397b",
+      "included": false
+    },
+    {
+      "name": "084-observe-target.json",
+      "bytes": 4187,
+      "sha256": "268ca878ca9a825063978b75fd2fbda81e80181d4fde2eccdcfb646ae4d9bdb6",
+      "included": false
+    },
+    {
+      "name": "085-observe-target.json",
+      "bytes": 4192,
+      "sha256": "87bc77a6e962d0ead9f76a29e26d495f8bbb72f09504a2fd0c1006e9872349d4",
+      "included": false
+    },
+    {
+      "name": "086-observe-target.json",
+      "bytes": 4192,
+      "sha256": "7f2d1b6dd4233ba966f56c34c8bcd53e442699b8c98b1c9c9f1dd9eeaf568a7b",
+      "included": false
+    },
+    {
+      "name": "087-observe-target.json",
+      "bytes": 4191,
+      "sha256": "9c38a72190981f5f0513cbb6caa611e1051a87633d562c9a2966a345ff0dc088",
+      "included": false
+    },
+    {
+      "name": "088-observe-target.json",
+      "bytes": 4191,
+      "sha256": "21509d71d06d10dbf6df4fc5e67aae73bad31271def5d1a2b608cce16020d89e",
+      "included": false
+    },
+    {
+      "name": "089-observe-target.json",
+      "bytes": 4191,
+      "sha256": "c37309e8f93c4291dacb935e692aadfaabfe4a93b6160f7af63e301f4747f1da",
+      "included": false
+    },
+    {
+      "name": "090-observe-target.json",
+      "bytes": 4190,
+      "sha256": "a6e8a9a427ea81d3347a11446be8589b997403afaf25ebaf4708da36e644e967",
+      "included": false
+    },
+    {
+      "name": "091-observe-target.json",
+      "bytes": 4191,
+      "sha256": "32069535abe9ebcc2324203f76aa0967f7e1f8ddc2416a154f3938fa9447cd41",
+      "included": false
+    },
+    {
+      "name": "092-observe-target.json",
+      "bytes": 4186,
+      "sha256": "5b657a37aaacabfa4850beaaaa2a41a9e1ff455a33501bc5ccf0b1dfd52d897f",
+      "included": false
+    },
+    {
+      "name": "093-observe-target.json",
+      "bytes": 4189,
+      "sha256": "490875d8df7589556d34529151927bc9f9f590244b5325e9b7d62da2181158c8",
+      "included": false
+    },
+    {
+      "name": "094-observe-target.json",
+      "bytes": 4192,
+      "sha256": "c3158ab4c253cd1a028c22e4fe18509768c52c05fca1ae4dd31994fe161f9e82",
+      "included": false
+    },
+    {
+      "name": "095-observe-target.json",
+      "bytes": 4192,
+      "sha256": "677c45164feb6534278ff4aea53bc07cb094dfe0d7210b205a23c5762f31b4f0",
+      "included": false
+    },
+    {
+      "name": "096-observe-target.json",
+      "bytes": 4192,
+      "sha256": "df0a63e7946bd600a21379b861b740e7ad081b9ab2ee4bffe43f8b8a474e963b",
+      "included": false
+    },
+    {
+      "name": "097-observe-target.json",
+      "bytes": 4188,
+      "sha256": "ed1f0c01c15b856a472ddebde314f2fb35c923bbf60aa93af33a34df73407a02",
+      "included": false
+    },
+    {
+      "name": "098-observe-target.json",
+      "bytes": 4191,
+      "sha256": "122daa19ad14622a49fc3f378831aa6c1928141ee3c611a2ab113922d5726f8b",
+      "included": false
+    },
+    {
+      "name": "099-observe-target.json",
+      "bytes": 4192,
+      "sha256": "f132b8d78edf00e1834df6f7a916577503169f3f553e2633e21054e54f4a9fe9",
+      "included": false
+    },
+    {
+      "name": "100-observe-target.json",
+      "bytes": 4187,
+      "sha256": "4b45d138e8d3515493078cb4eb6426dbd7defc07b8a87fe41a4419e1168f17f9",
+      "included": false
+    },
+    {
+      "name": "101-observe-target.json",
+      "bytes": 4188,
+      "sha256": "5780661bbdd38f0f61f91c31a0e8c63f70cabfe22db48a86874f4a2a62b06e4e",
+      "included": true
+    },
+    {
+      "name": "102-scene.json",
+      "bytes": 2254,
+      "sha256": "953a2d4e48eab2e9870c7ef5f1f49861f9ffeeeab25882522bb667a9142ac1a8",
+      "included": false
+    },
+    {
+      "name": "103-dock.json",
+      "bytes": 478,
+      "sha256": "7c59e2e1166ad23cb20f536391b8978b31c8f1aeb3cb3b868e076d8ae069514b",
+      "included": false
+    },
+    {
+      "name": "104-dock.json",
+      "bytes": 478,
+      "sha256": "43df0946691ea31cd47ed7ef4318c6c2cb57c1c1072f874515f4ce10de0b7c98",
+      "included": false
+    },
+    {
+      "name": "105-session-activate.json",
+      "bytes": 1906,
+      "sha256": "20e17dc4a3ef9185a63a02bcbe0151e65920608c45df4df1ab9a956037967478",
+      "included": false
+    },
+    {
+      "name": "106-cleanup-host-tree.json",
+      "bytes": 10973,
+      "sha256": "9d38ba11262df3f17d6ad8f97c35858243e85592b2a124766f5ef95eb91819c4",
+      "included": false
+    },
+    {
+      "name": "107-cleanup-open-main-nav-settings.json",
+      "bytes": 553,
+      "sha256": "80a4c66d3b3abb80ca145e5735e5e0a660e214e1f65c97d55256aaf046ae71bf",
+      "included": false
+    },
+    {
+      "name": "108-cleanup-host-tree.json",
+      "bytes": 14309,
+      "sha256": "f954380e5e17c12efabcf0c2d0eb2747413381af7fe7563f6aa6537fdcba82ed",
+      "included": false
+    },
+    {
+      "name": "109-cleanup-explicit-boundary-disable.json",
+      "bytes": 565,
+      "sha256": "618c975d41fce8c7a40b7c32e4c4544d92bfad51f409a4020139530ac9bf8655",
+      "included": true
+    },
+    {
+      "name": "110-production-journal.json",
+      "bytes": 989,
+      "sha256": "38d13648fc77abcbba0df12f348c11f2ae42b4a0e303e70937f6d9cf78b53fb9",
+      "included": true
+    },
+    {
+      "name": "111-production-journal.json",
+      "bytes": 136,
+      "sha256": "14fc133595565abd0ae2ec58962e22c5865636a5d504441fab331cb062a57813",
+      "included": true
+    },
+    {
+      "name": "112-session-terminate.json",
+      "bytes": 1795,
+      "sha256": "0f656dd8d3f373d2cfa04a6b3882535f1a153aa74922443d234b966951c297c6",
+      "included": false
+    },
+    {
+      "name": "113-cleanup-normal-quit-kernel-exit.json",
+      "bytes": 96,
+      "sha256": "8687d33decae400d9cf06eee761e4ba3890e8e0ecba088551e864935bd661f3a",
+      "included": true
+    },
+    {
+      "name": "114-visibility-state.json",
+      "bytes": 434,
+      "sha256": "b25e87cc3e5bd7c75fc6d1773bd1dfddf1689378638a83b221ece5ee654f9a0f",
+      "included": false
+    },
+    {
+      "name": "115-visibility.json",
+      "bytes": 460,
+      "sha256": "88a77b6b818cc383711d76f269525abe41f85bcbb3e2bd1b8cb1c8828e0ee593",
+      "included": false
+    },
+    {
+      "name": "116-visibility-state.json",
+      "bytes": 427,
+      "sha256": "4fb95e85c6021a985a4eb3039a5f12dd9b4d4f817b8c4c3e84dd7e54d61d5c5e",
+      "included": false
+    },
+    {
+      "name": "117-visibility.json",
+      "bytes": 449,
+      "sha256": "8a04e0eda4de9c12180b2e6f3c1e36cb9d729b6b5a0b407cc44706d0e73bf47c",
+      "included": false
+    },
+    {
+      "name": "118-visibility-state.json",
+      "bytes": 442,
+      "sha256": "7cb1329322dcb2cd296a6bf3b63f26842ddb96cccc6c208ebf2ebf6667e758b5",
+      "included": false
+    },
+    {
+      "name": "119-visibility.json",
+      "bytes": 469,
+      "sha256": "58822a5a41e918ffeb25fd44eda2c9821805160232f41d2f20f92daaeb00585b",
+      "included": false
+    },
+    {
+      "name": "120-visibility-state.json",
+      "bytes": 435,
+      "sha256": "5082d85bb767aed9302918fa3f43575bee0b0a579ed88a83dd3e95a86115e694",
+      "included": false
+    },
+    {
+      "name": "121-visibility-state.json",
+      "bytes": 428,
+      "sha256": "4ec39aa02a241157a2ddee55eeb974a8b74d238bbfea7eb41970b8790a7a02ed",
+      "included": false
+    },
+    {
+      "name": "122-visibility-state.json",
+      "bytes": 444,
+      "sha256": "0d2635c9e394e24de9c1256456f18818bf1b60b09a06a7d258c1736c9e0edbf1",
+      "included": false
+    },
+    {
+      "name": "123-visibility-state.json",
+      "bytes": 435,
+      "sha256": "9ee2d3303a761196dc358f216e4be0e983d8268c08d8e26bf626bf59760c316a",
+      "included": false
+    },
+    {
+      "name": "124-visibility-state.json",
+      "bytes": 428,
+      "sha256": "5723c05b50586cf146e899fc93130737d8bf28556f40f6b9acacaba743ae50c0",
+      "included": false
+    },
+    {
+      "name": "125-visibility-state.json",
+      "bytes": 444,
+      "sha256": "be409913cc3ce16e6788c7e54591fe954533149af745169c908ec1311ff78de6",
+      "included": false
+    },
+    {
+      "name": "126-visibility-state.json",
+      "bytes": 435,
+      "sha256": "5a9bdb7eb2f0b65e18cb184642caad4acf679a79e012d289d8297b97092c4350",
+      "included": false
+    },
+    {
+      "name": "127-visibility-state.json",
+      "bytes": 428,
+      "sha256": "ae2a27ad328703cb5f3bf6bf36a7923c7a48e61e3b6858e385c7db65ab82bfa4",
+      "included": false
+    },
+    {
+      "name": "128-visibility-state.json",
+      "bytes": 444,
+      "sha256": "85c41416fc53e81fa0b94d7f99338df7c6b9251b554eb2579bc3dc7edb1f311e",
+      "included": false
+    },
+    {
+      "name": "129-scene.json",
+      "bytes": 1623,
+      "sha256": "0cb09f4b6bfc5c3e4202a8e400c4f59bce7c42e3e0b03b4376afe3e7439b8499",
+      "included": false
+    },
+    {
+      "name": "130-external-visibility-readback.json",
+      "bytes": 1623,
+      "sha256": "0cb09f4b6bfc5c3e4202a8e400c4f59bce7c42e3e0b03b4376afe3e7439b8499",
+      "included": true
+    },
+    {
+      "name": "131-visibility-state.json",
+      "bytes": 395,
+      "sha256": "fb77ac7d5cafded9fb942f239a371ffc33f4f30c8da91123b72c9e38878631ee",
+      "included": false
+    },
+    {
+      "name": "132-activate.json",
+      "bytes": 420,
+      "sha256": "1b7aef008023b23542ccba779f7d3d48bfcfb8736ea2b8e61186603f2b87b74e",
+      "included": false
+    },
+    {
+      "name": "133-final-owned-target-manifest.json",
+      "bytes": 11174,
+      "sha256": "9e2a8f8513443c84508f9a2a188e75e265322c4caa5d8287d9edd8ed86a5e078",
+      "included": true
+    },
+    {
+      "name": "receipt.json",
+      "bytes": 7222,
+      "sha256": "ba15bfa044404b40a18b31abd0eb5a7e939ef7f18717d88e9f734076187dc927",
+      "included": true
+    },
+    {
+      "name": "target.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "included": false
+    }
+  ]
+}

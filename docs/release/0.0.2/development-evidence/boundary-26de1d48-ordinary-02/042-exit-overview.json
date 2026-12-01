@@ -1,0 +1,22 @@
+{
+  "before": {
+    "directChildrenStable": true,
+    "dock": {
+      "birth": 1794786957587871,
+      "bundleID": "com.apple.dock",
+      "bundlePath": "/System/Library/CoreServices/Dock.app",
+      "executablePath": "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock",
+      "pid": 697
+    },
+    "endUptime": 1112856.0344105833,
+    "marker": "appexpose",
+    "startUptime": 1112856.0196408334,
+    "visibility": "exposed"
+  },
+  "issued": true,
+  "key": "Escape",
+  "ok": true,
+  "os": "Version 27.0 (Build 26A428)",
+  "schema": 1,
+  "uptime": 1112856.0614719584
+}
