@@ -10,6 +10,7 @@ import r4_install_upgrade as upgrade
 
 EXPECTED_CONTROLS = frozenset(
     (
+        "main-nav-settings",
         "settings-nav-app",
         "np.update.status",
         "np.update.check",
@@ -130,7 +131,15 @@ def sample(session, prior):
                 and "settings-nav-app" in ids
                 and "np.update.status" not in ids
             ):
-                nav = number
+                nav = (number, "settings-nav-app")
+            elif (
+                not code
+                and tree.get("processBirth") == birth
+                and tree.get("windowID") == number
+                and "main-nav-settings" in ids
+                and "settings-nav-app" not in ids
+            ):
+                nav = (number, "main-nav-settings")
         result["windows"]["surfaces"].append(trace)
     return result, live, nav
 
@@ -160,17 +169,20 @@ def observe(session, prior, output):
                     ["/usr/bin/open", str(upgrade.APP)], capture_output=True, timeout=12
                 ).returncode
                 reopened = True
-            elif window is not None and live and "navigation" not in result:
-                rc, data, reason = tool_read(
-                    session.tools / "ui", live["pid"], upgrade.HOST, upgrade.APP, "press", window, "settings-nav-app"
-                )
-                result["navigation"] = {
-                    "rc": rc,
-                    "reason": reason,
-                    "window": window,
-                    "issued": data.get("issued"),
-                    "axError": data.get("axError"),
-                }
+            elif window is not None and live:
+                number, identifier = window
+                actions = result.setdefault("navigation", {})
+                if identifier not in actions:
+                    rc, data, reason = tool_read(
+                        session.tools / "ui", live["pid"], upgrade.HOST, upgrade.APP, "press", number, identifier
+                    )
+                    actions[identifier] = {
+                        "rc": rc,
+                        "reason": reason,
+                        "window": number,
+                        "issued": data.get("issued"),
+                        "axError": data.get("axError"),
+                    }
         reading, live, _ = sample(session, prior)
         result["closing"] = reading
         if live:

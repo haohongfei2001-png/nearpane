@@ -79,6 +79,33 @@ class HostedFixtureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cloud.remaining(url.replace("release-assets.githubusercontent.com", "example.com"))
 
+    def test_fresh_host_opens_settings_section_then_rereads_the_update_page(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        session = SimpleNamespace(tools=Path("/tmp"), ui=Mock())
+        target = {"pid": 3, "birthSeconds": 1, "birthMicros": 1}
+        windows = {"pid": 3, "processBirth": 1_000_001, "windows": [{"number": 34, "layer": 0, "onScreen": True}]}
+        nav = {}
+
+        def tree(identifier):
+            return {"nodes": [{"identifier": identifier}]}
+
+        ok = {"issued": True, "axError": 0, "actionUptime": 1.2}
+        session.ui.side_effect = [
+            tree("main-nav-settings"),
+            ok,
+            tree("main-nav-settings"),
+            tree("settings-nav-app"),
+            ok,
+            tree("np.update.status"),
+        ]
+        with patch.object(cloud.upgrade, "run_json", return_value=windows):
+            for _ in range(3):
+                self.assertIsNone(cloud.ready_window(session, target, nav))
+            self.assertEqual(cloud.ready_window(session, target, nav), 34)
+        self.assertEqual(list(nav), ["main-nav-settings", "settings-nav-app"])
+
     def test_archive_rejects_unexpected_file_before_reading(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "fixture.zip"

@@ -259,7 +259,7 @@ def public_seed(work, token, session, release):
     os.rename(upgrade.APP, parked)
 
 
-def ready_window(session, live):
+def ready_window(session, live, navigation):
     target = [live["pid"], upgrade.HOST, upgrade.APP]
     current = upgrade.run_json(session.tools / "ui", *target, "windows")
     require(
@@ -278,12 +278,21 @@ def ready_window(session, live):
         ids = {n["identifier"] for n in nodes}
         if "np.update.status" in ids:
             return number
-        if "settings-nav-app" in ids:
-            result = session.ui(live, number, "press", "settings-nav-app")
-            require(
-                result.get("issued") is True and result.get("axError") == 0, "Could not open application settings"
-            )
-            return number
+        # The default Modules section has the top-level Settings button.
+        # Its About & Updates page exists only after that section is opened.
+        for identifier in ("settings-nav-app", "main-nav-settings"):
+            if identifier in ids and identifier not in navigation:
+                result = session.ui(live, number, "press", identifier)
+                require(
+                    result.get("issued") is True and result.get("axError") == 0,
+                    "Could not open the original update settings",
+                )
+                navigation[identifier] = {
+                    "window": number,
+                    "actionUptime": result["actionUptime"],
+                    "axError": result["axError"],
+                }
+                return None  # Re-read the same real window after each navigation action.
     return None
 
 
@@ -668,7 +677,14 @@ def measure(args):
             stage = "observe-ready-update"
             live = session.start(old)
             upgrade.cmd("/usr/bin/open", upgrade.APP)
-            window = upgrade.until(lambda: ready_window(session, live), 50)
+            navigation = {}
+            try:
+                window = upgrade.until(lambda: ready_window(session, live, navigation), 50)
+            finally:
+                upgrade.dump(
+                    OUTPUT / "update-navigation.json",
+                    {"pid": live["pid"], "cdhash": live["liveCDHash"], "actions": navigation},
+                )
 
             def offered():
                 rows = session.ui(live, window, "tree")["nodes"]
