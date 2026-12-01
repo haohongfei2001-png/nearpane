@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke, r4-installation-smoke, r4-private-sparkle]
+        options: [candidate, installation-smoke, r4-installation-smoke, r4-private-sparkle, r4-public-profile-upgrades]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (installation or private Sparkle)
@@ -28,6 +28,15 @@ on:
         type: string
       expected_source:
         description: Exact 40-character source revision sealed in the target app
+        type: string
+      module_release_id:
+        description: R4 public profile runs use the unpublished measurement draft with the original Spaces module
+        type: string
+      module_asset_id:
+        description: Fixed private enclosure containing the signed Spaces module
+        type: string
+      module_packet_sha256:
+        description: Digest of the private module transport for public predecessor upgrades
         type: string
 permissions:
   contents: read
@@ -167,6 +176,18 @@ jobs:
             .build/window-engine
             .build/helper-runtime
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
+
+  r4-public-profile-upgrades:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'r4-public-profile-upgrades' }}
+    permissions: {contents: write}
+    uses: ./.github/workflows/r4-public-profile-upgrades.yml
+    with:
+      frozen_source: ${{ inputs.expected_source }}
+      install_draft: ${{ inputs.engineering_release_id }}
+      dmg_asset: ${{ inputs.dmg_asset_id }}
+      module_draft: ${{ inputs.module_release_id }}
+      module_asset: ${{ inputs.module_asset_id }}
+      module_packet_sha: ${{ inputs.module_packet_sha256 }}
 
   r4-private-sparkle:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'r4-private-sparkle' }}

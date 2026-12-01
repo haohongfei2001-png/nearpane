@@ -1,0 +1,207 @@
+"""Upgrade one real public predecessor on an empty hosted Mac with its normal profile."""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+import r4_install_upgrade as upgrade
+from r4_sparkle_cloud import REPO, git_api
+
+require = upgrade.require
+ROOT = upgrade.ROOT
+SCRIPTS = upgrade.HERE
+OUTPUT = ROOT / "build/r4-public-upgrade"
+PREDECESSORS = {101: upgrade.PUBLIC_101, 105: upgrade.PUBLIC_105_GO}
+TRANSPORT_TAG = "nearpane-engineering-r4-sparkle-0.1.0-106-"
+INSTALL_TAG = "nearpane-engineering-r4-install-0.1.0-106-"
+
+
+def download_asset(release_id, tag, asset_id, name, sha, path, token, source):
+    meta = git_api(f"releases/{release_id}", token=token)
+    require(meta["id"] == release_id and release_id != 462419585 and meta["draft"] is True
+            and meta["prerelease"] is True and meta["published_at"] is None
+            and meta["tag_name"] == tag + source[:12] and meta["target_commitish"] == source,
+            "Unexpected engineering draft")
+    row, = [r for r in meta["assets"] if r["id"] == asset_id]
+    require(row["name"] == name and row["state"] == "uploaded" and row["digest"] == "sha256:" + sha,
+            "Unexpected fixed engineering asset")
+    git_api(f"releases/assets/{asset_id}", token=token, destination=path)
+    require(path.stat().st_size == row["size"] and upgrade.artifact_hash(path) == sha, "Changed engineering bytes")
+
+
+def original_candidate(work, frozen, token, source):
+    package = ROOT / "engineering/verification/independent-stage" / ("r4-106-signed-" + source[:8]) / "package-verification.json"
+    shutil.copyfile(package, work / package.name)
+    release = upgrade.candidate_release_module(frozen, work)
+    sealed = upgrade.document(package)
+    stem = f"Nearpane-{sealed['version']}-{sealed['build']}"
+    dmg = work / (stem + "-arm64.dmg")
+    download_asset(int(os.environ["INSTALL_DRAFT"]), INSTALL_TAG, int(os.environ["DMG_ASSET"]), dmg.name,
+                   sealed["artifacts"][dmg.name]["sha256"], dmg, token, source)
+    with upgrade.mounted(dmg) as enclosed:
+        upgrade.cmd("/usr/bin/ditto", enclosed, work / "Nearpane.app")
+    app = work / "Nearpane.app"
+    for slug, folder in (("lyrics", "BundledModules"), ("riftlet", "UpgradeModules")):
+        name = stem + "-" + slug + ".zip"
+        shutil.copyfile(app / "Contents/Resources" / folder / name, work / name)
+    # The install draft has a one-DMG contract. Only the original Spaces module
+    # is needed from the separate, existing private update transport.
+    packet = work / "private-transport.zip"
+    download_asset(int(os.environ["MODULE_DRAFT"]), TRANSPORT_TAG, int(os.environ["MODULE_ASSET"]),
+                   f"private-r4-sparkle-fixture-{source[:12]}.zip", os.environ["MODULE_PACKET_SHA256"],
+                   packet, token, source)
+    name = stem + "-spaces.zip"
+    with zipfile.ZipFile(packet) as z:
+        item, = [i for i in z.infolist() if i.filename == name]
+        require(item.file_size == sealed["artifacts"][name]["byteCount"] and item.compress_type == zipfile.ZIP_STORED,
+                "Original Spaces enclosure differs")
+        with z.open(item) as src, (work / name).open("xb") as dst:
+            shutil.copyfileobj(src, dst)
+    packet.unlink()
+    subject = upgrade.candidate(work, release)
+    return release, subject
+
+
+def install_public(work, token, session, release, go):
+    download = go["download"]
+    name = f"Nearpane-{go['version']}-{go['build']}-arm64.dmg"
+    url_base = f"https://github.com/{REPO}/releases/download/nearpane-v{go['version']}/"
+    require(go["status"] == "GO" and download["url"] == url_base + name, "Wrong public installer manifest")
+    tag = git_api("releases/tags/nearpane-v" + go["version"], token=token)
+    asset, = [r for r in tag["assets"] if r["name"] == name]
+    require(tag["draft"] is False and tag["prerelease"] is False and asset["digest"] == "sha256:" + download["sha256"]
+            and asset["size"] == download["bytes"], "Wrong public installer")
+    dmg = work / name
+    git_api(f"releases/assets/{asset['id']}", token=token, destination=dmg)
+    require(upgrade.artifact_hash(dmg) == download["sha256"] and dmg.stat().st_size == download["bytes"],
+            "Original public installer bytes differ")
+    require(upgrade.run_json(session.tools / "observer", "preflight")["cleanProductState"] is True
+            and not os.path.lexists(upgrade.APP) and not os.path.lexists(session.root), "Requires an empty hosted account")
+    with upgrade.mounted(dmg) as original:
+        identity = upgrade.signed_app(original, release)
+        require((identity["source"], identity["build"]) == (go["sourceCommit"], go["build"]), "Wrong predecessor identity")
+        upgrade.APP.mkdir(mode=0o755)
+        upgrade.cmd("/usr/bin/ditto", original, upgrade.APP)
+    require(upgrade.predecessor(dmg, work, release) == identity, "Changed original installation")
+    return dmg, identity
+
+
+def module_window(session, live):
+    state = upgrade.run_json(session.tools / "ui", live["pid"], upgrade.HOST, upgrade.APP, "windows")
+    require(state["processBirth"] == live["birthSeconds"] * 1_000_000 + live["birthMicros"], "Manager process changed")
+    for row in state["windows"]:
+        if row["layer"] != 0 or not row["onScreen"]:
+            continue
+        number = row["number"]
+        tree = session.ui(live, number, "tree")
+        ids = {n["identifier"] for n in tree["nodes"]}
+        if "main-nav-modules" in ids and not tree["truncated"]:
+            return number, ids
+    return None
+
+
+def prepare_predecessor(session, identity, release, work):
+    catalog = upgrade.catalog_for(upgrade.APP)
+    live = session.start(identity)
+    try:
+        def modules():
+            _, gen = upgrade.active_root(session.root)
+            return upgrade.module_state(gen / "Nearpane/Modules", catalog, release)
+        upgrade.until(lambda: upgrade.MUSIC in modules()["installed"], 45)
+        if identity["build"] == 101:
+            upgrade.cmd("/usr/bin/open", upgrade.APP)
+            window, ids = upgrade.until(lambda: module_window(session, live), 40)
+            if "module-download-" + upgrade.TRAY not in ids:
+                nav = session.ui(live, window, "press", "main-nav-modules")
+                require(nav["issued"] and nav["axError"] == 0, "Original manager did not accept module navigation")
+            for verb, prefix in (("download", "installed"), ("delete", "removed")):
+                control = "module-" + verb + "-" + upgrade.TRAY
+                def has_button():
+                    return any(n["identifier"] == control for n in session.ui(live, window, "tree")["nodes"])
+                upgrade.until(has_button, 30)
+                action = session.ui(live, window, "press", control)
+                require(action["issued"] and action["axError"] == 0, "Predecessor module action failed")
+                upgrade.until(lambda: upgrade.TRAY in modules()[prefix], 95)
+                upgrade.dump(OUTPUT / ("original-" + verb + ".json"), dict(window=window, live=live,
+                             action={k: action[k] for k in ("identifier","axError","actionUptime")}, modules=modules()))
+    finally:
+        end = session.quit(identity, live)
+        upgrade.dump(OUTPUT / "original-exit.json", dict(live=live, normalExit=end))
+    # Import controlled content through this predecessor's own offline lyric repository.
+    # The signed Host created the generation. Never initialize a substitute profile.
+    with upgrade.profile_lock(session.root):
+        _, gen = upgrade.active_root(session.root)
+        storage = gen / "Nearpane/Lyrics"
+        cmd = [str(work / "seed-lyrics"), str(storage)]
+        upgrade.cmd(*cmd)
+        require(any((storage / "Bindings").glob("*.json")), "Missing original controlled lyric content")
+
+
+def measure(args):
+    require(sys.platform == "darwin" and platform.machine() == "arm64" and os.geteuid() != 0
+            and os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
+            and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
+            "A fresh hosted macOS job is required")
+    source = os.environ["TARGET_SOURCE"]
+    token = os.environ.pop("GH_TOKEN")
+    frozen = args.frozen.resolve(strict=True)
+    OUTPUT.mkdir(parents=True, mode=0o700)
+    stage = "candidate"
+    try:
+        with tempfile.TemporaryDirectory(prefix="nearpane-public-upgrade-") as temp:
+            work = Path(temp).resolve()
+            release, subject = original_candidate(work, frozen, token, source)
+            go = json.loads(upgrade.cmd("git", "-C", ROOT, "show", PREDECESSORS[args.build] + ":website/release.json"))
+            require(go["build"] == args.build, "Wrong public GO")
+            stage = "build-original-content-importer"
+            seed = args.seed.resolve(strict=True)
+            require(upgrade.cmd("git", "-C", args.prior, "rev-parse", "HEAD").decode().strip() == go["sourceCommit"],
+                    "Original content writer sources differ")
+            shutil.copy2(seed, work / "seed-lyrics")
+            stage = "install-public-predecessor"
+            tool_dir = work / "tools"
+            tool_dir.mkdir()
+            session = upgrade.Session(tool_dir)
+            dmg, old = install_public(work, token, session, release, go)
+            stage = "original-module-and-content"
+            prepare_predecessor(session, old, release, work)
+            driver = [sys.executable, "-B", str(SCRIPTS / "r4_install_upgrade.py")]
+            evidence = work / "upgrade"
+            common = ["--candidate", work, "--candidate-source", frozen, "--evidence", evidence]
+            for phase in ("begin", "install-dmg", "installed"):
+                stage = phase
+                extra = ["--kind","upgrade","--prior-dmg",dmg] if phase == "begin" else []
+                try:
+                    subprocess.run([str(x) for x in [*driver, phase, *common, *extra]], check=True, timeout=330)
+                finally:
+                    for file in evidence.glob("*.json"):
+                        if not (OUTPUT / file.name).exists():
+                            shutil.copyfile(file, OUTPUT / file.name)
+            installed = upgrade.document(OUTPUT / "installed.json")
+            upgrade.verify_run(installed, upgrade.document(work / "package-verification.json"), sparkle=False)
+            require(installed["candidate"] == subject and installed["before"]["data"]["personalFiles"] > 0,
+                    "Original data or candidate missing")
+            if args.build == 105:
+                upgrade.verify_public_105(installed["prior"])
+            else:
+                require(installed["before"]["moduleState"]["removed"] == [upgrade.TRAY], "Prior deletion was not observed")
+            upgrade.dump(OUTPUT / "result.json", dict(status="PASS_PUBLIC_PREDECESSOR_UPGRADE", prior=args.build,
+                         source=source, run=installed["run"], scope="direct DMG install, same profile and two normal exits"))
+    except Exception as error:
+        upgrade.dump(OUTPUT / "failure.json", dict(status="INCOMPLETE", prior=args.build, phase=stage, error=str(error)))
+        raise
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--build", required=True, type=int, choices=PREDECESSORS)
+    parser.add_argument("--frozen", required=True, type=Path)
+    parser.add_argument("--prior", required=True, type=Path)
+    parser.add_argument("--seed", required=True, type=Path)
+    measure(parser.parse_args())
