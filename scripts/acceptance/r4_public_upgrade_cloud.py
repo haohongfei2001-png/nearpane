@@ -108,6 +108,15 @@ def module_window(session, live):
 
 def prepare_predecessor(session, identity, release, work):
     catalog = upgrade.catalog_for(upgrade.APP)
+    if identity["build"] == 101:
+        # The public channel now serves 105. Exercise an ordinary user who
+        # opted out of automatic updates so the released 101 remains the donor.
+        for key in ("SUEnableAutomaticChecks", "SUAutomaticallyUpdate"):
+            upgrade.cmd("/usr/bin/defaults", "write", upgrade.HOST, key, "-bool", "false")
+        prefs = session.state()["preferences"]
+        require(all(prefs["anyHost"].get(k) is False for k in ("SUEnableAutomaticChecks","SUAutomaticallyUpdate")),
+                "Could not retain the two original update preferences")
+        upgrade.dump(OUTPUT / "prior-update-preferences.json", prefs)
     live = session.start(identity)
     try:
         def modules():
@@ -141,6 +150,9 @@ def prepare_predecessor(session, identity, release, work):
     finally:
         end = session.quit(identity, live)
         upgrade.dump(OUTPUT / "original-exit.json", dict(live=live, normalExit=end))
+    post_quit = upgrade.signed_app(upgrade.APP, release)
+    upgrade.dump(OUTPUT / "original-stopped-identity.json", dict(before=identity, after=post_quit))
+    require(identity == post_quit, "Installed public predecessor changed during ordinary shutdown")
     # Import controlled content through this predecessor's own offline lyric repository.
     # The signed Host created the generation. Never initialize a substitute profile.
     with upgrade.profile_lock(session.root):

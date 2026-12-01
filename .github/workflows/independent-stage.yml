@@ -175,7 +175,7 @@ jobs:
           persist-credentials: false
       - name: Exercise the complete Host configuration with the release toolchain
         run: |
-          bash scripts/test.sh -c release --no-parallel --filter 'StageR4CohortAdmissionTests|StageWindowMinimizationTransitionTests|StageGroupHistoryPictureTests|WorkbenchLayoutTests|IndependentStageConfigurationTests' --xunit-output "$RUNNER_TEMP/r4-source.xml"
+          bash scripts/test.sh -c release --no-parallel --filter 'PublicReleasePresetTests|StageR4CohortAdmissionTests|StageWindowMinimizationTransitionTests|StageGroupHistoryPictureTests|WorkbenchLayoutTests|IndependentStageConfigurationTests' --xunit-output "$RUNNER_TEMP/r4-source.xml"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: ${{ always() }}
         with:
