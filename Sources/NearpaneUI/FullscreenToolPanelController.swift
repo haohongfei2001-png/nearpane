@@ -349,6 +349,8 @@ private struct FullscreenToolPanelView: View {
                 VStack(spacing: 0) {
                     if state.edge != .bottom { collapseRow }
                     EdgeSurfaceView(host: host, modules: domains, display: display)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel("全屏工具板")
                         .accessibilityIdentifier("np.fullscreen.workspace")
                     if state.edge == .bottom { collapseRow }
                 }
