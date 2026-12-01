@@ -1,0 +1,212 @@
+{
+  "format": 1,
+  "targetSourceRevision": "530027fb992a1f756993a199c39c6441d1095805",
+  "sourceBuild": 101,
+  "targetBuild": 105,
+  "scope": "Unchanged completed production-upgrade fixed files; nested private data directories are not read or published",
+  "privateOriginals": [
+    {
+      "file": "101-pin-inspection.json",
+      "byteCount": 1258,
+      "sha256": "274fea4866b504f956b4c8a6f46a62069141ad2c20cae472178cb1eff006d3cd"
+    },
+    {
+      "file": "101-pin.json",
+      "byteCount": 225,
+      "sha256": "f05dabb47a20c692d2d918ef5719d2da1db34f4a8c537e80dd0e4bc84dd56a13"
+    },
+    {
+      "file": "105-main-window.json",
+      "byteCount": 23,
+      "sha256": "171af318b372b195286c84e80f5667090c6b5f51b609d85aa98a958db5daaff6"
+    },
+    {
+      "file": "105-pin-inspection.json",
+      "byteCount": 1277,
+      "sha256": "f3382f129696b50baa4f91374a24545040f9a6c7876685e536b2a53849a66e2a"
+    },
+    {
+      "file": "105-pin.json",
+      "byteCount": 224,
+      "sha256": "41f8df5c72ddd131dd281747cdac2731feef2fe4411aa991b9b7873a6fe3a235"
+    },
+    {
+      "file": "activate101.json",
+      "byteCount": 1681,
+      "sha256": "8951324f7831b12cedd691a4b6924338f888693ed619ddabe0d4cba18ae5a4ac"
+    },
+    {
+      "file": "after-facts.json",
+      "byteCount": 8015,
+      "sha256": "6ee2d24a8a3c96f623f75f523fc5d4d4062e92791aa558611d77e11336528ef4"
+    },
+    {
+      "file": "after-preferences.plist",
+      "byteCount": 1603,
+      "sha256": "b105aba033f510804097ab50646db8721becdf2c27078f9e2c2638f9eabf1260"
+    },
+    {
+      "file": "baseline.json",
+      "byteCount": 9475,
+      "sha256": "501f1f9d0ef08e165acbd62bc3552ab735ceac7fbb0265c95d49b2fa6fad1bba"
+    },
+    {
+      "file": "before-preferences.plist",
+      "byteCount": 1603,
+      "sha256": "1293ec883bb91660506f28eaabd0bdc45da446eb72bea570e984a6d9c49ee2af"
+    },
+    {
+      "file": "before-update-check-tree.json",
+      "byteCount": 12353,
+      "sha256": "36423fb9b0252242211eb1ff5e99105a2a3dc15fb48aa704fd707aa6bd94b14c"
+    },
+    {
+      "file": "check-observation-00.json",
+      "byteCount": 12621,
+      "sha256": "0bb8c0b6e1b858462006982c4f195cf483c561fe274366f8e677bf400c46f7af"
+    },
+    {
+      "file": "download-observation-00.json",
+      "byteCount": 12628,
+      "sha256": "f1c91272a6b8caaa9fb1dea07d36d2dabe2dc38b979472ff7e0971779fa5d15e"
+    },
+    {
+      "file": "download-observation-01.json",
+      "byteCount": 12625,
+      "sha256": "223d9d7dac4f357032701044d2cb8cf5f2243fde8389892940d6c1fc6bc1dee7"
+    },
+    {
+      "file": "download-observation-02.json",
+      "byteCount": 12287,
+      "sha256": "f6b04d7cb263836b0da006fa95d1e00fc19d1add4585cd1e6c0055cb481b2ba2"
+    },
+    {
+      "file": "download-observation-03.json",
+      "byteCount": 12724,
+      "sha256": "c2a464d941fc9462b32db7f18c21720916ce1fad5747c85117bdf5542cc352a1"
+    },
+    {
+      "file": "initial-main-tree.json",
+      "byteCount": 10800,
+      "sha256": "7a05687cef9f465549af95d18b81fa3cd9a698633734f0dd6884f82769909136"
+    },
+    {
+      "file": "initial-windows.json",
+      "byteCount": 228,
+      "sha256": "819bba10f4d90eeef4587f357b7aaddda0775939090cbc1711dc63fc201324ce"
+    },
+    {
+      "file": "install-on-quit-choice.json",
+      "byteCount": 508,
+      "sha256": "b2dad75a53374e99cb119fa9ed73754afedc5bdf0f94c94919bf8921461ce03c"
+    },
+    {
+      "file": "installed-verification.json",
+      "byteCount": 1453,
+      "sha256": "e2100d37ecc7f3ba86ca869f18680efe8771e1e3e04e9c8b710d4f7525980d28"
+    },
+    {
+      "file": "launch101-intent.json",
+      "byteCount": 179,
+      "sha256": "03da39ca1cda63c04167292d31214f3b531b2f70a3fcba53ea6cca2c2f78a41e"
+    },
+    {
+      "file": "main-window.json",
+      "byteCount": 23,
+      "sha256": "5d67ea76e2ba43c9e8eeebe650fa7c33f832b388e67e2cf87d5c1dbc09ab96c8"
+    },
+    {
+      "file": "manual-check-trigger.json",
+      "byteCount": 529,
+      "sha256": "52a11fdb8d979cb80f3d407a61ea6fb99da3b00c2aafd477fe95e33b11f198f3"
+    },
+    {
+      "file": "manual-download-trigger.json",
+      "byteCount": 501,
+      "sha256": "263f88b50fa79863d9b08e490f86bd5a8c3018a8b479ccb63186c4585df23a32"
+    },
+    {
+      "file": "music-after-production-update.json",
+      "byteCount": 558,
+      "sha256": "5d3a1a96c73bbee0d032439017619657b2aea3c0cf8a4a77d20b0079dff64c86"
+    },
+    {
+      "file": "native-review.json",
+      "byteCount": 504,
+      "sha256": "eab852a549febe5eb48199b27b34e245a1aaaf0c48bcecdfd098f2dcf706d49d"
+    },
+    {
+      "file": "normal-exit-install-observations.json",
+      "byteCount": 203,
+      "sha256": "070b4f2f5586574df5a9230ae85b4fcd9d84bec97531af8e7eba87ec46844ce9"
+    },
+    {
+      "file": "normal-exit-request.json",
+      "byteCount": 1685,
+      "sha256": "a9831de479971e1136ebd3b966c1b2821a5f811ee0e8e0c80568b206c957a66a"
+    },
+    {
+      "file": "normal-reopen-intent.json",
+      "byteCount": 129,
+      "sha256": "79df307d5660f17af72d5adc6aa70db0c29a954dfaf2af198eac607519d9b34f"
+    },
+    {
+      "file": "open-settings.json",
+      "byteCount": 520,
+      "sha256": "b64e892f57fba196d3f1559ee1cac56b15bf814291a6a1a5fe4d46d348b15bf1"
+    },
+    {
+      "file": "open-update-settings.json",
+      "byteCount": 529,
+      "sha256": "12a90f2082bca9d445b0c1f7b9569b5e5534050176a11ab67f98926d8bffde92"
+    },
+    {
+      "file": "prepared-before-normal-exit-tree.json",
+      "byteCount": 12285,
+      "sha256": "368668548178bc963f7822f7a0de138c01d9d8c07efe9f1806d248b93007c1b0"
+    },
+    {
+      "file": "prepared-capture-command.json",
+      "byteCount": 52,
+      "sha256": "6d620d1c454a90e41ee536109b1fee6ba5177ac2ee9d3aeb3a9f1e108bf3f044"
+    },
+    {
+      "file": "reopened105-main-tree.json",
+      "byteCount": 10800,
+      "sha256": "cb5b3303c526d5a3e7bded9183626d64cfd90fba21f57b07a2cfcfb5512c2f05"
+    },
+    {
+      "file": "reopened105-windows.json",
+      "byteCount": 627,
+      "sha256": "1b4ffe6b795bca3d6697b849f075832580922978111919c626077149d6d787ca"
+    },
+    {
+      "file": "updated105-capture-command.json",
+      "byteCount": 52,
+      "sha256": "6d620d1c454a90e41ee536109b1fee6ba5177ac2ee9d3aeb3a9f1e108bf3f044"
+    },
+    {
+      "file": "windows-after-activate.json",
+      "byteCount": 627,
+      "sha256": "c177054afbf348e7b44ad19a07f57cbc3c47713125d300ae09b1e0adb23d8c29"
+    }
+  ],
+  "publicFiles": [
+    {
+      "file": "summary.json",
+      "byteCount": 4525,
+      "sha256": "fb955b4a91f40f193514b46b6cc9f755746a12f5a242ecaa57b3196f3bf1daa8"
+    },
+    {
+      "file": "prepared-before-normal-exit.png",
+      "byteCount": 177742,
+      "sha256": "7c6046c9995ae327a861ab027be9e1c509eef303c2a6acdb8e1a0026c6ed6924"
+    },
+    {
+      "file": "updated105-main.png",
+      "byteCount": 201498,
+      "sha256": "977a494979d114ba54de56ba012d277d0eed42145a4b23aa658f10d88396db40"
+    }
+  ],
+  "firstWordingAssertionFailurePreserved": true
+}
