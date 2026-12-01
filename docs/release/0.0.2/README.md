@@ -2,14 +2,14 @@
 
 ## Current state
 
-IN DEVELOPMENT / NATIVE VALIDATION. No 0.0.2 production release or update feed has been published.
+IN DEVELOPMENT / NATIVE VALIDATION. No 0.0.2 production release or update feed has been published. A signed, notarized c5 candidate exists; two subsequently confirmed desktop defects require a new candidate before final qualification.
 
 - Branch: `feature/0.0.2-experience-v24`; base: `5f0ad2d5c5363f1e3dffe1e86cc1e50ff1190861`.
 - Independent draft PR: https://github.com/haohongfei2001-png/nearpane/pull/40.
 - Confirmed production baseline: 0.0.1 (105), source `530027fb992a1f756993a199c39c6441d1095805`, merged PR #35; formal release `nearpane-v0.0.1`.
 - Public `https://nearpane.com/release.json` read back on 2026-12-01: GO, build 105; DMG SHA-256 `a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8`. The installed App remains 105; its process has now exited normally after the recovery investigation below.
 - V2.4 implementation and design files are committed. Product qualification is recorded by individual native checks; this does not label the complete design or a public 107 package as already verified.
-- Candidate build reserved: 107. Build 106 is used by a separate unpublished R4 0.1.0 engineering candidate. PR #16 and its branch remain separate.
+- Unpublished candidate build: 107. Build 106 is used by a separate unpublished R4 0.1.0 engineering candidate. PR #16 and its branch remain separate.
 - Distribution preset stays Music Board preinstalled/enabled for new users; Screenshot and Files optional; no experimental Spaces, Saytile or Notes in the public catalog.
 
 ## Implemented changes under validation
@@ -31,9 +31,20 @@ The complete [V2.4 authority](../../../design/NEARPANE-VISUAL-AUTHORITY.md), [in
 
 Geometry is unified at 44pt thickness, 32pt controls, 6pt spacing/insets, 14pt radius, 44pt expanded header and 180ms motion. Fresh profiles enable fullscreen tools; legacy missing preferences and explicit capture opt-outs stay closed until a deliberate new choice. Existing scope exclusions and the owner-confirmed mature boards remain authoritative.
 
-## Actual verification checkpoint — 2026-12-01
+## Current verification checkpoint — 2026-12-02 (Asia/Shanghai)
 
-### Latest observed results
+- Frozen source `c5beef23271085d1608b7901da2d30a40e24465e` produced an original Developer ID App, signed modules and stapled DMG. App, LyricTile and DMG notarization were accepted; Gatekeeper passed. [Original package and clean-install evidence](development-evidence/candidate-c5beef23-install-46691285569/review.md) preserves exact hashes, Apple receipts and limitations. The engineering draft is private; it is not the formal Host release.
+- CI [46691285569](https://github.com/haohongfei2001-png/nearpane/actions/runs/46691285569) installed that exact candidate on a fresh macOS 26 runner, completed the standard first-open confirmation, observed real launch and profile ownership, then verified normal exit, restart and retained module/profile state. Both exits had kernel status zero. The initial Open timeout is preserved; this does not qualify real playback, browser attachment, upgrade or first-time permission recovery.
+- [c5 native regression](development-evidence/native-c5beef23/review.md) completed 96/96 checks after correcting the collapsing rail's content anchor. The earlier [34eec native run](development-evidence/native-34eec9a7/review.md) completed 107/107 including the actual empty-desktop return on the authorized Mac. Native keyframes, state images and their actual coverage are retained; these DEBUG runs use an authored paused music fixture.
+- The original signed c5 Host's menu glyph and actual Modules navigation were separately inspected on macOS 27. The system overflow control was the reason earlier small crops captured an arrow instead of Nearpane. The real menu opened, its Modules action selected the existing main window, and the system overflow setting was restored. This does not retroactively change the earlier failed visual receipts or qualify every menu action.
+- Ordinary signed boundary attempt 03 stopped on the harness's literal `/tmp` versus `/private/tmp` comparison. Separate normal cleanup subsequently observed kernel exit zero, an empty recovery journal and both owned windows restored to their exact original AX/CG geometry. Attempt 04 passed the corrected startup but exposed a real pending-write convergence defect; its FAIL remains unchanged. Its normal UI cleanup restored all temporarily hidden applications and the original Stage Manager setting.
+- The convergence fix now confirms only this worker's durably prepared adjustment after two stable ordinary AX/CG observations, clearing pending phases without retiring the original recovery obligation. Its focused Swift tests and a new ordinary signed run are pending.
+- CI [46695963703](https://github.com/haohongfei2001-png/nearpane/actions/runs/46695963703) identified an actual Apple-signed Dock canvas as the sole covering empty-desktop surface. The [raw owner proof and failure scope](development-evidence/ci-c896-dock-canvas.md) are preserved. A narrow presentation-only compatibility fix is implemented; native qualification is pending. The same run's separate target-identity guard failure now has precise DEBUG predicate diagnostics, without a relaxed guard.
+- Final module download, actual music/file/browser increments, private update, the replacement signed candidate and public release gates remain open. The production website and signed update feed remain on 105.
+
+## Earlier verification checkpoints — retained with their original scope
+
+### Earlier native results
 
 - `b4db9603b7c814e7ee4ff8f78d234cbd1a5b5ed0`: the primary fullscreen interactions again completed; the optional empty-desktop return remained **FAIL** because the actual reader supplied no positive empty-display proof. The [unchanged original receipts](development-evidence/native-b4db9603/review.md) record zero work windows, `observation=unknown`, and no ordinary panel. The corrected cleanup did observe all nine temporarily hidden applications visible again across RunLoop turns. The separate menu-only run also remains **FAIL / UNQUALIFIED** before pixel capture because an intersecting surface was not authenticated. New bounded diagnostics retain the exact raw surface blocker without changing admission rules.
 - CI `46670395141` stopped at the source gate before native work: the menu-only verifier had duplicated an Apple WindowServer identity path. The verifier now reuses the existing Apple owner check; no source-gate exception was added, and all 20 dependency-gate tests pass. New native results remain pending.
@@ -43,7 +54,7 @@ Geometry is unified at 44pt thickness, 32pt controls, 6pt spacing/insets, 14pt r
 - Local source `e089ffb3` completed **60 changed-path tests in 22 suites**; `9c344245` completed **32 focused recovery/dispatch/AX tests in 5 suites**. The [log-bound receipts](development-evidence/source-tests-followup.json) retain exact log sizes/hashes and scope. The latter includes the new Mission Control/App Exposé recovery protection. Model tests do not qualify actual recovery of a signed 107 process.
 - macOS 26 CI `46656692061` on `e089ffb3` confirmed the read-only AX window-number compatibility fix using an actual independent ordinary/fullscreen target. It reached actual rail interaction and expansion, then failed the missing expanded AX group. A later native Mac run above verified that specific group fix; other CI and product scopes remain separate.
 - The legacy 105 recovery investigation is [recorded precisely](development-evidence/legacy-105-recovery-observation.md): its journal retired while Chrome retained the adjusted width, one explicit identity-bound manual AX resize restored the original geometry, then 105 exited normally. This is **not automatic recovery PASS**. The daily profile's original effective avoidance preference must be restored through normal UI when the successor takes over.
-- [Release execution](RELEASE-EXECUTION.md) now binds the existing signing/notary inputs and an isolated home for private update rehearsal. **No formal 107 App/DMG has yet been signed, notarized, installed through Sparkle or publicly released.**
+- At this earlier checkpoint, [release execution](RELEASE-EXECUTION.md) had only bound the signing/notary inputs and isolated home. Signing and notarization were subsequently completed for c5 as recorded above; Sparkle upgrade and public release remain pending.
 
 ### Earlier checkpoints, retained with their original scope
 
