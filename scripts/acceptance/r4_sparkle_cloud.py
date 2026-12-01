@@ -334,6 +334,15 @@ def active_job(run_id):
         and run["status"] == "in_progress",
         "Require the actual running original PR measurement job",
     )
+    head = run["head_sha"]
+    require(re.fullmatch("[0-9a-f]{40}", head), "Missing hosted harness revision")
+    for relative in (".github/workflows/r4-private-sparkle.yml", "scripts/acceptance/r4_sparkle_cloud.py"):
+        reviewed = upgrade.cmd("git", "-C", ROOT, "hash-object", ROOT / relative).decode().strip()
+        actual = git_api(f"contents/{relative}?ref={head}")
+        require(
+            actual["type"] == "file" and actual["sha"] == reviewed,
+            "Hosted job does not use this reviewed renewal and measurement implementation",
+        )
     jobs = git_api(f"actions/runs/{run_id}/jobs")["jobs"]
     matched = [
         j
