@@ -31,8 +31,15 @@
     const surface = $(".mac-workspace");
     surface.animate([{opacity:0.70,transform:"translateY(3px)"},{opacity:1,transform:"translateY(0)"}],{duration:220,easing:"ease-out"});
   }
-  $$(".space-row").forEach(b => b.addEventListener("click", () => selectSpace(Number(b.dataset.space))));
-  $("#try-space").addEventListener("click", () => selectSpace(activeSpace+1));
+  $(".space-row").forEach(b => b.addEventListener("click", () => selectSpace(Number(b.dataset.space))));
+  $(".hero-panel-space").forEach(b => b.addEventListener("click", () => {
+    selectSpace(Number(b.dataset.space));
+    notify("已选择" + workspaceText[Number(b.dataset.space)].desc);
+  }));
+  $("#try-space").addEventListener("click", () => {
+    selectSpace(activeSpace+1);
+    notify("已切换到" + workspaceText[activeSpace].desc);
+  });
   $("#toggle-voice").addEventListener("click", () => {
     listening = !listening;
     const button = $("#toggle-voice");
