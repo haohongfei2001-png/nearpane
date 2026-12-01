@@ -5,6 +5,7 @@ import RiftletCore
 import RiftletAdapters
 import RiftletCapture
 import RiftletUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct TrayPress {
@@ -34,6 +35,9 @@ public final class TrayModule: HostModule {
     private(set) var archiveOpening = false
     @ObservationIgnored private var archiveTask: Task<Void, Never>?
     @ObservationIgnored private var archiveDrain: Task<Void, Never>?
+    @ObservationIgnored var moveArchiveFileToTrash: @Sendable (URL) throws -> Void = { url in
+        try FileManager.default.trashItem(at: url, resultingItemURL: nil)
+    }
     @ObservationIgnored private var acceptedRows: [UUID: Int64] = [:]
     @ObservationIgnored private var settle: Task<Void, Never>?
     @ObservationIgnored private var observe: Task<Void, Never>?
@@ -95,14 +99,47 @@ public final class TrayModule: HostModule {
         guard active, let fileStore else { return }
         let generation = fileGeneration
         fileImports += 1
-        defer {
-            fileImports -= 1
-            if fileImports == 0 {
-                let waiters = importWaiters
-                importWaiters.removeAll()
-                for waiter in waiters { waiter.resume() }
+        defer { finishFileImport() }
+        await saveFiles(urls, to: fileStore, generation: generation)
+    }
+
+    /// Accept the complete drop before its providers resolve. A slow Finder
+    /// provider must not let an update or module stop discard later files from
+    /// an already accepted drop, nor report success while nothing was saved.
+    @discardableResult public func importDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+        guard active, let fileStore else { return false }
+        let candidates = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !candidates.isEmpty else { return false }
+        let generation = fileGeneration
+        fileImports += 1
+        Task {
+            defer { finishFileImport() }
+            var urls: [URL] = []
+            for provider in candidates {
+                let url: URL? = await withCheckedContinuation { resume in
+                    provider.loadDataRepresentation(forTypeIdentifier: UTType.fileURL.identifier) { data, _ in
+                        let resolved = data.flatMap { URL(dataRepresentation: $0, relativeTo: nil) }
+                        resume.resume(returning: resolved?.isFileURL == true ? resolved : nil)
+                    }
+                }
+                if let url { urls.append(url) }
+                else if active, generation == fileGeneration { generalIssue = "未能读取拖入的文件，请重新拖入。" }
             }
+            await saveFiles(urls, to: fileStore, generation: generation)
         }
+        return true
+    }
+
+    private func finishFileImport() {
+        fileImports -= 1
+        if fileImports == 0 {
+            let waiters = importWaiters
+            importWaiters.removeAll()
+            for waiter in waiters { waiter.resume() }
+        }
+    }
+
+    private func saveFiles(_ urls: [URL], to fileStore: any TrayFileStorage, generation: UInt64) async {
         for url in urls where url.isFileURL {
             do { _ = try await fileStore.save(url) }
             catch { if active, generation == fileGeneration { generalIssue = "文件未保存：" + error.localizedDescription } }
@@ -710,7 +747,7 @@ public final class TrayModule: HostModule {
     public func captureFromFullscreen() {
         guard active, connected, captureEntry, CGPreflightScreenCaptureAccess() else { return }
         dismissBoardAttachmentFeedback()
-        owner?.capture(.system)
+        owner?.capture(defaultCapture)
     }
     func thumbnail(_ row: AssetRecord, pixels: Int, completion: @escaping (CGImage?) -> Void) {
         guard let owner else { completion(nil); return }
@@ -739,6 +776,44 @@ public final class TrayModule: HostModule {
         guard await archiveOriginalData(asset, session: session) != nil,
               session == archiveSession, let owner = owner ?? archiveOwner else { return nil }
         return owner.root.appendingPathComponent("media", isDirectory: true).appendingPathComponent(asset.fileName)
+    }
+
+    /// Explicit archive deletion moves our verified original to the system
+    /// Trash. It does not erase the immutable transfer audit or external files.
+    @discardableResult func deleteArchiveImage(_ record: AssetRecord, session: UUID) async -> Bool {
+        guard session == archiveSession, let owner = owner ?? archiveOwner else { return false }
+        let move = moveArchiveFileToTrash
+        do {
+            try await owner.performWork {
+                guard await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil else {
+                    throw CocoaError(.fileReadCorruptFile)
+                }
+                try await owner.store.retireUserSelectedMedia(record.id, revision: record.visibilityRevision, batch: UUID())
+                do {
+                    try await ScreenshotArchiveMedia.shared.trashOriginal(record.image, root: owner.root, using: move)
+                } catch {
+                    // Reinstate only when the original still exists with its
+                    // exact bytes. A move that completed before an error must
+                    // not leave a clickable record pointing to missing media.
+                    if await ScreenshotArchiveMedia.shared.originalBytes(record.image, root: owner.root) != nil {
+                        try await owner.store.reinstateMedia(record.id)
+                    }
+                    throw error
+                }
+                owner.thumbnails.clear()
+            }
+            if session == archiveSession {
+                archiveRevision &+= 1
+                if active, connected { await refresh() }
+            }
+            return true
+        } catch {
+            if session == archiveSession {
+                archiveRevision &+= 1
+                if active, connected { await refresh() }
+            }
+            return false
+        }
     }
     func archiveRestoration(_ record: AssetRecord, session: UUID) async -> String? {
         guard session == archiveSession, let owner = owner ?? archiveOwner else { return nil }

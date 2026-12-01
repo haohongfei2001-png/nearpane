@@ -64,23 +64,24 @@ actor TrayFileStore: TrayFileStorage {
 }
 
 enum TrayContentSlot: Equatable, Hashable {
-    case shot(UUID), camera, folder, file(UUID), spacer
+    case shot(UUID), camera, file(UUID), spacer
 
     static func visible(shots: [UUID], files: [UUID], camera: Bool, capacity: Int = 4) -> [Self] {
         let limit = min(4, max(2, capacity))
         let images = shots.map(Self.shot), docs = files.map(Self.file)
         let entry: [Self] = camera ? [.camera] : []
         if images.isEmpty {
-            return docs.isEmpty ? entry + [.folder] : entry + Array(docs.prefix(limit - entry.count).reversed())
+            return entry + Array(docs.prefix(limit - entry.count).reversed())
         }
         if docs.isEmpty {
-            let preferred = images + entry + [.folder]
-            return preferred.count <= limit ? preferred : Array(images.prefix(limit - entry.count)) + entry
+            return Array(images.prefix(limit - entry.count)) + entry
         }
-        if limit == 2 { return [images[0], docs[0]] }
+        // The one-row layout must retain the real camera/cancel cell. Extra
+        // files remain in the same continuous warehouse below the latest row.
+        if limit == 2 { return camera ? [images[0], .camera] : [images[0], docs[0]] }
         let count = min(images.count, limit - entry.count - 1)
         let remaining = limit - count - entry.count
         let tail = Array(docs.prefix(remaining).reversed())
-        return Array(images.prefix(count)) + entry + (tail.count < remaining ? [.folder] : []) + tail
+        return Array(images.prefix(count)) + entry + tail
     }
 }

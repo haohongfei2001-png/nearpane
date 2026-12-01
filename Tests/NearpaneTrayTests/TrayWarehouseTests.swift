@@ -60,7 +60,7 @@ struct TrayWarehouseTests {
         let store = try QueueStore(databaseURL: root.appendingPathComponent("queue.sqlite"), mode: .simulation)
         let tray = module(root, store: store)
         try tray.start(); await tray.connect()
-        #expect(tray.slots == [.camera, .folder] && tray.rowCount == 1)
+        #expect(tray.slots == [.camera] && tray.rowCount == 1)
         var newest: UUID?
         for index in 0..<40 {
             let added = image(index, at: Date())
@@ -78,7 +78,7 @@ struct TrayWarehouseTests {
 
     @Test func pixelAnchorSurvivesNewArrivalsAndExpiredLatestBlockWithoutPaging() throws {
         let ids = (0..<30).map { _ in UUID() }
-        let original = TrayWarehouseScrollGeometry(slots: [.shot(ids[1]), .shot(ids[0]), .camera, .folder] + ids.dropFirst(2).map(TrayContentSlot.shot),
+        let original = TrayWarehouseScrollGeometry(slots: [.shot(ids[1]), .shot(ids[0]), .camera, .spacer] + ids.dropFirst(2).map(TrayContentSlot.shot),
             cell: .init(width: 111, height: 63), gap: 6, padding: 6)
         let offset: CGFloat = 314.25
         let anchor = try #require(original.anchor(at: offset))
@@ -87,7 +87,7 @@ struct TrayWarehouseTests {
         let afterArrival = try #require(withArrival.offset(for: anchor))
         #expect(withArrival.anchor(at: afterArrival)?.slot == anchor.slot)
         #expect(abs((withArrival.anchor(at: afterArrival)?.offsetWithinRow ?? 0) - anchor.offsetWithinRow) < 0.001)
-        let expired = TrayWarehouseScrollGeometry(slots: [.camera, .folder] + ids.map(TrayContentSlot.shot),
+        let expired = TrayWarehouseScrollGeometry(slots: [.camera, .spacer] + ids.map(TrayContentSlot.shot),
             cell: original.cell, gap: 6, padding: 6)
         #expect(expired.anchor(at: try #require(expired.offset(for: anchor)))?.slot == anchor.slot)
         #expect(original.anchor(at: 0) == nil && original.anchor(at: 8.25) != original.anchor(at: 16.5))
@@ -95,7 +95,7 @@ struct TrayWarehouseTests {
 
     @Test func singleHistoricalImageKeepsItsSizeAndScrollPositionWhenTheEmptyBoardExpands() throws {
         let shot = TrayContentSlot.shot(UUID())
-        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .folder, shot],
+        let geometry = TrayWarehouseScrollGeometry(slots: [.camera, .spacer, shot],
             cell: .init(width: 111, height: 63), gap: 6, padding: 6, compactEntryHeight: 40)
         let scrolled: CGFloat = 12.5
         let anchor = try #require(geometry.anchor(at: scrolled))
@@ -107,7 +107,7 @@ struct TrayWarehouseTests {
         #expect(geometry.rowTop(1) - historyOffset == 6)
         #expect(geometry.rowTop(0) + geometry.firstRowHeight <= historyOffset)
         // With no history, the compact board has no phantom extra page.
-        let empty = TrayWarehouseScrollGeometry(slots: [.camera, .folder], cell: geometry.cell,
+        let empty = TrayWarehouseScrollGeometry(slots: [.camera], cell: geometry.cell,
             gap: 6, padding: 6, compactEntryHeight: 40)
         #expect(empty.documentHeight(viewport: 52, hasOverflow: false) == 52)
     }
@@ -128,7 +128,7 @@ struct TrayWarehouseTests {
         let ids = (0..<16).map { _ in UUID() }, incoming = UUID()
         let original: [TrayContentSlot] = [.shot(ids[2]), .shot(ids[1]), .shot(ids[0]), .camera] + ids.dropFirst(3).map(TrayContentSlot.shot)
         let arrival: [TrayContentSlot] = [.shot(ids[1]), .shot(ids[0]), .shot(incoming), .camera] + ids.dropFirst(2).map(TrayContentSlot.shot)
-        let expired: [TrayContentSlot] = [.camera, .folder, .shot(incoming)] + ids.map(TrayContentSlot.shot)
+        let expired: [TrayContentSlot] = [.camera, .spacer, .shot(incoming)] + ids.map(TrayContentSlot.shot)
         func update(_ slots: [TrayContentSlot], compact: CGFloat? = nil, height: CGFloat = 144) {
             coordinator.update(TrayWarehouseScroll(module: tray, slots: slots, viewport: NSSize(width: 240, height: height),
                 cell: NSSize(width: 111, height: 63), columnGap: 6, rowGap: 6, padding: 6,

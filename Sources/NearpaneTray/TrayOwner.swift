@@ -122,6 +122,10 @@ final class TrayOwner {
         // An explicit connection owns the original lock: finish already-journaled local imports
         // before projecting the queue. Never reinterpret an interrupted external transfer as a new click.
         if recoverImports {
+            // A terminated explicit delete may have committed retirement just
+            // before moving the file. Recover the unchanged original instead
+            // of hiding it forever; moved files remain retired in the Trash.
+            try await owner.importer.reconcileInterruptedMoves()
             let recovered = try await owner.importer.recover()
             if !recovered.invalid.isEmpty || !recovered.missing.isEmpty {
                 report("部分截图缺失或无法校验，已保留原记录。")

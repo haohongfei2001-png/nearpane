@@ -1,18 +1,39 @@
 --- a/QueueStore.swift
 +++ b/QueueStore.swift
-@@ -134,7 +134,7 @@
- 
-     /// Complete a UI click before any asynchronous target lookup. Upload
-     /// receipts describe the operation and never decide where this row lives.
+@@ -98,0 +99,26 @@
++    /// Only an explicit archive action retires a currently visible capture.
++    /// Keep immutable media/operation history; the caller moves only our copy
++    /// into Trash, then normal interrupted-move recovery can reinstate it.
++    public func retireUserSelectedMedia(_ id: UUID, revision: Int64, batch: UUID) throws {
++        try database.transaction {
++            guard !selectionReservations.contains(id), trayReservations[id] == nil,
++                  let record = try asset(id: id), record.visibilityRevision == revision,
++                  record.status != .transferring, record.status != .unknown,
++                  try !isRetiredMedia(id),
++                  try database.rows("""
++                    SELECT 1 FROM operations o WHERE o.asset_id=? AND o.phase NOT IN ('succeeded','failed')
++                    AND NOT (o.id!=? AND EXISTS (SELECT 1 FROM handled_attachments h WHERE h.operation_id=o.id))
++                    LIMIT 1
++                    """, [id.uuidString, record.activeOperationID?.uuidString ?? ""]).isEmpty else {
++                throw RiftletError.invalidTransition
++            }
++            if mode == .production, try database.rows("PRAGMA user_version").first?.first == "4" {
++                try database.execute("PRAGMA user_version = 5")
++            }
++            try database.execute("INSERT INTO retired_media(asset_id,batch) VALUES(?,?)", [id.uuidString, batch.uuidString])
++            // The original visibility remains recoverable if a move fails or
++            // the user later restores the file. Fence all stale pointer leases.
++            try database.execute("UPDATE assets SET visibility_revision=visibility_revision+1 WHERE id=?", [id.uuidString])
++        }
++    }
++
+@@ -117 +143 @@
+-        let filter = includeUsed ? "WHERE id NOT IN (SELECT asset_id FROM retired_media)" : "WHERE visibility='visible'"
++        let filter = "WHERE id NOT IN (SELECT asset_id FROM retired_media)" + (includeUsed ? "" : " AND visibility='visible'")
+@@ -137 +163 @@
 -    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool) throws -> TraySelection {
 +    public func beginTraySelection(assetID: UUID, expectedRevision: Int64, fromHistory: Bool, entireWarehouse: Bool = false) throws -> TraySelection {
-         guard trayReservations[assetID] == nil, !selectionReservations.contains(assetID) else {
-             throw RiftletError.invalidTransition
-         }
-@@ -147,10 +147,19 @@
-             // or cancelled confirmation cannot turn that into a fresh-draft selection.
-             let requiredPredecessor = !fromHistory && original?.phase.isUnresolved == true ? original?.id : nil
-             if fromHistory {
+@@ -150,4 +176,13 @@
 -                guard expectedRevision == record.visibilityRevision,
 -                      try !database.rows("SELECT 1 WHERE ? IN (SELECT id FROM assets WHERE " + recentTrayPredicate + ")",
 -                                         [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
@@ -30,6 +51,5 @@
 +                                             [assetID.uuidString, String(Self.trayHistoryCapacity)]).isEmpty else {
 +                        throw RiftletError.invalidTransition
 +                    }
-                 }
-             } else {
-                 let selectedVisible = record.visibility == .visible && expectedRevision == record.visibilityRevision
+@@ -306,0 +342 @@
++            guard try !isRetiredMedia(id) else { throw RiftletError.invalidTransition }
