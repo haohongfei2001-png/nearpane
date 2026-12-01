@@ -11,11 +11,13 @@ import datetime
 import errno
 import fcntl
 import hashlib
+import importlib
 import json
 import os
 import platform
 from pathlib import Path
 import plistlib
+import pwd
 import re
 import select
 import shutil
@@ -30,6 +32,9 @@ HOST = "com.holdsnow.nearpane.alpha"
 TEAM = "ZB9D4T66QB"
 LYRICS = "com.holdsnow.nearpane.lyrictile"
 RIFTLET = "com.holdsnow.nearpane.riftlet"
+SPACES = "com.holdsnow.nearpane.desktop"
+R4_VERSION, R4_BUILD = "0.1.0", "106"
+R4_FEED = "https://nearpane.com/updates/nearpane/appcast.xml"
 SCRIPTS = Path(__file__).resolve().parent
 RELEASE_IDENTITY = plistlib.loads((SCRIPTS.parents[1] / "Resources/Info.plist").read_bytes())
 VERSION = RELEASE_IDENTITY["CFBundleShortVersionString"]
@@ -57,28 +62,64 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
+def r4_mode(args):
+    return getattr(args, "mode", "installation-smoke") == "r4-installation-smoke"
+
+
 def fixed_draft_asset(release, args):
     require(release["draft"] is True and release["prerelease"] is True and release["published_at"] is None,
             "Only an unpublished engineering draft may be used")
-    require(release["tag_name"].startswith("nearpane-engineering-" + VERSION + "-") and
-            release["target_commitish"] == args.expected_source, "Draft source/tag mismatch")
+    version, build = (R4_VERSION, R4_BUILD) if r4_mode(args) else (VERSION, BUILD)
+    require(release["target_commitish"] == args.expected_source, "Draft source mismatch")
+    if r4_mode(args):
+        tag = f"nearpane-engineering-r4-install-{version}-{build}-{args.expected_source[:12]}"
+        require(release["id"] == args.release_id and args.release_id != 462419585 and release["tag_name"] == tag
+                and len(release["assets"]) == 1, "R4 requires the dedicated single-DMG draft for this exact source")
+    else:
+        require(release["tag_name"].startswith("nearpane-engineering-" + version + "-"), "Draft tag mismatch")
     matches = [item for item in release["assets"] if item["id"] == args.asset_id]
     require(len(matches) == 1, "Fixed asset ID is not in this draft")
     asset = matches[0]
-    require(asset["name"] == f"Nearpane-{VERSION}-{BUILD}-arm64.dmg" and
+    require(asset["name"] == f"Nearpane-{version}-{build}-arm64.dmg" and
             asset["state"] == "uploaded" and type(asset["size"]) is int and 0 < asset["size"] <= 512 * 1024 * 1024,
             "Expected the current release's final arm64 DMG, never an unnotarized artifact")
-    require(not asset.get("digest") or asset["digest"] == "sha256:" + args.sha256,
+    require((not r4_mode(args) and not asset.get("digest")) or asset.get("digest") == "sha256:" + args.sha256,
             "Server asset digest differs from the explicit input")
     return asset
 
 
-def validate_app_identity(info, source):
+def validate_app_identity(info, source, *, r4=False):
+    version, build = (R4_VERSION, R4_BUILD) if r4 else (VERSION, BUILD)
     require((info["CFBundleIdentifier"], info["CFBundleShortVersionString"], info["CFBundleVersion"])
-            == (HOST, VERSION, BUILD), "App identity differs from the fixed asset")
+            == (HOST, version, build), "App identity differs from the fixed asset")
     require(info.get("NearpaneSourceRevision") == source and
-            info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == VERSION,
+            info.get("NearpaneSourceState") == "clean" and info.get("NearpaneReleasePreset") == version,
             "App source/preset differs from the expected candidate")
+
+
+def r4_catalog(catalog, frozen):
+    rows = catalog["modules"]
+    require(catalog.get("format") == 1 and catalog.get("hostBuild") == int(R4_BUILD)
+            and len(rows) == 3 and {r["id"] for r in rows} == {LYRICS, RIFTLET, SPACES}
+            and all(r["preinstalled"] is (r["id"] == LYRICS) and r["teamID"] == TEAM for r in rows)
+            and sorted(rows, key=lambda r: r["id"]) == sorted(frozen["modules"], key=lambda r: r["id"]),
+            "Signed R4 catalog or preinstall set differs from frozen candidate")
+
+
+def r4_artifact(package, args):
+    name = f"Nearpane-{R4_VERSION}-{R4_BUILD}-arm64.dmg"
+    require((package.get("version"), package.get("build"), package.get("sourceRevision"),
+             package.get("sourceState"), package.get("signing")) ==
+            (R4_VERSION, int(R4_BUILD), args.expected_source, "clean", "DEVELOPER_ID")
+            and package["artifacts"][name]["sha256"] == args.sha256
+            and type(package["artifacts"][name]["byteCount"]) is int and package["artifacts"][name]["byteCount"] > 0
+            and type(package["app"]["stageEngineABI"]) is int and package["app"]["stageEngineABI"] == 1
+            and package["installer"]["appStapled"] is True
+            and all(re.fullmatch(r"[a-f0-9]{64}", package["app"][k]) for k in
+                    ("bundleTreeSHA256", "executableSHA256", "spacesWorkerSHA256"))
+            and re.fullmatch(r"[a-f0-9]{40}", package["app"]["hostCDHash"]),
+            "Fixed original Developer ID R4 package evidence differs from the requested source or DMG")
+    return package["artifacts"][name]
 
 
 class Smoke:
@@ -89,14 +130,15 @@ class Smoke:
         self.output.mkdir(parents=True, mode=0o700)
         self.work = Path(os.environ["RUNNER_TEMP"]).resolve() / ("nearpane-install-" + uuid.uuid4().hex)
         self.work.mkdir(mode=0o700)
-        self.app = self.work / "Applications/Nearpane.app"
+        self.r4 = r4_mode(args)
+        self.app = Path("/Applications/Nearpane.app") if self.r4 else self.work / "Applications/Nearpane.app"
         self.observer = self.work / "install-observe"
         self.session = self.work / "session"
         self.catalog = None
         self.support = None
         self.active_identity = None
         self.runtime_app = None
-        self.version, self.build = VERSION, BUILD
+        self.version, self.build = (R4_VERSION, R4_BUILD) if self.r4 else (VERSION, BUILD)
         self.confirmation_attempted = False
         self.cdhash = None
         self.console_ready = False
@@ -165,10 +207,33 @@ class Smoke:
                                              "-o", target], timeout=120)
 
     def preflight(self):
+        if self.r4:
+            require(os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted" and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
+                    and self.app.parent.resolve(strict=True) == self.app.parent and not os.path.lexists(self.app),
+                    "R4 installation requires a fresh hosted runner and an absent canonical /Applications/Nearpane.app")
+            frozen = self.args.frozen_source.resolve(strict=True)
+            require(self.run("frozen_source_revision", ["git", "-C", frozen, "rev-parse", "HEAD"]).stdout.decode().strip() == self.args.expected_source
+                    and not self.run("frozen_source_changes", ["git", "-C", frozen, "status", "--porcelain"]).stdout.strip(),
+                    "R4 installation requires the exact clean source for the signed payload")
+            sys.path.insert(0, str(SCRIPTS.parent))
+            self.release = importlib.import_module("public-release")
+            require(self.release.release_versions.reviewed_preset(frozen) == (R4_VERSION, int(R4_BUILD)),
+                    "Frozen source declares a different R4 preset")
+            self.channel = json.loads((frozen / "Dependencies/nearpane-update-channel.json").read_bytes())
+            require(self.channel["feedURL"] == R4_FEED and self.channel["bundleIdentifier"] == HOST, "Frozen update channel differs")
+            relative = f"engineering/verification/independent-stage/r4-106-signed-{self.args.expected_source[:8]}/package-verification.json"
+            data = self.run("original_signed_package_receipt", ["git", "-C", SCRIPTS.parents[1], "show", "HEAD:" + relative], log=False).stdout
+            self.package = json.loads(data)
+            self.artifact = r4_artifact(self.package, self.args)
+            self.receipt["packageReceiptSHA256"] = hashlib.sha256(data).hexdigest()
+            self.receipt["installationMode"] = self.args.mode
         self.build_observers()
         observed = self.observe("fresh-runner", preflight=True)
         require(observed["osMajor"] == 26 and platform.machine() == "arm64", "Expected an actual macOS 26 Apple silicon runner")
         require(Path(os.environ["HOME"]).resolve() == Path(observed["home"]).resolve(), "Runner home mismatch")
+        if self.r4:
+            require(Path(pwd.getpwuid(os.getuid()).pw_dir).resolve() == Path(observed["home"]).resolve(),
+                    "R4 requires the login account's original system home")
         require(observed["cleanProductState"] is True, "Runner already has product data, applications or GUI processes")
         # NSWorkspace omits non-GUI helpers. Read executable names only, not user
         # command lines, and retain only product matches in the evidence.
@@ -190,6 +255,8 @@ class Smoke:
     def acquire(self):
         release = self.api("/releases/" + str(self.args.release_id))
         asset = fixed_draft_asset(release, self.args)
+        if self.r4:
+            require(asset["size"] == self.artifact["byteCount"], "Draft DMG size differs from the notarized original")
         dmg = self.work / asset["name"]
         # gh follows the authenticated API redirect without exposing the token in
         # command arguments or passing it to an arbitrary caller-supplied URL.
@@ -237,9 +304,16 @@ class Smoke:
             self.signature(enclosed, HOST)
             self.run("enclosed_app_staple", ["xcrun", "stapler", "validate", enclosed])
             info = plistlib.loads((enclosed / "Contents/Info.plist").read_bytes())
-            validate_app_identity(info, self.args.expected_source)
-            self.app.parent.mkdir(mode=0o700)
-            self.run("copy_to_task_owned_Applications", ["/usr/bin/ditto", enclosed, self.app], timeout=60)
+            validate_app_identity(info, self.args.expected_source, r4=self.r4)
+            if self.r4:
+                require(self.release.inventory_digest(enclosed) == self.package["app"]["bundleTreeSHA256"]
+                        and not os.path.lexists(self.app), "Enclosed R4 tree changed or an installation already exists")
+                # mkdir is an exclusive reservation. ditto can never merge into an earlier installation.
+                self.app.mkdir(mode=0o755)
+            else:
+                self.app.parent.mkdir(mode=0o700)
+            self.run("copy_to_canonical_Applications" if self.r4 else "copy_to_task_owned_Applications",
+                     ["/usr/bin/ditto", enclosed, self.app], timeout=60)
             require(digest(self.app / "Contents/MacOS/NearpaneHost") == digest(enclosed / "Contents/MacOS/NearpaneHost"),
                     "Installed executable changed")
         finally:
@@ -257,13 +331,48 @@ class Smoke:
         value = self.run("read_installed_quarantine", ["/usr/bin/xattr", "-p", "com.apple.quarantine", self.app], required=False)
         self.receipt["quarantine"]["installedAppValue"] = value.stdout.decode(errors="replace").strip() if value.returncode == 0 else None
         self.catalog = json.loads((self.app / "Contents/Resources/OfficialModules.json").read_bytes())
-        require(self.catalog["hostBuild"] == int(self.build) and
-                {item["id"] for item in self.catalog["modules"]} == {LYRICS, RIFTLET}, "Unexpected signed module catalog")
+        if self.r4:
+            self.verify_r4_install()
+        else:
+            require(self.catalog["hostBuild"] == int(self.build) and
+                    {item["id"] for item in self.catalog["modules"]} == {LYRICS, RIFTLET}, "Unexpected signed module catalog")
         self.receipt["installedApp"] = str(self.app)
         self.receipt["executableSHA256"] = digest(self.app / "Contents/MacOS/NearpaneHost")
         self.receipt["installedCDHash"] = self.cdhash
         self.receipt["checks"]["DeveloperIDStapleGatekeeperAndInstalledSource"] = "PASS"
         self.save()
+
+    def verify_r4_install(self):
+        frozen = self.package["app"]
+        info = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())
+        validate_app_identity(info, self.args.expected_source, r4=True)
+        r4_catalog(self.catalog, self.package)
+        helpers = self.app / "Contents/Helpers"
+        resources = self.app / "Contents/Resources"
+        music = next(r for r in self.catalog["modules"] if r["id"] == LYRICS)
+        require(self.release.inventory_digest(self.app) == frozen["bundleTreeSHA256"]
+                and digest(self.app / "Contents/MacOS/NearpaneHost") == frozen["executableSHA256"]
+                and self.cdhash == frozen["hostCDHash"]
+                and type(info.get("NearpaneStageEngineABI")) is int and info["NearpaneStageEngineABI"] == 1
+                and info.get("NearpaneStageEngineSourceRevision") == self.args.expected_source
+                and info.get("NearpaneStageEngineSourceState") == "clean"
+                and info.get("NearpaneSpacesEngineSHA256") == frozen["spacesWorkerSHA256"]
+                and not os.path.lexists(helpers / "NearpaneSpacesEngine")
+                and info.get("SUFeedURL") == R4_FEED and info.get("SUPublicEDKey") == self.channel["ed25519PublicKey"]
+                and [p.name for p in (resources / "BundledModules").iterdir()] == [music["archiveName"]]
+                and digest(resources / "BundledModules" / music["archiveName"]) == music["sha256"],
+                "Installed tree/Host, ABI, deferred worker pin, update identity or preinstalled payload differs")
+        helpers_signed = {}
+        for name, identifier in self.release.R4_HOST_HELPERS:
+            path = helpers / name
+            require(path.is_file() and not path.is_symlink() and digest(path) == info[name + "SHA256"], "R4 nested helper differs")
+            self.signature(path, identifier)
+            helpers_signed[name] = digest(path)
+        self.receipt["installedR4"] = {"treeSHA256": frozen["bundleTreeSHA256"], "ABI": info["NearpaneStageEngineABI"],
+            "spacesModuleWorkerSHA256": info["NearpaneSpacesEngineSHA256"], "workerBundledInHost": False,
+            "catalogModuleIDs": sorted(r["id"] for r in self.catalog["modules"]), "bundledIDs": [LYRICS],
+            "nestedHostHelpers": helpers_signed, "feed": R4_FEED, "canonicalPath": str(self.app)}
+        self.receipt["checks"]["sameOriginalSignedR4Package"] = "PASS"
 
     def read_json(self, path):
         require(path.resolve() == path, "Profile metadata follows an unexpected alias/link")
@@ -282,7 +391,9 @@ class Smoke:
         require((generation / "profile.version").read_bytes() == b"Nearpane P5.3\n", "Unexpected profile marker")
         config = self.read_json(generation / "Nearpane/host-configuration.json")
         modules = sorted(config["modules"], key=lambda value: value["id"])
-        require({entry["id"] for entry in modules} == {LYRICS, RIFTLET}, "Unexpected first-run module choices")
+        expected = {LYRICS, RIFTLET, SPACES} if self.r4 else {LYRICS, RIFTLET}
+        require({entry["id"] for entry in modules} == expected and (not self.r4 or len(modules) == len(expected)),
+                "Unexpected first-run module choices")
         require({entry["id"] for entry in modules if entry["enabled"]} == {LYRICS}, "Incorrect initial enabled modules")
         installed = generation / "Nearpane/Modules/Installed"
         require({path.name for path in installed.iterdir()} == {LYRICS}, "Unexpected first-run installed modules")
@@ -290,7 +401,15 @@ class Smoke:
         lyric = next(item for item in self.catalog["modules"] if item["id"] == LYRICS)
         require(receipt["id"] == LYRICS and receipt["archiveSHA256"] == lyric["sha256"] and
                 receipt["version"] == lyric["version"], "Installed music receipt differs from the signed catalog")
-        return {"root": str(root), "active": active, "moduleChoices": modules,
+        continuity = {}
+        if self.r4:
+            require(not os.path.lexists(root / "transaction.json") and generation.resolve(strict=True) == generation
+                    and [p.name for p in (root / "generations").iterdir()] == [active], "Unexpected active profile generation")
+            continuity = {"rootIdentity": [root.stat().st_dev, root.stat().st_ino],
+                          "generationIdentity": [generation.stat().st_dev, generation.stat().st_ino],
+                          "configurationSHA256": digest(generation / "Nearpane/host-configuration.json"),
+                          "indexSHA256": digest(root / "profile-index.json")}
+        return {**continuity, "root": str(root), "active": active, "moduleChoices": modules,
                 "musicInstallReceiptSHA256": digest(installed / LYRICS / "install-receipt.json"),
                 "musicArchiveSHA256": receipt["archiveSHA256"], "generationCount": len(list((root / "generations").iterdir()))}
 
@@ -363,7 +482,7 @@ class Smoke:
     def copy_arguments(self, command, target):
         return [self.session, command, target["pid"], target["birthSeconds"], target["birthMicros"],
                 target["bundleID"], target["bundlePath"], target["liveCDHash"], self.app,
-                self.args.expected_source, self.receipt["executableSHA256"], self.build, self.version]
+                self.args.expected_source, self.receipt["executableSHA256"], self.build, self.version] + (["r4-installation-smoke"] if r4_mode(self.args) else [])
 
     def bind_runtime_copy(self, label, observed):
         # A matching bundle ID is only a discovery hint. The native helper must
@@ -583,11 +702,22 @@ class Smoke:
         self.receipt["checks"]["restartProfileAndModulePersistence"] = "PASS"
         self.terminate("restart-normal-exit")
         self.receipt["checks"]["restartNormalExitAndWriterRelease"] = "PASS"
+        if self.r4:
+            probe = json.loads(self.run("installed_R4_ABI", [self.app / "Contents/MacOS/NearpaneHost", "--verify-stage-window-engine"], timeout=15).stdout)
+            expected = self.package["app"]["signedHostABIProbe"]
+            require(probe == expected and probe.get("abi") == 1 and probe.get("closed") is True
+                    and len(probe["engines"]) == 2 and {r["backend"] for r in probe["engines"]
+                    if r.get("unqualifiedWriteRefused") is True} == {"corner", "spaces"}, "Original ABI probe was not reproduced")
+            self.receipt["installedR4"]["signedHostABIProbe"] = probe
+            require(self.profile() == second and not self.writer_held(), "ABI verification changed the original profile")
+            self.receipt["checks"]["installedABIAndOriginalProfileAfterExit"] = "PASS"
         self.receipt["status"] = "PASS_CLEAN_INSTALL_START_RESTART"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("installation-smoke", "r4-installation-smoke"), default="installation-smoke")
+    parser.add_argument("--frozen-source", type=Path, help="exact clean source checkout of the R4 signed payload")
     parser.add_argument("--release-id", type=int, required=True)
     parser.add_argument("--asset-id", type=int, required=True)
     parser.add_argument("--sha256", required=True)
@@ -597,6 +727,8 @@ def main():
     require(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS") == "true" and
             os.environ.get("RUNNER_OS") == "macOS" and os.environ.get("GITHUB_REPOSITORY") == REPOSITORY,
             "This entry is restricted to this repository's fresh macOS Actions runner")
+    require(not r4_mode(args) or (args.frozen_source is not None and args.release_id != 462419585),
+            "R4 requires its dedicated single-asset draft and original clean source checkout")
     require(args.release_id > 0 and args.asset_id > 0 and re.fullmatch(r"[0-9a-f]{64}", args.sha256) and
             re.fullmatch(r"[0-9a-f]{40}", args.expected_source), "Invalid fixed artifact/source inputs")
     require(not os.environ.get("CFFIXED_USER_HOME") and

@@ -153,7 +153,8 @@ private struct Refusal: Error {
 
     static func installationCopy(_ args: [String], identity observed: Identity) throws -> [String: Any] {
         let environment = ProcessInfo.processInfo.environment
-        guard args.count == 12, environment["GITHUB_ACTIONS"] == "true",
+        let r4 = args.count == 13 && args.last == "r4-installation-smoke"
+        guard args.count == 12 || r4, environment["GITHUB_ACTIONS"] == "true",
               environment["GITHUB_REPOSITORY"] == "haohongfei2001-png/nearpane",
               environment["RUNNER_OS"] == "macOS", let runner = environment["RUNNER_TEMP"],
               environment["CFFIXED_USER_HOME"] == nil, !environment.keys.contains(where: { $0.hasPrefix("NEARPANE_") }),
@@ -163,15 +164,21 @@ private struct Refusal: Error {
               args[11].range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil,
               observed.bundleID == "com.holdsnow.nearpane.alpha" else { throw Refusal("freshCIInstallationArgumentsRequired") }
         let original = try canonical(args[7]), runtime = try canonical(observed.bundlePath)
-        let prefix = try canonical(runner) + "/nearpane-install-"
-        guard original.hasPrefix(prefix) else { throw Refusal("installedPathNotTaskOwned") }
-        let components = original.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
-        guard components.count == 3, components[0].count == 32,
-              components[0].allSatisfy({ "0123456789abcdef".contains($0) }),
-              components[1] == "Applications", components[2] == "Nearpane.app",
-              allowedRuntimePath(runtime, original: original,
-                                 temporary: try canonical(FileManager.default.temporaryDirectory.path)) else {
-            throw Refusal("runtimePathOutsideExactInstallationOrTranslocation")
+        if r4 {
+            guard environment["RUNNER_ENVIRONMENT"] == "github-hosted", environment["GITHUB_EVENT_NAME"] == "workflow_dispatch",
+                  args[10] == "106", args[11] == "0.1.0", args[7] == "/Applications/Nearpane.app",
+                  original == args[7], runtime == original else { throw Refusal("canonicalInstalledR4Required") }
+        } else {
+            let prefix = try canonical(runner) + "/nearpane-install-"
+            guard original.hasPrefix(prefix) else { throw Refusal("installedPathNotTaskOwned") }
+            let components = original.dropFirst(prefix.count).split(separator: "/", omittingEmptySubsequences: false)
+            guard components.count == 3, components[0].count == 32,
+                  components[0].allSatisfy({ "0123456789abcdef".contains($0) }),
+                  components[1] == "Applications", components[2] == "Nearpane.app",
+                  allowedRuntimePath(runtime, original: original,
+                                     temporary: try canonical(FileManager.default.temporaryDirectory.path)) else {
+                throw Refusal("runtimePathOutsideExactInstallationOrTranslocation")
+            }
         }
         let rule = "anchor apple generic and identifier \"com.holdsnow.nearpane.alpha\" and certificate leaf[subject.OU] = \"ZB9D4T66QB\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"
         for path in Set([original, runtime]) {

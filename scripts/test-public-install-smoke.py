@@ -2,6 +2,9 @@
 """Check fixed-candidate admission without downloading, opening or installing it."""
 import copy
 import importlib.util
+import json
+import tempfile
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -73,6 +76,78 @@ class InstallationCandidateAdmission(unittest.TestCase):
         self.assertEqual(command[2:8], [42, 10, 2, smoke.HOST, target["bundlePath"], "f" * 40])
         self.assertEqual(command[8:], [driver.app, self.args.expected_source, "e" * 64,
                                       smoke.BUILD, smoke.VERSION])
+
+
+class R4InstallationAdmission(unittest.TestCase):
+    def setUp(self):
+        self.args = SimpleNamespace(mode="r4-installation-smoke", expected_source="a" * 40,
+                                    release_id=81, asset_id=72, sha256="b" * 64)
+        self.asset = {"id":72, "name":"Nearpane-0.1.0-106-arm64.dmg", "state":"uploaded",
+                      "size":1024, "digest":"sha256:" + self.args.sha256}
+        self.release = {"id":81, "draft":True, "prerelease":True, "published_at":None,
+                        "tag_name":"nearpane-engineering-r4-install-0.1.0-106-aaaaaaaaaaaa",
+                        "target_commitish":self.args.expected_source, "assets":[self.asset]}
+        self.modules = [{"id":i, "preinstalled":i == smoke.LYRICS, "teamID":smoke.TEAM}
+                        for i in (smoke.LYRICS, smoke.RIFTLET, smoke.SPACES)]
+
+    def test_only_dedicated_single_original_dmg(self):
+        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args), self.asset)
+        for change in (lambda x:x.update(id=82), lambda x:x.update(tag_name="nearpane-engineering-0.0.1-105-candidate"),
+                       lambda x:x.update(tag_name=x["tag_name"]+"-other"), lambda x:x["assets"].append({"id":999}),
+                       lambda x:x["assets"][0].pop("digest"), lambda x:x.update(target_commitish="main")):
+            release = copy.deepcopy(self.release)
+            change(release)
+            with self.assertRaises(ValueError):
+                smoke.fixed_draft_asset(release, self.args)
+        self.args.release_id = self.release["id"] = 462419585
+        with self.assertRaises(ValueError):
+            smoke.fixed_draft_asset(self.release, self.args)
+
+    def test_r4_and_105_are_distinct_copy_routes(self):
+        info = {"CFBundleIdentifier":smoke.HOST,"CFBundleShortVersionString":"0.1.0","CFBundleVersion":"106",
+                "NearpaneSourceRevision":self.args.expected_source,"NearpaneSourceState":"clean","NearpaneReleasePreset":"0.1.0"}
+        smoke.validate_app_identity(info, self.args.expected_source, r4=True)
+        with self.assertRaises(ValueError):
+            smoke.validate_app_identity(info, self.args.expected_source)
+        driver = object.__new__(smoke.Smoke)
+        driver.session, driver.app, driver.args = Path("/helper"), Path("/Applications/Nearpane.app"), self.args
+        driver.build, driver.version, driver.receipt = "106","0.1.0",{"executableSHA256":"c"*64}
+        target = {"pid":10,"birthSeconds":123,"birthMicros":456,"bundleID":smoke.HOST,
+                  "bundlePath":str(driver.app),"liveCDHash":"d"*40}
+        self.assertEqual(driver.copy_arguments("inspect-installation-copy", target)[-3:],
+                         ["106","0.1.0","r4-installation-smoke"])
+
+    def test_frozen_r4_package_and_catalog_explicit(self):
+        package = {"version":"0.1.0","build":106,"sourceRevision":self.args.expected_source,"sourceState":"clean",
+                   "signing":"DEVELOPER_ID","artifacts":{self.asset["name"]:{"sha256":self.args.sha256,"byteCount":1024}},
+                   "app":{"stageEngineABI":1,"bundleTreeSHA256":"1"*64,"executableSHA256":"2"*64,
+                          "spacesWorkerSHA256":"3"*64,"hostCDHash":"4"*40},"installer":{"appStapled":True},"modules":self.modules}
+        self.assertEqual(smoke.r4_artifact(package,self.args)["byteCount"],1024)
+        for key,value in (("stageEngineABI",True),("spacesWorkerSHA256","missing"),("hostCDHash","bad")):
+            copy_ = copy.deepcopy(package);copy_["app"][key]=value
+            with self.assertRaises(ValueError):smoke.r4_artifact(copy_,self.args)
+        catalog={"format":1,"hostBuild":106,"modules":list(reversed(self.modules))}
+        smoke.r4_catalog(catalog,package)
+        for rows in (self.modules[:2],self.modules+[self.modules[0]],[{**r,"preinstalled":True} for r in self.modules]):
+            with self.assertRaises(ValueError):smoke.r4_catalog({**catalog,"modules":rows},package)
+
+    def test_cohort_profile_keeps_original_directory_and_only_bundled_music(self):
+        with tempfile.TemporaryDirectory() as td:
+            driver=object.__new__(smoke.Smoke);driver.r4=True;driver.support=Path(td).resolve()
+            root=driver.support/"Nearpane Alpha Profiles";active=str(uuid.uuid4());gen=root/"generations"/active
+            mod=gen/"Nearpane/Modules/Installed"/smoke.LYRICS;mod.mkdir(parents=True)
+            (root/"profile-index.json").write_text(json.dumps({"format":1,"active":active}))
+            (gen/"profile.version").write_bytes(b"Nearpane P5.3\n")
+            config=gen/"Nearpane/host-configuration.json"
+            config.write_text(json.dumps({"modules":[{"id":r["id"],"enabled":r["preinstalled"]} for r in self.modules]}))
+            driver.catalog={"modules":[{"id":smoke.LYRICS,"sha256":"a"*64,"version":"0.1.0"}]}
+            (mod/"install-receipt.json").write_text(json.dumps({"id":smoke.LYRICS,"archiveSHA256":"a"*64,"version":"0.1.0"}))
+            first=driver.profile()
+            self.assertEqual(first,driver.profile())
+            config.write_text(config.read_text().replace('"modules"', '"changed":true,"modules"'))
+            self.assertNotEqual(first,driver.profile())
+            (mod.parent/smoke.SPACES).mkdir()
+            with self.assertRaises(ValueError):driver.profile()
 
 
 if __name__ == "__main__":
