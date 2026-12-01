@@ -1,5 +1,6 @@
 """No update/network activity: exercise the restrictive hosted transport."""
 
+import base64
 import json
 from pathlib import Path
 import tempfile
@@ -56,6 +57,27 @@ class HostedFixtureTests(unittest.TestCase):
         ):
             with self.subTest(overrides=overrides), self.assertRaises(ValueError):
                 cloud.metadata_inputs(dict(self.meta, **overrides), self.source, 3, "0" * 64, 2)
+
+    def test_only_one_extra_baseline_for_the_assigned_job(self):
+        name = cloud.extra_name(self.source, 42)
+        extra = dict(self.packet, name=name, id=6)
+        combined = dict(self.meta, assets=[*self.meta["assets"], extra])
+        original, allowed = cloud.split_renewal(combined, self.source, 42)
+        self.assertEqual(original, self.meta)
+        self.assertEqual(allowed, extra)
+        foreign, _ = cloud.split_renewal(combined, self.source, 43)
+        with self.assertRaises(ValueError):
+            cloud.metadata_inputs(foreign, self.source, 3, "0" * 64, 2)
+        with self.assertRaises(ValueError):
+            cloud.split_renewal(dict(self.meta, assets=[*combined["assets"], extra]), self.source, 42)
+
+    def test_jwt_can_expire_before_storage(self):
+        payload = base64.urlsafe_b64encode(b'{"exp":1640995500}').decode().rstrip("=")
+        url = "https://release-assets.githubusercontent.com/local?se=2022-01-01T02%3A00%3A00Z&jwt=a." + payload + ".b"
+        with patch.object(cloud.time, "time", return_value=1640995200):
+            self.assertEqual(cloud.remaining(url), 300)
+        with self.assertRaises(ValueError):
+            cloud.remaining(url.replace("release-assets.githubusercontent.com", "example.com"))
 
     def test_archive_rejects_unexpected_file_before_reading(self):
         with tempfile.TemporaryDirectory() as folder:
