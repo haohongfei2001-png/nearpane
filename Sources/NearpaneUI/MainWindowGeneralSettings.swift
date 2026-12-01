@@ -94,7 +94,7 @@ struct PublicBoundarySettings: View {
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(boundary.status).font(.callout).foregroundStyle(.secondary)
                 .accessibilityIdentifier("settings-public-boundary-status")
-            if boundary.needsPermission || boundary.pendingRecoveryCount > 0 || (includesFullscreenAccess && !accessibilityTrusted) {
+            if boundary.needsPermission || (includesFullscreenAccess && !accessibilityTrusted) {
                 HStack {
                     Button(includesFullscreenAccess ? "允许辅助功能…" : "允许调整窗口…") {
                         boundary.requestPermission()
@@ -106,8 +106,8 @@ struct PublicBoundarySettings: View {
                 Text("允许后 Nearpane 会自动检查权限；若仍未生效，请重新打开 Nearpane。也可以暂不授权。")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if boundary.pendingRecoveryCount > 0 {
-                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复。请恢复权限或退出目标窗口的全屏状态，再重试退出 Nearpane。")
+            if boundary.pendingRecoveryCount > 0 && (boundary.recoveringAfterQuit || !boundary.enabled) {
+                Text("还有 \(boundary.pendingRecoveryCount) 个窗口等待恢复，恢复记录已保留。请按上方状态处理后重试退出。")
                     .font(.callout)
             }
         }
