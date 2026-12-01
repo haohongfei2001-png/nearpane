@@ -56,7 +56,8 @@ import NearpaneWindowEngine
         var problem: String?, verifiedReturn = false, clean = false
         let hid = StageCanaryOverview.hid()
         let originalFocus = StageCanaryOverview.beginFocusObservation()
-        func observation(_ phase: String, parked: Bool, id: UInt64) throws {
+        @MainActor func observation(_ phase: String, parked: Bool, id: UInt64) throws {
+            let originalWindow = windows.rows[0]
             try target.verify(); try bystander.verify()
             guard let image = target.image, let other = bystander.image, try !channel.exists(.abort),
                   !parked || id != home, StageCanaryOverview.hid() == hid, StageCanaryOverview.inputAvailable(),
@@ -70,11 +71,15 @@ import NearpaneWindowEngine
                   zip(rows, windows.rows).allSatisfy({ row, original in
                       row.role == original.row.role && row.lifetime == original.row.lifetime && row.sameOriginal &&
                       row.window == original.row.window && row.frame == original.row.frame && !row.minimized
-                  }), rows[1].onActiveSpace, rows[1].visible, rows[0].onActiveSpace != parked,
-                  !parked || StageInteractiveRouting.targetAbsent(bound, pid: image.pid) else {
+                  }), rows[1].onActiveSpace, rows[1].visible, rows[0].onActiveSpace != parked else {
                 throw StagePairRefusal("owningWindowOrVisibilityChanged")
             }
-            guard StageInteractiveWindows.retains(bound, pid: image.pid) else { throw StagePairRefusal("originalAXWindowOrFrameChanged") }
+            if parked {
+                guard StageInteractiveRouting.targetAbsent(originalWindow, pid: image.pid) else {
+                    throw StagePairRefusal("owningWindowOrVisibilityChanged")
+                }
+            }
+            guard StageInteractiveWindows.retains(originalWindow, pid: image.pid) else { throw StagePairRefusal("originalAXWindowOrFrameChanged") }
             if !parked { _ = try StageInteractiveWindows(raw: raw, pid: image.pid, previous: windows) }
             _ = try StageInteractiveWindows(raw: bystander.exchange("sample")["windows"], pid: other.pid, previous: protected, bystander: true)
             var connection: Int32 = 0, err: Int32 = 0
@@ -83,15 +88,15 @@ import NearpaneWindowEngine
                   let active = full["current"] as? NSDictionary, active.isEqual(initial["current"]),
                   let display = full["display"] as? String, display == initial["display"] as? String,
                   np_host_scope_direct(connection, display as CFString, &err) == home, err == 0,
-                  let inverse = np_host_scope_reverse(connection, bound.row.window, &err) as? [NSNumber], err == 0,
-                  inverse.map(\.uint64Value) == [id], np_host_scope_forward_hits(connection, id, bound.row.window, &err) == 1, err == 0,
-                  !parked || (np_host_scope_forward_hits(connection, home, bound.row.window, &err) == 0 && err == 0)
+                  let inverse = np_host_scope_reverse(connection, originalWindow.row.window, &err) as? [NSNumber], err == 0,
+                  inverse.map(\.uint64Value) == [id], np_host_scope_forward_hits(connection, id, originalWindow.row.window, &err) == 1, err == 0,
+                  !parked || (np_host_scope_forward_hits(connection, home, originalWindow.row.window, &err) == 0 && err == 0)
             else { throw StagePairRefusal("originalHomeOrExclusiveMembershipChanged") }
             try target.verify(); try bystander.verify()
-            observations.append(["phase": phase, "window": bound.row.window, "pid": image.pid, "birth": image.launch,
+            observations.append(["phase": phase, "window": originalWindow.row.window, "pid": image.pid, "birth": image.launch,
                 "nativeID": id, "reverse": inverse, "forwardHits": 1, "onActiveSpace": rows[0].onActiveSpace])
         }
-        func receipt(_ name: String, _ row: NativeStageEngineReceipt, _ flags: UInt32, id: UInt64?) throws {
+        @MainActor func receipt(_ name: String, _ row: NativeStageEngineReceipt, _ flags: UInt32, id: UInt64?) throws {
             receipts.append(["operation": name, "status": row.status, "detail": row.detail, "owned": row.owned,
                 "flags": row.flags, "nativeID": row.nativeID, "epoch": row.epoch, "intent": row.intent.uuidString,
                 "frame": [row.frame.x, row.frame.y, row.frame.width, row.frame.height]])
