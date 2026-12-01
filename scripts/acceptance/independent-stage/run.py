@@ -861,7 +861,9 @@ def record_cursor_occupants(product, engine, matched, worker_read, product_dir, 
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None):
+    if frozen_product is not None and (not product_lifecycle_baseline or env.get("RUNNER_ENVIRONMENT") != "github-hosted"):
+        raise ValueError("original acceptance donor requires the hosted lifecycle baseline")
     if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
         raise ValueError("the read-only lifecycle baseline requires the full product Host")
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):
@@ -939,6 +941,10 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                   "buildLog": "kit-build.log", "buildStderr": "kit-build.stderr.log"}
         atomic(out / "summary.json", result)
         return result
+    if frozen_product is not None:
+        from lifecycle_donor import verify_kit
+        frozen_product.verify(host)
+        atomic(out / "external-helper.json", verify_kit(out / "kit", env["GITHUB_SHA"]))
     nonce = str(uuid.uuid4())
     config = {"schema": 1, "nonce": nonce, "output": str(out), "iterations": iterations, "fixtures": [],
               "systemHelper": apps["SplitViewHelper"]["executable"],
@@ -1095,7 +1101,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                     for stem in HOST_SAMPLE_REASONS:
                         atomic(product_dir / (stem + "-sample.json"),
                                {"status": "NOT_RUN", "reason": "diagnosticsDisabled", "diagnosticOnly": True})
-                executable = candidate_copy(host, product_dir, revision)
+                executable = frozen_product.verify(host) if frozen_product is not None else candidate_copy(host, product_dir, revision)
                 product_env = dict(env, NEARPANE_SPACES_CANDIDATE_PIDS=",".join(str(p.pid) for _, p in children))
                 feedback_observer = feedback_capture.prepare(product_dir, product_env)
                 if operator_workspace is not None:

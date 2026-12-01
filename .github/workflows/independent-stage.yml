@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       mixed_donor:
-        description: 'Optional mixed-selection Release from product-lifecycle: runID@full 40-character source SHA'
+        description: 'Optional Release donor for mixed-selection or exact product-lifecycle replay: runID@40-character SHA'
         type: string
         default: ''
       sidebar_source:
@@ -470,6 +470,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   implementation:
+    permissions:
+      contents: read
+      actions: read
     name: Independent Stage (${{ matrix.lane }})
     # An explicit instrumentation-only request measures identical code. The
     # preceding product commit has its own unchanged FAST/FULL qualification run.
@@ -519,7 +522,7 @@ jobs:
           retention-days: 30
       - name: Build complete candidate with embedded tools
         id: candidate
-        if: ${{ !cancelled() && (matrix.lane == 'full' || matrix.lane == 'product-lifecycle') }}
+        if: ${{ !cancelled() && (matrix.lane == 'full' || (matrix.lane == 'product-lifecycle' && !inputs.mixed_donor)) }}
         env:
           NATIVE_LANE: ${{ matrix.lane }}
         run: |
@@ -557,6 +560,14 @@ jobs:
           NEARPANE_FOUNDATION_ONLY=1 bash scripts/build-app.sh debug
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/foundation/debug/Nearpane.app"
           printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
+      - name: Replay the original signed engineering Host with the current external wallpaper helper
+        if: ${{ success() && matrix.lane == 'product-lifecycle' && inputs.mixed_donor != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONOR: ${{ inputs.mixed_donor }}
+        run: |
+          git fetch --no-tags --depth=1 "https://github.com/haohongfei2001-png/nearpane.git" 1049dcf94ffe2903153d5686b7be4bf7a73c42cb
+          python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/independent-runtime" "$DONOR"
       - name: Foreign-window Spaces and production R4 receipts
         if: ${{ !cancelled() && (matrix.lane != 'product-lifecycle' || steps.candidate.outcome == 'success') }}
         run: |
@@ -629,7 +640,7 @@ jobs:
               raise SystemExit('Incomplete lifecycle receipts: ' + ', '.join(missing))
           PYTHON
       - name: Measure mixed selections on the same Release after verified lifecycle cleanup
-        if: ${{ success() && matrix.lane == 'product-lifecycle' }}
+        if: ${{ success() && matrix.lane == 'product-lifecycle' && !inputs.mixed_donor }}
         env:
           NEARPANE_R4_FEEDBACK_FRAMES: "1"
           MEASURED_APP: ${{ steps.candidate.outputs.app }}
