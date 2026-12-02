@@ -415,7 +415,15 @@ class Session:
         return result
 
     def ui(self, target, window, operation, *args):
-        entry = run_json(self.tools / "ui", target["pid"], HOST, APP, operation, window, *args)
+        command = [self.tools / "ui", target["pid"], HOST, APP, operation, window, *args]
+        result = subprocess.run(list(map(str, command)), capture_output=True, timeout=90)
+        if result.returncode == 2 and result.stdout:
+            refusal = json.loads(result.stdout)
+            reason = refusal.get("reason", "")
+            if refusal.get("issued") is False and re.fullmatch("[A-Za-z]{1,80}", reason):
+                raise ValueError("Original UI refused: " + reason)
+        require(result.returncode == 0, f"ui failed ({result.returncode})")
+        entry = json.loads(result.stdout)
         require(entry["ok"] is True and entry["pid"] == target["pid"] and entry["bundlePath"] == str(APP)
                 and entry["processBirth"] == target["birthSeconds"] * 1_000_000 + target["birthMicros"]
                 and entry["windowID"] == window, "Wrong original management window or process")

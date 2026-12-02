@@ -259,20 +259,26 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
             return CGRect(dictionaryRepresentation:raw) != nil
         }) else { throw Refused("incompleteManagementStack") }
         var controls = [Row]()
+        var counts = ["matchedID": 0, "insideWindow": 0, "topWindow": 0, "hitRead": 0, "ancestryMatch": 0]
         for item in members {
             guard let id = value(item,kAXIdentifierAttribute) as? String, let prefix = prefixes.first(where:id.hasPrefix) else { continue }
             let module = String(id.dropFirst(prefix.count))
             try need(expected.contains(module),"unexpectedManagedModule")
+            counts["matchedID", default: 0] += 1
             guard let box = frame(item), !box.isEmpty, screenFrame.contains(box) else { continue }
+            counts["insideWindow", default: 0] += 1
             let point = CGPoint(x:box.midX,y:box.midY)
             let top = cg.first { row in
-                guard let raw = row[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation:raw) else { return false }
+                guard (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0,
+                      let raw = row[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation:raw) else { return false }
                 return box.contains(point)
             }
             guard top?[kCGWindowOwnerPID as String] as? pid_t == pid, top?[kCGWindowNumber as String] as? UInt32 == win else { continue }
+            counts["topWindow", default: 0] += 1
             var hit: AXUIElement?
             guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
                   var target = hit else { continue }
+            counts["hitRead", default: 0] += 1
             var matched = false
             for _ in 0..<24 {
                 var owner: pid_t = 0
@@ -282,6 +288,7 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
                 target = raw as! AXUIElement
             }
             guard matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
+            counts["ancestryMatch", default: 0] += 1
             controls.append(["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":win,"exactAXHit":true])
             seen.insert(module)
         }
@@ -290,7 +297,7 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
         let sample: Row = ["schema":1,"event":"ordinaryManagementRead","nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
             "hostCDHash":code,"hostExecutable":path,"window":win,"windowIdentifier":"nearpane-main-window",
             "windowRole":kAXStandardWindowSubrole,"management":"module-management","originalAX":true,"windowFrame":rect(screenFrame),
-            "start":start,"end":ProcessInfo.processInfo.systemUptime,"controls":controls]
+            "start":start,"end":ProcessInfo.processInfo.systemUptime,"controls":controls,"controlCounts":counts]
         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:sample,options:.sortedKeys)+Data([10]))
         count += 1
         if count >= 2 && seen==expected {

@@ -243,16 +243,20 @@ private struct Refusal: Error { let reason: String; init(_ reason: String) { sel
             try requireConsole()
             var writable: DarwinBoolean = false, owner: pid_t = 0
             guard try window(number, target: target).bounds == selected.bounds,
-                  CFEqual(try root(target, number: number, bounds: selected.bounds), selectedRoot),
-                  let bar = pageBar(), let bounds = frame(page), bounds.intersects(selected.bounds),
-                  ownsTopmostPoint(CGPoint(x: bounds.midX, y: bounds.midY), number: number, target: target),
-                  AXUIElementGetPid(bar,&owner) == .success, owner == target.pid,
+                  CFEqual(try root(target, number: number, bounds: selected.bounds), selectedRoot)
+            else { throw Refusal("originalModuleWindowChanged") }
+            guard let bar = pageBar() else { throw Refusal("originalModulePageScrollbarUnavailable") }
+            guard let bounds = frame(page), bounds.intersects(selected.bounds) else { throw Refusal("modulePageOutsideOriginalWindow") }
+            let visible = bounds.intersection(selected.bounds)
+            guard ownsTopmostPoint(CGPoint(x: visible.midX, y: visible.midY), number: number, target: target)
+            else { throw Refusal("originalModulePageOccluded") }
+            guard AXUIElementGetPid(bar,&owner) == .success, owner == target.pid,
                   AXUIElementIsAttributeSettable(bar, kAXValueAttribute as CFString, &writable) == .success,
                   writable.boolValue, let prior = attribute(bar, kAXValueAttribute) as? NSNumber,
                   let low = attribute(bar, kAXMinValueAttribute) as? NSNumber,
                   let high = attribute(bar, kAXMaxValueAttribute) as? NSNumber,
                   low.doubleValue.isFinite, high.doubleValue.isFinite, low.doubleValue < high.doubleValue else {
-                throw Refusal("originalModulePageScrollbarUnavailable")
+                throw Refusal("originalModuleScrollbarValueUnavailable")
             }
             let value = destination == "end" ? high.doubleValue : low.doubleValue + (high.doubleValue - low.doubleValue)/2
             let result = AXUIElementSetAttributeValue(bar, kAXValueAttribute as CFString, NSNumber(value: value))
