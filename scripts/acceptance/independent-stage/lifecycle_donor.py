@@ -136,6 +136,9 @@ def main():
         proof = provenance(run, revision, api(prefix), api(prefix + "/attempts/1/jobs?per_page=100")["jobs"],
                            api(prefix + "/artifacts?per_page=100")["artifacts"])
         require(all(proof[k] == v for k,v in expected.items()), "original donor artifact identity changed")
+        if subprocess.run(["git", "cat-file", "-e", revision + "^{commit}"], cwd=ROOT, capture_output=True).returncode:
+            subprocess.run(["git", "fetch", "--no-tags", "--depth=1", f"https://github.com/{REPO}.git", revision],
+                           cwd=ROOT, check=True)
         proof["identicalControllerEngineInputs"] = engine_inputs(revision, harness)
         summary.update(revision=revision, harnessRevision=harness)
         with tempfile.TemporaryDirectory(dir=out.parent, prefix="lifecycle-donor-") as folder:
