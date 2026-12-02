@@ -26,12 +26,16 @@ EXPECTED_WORKSPACE = "5a83a8887740246284becf993c2fe15dc594584ba5b6b71b59c19eaa1e
 RAPID_ARTIFACT = {"runID": 46834186150, "jobID": 143298416250, "artifactID": 15581343573,
                   "productRevision": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
                   "artifactSHA256": "2447aecaa94e730526fb96720a14f1de5cfbf78e07f45bfd7551be6be6cf072f"}
+SPLIT_ARTIFACT = {"runID": 46867444484, "jobID": 143412454951, "artifactID": 15595664928,
+                  "productRevision": "0fac1e7e409a533f47f898c386add44fb553afa0",
+                  "artifactSHA256": "1fc2fb47c62433614ea56623e9b6d8405bdc9e923c2e777eabac2142f6e9ab7c"}
+SPLIT_WORKSPACE = "cad0a8e24c3d18c80e7ce78bb032d735fb79ad1347f5aaf48b244d8d8d8f6260"
 RAPID_WORKSPACE = "669c98dfa00d63efd71d8d5abe7fc8b0f9bbc7164f6de8896ec1479ac2009e4d"
 BINDINGS = ("Contents/Info.plist", "Contents/_CodeSignature/CodeResources",
             "Contents/MacOS/NearpaneHost", "Contents/Helpers/NearpaneSpacesEngine")
 
 
-def restore_original(outer, workspace, app):
+def restore_original(outer, workspace, app, *, split=False):
     # Actions stores framework links as regular aliases and loses execute permissions.
     # Take topology/modes from the same run's strictly verified ditto archive. Use
     # original acceptance bytes (including its old seal) from its own product directory.
@@ -63,9 +67,19 @@ def restore_original(outer, workspace, app):
                     and digest(target) == hashlib.sha256(zipped.read(member)).hexdigest(),
                     "original capture differs from restored file or alias: " + rel)
         original = json.loads(zipped.read(BASE + "product-result.json"))
-        require(original["purpose"] == "product" and original["productScenario"] == "full"
-                and original["actualR4Inputs"] == 17 and original["reasonBeforeCleanup"] == "ordinaryGroupUnconfirmedAfterDesktopReveal"
-                and original["cleanup"] is True, "original full product receipt does not identify the requested failure")
+        if split:
+            split_event = [event for event in original.get("events", []) if event.get("phase") == "fullScreenSplitView"]
+            subject = (original["actualR4Inputs"] == 22 and original["reasonBeforeCleanup"] == "realExternalR4ButtonNotAccepted"
+                       and original["cleanup"] is False and original.get("nativeFullScreen") == "PASS"
+                       and original.get("afterFullScreenR4Readiness", {}).get("controlReadyBeforeDeadline") is True
+                       and len(split_event) == 1 and split_event[0].get("status") == "FAIL"
+                       and (split_event[0].get("tile") or {}).get("issued") is True
+                       and (split_event[0].get("pair") or {}).get("status") == "NOT_RUN")
+        else:
+            subject = (original["actualR4Inputs"] == 17 and original["reasonBeforeCleanup"] == "ordinaryGroupUnconfirmedAfterDesktopReveal"
+                       and original["cleanup"] is True)
+        require(original["purpose"] == "product" and original["productScenario"] == "full" and subject,
+                "original full product receipt does not identify the requested failure")
     return files, {k: original[k] for k in ("nonce", "hostPID", "hostBirth", "profile", "reasonBeforeCleanup")}
 
 
@@ -129,6 +143,9 @@ def main():
                 and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF_NAME") == BRANCH
                 and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "original hosted engineering branch required")
         run, revision = donor_spec(args.donor)
+        split = not args.rapid_takeover and run == SPLIT_ARTIFACT["runID"]
+        if split:
+            expected, expected_workspace = SPLIT_ARTIFACT, SPLIT_WORKSPACE
         require((run, revision) == (expected["runID"], expected["productRevision"]), "unexpected donor")
         harness = command("git", "rev-parse", "HEAD")
         require(harness == os.environ["GITHUB_SHA"] and not command("git", "status", "--porcelain"), "clean harness required")
@@ -151,12 +168,15 @@ def main():
             workspace, details = extract_candidate(outer, private, proof)
             require(details["candidateArchiveSHA256"] == expected_workspace, "original workspace archive differs")
             app = private / "product" / APP
-            files, original = restore_original(outer, workspace, app)
+            files, original = restore_original(outer, workspace, app, split=split)
             product = FrozenProduct(app, revision, files)
             proof.update(details, originalRunProduct=original, originalAcceptanceBundle=product.identity,
                          signatures=product.signatures, originalAcceptanceFiles=files, harnessRevision=harness)
             atomic(out / "donor.json", proof)
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+            if split:
+                env["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] = "1"
+                summary["splitBoundaryObservation"] = "externalReadOnly"
             if args.rapid_takeover:
                 env.pop("NEARPANE_R4_FEEDBACK_FRAMES", None)
                 summary["externalFeedbackObserver"] = "NOT_RUN"

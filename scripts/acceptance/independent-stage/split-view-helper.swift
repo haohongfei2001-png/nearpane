@@ -205,6 +205,49 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
     return rect
 }
 
+// Capture the exact foreign receivers while the OS is choosing the other half.
+// Keep the observations on stderr so the Host can read the single action receipt
+// without filling its result pipe, even on a long catalogue.
+private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXUIElement, stage: String) {
+    let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+    let catalog = Catalog.read()
+    var facts: Object = ["event": "splitTileBoundary", "stage": stage, "uptime": ProcessInfo.processInfo.systemUptime,
+        "originalPID": r.fixturePID, "originalBirth": r.fixtureBirth, "kernelBirth": OverviewProcess.kernelBirth(r.fixturePID) as Any? ?? NSNull(),
+        "frontPID": front as Any? ?? NSNull(), "current": catalog?.current as Any? ?? NSNull(),
+        "catalog": catalog?.kinds.sorted { $0.key < $1.key }.map { entry -> Object in ["id": entry.key, "type": entry.value] } as Any? ?? NSNull()]
+    func attribute(_ receiver: AXUIElement, _ name: String, windowNumber: Bool = false) -> Object {
+        var raw: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(receiver, name as CFString, &raw)
+        var result: Object = ["status": status.rawValue]
+        if status == .success, let raw {
+            if windowNumber, CFGetTypeID(raw) == AXUIElementGetTypeID() { result["number"] = NPReadAXWindowNumber(raw) }
+            if CFGetTypeID(raw) == CFBooleanGetTypeID() { result["value"] = raw as? Bool }
+        }
+        return result
+    }
+    facts["fixtureFocus"] = attribute(root, kAXFocusedWindowAttribute, windowNumber: true)
+    facts["sourceAXFullScreen"] = attribute(source, "AXFullScreen")
+    facts["sourceAXMinimized"] = attribute(source, kAXMinimizedAttribute)
+    facts["windows"] = r.numbers.enumerated().map { index, number -> Object in
+        let spaces = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
+        let spaceSet = Set(spaces ?? []).union([r.home])
+        let reverse: [Object] = spaceSet.sorted().map { space in
+            let count = (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.filter { $0 == number }.count
+            return ["space": space, "count": count as Any? ?? NSNull()]
+        }
+        let retained = window(r, index: index, root: root)
+        return ["number": number, "forward": spaces as Any? ?? NSNull(), "reverse": reverse,
+                "fixtureAXConfirmed": retained != nil, "sameOriginalAXSource": index == 0 && retained.map { CFEqual($0, source) } == true,
+                "visibleCGFrame": liveFrame(r, index: index).map(numericRect) as Any? ?? NSNull()]
+    }
+    if let visible = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [Object] {
+        facts["visibleHostNumbers"] = visible.filter { $0[kCGWindowOwnerPID as String] as? pid_t == getppid() }.compactMap { $0[kCGWindowNumber as String] as? UInt32 }
+    }
+    if let data = try? JSONSerialization.data(withJSONObject: facts, options: [.sortedKeys]) {
+        FileHandle.standardError.write(data + Data([10]))
+    }
+}
+
 @MainActor private func perform(_ r: SplitRequest) async -> Object {
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
@@ -317,13 +360,27 @@ private func liveFrame(_ r: SplitRequest, index: Int) -> CGRect? {
         let (choices, _) = lifecycleLeftMenu(root)
         result["menuMatches"] = choices.count
         guard choices.count == 1, let choice = choices.first, supportedPress(choice.0) else { return blocked("uniqueSystemFullscreenLeftMenuUnavailable") }
+        let probe = ProcessInfo.processInfo.environment["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] == "1"
+        if probe {
+            result["originalSourceCGFrame"] = numericRect(cg)
+            traceTileBoundary(r, root: root, source: source, stage: "beforeMenu")
+        }
         let (fresh, _) = lifecycleLeftMenu(root)
         var owner: pid_t = 0
         guard fresh.count == 1, let checked = fresh.first, CFEqual(choice.0, checked.0), choice.1 == checked.1,
               AXUIElementGetPid(checked.0, &owner) == .success, owner == r.fixturePID,
               beforeInput(), sourceFocused(r, root: root, source: source),
               Catalog.read()?.current == r.home, membership(r.numbers[0], r.home) else { return blocked("systemMenuChangedBeforeInput") }
+        let origin = ProcessInfo.processInfo.systemUptime
         let error = AXUIElementPerformAction(checked.0, kAXPressAction as CFString)
+        if probe, error == .success {
+            for milliseconds in [0, 150, 500, 1500, 3000] {
+                let delay = origin + Double(milliseconds) / 1000 - ProcessInfo.processInfo.systemUptime
+                if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+                guard OverviewProcess.kernelBirth(r.fixturePID) == r.fixtureBirth else { break }
+                traceTileBoundary(r, root: root, source: source, stage: "afterMenu" + String(milliseconds))
+            }
+        }
         result["status"] = "ISSUED"; result["issued"] = true; result["axError"] = error.rawValue
         result["route"] = "systemFullscreenLeftMenuAXPress"
         return result

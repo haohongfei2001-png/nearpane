@@ -312,6 +312,39 @@ static BOOL r4OperatorStillCurrent(NSDictionary *config,NSDictionary *host) {
     return YES;
 }
 
+// The frozen split diagnostic runs the original Host. A later AX selection is
+// permitted only after the original pair action and a visible source on its home.
+static BOOL r4ReturnedFromSplit(NSString *output, NSDictionary *config, NSMutableDictionary *report) {
+    NSString *requestPath=[output stringByAppendingPathComponent:@"split-tile-request.json"];
+    if(![NSFileManager.defaultManager fileExistsAtPath:requestPath])return YES;
+    NSDictionary *request=r4ReadFile(requestPath,NULL);
+    NSDictionary *tile=r4ReadFile([output stringByAppendingPathComponent:@"split-tile-receipt.json"],NULL);
+    NSDictionary *pair=r4ReadFile([output stringByAppendingPathComponent:@"split-pair-receipt.json"],NULL);
+    BOOL paired=([pair[@"issued"] isEqual:@YES]&&(!pair[@"axError"]||[pair[@"axError"] isEqual:@0]))||
+                [pair[@"alreadyTogether"] isEqual:@YES];
+    NSArray *fixtures=config[@"fixtures"];if(![fixtures isKindOfClass:NSArray.class])return NO;
+    NSDictionary *fixture=fixtures.firstObject;if(![fixture isKindOfClass:NSDictionary.class])return NO;
+    NSArray *windows=fixture[@"windows"];if(![windows isKindOfClass:NSArray.class]||windows.count!=2)return NO;
+    NSDictionary *document=windows.firstObject;if(![document isKindOfClass:NSDictionary.class])return NO;
+    NSArray *numbers=request[@"numbers"],*frame=tile[@"originalSourceCGFrame"];
+    if(!paired||![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0]||
+       ![request[@"nonce"] isEqual:config[@"nonce"]]||![request[@"fixturePID"] isEqual:fixture[@"pid"]]||
+       ![request[@"fixtureBirth"] isEqual:fixture[@"birth"]]||![request[@"fixtureExecutable"] isEqual:fixture[@"executable"]]||
+       ![numbers isKindOfClass:NSArray.class]||numbers.count!=2||
+       ![numbers.firstObject isEqual:document[@"number"]]||
+       ![frame isKindOfClass:NSArray.class]||frame.count!=4)return NO;
+    for(id coordinate in frame)if(![coordinate isKindOfClass:NSNumber.class]||!isfinite([coordinate doubleValue]))return NO;
+    uint64_t targetHome=0;if(!r4Integer(request[@"home"],&targetHome)||targetHome==0)return NO;
+    connection=np_stage_connection();
+    NPStageDesktop catalog[512];int n=np_stage_desktops(connection,catalog,512),current=0;
+    if(n<=0||n>512)return NO;
+    for(int i=0;i<n;i++)if(catalog[i].current){if(catalog[i].kind!=0||catalog[i].id!=targetHome)return NO;current++;}
+    if(current!=1)return NO;
+    NSMutableDictionary *target=[fixture mutableCopy];target[@"number"]=numbers.firstObject;target[@"frame"]=frame;
+    NSDictionary *observed=observe(target,targetHome,YES);report[@"splitSourceCheck"]=observed;
+    return [observed[@"verified"] isEqual:@YES];
+}
+
 static int runR4Press(NSString *requestPath) {
     @autoreleasepool {
         NSDictionary *request=r4ReadFile(requestPath,NULL),*host=request[@"host"];
@@ -345,6 +378,10 @@ static int runR4Press(NSString *requestPath) {
             if(!valid)break;
             if(!r4HostSignature(host,output,nonce)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
             if(!AXIsProcessTrusted()){report[@"reason"]=@"controllerAccessibilityUnavailable";break;}
+            if([NSProcessInfo.processInfo.environment[@"NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] isEqual:@"1"] &&
+               !r4ReturnedFromSplit(output,config,report)){
+                report[@"reason"]=@"unconfirmedNativeSplitReturnBeforeNextSelection";break;
+            }
             R4WindowNumber reader=(R4WindowNumber)dlsym(RTLD_DEFAULT,"_AXUIElementGetWindow");
             if(!reader){report[@"reason"]=@"windowNumberReaderUnavailable";break;}
             application=AXUIElementCreateApplication([host[@"pid"] intValue]);AXUIElementSetMessagingTimeout(application,.25f);

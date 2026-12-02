@@ -634,13 +634,12 @@ jobs:
           NEARPANE_FOUNDATION_ONLY=1 bash scripts/build-app.sh debug
           app="$PWD/build/standalone.$NEARPANE_RUN_ID/products/foundation/debug/Nearpane.app"
           printf 'app=%s\n' "$app" >> "$GITHUB_OUTPUT"
-      - name: Replay the original signed engineering Host with the current external wallpaper helper
+      - name: Replay the pinned engineering Host with the current external fixture kit
         if: ${{ success() && matrix.lane == 'product-lifecycle' && inputs.mixed_donor != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
           DONOR: ${{ inputs.mixed_donor }}
         run: |
-          git fetch --no-tags --depth=1 "https://github.com/haohongfei2001-png/nearpane.git" 1049dcf94ffe2903153d5686b7be4bf7a73c42cb
           python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/independent-runtime" "$DONOR"
       - name: Foreign-window Spaces and production R4 receipts
         if: ${{ !cancelled() && (matrix.lane != 'product-lifecycle' || steps.candidate.outcome == 'success') }}
