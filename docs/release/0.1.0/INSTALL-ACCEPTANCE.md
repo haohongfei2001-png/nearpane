@@ -18,6 +18,10 @@ python3 "$runner" installed --candidate "$candidate" --candidate-source "$frozen
 
 分别对公开 0.0.0（101）和相邻的 0.0.1（105）执行覆盖验收。两条路径各用对应签名原包与该版原有资料。它的发布版本、源码、模块目录和候选中的前版迁移 pin 都须匹配。
 
+托管安装验收使用同一签封批次的 DMG 和 Spaces ZIP。把 `package-verification.json` 存入工程验证目录，并将这两个原件放入仅供验收的 draft/prerelease，target 为冻结源码的完整提交。其 tag 格式为 `nearpane-engineering-r4-install-<version>-<build>-<源码前12位>`。记录草稿 ID、两个资产各自的 ID、DMG 的 SHA-256 和签封清单路径。
+
+从包含签封清单与观察工具的原 PR 分支启动 `public-release-000.yml`。分别选择 `r4-installation-smoke` 和 `r4-public-profile-upgrades`，两次传入相同的 `expected_source`、`engineering_release_id`、`dmg_asset_id`、`dmg_sha256`、`module_asset_id`。升级运行可设置 `observe_ordinary_105=true`，在 105 升级后的普通 Host 中一并采集模块管理页。直接安装场景通过后保存每个干净账户的原始收据。
+
 ### 模块下载与删除
 
 完成原 101 覆盖的 `installed` 后，正常打开该 R4，在同一账户的模块管理页展开未安装的 Spaces。将真实可见管理窗口的 WindowServer 编号交给观察器。
