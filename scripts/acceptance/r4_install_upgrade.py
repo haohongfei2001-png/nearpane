@@ -235,9 +235,47 @@ def profile(root, catalog, release, prefs, salt):
                 "data": data, "dataFiles": readings, "preferences": prefs}
 
 
-def continuity(before, after):
-    for key in ("root", "generation", "active", "index", "generations", "config", "preferences", "data"):
+EMPTY_BOUNDARY_JOURNALS = (b'{"format":1,"windows":[]}', b'{"windows":[],"format":1}')
+BOUNDARY_JOURNAL = "Nearpane/PublicBoundary/recovery.json"
+
+
+def empty_journal_reordering(before, after, salt):
+    # The stopped Host persists this format-1 journal with JSONEncoder.
+    # Admit only the two exact serializations of zero outstanding windows.
+    if not salt:
+        return False
+    a, b = before["data"], after["data"]
+    if a["count"] != b["count"] or a["personalFiles"] != b["personalFiles"]:
+        return False
+
+    def entry(name, content):
+        return digest(encoded([salt, name, digest(content)]))
+
+    variants = {entry(BOUNDARY_JOURNAL, raw) for raw in EMPTY_BOUNDARY_JOURNALS}
+    key = digest(encoded([salt, BOUNDARY_JOURNAL]))
+    left, right = before.get("dataFiles"), after.get("dataFiles")
+    if left is None and right is None:
+        # Older four-file public fixture receipts retained their complete aggregate.
+        # Reconstruct every committed byte of both possible inventories.
+        fixed = [entry("profile.version", b"Nearpane P5.3\n"), entry("Riftlet/instance.lock", b""),
+                 entry("Nearpane/PublicBoundary/owner.lock", b"")]
+        totals = {digest(encoded(sorted([*fixed, journal]))) for journal in variants}
+        return a["count"] == 4 and a["personalFiles"] == 0 and {a["digest"], b["digest"]} == totals
+    if not isinstance(left, dict) or not isinstance(right, dict) or left.keys() != right.keys() or key not in left:
+        return False
+    for inventory, data in ((left,a),(right,b)):
+        values = sorted(row["digest"] for row in inventory.values())
+        if len(values) != data["count"] or digest(encoded(values)) != data["digest"]:
+            return False
+    return ({left[key]["digest"], right[key]["digest"]} == variants and
+            all(left[k]["digest"] == right[k]["digest"] for k in left if k != key))
+
+
+def continuity(before, after, salt=None):
+    for key in ("root", "generation", "active", "index", "generations", "config", "preferences"):
         require(before[key] == after[key], "Original profile changed: " + key)
+    require(before["data"] == after["data"] or empty_journal_reordering(before, after, salt),
+            "Original profile changed: data")
     ids = {row["id"] for row in before["modules"]}
     require(before["modules"] == [row for row in after["modules"] if row["id"] in ids], "Module order or enablement changed")
     extra = [row for row in after["modules"] if row["id"] not in ids]
@@ -667,8 +705,8 @@ def verify_run(run, package, *, sparkle):
                 and exit_["normalRequestAccepted"] is True and type(exit_["kernelWaitStatus"]) is int and exit_["kernelWaitStatus"] == 0
                 and all(live[k] == exit_[k] for k in ("pid","birthSeconds","birthMicros")), "Missing bound launch/quit")
     require(len(run["cycles"]) == 2 and run["cycles"][0]["live"] != run["cycles"][1]["live"], "Missing normal reopened Host")
-    continuity(run["before"], run["after"])
-    continuity(run["after"], run["restart"])
+    continuity(run["before"], run["after"], run["run"])
+    continuity(run["after"], run["restart"], run["run"])
     prior = run["prior"]
     require(prior["build"] < expected["build"] and prior["publicKey"] == expected["publicKey"]
             and prior["host"] != expected["host"] and prior["team"] == TEAM and prior["id"] == HOST, "Invalid predecessor")
@@ -749,7 +787,7 @@ def verify_module_upgrade(name, data, root, paths, package, verify_installed_wor
     require(mod["downloadSHA256"] == package["artifacts"][archive]["sha256"] and mod["url"] ==
             f"https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-{package['version']}-{package['build']}/{archive}",
             "Real module download differs from released catalog")
-    continuity(dict(baseline["restart"], moduleState=end), mod["after"])
+    continuity(dict(baseline["restart"], moduleState=end), mod["after"], baseline["run"])
     quit_ = mod["normalExit"]
     require(quit_["normalRequestAccepted"] is True and quit_["kernelWaitStatus"] == 0 and
             all(quit_[k] == mod["target"][k] for k in ("pid", "birthSeconds", "birthMicros")), "Module Host did not exit normally")
@@ -917,9 +955,9 @@ def main():
                         dump(output / f"stopped-profile-{index+1}-{stamp}.json", profiles[-1])
                     for observed in profiles:
                         compare_installed_modules(observed["moduleState"], subject)
-                    continuity(profiles[0], profiles[1])
+                    continuity(profiles[0], profiles[1], base["run"])
                     if base["before"]:
-                        continuity(base["before"], profiles[0])
+                        continuity(base["before"], profiles[0], base["run"])
                     else:
                         first = profiles[0]
                         require(set(first["moduleState"]["installed"]) == {MUSIC} and first["moduleState"]["removed"] == []
@@ -936,7 +974,7 @@ def main():
                     cycle["after"] = session.snapshot(catalog_for(APP), release, base["run"])
                     original = installed["restart"]
                     desired = dict(original, moduleState=cycle["deleted"])
-                    continuity(desired, cycle["after"])
+                    continuity(desired, cycle["after"], base["run"])
                     dump(output / "module-cycle.json", cycle)
         except Exception as error:
             dump(output / f"failure-{stamp}.json", failure_observation(args.phase, error))

@@ -88,6 +88,49 @@ class UpgradeTests(unittest.TestCase):
         self.assertNotEqual(changed["dataFiles"][key]["jsonValueDigest"],first["dataFiles"][key]["jsonValueDigest"])
         self.assertNotIn("a-private-",json.dumps(changed))
 
+    def test_only_the_exact_empty_boundary_journal_tolerates_reordered_keys(self):
+        path = self.generation / upgrade.BOUNDARY_JOURNAL
+        path.parent.mkdir(parents=True)
+        path.write_bytes(upgrade.EMPTY_BOUNDARY_JOURNALS[0])
+        first = self.snapshot()
+        path.write_bytes(upgrade.EMPTY_BOUNDARY_JOURNALS[1])
+        second = self.snapshot()
+        upgrade.continuity(first,second,self.salt)
+        for raw in (b'{"format":1,"windows":[1]}', b'{"format":1,"format":1,"windows":[]}',
+                    b'{"format":1,"windows":[],"another":0}', b'{"format":true,"windows":[]}', b'{}'):
+            path.write_bytes(raw)
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+                upgrade.continuity(first,self.snapshot(),self.salt)
+        path.write_bytes(upgrade.EMPTY_BOUNDARY_JOURNALS[1])
+        (self.genroot/"user-file").write_bytes(b"different")
+        with self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+            upgrade.continuity(first,self.snapshot(),self.salt)
+        falsified = copy.deepcopy(second)
+        falsified["data"]["digest"] = "a" * 64
+        with self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+            upgrade.continuity(first,falsified,self.salt)
+        with self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+            upgrade.continuity(first,second,"another salt")
+
+    def test_old_four_file_receipt_requires_exact_full_inventories(self):
+        path = self.generation / upgrade.BOUNDARY_JOURNAL
+        path.parent.mkdir(parents=True)
+        (path.parent/"owner.lock").touch()
+        (self.generation/"Riftlet").mkdir()
+        (self.generation/"Riftlet/instance.lock").touch()
+        snapshots = []
+        for raw in upgrade.EMPTY_BOUNDARY_JOURNALS:
+            path.write_bytes(raw)
+            snapshot = self.snapshot()
+            del snapshot["dataFiles"]
+            snapshots.append(snapshot)
+        upgrade.continuity(*snapshots,self.salt)
+        for key,value in (("count",5),("personalFiles",1),("digest","0"*64)):
+            changed=copy.deepcopy(snapshots[1])
+            changed["data"][key]=value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+                upgrade.continuity(snapshots[0],changed,self.salt)
+
     def test_redirect_and_tombstoned_old_package_refused(self):
         marker = self.genroot / "Modules" / (upgrade.MUSIC + ".removed")
         marker.parent.mkdir()
