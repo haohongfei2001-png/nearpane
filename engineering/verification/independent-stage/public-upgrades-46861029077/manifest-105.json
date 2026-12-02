@@ -1,0 +1,86 @@
+{
+  "artifactID": 15592994714,
+  "artifactSHA256": "1fc7cc1b61cac002a80e73b3728d0d6fb9de27c5fa5e5f02196abaae949d7b43",
+  "captureRefusals": {},
+  "centerConfirmed": 8,
+  "closingSealPresent": false,
+  "completedPixelComparisons": 8,
+  "directUpgrade": {
+    "prior": 105,
+    "run": "15588028-79f8-4921-99d5-aed48d98dc67",
+    "scope": "direct DMG install, same profile and two normal exits",
+    "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+    "status": "PASS_PUBLIC_PREDECESSOR_UPGRADE"
+  },
+  "driver": "cc601e5215c9702d147f446843fe071fa98d7b2b",
+  "entireControlRegionChangedWithoutHost": true,
+  "exactDockExclusionMatches": 8,
+  "failure": {
+    "error": "Incomplete ordinary measurement; see the independent raw evidence",
+    "phase": "ordinary-management-and-bounded-resources",
+    "prior": 105,
+    "status": "INCOMPLETE"
+  },
+  "hostPIDs": [
+    5155,
+    5185
+  ],
+  "kernelWaitStatuses": [
+    0,
+    0
+  ],
+  "minMaxCenterChannelDeltaWithoutHost": [
+    250,
+    255
+  ],
+  "openingAndClosingTeamField": [
+    null,
+    null
+  ],
+  "ordinary": {
+    "management": {
+      "observed": false,
+      "reason": "Independent public management observer did not complete"
+    },
+    "resources": {
+      "facts": {
+        "cpuSeconds": 0.130934,
+        "elapsedSeconds": 12.243889290999988,
+        "onlyOriginalHostObserved": true,
+        "residentRangeBytes": [
+          93536256,
+          98353152
+        ],
+        "samples": 6,
+        "scope": "Snapshot of Host descendants and executables under canonical application/profile roots during this interval",
+        "unclassifiedSameUIDMax": 0
+      },
+      "observed": true
+    }
+  },
+  "ordinaryStatus": "INCOMPLETE",
+  "originalControlHits": 8,
+  "originalDockWindows": [
+    6
+  ],
+  "originalReads": 2,
+  "pixelFilterModes": [
+    "exactDockWindow"
+  ],
+  "positiveHostExclusions": 8,
+  "qualifiedControls": {
+    "com.holdsnow.nearpane.desktop": 2,
+    "com.holdsnow.nearpane.lyrictile": 4,
+    "com.holdsnow.nearpane.riftlet": 2
+  },
+  "readerFinished": true,
+  "rejectedControl": {
+    "identifier": "module-delete-com.holdsnow.nearpane.lyrictile",
+    "pressActionInspected": false,
+    "role": "AXLink"
+  },
+  "source": "90e5166c344625d0afe19972a2f578e208b3c422",
+  "stableFullDisplayMatches": 8,
+  "targetBuild": 108,
+  "workflow": "https://github.com/haohongfei2001-png/nearpane/actions/runs/46861029077"
+}
