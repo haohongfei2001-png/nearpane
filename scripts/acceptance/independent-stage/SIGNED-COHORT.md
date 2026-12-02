@@ -2,7 +2,7 @@
 
 Use the exact clean candidate checkout, its stapled Developer ID package and an already installed byte-identical `/Applications/Nearpane.app`. The test starts a direct child of that installed binary with a separate, new, private fixture profile. The preceding public installation and upgrade have their own release receipt.
 
-Build the ordinary fixture kit from this same revision using `build.py ARCHIVE KIT` and the development team's Developer ID Application identity in `NP_ENGINE_FIXTURE_SIGN_IDENTITY`. Approve the kit manifest SHA-256 independently. Use the original read-only observer and the existing `operator_desktops.py begin/pair` receipts from two adjacent empty operator desktops. Stop the daily Host through its normal UI. The operator remains idle during automated selection. The test neither creates nor deletes desktops.
+Build the ordinary fixture kit from this same revision using `build.py ARCHIVE KIT` and the development team's Developer ID Application identity in `NP_ENGINE_FIXTURE_SIGN_IDENTITY`. Approve the kit manifest SHA-256 independently. Use the original read-only observer and the existing `operator_desktops.py begin/pair` receipts from two adjacent empty operator desktops. Reserve the standard installation with its current owner. During the PR #40 session, Pro controls build 107 and its processes. Start R4 once that session has released the desktop and installation, the preserved 105 can be restored, and the supervisor has verified the staged 108 and its original child PID, birth, executable and live signature. The operator remains idle during automated selection. The test neither creates nor deletes desktops.
 
 ```sh
 NEARPANE_PUBLIC_PRESET=spaces-r4 python3 scripts/acceptance/independent-stage/signed_cohort.py \

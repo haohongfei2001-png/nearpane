@@ -4,7 +4,7 @@
 >
 > 12 月 2 日 19:30（上海），Mac17,3 的标准路径运行 PR #40 已签名的 107，PID 63306。105 的公开恢复包已完整回读。108 使用独立资料，实体交互须等标准路径和桌面释放。[现场身份](../verification/independent-stage/r4-installation-coordination-20261202/installed-host-evening.json)
 >
-> 108 最近一次签封来自 `90e5166c`。干净安装、从公开 101 和 105 覆盖升级、私有 Sparkle 升级已通过。较新的产品源码 `0fac1e7e` 在托管 Mac 完成 22 次选择及双确认，目前原生分屏配对和最后一窗归还仍待解决。后续崩溃、原资料重启、实体侧栏和手势均待取得对应证据。[签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [生命周期](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
+> 108 最近一次签封来自 `90e5166c`。干净安装、从公开 101 和 105 覆盖升级、私有 Sparkle 升级已通过。较新的产品源码 `0fac1e7e` 在托管 Mac 完成 22 次选择及双确认，目前原生分屏配对和最后一窗归还仍待解决。当前产品源码 `01e69783` 减少同组指定成员选择的重复读取，正在云端实测。后续崩溃、原资料重启、实体侧栏和手势均待取得对应证据。[签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [生命周期](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
 
 ## 12 月 2 日接续
 
@@ -61,6 +61,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 工程 Release `0fac1e7e` 完成 22 次真实选择及双确认。黄色按钮、墙纸、Mission Control 与原生全屏往返均通过。全屏退出确认后 7.105 ms 重新看见原面板，206.394 ms 读到原按钮可用并发出实按。随后向系统 Split View 菜单发送左半屏操作，原第二扇窗口没有取得配对。原窗 A0（53）仍在 Space 54，另两窗归还，五个 worker 均已关闭。临时桌面的清理未获证明，原 Host 崩溃与同资料重启尚未执行。[本轮完整原件](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
 
 19:30 只读核对标准路径已由 PR #40 的下一代 107 占用。PID 63306、出生值 1796209502.092736、签名源码 `67dbc199`、运行 CDHash `be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1`。108 尚未在这台 Mac 开始实体交互。[进程与签名回读](../verification/independent-stage/r4-installation-coordination-20261202/installed-host-evening.json)
+
+在 `90e5166c` 的六次同组指定成员选择中，焦点已双读确认后仍有两次可复用的整清册读取，两次合计中位数为 134.939 ms。修正 `01e69783` 逐一重验这两份完整观测，再作第三次新读和 worker 健康检查。新点击接续、旁窗 frame 改变、焦点丢失与正常提交四种情况在完整宿主配置的定向回归通过。混合场景另在测量区间前后与归还过程中记录原生 Space 清册，便于定位多余 Space 最早出现的区间。[三轮原始计时](../verification/independent-stage/mixed-timing-46866995087/README.md) · [新版实际测量](https://github.com/haohongfei2001-png/nearpane/actions/runs/46873660495)
 
 ## 12 月 1 日接续
 
