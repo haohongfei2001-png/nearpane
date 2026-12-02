@@ -404,6 +404,8 @@ checks the original worker, released WAL, independent three-window readback,
 fixture exits and restored desktop inventory. An incomplete arm keeps its raw
 observations. `RAPID_TAKEOVER_OBSERVED` is a hosted engineering result.
 
+The `mixed-selection-timing` dispatch runs the same three-cycle measurement with the external feedback observer disabled. Each feedback-presented clock remains unavailable; the timing and cleanup gates apply to the other observations. Both modes accept the same complete Release donor through `mixed_donor`.
+
 The `mixed-selection` workflow builds one Release Host and runs
 `--product-scenario mixedSelection --iterations 3 --no-host-sampling` with
 the display observer enabled. The controller first records the original

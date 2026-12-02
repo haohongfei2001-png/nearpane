@@ -181,7 +181,10 @@ def main():
             app, details = extract_candidate(outer, private, receipt)
             receipt.update(details)
             atomic(out / "donor.json", receipt)
-            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", NEARPANE_R4_FEEDBACK_FRAMES="1")
+            env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+            mode = env.setdefault("NEARPANE_R4_FEEDBACK_FRAMES", "1")
+            require(mode in ("0", "1"), "invalid feedback observer mode")
+            summary["externalFeedbackObserver"] = "requested" if mode == "1" else "disabledByRequest"
             summary["toolchain"] = select_toolchain(env)
             build = execute(["bash", "scripts/build-window-engine.sh"], out, "build-controller-engine", env)
             require(build["status"] == "PASS", "controller engine build failed")
@@ -193,7 +196,13 @@ def main():
             observed = frame_coverage(summary["runtime"])
             summary["feedbackPresentedBySelection"] = observed
             positive = any(row["available"] > 0 for row in observed.values())
-            return 0 if summary["runtime"]["R4ProductPath"] == "MIXED_SELECTION_COMPLETE" and positive else 1
+            if summary["runtime"]["R4ProductPath"] != "MIXED_SELECTION_COMPLETE":
+                return 1
+            if mode == "1":
+                return 0 if positive else 1
+            require(set(observed) == {"singleton", "pair", "member"} and not positive,
+                    "timing-only measurement requires three explicit unavailable feedback distributions")
+            return 0
     except (KeyError, ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         summary.update(status="BLOCKED", reason=str(error))
         return 2
