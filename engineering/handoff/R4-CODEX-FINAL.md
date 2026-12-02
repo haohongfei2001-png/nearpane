@@ -4,7 +4,7 @@
 >
 > 12 月 2 日 19:30（上海），Mac17,3 的标准路径运行 PR #40 已签名的 107，PID 63306。105 的公开恢复包已完整回读。108 使用独立资料，实体交互须等标准路径和桌面释放。[现场身份](../verification/independent-stage/r4-installation-coordination-20261202/installed-host-evening.json)
 >
-> 108 最近一次签封来自 `90e5166c`。干净安装、从公开 101 和 105 覆盖升级、私有 Sparkle 升级已通过。较新的产品源码 `0fac1e7e` 在托管 Mac 完成 22 次选择及双确认，目前原生分屏配对和最后一窗归还仍待解决。当前产品源码 `01e69783` 已在云端完成三轮混合选择，15 次输入均获双确认，三原窗、全部 worker 和原九项 Space 清册完整归还。[实测时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) 后续崩溃、原资料重启、实体侧栏和手势均待取得对应证据。[签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [生命周期](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
+> 108 最近一次签封来自 `90e5166c`。干净安装、从公开 101 和 105 覆盖升级、私有 Sparkle 升级已通过。较新的产品源码 `0fac1e7e` 在托管 Mac 完成 22 次选择及双确认，目前原生分屏配对和最后一窗归还仍待解决。调度修订 `01e69783` 已在云端完成三轮混合选择，15 次输入均获双确认，三原窗、全部 worker 和原九项 Space 清册完整归还。[实测时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) 后续崩溃、原资料重启、实体侧栏和手势均待取得对应证据。[签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [生命周期](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
 
 ## 12 月 2 日接续
 
@@ -67,6 +67,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 在 `01e69783` 的 12 个测量样本中，单窗／双窗／指定成员的整组可用中位数为 1643.887／1258.890／518.361 ms。六次指定成员均在原 scope 取得三份不同序号的完整读取。两轮云端运行使用不同机器，不能据此量化同机收益。此次三原窗、frame、清册和 CI 桌面已归还，呈帧读数仍为空。[完整时钟、逐笔读取与清册](../verification/independent-stage/mixed-timing-46873660495/README.md)
 
 另以 `6d25e760` 的外部工具复用 `0fac1e7e` 的原工程包时，第九次输入的 HIDE 在 120 ms 内没有完成双向归属确认。三原窗及 CI 桌面已归还，未到原生分屏。晚到的归属读数仍保留作诊断。[HIDE 原件](../verification/independent-stage/product-lifecycle-46873159526/manifest.json)
+
+独立原生分屏夹具在 `49d46050` 取得系统菜单的实际 AXPress（返回 0）。FixtureA 原窗 52 的 AXFullScreen 为真，CG 显示它在屏幕左半。窗口正向归属同时含 type 4 Space 13 和 type 3 Space 17，后者的反向清单只含 52。此时系统当前仍为普通桌面 12，第二扇原窗 54 仍在 12。先前要求单一归属的观察器停在第二窗配对前。该轮未确认三窗与桌面归还。第一次未发出菜单的原件单独保留。工程宿主现要求先确认原窗确实归还，才允许分屏后的下一次输入。[真实菜单及两种归属](../verification/independent-stage/native-split-control-46880278556/manifest.json) · [未发菜单的原件](../verification/independent-stage/native-split-control-46878332762/manifest.json)
 
 ## 12 月 1 日接续
 
