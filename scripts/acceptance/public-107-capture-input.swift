@@ -301,7 +301,10 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
               ["window-click", "region-drag", "full-click", "cancel-click", "escape", "scroll"].contains(r.action)
         else { throw Refusal("expiredOrUnsupportedRequest") }
         try sealedHost(r); try consoleAndInput()
-        guard let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("windowCensusUnavailable") }
+        // optionAll also contains off-screen ordering and is not the current
+        // front-to-back composited order. Pointer actions need the visible list.
+        let options: CGWindowListOption = r.action == "escape" ? .optionAll : .optionOnScreenOnly
+        guard let rows = CGWindowListCopyWindowInfo([options, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("windowCensusUnavailable") }
         let board = try window(r.board, pid: r.host.pid, rows: rows)
         if r.action == "scroll" {
             guard r.mode == "none", r.selection.isEmpty, let scroll = r.scroll,
@@ -322,13 +325,26 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             try requirePoint(point, allowed: [r.board.number], request: r, rows: rows, identifier: "tray-content")
             return [point]
         }
-        guard r.scroll == nil, NSWorkspace.shared.frontmostApplication?.processIdentifier == r.host.pid,
-              r.board.level == NSWindow.Level.popUpMenu.rawValue + 2 else { throw Refusal("hostNotFrontmostOrCancelBoardNotRaised") }
+        // Nonactivating selection panels intentionally leave the browser as
+        // frontmost. Pointer input is bound below to the exact raised Host
+        // window by both WindowServer and AX hit testing. Keyboard input still
+        // requires the Host frontmost and its focused selection receiver.
+        guard r.scroll == nil, r.board.level == NSWindow.Level.popUpMenu.rawValue + 2 else {
+            throw Refusal("cancelBoardNotRaised")
+        }
+        if r.action == "escape", NSWorkspace.shared.frontmostApplication?.processIdentifier != r.host.pid {
+            throw Refusal("keyboardHostNotFrontmost")
+        }
         let cancel = try button(r, board: board)
         if r.action == "cancel-click" {
             guard let rect = frame(cancel) else { throw Refusal("cancelFrame") }
             let p = CGPoint(x: rect.midX, y: rect.midY)
-            try requirePoint(p, allowed: [r.board.number], request: r, rows: rows, identifier: "tray-capture-cancel"); return [p]
+            // The unique enabled AX cancel supplies this exact point. During
+            // a nonactivating capture, macOS AX hit testing can return the
+            // selection surface's group instead of the visually frontmost
+            // board. WindowServer determines mouse delivery; require that
+            // exact board first and retain the independent AX process check.
+            try requirePoint(p, allowed: [r.board.number], request: r, rows: rows); return [p]
         }
         guard !r.selection.isEmpty, Set(r.selection.map(\.number)).count == r.selection.count else { throw Refusal("selectionWindowsRequired") }
         var selectionRects: [CGRect] = []
@@ -464,7 +480,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
             try r.host.validate(host: true); try consoleAndInput()
             guard ProcessInfo.processInfo.systemUptime < r.expiresUptime,
                   CGEvent(source: nil)?.location == point,
-                  let rows = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("scrollInterrupted") }
+                  let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("scrollInterrupted") }
             _ = try window(r.board, pid: r.host.pid, rows: rows)
             try requirePoint(point, allowed: [r.board.number], request: r, rows: rows, identifier: "tray-content")
             event.post(tap: .cghidEventTap)
