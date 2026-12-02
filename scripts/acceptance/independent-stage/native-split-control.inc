@@ -1,4 +1,5 @@
 #import "split-owner-state.h"
+#import "../../../Sources/CReadOnlySpaces/include/NativeSplitReceiver.h"
 
 // Isolated system control. Use the same signed-fixture admission and native
 // menu/picker operations as the product harness, without constructing a Host.
@@ -33,12 +34,13 @@ static id splitAX(NSDictionary *target) {
     return CFBridgingRelease(copyFixtureAXWindow((__bridge AXUIElementRef)app,target));
 }
 
-static uint64_t splitMemberSpace(NSDictionary *target, NSArray *original, id originalAX, BOOL source, BOOL visible) {
+static uint64_t splitMemberSpace(NSDictionary *target, NSArray *original, id originalAX, BOOL source, BOOL visible, BOOL retainedSibling) {
     uint32_t number=[target[@"number"] unsignedIntValue];uint64_t spaces[128],occupants[8192],closing[128];
     int count=np_stage_membership(connection,number,spaces,128);
-    id receiver=splitAX(target);
+    id receiver=visible?splitAX(target):nil;
+    BOOL bound=visible?(originalAX&&receiver&&CFEqual((__bridge CFTypeRef)originalAX,(__bridge CFTypeRef)receiver)):(!source&&retainedSibling);
     NPStageWindow cg={0};
-    if(!ownerMatches(target)||!originalAX||!receiver||!CFEqual((__bridge CFTypeRef)originalAX,(__bridge CFTypeRef)receiver)||
+    if(!ownerMatches(target)||!bound||
        count<1||count>(source?2:1)||np_stage_window(number,&cg)!=1||cg.onboard!=(uint32_t)visible||!cg.layer_zero||
        cg.pid!=[target[@"pid"] intValue]||cg.birth!=[target[@"birth"] unsignedLongLongValue])return 0;
     NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512);
@@ -67,7 +69,7 @@ static uint64_t splitMemberSpace(NSDictionary *target, NSArray *original, id ori
 }
 
 static uint64_t originalNativeSplitSpace(NSDictionary *target,NSArray *original,id ax,BOOL source) {
-    return splitMemberSpace(target,original,ax,source,YES);
+    return splitMemberSpace(target,original,ax,source,YES,NO);
 }
 
 static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second, NSArray *original, id aAX, id bAX) {
@@ -122,7 +124,7 @@ static NSDictionary *waitSplitReturn(NSDictionary *target,NSArray *pair,NSArray 
 // original pane remains a fullscreen window on the previously observed Space.
 static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *sibling,NSArray *pair,NSArray *original,
                                             id aAX,id bAX,uint64_t half) {
-    NSDictionary *state=splitPhysicalSample(sibling,pair,original,NO),*sourceHome=observe(source,home.id,YES);
+    NSDictionary *state=splitPhysicalSample(sibling,pair,original,YES),*sourceHome=observe(source,home.id,YES);
     id originalSource=splitAX(source);
     BOOL sameSource=originalSource&&CFEqual((__bridge CFTypeRef)originalSource,(__bridge CFTypeRef)aAX);
     NPStageWindow cg={0};CGRect screen=CGDisplayBounds(CGMainDisplayID());
@@ -135,18 +137,31 @@ static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *si
     AXError minRead=AXUIElementCopyAttributeValue((__bridge AXUIElementRef)bAX,kAXMinimizedAttribute,&minimized);
     BOOL full=fullRead==kAXErrorSuccess&&flag&&CFEqual(flag,kCFBooleanTrue);
     BOOL ordinaryMin=minRead==kAXErrorSuccess&&minimized&&CFEqual(minimized,kCFBooleanFalse);
+    id fullValue=flag&&CFGetTypeID(flag)==CFBooleanGetTypeID()?@((bool)CFBooleanGetValue((CFBooleanRef)flag)):NSNull.null;
+    id minValue=minimized&&CFGetTypeID(minimized)==CFBooleanGetTypeID()?@((bool)CFBooleanGetValue((CFBooleanRef)minimized)):NSNull.null;
     if(flag)CFRelease(flag);if(minimized)CFRelease(minimized);
-    id originalSibling=splitAX(sibling);
-    BOOL sameSibling=originalSibling&&CFEqual((__bridge CFTypeRef)originalSibling,(__bridge CFTypeRef)bAX);
-    uint64_t verifiedSpace=splitMemberSpace(sibling,original,bAX,NO,NO);
+    pid_t pid=[sibling[@"pid"] intValue];uint32_t number=[sibling[@"number"] unsignedIntValue];
+    id app=CFBridgingRelease(AXUIElementCreateApplication(pid));
+    NSString *title=[NSString stringWithFormat:@"Nearpane Fixture %@ com.holdsnow.stage-engine-fixture-a %@",runNonce.lowercaseString,sibling[@"index"]];
+    AXError appTimeout=app?AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app,.12):kAXErrorIllegalArgument;
+    NPSplitReceiverRead r=NPReadSplitReceiver(appTimeout==kAXErrorSuccess?(__bridge AXUIElementRef)app:NULL,
+        (__bridge AXUIElementRef)aAX,(__bridge AXUIElementRef)bAX,pid,[source[@"number"] unsignedIntValue],number,(__bridge CFStringRef)title);
+    BOOL sameSibling=NPSplitReceiverMatches(r,pid,number);
+    uint64_t verifiedSpace=splitMemberSpace(sibling,original,bAX,NO,NO,sameSibling);
     BOOL exact=sameSource&&sameSibling&&[sourceHome[@"verified"] isEqual:@YES]&&[state[@"currentCount"] isEqual:@1]&&
         [state[@"current"] isEqual:@(home.id)]&&[state[@"currentType"] isEqual:@0]&&
         [state[@"currentUUID"] isEqual:[[NSUUID alloc] initWithUUIDBytes:home.uuid].UUIDString]&&
         [state[@"windowForward"] isEqual:@[@(half)]]&&[state[@"ownerFullscreen"] isEqual:@YES]&&fullscreenFrame&&full&&ordinaryMin&&
         verifiedSpace==half;
     return @{@"verified":@(exact),@"sourceHome":sourceHome,@"sameOriginalSourceAX":@(sameSource),@"sameOriginalSiblingAX":@(sameSibling),
-             @"nativeSpace":@(verifiedSpace),@"sibling":state,
-             @"AXFullScreenError":@(fullRead),@"AXMinimizedError":@(minRead),@"fullscreenFrame":@(fullscreenFrame)};
+             @"nativeSpace":@(verifiedSpace),@"sibling":state,@"appTimeoutError":@(appTimeout),
+             @"retainedAX":@{@"pid":@(r.pid),@"number":@(r.number),@"pidError":@(r.pidError),@"numberError":@(r.numberError),
+                @"titleError":@(r.titleError),@"titleMatches":@(r.titleMatches),@"timeoutError":@(r.timeoutError),
+                @"listError":@(r.listError),@"listCount":@(r.listCount),@"listComplete":@(r.complete),@"itemPIDError":@(r.itemPidError),
+                @"itemNumberError":@(r.itemNumberError),@"sourceMatches":@(r.sourceMatches),@"sourceEqual":@(r.sourceEqual),
+                @"siblingMatches":@(r.siblingMatches),@"siblingEqual":@(r.siblingEqual)},
+             @"AXFullScreenError":@(fullRead),@"AXFullScreen":fullValue,@"AXMinimizedError":@(minRead),@"AXMinimized":minValue,
+             @"fullscreenFrame":@(fullscreenFrame)};
 }
 
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {

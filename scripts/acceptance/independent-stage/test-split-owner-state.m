@@ -1,8 +1,31 @@
 #import "split-owner-state.h"
 #import "split-sibling-exit.h"
+#import "../../../Sources/CReadOnlySpaces/include/NativeSplitReceiver.h"
 
 int main(void) {
     @autoreleasepool {
+        // Run 46901704289: the original sibling can be absent from a successful
+        // app-wide list while its retained AX object still returns its identity.
+        NPSplitReceiverRead observed={.pid=2453,.number=53,.titleMatches=true,.complete=true,.listCount=1,
+                                      .sourceMatches=1,.sourceEqual=true};
+        NSCAssert(NPSplitReceiverMatches(observed,2453,53),@"retained original unlisted");
+        NPSplitReceiverRead wrong=observed;wrong.listCount=2;wrong.siblingMatches=1;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"conflicting relisted receiver");
+        wrong.siblingEqual=true;
+        NSCAssert(NPSplitReceiverMatches(wrong,2453,53),@"same receiver relisted");
+        wrong.siblingMatches=2;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"ambiguous relisted receiver");
+        wrong=observed;wrong.listError=kAXErrorCannotComplete;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"list read failed");
+        wrong=observed;wrong.complete=false;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"incomplete list");
+        wrong=observed;wrong.titleMatches=false;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"nonce does not match");
+        wrong=observed;wrong.sourceEqual=false;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"source changed");
+        wrong=observed;wrong.numberError=kAXErrorInvalidUIElement;
+        NSCAssert(!NPSplitReceiverMatches(wrong,2453,53),@"retained read failed");
+        NSCAssert(!NPSplitReceiverMatches(observed,2454,53)&&!NPSplitReceiverMatches(observed,2453,54),@"original pid and number");
         NSArray *hardware=@[@1,@2,@3,@4,@5];
         NSDictionary *exit=@{@"pid":@2517,@"birth":@1796216975384180,@"source":@52,@"number":@54,
                              @"deadline":@210,@"input":hardware};

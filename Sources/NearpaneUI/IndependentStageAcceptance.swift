@@ -2180,13 +2180,26 @@ import Security
         guard tile["issued"] as? Bool == true else {
             return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
         }
-        func nativeMembership(_ target: Target, visible: Bool = true) -> UInt64? {
+        func retainedSiblingReceiver() -> (verified: Bool, evidence: [String: Any]) {
+            let title = "Nearpane Fixture \(nonce.uuidString.lowercased()) com.holdsnow.stage-engine-fixture-a \(second.window.index)"
+            let timeout = AXUIElementSetMessagingTimeout(root, 0.12)
+            let r = NPReadSplitReceiver(timeout == .success ? root : nil, sourceAX, siblingAX, second.fixture.pid,
+                                        first.window.number, second.window.number, title as CFString)
+            let evidence: [String: Any] = ["pid": r.pid, "number": r.number, "pidError": r.pidError, "numberError": r.numberError,
+                "titleError": r.titleError, "titleMatches": r.titleMatches, "timeoutError": r.timeoutError, "appTimeoutError": timeout.rawValue,
+                "listError": r.listError, "listCount": r.listCount, "listComplete": r.complete, "itemPIDError": r.itemPidError,
+                "itemNumberError": r.itemNumberError, "sourceMatches": r.sourceMatches, "sourceEqual": r.sourceEqual,
+                "siblingMatches": r.siblingMatches, "siblingEqual": r.siblingEqual]
+            return (NPSplitReceiverMatches(r, second.fixture.pid, second.window.number), evidence)
+        }
+        func nativeMembership(_ target: Target, visible: Bool = true, retainedSibling: Bool = false) -> UInt64? {
             let number = target.window.number
             guard let image = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid),
                   image.launch == target.fixture.birth,
                   image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
                   let physical = cg(number), physical.pid == target.fixture.pid, physical.visible == visible,
-                  let ax = receiver(target), CFEqual(ax, target.window.number == first.window.number ? sourceAX : siblingAX),
+                  visible ? receiver(target).map({ CFEqual($0, number == first.window.number ? sourceAX : siblingAX) }) == true :
+                    (number == second.window.number && retainedSibling),
                   let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
                   let display = inventory.first,
                   (display["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display,
@@ -2316,8 +2329,10 @@ import Security
                         let siblingHeld = heldByWindow[second.window.number]
                         let legitimateHeld = siblingHeld.map { forwards[1] == [$0] && $0 != nativeSpace } == true
                         let closing = NPReadAllSpaceNumbers() as? [UInt64]
-                        let receivers = receiver(first).map { CFEqual($0, sourceAX) } == true &&
-                            receiver(second).map { CFEqual($0, siblingAX) } == true
+                        let heldReceiver = legitimateHeld ? retainedSiblingReceiver() : nil
+                        let originalSibling = legitimateHeld ? heldReceiver?.verified == true : receiver(second).map { CFEqual($0, siblingAX) } == true
+                        let receivers = receiver(first).map { CFEqual($0, sourceAX) } == true && originalSibling
+                        if let heldReceiver { evidence["retainedSiblingAX"] = heldReceiver.evidence }
                         let catalogue = NativeSplitMembership.inventoryReturned(original: originalSpaces, opening: opening, closing: closing,
                             home: first.home, departed: nativeSpace, originallyHeld: originallyHeld, currentlyHeld: Set(heldByWindow.values))
                         nativeExited = receivers && ordinaryFlags && catalogue && forwards[0] == [first.home] &&
@@ -2355,7 +2370,8 @@ import Security
             let sourceAXUnchanged = receiver(first).map { CFEqual($0, sourceAX) } == true
             let sourceMembership = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64]
             let homeMembers = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32]
-            let remaining = nativeMembership(second, visible: false)
+            let retained = retainedSiblingReceiver()
+            let remaining = nativeMembership(second, visible: false, retainedSibling: retained.verified)
             let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home)
             func near(_ a: CGRect, _ b: CGRect, _ tolerance: CGFloat) -> Bool {
                 abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance &&
@@ -2370,8 +2386,10 @@ import Security
                 minStatus == .success && minimized.map(CFGetTypeID) == CFBooleanGetTypeID() && minimized as? Bool == false
             return ["uptime": ProcessInfo.processInfo.systemUptime, "verified": verified, "originalHomeCurrent": home,
                     "sourceHome": sourceHome, "sourceAXUnchanged": sourceAXUnchanged, "sibling": second.window.number,
-                    "space": remaining as Any? ?? NSNull(), "offscreenFullscreenFrame": entire,
-                    "AXFullScreenError": fullStatus.rawValue, "AXMinimizedError": minStatus.rawValue]
+                    "space": remaining as Any? ?? NSNull(), "offscreenFullscreenFrame": entire, "retainedAX": retained.evidence,
+                    "AXFullScreenError": fullStatus.rawValue, "AXFullScreen": flag as? Bool as Any? ?? NSNull(),
+                    "AXMinimizedError": minStatus.rawValue, "AXMinimized": minimized as? Bool as Any? ?? NSNull(),
+                    "nativeReverse": (NPReadCatalogSpaceWindowNumbers(half) as? [UInt32]) as Any? ?? NSNull()]
         }
         var exitRequests = [[String: Any]](), residualReads = [[String: Any]](), sourceReturned = false
         for target in [first, second] {

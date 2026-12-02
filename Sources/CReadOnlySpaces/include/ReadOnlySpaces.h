@@ -1,6 +1,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CGGeometry.h>
 #include <stdint.h>
+#include "NativeSplitReceiver.h"
 
 // The Host, ordinary-window controller and disposable readers share this read-only
 // shim. arm64 Darwin 26-family symbol/shape reads do not grant engine write
