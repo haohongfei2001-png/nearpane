@@ -2,12 +2,15 @@
 """Checks the successor's packaging policy without signing or publishing."""
 import base64
 import importlib.util
+import io
 import json
 import os
 import sys
+import subprocess
 import tempfile
 import unittest
 import uuid
+from contextlib import redirect_stderr
 from pathlib import Path
 from unittest.mock import patch
 
@@ -19,6 +22,85 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 
 class SuccessorTests(unittest.TestCase):
+    def test_missing_timestamp_reuses_exact_object_arguments_and_verifies_the_distribution_seal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            module = Path(tmp) / "Riftlet.nearmodule"
+            module.mkdir()
+            (module / "worker").write_bytes(b"original")
+            profile = Path(tmp) / "entitlements"
+            profile.write_bytes(b"original entitlements")
+            identifier = "com.holdsnow.nearpane.module.riftlet"
+            args = ("codesign", "--sign", "original", "--timestamp", "--identifier", identifier,
+                    "--entitlements", profile, module)
+            missing = f"{module}: A timestamp was expected but was not found."
+            error = subprocess.CalledProcessError(1, args, output=f"{module}: replacing existing signature\n{missing}\n")
+            envelope = module / "Contents/_CodeSignature"
+            def sign_once(*invocation):
+                if not envelope.exists():
+                    envelope.mkdir(parents=True)
+                    for name in ("CodeDirectory", "CodeRequirements", "CodeResources"):
+                        (envelope / name).write_bytes(b"partial signing output")
+                    raise error
+                return ""
+            log = io.StringIO()
+            with patch.object(release, "cmd", side_effect=sign_once) as sign, patch.object(release.time, "sleep") as wait, \
+                    patch.object(release, "bundle_signature") as verify, redirect_stderr(log):
+                release.r4_timestamped_codesign(*args)
+            self.assertEqual([call.args for call in sign.call_args_list], [args, args])
+            wait.assert_called_once_with(1)
+            verify.assert_called_once_with(module, identifier, distribution=True)
+            self.assertIn(missing, log.getvalue())
+
+    def test_timestamp_failure_is_bounded_and_other_errors_are_terminal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "worker"
+            target.write_bytes(b"original")
+            args = ("codesign", "--identifier", "worker", target)
+            missing = f"{target}: A timestamp was expected but was not found."
+            for code, output, attempts in [(1, missing, 3), (2, missing, 1), (1, missing + "\nkeychain failure", 1),
+                                          (1, missing.replace(str(target), "another-file"), 1), (1, "keychain failure", 1)]:
+                with self.subTest(output=output, code=code), patch.object(release, "cmd",
+                        side_effect=subprocess.CalledProcessError(code, args, output=output)) as sign, \
+                        patch.object(release.time, "sleep") as wait, patch.object(release, "bundle_signature") as verify, \
+                        redirect_stderr(io.StringIO()) as log, self.assertRaises(subprocess.CalledProcessError):
+                    release.r4_timestamped_codesign(*args)
+                self.assertEqual(sign.call_count, attempts)
+                self.assertEqual(wait.call_count, attempts - 1)
+                self.assertIn(output, log.getvalue())
+                verify.assert_not_called()
+
+    def test_timestamp_retry_refuses_replaced_object_or_changed_entitlements(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "helper"
+            target.write_bytes(b"original")
+            profile = Path(tmp) / "entitlements"
+            profile.write_bytes(b"original entitlements")
+            args = ("codesign", "--identifier", "helper", "--entitlements", profile, target)
+            error = subprocess.CalledProcessError(1, args, output=f"{target}: A timestamp was expected but was not found.")
+            for changed in ("object", "contents", "entitlements"):
+                def change(_delay):
+                    if changed == "object":
+                        replacement = target.with_suffix(".replacement")
+                        replacement.write_bytes(target.read_bytes())
+                        replacement.replace(target)
+                    else:
+                        (profile if changed == "entitlements" else target).write_bytes(b"changed")
+                with self.subTest(changed=changed), patch.object(release, "cmd", side_effect=error) as sign, \
+                        patch.object(release.time, "sleep", side_effect=change), redirect_stderr(io.StringIO()), \
+                        self.assertRaisesRegex(ValueError, "changed signing input"):
+                    release.r4_timestamped_codesign(*args)
+                sign.assert_called_once()
+
+    def test_timestamp_retry_is_exclusive_to_the_r4_distribution_preset(self):
+        identity = "1" * 40
+        listing = f'  1) {identity} "Developer ID Application: Fixture ({release.TEAM})"'
+        for r4, certificate in ((False, identity), (False, "-"), (True, "-")):
+            with self.subTest(r4=r4, certificate=certificate), patch.object(release, "R4", r4), \
+                    patch.object(release, "cmd", return_value=listing), patch.object(release, "r4_timestamped_codesign") as retry:
+                seal, _ = release.signer(certificate)
+                seal(Path("fixture"), "identifier")
+                retry.assert_not_called()
+
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
         self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 108, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)

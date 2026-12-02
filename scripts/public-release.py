@@ -19,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 import urllib.parse
 import urllib.request
@@ -209,6 +210,47 @@ def archive_bundle(bundle, archive, *, module=False):
     cmd("/usr/bin/ditto", "-c", "-k", "--keepParent", *metadata, bundle, archive)
 
 
+def r4_timestamped_codesign(*args):
+    path = Path(args[-1])
+    profile = Path(args[args.index("--entitlements") + 1]) if "--entitlements" in args else None
+    identifier = args[args.index("--identifier") + 1]
+
+    def staging_identity():
+        entry = path.lstat()
+        if path.is_dir():
+            content = file_inventory(path)
+            if identifier == "com.holdsnow.nearpane.module.riftlet" and path.name == "Riftlet.nearmodule":
+                # On a missing TSA response, codesign wrote just these files into
+                # this resource-only module's own envelope before returning 1.
+                for name in ("CodeDirectory", "CodeRequirements", "CodeResources"):
+                    key = "Contents/_CodeSignature/" + name
+                    if "sha256" in content.get(key, {}):
+                        del content[key]
+        else:
+            content = sha(path)
+        return path.resolve(strict=True), entry.st_dev, entry.st_ino, content, sha(profile) if profile else None
+
+    original = staging_identity()
+    missing = f"{path}: A timestamp was expected but was not found."
+    replacing = f"{path}: replacing existing signature"
+    for attempt, delay in enumerate((0, 1, 3), start=1):
+        if delay:
+            time.sleep(delay)
+            require(staging_identity() == original, "R4 timestamp retry refused a changed signing input: " + str(path))
+        try:
+            cmd(*args)
+        except subprocess.CalledProcessError as error:
+            output = (error.stdout or "").strip()
+            print(f"R4 codesign attempt {attempt} failed for {identifier}: {output}", file=sys.stderr, flush=True)
+            if error.returncode != 1 or output.splitlines() not in ([missing], [replacing, missing]) or attempt == 3:
+                raise
+            continue
+        if attempt > 1:
+            bundle_signature(path, identifier, distribution=True)
+            print(f"R4 codesign verified the timestamp for {identifier} on attempt {attempt}", file=sys.stderr, flush=True)
+        return
+
+
 def signer(identity):
     distribution = identity != "-"
     if distribution:
@@ -222,12 +264,13 @@ def signer(identity):
         args = ["/usr/bin/codesign", "--force", "--sign", identity,
                 "--timestamp" if distribution else "--timestamp=none", "--options", "runtime",
                 "--identifier", identifier]
+        sign = r4_timestamped_codesign if R4 and distribution else cmd
         if entitlements is None:
-            cmd(*args, path)
+            sign(*args, path)
         else:
             with tempfile.NamedTemporaryFile(suffix=".entitlements") as profile:
                 profile.write(plistlib.dumps(entitlements)); profile.flush()
-                cmd(*args, "--entitlements", profile.name, path)
+                sign(*args, "--entitlements", profile.name, path)
         cmd("/usr/bin/codesign", "--verify", "--strict", path)
     return seal, distribution
 
