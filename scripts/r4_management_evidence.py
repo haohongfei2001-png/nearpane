@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -24,6 +25,33 @@ def digest(data):
 
 def inventory_hash(items):
     return digest(json.dumps(items,sort_keys=True,separators=(",",":")).encode())
+
+
+def verify_control_visibility(row, control):
+    if control["topWindow"] == row["window"]:
+        require("composite" not in control, "Unexpected composite for a directly exposed original control")
+        return
+    proof = control.get("composite", {})
+    candidates = [c for c in row.get("visibleCandidates", []) if c["identifier"] == control["identifier"]]
+    require(len(candidates) == 1, "Missing the unique control below the enrolled Dock surface")
+    candidate = candidates[0]
+    require(row["frontPID"] == row["hostPID"] and candidate["composite"] == proof and
+            candidate["topBundle"] == "com.apple.dock" and candidate["topLayer"] == proof["dockLayer"] == 20 and
+            candidate["topNumber"] == control["topWindow"] == proof["dockWindow"] > 0 and
+            candidate["topPID"] == proof["dockPID"] > 1 and proof["dockBirth"] > 0 and
+            candidate["hitPID"] == row["hostPID"] and candidate["hitError"] == 0 and candidate["originalTopWindow"] is False and
+            candidate["originalControlHit"] is True and candidate["frame"] == control["frame"] and
+            proof["filter"] in ("exactDockWindow","soleDockSurfaceInCrop") and proof["visible"] is True,
+            "Different Dock cover or original AX receiver")
+    x,y,w,h = rect(control["frame"])
+    crop = [math.floor(x),math.floor(y),math.ceil(x+w)-math.floor(x),math.ceil(y+h)-math.floor(y)]
+    require(proof["crop"] == crop and proof["totalPixels"] == crop[2]*crop[3] and
+            4 <= crop[2] <= 240 and 4 <= crop[3] <= 120 and
+            all(re.fullmatch("[0-9a-f]{64}",proof[key]) for key in ("original","excludingDock","excludingHost","repeated")) and
+            proof["original"] == proof["excludingDock"] == proof["repeated"] != proof["excludingHost"] and
+            type(proof["changedWithoutHost"]) is int and 0 < proof["changedWithoutHost"] <= proof["totalPixels"] and
+            proof["changedWithoutHost"]*25 >= proof["totalPixels"] and 8 <= proof["centerDeltaWithoutHost"] <= 255,
+            "The original pixels must be visible on the composed display and disappear without their Host")
 
 
 def verify_reads(rows, nonce, code):
@@ -48,8 +76,9 @@ def verify_reads(rows, nonce, code):
         for c in row["controls"]:
             module = c["module"]
             require(module in IDS and c["identifier"] in {prefix+module for prefix in ("module-enabled-","module-download-","module-delete-")}
-                    and c["role"] in ("AXButton","AXCheckBox","AXSwitch") and c["exactAXHit"] is True and c["topWindow"]==row["window"],
+                    and c["role"] in ("AXButton","AXCheckBox","AXSwitch") and c["exactAXHit"] is True,
                     "different module control or actual topmost AX receiver")
+            verify_control_visibility(row,c)
             cx,cy,cw,ch = rect(c["frame"])
             require(x <= cx and y <= cy and cx+cw <= x+width and cy+ch <= y+height, "module control outside management window")
             observed.add(module)

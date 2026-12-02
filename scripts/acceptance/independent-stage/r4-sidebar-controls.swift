@@ -1,6 +1,8 @@
 // Observe only an explicitly enrolled Host and one of its owned on-screen windows.
 // All content comparisons happen in memory. Never output note/voice/pasteboard text.
 import AppKit
+import ScreenCaptureKit
+import CryptoKit
 import ApplicationServices
 import Security
 import Darwin
@@ -188,9 +190,111 @@ private func pressureScroll(_ a: [String]) throws -> Row {
             "anchorFrame":rect(position),"viewport":rect(clip),"start":start,"end":ProcessInfo.processInfo.systemUptime]
 }
 
+private func managementDockStack(_ rows: [Row], crop: CGRect, hostPID: pid_t, hostWindow: CGWindowID,
+                                 dockPID: pid_t, dockWindow: CGWindowID) -> Bool {
+    var passedDock = false
+    for row in rows {
+        guard let alpha = row[kCGWindowAlpha as String] as? NSNumber,
+              let raw = row[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation:raw) else { return false }
+        if alpha.doubleValue == 0 || !bounds.intersects(crop) { continue }
+        let owner = (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+        let window = (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+        if owner == hostPID && window == hostWindow { return passedDock && bounds.contains(crop) }
+        guard !passedDock, owner == dockPID, window == dockWindow, bounds.contains(crop),
+              (row[kCGWindowLayer as String] as? NSNumber)?.intValue == 20 else { return false }
+        passedDock = true
+    }
+    return false
+}
+
+private func managementPixels(_ display: SCDisplay, _ crop: CGRect, _ filter: SCContentFilter) async throws -> Data {
+    let cfg = SCStreamConfiguration()
+    let w = Int(crop.width), h = Int(crop.height)
+    cfg.sourceRect = crop.offsetBy(dx:-display.frame.minX,dy:-display.frame.minY)
+    cfg.width = w; cfg.height = h; cfg.showsCursor = false
+    let image = try await SCScreenshotManager.captureImage(contentFilter:filter,configuration:cfg)
+    var bytes = Data(count:w*h*4)
+    try need(image.width == w && image.height == h,"managementCaptureDimensionsChanged")
+    let rendered = bytes.withUnsafeMutableBytes { buffer -> Bool in
+        guard let rgb = CGColorSpace(name:CGColorSpace.sRGB), let context = CGContext(data:buffer.baseAddress,
+            width:w,height:h,bitsPerComponent:8,bytesPerRow:w*4,space:rgb,
+            bitmapInfo:CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue) else { return false }
+        context.draw(image,in:CGRect(x:0,y:0,width:w,height:h))
+        return true
+    }
+    try need(rendered,"managementCapturePixelsUnavailable")
+    return bytes
+}
+
+private func managementComposite(crop: CGRect, hostPID: pid_t, hostWindow: CGWindowID, dockPID: pid_t,
+                                 dockWindow: CGWindowID, cg: [Row]) async throws -> Row {
+    guard crop == crop.integral, (4...240).contains(Int(crop.width)), (4...120).contains(Int(crop.height)),
+          CGPreflightScreenCaptureAccess(),
+          managementDockStack(cg,crop:crop,hostPID:hostPID,hostWindow:hostWindow,dockPID:dockPID,dockWindow:dockWindow),
+          let dock = NSRunningApplication(processIdentifier:dockPID), dock.bundleIdentifier == "com.apple.dock",
+          let dockExecutable = dock.executableURL?.path, dockExecutable == "/System/Library/CoreServices/Dock.app/Contents/MacOS/Dock" else {
+        throw Refused("originalDockAndCaptureRequired")
+    }
+    let dockBirth = stamp(dockPID)
+    try need(dockBirth > 0,"originalDockGenerationUnavailable")
+    let content = try await SCShareableContent.excludingDesktopWindows(false,onScreenWindowsOnly:true)
+    guard let display = content.displays.first(where: { $0.frame.contains(crop) }),
+          let host = content.windows.first(where: { $0.windowID == hostWindow && $0.owningApplication?.processID == hostPID })
+    else { throw Refused("originalManagementCaptureUnavailable") }
+    let full = SCContentFilter(display:display,excludingWindows:[])
+    let noDock: SCContentFilter
+    let mode: String
+    if let exact = content.windows.first(where:{ $0.windowID == dockWindow && $0.owningApplication?.processID == dockPID }) {
+        noDock = SCContentFilter(display:display,excludingWindows:[exact])
+        mode = "exactDockWindow"
+    } else {
+        // Some compositor surfaces only appear in the CG inventory. Accept a Dock
+        // process filter only when the enrolled window is its sole surface in the crop.
+        guard soleDockSurface(cg,crop,dockPID,dockWindow),
+              let app = content.applications.first(where:{ $0.processID == dockPID && $0.bundleIdentifier == "com.apple.dock" }) else {
+            throw Refused("originalDockCaptureFilterUnavailable")
+        }
+        noDock = SCContentFilter(display:display,excludingApplications:[app],exceptingWindows:[])
+        mode = "soleDockSurfaceInCrop"
+    }
+    let observed = try await managementPixels(display,crop,full)
+    let withoutDock = try await managementPixels(display,crop,noDock)
+    let withoutHost = try await managementPixels(display,crop,SCContentFilter(display:display,excludingWindows:[host]))
+    let repeated = try await managementPixels(display,crop,full)
+    guard let closing = CGWindowListCopyWindowInfo(.optionOnScreenOnly,0) as? [Row], stamp(dockPID) == dockBirth,
+          managementDockStack(closing,crop:crop,hostPID:hostPID,hostWindow:hostWindow,dockPID:dockPID,dockWindow:dockWindow),
+          mode == "exactDockWindow" || soleDockSurface(closing,crop,dockPID,dockWindow) else { throw Refused("originalManagementStackChanged") }
+    let total = Int(crop.width*crop.height), center = Int(crop.height)/2*Int(crop.width)+Int(crop.width)/2
+    var changed = 0, centerDelta = 0
+    for pixel in 0..<total {
+        let delta = (0..<3).map { abs(Int(observed[pixel*4+$0])-Int(withoutHost[pixel*4+$0])) }.max() ?? 0
+        if delta >= 8 { changed += 1 }
+        if pixel == center { centerDelta=delta }
+    }
+    func digest(_ data:Data) -> String { SHA256.hash(data:data).map { String(format:"%02x",$0) }.joined() }
+    return ["filter":mode,"dockPID":dockPID,"dockBirth":dockBirth,"dockWindow":dockWindow,"dockLayer":20,
+            "crop":rect(crop),"original":digest(observed),"excludingDock":digest(withoutDock),
+            "excludingHost":digest(withoutHost),"repeated":digest(repeated),"totalPixels":total,
+            "changedWithoutHost":changed,"centerDeltaWithoutHost":centerDelta,
+            "visible":observed == repeated && observed == withoutDock && changed*25 >= total && centerDelta >= 8]
+}
+
+private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:CGWindowID) -> Bool {
+    var found = false
+    for row in rows where (row[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid {
+        guard let alpha = row[kCGWindowAlpha as String] as? NSNumber, let raw = row[kCGWindowBounds as String] as? NSDictionary,
+              let bounds = CGRect(dictionaryRepresentation:raw) else { return false }
+        if alpha.doubleValue == 0 || !crop.intersects(bounds) { continue }
+        guard !found, (row[kCGWindowNumber as String] as? NSNumber)?.uint32Value == window else { return false }
+        found = true
+    }
+    return found
+}
+
 // The normal public management window can be inspected before dispatch qualification.
 // This path only reads the original installed app; it never opens a window or changes a module.
-private func ordinaryManagement(_ arguments: [String]) throws -> Row {
+@MainActor private func ordinaryManagement(_ arguments: [String]) async throws -> Row {
     guard arguments.count == 3, let nonce = UUID(uuidString: arguments[1]), AXIsProcessTrusted() else {
         throw Refused("ordinaryManagementEnrollmentOrAX")
     }
@@ -238,7 +342,7 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
     var binding = try opened()
     let openDeadline = ProcessInfo.processInfo.systemUptime+25
     while binding == nil && ProcessInfo.processInfo.systemUptime < openDeadline {
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+        try await Task.sleep(for:.milliseconds(250))
         try verified(pid,born,path,code,rule)
         binding = try opened()
     }
@@ -307,10 +411,30 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
                 }
             }
             detail["originalControlHit"] = matched
+            var pixels: Row?
+            if !exactWindow, matched, let topPID, let topNumber,
+               detail["topBundle"] as? String == "com.apple.dock", (detail["topLayer"] as? NSNumber)?.intValue == 20 {
+                do {
+                    pixels = try await managementComposite(crop:box.integral,hostPID:pid,hostWindow:win,
+                                                           dockPID:topPID,dockWindow:topNumber,cg:cg)
+                    detail["composite"] = pixels
+                } catch {
+                    detail["compositeFailure"] = (error as? Refused)?.reason ?? "systemCaptureFailed"
+                }
+            }
             candidates.append(detail)
-            guard exactWindow, matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
+            guard exactWindow || pixels?["visible"] as? Bool == true, matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
             counts["ancestryMatch", default: 0] += 1
-            controls.append(["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":win,"exactAXHit":true])
+            if pixels != nil {
+                var closingHit: AXUIElement?
+                let result = AXUIElementCopyElementAtPosition(system,Float(point.x),Float(point.y),&closingHit)
+                guard result == .success, let closingHit, let hit, CFEqual(hit,closingHit),
+                      frame(item) == box, CFEqual(try panel(app,pid,win),original),
+                      try nodes(root,pid).contains(where:{ CFEqual($0,item) }) else { continue }
+            }
+            var control: Row = ["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":topNumber ?? 0,"exactAXHit":true]
+            if let pixels { control["composite"]=pixels }
+            controls.append(control)
             seen.insert(module)
         }
         try verified(pid,born,path,code,rule)
@@ -327,14 +451,14 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
             return ["schema":1,"event":"ordinaryManagementFinished","openingIdentity":openingIdentity,"closingIdentity":closingIdentity,"nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
                     "hostCDHash":code,"hostExecutable":path,"window":win,"readCount":count,"ordinaryLaunch":true,"windowWrites":0]
         }
-        RunLoop.current.run(until:Date(timeIntervalSinceNow:0.25))
+        try await Task.sleep(for:.milliseconds(250))
     }
     throw Refused("allThreeVisibleManagedModulesNotObserved")
 }
 
-private func run() throws -> Row {
+@MainActor private func run() async throws -> Row {
     let a = Array(CommandLine.arguments.dropFirst())
-    if a.first == "ordinary-management" { return try ordinaryManagement(a) }
+    if a.first == "ordinary-management" { return try await ordinaryManagement(a) }
     if a.first == "pressure-scroll" { return try pressureScroll(a) }
     guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let window = UInt32(a[5]),
           let nonce = UUID(uuidString:a[6]), let workerPID = pid_t(a[7]), let workerBirth = UInt64(a[8]),
@@ -437,9 +561,9 @@ private func run() throws -> Row {
     return out
 }
 @main private enum Main {
-    static func main() {
+    static func main() async {
         do {
-            let result = try run()
+            let result = try await run()
             FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:result, options:.sortedKeys))
         } catch {
             FileHandle.standardError.write(Data(((error as? Refused)?.reason ?? "observationUnavailable").utf8))

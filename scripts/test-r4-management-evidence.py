@@ -40,6 +40,23 @@ class OrdinaryManagement(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 verify_reads(raw,self.nonce,self.code)
 
+    def test_original_display_pixels_show_the_control_beneath_a_dock_rectangle(self):
+        rows=deepcopy(self.reads); row=rows[1]; row["controls"]=deepcopy(row["controls"]); control=row["controls"][0]
+        control["topWindow"]=6
+        proof=dict(filter="exactDockWindow",dockPID=42,dockBirth=1234,dockWindow=6,dockLayer=20,
+                   crop=control["frame"],original="a"*64,excludingDock="a"*64,repeated="a"*64,
+                   excludingHost="b"*64,totalPixels=480,changedWithoutHost=300,centerDeltaWithoutHost=22,visible=True)
+        control["composite"]=proof
+        row.update(frontPID=90,visibleCandidates=[dict(identifier=control["identifier"],frame=control["frame"],topBundle="com.apple.dock",
+                   topLayer=20,topNumber=6,topPID=42,hitPID=90,hitError=0,originalTopWindow=False,originalControlHit=True,composite=proof)])
+        verify_reads(rows,self.nonce,self.code)
+        for key,bad in (("excludingDock","c"*64),("excludingHost","a"*64),("repeated","d"*64),
+                        ("centerDeltaWithoutHost",0),("changedWithoutHost",0),("dockWindow",30)):
+            invalid=deepcopy(rows)
+            invalid[1]["controls"][0]["composite"][key]=bad
+            with self.subTest(key=key),self.assertRaises(ValueError):
+                verify_reads(invalid,self.nonce,self.code)
+
     def test_catalog_and_process_belong_to_same_candidate_and_scoped_operation(self):
         package=dict(version="1.0",build=107,sourceRevision="7"*40,app=dict(hostCDHash=self.code,executableSHA256="4"*64),
                      modules=[dict(id=m) for m in sorted(IDS)])
