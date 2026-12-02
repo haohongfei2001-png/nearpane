@@ -43,6 +43,10 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 新签封成品在托管 macOS 26.7.2 完成干净安装、正常首启和同资料重启，11 项检查通过。实际安装路径为 `/Applications/Nearpane.app`，两次内核退出码均为 0，进程 CDHash 与新签封一致。[干净安装与重启原件](../verification/independent-stage/clean-install-46861139576/manifest.json)
 
+同一 `90e5166c` DMG 从公开 101、105 各自覆盖升级，两条路径的初始资料及模块状态均保持，四次新版 Host 正常退出。[101 原件](../verification/independent-stage/public-upgrades-46861029077/manifest-101.json) · [105 原件](../verification/independent-stage/public-upgrades-46861029077/manifest-105.json) 105 管理页有 8 次原实屏像素及 AX 命中对照；该轮观察器在处理歌词删除控件的原生 AXLink 时结束，缺少结束时的签封。
+
+同一签封 ZIP 的私有 Sparkle 真实升级通过。低 build 100 的设置页报告就绪并正常退出，PID 8402 的内核退出码为 0。接着从标准路径启动的两个 108 进程 9497、9561 均匹配该签封，正常退出，原资料摘要一致。私有 XML 与 ZIP 签名均已核实。[完整升级收据](../verification/independent-stage/r4-108-private-sparkle-46861487370/result.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
