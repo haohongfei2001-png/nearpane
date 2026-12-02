@@ -1,6 +1,14 @@
 import Foundation
 @main enum NativeSplitMembershipTests {
     static func main() {
+        func returned(_ list: [UInt64]?, closing: [UInt64]? = nil, parked: Set<UInt64> = []) -> Bool {
+            NativeSplitMembership.inventoryReturned(original: [1,12,33], opening: list, closing: closing ?? list, home: 12, departed: 13,
+                                                    originallyHeld: [33], currentlyHeld: parked)
+        }
+        precondition(returned([1,12,33]) && returned([1,12]) && returned([1,12,45], parked:[45]))
+        precondition(!returned([]) && !returned(nil) && !returned([1,12,13]) && !returned([1,12,45]))
+        precondition(!returned([1,1,12,33]) && !returned([1,12,0]) && !returned([1,12], parked:[12]))
+        precondition(!returned([12,33]) && !returned([1,12], closing:[1,12,45], parked:[45]))
         // Actual type 4 and type 3 readback after the system menu in run 46880278556.
         let native: [UInt64: Int] = [1: 0, 12: 0, 13: 4]
         let types: [UInt64: Int] = [1: 0, 12: 0, 13: 4, 17: 3]

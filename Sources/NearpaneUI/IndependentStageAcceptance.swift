@@ -2091,6 +2091,29 @@ import Security
               let sourceAX = receiver(first), let siblingAX = receiver(second) else {
             return ["status": "BLOCKED", "reason": "originalSplitInventoryOrReceiverUnavailable"]
         }
+        var originalMembers = [NativeSpaceWindow: (UUID, UUID)]()
+        for target in targets {
+            let owners = feed.groups.groups(in: scope).flatMap { group in
+                group.members.filter { $0.windowHint == target.key }.map { (group.id, $0.id) }
+            }
+            if owners.count == 1 { originalMembers[target.key] = owners[0] }
+        }
+        func verifiedHeldSpace(_ target: Target) -> UInt64? {
+            guard let (group, member) = originalMembers[target.key] else { return nil }
+            let cards = feed.stageEngine.heldGroups.filter { $0.scope == scope && $0.id == group && $0.member == member }
+            guard cards.count == 1, let card = cards.first, card.count == 1, card.state.window == target.key,
+                  card.state.visibility == .stageSpace, let id = card.state.hiddenSpaceID, id > 0, id != target.home,
+                  feed.stageEngine.verifiedHeldState(for: target.key, member: member, group: card) == card.state,
+                  (NPReadWindowSpacesIncludingHidden(target.window.number) as? [UInt64]) == [id],
+                  let parked = NPReadCatalogSpaceWindowNumbers(id) as? [UInt32],
+                  parked.filter({ $0 == target.window.number }).count == 1,
+                  let home = NPReadCatalogSpaceWindowNumbers(target.home) as? [UInt32], !home.contains(target.window.number),
+                  let cg = cg(target.window.number), cg.pid == target.fixture.pid, !cg.visible,
+                  abs(cg.frame.minX - target.frame.minX) <= 1, abs(cg.frame.minY - target.frame.minY) <= 1,
+                  abs(cg.frame.width - target.frame.width) <= 1, abs(cg.frame.height - target.frame.height) <= 1 else { return nil }
+            return id
+        }
+        let originallyHeld = Set(targets.compactMap(verifiedHeldSpace))
         let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
                                     originalSpaces: originalSpaces)
         guard tile["issued"] as? Bool == true else {
@@ -2196,7 +2219,7 @@ import Security
             pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
                                                   helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces)
         }
-        func splitReturn(_ target: Target) async -> [String: Any] {
+        func splitReturn(_ target: Target, afterExiting nativeSpace: UInt64? = nil) async -> [String: Any] {
             var last = [String: Any]()
             let reads = await waitForState([target], visible: [target.window.number], focus: nil, seconds: 3, allAtHome: true,
                 additionalProof: {
@@ -2207,8 +2230,57 @@ import Security
                         ? AXUIElementCopyAttributeValue(original, "AXFullScreen" as CFString, &raw) : .cannotComplete
                     let full = error == .success && raw.map(CFGetTypeID) == CFBooleanGetTypeID() ? raw as? Bool : nil
                     let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: target.home)
-                    return (sameAX && home && full == false, ["sameOriginalAX": sameAX, "originalHomeCurrent": home,
-                            "AXFullScreenError": error.rawValue, "AXFullScreen": full as Any? ?? NSNull()])
+                    var evidence: [String: Any] = ["sameOriginalAX": sameAX, "originalHomeCurrent": home,
+                        "AXFullScreenError": error.rawValue, "AXFullScreen": full as Any? ?? NSNull()]
+                    var nativeExited = true
+                    if let nativeSpace {
+                        let opening = NPReadAllSpaceNumbers() as? [UInt64]
+                        let forwards = [first, second].map { NPReadWindowSpacesIncludingHidden($0.window.number) as? [UInt64] }
+                        let homeMembers = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32]
+                        let siblingAtHome = forwards[1] == [first.home] &&
+                            homeMembers?.filter({ $0 == second.window.number }).count == 1
+                        var siblingFull: CFTypeRef?, siblingMin: CFTypeRef?
+                        let fullStatus = AXUIElementCopyAttributeValue(siblingAX, "AXFullScreen" as CFString, &siblingFull)
+                        let minStatus = AXUIElementCopyAttributeValue(siblingAX, kAXMinimizedAttribute as CFString, &siblingMin)
+                        let ordinaryFlags = fullStatus == .success && (siblingFull as? Bool) == false &&
+                            minStatus == .success && (siblingMin as? Bool) == false
+                        let siblingCG = cg(second.window.number)
+                        let ordinary = siblingAtHome && siblingCG?.pid == second.fixture.pid && siblingCG?.visible == true &&
+                            siblingCG.map { abs($0.frame.minX - second.frame.minX) <= 1 && abs($0.frame.minY - second.frame.minY) <= 1 &&
+                                abs($0.frame.width - second.frame.width) <= 1 && abs($0.frame.height - second.frame.height) <= 1 } == true
+                        var heldByWindow = [UInt32: UInt64]()
+                        for enrolled in targets {
+                            if let id = verifiedHeldSpace(enrolled) { heldByWindow[enrolled.window.number] = id }
+                        }
+                        let siblingHeld = heldByWindow[second.window.number]
+                        let legitimateHeld = siblingHeld.map { forwards[1] == [$0] && $0 != nativeSpace } == true
+                        let closing = NPReadAllSpaceNumbers() as? [UInt64]
+                        let receivers = receiver(first).map { CFEqual($0, sourceAX) } == true &&
+                            receiver(second).map { CFEqual($0, siblingAX) } == true
+                        let catalogue = NativeSplitMembership.inventoryReturned(original: originalSpaces, opening: opening, closing: closing,
+                            home: first.home, departed: nativeSpace, originallyHeld: originallyHeld, currentlyHeld: Set(heldByWindow.values))
+                        nativeExited = receivers && ordinaryFlags && catalogue && forwards[0] == [first.home] &&
+                            homeMembers?.filter({ $0 == first.window.number }).count == 1 && (ordinary || legitimateHeld) &&
+                            forwards.allSatisfy { membership in membership?.first.map { opening?.contains($0) == true } == true }
+                        evidence["siblingAXFullscreenStatus"] = fullStatus.rawValue
+                        evidence["siblingAXMinimizedStatus"] = minStatus.rawValue
+                        evidence["siblingAXFullscreen"] = siblingFull as? Bool as Any? ?? NSNull()
+                        evidence["siblingAXMinimized"] = siblingMin as? Bool as Any? ?? NSNull()
+                        evidence["siblingPlacement"] = ordinary ? "originalHome" : (legitimateHeld ? "originalR4MemberHeld" : "unconfirmed")
+                        evidence["sourceAndSibling"] = [first.window.number, second.window.number]
+                        evidence["verifiedSiblingHiddenSpace"] = siblingHeld as Any? ?? NSNull()
+                        evidence["originalInventory"] = originalSpaces
+                        evidence["inventoryBeforeMembership"] = opening as Any? ?? NSNull()
+                        evidence["inventoryAfterMembership"] = closing as Any? ?? NSNull()
+                        evidence["originalHeldSpaces"] = originallyHeld.sorted()
+                        evidence["verifiedHeldSpaces"] = Array(Set(heldByWindow.values)).sorted()
+                        evidence["departedNativeSpace"] = nativeSpace
+                        evidence["nativeSpaceAbsentBefore"] = opening.map { !$0.contains(nativeSpace) } as Any? ?? NSNull()
+                        evidence["nativeSpaceAbsentAfter"] = closing.map { !$0.contains(nativeSpace) } as Any? ?? NSNull()
+                        evidence["bothOriginalReceivers"] = receivers
+                        evidence["bothMemberships"] = forwards.map { $0 as Any? ?? NSNull() }
+                    }
+                    return (sameAX && home && full == false && nativeExited, evidence)
                 }, diagnostic: { last = $0 })
             return ["returned": reads != nil, "readbacks": reads ?? [], "last": last]
         }
@@ -2273,7 +2345,7 @@ import Security
                                  "remainingOriginalSibling": residual, "returnAfterRequest": returned])
         }
         let ordinary = await waitDesktop(first.home, seconds: 7)
-        let sourceReturn = ordinary ? await splitReturn(first) : nil
+        let sourceReturn = ordinary ? await splitReturn(first, afterExiting: halfSpace) : nil
         var ownerFocusCommandIssued = false, ownerFocusAcknowledged = false
         if sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
            let inverse = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32],

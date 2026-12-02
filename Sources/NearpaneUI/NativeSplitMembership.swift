@@ -13,6 +13,18 @@ enum NativeSplitMembership {
         return split
     }
 
+    static func inventoryReturned(original: [UInt64], opening: [UInt64]?, closing: [UInt64]?, home: UInt64, departed: UInt64,
+                                  originallyHeld: Set<UInt64>, currentlyHeld: Set<UInt64>) -> Bool {
+        guard let opening, let closing, home > 0, departed > 0, home != departed,
+              original.contains(home), !original.contains(0), !original.contains(departed), opening == closing,
+              opening.contains(home), !opening.contains(departed), !opening.contains(0),
+              originallyHeld.isDisjoint(with: [home, departed]), currentlyHeld.isDisjoint(with: [home, departed]) else { return false }
+        let before = Set(original), now = Set(opening)
+        let retained = before.intersection(now)
+        return before.subtracting(now).isSubset(of: originallyHeld) && now.subtracting(before).isSubset(of: currentlyHeld) &&
+            original.filter { retained.contains($0) }.sorted() == opening.filter { retained.contains($0) }.sorted()
+    }
+
     static func resolve(window: UInt32, home: UInt64, original: [UInt64], forward: [UInt64], source: Bool,
                         managedKind: (UInt64) -> Int?, rawKind: (UInt64) -> Int, members: (UInt64) -> [UInt32]?) -> UInt64? {
         guard !forward.isEmpty, forward.count <= (source ? 2 : 1), Set(forward).count == forward.count,

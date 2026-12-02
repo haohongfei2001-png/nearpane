@@ -1377,12 +1377,18 @@ import NearpaneOrdinaryWindowRuntime
         if heldGroups != next { heldGroups = next }
     }
 
-    func confirmsPicture(_ member: StageGroupDeparture.Member, group: HeldGroup) -> Bool {
-        guard let departure = group.departure, heldGroups.contains(group), !releasing, !terminationOwnsLane,
+    func verifiedHeldState(for window: NativeSpaceWindow, member: UUID, group: HeldGroup) -> StageWindowState? {
+        guard heldGroups.contains(group), !releasing, !terminationOwnsLane,
               let engine, engine.canObserve, engine.session?.owner == group.owner, granted?.scope == group.scope,
-              let witness, let state = witness.state(of:member.before.window),
-              engine.coordinator.confirmsHidden(group:group.id,member:member.id,state:state,scope:group.scope,owner:group.owner)
-        else { return false }
+              let witness, let state = witness.state(of:window),
+              engine.coordinator.confirmsHidden(group:group.id,member:member,state:state,scope:group.scope,owner:group.owner)
+        else { return nil }
+        return state
+    }
+
+    func confirmsPicture(_ member: StageGroupDeparture.Member, group: HeldGroup) -> Bool {
+        guard let departure = group.departure, verifiedHeldState(for: member.before.window, member: member.id, group: group) != nil,
+              let witness else { return false }
         return witness.confirmsHistoricalMember(member, of:departure)
     }
 
