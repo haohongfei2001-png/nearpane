@@ -904,6 +904,8 @@ public enum StageSwitchError: LocalizedError, Equatable {
         }
         let alreadyVisible = target.verifiedActive == true && first.focus.map(targets.contains) == true &&
             Set(held.keys) == ids.subtracting(targets)
+        let selectingVisibleMember = alreadyVisible && member == preferred.id && targets.count > 1 &&
+            first.focus != preferred.windowHint
         var targetLayouts = [UUID: SurfaceRect]()
         for m in activeMembers {
             if alreadyVisible {
@@ -1167,7 +1169,9 @@ public enum StageSwitchError: LocalizedError, Equatable {
                     }
                     throw StageSwitchError.workAreaObstructed
                 }
-                if let confirmations, let sealedJournal, let engine = session as? StageEngineSession,
+                // A superseded member focus keeps its separate, fresh prefix-settlement reads.
+                if let confirmations, confirmations.metadata.purpose != .focusConfirmation,
+                   let sealedJournal, let engine = session as? StageEngineSession,
                    !current(), newerChoice(), epoch == token, !Task.isCancelled, !engine.minimizationPending(),
                    engine.hasMetadataReadScope(confirmations.metadata),
                    session.engineOwner == owner, session.qualifiedHiddenState == mechanism,
@@ -1579,6 +1583,16 @@ public enum StageSwitchError: LocalizedError, Equatable {
                         throw error
                     }
                 }
+                func recordConfirmed(_ confirmed: StageWindowState) throws {
+                    try update {
+                        let i = $0.pending!.entries.count-1
+                        $0.pending!.entries[i].after = confirmed
+                        if owner?.backend == .corner, action == .hide || action == .show { $0.pending!.entries[i].guardianPending = true }
+                        if action == .hide { $0.owned.append(.init(scope: scope, original: before, hidden: confirmed, owner: owner,
+                            group: owningGroup.id, member: member.id, nativeID: first.nativeID)) }
+                        if action == .show { $0.owned.removeAll { $0.scope == scope && $0.hidden.window == id } }
+                    }
+                }
                 if action == .focus, let prepared, let engine = session as? StageEngineSession {
                     let recorded = bytes
                     try await engine.withFocusConfirmations(after: prepared, current: { [self] in
@@ -1588,19 +1602,23 @@ public enum StageSwitchError: LocalizedError, Equatable {
                             directory.hasSameWindowGroups(as: store.directory, in: scope)
                     }) { postScope in
                         for confirmation in 0..<2 { try await confirmPost(confirmation, within: postScope) }
+                        try recordConfirmed(last.windows[id]!)
+                        // A member click on the already visible group can finish in its one FOCUS
+                        // scope. The original two independent physical reads are compared again
+                        // against the final selection, then a third whole-roster read follows.
+                        guard selectingVisibleMember, ownsScope, id == preferred.windowHint,
+                              ledger.pending?.entries.count == 1, let postScope,
+                              engine.hasMetadataReadScope(postScope), let firstPost,
+                              canFinishSelection(after: primitive, firstPost: firstPost) else { return }
+                        try await verifySelection(reusing: .init(metadata: postScope, beforeSequence: pre.sequence,
+                                                                 first: firstPost, second: last))
+                        try commitSelection()
                     }
-                } else {
-                    for confirmation in 0..<2 { try await confirmPost(confirmation, within: metadata) }
+                    return
                 }
+                for confirmation in 0..<2 { try await confirmPost(confirmation, within: metadata) }
                 let confirmed = last.windows[id]!
-                try update {
-                    let i = $0.pending!.entries.count-1
-                    $0.pending!.entries[i].after = confirmed
-                    if owner?.backend == .corner, action == .hide || action == .show { $0.pending!.entries[i].guardianPending = true }
-                    if action == .hide { $0.owned.append(.init(scope: scope, original: before, hidden: confirmed, owner: owner,
-                        group: owningGroup.id, member: member.id, nativeID: first.nativeID)) }
-                    if action == .show { $0.owned.removeAll { $0.scope == scope && $0.hidden.window == id } }
-                }
+                try recordConfirmed(confirmed)
                 if owner?.backend == .corner, action == .hide || action == .show {
                     try await session.didVerify(command,after:confirmed)
                     try update { $0.pending!.entries[$0.pending!.entries.count-1].guardianPending = nil }

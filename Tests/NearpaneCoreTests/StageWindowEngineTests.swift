@@ -1178,6 +1178,70 @@ import Testing
         #expect(try readJournal(profile).pending?.entries.last?.after == nil)
     }
 
+    @Test(arguments: ["unchanged", "bystanderMoved", "focusChanged", "supersededDuringHealth"])
+    func visibleMemberChoiceUsesThreeDistinctPostFocusReadsInTheOriginalScope(_ outcome: String) async throws {
+        let (profile, store, _, fixture, groups) = try setup()
+        defer { try? FileManager.default.removeItem(at: profile) }
+        let controller = try await spacesController(profile, store, fixture)
+        fixture.metadataEnabled = true
+        func live(_ index: Int) throws -> StageGroupWindow {
+            let state = try #require(fixture.windows[groups[index].members[0].windowHint])
+            return .init(display: fixture.scope.display, identity: state.window, lifetime: state.lifetime,
+                         nativeSpace: fixture.scope.nativeSpace)
+        }
+        try store.join(live(2), to: live(0))
+        let pair = try #require(store.groups(in: fixture.scope).first { $0.members.count == 2 })
+        let first = pair.members[0], second = pair.members[1]
+        try await controller.activate(pair.id, member: first.id, in: fixture.scope, consent: true, current: { true })
+        let leases = try readJournal(profile).owned
+        let held = try #require(leases.first?.hidden.window)
+        fixture.ordinaryCommands.removeAll()
+        var sequences = [UInt64](), scopes = Set<StageMetadataReadScope>()
+        var queued = false, retirementReads = [UInt64]()
+        fixture.beforeRead = { [unowned fixture] in
+            if queued { retirementReads.append(fixture.sequence + 1) }
+            guard let scope = fixture.metadataActive.first, scope.purpose == .focusConfirmation else { return }
+            scopes.insert(scope)
+            sequences.append(fixture.sequence + 1)
+            let entry = try? readJournal(profile).pending?.entries.last
+            #expect(entry?.action == .focus && entry?.before.window == second.windowHint)
+            #expect((entry?.after != nil) == (sequences.count == 3))
+            if sequences.count == 3 {
+                if outcome == "focusChanged" { fixture.focus = first.windowHint }
+                if outcome == "bystanderMoved" { fixture.windows[held]?.frame.x += 8 }
+            }
+        }
+        fixture.beforeHealth = {
+            if outcome == "supersededDuringHealth" && sequences.count == 3 { queued = true }
+        }
+        func chooseSecond() async throws {
+            try await controller.activate(pair.id, member: second.id, in: fixture.scope, consent: true,
+                                          current: { !queued }, newerChoice: { queued })
+        }
+        if outcome == "unchanged" {
+            try await chooseSecond()
+            let selected = try #require(store.groups(in: fixture.scope).first { $0.id == pair.id })
+            #expect(selected.verifiedActive == true && selected.selectedMember == second.id)
+            let journal = try readJournal(profile)
+            #expect(journal.owned == leases && journal.pending == nil)
+        } else if outcome == "supersededDuringHealth" {
+            await #expect(throws: StageSwitchError.superseded) { try await chooseSecond() }
+            let journal = try readJournal(profile)
+            #expect(queued && retirementReads.count == 2 && Set(retirementReads).count == 2)
+            #expect((retirementReads.first ?? 0) > (sequences.last ?? .max) && journal.owned == leases && journal.pending == nil)
+            #expect(store.activeGroup(in: fixture.scope) == nil && !controller.coordinator.requiresRecovery)
+        } else {
+            await #expect(throws: (any Error).self) { try await chooseSecond() }
+            #expect(store.groups(in: fixture.scope).first { $0.id == pair.id }?.selectedMember != second.id)
+        }
+        #expect(sequences.count == 3 && sequences == sequences.sorted() && Set(sequences).count == 3)
+        #expect(scopes.count == 1 && fixture.metadataActive.isEmpty)
+        #expect(fixture.ordinaryCommands.filter { $0.action == .focus && $0.before.window == second.windowHint }.count == 1)
+        fixture.beforeRead = nil
+        fixture.beforeHealth = nil
+        if outcome == "unchanged" || outcome == "supersededDuringHealth" { try await controller.release() }
+    }
+
     @Test func supersededSpacesMemberFocusCanHandItsActiveFlagChangeToTheExactNextClick() async throws {
         let (profile, store, _, fixture, groups) = try setup()
         defer { try? FileManager.default.removeItem(at: profile) }

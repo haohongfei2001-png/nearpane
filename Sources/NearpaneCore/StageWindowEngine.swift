@@ -516,8 +516,8 @@ struct PreparedStageActivation {
         }
     }
 
-    /// Reserve only the two post-FOCUS observations. Its preflight and the
-    /// original ordinary writer have already returned and are never replayed.
+    /// The FOCUS writer has returned. The two post-write observations and any
+    /// final member-selection read share this read-only scope.
     func withFocusConfirmations(after prepared: PreparedSpacesDispatch, current: @escaping @MainActor () -> Bool,
                                 _ observe: @MainActor (StageMetadataReadScope?) async throws -> Void) async throws {
         let command = prepared.command

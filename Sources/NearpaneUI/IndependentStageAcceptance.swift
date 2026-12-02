@@ -186,6 +186,15 @@ import Security
         guard let productScenario = Self.productScenario(config.productScenario, purpose: config.purpose) else {
             report["reason"] = "invalidProductScenario"; save(); return 2
         }
+        // These snapshots bracket the timed input sequence and teardown. Only
+        // the independent Controller can certify the original inventory's return.
+        func recordMixedInventory(_ checkpoint: String) {
+            guard productScenario == .mixedSelection else { return }
+            let began = ProcessInfo.processInfo.systemUptime
+            let numbers = NPReadAllSpaceNumbers() as? [UInt64]
+            record("mixedSpaceInventory", ["checkpoint": checkpoint, "readStart": began,
+                "numbers": numbers.map { $0 as Any } ?? NSNull()])
+        }
         let pressureEdge = productScenario.pressureEdge
         if pressureEdge != nil {
             guard let cohort, cohort.grant.request.phase == .product else { report["reason"] = "signedPressureRequired"; save(); return 2 }
@@ -1290,6 +1299,7 @@ import Security
                     "pairWindows": [targets[0].window.number, targets[2].window.number], "singletonGroup": siblingGroup.uuidString,
                     "singletonWindow": targets[1].window.number, "threeOrMoreMemberGroup": "NOT_RUN"]
                 let pairNumbers: Set<UInt32> = [targets[0].window.number, targets[2].window.number]
+                recordMixedInventory("beforeMeasuredSelections")
                 for cycle in 0..<cycles {
                     let step = "mixedSelection/\(cycle)/"
                     try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number],
@@ -1306,6 +1316,7 @@ import Security
                     try await selectR4(other, group: held.id, visible: pairNumbers, phase: step + "otherMember", exactMember: true, requireSettlement: true)
                     try await selectR4(primary, group: held.id, visible: pairNumbers, phase: step + "firstMember", exactMember: true, requireSettlement: true)
                 }
+                recordMixedInventory("afterMeasuredSelections")
             } else {
                 try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "leaveCombinedGroup")
                 try await selectR4(0, group: combined.id, visible: [targets[0].window.number, targets[2].window.number], phase: "restoreCombinedGroup")
@@ -1524,6 +1535,7 @@ import Security
             // window identity was obtained. Unknown cleanup stays unknown.
             _ = await ownerCommand(first, action: "close", nonce: config.nonce, index: 2)
         }
+        recordMixedInventory("beforeWorkerReturn")
         let shutdownStarted = ProcessInfo.processInfo.systemUptime
         record("stageWindowShutdownEnter", ["targets": targets.count])
         IndependentStageTrace.record("shutdown-enter", ["targets": targets.count])
@@ -1532,6 +1544,7 @@ import Security
         let shutdownEnded = ProcessInfo.processInfo.systemUptime
         let shutdown: [String: Any] = ["released": released, "start": shutdownStarted, "end": shutdownEnded,
             "milliseconds": (shutdownEnded - shutdownStarted) * 1000]
+        recordMixedInventory("afterWorkerReturn")
         report["stageWindowShutdown"] = shutdown
         record("stageWindowShutdownExit", shutdown)
         IndependentStageTrace.record("shutdown-exit", shutdown)
@@ -1557,6 +1570,7 @@ import Security
         save()
         let clean = released && returned != nil && lifecycleCreated == nil && !lifecycleCreationUnresolved
         panels.stop(); controller.close(); host.stop(); await modules.finishStopping()
+        recordMixedInventory("afterPanelsAndModulesStopped")
         report["actualR4Inputs"] = actualInputs
         let orderedLatencies = switchLatenciesMS.sorted()
         if let maximum = orderedLatencies.last {
@@ -1602,7 +1616,11 @@ import Security
         if cohort == nil, config.operatorRapid == nil, let original, let originalImage,
            pids.contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? -1) || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid(),
            (try? NearpaneCore.OrdinaryProcessImage.read(original.processIdentifier)) == originalImage {
-            _ = original.activate(options: [])
+            let acknowledged = original.activate(options: [])
+            if productScenario == .mixedSelection {
+                record("originalApplicationActivation", ["pid": original.processIdentifier, "acknowledged": acknowledged])
+                recordMixedInventory("afterOriginalApplicationActivation")
+            }
         }
         save()
         return (productPassed || switchingMeasured || rapidSelectionMeasured || mixedReturned || naturalSiblingReturned || lastVisibleReturned || gestureSessionReleased || geometryReturned || pressureReturned) && clean ? 0 : (startedWrites ? 1 : 2)
