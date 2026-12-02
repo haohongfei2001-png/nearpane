@@ -1,5 +1,5 @@
-// Included by Controller. This client presses one exported AX button in its
-// directly launching acceptance Host; it never invokes a product handler.
+// Included by Controller. The launching acceptance Host can request a single
+// exported AX button press or an independent read-only observation of its sidebar.
 #import <Security/Security.h>
 #import <sys/stat.h>
 #import <fcntl.h>
@@ -345,7 +345,133 @@ static BOOL r4ReturnedFromSplit(NSString *output, NSDictionary *config, NSMutabl
     return [observed[@"verified"] isEqual:@YES];
 }
 
-static int runR4Press(NSString *requestPath) {
+// Read the system hit target at an actual exported control's center. Keep only
+// enrolled identifiers, and require a retained control in the hit's ancestry.
+static NSDictionary *r4SidebarHit(CGRect bounds, AXUIElementRef panel, pid_t pid,
+                                  NSDictionary *buttons, NSSet *allowed, double deadline) {
+    CGPoint point=CGPointMake(CGRectGetMidX(bounds),CGRectGetMidY(bounds));
+    AXUIElementRef system=AXUIElementCreateSystemWide(),hit=NULL;
+    AXUIElementSetMessagingTimeout(system,.25f);
+    AXError status=AXUIElementCopyElementAtPosition(system,point.x,point.y,&hit);
+    CFRelease(system);
+    NSMutableDictionary *sample=[@{@"point":@[@(point.x),@(point.y)],@"hitRead":@(status),@"matched":@NO} mutableCopy];
+    id cursor=CFBridgingRelease(hit);
+    if(status!=kAXErrorSuccess || !r4Element(cursor))return sample;
+    AXUIElementRef element=(__bridge AXUIElementRef)cursor;
+    AXUIElementSetMessagingTimeout(element,.25f);
+    pid_t owner=0;
+    AXError ownerRead=AXUIElementGetPid(element,&owner);
+    sample[@"ownerRead"]=@(ownerRead);sample[@"ownerPID"]=@(owner);
+    if(ownerRead!=kAXErrorSuccess || owner!=pid)return sample;
+    id window=r4Attribute(element,kAXWindowAttribute,NULL);
+    BOOL mapped=r4Element(window) && CFEqual((__bridge CFTypeRef)window,panel);
+    sample[@"sameRetainedPanel"]=@(mapped);
+    if(!mapped)return sample;
+    for(unsigned depth=0;depth<12 && r4Element(cursor) && NSProcessInfo.processInfo.systemUptime<deadline;depth++) {
+        element=(__bridge AXUIElementRef)cursor;
+        if(CFEqual(element,panel) || AXUIElementGetPid(element,&owner)!=kAXErrorSuccess || owner!=pid)break;
+        for(NSString *identifier in buttons) {
+            if(!CFEqual(element,(__bridge AXUIElementRef)buttons[identifier]))continue;
+            sample[@"identifier"]=identifier;sample[@"depth"]=@(depth);
+            sample[@"matched"]=@([allowed containsObject:identifier]);return sample;
+        }
+        cursor=r4Attribute(element,kAXParentAttribute,NULL);
+    }
+    return sample;
+}
+
+static BOOL r4ObserveSidebar(AXUIElementRef panel,NSDictionary *host,NSSet *identifiers,
+                             NSDictionary *scope,CGRect panelFrame,double deadline,NSMutableDictionary *report) {
+    NSString *visible=scope[@"visible"],*held=scope[@"held"],*member=scope[@"selected"],*parked=scope[@"heldMember"];
+    for(NSString *field in @[@"visible",@"held",@"selected",@"heldMember"])
+        if(![scope[field] isKindOfClass:NSString.class])return NO;
+    if(![identifiers containsObject:visible] || ![identifiers containsObject:held] ||
+       ![identifiers containsObject:member] || ![identifiers containsObject:parked] ||
+       ![visible hasPrefix:@"stage-group-select:"] || ![held hasPrefix:@"native-held-group:"] ||
+       ![member hasPrefix:@"native-space-window:"] || ![parked hasPrefix:@"held-window:"])return NO;
+    report[@"scope"]=scope;report[@"panelFrame"]=r4Frame(panelFrame);
+    report[@"observationStartUptime"]=@(NSProcessInfo.processInfo.systemUptime);
+    NSMutableDictionary *tree=[NSMutableDictionary dictionary],*elements=[NSMutableDictionary dictionary];
+    NSMutableDictionary *frames=[NSMutableDictionary dictionary],*parents=[NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *,NSValue *> *rectangles=[NSMutableDictionary dictionary];
+    NSArray *buttons=r4Buttons(panel,host,identifiers,panelFrame,deadline,tree);
+    report[@"tree"]=tree; report[@"controlFrames"]=frames; report[@"visibleMemberCards"]=parents;
+    if(!buttons)return NO;
+    NSArray *nodes=tree[@"nodes"];
+    BOOL completeControls=nodes.count==[tree[@"visited"] unsignedIntegerValue];
+    NSMutableSet *seen=[NSMutableSet set];
+    for(NSDictionary *node in nodes) {
+        NSString *key=node[@"identifier"];
+        if(!r4Identifier(key))continue;
+        if(![identifiers containsObject:key] || [seen containsObject:key])completeControls=NO;
+        [seen addObject:key];
+    }
+    report[@"completeEnrolledControlCensus"]=@(completeControls);
+    pid_t pid=[host[@"pid"] intValue];
+    for(NSDictionary *button in buttons) {
+        NSString *identifier=button[@"identifier"];AXUIElementRef element=(__bridge AXUIElementRef)button[@"element"];
+        CGRect bounds=CGRectNull;
+        if(elements[identifier] || !r4Rect(element,&bounds,NULL) || !CGRectContainsRect(panelFrame,bounds))return NO;
+        elements[identifier]=button[@"element"];frames[identifier]=r4Frame(bounds);
+        rectangles[identifier]=[NSValue valueWithRect:bounds];
+        if([identifier hasPrefix:@"native-space-window:"]) {
+            NSDictionary *card=r4MemberCard(element,panel,pid,panelFrame,deadline);
+            if(card)parents[identifier]=card;
+        }
+    }
+    // A held member tile is exported only when it has historical pixels. Its
+    // original group's background remains a real AX control in either case.
+    NSMutableSet *required=[identifiers mutableCopy];[required removeObject:parked];
+    if(![required isSubsetOfSet:[NSSet setWithArray:elements.allKeys]])return NO;
+    CGRect visibleBounds=rectangles[visible].rectValue,heldBounds=rectangles[held].rectValue,memberBounds=rectangles[member].rectValue;
+    report[@"visibleControlFrame"]=r4Frame(visibleBounds);
+    report[@"heldControlFrame"]=r4Frame(heldBounds);
+    BOOL disjoint=!CGRectIntersectsRect(visibleBounds,heldBounds);
+    report[@"groupControlFramesDisjoint"]=@(disjoint);
+    NSDictionary *visibleHit=r4SidebarHit(memberBounds,panel,pid,elements,[NSSet setWithObject:member],deadline);
+    NSDictionary *heldHit=r4SidebarHit(heldBounds,panel,pid,elements,[NSSet setWithObjects:held,parked,nil],deadline);
+    report[@"visibleHit"]=visibleHit;report[@"heldHit"]=heldHit;
+    NSString *parent=[@"native-window-group:" stringByAppendingString:[visible substringFromIndex:@"stage-group-select:".length]];
+    BOOL oneCard=parents.count==2;
+    for(NSDictionary *card in parents.allValues)oneCard=oneCard && [card[@"identifier"] isEqual:parent] &&
+        [card[@"frame"] isEqual:parents[member][@"frame"]];
+    report[@"bothMembersOnOriginalVisibleCard"]=@(oneCard);
+    if(oneCard) {
+        NSArray *f=parents[member][@"frame"];
+        CGRect outer=CGRectMake([f[0] doubleValue],[f[1] doubleValue],[f[2] doubleValue],[f[3] doubleValue]);
+        report[@"visibleCardAndHeldControlDisjoint"]=@(!CGRectIntersectsRect(outer,heldBounds));
+        NSSet *pair=[NSSet setWithArray:parents.allKeys];
+        for(NSString *other in pair) {
+            if([other isEqual:member])continue;
+            CGRect intersection=CGRectIntersection(memberBounds,rectangles[other].rectValue);
+            if(!CGRectIsEmpty(intersection)) {
+                report[@"memberIntersection"]=r4Frame(intersection);
+                report[@"memberIntersectionHit"]=r4SidebarHit(intersection,panel,pid,elements,pair,deadline);
+            }
+        }
+    }
+    NSMutableDictionary *closing=[NSMutableDictionary dictionary];
+    BOOL stationary=YES;
+    for(NSString *identifier in elements) {
+        AXUIElementRef element=(__bridge AXUIElementRef)elements[identifier];CGRect final=CGRectNull;
+        id window=r4Attribute(element,kAXWindowAttribute,NULL);
+        if(!r4Element(window) || !CFEqual((__bridge CFTypeRef)window,panel) || !r4Rect(element,&final,NULL)) {
+            stationary=NO;continue;
+        }
+        closing[identifier]=r4Frame(final);
+        if(!CGRectEqualToRect(rectangles[identifier].rectValue,final))stationary=NO;
+    }
+    report[@"closingControlFrames"]=closing;report[@"controlsStationaryThroughHits"]=@(stationary);
+    CGRect finalPanel=CGRectNull;
+    BOOL samePanel=r4CGPanel(host,&finalPanel)&&CGRectEqualToRect(finalPanel,panelFrame);
+    report[@"samePanelAfterHits"]=@(samePanel);
+    return stationary && completeControls && disjoint && oneCard && [report[@"visibleCardAndHeldControlDisjoint"] boolValue] &&
+        CGRectContainsRect(visibleBounds,memberBounds) &&
+        [visibleHit[@"matched"] boolValue] && [heldHit[@"matched"] boolValue] &&
+        samePanel && NSProcessInfo.processInfo.systemUptime<deadline;
+}
+
+static int runR4Control(NSString *requestPath,BOOL observeOnly) {
     @autoreleasepool {
         NSDictionary *request=r4ReadFile(requestPath,NULL),*host=request[@"host"];
         NSString *nonce=request[@"nonce"],*configuration=request[@"configuration"],*resultPath=request[@"result"];
@@ -375,7 +501,8 @@ static int runR4Press(NSString *requestPath) {
             if(![values isKindOfClass:NSArray.class] || ![values count] || [values count]>8)break;
             NSMutableSet<NSString *> *identifiers=[NSMutableSet set];BOOL valid=YES;
             for(id value in values){if(!r4Identifier(value) || [identifiers containsObject:value]){valid=NO;break;}[identifiers addObject:value];}
-            if(!valid)break;
+            if(!valid || observeOnly!=[request[@"sidebarObservation"] isKindOfClass:NSDictionary.class] ||
+               (!observeOnly && request[@"sidebarObservation"]))break;
             if(!r4HostSignature(host,output,nonce)){report[@"reason"]=@"directAcceptanceParentUnconfirmed";break;}
             if(!AXIsProcessTrusted()){report[@"reason"]=@"controllerAccessibilityUnavailable";break;}
             if([NSProcessInfo.processInfo.environment[@"NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] isEqual:@"1"] &&
@@ -386,6 +513,18 @@ static int runR4Press(NSString *requestPath) {
             if(!reader){report[@"reason"]=@"windowNumberReaderUnavailable";break;}
             application=AXUIElementCreateApplication([host[@"pid"] intValue]);AXUIElementSetMessagingTimeout(application,.25f);
             double deadline=NSProcessInfo.processInfo.systemUptime+6;
+            if(observeOnly) {
+                report[@"reason"]=@"sidebarGeometryOrHitUnconfirmed";report[@"host"]=host;
+                AXError error=kAXErrorFailure;
+                panel=r4CopyPanel(application,host,reader,&error);
+                report[@"windowListRead"]=@(error);
+                CGRect frame=CGRectNull,axFrame=CGRectNull;
+                if(panel && r4CGPanel(host,&frame) && r4Rect(panel,&axFrame,&error) && r4SameFrame(axFrame,frame) &&
+                   r4ObserveSidebar(panel,host,identifiers,request[@"sidebarObservation"],frame,deadline,report)) {
+                    report[@"status"]=@"OBSERVED";report[@"reason"]=@"originalGroupControlsAndMemberHits";result=0;
+                }
+                break;
+            }
             id hostDeadline=request[@"buttonDeadlineUptime"];
             if(hostDeadline){
                 if(CFGetTypeID((__bridge CFTypeRef)hostDeadline)!=CFNumberGetTypeID()||!isfinite([hostDeadline doubleValue])){

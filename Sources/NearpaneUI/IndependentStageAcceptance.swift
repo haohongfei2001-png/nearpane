@@ -514,7 +514,7 @@ import Security
                     let priorWrites = startedWrites
                     startedWrites = true
                     guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedControllerChanged") }
-                    let external = await pressR4Externally(ids, panel: panel, helper: helper, configuration: url,
+                    let external = await readOrPressR4Externally(ids, panel: panel, helper: helper, configuration: url,
                                                           config: config, targets: targets, output: output, cohort: cohort, buttonDeadline: buttonDeadline)
                     report["lastExternalR4Press"] = external
                     if let buttonDeadline {
@@ -1322,6 +1322,67 @@ import Security
                 try await selectR4(0, group: combined.id, visible: [targets[0].window.number, targets[2].window.number], phase: "restoreCombinedGroup")
                 try await selectR4(2, group: combined.id, visible: [targets[0].window.number, targets[2].window.number],
                                    phase: "exactMemberWithinCombinedGroup", exactMember: true)
+            }
+            if [.mixedSelection, .full].contains(productScenario) {
+                // Observe after the last designated member input, before the next selection.
+                // Keep the geometry and hit-test reads out of all measured input intervals.
+                let latest = events.last { $0["phase"] as? String == "R4SwitchConfirmed" }
+                let selected = [targets[0], targets[2]].first { $0.window.number == latest?["window"] as? UInt32 }
+                let navigation = NativeSidebarNavigation.shared
+                if productScenario == .full, let selection = latest?["selection"] as? String,
+                   let token = UUID(uuidString: selection),
+                   let input = events.last(where: { $0["phase"] as? String == "R4AccessibilityButton" && $0["selection"] as? String == selection }),
+                   let deadline = input["physicalDeadlineUptime"] as? Double {
+                    while navigation.generation == token, !navigation.finishedActivity(for: token), navigation.issue == nil,
+                          !Task.isCancelled, ProcessInfo.processInfo.systemUptime < deadline {
+                        try? await Task.sleep(for: .milliseconds(20))
+                    }
+                }
+                let groups = feed.groups.groups(in: scope)
+                if let selected, let selection = latest?["selection"] as? String, let generation = UUID(uuidString: selection),
+                   navigation.finishedActivity(for: generation), let step = latest?["step"] as? String,
+                   let panel = controller.window, let helper = config.r4Controller,
+                   let pair = groups.first(where: { $0.id == combined.id }), pair.members.count == 2,
+                   Set(pair.members.map(\.windowHint)) == combinedKeys,
+                   let singleton = groups.first(where: { $0.id == siblingGroup }), singleton.members.count == 1,
+                   let held = feed.stageEngine.heldGroups.first(where: { $0.id == siblingGroup && $0.scope == scope }),
+                   held.count == 1, held.state.window == targets[1].key,
+                   singleton.members[0].id == held.member, singleton.members[0].windowHint == targets[1].key {
+                    func memberID(_ t: Target) -> String { "native-space-window:\(r4Display):\(t.home):\(t.fixture.pid):\(t.window.number)" }
+                    let visibleID = "stage-group-select:" + combined.id.uuidString
+                    let heldID = "native-held-group:" + siblingGroup.uuidString
+                    let heldMemberID = "held-window:" + held.member.uuidString
+                    let ids: Set<String> = [visibleID, heldID, memberID(targets[0]), memberID(targets[2]), heldMemberID]
+                    let scopeFields: [String: Any] = ["selected": memberID(selected), "visible": visibleID, "held": heldID,
+                        "heldMember": heldMemberID, "selection": selection, "step": step, "ownerGeneration": held.owner.generation.uuidString]
+                    var evidence = await readOrPressR4Externally(ids, panel: panel, helper: helper, configuration: url,
+                        config: config, targets: targets, output: output, cohort: cohort, sidebarObservation: scopeFields)
+                    if let display = feed.snapshot?.displays.first(where: { $0.id == r4Display }) {
+                        let frame = display.frame
+                        evidence["display"] = ["id": display.id, "bounds": [frame.x, frame.y, frame.width, frame.height]]
+                    }
+                    evidence["sourceReadUptime"] = ProcessInfo.processInfo.systemUptime
+                    var numbers = targets.map(\.window.number)
+                    let visibleRows = NPReadVisibleWindowDescriptions(&numbers, Int32(numbers.count)) as? [[String: Any]]
+                    evidence["visibleOriginalsFrontToBack"] = visibleRows?.compactMap { row -> [String: Any]? in
+                        guard let n = row[kCGWindowNumber as String] as? UInt32, let pid = row[kCGWindowOwnerPID as String] as? Int32,
+                              let t = targets.first(where: { $0.window.number == n && $0.fixture.pid == pid }),
+                              let rect = row[kCGWindowBounds as String] as? [String: Any] else { return nil }
+                        let image = try? NearpaneCore.OrdinaryProcessImage.read(pid)
+                        return ["number": n, "pid": pid, "observedBirth": image?.launch as Any? ?? NSNull(), "bounds": rect,
+                            "sameOriginalProcess": image?.launch == t.fixture.birth &&
+                                image?.executable == URL(fileURLWithPath: t.fixture.executable).resolvingSymlinksInPath()]
+                    } as Any? ?? NSNull()
+                    evidence["members"] = targets.map { t -> [String: Any] in
+                        let group = t.key == held.state.window ? singleton : pair
+                        return ["number": t.window.number, "pid": t.fixture.pid, "birth": t.fixture.birth, "home": t.home,
+                            "group": group.id.uuidString, "member": group.members.first { $0.windowHint == t.key }?.id.uuidString as Any? ?? NSNull()]
+                    }
+                    evidence["physicalSelection"] = latest
+                    report["mixedSidebarGroups"] = evidence
+                } else {
+                    report["mixedSidebarGroups"] = ["status": "UNKNOWN", "reason": "originalGroupBindingOrFinishedSelectionUnavailable"]
+                }
             }
             try await selectR4(1, group: siblingGroup, visible: [targets[1].window.number], phase: "holdCombinedForSplit",
                                requireSettlement: true)
@@ -2716,9 +2777,10 @@ import Security
         return true
     }
 
-    private static func pressR4Externally(_ ids: Set<String>, panel: NSWindow, helper: String,
+    private static func readOrPressR4Externally(_ ids: Set<String>, panel: NSWindow, helper: String,
                                          configuration: URL, config: Configuration,
-                                         targets: [Target], output: URL, cohort: SignedStageProductCohort?, buttonDeadline: Double? = nil) async -> [String: Any] {
+                                         targets: [Target], output: URL, cohort: SignedStageProductCohort?, buttonDeadline: Double? = nil,
+                                         sidebarObservation: [String: Any]? = nil) async -> [String: Any] {
         guard let first = targets.first, panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0,
               let host = try? NearpaneCore.OrdinaryProcessImage.read(getpid()) else {
             return ["status": "BLOCKED", "issued": false, "reason": "parentPanelIdentityUnavailable"]
@@ -2730,7 +2792,7 @@ import Security
         guard cohort.map({ $0.permitsHelper(helper) }) ?? (binary.path == expected.path) else {
             return ["status": "BLOCKED", "issued": false, "reason": "fixtureScopedControllerRequired"]
         }
-        let stem = "r4-press-" + UUID().uuidString.lowercased()
+        let stem = (sidebarObservation == nil ? "r4-press-" : "r4-sidebar-") + UUID().uuidString.lowercased()
         let requestURL = output.appendingPathComponent(stem + ".request.json")
         let resultURL = output.appendingPathComponent(stem + ".result.json")
         var request: [String: Any] = ["schema": 1, "nonce": config.nonce.uuidString.lowercased(),
@@ -2739,7 +2801,9 @@ import Security
                      "device": UInt64(truncatingIfNeeded: host.device), "inode": UInt64(host.inode), "number": number],
             "identifiers": ids.sorted()]
         if let buttonDeadline { request["buttonDeadlineUptime"] = buttonDeadline }
-        let child = Process(); child.executableURL = binary; child.arguments = ["--press-r4", requestURL.path]
+        if let sidebarObservation { request["sidebarObservation"] = sidebarObservation }
+        let child = Process(); child.executableURL = binary
+        child.arguments = [sidebarObservation == nil ? "--press-r4" : "--observe-r4-sidebar", requestURL.path]
         let logURL = output.appendingPathComponent(stem + ".log"), errorURL = output.appendingPathComponent(stem + ".stderr.log")
         _ = FileManager.default.createFile(atPath: logURL.path, contents: Data())
         _ = FileManager.default.createFile(atPath: errorURL.path, contents: Data())
