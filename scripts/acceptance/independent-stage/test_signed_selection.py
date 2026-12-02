@@ -1,12 +1,14 @@
 import copy
 import json
+import os
+from types import SimpleNamespace
 import tempfile
 import unittest
 import uuid
 from pathlib import Path
 from unittest.mock import patch
 
-from signed_cohort import disposable_mode, phase_evidence_names, validate_scenario
+from signed_cohort import APP, HOST, observed_release_host, disposable_mode, phase_evidence_names, validate_scenario
 from signed_selection import check_authorization, copy_original
 
 
@@ -16,6 +18,24 @@ class SelectionTests(unittest.TestCase):
                    "pair":[{"id":11,"uuid":str(uuid.uuid4())},{"id":12,"uuid":str(uuid.uuid4())}]}}
         self.config=dict(schema=1,nonce=str(uuid.uuid4()),purpose="product",productScenario="mixedSelection",
                          iterations=10,profile="profile",output="phase",fixtures=[],r4Controller="c",systemHelper="s")
+
+    def test_same_bundle_id_requires_exact_running_release(self):
+        child = SimpleNamespace(pid=448)
+        release = SimpleNamespace(HOST_ID="com.holdsnow.nearpane.alpha", TEAM="team", VERSION="0.1.0", BUILD=108)
+        signed = dict(identifier=release.HOST_ID, team=release.TEAM, version="0.1.0", build="108", source="a" * 40)
+        target = dict(pid=child.pid, uid=os.getuid(), birthSeconds=53441, birthMicros=9124,
+                      executablePath=str(HOST), bundlePath=str(APP), bundleID=release.HOST_ID,
+                      liveCDHash="b" * 40, liveSignatureValid=True)
+        metadata = dict(hostCDHash=target["liveCDHash"], sourceRevision=signed["source"])
+        raw = dict(ok=True, issued=False, target=target, securedMetadata=signed)
+        with patch("signed_cohort.stamp", return_value=53441009124), patch("signed_cohort.subprocess.check_output") as read:
+            read.side_effect = lambda *args, **kwargs: json.dumps(raw)
+            self.assertEqual(observed_release_host("inspector", child, metadata, release)["build"], "108")
+            for row, field, wrong in ((signed, "build", "107"), (signed, "source", "f" * 40),
+                                     (signed, "version", "0.0.2"), (target, "liveCDHash", "c" * 40),
+                                     (target, "pid", 449), (target, "executablePath", "/another/NearpaneHost")):
+                with patch.dict(row, {field: wrong}), self.assertRaises(ValueError):
+                    observed_release_host("inspector", child, metadata, release)
 
     def test_only_the_natural_sibling_has_a_nonce_marked_keyboard_counter(self):
         self.assertEqual(disposable_mode("naturalSibling"),("signed-cohort-sibling-count","sibling-count"))

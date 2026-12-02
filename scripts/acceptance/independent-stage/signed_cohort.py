@@ -80,6 +80,21 @@ def stamp(child, executable):
     return birth
 
 
+def observed_release_host(observer, child, metadata, release):
+    birth = stamp(child, HOST)
+    read = json.loads(subprocess.check_output([observer, "inspect-release", str(child.pid)], timeout=8))
+    target, signed = read["target"], read["securedMetadata"]
+    require(read["ok"] is True and read["issued"] is False and target["liveSignatureValid"] is True
+            and target["uid"] == os.getuid() and target["pid"] == child.pid
+            and target["birthSeconds"] * 1_000_000 + target["birthMicros"] == birth
+            and target["executablePath"] == str(HOST) and target["bundlePath"] == str(APP)
+            and signed["identifier"] == target["bundleID"] == release.HOST_ID and signed["team"] == release.TEAM
+            and signed["version"] == release.VERSION and signed["build"] == str(release.BUILD)
+            and signed["source"] == metadata["sourceRevision"] and target["liveCDHash"] == metadata["hostCDHash"]
+            and stamp(child, HOST) == birth, "Running Host differs from the frozen signed R4 candidate")
+    return dict(signed, pid=child.pid, birth=birth, executable=target["executablePath"], cdhash=target["liveCDHash"])
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -246,16 +261,25 @@ class PhaseLauncher:
         write(path, config)
         config_sha = self.release.sha(path)
         request, pending, delivery = [folder/name for name in ("r4-cohort-request.json","r4-cohort-signature.pending","r4-cohort-signature.der")]
+        installed = self.release.info(APP)
+        require((installed.get("CFBundleShortVersionString"), installed.get("CFBundleVersion"), installed.get("NearpaneSourceRevision"))
+                == (self.release.VERSION, str(self.release.BUILD), self.metadata["sourceRevision"])
+                and sign_identity(APP, self.release.HOST_ID, self.release) == self.metadata["hostCDHash"],
+                "Installed candidate changed before starting the original Host")
         importlib.import_module("publish-candidate").require_stopped(APP)
         require(hardware() == self.hid, "physical input changed before Host startup")
         child = subprocess.Popen([HOST, "--independent-stage-signed-cohort", path], env=dict(self.env,NP_SPACES_LAUNCH_TRACE="1"),
                                  stdout=stdout, stderr=stderr, start_new_session=True)
         self.history.append({"phase":phase, "directory":str(folder), "pid":child.pid})
         try:
-            if self.on_launch is not None:
-                self.on_launch(child,folder)
             deadline = time.monotonic() + 165
             raw = await_file(request, child, deadline)
+            observer = self.session/"inspect-host"
+            identity = observed_release_host(observer, child, self.metadata, self.release)
+            write(folder/"running-host.json", identity)
+            self.history[-1]["runningHost"] = identity
+            if self.on_launch is not None:
+                self.on_launch(child,folder)
             original_fixtures = grants_for(config["fixtures"], self.original)
             expected = {"purpose":"nearpane.r4.signed-product-cohort.v1", "schema":1, "phase":phase, "challenge":challenge,
                         "nonce":config["nonce"], "evidenceID":self.pin["evidenceID"], "bootID":self.plan["subject"]["boot"],
@@ -290,6 +314,8 @@ class PhaseLauncher:
             require(8 < len(signature) <= 72, "invalid DER size")
             verify_der(raw, signature, base64.b64decode(self.pin["publicKeyDER"],validate=True))
             check_live("before-delivery")
+            require(observed_release_host(observer, child, self.metadata, self.release) == identity,
+                    "Running signed Host changed before grant delivery")
             publish_der(delivery,signature)
             self.history[-1].update(requestSHA256=sha(raw), signatureSHA256=sha(signature), hostBirth=expected["hostBirth"])
             return child,folder
@@ -418,6 +444,8 @@ def phase_evidence_names(history):
         folder = Path(record["directory"]).name
         require(phase in PHASES and folder == "host."+uuid_text(folder.removeprefix("host.")), "invalid consumed phase")
         files.append("r4-cohort-"+phase+".json")
+        if "runningHost" in record:
+            files.append(folder + "/running-host.json")
         files.extend(folder+"/"+leaf for leaf in ("config.json","r4-cohort-request.json","r4-cohort-signature.der","r4-cohort-consumed.json"))
     return files
 
@@ -533,6 +561,8 @@ def run(args):
         plan,hid = quiet_enrollment(args.operator,args.observer)
         session.mkdir(mode=0o700)
         print(str(session),flush=True)
+        subprocess.run(["/usr/bin/xcrun", "swiftc", "-parse-as-library", HERE.parent/"public-000-session.swift",
+                        "-o", session/"inspect-host"], check=True, timeout=120)
         profile = session/"profile"
         profile.mkdir(mode=0o700)
         report = {"schema":1,"nonce":nonce,"status":"UNKNOWN","qualificationGranted":False,"sourceRevision":package["sourceRevision"],

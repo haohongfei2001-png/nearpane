@@ -3,7 +3,7 @@
 // commands additionally verify an exact runtime copy and can accept ONE standard
 // Apple first-open confirmation; they never accept Open Anyway or permissions.
 // Build: swiftc -parse-as-library public-000-session.swift -o public-000-session
-// Usage: public-000-session inspect PID
+// Usage: public-000-session inspect|inspect-release PID
 //        public-000-session activate|terminate PID BIRTH_SECONDS BIRTH_MICROS BUNDLE_ID BUNDLE_PATH LIVE_CDHASH
 //        public-000-session inspect-installation-copy|confirm-first-open <same identity fields> INSTALLED_APP SOURCE_SHA HOST_SHA BUILD VERSION
 // Copy action arguments from an inspect receipt. Paths must match its canonical paths.
@@ -23,6 +23,7 @@ private struct Refusal: Error {
         let pid: pid_t
         let birthSeconds, birthMicros: UInt64
         let bundleID, bundlePath, executablePath, liveCDHash: String
+        let securedMetadata: [String: String]
         let app: NSRunningApplication
 
         var receipt: [String: Any] {
@@ -63,7 +64,7 @@ private struct Refusal: Error {
         return (info.pbi_start_tvsec, info.pbi_start_tvusec)
     }
 
-    static func liveHash(_ pid: pid_t) throws -> String {
+    static func liveSignature(_ pid: pid_t) throws -> (hash: String, metadata: [String: String]) {
         var live: SecCode?, code: SecStaticCode?, signing: CFDictionary?
         guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid as String: pid] as CFDictionary,
                                             [], &live) == errSecSuccess, let live,
@@ -72,7 +73,14 @@ private struct Refusal: Error {
               SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSSigningInformation), &signing) == errSecSuccess,
               let fields = signing as? [String: Any], let hash = fields[kSecCodeInfoUnique as String] as? Data,
               !hash.isEmpty else { throw Refusal("liveSignatureUnavailableOrInvalid") }
-        return hash.map { String(format: "%02x", $0) }.joined()
+        let info = fields[kSecCodeInfoPList as String] as? [String: Any]
+        var metadata = [String: String]()
+        metadata["identifier"] = fields[kSecCodeInfoIdentifier as String] as? String
+        metadata["team"] = fields[kSecCodeInfoTeamIdentifier as String] as? String
+        metadata["version"] = info?["CFBundleShortVersionString"] as? String
+        metadata["build"] = info?["CFBundleVersion"] as? String
+        metadata["source"] = info?["NearpaneSourceRevision"] as? String
+        return (hash.map { String(format: "%02x", $0) }.joined(), metadata)
     }
 
     static func identity(_ pid: pid_t) throws -> Identity {
@@ -87,12 +95,12 @@ private struct Refusal: Error {
         guard proc_pidpath(pid, &bytes, UInt32(bytes.count)) > 0,
               URL(fileURLWithPath: String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self))
                 .resolvingSymlinksInPath().path == executable.path else { throw Refusal("kernelExecutableMismatch") }
-        let hash = try liveHash(pid)
+        let signature = try liveSignature(pid)
         let last = try birth(pid)
         guard first == last, !app.isTerminated else { throw Refusal("processChangedDuringInspection") }
         return .init(pid: pid, birthSeconds: first.seconds, birthMicros: first.micros,
                      bundleID: bundleID, bundlePath: bundle.path, executablePath: executable.path,
-                     liveCDHash: hash, app: app)
+                     liveCDHash: signature.hash, securedMetadata: signature.metadata, app: app)
     }
 
     static func console() -> [String: Any] {
@@ -330,7 +338,7 @@ private struct Refusal: Error {
                                       "startedAt": timestamp(), "startedUptime": ProcessInfo.processInfo.systemUptime]
         var status: Int32 = 2
         do {
-            guard let command = args.first, ["inspect", "activate", "terminate", "inspect-installation-copy", "confirm-first-open"].contains(command),
+            guard let command = args.first, ["inspect", "inspect-release", "activate", "terminate", "inspect-installation-copy", "confirm-first-open"].contains(command),
                   args.count >= 2, let pid = pid_t(args[1]), pid > 1 else { throw Refusal("arguments") }
             receipt["console"] = console()
             let before = foreground()
@@ -338,8 +346,9 @@ private struct Refusal: Error {
             receipt["currentAppPID"] = before["pid"] ?? NSNull()
             let observed = try identity(pid)
             receipt["target"] = observed.receipt
-            if command == "inspect" {
+            if command == "inspect" || command == "inspect-release" {
                 guard args.count == 2 else { throw Refusal("arguments") }
+                if command == "inspect-release" { receipt["securedMetadata"] = observed.securedMetadata }
                 receipt["ok"] = true
                 status = 0
             } else if command == "inspect-installation-copy" || command == "confirm-first-open" {
