@@ -1497,6 +1497,9 @@ import Security
         let returned = await waitForState(targets, visible: Set(targets.map { $0.window.number }), focus: nil, seconds: 4,
             diagnostic: { report["lastShutdownReturnReadback"] = $0 })
         let physicalReturn: [String: Any] = ["confirmed": returned != nil, "observations": returned ?? []]
+        if returned == nil {
+            report["shutdownReturnDiagnostics"] = targets.map { shutdownDiagnostic($0, cohort: cohort) }
+        }
         report["shutdownReturnReadback"] = physicalReturn
         record("stageWindowReturnedHome", physicalReturn)
         IndependentStageTrace.record("shutdown-return-readback", ["confirmed": returned != nil, "observations": returned?.count ?? 0])
@@ -1562,6 +1565,64 @@ import Security
         var enrolled = number
         guard let visible = NPReadVisibleWindowDescriptions(&enrolled, 1) as? [[String: Any]], visible.count <= 1 else { return nil }
         return (pid, frame, visible.count == 1)
+    }
+
+    /// A single read after the return deadline. Keep unknowns and each original fixture
+    /// independent. These observations never participate in the two-read return proof.
+    private static func shutdownDiagnostic(_ target: Target, cohort: SignedStageProductCohort?) -> [String: Any] {
+        let number = target.window.number, pid = target.fixture.pid
+        let image = try? NearpaneCore.OrdinaryProcessImage.read(pid)
+        let expected = URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath()
+        let forward = NPReadWindowSpacesIncludingHidden(number) as? [UInt64]
+        let home = NPReadCatalogSpaceWindowNumbers(target.home) as? [UInt32]
+        let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]]
+        var enrolled = number
+        let visible = NPReadVisibleWindowDescriptions(&enrolled, 1) as? [[String: Any]]
+        var read: [String: Any] = [
+            "number": number, "pid": pid, "expectedBirth": target.fixture.birth, "home": target.home,
+            "observedBirth": image?.launch as Any? ?? NSNull(), "executableMatches": image?.executable == expected,
+            "forward": forward as Any? ?? NSNull(),
+            "homeReverseMatches": home?.filter { $0 == number }.count as Any? ?? NSNull(),
+            "numberPresence": NPReadWindowNumberPresence(number), "descriptionCount": rows?.count as Any? ?? NSNull(),
+            "visibleCount": visible?.count as Any? ?? NSNull()
+        ]
+        if let rows, rows.count == 1, let row = rows.first {
+            read["descriptionNumberMatches"] = row[kCGWindowNumber as String] as? UInt32 == number
+            read["descriptionPID"] = row[kCGWindowOwnerPID as String] as? Int32
+            read["layer"] = row[kCGWindowLayer as String] as? Int
+            if row[kCGWindowNumber as String] as? UInt32 == number, row[kCGWindowOwnerPID as String] as? Int32 == pid,
+               let bounds = row[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds) {
+                read["frame"] = [frame.minX, frame.minY, frame.width, frame.height]
+            }
+        }
+        guard let image, image.launch == target.fixture.birth, image.executable == expected else { return read }
+        read["ownerHidden"] = NSRunningApplication(processIdentifier: pid)?.isHidden
+        let app = AXUIElementCreateApplication(pid)
+        let timeout = AXUIElementSetMessagingTimeout(app, 0.1)
+        read["axRootTimeoutStatus"] = timeout.rawValue
+        guard timeout == .success else { return read }
+        var raw: CFTypeRef?
+        let status = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &raw)
+        read["axWindowsStatus"] = status.rawValue
+        guard status == .success, let windows = raw as? [AXUIElement], windows.count <= 16 else { return read }
+        let matches = windows.filter { NPReadAXWindowNumber($0) == number }
+        read["axMatchCount"] = matches.count
+        guard matches.count == 1, let window = matches.first else { return read }
+        var owner: pid_t = 0
+        let ownerStatus = AXUIElementGetPid(window, &owner)
+        read["axOwnerStatus"] = ownerStatus.rawValue
+        read["axOwnerPID"] = ownerStatus == .success ? owner : nil
+        guard ownerStatus == .success, owner == pid else { return read }
+        if let original = cohort?.original(target.key) { read["sameRetainedReceiver"] = CFEqual(original, window) }
+        let windowTimeout = AXUIElementSetMessagingTimeout(window, 0.1)
+        read["axWindowTimeoutStatus"] = windowTimeout.rawValue
+        guard windowTimeout == .success else { return read }
+        var minimized: CFTypeRef?
+        let minStatus = AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &minimized)
+        read["axMinimizedStatus"] = minStatus.rawValue
+        if minStatus == .success { read["minimized"] = minimized as? Bool }
+        read["ownerUnchangedAfterAX"] = (try? NearpaneCore.OrdinaryProcessImage.read(pid)) == image
+        return read
     }
 
     private static func currentDesktop() -> (id: UInt64, kind: Int)? {
@@ -2255,20 +2316,20 @@ import Security
                 let number = target.window.number
                 guard reading.birth == target.fixture.birth, reading.executable == reading.expectedExecutable else {
                     observations.append(["number": number, "pid": target.fixture.pid, "failure": "processIdentityUnavailableOrChanged"])
-                    valid = false; break
+                    valid = false; continue
                 }
                 guard let observed = reading.observed, observed.pid == target.fixture.pid else {
                     observations.append(["number": number, "pid": target.fixture.pid, "failure": "physicalWindowUnavailableOrChanged"])
-                    valid = false; break
+                    valid = false; continue
                 }
                 guard let membership = reading.membership, membership.count == 1,
                       let space = membership.first else {
                     observations.append(["number": number, "pid": target.fixture.pid, "failure": "singleMembershipUnavailable"])
-                    valid = false; break
+                    valid = false; continue
                 }
                 guard let members = reading.reverseMembership, members.filter({ $0 == number }).count == 1 else {
                     observations.append(["number": number, "pid": target.fixture.pid, "space": space, "failure": "reverseMembershipUnconfirmed"])
-                    valid = false; break
+                    valid = false; continue
                 }
                 let shouldShow = visible?.contains(number)
                 let matchingFrame = abs(observed.frame.minX - target.frame.minX) <= 1 && abs(observed.frame.minY - target.frame.minY) <= 1 &&
