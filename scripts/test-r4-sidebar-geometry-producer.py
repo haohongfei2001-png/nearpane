@@ -78,7 +78,16 @@ class GeometryCases(unittest.TestCase):
             ledger = dict(owner=owner,pending=None,owned=records)
             base = dict(schema=1,event="sidebarGroupRead",nonce=nonce,home=10,stageManagerEnabled=False,
                         display=[0,0,100,100],**{k:v for k,v in worker.items() if k!="generation"})
-            before = dict(base,start=1,end=2,members=members,frontToBack=[21,22,23])
+            display = str(uuid4())
+            container = "native-window-group:" + group
+            children = ["native-space-window:" + f"{display}:10:{m['pid']}:{m['number']}" for m in members[:2]]
+            visible_cards = [dict(identifier=container,panel=9,frame=[-8,-8,116,116]),
+                             dict(identifier="stage-group-select:"+group,parentGroup=container,panel=9,frame=[0,0,100,100])]
+            visible_cards.extend(dict(identifier=child,parentGroup=container,panel=9,frame=boxes[i])
+                                 for i,child in enumerate(children))
+            before = dict(base,start=1,end=2,displayID=display,frontToBack=[21,22,23],
+                          members=[dict(m,visible=i in parked,atHome=i in parked) for i,m in enumerate(members)],
+                          cards=visible_cards,intersections=[dict(members=children,point=[20,20],axStatus=0,receiver=children[0])])
             held = dict(base,start=3,end=4,frontToBack=[],members=[
                 dict(m,visible=i not in parked,atHome=i not in parked,space=13 if i in parked else 10) for i,m in enumerate(members)],
                 cards=[dict(panel=9,identifier="native-held-group:"+group,frame=[0,0,100,100]),*tiles],intersections=[
@@ -112,6 +121,22 @@ class GeometryCases(unittest.TestCase):
         with patch("r4_lifecycle_gate.verify_worker_archive",side_effect=lambda w,*a,**kw:{"owner":{"generation":w["generation"]}}), \
              patch("r4_lifecycle_gate.check_readback",side_effect=check_home):
             replay()
+            for case, mutation in (
+                ("pair", lambda r: r["cards"].pop()),
+                ("pair", lambda r: r["cards"].append(dict(identifier="current-desktop-window:101:21"))),
+                ("pair", lambda r: r["cards"][-1].update(parentGroup="native-window-group:"+str(uuid4()))),
+                ("pair", lambda r: r["cards"][-1].update(identifier="native-space-window:other:10:102:22")),
+                ("pair", lambda r: r["cards"][-1].update(frame=r["cards"][-2]["frame"])),
+                ("pair", lambda r: r["cards"][-1].update(panel=12)),
+                ("overlap", lambda r: r["intersections"][0].update(receiver=r["cards"][-1]["identifier"])),
+            ):
+                with self.subTest(case=case,mutation=mutation):
+                    path = case + "-visible.json"
+                    changed = copy.deepcopy(indexed[path])
+                    mutation(changed)
+                    (root/path).write_text(json.dumps(changed))
+                    with self.assertRaises(ValueError): replay()
+                    (root/path).write_text(json.dumps(indexed[path]))
             for key,field,value in ((cases[1]["checkpoints"][0]["wal"],"owner",{"generation":cases[0]["generation"]}),
                                     (cases[2]["press"],"actionStartedUptime",3),(cases[0]["press"],"issued",False)):
                 with self.subTest(field=field):

@@ -337,6 +337,63 @@ def cards(sample, prefix):
     return by_id
 
 
+def verify_member_frame(tile, original, canvas, display):
+    cx, cy, cw, ch = rect(canvas["frame"])
+    dx, dy, dw, dh = rect(display)
+    x, y, w, h = rect(original["frame"])
+    require(all(abs(a - b) <= 1 for a, b in zip(rect(original["cgFrame"]), (x, y, w, h))),
+            "CG and AX disagree on the visible original")
+    scale = min(cw / dw, ch / dh)
+    expected = (cx + (cw - dw * scale) / 2 + (x - dx) * scale,
+                cy + (ch - dh * scale) / 2 + (y - dy) * scale, w * scale, h * scale)
+    require(tile["panel"] == canvas["panel"] and
+            all(abs(a - b) <= 1.5 for a, b in zip(rect(tile["frame"]), expected)),
+            "member projection differs from its native geometry")
+
+
+def projection_kind(sample, native_order, tiles):
+    ordered = [tiles[n] for n in native_order if n in tiles]
+    require(len(ordered) == len(tiles) == len({r["identifier"] for r in ordered}), "native z-order")
+    if len(ordered) == 1:
+        return "singleton"
+    a, b = (rect(tile["frame"]) for tile in ordered)
+    x0, x1 = max(a[0], b[0]), min(a[0] + a[2], b[0] + b[2])
+    y0, y1 = max(a[1], b[1]), min(a[1] + a[3], b[1] + b[3])
+    if x1 - x0 <= 2 or y1 - y0 <= 2:
+        return "pair"
+    identifiers = {r["identifier"].lower() for r in ordered}
+    hit, = [r for r in sample["intersections"] if {s.lower() for s in r["members"]} == identifiers]
+    px, py = dimensions(hit["point"], 2)
+    require(hit["axStatus"] == 0 and x0 < px < x1 and y0 < py < y1 and
+            (hit["receiver"] or "").lower() == ordered[0]["identifier"].lower(),
+            "overlap does not expose the original front member")
+    return "overlap"
+
+
+def visible_pair_layout(sample, group):
+    actual = [row for row in sample["members"] if row["visible"] is True and row["atHome"] is True
+              and row["space"] == sample["home"] and row["minimized"] is False]
+    containers = cards(sample,"native-window-group:")
+    choices = cards(sample,"stage-group-select:")
+    members = cards(sample,"native-space-window:")
+    require(len(actual) == 2 and set(containers) == set(choices) == {group} and len(members) == 2
+            and not cards(sample,"current-desktop-window:"), "one composed visible card and two physical members required")
+    container, canvas = containers[group], choices[group]
+    require((canvas.get("parentGroup") or "").lower() == container["identifier"].lower()
+            and canvas["panel"] == container["panel"], "group choice outside the original visible card")
+    display = uuid(sample["displayID"])
+    projected = {}
+    for row in actual:
+        key = f"{display}:{sample['home']}:{row['pid']}:{row['number']}"
+        tile = members.get(key)
+        require(tile and (tile.get("parentGroup") or "").lower() == container["identifier"].lower(),
+                "missing original visible member in its composed card")
+        verify_member_frame(tile, row, canvas, sample["display"])
+        projected[row["number"]] = tile
+    require(len(projected) == 2, "two distinct original windows required")
+    return projection_kind(sample, sample["frontToBack"], projected)
+
+
 def group_layout(before, held, ledger, group):
     require(before["end"] < held["start"] and before["home"] == held["home"]
             and before["display"] == held["display"] and not before["stageManagerEnabled"]
@@ -349,10 +406,6 @@ def group_layout(before, held, ledger, group):
     group_cards = cards(held, "native-held-group:")
     require(group in group_cards and group not in cards(held, "observed-window-group:"), "visible and held cards overlap")
     card = group_cards[group]
-    cx, cy, cw, ch = rect(card["frame"])
-    dx, dy, dw, dh = rect(held["display"])
-    scale = min(cw / dw, ch / dh)
-    mx, my = cx + (cw - dw * scale) / 2, cy + (ch - dh * scale) / 2
     tiles = cards(held, "held-window:")
     numbers = {}
     for record in records:
@@ -364,27 +417,9 @@ def group_layout(before, held, ledger, group):
                 and uuid(record["original"]["lifetime"]) == uuid(record["hidden"]["lifetime"]), "held member correspondence")
         member = uuid(record["member"])
         require(member in tiles and tiles[member]["panel"] == card["panel"], "original member control")
-        x, y, w, h = rect(src["frame"])
-        require(all(abs(a - b) <= 1 for a, b in zip(rect(src["cgFrame"]), (x, y, w, h))), "CG and AX disagree on the visible original")
-        actual = rect(tiles[member]["frame"])
-        expected = mx + (x - dx) * scale, my + (y - dy) * scale, w * scale, h * scale
-        require(all(abs(a - b) <= 1.5 for a, b in zip(actual, expected)), "member projection differs from its native geometry")
-        numbers[key[-1]] = member
-    stack = [numbers[n] for n in before["frontToBack"] if n in numbers]
-    require(len(stack) == len(records) == len(set(stack)), "native z-order")
-    if len(stack) == 2:
-        a, b = (rect(tiles[m]["frame"]) for m in stack)
-        x0, x1 = max(a[0], b[0]), min(a[0] + a[2], b[0] + b[2])
-        y0, y1 = max(a[1], b[1]), min(a[1] + a[3], b[1] + b[3])
-        if x1 - x0 > 2 and y1 - y0 > 2:
-            hit, = [r for r in held["intersections"] if set(s.lower() for s in r["members"]) ==
-                    {"held-window:" + member for member in stack}]
-            px, py = dimensions(hit["point"], 2)
-            require(hit["axStatus"] == 0 and x0 < px < x1 and y0 < py < y1 and
-                    hit["receiver"].lower() == "held-window:" + stack[0], "overlap does not expose the original front member")
-            return "overlap"
-        return "pair"
-    return "singleton"
+        verify_member_frame(tiles[member], src, card, held["display"])
+        numbers[key[-1]] = tiles[member]
+    return projection_kind(held, before["frontToBack"], numbers)
 
 
 def group_return(before, held, restored, ledger, group, selected):
@@ -448,6 +483,7 @@ def verify_geometry_cases(geometry, root, paths, package, verify_installed_worke
         kind = group_layout(before,held,ledger,group)
         require(all(indexed(root,paths,p["request"])["case"] == kind for p in points),"physical layout differs from measured case")
         if kind != "singleton":
+            require(visible_pair_layout(before,group) == kind, "visible and held group layouts differ")
             enrolled = [members[member_identity(r["original"]["window"])] for r in ledger["owned"] if uuid(r["group"]) == group]
             require(len({rect(m["frame"])[2:] for m in enrolled}) == 2, "no real unequal-size pair")
         kinds.add(kind)
@@ -514,6 +550,7 @@ def verify_disjoint(packet, root, paths, package, verify_installed_worker):
     held = bound_sample(indexed(root,paths,case["held"]),worker,nonce)
     group = uuid(case["group"])
     require(group_layout(sample,held,held_wal,group) in ("pair","overlap"),"actual composed group required")
+    visible_pair_layout(sample,group)
     actual_visible_and_held(sample,visible_wal,held_wal,group,generation)
 
 

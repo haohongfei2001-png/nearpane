@@ -422,6 +422,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     let app = AXUIElementCreateApplication(host)
     guard birth(host) == stamp, appPath(host) == path, cdhash(host) == code,
           let mode = stageMode(), let first = desktop(), let home = first["current"] as? UInt64,
+          let displayID = first["display"] as? String,
           let windows = attr(app, kAXWindowsAttribute) as? [AXUIElement],
           let cg = CGWindowListCopyWindowInfo(.optionOnScreenOnly, 0) as? [Row] else { return nil }
     let hostWindows = Set(cg.compactMap { row in
@@ -429,15 +430,16 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     })
     var cards = [Row](), controls = [Row](), panels = [Row](), tiles = [(String, CGRect, UInt32)]()
     let native = retainPanel != nil
+    let groupRead = !controlsOnly && !native
     var regions = [UInt32](), notices = [UInt32]()
     for window in windows where owner(window) == host && hostWindows.contains(NPReadAXWindowNumber(window)) {
         guard let panel = bounds(window) else { return nil }
         let panelNumber = NPReadAXWindowNumber(window)
         panels.append(["window": panelNumber, "frame": frame(panel)])
-        var queue = [window], i = 0
+        var queue: [(AXUIElement, String?)] = [(window, nil)], i = 0
         while i < queue.count {
             guard queue.count <= 2048 else { return nil }
-            let node = queue[i]
+            let (node, parentGroup) = queue[i]
             i += 1
             guard owner(node) == host else { return nil }
             if native, let box = bounds(node), box.intersects(panel) {
@@ -450,12 +452,20 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
                         attr(node, $0) as? String == "使用 Nearpane 窗口组前，请关闭系统台前调度。"
                    }) { notices.append(panelNumber) }
             }
-            if let id = attr(node, kAXIdentifierAttribute) as? String,
-               ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:", "stage-group-select:"].contains(where: id.hasPrefix),
+            let identifier = attr(node, kAXIdentifierAttribute) as? String
+            let childGroup = groupRead && identifier?.hasPrefix("native-window-group:") == true ? identifier : parentGroup
+            let grouped = groupRead && (identifier?.hasPrefix("native-window-group:") == true ||
+                                        identifier?.hasPrefix("native-space-window:") == true)
+            if let id = identifier,
+               grouped || ["native-held-group:", "held-window:", "observed-window-group:", "current-desktop-window:", "stage-group-select:"].contains(where: id.hasPrefix),
                let box = bounds(node), !box.isEmpty, box.intersects(panel) {
-                cards.append(["identifier": id, "frame": frame(box), "panel": panelNumber,
-                              "viewport": viewport(node,in:window) as Any? ?? NSNull()])
-                if id.hasPrefix("held-window:") { tiles.append((id, box, NPReadAXWindowNumber(window))) }
+                var row: Row = ["identifier": id, "frame": frame(box), "panel": panelNumber,
+                                "viewport": viewport(node,in:window) as Any? ?? NSNull()]
+                if let parentGroup { row["parentGroup"] = parentGroup }
+                cards.append(row)
+                if id.hasPrefix("held-window:") || (groupRead && id.hasPrefix("native-space-window:")) {
+                    tiles.append((id, box, panelNumber))
+                }
             }
             if controlsOnly, let id = attr(node, kAXIdentifierAttribute) as? String,
                ["voice-", "tray-", "quick-notes-"].contains(where: id.hasPrefix),
@@ -475,7 +485,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
             }
             var children: CFTypeRef?
             let status = AXUIElementCopyAttributeValue(node, kAXChildrenAttribute as CFString, &children)
-            if status == .success, let list = children as? [AXUIElement] { queue += list }
+            if status == .success, let list = children as? [AXUIElement] { queue += list.map { ($0, childGroup) } }
             else if status != .attributeUnsupported && status != .noValue { return nil }
         }
     }
@@ -543,7 +553,7 @@ private func sidebarGroupSample(host: pid_t, stamp: UInt64, code: String, path: 
     return ["schema": 1, "event": controlsOnly ? "sidebarControlRead" : "sidebarGroupRead", "nonce": nonce.uuidString, "hostPID": host,
             "hostBirth": stamp, "hostCDHash": code, "hostExecutable": path, "stageManagerEnabled": mode,
             "home": home, "start": began, "end": ProcessInfo.processInfo.systemUptime,
-            "display": frame(CGDisplayBounds(CGMainDisplayID())), "cards": cards,
+            "display": frame(CGDisplayBounds(CGMainDisplayID())), "displayID": displayID, "cards": cards,
             "frontToBack": order, "members": originals, "intersections": intersections,
             "panels": panels, "controls": controls, "documents": documents,
             "regions": regions, "retainedPanelAX": native && regions.count == 1, "nativeNotices": notices, "nativeThumbnail": strip as Any? ?? NSNull(),

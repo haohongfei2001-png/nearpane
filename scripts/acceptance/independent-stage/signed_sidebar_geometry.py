@@ -7,7 +7,7 @@ import subprocess
 import time
 
 from signed_cohort import raw_file, require, write, phase_evidence_names, await_file
-from r4_sidebar_evidence import bound_sample, group_layout, group_return, uuid
+from r4_sidebar_evidence import bound_sample, group_layout, group_return, uuid, visible_pair_layout
 
 
 class Observer:
@@ -86,12 +86,14 @@ class Observer:
                                 {(m["pid"],m["birth"],m["number"]) for m in row["members"]} == self.windows,
                                 "different original document or desktop")
                         try:
-                            if step == "held":
+                            if step == "visible" and label != "singleton":
+                                require(visible_pair_layout(row,case["group"]) == label, "wrong visible group geometry class")
+                            elif step == "held":
                                 require(group_layout(samples[0],row,frozen,case["group"]) == label, "wrong actual geometry class")
                             elif step == "restored2":
                                 group_return(samples[0],samples[1],[samples[2],row],saved_ledger,case["group"],case["selected"])
                         except (ValueError,KeyError,TypeError):
-                            if step not in ("held","restored2"):
+                            if step not in ("visible","held","restored2"):
                                 raise
                         else:
                             accepted = True
@@ -155,6 +157,9 @@ def archive(session,folder,report,release):
         return relative
     for name in phase_evidence_names(report["phases"]):
         keep(session/name)
+    keep(session/"operator-opening.json")
+    if (folder/"geometry-observer-identity.json").exists():
+        keep(folder/"geometry-observer-identity.json")
     keep(folder/"config.json")
     keep(folder/"product-result.json")
     keep(session/"host.stderr.log")
@@ -189,13 +194,17 @@ def archive(session,folder,report,release):
     write(session/"sidebar-geometry-index.json",{"files":kept,"scenario":actual,"nonce":report["nonce"]})
 
 
-def assemble(candidate,arms,output):
+def assemble(candidate,arms,output,candidate_source=None):
     import importlib
     from signed_selection import copy_original
     from r4_sidebar_evidence import verify_disjoint, verify_geometry_cases
 
     require(os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4", "original R4 release preset required")
-    release = importlib.import_module("public-release")
+    if candidate_source:
+        from signed_sidebar_native import frozen_release
+        release = frozen_release(candidate_source,candidate)
+    else:
+        release = importlib.import_module("public-release")
     release.qualification_subject(candidate)
     package = json.loads((candidate/"package-verification.json").read_bytes())
     output.mkdir(mode=0o700)
@@ -240,8 +249,9 @@ if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--candidate",type=Path,required=True)
+    parser.add_argument("--candidate-source",type=Path,help="Exact clean source of the sealed candidate")
     parser.add_argument("--pair-session",type=Path,required=True)
     parser.add_argument("--overlap-session",type=Path,required=True)
     parser.add_argument("--output",type=Path,required=True)
     ns = parser.parse_args()
-    assemble(ns.candidate,[ns.pair_session,ns.overlap_session],ns.output)
+    assemble(ns.candidate,[ns.pair_session,ns.overlap_session],ns.output,ns.candidate_source)

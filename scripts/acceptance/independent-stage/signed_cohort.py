@@ -490,18 +490,19 @@ def run(args):
     require(os.getuid() != 0 and os.getuid() == os.geteuid() and os.environ.get("NEARPANE_PUBLIC_PRESET") == "spaces-r4",
             "use the R4 preset as the console owner")
     native = args.scenario == "sidebarNativeOwnership"
+    geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
+    separate_observer = native or any(getattr(args,k,None) for k in ("sidebar_observer","sidebar_observer_sha256"))
     candidate_source = getattr(args,"candidate_source",None)
     if native:
-        from signed_sidebar_native import checked_observer
         require(candidate_source is not None, "supply the exact clean checkout of the sealed candidate")
         require(args.check_only or sys.stdin.isatty(), "a real operator terminal is required for the system mode change")
+    if separate_observer:
+        from signed_sidebar_native import checked_observer
+        require(native or geometry, "the extra observation binary requires native ownership or geometry")
         sidebar_binary, sidebar_pin = checked_observer(args.sidebar_observer,args.sidebar_observer_sha256)
-    else:
-        require(not any(getattr(args,k,None) for k in ("sidebar_observer","sidebar_observer_sha256")),
-                "the extra observation binary is only used for the native sidebar measurement")
     if candidate_source:
         from signed_sidebar_native import frozen_release
-        require(native or args.scenario in PRESSURE, "candidate-source requires a reviewed external sidebar measurement")
+        require(native or geometry or args.scenario in PRESSURE, "candidate-source requires a reviewed external sidebar measurement")
         release = frozen_release(candidate_source, args.candidate)
     else:
         release = importlib.import_module("public-release")
@@ -550,7 +551,6 @@ def run(args):
         measurement = args.scenario in ("mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling")
         gesture = args.scenario == "physicalGestures"
         pressure = args.scenario in PRESSURE
-        geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
         sidebar_observer = None
         gesture_observation = None
         frame_stack = files.enter_context(ExitStack())
@@ -563,11 +563,12 @@ def run(args):
                     from signed_sidebar_native import NativeObserver as Observer
                 if pressure:
                     from signed_sidebar_pressure import PressureObserver as Observer
-                if native:
+                if separate_observer:
                     checked_observer(sidebar_binary,sidebar_pin["observerSHA256"],expected=sidebar_pin)
                     require(plan["subject"]["boot"] == sidebar_pin["boot"],"operator and sidebar observer boots differ")
-                    write(folder/"native-observer-identity.json",sidebar_pin)
-                sidebar_observer = Observer(child,folder,sidebar_binary if native else args.observer,subject["hostCDHash"],HOST,env,frame_stack)
+                    name = "native-observer-identity.json" if native else "geometry-observer-identity.json"
+                    write(folder/name,sidebar_pin)
+                sidebar_observer = Observer(child,folder,sidebar_binary if separate_observer else args.observer,subject["hostCDHash"],HOST,env,frame_stack)
                 return
             import feedback_capture
             feedback_capture.start(frame_stack,tools["FeedbackFrames"]["binary"],child.pid,folder)
@@ -742,7 +743,7 @@ if __name__ == "__main__":
         parser.add_argument("--"+name,type=Path,required=True)
     parser.add_argument("--sidebar-observer",type=Path,help="Audited external native sidebar observation binary")
     parser.add_argument("--sidebar-observer-sha256",help="Reviewed SHA-256 of the external native observation binary")
-    parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external sidebar ownership or pressure observation")
+    parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external sidebar ownership, geometry or pressure observation")
     parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarNativeOwnership","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")
