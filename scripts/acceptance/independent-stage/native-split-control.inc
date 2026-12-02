@@ -1,3 +1,5 @@
+#import "split-owner-state.h"
+
 // Isolated system control. Use the same signed-fixture admission and native
 // menu/picker operations as the product harness, without constructing a Host.
 static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first, NSDictionary *second) {
@@ -54,22 +56,40 @@ static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second,
                                                                     @[@(b.rect[0]),@(b.rect[1]),@(b.rect[2]),@(b.rect[3])]]};
 }
 
+static NSDictionary *splitMemberState(NSDictionary *target,NSArray *pair) {
+    NSDictionary *state=readJSON([target[@"directory"] stringByAppendingPathComponent:@"state.json"]);
+    return splitOwnerState(state,pair,target,runNonce,NSProcessInfo.processInfo.systemUptime,ownerMatches(target));
+}
+
+static NSDictionary *splitPhysicalSample(NSDictionary *target,NSArray *pair,NSArray *original,BOOL extras) {
+    NSMutableDictionary *sample=[rapidNativeSample(target,original,extras) mutableCopy];
+    NSDictionary *member=splitMemberState(target,pair);
+    sample[@"ownerState"]=member;sample[@"ownerFullscreen"]=member[@"fullScreen"]?:NSNull.null;
+    return sample;
+}
+
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"originalInventory":original?:@[],@"home":@(home.id),@"observed":@NO} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
+    proof[@"reason"]=@"isolatedHostedFixtureOrConsoleUnavailable";
     if(![env[@"GITHUB_ACTIONS"] isEqual:@"true"]||![env[@"RUNNER_ENVIRONMENT"] isEqual:@"github-hosted"]||
        ![env[@"GITHUB_REPOSITORY"] isEqual:@"haohongfei2001-png/nearpane"]||!fixtureConsoleAvailable()||engine||writeCount||
        enrolled.count!=3||!original.count)return proof;
-    NSDictionary *a=enrolled[0],*b=enrolled[1];
-    if(![a[@"pid"] isEqual:b[@"pid"]]||![a[@"birth"] isEqual:b[@"birth"]]||[a[@"number"] isEqual:b[@"number"]]||
-       ![rapidOwnerFullscreen(a) isEqual:@NO]||![rapidOwnerFullscreen(b) isEqual:@NO]||
-       !prepareFixtureFocus(a,@"beforeNativeSplitMenu"))return proof;
+    NSDictionary *a=enrolled[0],*b=enrolled[1];NSArray *pair=@[a,b];
+    NSDictionary *source=splitMemberState(a,pair),*sibling=splitMemberState(b,pair);
+    proof[@"sourceBeforeMenu"]=source;proof[@"siblingBeforeMenu"]=sibling;
+    if(![source[@"fullScreen"] isEqual:@NO]||![sibling[@"fullScreen"] isEqual:@NO]){
+        proof[@"reason"]=@"originalPairOrdinaryFlagsUnconfirmed";return proof;
+    }
+    if(!prepareFixtureFocus(a,@"beforeNativeSplitMenu")){proof[@"reason"]=@"sourceFocusUnconfirmed";return proof;}
+    proof[@"reason"]=@"systemTileInputUnconfirmed";
     NSDictionary *tile=nativePickerInput(@"tile",a,b);proof[@"tile"]=tile;
     if(![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0])return proof;
     uint64_t half=0;double until=NSProcessInfo.processInfo.systemUptime+5;
     do { half=originalNativeSplitSpace(a,original);if(half)break;pump(.1); } while(NSProcessInfo.processInfo.systemUptime<until);
-    proof[@"halfSpace"]=@(half);proof[@"sourceAfterMenu"]=rapidNativeSample(a,original,YES);
-    proof[@"targetAfterMenu"]=rapidNativeSample(b,original,NO);
+    proof[@"reason"]=half?@"pairOrReturnUnconfirmed":@"nativeHalfSpaceUnconfirmed";
+    proof[@"halfSpace"]=@(half);proof[@"sourceAfterMenu"]=splitPhysicalSample(a,pair,original,YES);
+    proof[@"targetAfterMenu"]=splitPhysicalSample(b,pair,original,NO);
     NSMutableArray *matching=[NSMutableArray array];BOOL paired=NO;
     if(half){
         NSDictionary *pair=nativePickerInput(@"pair",a,b);proof[@"pair"]=pair;
@@ -87,11 +107,12 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     }
     proof[@"pairReadbacks"]=matching;
     NSMutableArray *exitRequests=[NSMutableArray array];
-    for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original)==half&&[rapidOwnerFullscreen(t) isEqual:@YES]){
+    for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original)==half&&[splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES]){
         BOOL issued=ownerCommand(t,@"fullscreen");
         [exitRequests addObject:@{@"number":t[@"number"],@"acknowledged":@(issued)}];
         if(issued)(void)waitOwnerState(t,@"fullScreen",NO);
     }
-    proof[@"exitRequests"]=exitRequests;proof[@"sourceAfterExit"]=rapidNativeSample(a,original,YES);
+    proof[@"exitRequests"]=exitRequests;proof[@"sourceAfterExit"]=splitPhysicalSample(a,pair,original,YES);
+    if(paired)proof[@"reason"]=@"nativePairObserved";
     proof[@"observed"]=@(paired);return proof;
 }
