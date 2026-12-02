@@ -61,6 +61,14 @@ def lifecycle_baseline_verified(engine, config):
                 or engine["foreignProcesses"] is not True or engine["R4ProductPath"] != "NOT_RUN"
                 or any(type(engine[k]) is not int or engine[k] != 0 for k in ("windowWrites","setupAXWrites","fixtureFocusCommands"))):
             return False
+        return original_windows_returned(engine, config, engine["baselineFinalObservations"])
+    except (KeyError,TypeError,ValueError,IndexError):
+        return False
+
+
+def original_windows_returned(engine, config, samples):
+    """Compare both home reads with the PID, birth, window, original frame and directory of each admitted fixture."""
+    try:
         inventory, home = engine["originalSpaceInventory"], engine["ordinaryHome"]
         if (not isinstance(inventory,list) or home not in inventory or len(set(inventory)) != len(inventory)
                 or any(type(i) is not int or i <= 0 for i in inventory)):
@@ -80,7 +88,6 @@ def lifecycle_baseline_verified(engine, config):
         if (len({key[2] for key in frames}) != 3 or any(len(f)!=4 or f[2]<=0 or f[3]<=0 or
                 not all(type(v) in (int,float) and math.isfinite(v) for v in f) for f in frames.values())):
             return False
-        samples = engine["baselineFinalObservations"]
         if len(samples) != 2:
             return False
         for sample in samples:

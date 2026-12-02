@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 
 import feedback_capture
 from build import build, ROOT
-from evaluate import lifecycle_baseline_verified, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
+from evaluate import lifecycle_baseline_verified, original_windows_returned, LIFECYCLE_CHECKS, SYSTEM_CHECKS, attach_lifecycle, evaluate
 from host_crash import confirm_home_and_workers, full_product_handoff, independent_readback, profile_matches, readback_configuration, run_host_crash
 from mixed_measurement import summarize_mixed
 from natural_sibling import ticket_proof, worker_focus_proof
@@ -871,7 +871,7 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         raise ValueError("original acceptance donor requires the hosted lifecycle baseline or rapid takeover")
     if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
         raise ValueError("the read-only lifecycle baseline requires the full product Host")
-    if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):
+    if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
         raise ValueError("unknownTracePolicy")
@@ -891,8 +891,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             (product_scenario != "mixedSelection" and not operator_rapid) or not host or yellow_focus):
         raise ValueError("operatorWorkspaceRequiresPhysicalMixedRelease")
     native_control = product_scenario == "nativeFullscreenControl"
-    if native_control and (host or yellow_focus or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
-        result = {"status": "BLOCKED", "reason": "isolatedHostedNativeFullscreenRequired",
+    split_control = product_scenario == "nativeSplitControl"
+    if (native_control or split_control) and (host or yellow_focus or not hosted or env.get("RUNNER_ENVIRONMENT") != "github-hosted" or original_desktop_diagnostic):
+        result = {"status": "BLOCKED", "reason": "isolatedHostedNativeSplitRequired" if split_control else "isolatedHostedNativeFullscreenRequired",
                   "fixtureProcessesStarted": 0, "qualificationGranted": False}
         atomic(out / "summary.json", result)
         return result
@@ -962,10 +963,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     workspace_cleanup = None
     product_launch_attempted = False
     workspace_before_fixtures = None
-    short_baseline = product_lifecycle_baseline or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl")
+    short_baseline = product_lifecycle_baseline or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
+    if split_control:
+        config["nativeSplitControl"] = True
+        env["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] = "1"
     if native_control:
         config["nativeFullscreenControl"] = True
-    if product_scenario in ("naturalSibling", "lastVisibleYellow") or native_control:
+    if product_scenario in ("naturalSibling", "lastVisibleYellow") or native_control or split_control:
         env["NEARPANE_YELLOW_FOCUS_PROBE"] = "1"
     if canary_focus:
         config["engineScenario"] = "canaryFrontmost"
@@ -1309,6 +1313,28 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         from canary_focus import evaluate_canary
         result.update(canaryFocus=evaluate_canary(out, canary_focus, engine, config, cleanup, workspace_cleanup),
                       engine="NOT_RUN", overall="INCOMPLETE")
+    if split_control:
+        observation = engine.get("nativeSplitControl") or {}
+        numbers = [w["number"] for w in config["fixtures"][0]["windows"]] if config["fixtures"] else []
+        home, space = observation.get("home"), observation.get("halfSpace")
+        pair = observation.get("pair") or {}
+        reads = observation.get("pairReadbacks") or []
+        inventory = engine.get("originalSpaceInventory") or []
+        collected = bool(controller_exited_normally and product is None and observation.get("nonce") == nonce == engine.get("nonce")
+            and engine.get("status") == "NATIVE_SPLIT_CONTROL_OBSERVED" and engine.get("engineCreated") is False
+            and type(engine.get("windowWrites")) is int and engine["windowWrites"] == 0 and engine.get("cleanup") is True
+            and observation.get("originalInventory") == inventory and home in inventory and home == engine.get("ordinaryHome")
+            and type(space) is int and space > 0 and space not in inventory and observation.get("observed") is True
+            and observation.get("tile", {}).get("issued") is True and observation["tile"].get("axError") == 0
+            and (pair.get("alreadyTogether") is True or (pair.get("issued") is True and pair.get("axError", 0) == 0))
+            and len(numbers) == 2 and len(reads) == 2 and 0 < reads[0].get("uptime", 0) < reads[1].get("uptime", 0)
+            and all(r.get("verified") is True and r.get("same") is True and r.get("numbers") == numbers
+                    and r.get("space") == r.get("current") == space and r.get("currentCount") == 1 for r in reads)
+            and original_windows_returned(engine, config, engine.get("finalObservations"))
+            and len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
+            and workspace_cleanup and workspace_cleanup.get("status") == "READY" and workspace_cleanup.get("cleanup") is True)
+        result.update(nativeSplitControl="OBSERVED" if collected else "INCOMPLETE", engine="NOT_RUN", R4ProductPath="NOT_RUN",
+                      overall="INCOMPLETE", qualificationGranted=False)
     if native_control:
         observation = engine.get("nativeFullscreenControl") or {}
         returned = (len(cleanup) == 2 and all(c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup)
@@ -1548,7 +1574,7 @@ def main():
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
     p.add_argument("--product-lifecycle-baseline", action="store_true",
                    help="observe the original three windows without running a separate mechanism test before full Host lifecycle")
-    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"), default="full",
+    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
@@ -1671,7 +1697,7 @@ def main():
                                or any(child.get("exit") != 0 for child in children))
         elif runtime.get("R4ProductPath") != "PASS":
             runtime_failed = True
-    if a.product_scenario == "nativeFullscreenControl" and runtime.get("nativeFullscreenControl") != "OBSERVED":
+    if a.product_scenario in ("nativeFullscreenControl", "nativeSplitControl") and runtime.get(a.product_scenario) != "OBSERVED":
         runtime_failed = True
     if a.yellow_focus and runtime.get("status") != "OBSERVED":
         runtime_failed = True

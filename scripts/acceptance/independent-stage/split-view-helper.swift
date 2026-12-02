@@ -252,7 +252,7 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     var result: Object = ["schema": 1, "status": "BLOCKED", "issued": false, "operation": r.operation,
                           "qualificationGranted": false, "physicalGestureClaimed": false]
     func blocked(_ reason: String) -> Object { result["reason"] = reason; return result }
-    guard ["tile", "pair", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
+    guard ["tile", "pair", "cancelPicker", "wallpaperEnter", "wallpaperReturn"].contains(r.operation), r.numbers.count == 2,
           r.numbers.allSatisfy({ $0 > 0 }), Set(r.numbers).count == 2, r.home > 0 else { return blocked("invalidRequest") }
     guard nativeContext(), NPReadOnlySpacesOpen() == 1, fixtureIsCurrent(r) else { return blocked("nativeContextOrFixtureIdentityUnavailable") }
     guard NSScreen.screens.count == 1, let screen = NSScreen.screens.first,
@@ -417,6 +417,20 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
           Catalog.read()?.kinds[split] == 4, verified.route == match.route,
           verified.authority == match.authority, verified.byMarker == match.byMarker,
           verified.authority.map({ (try? $0.verify()) != nil }) ?? true else { return blocked("pickerChangedBeforeInput") }
+    if r.operation == "cancelPicker" {
+        let sameButton = match.press.flatMap { first in verified.press.map { CFEqual(first, $0) } } == true
+        let samePoint = match.click != nil && match.click == verified.click
+        guard sameButton || samePoint, CGPreflightPostEventAccess(), NSEvent.modifierFlags.intersection([.control, .option, .command, .shift]).isEmpty,
+              let down = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: true),
+              let up = CGEvent(keyboardEventSource: nil, virtualKey: 53, keyDown: false),
+              beforeInput(), NSWorkspace.shared.frontmostApplication?.processIdentifier == front else {
+            return blocked("originalPickerUnavailableForCancellation")
+        }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        result["input"] = "escapeToVerifiedOriginalPicker"; result["issued"] = true; result["status"] = "ISSUED"
+        return result
+    }
     if let first = match.press, let current = verified.press, CFEqual(first, current) {
         result["axError"] = AXUIElementPerformAction(current, kAXPressAction as CFString).rawValue
         result["input"] = "systemPickerAXPress"

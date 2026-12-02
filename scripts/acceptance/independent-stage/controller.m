@@ -501,6 +501,7 @@ static int inspectContext(NSString *path) {
 }
 #include "yellow-focus-probe.inc"
 #include "rapid-native-fullscreen.inc"
+#include "native-split-control.inc"
 
 static int runScenario(NSString *configuration) {
     @autoreleasepool {
@@ -523,7 +524,8 @@ static int runScenario(NSString *configuration) {
         BOOL lifecycleBaseline=[config[@"engineScenario"] isEqual:@"productLifecycleBaseline"];
         BOOL baselineOnly=lifecycleBaseline||[config[@"engineScenario"] isEqual:@"mixedSelectionBaseline"];
         BOOL nativeControl=baselineOnly&&[config[@"nativeFullscreenControl"] isEqual:@YES];
-        NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil;
+        BOOL splitControl=baselineOnly&&[config[@"nativeSplitControl"] isEqual:@YES];
+        NSDictionary *focusDiagnostic=nil,*nativeFullscreen=nil,*nativeSplit=nil;
         connection=np_stage_connection();NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),homes=0;
         for(int i=0;i<n;i++)if(desktops[i].current&&!desktops[i].kind){home=desktops[i];homes++;}
         originalSpaces=allSpaces();
@@ -563,6 +565,10 @@ static int runScenario(NSString *configuration) {
             // Enroll both members before the first native binding. The parked
             // sibling keeps the original group slot alive for the single HIDE.
             targets[1][@"group"]=targets[0][@"group"];
+        }
+        if(splitControl) {
+            nativeSplit=observeNativeSplit(targets,originalSpaces);all=[nativeSplit[@"observed"] boolValue];
+            reason=all?@"nativePairAndOriginalReturnObserved":@"nativePairOrOriginalReturnUnconfirmed";goto finish;
         }
         if(nativeControl) {
             nativeFullscreen=rapidNativeFullscreen(targets[2],originalSpaces);all=[nativeFullscreen[@"observed"] boolValue];
@@ -752,6 +758,11 @@ static int runScenario(NSString *configuration) {
             if(clean && all)report[@"status"]=status=@"CANARY_FRONTMOST_OBSERVED";
         }
         if(focusDiagnostic)report[@"yellowFocus"]=focusDiagnostic;
+        if(splitControl){
+            report[@"nativeSplitControl"]=nativeSplit?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
+            report[@"finalObservations"]=finalObservations;
+            if(clean&&all)report[@"status"]=status=@"NATIVE_SPLIT_CONTROL_OBSERVED";
+        }
         if(nativeControl){
             report[@"nativeFullscreenControl"]=nativeFullscreen?:NSNull.null;report[@"engineCreated"]=@(hadEngine);
             if(clean&&all)report[@"status"]=status=@"NATIVE_FULLSCREEN_CONTROL_OBSERVED";
@@ -759,7 +770,7 @@ static int runScenario(NSString *configuration) {
         NSData *data=[NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted|NSJSONWritingSortedKeys error:NULL];
         [data writeToFile:[outDirectory stringByAppendingPathComponent:@"engine-result.json"] options:NSDataWritingAtomic error:NULL];
         emit(@{@"event":@"terminal",@"status":status,@"reason":reason,@"cleanup":@(clean)});
-        return ([status isEqual:@"CANARY_FRONTMOST_OBSERVED"]||[status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
+        return ([status isEqual:@"NATIVE_SPLIT_CONTROL_OBSERVED"]||[status isEqual:@"CANARY_FRONTMOST_OBSERVED"]||[status isEqual:@"NATIVE_FULLSCREEN_CONTROL_OBSERVED"]||[status isEqual:@"FOREIGN_ENGINE_PASS"]||[status isEqual:@"YELLOW_FOCUS_OBSERVED"]||[status isEqual:@"FOREIGN_BASELINE_OBSERVED"])?0:([status isEqual:@"BLOCKED"]?2:1);
     }
 }
 
