@@ -283,5 +283,92 @@
     "independent-runtime/runtime/product/selection-timing.json": "d2b09a5370920a4c2128d70e6aa0a352909fd2dce7de89a2f29006ecbb74cc11",
     "independent-runtime/runtime/summary.json": "01099d739677d95da38ba34da978e30b747f09cebc48ae881f899228e0653f9c",
     "independent-runtime/summary.json": "841d52379f817117d38c6851eb603a9bff7e547d527a1a512ca6477d12bcb9ae"
+  },
+  "ownerCompensation": {
+    "workerLog": "independent-runtime/runtime/product/profile/Nearpane/spaces-worker-6d952c26-b389-4550-a1cf-8d14b4eccec1.jsonl",
+    "sourceRevision": "994b3fb58b67648638348480b9b169eef2d25187",
+    "hideAttemptLine": 822,
+    "scopeRejectedLine": 824,
+    "releaseObservedNaturalDesktopReceiverLines": [
+      837,
+      843
+    ],
+    "unhideAttemptLine": 844,
+    "unhideReported": false,
+    "ownerAfterUnhide": {
+      "source": "The same worker accepted the retained Receiver, then returned both held peers and terminated cleanly. At this revision, reconcile_owner_return plus np_stage_complete_owner_return require two matching positive owner observations before deleting the marker. With unhideAttempted set, the original process alive and matching Finder focus, only the visible return can complete: each read checks NSRunningApplication.hidden == false and retained AXHidden == false. The worker did not print those booleans directly.",
+      "observedFinderFocusLines": [
+        850,
+        856
+      ],
+      "originalMinimizedEvidenceLines": [
+        846,
+        852
+      ],
+      "originalOffscreenLines": [
+        848,
+        854
+      ],
+      "originalOwnerVisibilityDebt": "RELEASED",
+      "originalOwnerInFront": false,
+      "naturalReceiver": {
+        "pid": 377,
+        "birth": 1796087272401573,
+        "AXWindowNumber": 0,
+        "signedFinderDesktop": true
+      }
+    },
+    "sourceWindow": {
+      "number": 53,
+      "nativeMinimizedAtWorkerRelease": true,
+      "clearMinimizedIssued": false,
+      "sourceParkingAcquired": false,
+      "originalMembershipAndFrameDuringOwnerReturn": "Rechecked on both matching release samples by ownerReturnAtHome",
+      "accessibleVisibleAfterHostShutdown": "UNKNOWN"
+    },
+    "heldPeers": [
+      {
+        "number": 55,
+        "home": 12,
+        "homeReadbackLine": 885,
+        "deletedParking": 32,
+        "deleteLine": 886
+      },
+      {
+        "number": 56,
+        "home": 12,
+        "homeReadbackLine": 915,
+        "deletedParking": 33,
+        "deleteLine": 916
+      }
+    ],
+    "releasedProfile": {
+      "ledger": {
+        "path": "profile/Nearpane/stage-visibility-v1.json",
+        "sha256": "1849ad4d95f16317a2d717332e125b5a763e6bb5d554ae270d965198183b5acf"
+      },
+      "workers": [
+        {
+          "nonce": "6d952c26-b389-4550-a1cf-8d14b4eccec1",
+          "pid": 25197,
+          "birth": 1796088056166017,
+          "ownerVisibilityReturned": true
+        },
+        {
+          "nonce": "f257e51b-edf6-4c08-98c6-98b7ccf7d916",
+          "pid": 24309,
+          "birth": 1796088028286557,
+          "ownerVisibilityReturned": true
+        },
+        {
+          "nonce": "321dbf1d-64fa-4bc3-b844-74046482d3bb",
+          "pid": 24856,
+          "birth": 1796088046638838,
+          "ownerVisibilityReturned": true
+        }
+      ],
+      "outstandingVisibilityMarkers": 0,
+      "readFrom": "Archived controlled profile files and corresponding worker terminal records"
+    }
   }
 }
