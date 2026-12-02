@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 import uuid
 
+from candidate_signing import gate
+
 
 def require(condition, message):
     if not condition:
@@ -72,6 +74,20 @@ def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=
     require(len(records) == 1, "missing or ambiguous original Host grant")
     directory, message, grant = records[0]
     app = package["app"]
+
+    def running_host(folder, enrollment):
+        if app.get("build", 0) < 108:
+            return
+        seen = json.loads(indexed(folder/"running-host.json", 16384))
+        path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+        require(seen.get("executable") == worker["hostExecutable"] == path
+                and seen.get("pid") == enrollment["hostPID"] and seen.get("birth") == enrollment["hostBirth"]
+                and seen.get("cdhash") == enrollment["hostCDHash"] == app["hostCDHash"]
+                and seen.get("identifier") == app["bundleIdentifier"] and seen.get("team") == gate.PRODUCT_SIGNING_TEAM
+                and seen.get("version") == app["version"] and seen.get("build") == str(app["build"])
+                and seen.get("source") == enrollment["sourceRevision"] == package["sourceRevision"],
+                "running Host differs from the signed release or original enrollment")
+
     der = base64.b64decode(app["qualificationPublicKeyDER"],validate=True)
     require(hashlib.sha256(der).hexdigest() == app["qualificationPublicKeySHA256"]
             and uuid_text(grant["evidenceID"]) == uuid_text(app["qualificationEvidenceID"]) == uuid_text(raw["owner"]["evidence"])
@@ -84,6 +100,7 @@ def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=
             "final public pin or original Host/worker/boot/profile changed")
     proof = indexed(directory/"r4-cohort-signature.der",128)
     signature(der,message,proof)
+    running_host(directory, grant)
     require(indexed(directory/"r4-cohort-consumed.json",16384) == message, "Host did not consume these exact signed bytes")
     seal = json.loads(indexed(directory.parent/("r4-cohort-"+grant["phase"]+".json"),32768))
     require(seal["version"] == 2 and base64.b64decode(seal["payload"],validate=True) == message
@@ -101,6 +118,7 @@ def verify_worker_grant(worker, raw, paths, root, package, *, nonce=None, phase=
         first = json.loads(prior_message)
         source = first["hostPID"], first["hostBirth"]
         challenge = uuid_text(first["challenge"])
+        running_host(directory.parent/("host."+challenge), first)
         require(first["schema"] == 1 and first["purpose"] == grant["purpose"] and first["phase"] == prior_phase
                 and source not in stamps and challenge not in challenges and all(first[k] == grant[k] for k in fixed)
                 and sorted(first["fixtures"],key=lambda f:f["role"]) == sorted(grant["fixtures"],key=lambda f:f["role"]),

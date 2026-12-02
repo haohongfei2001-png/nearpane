@@ -75,6 +75,25 @@ class CohortRawEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.review()
 
+    def test_build_108_requires_the_original_running_candidate(self):
+        app = self.package["app"]
+        app.update(build=108, version="0.1.0", hostCDHash=self.worker["hostCDHash"],
+                   bundleIdentifier="com.holdsnow.nearpane.alpha")
+        self.worker["hostExecutable"] = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+        identity = dict(executable=self.worker["hostExecutable"], pid=123, birth=1234, cdhash=app["hostCDHash"],
+                        identifier=app["bundleIdentifier"], team="ZB9D4T66QB", version="0.1.0", build="108",
+                        source=self.package["sourceRevision"])
+        with self.assertRaisesRegex(ValueError, "missing original"):
+            self.review()
+        name = self.folder + "/running-host.json"
+        self.save(name, json.dumps(identity).encode())
+        self.assertEqual(self.review()["hostPID"], 123)
+        for field, value in (("pid", 124), ("birth", 1235), ("version", "0.0.2"), ("build", "107"),
+                             ("cdhash", "b"*40), ("source", "2"*40), ("executable", "/tmp/NearpaneHost")):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "running Host"):
+                self.save(name, json.dumps(identity | {field:value}).encode())
+                self.review()
+
     def test_restart_requires_original_signed_product_and_crash_enrollment(self):
         product = json.loads((self.root/self.folder/"r4-cohort-request.json").read_bytes())
         def add_phase(phase,pid,inode):
