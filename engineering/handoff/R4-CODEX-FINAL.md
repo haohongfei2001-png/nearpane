@@ -3,6 +3,14 @@
 > **本轮 Pro 代码开发已停止（2026-11-30，上海时间）。当前正式 R4 资格仍未通过。**
 > 只使用本文件作为本轮接续入口；原始证据与源码结论分别绑定精确版本。
 
+## 12 月 2 日接续
+
+原 PR 已接入 main `5f0ad2d5` 的 V2.4 宪章与视觉裁决。官网和正式更新源均为 0.0.1（105）。PR #40 的 0.0.2（107）已进入候选测试。R4 预设现为 **0.1.0（108）**，冻结器实际读到公开 build 105、待发 build 107。已在 Mac17,3 上创建并从同一 Keychain 项再次打开 108 实体资格公钥。此次 36 项定向 Swift 回归和 15 项发行工具测试通过。[版本清册与模块回归](../verification/independent-stage/release-108-reservation/inventory.json)
+
+单窗签名接收者修正在 Xcode 26.6 Release 完成 57 项测试，失败及跳过均为零。[原始 xUnit 附件与摘要](../verification/independent-stage/release-compiler-46551015958/result.json) 后续 106 工程成品 `9e0b681a` 的音乐、Spaces、Host、DMG 四项公证均获 Apple 接受，最终 DMG 和 App 通过 Gatekeeper。该包尚未取得实体资格。[签封原件及归档摘要](../verification/independent-stage/r4-106-signed-9e0b681a/package-verification.json)
+
+现场只读核对为 Mac17,3、系统 26A428、SIP 开启，标准路径为 105，另有 PR #40 的 107 Host 在独立候选路径运行。未开始本轮实体借用。托管运行 46551016110 在第 16 次黄色最小化原票返回 detail 218。46551584109 的第一笔混合选择在跨点击目录读回时触发接管。两次分别保留原始失败，其后的生命周期、成组呈帧仍待验证。
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
