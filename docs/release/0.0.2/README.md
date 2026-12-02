@@ -4,6 +4,8 @@
 
 **HOLD / final signed candidate 67.** Product source `67dbc199de948c3a7a1b02cb0b0223470856b3ef` is committed and pushed on the original PR #40 branch. The unique current 0.0.2 (107) candidate is signed, notarized and installed, with exact-DMG clean-install/restart CI and the bounded real screenshot, attachment, fullscreen, history and module-lifecycle results recorded in [the current candidate record](FINAL-CANDIDATE-67.md). Private 100→107 installation is waiting for the user's macOS system authentication. Finder handoff, physical-trackpad feedback and the remaining named qualification scopes are still open. No Host107 production release, website switch or update-feed switch has occurred. Production105→107 belongs after GO and the formal feed, not before the prepublication gate.
 
+Final acceptance snapshot: **11 PASS / 6 PARTIAL / 1 NOT_RUN; overall HOLD**. [The Codex continuation](CODEX-CONTINUATION.md) lists the exact remaining scopes and preserves the current authentication-pending upgrade. The completed evidence archive contains 1,204 source files, with its GitHub asset and hashes recorded in the candidate document.
+
 - Branch: `feature/0.0.2-experience-v24`; base: `5f0ad2d5c5363f1e3dffe1e86cc1e50ff1190861`.
 - Independent draft PR: https://github.com/haohongfei2001-png/nearpane/pull/40.
 - Confirmed production baseline: 0.0.1 (105), source `530027fb992a1f756993a199c39c6441d1095805`, merged PR #35; formal release `nearpane-v0.0.1`.
