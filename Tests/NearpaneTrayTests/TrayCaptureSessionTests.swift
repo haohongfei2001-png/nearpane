@@ -120,7 +120,7 @@ private actor NoCaptureAttachment: AttachmentAdapter {
 
     var body: some View {
         TrayCaptureControls(module: module, cell: size)
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .background(Color(nsColor: .windowBackgroundColor))
             .environment(\.accessibilityEnabled, true)
             .environment(\.colorScheme, .light)
@@ -144,6 +144,7 @@ struct TrayCaptureSessionTests {
         #expect(permission.requests == 0)
 
         f.module.toggleMenu()
+        #expect(!f.module.captureSessionActive)
         let denied = try #require(f.module.issue)
         #expect(denied.contains("Nearpane") && !denied.contains("Riftlet"))
         #expect(denied.contains("再次点击截图入口") && denied.contains("重新打开 Nearpane"))
@@ -156,19 +157,21 @@ struct TrayCaptureSessionTests {
         permission.granted = true
         f.module.toggleMenu()
         #expect(f.module.issue == nil && f.controller.isActive && f.module.expanded)
+        #expect(f.module.captureSessionActive)
         #expect(permission.requests == 1)
         f.controller.submitSelection(f.target)
         try await until { f.output.pending != nil }
         try f.output.finish(in: f.root.appendingPathComponent("captures"), provisional: true)
         try await until { f.module.rows.count == 1 }
         #expect(f.module.issue == nil && f.controller.isActive)
+        #expect(f.module.captureSessionActive) // A completed shot does not end the session.
         let original = try #require(f.module.rows.first)
 
         // A real blocked attachment click has its own recovery guidance.
         // Capture retries must neither dismiss it nor authorize attachments.
         #expect(f.module.beginPress(original) == nil)
         let attachmentIssue = try #require(f.module.issue)
-        #expect(attachmentIssue.contains("附加到草稿"))
+        #expect(attachmentIssue.contains("草稿附加") && attachmentIssue.contains("设置"))
         permission.granted = false
         f.controller.submitSelection(f.target)
         try await until { f.module.issue == denied }

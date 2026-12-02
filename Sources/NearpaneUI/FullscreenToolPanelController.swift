@@ -180,7 +180,7 @@ private struct ToolPresentation: Equatable {
 
     private var captureIsActive: Bool {
         #if canImport(NearpaneTray)
-        domains?.tray.captureSelection != nil
+        domains?.tray.captureSessionActive == true
         #else
         false
         #endif
@@ -355,7 +355,7 @@ private struct FullscreenToolPanelView: View {
     private var settings: DisplaySettings { host.panelPresentationSettings(on: state.display) }
     private var activeCapture: Bool {
         #if canImport(NearpaneTray)
-        domains.tray.captureSelection != nil
+        domains.tray.captureSessionActive
         #else
         false
         #endif

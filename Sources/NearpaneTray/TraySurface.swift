@@ -37,7 +37,7 @@ public struct TraySurface: View {
                 TrayWarehouseScroll(module: module, slots: slots, viewport: viewport, cell: cell,
                                     columnGap: gap, rowGap: rowGap, padding: pad,
                                     compactEntryHeight: entryHeight, hasOverflow: module.hasScrollableOverflow,
-                                    captureActive: module.captureSelection != nil) { slot, itemSize in
+                                    captureActive: module.captureSessionActive) { slot, itemSize in
                     AnyView(slotView(slot, cell: itemSize, unit: outer.size.width / 246))
                 }
                 .frame(width: viewport.width, height: viewport.height)
@@ -50,7 +50,7 @@ public struct TraySurface: View {
                 }
             }
             .contentShape(Rectangle())
-            .background { TrayCaptureWindowLevel(active: module.captureSelection != nil) }
+            .background { TrayCaptureWindowLevel(active: module.captureSessionActive) }
             .onHover { inside in if inside { module.prepareAttachments() } }
             .overlay {
                 if receivingFiles {

@@ -141,15 +141,26 @@ struct TrayWarehouseTests {
         }
         update(original)
         scroll.contentView.scroll(to: NSPoint(x: 0, y: 160)); coordinator.userScrolled(in: scroll)
+        let anchor = try #require(tray.warehouseScrollAnchor)
         let before = try relativeY(original)
+        let browsingRows = tray.rowCount
+        update(original) // A no-op update must not write to the live scroll view.
+        #expect(scroll.contentView.bounds.minY == 160 && tray.rowCount == browsingRows)
         update(original, height: 120) // A 40pt footer in a 160pt horizontal board.
         #expect(abs(try relativeY(original) - before) <= 0.5)
         update(arrival) // The retained image moves from the first to the second column.
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(tray.warehouseScrollAnchor == anchor)
         #expect(abs(try relativeY(arrival) - before) <= 0.5)
+        update(arrival) // Redraws must keep that same image, even in column two.
+        #expect(tray.warehouseScrollAnchor == anchor)
         update(expired, compact: 40) // It moves back to the first column on the following row.
+        try await Task.sleep(for: .milliseconds(20))
+        #expect(tray.warehouseScrollAnchor == anchor)
         #expect(abs(try relativeY(expired) - before) <= 0.5)
         scroll.contentView.scroll(to: .zero); coordinator.userScrolled(in: scroll)
         update(arrival, height: 120)
+        try await Task.sleep(for: .milliseconds(20))
         let cameraIndex = try #require(arrival.firstIndex(of: .camera))
         let camera = try #require(layout.layoutAttributesForItem(at: IndexPath(item: cameraIndex, section: 0))).frame
         #expect(scroll.contentView.bounds.contains(camera)) // Pressure cannot cover the latest entry.

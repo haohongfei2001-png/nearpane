@@ -36,7 +36,7 @@ public struct EdgeSurfaceView: View {
     private var selectedEdge: SurfaceEdge { display?.presentationEdge ?? settings.edge ?? host.configuration.edge }
     private var protectsFullscreenCapture: Bool {
         #if canImport(NearpaneTray)
-        display?.isFullscreenPresentation == true && modules?.tray.captureSelection != nil
+        display?.isFullscreenPresentation == true && modules?.tray.captureSessionActive == true
         #else
         false
         #endif

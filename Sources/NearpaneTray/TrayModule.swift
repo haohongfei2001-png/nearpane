@@ -64,6 +64,7 @@ public final class TrayModule: HostModule {
     // collapse, view remount or display rotation. It is not a second queue.
     @ObservationIgnored var warehouseScrollAnchor: TrayWarehouseAnchor?
     private(set) var browsingWarehouse = false
+    public private(set) var captureSessionActive = false
     private var reattachmentIntents: [UUID: (revision: Int64, operationID: UUID)] = [:]
     private(set) var files: [SavedTrayFile] = []
     private(set) var fileImports = 0
@@ -90,10 +91,13 @@ public final class TrayModule: HostModule {
     var hasScrollableOverflow: Bool { slots.count > latestSlots.count }
     var displayedRows: [AssetRecord] { warehouseRows }
     public var hasRecentHistory: Bool { warehouseRows.count > rows.count }
+    // Empty latest content is compact. Entering real history expands once;
+    // snapshot/layout updates preserve the user's semantic anchor, so scrolling
+    // within history does not repeatedly change the outer board height.
     public var rowCount: Int { browsingWarehouse || !hasCompactLatestRow ? 2 : 1 }
     func recordScrollOffset(_ value: CGFloat) {
         historyScrollOffset = max(0, value)
-        browsingWarehouse = captureSelection == nil && historyScrollOffset > 0.5
+        browsingWarehouse = !captureSessionActive && historyScrollOffset > 0.5
     }
 
     public var savedFilesDirectory: URL? { fileStore?.root }
@@ -197,14 +201,15 @@ public final class TrayModule: HostModule {
     /// The durable last-result explanation remains in settings/history. Only
     /// the current user action may present it in the board's feedback row.
     var boardFeedback: String? {
-        captureSelection == nil ? captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback : nil
+        captureSessionActive ? nil : captureIssue ?? (presentsGeneralIssue ? generalIssue : nil) ?? presentedAttachmentFeedback
     }
     /// Feedback occupies its own row; it must never cover an entry or an image.
     public var feedbackHeight: Double { boardFeedback == nil ? 0 : WorkbenchVisualPolicy.trayFeedbackHeight }
     /// During capture the same cancel control presents this warning without a
     /// text banner covering its modes or changing the board's normal height.
-    var activeCaptureFeedback: String? { captureSelection == nil ? nil : captureIssue }
+    var activeCaptureFeedback: String? { captureSessionActive ? captureIssue : nil }
     @ObservationIgnored private var permissionRequest = UUID()
+    @ObservationIgnored private var permissionInspection = UUID()
     @ObservationIgnored private var consentSave: Task<Bool, Never>?
     private static let consentKey = "nearpane-draft-attachments-enabled-v1"
     private static let feedbackKey = "nearpane-last-selected-asset-v1"
@@ -216,6 +221,26 @@ public final class TrayModule: HostModule {
     }
     public private(set) var savedAttachmentConsent = false
     public private(set) var attachmentAccessNotice: String?
+    private var automationPermissionState: AutomationPermissionState = .unavailable
+    private var checkedAttachmentBrowser: AttachmentBrowser?
+    private var browserJavaScriptDenied = false
+    public var automationPermissionStatus: String {
+        let browser = checkedAttachmentBrowser.map { $0 == .chrome ? "Chrome" : "Edge" } ?? "最近检查的浏览器"
+        let state: String
+        switch automationPermissionState {
+        case .notNeeded: state = "不需要"
+        case .notRequested: state = "尚未授权"
+        case .granted: state = "已授权"
+        case .denied: state = "已被 macOS 拒绝"
+        case .browserNotRunning: state = "浏览器未运行"
+        case .browserNotInstalled: state = "未安装浏览器"
+        case .unavailable: state = "暂不可核实"
+        }
+        return "\(browser)：\(state)"
+    }
+    public var browserJavaScriptPermissionStatus: String {
+        browserJavaScriptDenied ? "上次附加被浏览器拒绝" : "实际附加时核验"
+    }
     public private(set) var mayAttach = false
     public private(set) var captureEntry = false
     public private(set) var captureSelection: TrayCapture?
@@ -461,13 +486,22 @@ public final class TrayModule: HostModule {
             value.exposureChanged = { [weak self] hidden in
                 guard let self, self.epoch == entry else { return }; self.exposureChanged?(hidden)
             }
-            value.captureSessionChanged = { [weak self] selection in
-                guard let self, self.epoch == entry else { return }
+            value.captureSessionChanged = { [weak self] selection, sessionActive in
+                guard let self, epoch == entry else { return }
                 let wasSelecting = captureSelection != nil
-                captureSelection = selection
-                if selection != nil, !wasSelecting { dismissBoardAttachmentFeedback() }
-                if selection != nil { expanded = true }
-                else if wasSelecting { expanded = false }
+                captureSessionActive = sessionActive
+                if let selection {
+                    captureSelection = selection
+                    if !wasSelecting { dismissBoardAttachmentFeedback() }
+                    expanded = true
+                } else if !sessionActive {
+                    captureSelection = nil
+                    expanded = false
+                } else {
+                    // A transient nil selection is not a session end. Retain the
+                    // selected mode and the same live board/panel presentation.
+                    expanded = true
+                }
             }
             value.captureIssueChanged = { [weak self] message in
                 guard let self, self.epoch == entry else { return }
@@ -532,7 +566,9 @@ public final class TrayModule: HostModule {
         attachmentFeedback = nil; currentFeedbackAsset = nil; feedbackFromCurrentConnection = false
         dismissBoardAttachmentFeedback()
         savedAttachmentConsent = false; attachmentAccessNotice = nil
-        permissionRequest = UUID()
+        permissionRequest = UUID(); permissionInspection = UUID()
+        automationPermissionState = .unavailable; checkedAttachmentBrowser = nil
+        browserJavaScriptDenied = false
         exposureChanged?(false)
         settle?.cancel(); settle = nil
         screenshotExpiry?.cancel(); screenshotExpiry = nil
@@ -542,7 +578,7 @@ public final class TrayModule: HostModule {
         warehouseScrollAnchor = nil
         reattachmentIntents = [:]
         acceptedRows = [:]; swallowing = []; expanded = false
-        captureSelection = nil
+        captureSelection = nil; captureSessionActive = false
         captureEntry = false; mayAttach = false; connected = false; connecting = false; generalIssue = nil; captureIssue = nil
         backgroundAttachmentIssue = nil
     }
@@ -561,10 +597,29 @@ public final class TrayModule: HostModule {
         return save
     }
 
+    public func inspectAttachmentPermissions(in browser: AttachmentBrowser? = nil) async {
+        guard !localOnly, let owner else { return }
+        let inspection = UUID(), authorization = permissionRequest
+        permissionInspection = inspection
+        let result: AutomationPermissionState
+        if let browser {
+            let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
+            if let target { result = await owner.checkPermission(false, target.session) }
+            else { result = availability ?? .unavailable }
+        } else {
+            result = await owner.checkPermission(false, nil)
+        }
+        guard self.owner === owner, permissionInspection == inspection,
+              permissionRequest == authorization else { return }
+        automationPermissionState = result
+        checkedAttachmentBrowser = browser
+        attachmentAccessNotice = result.attachmentNotice
+    }
+
     public func authorizeAttachments(in browser: AttachmentBrowser? = nil) async {
         guard !localOnly, let owner else { return }
-        let request = UUID()
-        permissionRequest = request
+        let request = UUID(), inspection = UUID()
+        permissionRequest = request; permissionInspection = inspection
         let result: AutomationPermissionState
         if let browser {
             let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
@@ -575,7 +630,11 @@ public final class TrayModule: HostModule {
         }
         let allowed = result == .granted
         guard self.owner === owner, permissionRequest == request else { return }
-        attachmentAccessNotice = result.attachmentNotice
+        if permissionInspection == inspection {
+            automationPermissionState = result
+            checkedAttachmentBrowser = browser
+            attachmentAccessNotice = result.attachmentNotice
+        }
         if browser != nil, !allowed, mayAttach { return }
         if !allowed {
             mayAttach = false
@@ -597,7 +656,7 @@ public final class TrayModule: HostModule {
     public func disableAttachments() async {
         guard productAttachments, let owner else { return }
         let request = UUID()
-        permissionRequest = request
+        permissionRequest = request; permissionInspection = UUID()
         savedAttachmentConsent = false; attachmentAccessNotice = nil
         mayAttach = false
         owner.webAdapter?.retirePreparedTargets()
@@ -697,7 +756,7 @@ public final class TrayModule: HostModule {
         presentsGeneralIssue = false
     }
     private func receiveAttachmentIssue(_ message: String, feedbackEpoch: UUID) {
-        if feedbackEpoch == feedbackPresentationEpoch, captureSelection == nil {
+        if feedbackEpoch == feedbackPresentationEpoch, !captureSessionActive {
             generalIssue = message
         } else {
             // A late result still explains its operation in settings. It must
@@ -713,7 +772,7 @@ public final class TrayModule: HostModule {
     /// Outside taps only dismiss an unstarted mode chooser. A continuous
     /// capture session keeps its visible cancel target until an explicit exit.
     public func dismissCaptureMenuIfIdle() {
-        if captureSelection == nil { expanded = false }
+        if !captureSessionActive { expanded = false }
     }
     @ObservationIgnored public var acceptanceEvent: ((String) -> Void)?
     func toggleMenu() {
@@ -724,7 +783,7 @@ public final class TrayModule: HostModule {
                 dismissBoardAttachmentFeedback()
                 expanded = true
                 owner?.capture(defaultCapture)
-                if captureSelection == nil { expanded = false }
+                if captureSelection == nil && !captureSessionActive { expanded = false }
             }
             acceptanceEvent?("trayButton")
         }
@@ -894,13 +953,19 @@ public final class TrayModule: HostModule {
             && warehouseRows.contains { $0.id == row.id && $0.visibilityRevision == row.visibilityRevision }
         guard active, !hidden, !swallowing.contains(row.id), let owner, history || acceptedRows[row.id] == row.visibilityRevision,
               row.status != .missing, history || (row.status != .used && row.status != .transferring) else { return nil }
-        guard mayAttach else { generalIssue = attachmentAccessNotice ?? "请先在设置中允许附加到草稿。"; return nil }
+        guard mayAttach else {
+            generalIssue = attachmentAccessNotice ?? (savedAttachmentConsent
+                ? "请在截图与文件设置中重新核对草稿附加权限。截图仍保存在本机。"
+                : "尚未启用草稿附加；可在截图与文件设置中启用。截图仍保存在本机。")
+            return nil
+        }
         dismissBoardAttachmentFeedback()
         backgroundAttachmentIssue = nil
         let feedbackEpoch = feedbackPresentationEpoch
         do {
             try owner.checkAsset(row.image)
             let target = try owner.pinAtEvent?(eventUptime) ?? owner.pinTarget()
+            browserJavaScriptDenied = false
             generalIssue = nil
             pressTask = target
             return .init(id: row.id, revision: row.visibilityRevision, epoch: interaction,
@@ -909,26 +974,34 @@ public final class TrayModule: HostModule {
             generalIssue = "这张截图已有旧版附加记录。请在原草稿核对结果。"
             return nil
         } catch let unavailable as DraftAutomationUnavailable {
-            permissionRequest = UUID()
+            permissionRequest = UUID(); permissionInspection = UUID()
             if productAttachments && savedAttachmentConsent { saveConsent(.needsRecheck, owner: owner) }
             mayAttach = false
+            automationPermissionState = unavailable.state; checkedAttachmentBrowser = nil
             attachmentAccessNotice = unavailable.state.attachmentNotice
+            owner.webAdapter?.retirePreparedTargets()
             cancelInteraction()
             observe?.cancel()
             generalIssue = attachmentAccessNotice
             return nil
         } catch AcceptanceBrowserRoute.ScriptError.javaScriptFromAppleEventsDenied {
-            generalIssue = "当前浏览器已拒绝来自 Apple 事件的 JavaScript，截图仍在托盘中。"
+            browserJavaScriptDenied = true
+            generalIssue = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             return nil
         } catch {
             let notice: String
             switch error as? WebAdapterError {
             case .nativeEventFailed(-1743):
-                notice = "请在系统设置的「隐私与安全性 → 自动化」中允许 Nearpane 控制浏览器，然后重新检查权限。截图仍在本机。"
+                permissionInspection = UUID()
+                automationPermissionState = .denied; checkedAttachmentBrowser = nil
+                notice = "请在系统设置「隐私与安全性 → 自动化」中允许 Nearpane 控制当前浏览器，再点截图重试；原图已保留。"
             case .nativeEventFailed(-1744):
-                notice = "请在 Nearpane 的截图与文件设置中允许附加到浏览器草稿。截图仍在本机。"
+                permissionInspection = UUID()
+                automationPermissionState = .notRequested; checkedAttachmentBrowser = nil
+                notice = "macOS 尚未授权。请在截图与文件设置中选择当前浏览器并授权，再点截图重试；原图已保留。"
             case .nativeEventFailed(12):
-                notice = "请在浏览器的「查看 → 开发者」中开启「允许 Apple 事件中的 JavaScript」，然后在托盘向下滚动查找截图重试；也可拖入原图。"
+                browserJavaScriptDenied = true
+                notice = "请在浏览器「查看 → 开发者」中允许 Apple 事件中的 JavaScript，再点截图重试；原图已保留。"
             default:
                 notice = "请在 Chrome 或 Edge 前台打开可附加图片的 ChatGPT 草稿，然后在托盘向下滚动查找截图重试；也可拖入原图。"
             }
@@ -971,7 +1044,7 @@ public final class TrayModule: HostModule {
                     }
                     currentFeedbackAsset = press.id
                     feedbackFromCurrentConnection = true
-                    if feedbackPresentationEpoch == press.feedbackEpoch, captureSelection == nil {
+                    if feedbackPresentationEpoch == press.feedbackEpoch, !captureSessionActive {
                         presentedFeedbackAsset = press.id
                     }
                 }
@@ -1046,7 +1119,7 @@ public final class TrayModule: HostModule {
                 let feedback = try await owner.feedback(for: id, live: feedbackFromCurrentConnection)
                 guard self.owner === owner, request == revision, currentFeedbackAsset == id else { return }
                 attachmentFeedback = feedback
-                if feedbackEpoch == feedbackPresentationEpoch, presentedFeedbackAsset == id, captureSelection == nil {
+                if feedbackEpoch == feedbackPresentationEpoch, presentedFeedbackAsset == id, !captureSessionActive {
                     presentedAttachmentFeedback = feedback
                 }
             }
