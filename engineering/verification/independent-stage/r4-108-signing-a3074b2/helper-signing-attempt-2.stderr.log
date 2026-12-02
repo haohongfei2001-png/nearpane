@@ -1,0 +1,1 @@
+Public release: Command '('/usr/bin/codesign', '--force', '--sign', '92B7E50A1D43D247EA7EA19A31DCA3E407435A42', '--timestamp', '--options', 'runtime', '--identifier', 'NearpaneOrdinaryWindowController', '/private/tmp/nearpane-r4-candidate-a3074b2/build/r4-signed-a3074b2-retry/Nearpane.app/Contents/Helpers/NearpaneOrdinaryWindowController')' returned non-zero exit status 1.

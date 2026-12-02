@@ -1,0 +1,12 @@
+{
+  "scope": "first TSA failure replayed from a3074b2, subsequent component signing and verification executed live",
+  "originalErrorSHA256": "fa69c807bc3e90f1cdc47c563656b7fa97e1db034a3cb146440bba2a0ce0a0a3",
+  "identifier": "com.holdsnow.nearpane.module.riftlet",
+  "verified": true,
+  "staging": "/var/folders/6f/fl5l5wdx1f1brqkw39j31wf80000gn/T/nearpane-r4-tsa-regression-25yhgfhp/Riftlet.nearmodule",
+  "signature": [
+    "CDHash=139f3c38bca380409e9db4b42f9e942c1776f474",
+    "Timestamp=Dec 2, 2026 at 23:01:59",
+    "TeamIdentifier=ZB9D4T66QB"
+  ]
+}
