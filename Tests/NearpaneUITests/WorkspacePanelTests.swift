@@ -18,6 +18,36 @@ import Testing
         #expect(twoRows.form == .full && twoRows.frame.height > layout.frame.height)
     }
 
+    @Test func ordinaryDockCannotReopenTheWithdrawnPrimaryInTheCurrentFullscreenSpace() async {
+        let host = HostSession(store: MemoryConfigurationStore())
+        await host.start()
+        let controller = EdgeWindowController(host: host)
+        let id = UUID().uuidString
+        let rect = SurfaceRect(width: 1440, height: 900)
+        let screen = ScreenGeometry(id: id, frame: rect, visibleFrame: rect)
+        func display(_ id: String, kind: Int, recordKind: Int) -> [String: Any] {
+            ["Display Identifier": id, "Current Space": ["id64": UInt64(16), "type": kind],
+             "Spaces": [["id64": UInt64(16), "type": recordKind]]]
+        }
+        var rows: [[String: Any]]? = [display(id, kind: 4, recordKind: 4)]
+        var presentations = 0
+        let panels = DisplayPanels(host: host, primary: controller, readSpaceInventory: { rows },
+                                   present: { _ in presentations += 1 })
+        defer { panels.stop(); controller.close(); host.stop() }
+        panels.setMissionControl(.ordinary)
+        panels.update(screens: [screen])
+        #expect(host.panelContents[id] == .hidden && presentations == 0)
+        rows = nil
+        panels.update(screens: [screen])
+        #expect(host.panelContents[id] == .hidden && presentations == 0)
+        rows = [display(UUID().uuidString, kind: 0, recordKind: 0), display(id, kind: 0, recordKind: 4)]
+        panels.update(screens: [screen])
+        #expect(host.panelContents[id] == .hidden && presentations == 0)
+        rows = [display(id.lowercased(), kind: 0, recordKind: 0)]
+        panels.update(screens: [screen])
+        #expect(host.panelContents[id] != .hidden && presentations == 1)
+    }
+
     @Test func stageManagerOwnsTheSwitcherAndReleasesItWithoutChangingSettings() async throws {
         let host = HostSession(store: MemoryConfigurationStore())
         await host.start()

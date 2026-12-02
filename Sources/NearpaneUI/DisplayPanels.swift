@@ -1,4 +1,5 @@
 import AppKit
+import CReadOnlySpaces
 import NearpaneCore
 
 /// All panels share one Host. Secondary controllers are deliberately constructed without domain modules.
@@ -7,6 +8,8 @@ import NearpaneCore
     private let pointer = WorkspacePointerRegistry()
     private var coordinator = MultiDisplayPresentationCoordinator()
     private var secondary = [String: EdgeWindowController]()
+    private var fullscreenAtReopen = Set<String>()
+    private let readSpaceInventory: () -> [[String: Any]]?
     private var suspended = false
     public private(set) var systemManagesWindows = false
     private let navigation: NativeSidebarNavigation
@@ -73,7 +76,11 @@ import NearpaneCore
         if let spaceMonitor { NSWorkspace.shared.notificationCenter.removeObserver(spaceMonitor) }
     }
     public convenience init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil) {
-        self.init(host: host, primary: primary, domains: domains, navigation: .shared, missionControlReader: .init(), present: { $0.presentIfNeeded() })
+        self.init(host: host, primary: primary, domains: domains, navigation: .shared, missionControlReader: .init(),
+                  readSpaceInventory: {
+                      guard NPReadOnlySpacesOpen() == 1 else { return nil }
+                      return NPReadInventory() as? [[String: Any]]
+                  }, present: { $0.presentIfNeeded() })
         wallpaperMonitor = WallpaperRevealMonitor { [weak self] held in
             self?.setWallpaperHeld(held)
         }
@@ -98,7 +105,9 @@ import NearpaneCore
     }
     init(host: HostSession, primary: EdgeWindowController, domains: EmbeddedModules? = nil,
          navigation: NativeSidebarNavigation = .init(), missionControlReader: MissionControlVisibilityReader? = nil,
+         readSpaceInventory: @escaping () -> [[String: Any]]? = { nil },
          present: @escaping (EdgeWindowController) -> Void) {
+        self.readSpaceInventory = readSpaceInventory
         self.navigation = navigation
         self.workRect = domains?.workRect
         self.domains = domains
@@ -438,6 +447,33 @@ import NearpaneCore
         fullscreen.sessionBoundary(uptime: ProcessInfo.processInfo.systemUptime)
         publishOwnership(previous: previous)
     }
+    /// A Dock ordinary reading only rules out Mission Control. A withdrawn edge
+    /// panel can otherwise order front in a fullscreen Space before the desktop
+    /// provider publishes its new work-window sample.
+    private func checkReopeningPanels(_ plans: [DisplaySurfacePlan], paired: Set<String>) {
+        fullscreenAtReopen.formIntersection(plans.map(\.id))
+        let reopening = plans.filter { plan in
+            let panel = plan.primary ? primary : secondary[plan.id]
+            return plan.content != .hidden && !paired.contains(plan.id) &&
+                (fullscreenAtReopen.contains(plan.id) || panel?.window?.isVisible != true)
+        }
+        guard !reopening.isEmpty, let rows = readSpaceInventory() else { return }
+        for plan in reopening {
+            guard let id = UUID(uuidString: plan.id) else { continue }
+            let matching = rows.filter { ($0["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == id }
+            guard matching.count == 1, let row = matching.first,
+                  let current = row["Current Space"] as? [String: Any],
+                  let number = (current["id64"] ?? current["ManagedSpaceID"]) as? UInt64, number > 0,
+                  let kind = current["type"] as? Int else { continue }
+            if kind == 4 {
+                fullscreenAtReopen.insert(plan.id)
+            } else if kind == 0, let records = row["Spaces"] as? [[String: Any]] {
+                let selected = records.filter { $0["id64"] as? UInt64 == number }
+                if selected.count == 1, selected[0]["type"] as? Int == 0 { fullscreenAtReopen.remove(plan.id) }
+            }
+        }
+    }
+
     public func update(screens: [ScreenGeometry], presentingOnly displayID: String? = nil) {
         guard !stopped, !withdrawingForTermination else { return }
         // A click may unfold the panel once. Later observation ticks must leave it
@@ -473,6 +509,7 @@ import NearpaneCore
             tray: prefs.contains { $0.id == BuiltinCatalog.screenshots && $0.enabled }, lyrics: lyricsActive,
             auxiliaryTools: auxiliaryTools,
             spacesEnabled: prefs.contains { $0.id == BuiltinCatalog.desktop && $0.enabled }, uptime: uptime)
+        checkReopeningPanels(ordinary, paired: paired)
         let ids = Set(ordinary.map(\.id))
         let identified = screens.filter { ids.contains($0.id) }
         fullscreen.updateTopology(identified, uptime: uptime)
@@ -486,7 +523,9 @@ import NearpaneCore
             let content: PanelContent
             if paired.contains(plan.id) {
                 content = plan.content == .full || plan.content == .spacesOnly ? .spacesOnly : .hidden
-            } else if suppressed.contains(plan.id) || suspended || host.configuration.surfaceHidden { content = .hidden }
+            } else if fullscreenAtReopen.contains(plan.id) || suppressed.contains(plan.id) || suspended || host.configuration.surfaceHidden {
+                content = .hidden
+            }
             else if missionControl == .exposed { content = .hidden }
             else if !windowDispatchEligible {
                 content = plan.primary && hasTools && demand[plan.id]?.blocked != true ? .toolsOnly : .hidden
@@ -501,7 +540,8 @@ import NearpaneCore
                 allowsPictures && host.configuration.displays[$0.id]?.spacesDismissed != true
             }.map(\.id))
             let covered = Set(plans.filter {
-                suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
+                (!paired.contains($0.id) && fullscreenAtReopen.contains($0.id)) ||
+                    suppressed.contains($0.id) || demand[$0.id]?.blocked == true || !windowDispatchEligible ||
                     (!$0.primary && $0.content == .hidden)
             }.map(\.id))
             previews.setSystemCoverage(covered, eligible: eligible)
