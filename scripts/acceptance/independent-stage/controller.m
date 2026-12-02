@@ -157,17 +157,30 @@ static BOOL show(NSMutableDictionary *target,NSString *phase) {
     BOOL verified=accepted&&verify(target,home.id,YES,phase);
     if(verified){target[@"hidden"]=@NO;target[@"attempted"]=@NO;}return verified;
 }
-static BOOL ownerCommand(NSDictionary *target,NSString *action) {
+static BOOL scopedOwnerCommand(NSDictionary *target,NSString *action,NSDictionary *splitExit) {
     NSString *directory=target[@"directory"];
     NSDictionary *before=readJSON([directory stringByAppendingPathComponent:@"state.json"]);
     NSInteger sequence=[before[@"commandSequence"] integerValue]+1;
-    NSDictionary *cmd=@{@"nonce":runNonce,@"sequence":@(sequence),@"index":target[@"index"],@"action":action};
+    NSMutableDictionary *cmd=[@{@"nonce":runNonce,@"sequence":@(sequence),@"index":target[@"index"],@"action":action} mutableCopy];
+    if(splitExit)cmd[@"splitExit"]=splitExit;
     NSData *data=[NSJSONSerialization dataWithJSONObject:cmd options:0 error:NULL];
     if(![data writeToFile:[directory stringByAppendingPathComponent:@"command.json"] options:NSDataWritingAtomic error:NULL])return NO;
     double end=NSProcessInfo.processInfo.systemUptime+3;
     while(NSProcessInfo.processInfo.systemUptime<end){pump(.04);NSDictionary *state=readJSON([directory stringByAppendingPathComponent:@"state.json"]);
         if([state[@"nonce"] isEqual:runNonce]&&[state[@"commandSequence"] integerValue]==sequence)return YES;}
     return NO;
+}
+static BOOL ownerCommand(NSDictionary *target,NSString *action) {
+    return scopedOwnerCommand(target,action,nil);
+}
+static NSArray *splitHIDCounts(void) {
+    uint32_t counts[5];np_stage_input_counts(counts);return @[@(counts[0]),@(counts[1]),@(counts[2]),@(counts[3]),@(counts[4])];
+}
+static BOOL exitOriginalSplitSibling(NSDictionary *target,NSDictionary *source,NSArray *counts) {
+    if(![counts isEqual:splitHIDCounts()])return NO;
+    return scopedOwnerCommand(target,@"exitSplitSibling",@{@"pid":target[@"pid"],@"birth":target[@"birth"],
+        @"number":target[@"number"],@"source":source[@"number"],@"deadline":@(NSProcessInfo.processInfo.systemUptime+1),
+        @"input":counts});
 }
 static BOOL ownerState(NSDictionary *target,NSString *field,BOOL wanted) {
     NSDictionary *state=readJSON([target[@"directory"] stringByAppendingPathComponent:@"state.json"]);

@@ -33,13 +33,13 @@ static id splitAX(NSDictionary *target) {
     return CFBridgingRelease(copyFixtureAXWindow((__bridge AXUIElementRef)app,target));
 }
 
-static uint64_t originalNativeSplitSpace(NSDictionary *target, NSArray *original, id originalAX, BOOL source) {
+static uint64_t splitMemberSpace(NSDictionary *target, NSArray *original, id originalAX, BOOL source, BOOL visible) {
     uint32_t number=[target[@"number"] unsignedIntValue];uint64_t spaces[128],occupants[8192],closing[128];
     int count=np_stage_membership(connection,number,spaces,128);
     id receiver=splitAX(target);
     NPStageWindow cg={0};
     if(!ownerMatches(target)||!originalAX||!receiver||!CFEqual((__bridge CFTypeRef)originalAX,(__bridge CFTypeRef)receiver)||
-       count<1||count>(source?2:1)||np_stage_window(number,&cg)!=1||!cg.onboard||!cg.layer_zero||
+       count<1||count>(source?2:1)||np_stage_window(number,&cg)!=1||cg.onboard!=(uint32_t)visible||!cg.layer_zero||
        cg.pid!=[target[@"pid"] intValue]||cg.birth!=[target[@"birth"] unsignedLongLongValue])return 0;
     NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512);
     if(n<1||n>512)return 0;
@@ -64,6 +64,10 @@ static uint64_t originalNativeSplitSpace(NSDictionary *target, NSArray *original
         else return 0;
     }
     return np_stage_membership(connection,number,closing,128)==count&&!memcmp(spaces,closing,(size_t)count*sizeof(*spaces))?split:0;
+}
+
+static uint64_t originalNativeSplitSpace(NSDictionary *target,NSArray *original,id ax,BOOL source) {
+    return splitMemberSpace(target,original,ax,source,YES);
 }
 
 static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second, NSArray *original, id aAX, id bAX) {
@@ -114,6 +118,37 @@ static NSDictionary *waitSplitReturn(NSDictionary *target,NSArray *pair,NSArray 
     return @{@"returned":@(positives.count==2),@"readbacks":positives,@"last":last};
 }
 
+// Leaving the first pane can present its original home while the other
+// original pane remains a fullscreen window on the previously observed Space.
+static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *sibling,NSArray *pair,NSArray *original,
+                                            id aAX,id bAX,uint64_t half) {
+    NSDictionary *state=splitPhysicalSample(sibling,pair,original,NO),*sourceHome=observe(source,home.id,YES);
+    id originalSource=splitAX(source);
+    BOOL sameSource=originalSource&&CFEqual((__bridge CFTypeRef)originalSource,(__bridge CFTypeRef)aAX);
+    NPStageWindow cg={0};CGRect screen=CGDisplayBounds(CGMainDisplayID());
+    BOOL fullscreenFrame=np_stage_window([sibling[@"number"] unsignedIntValue],&cg)==1&&cg.layer_zero&&!cg.onboard&&
+        cg.pid==[sibling[@"pid"] intValue]&&cg.birth==[sibling[@"birth"] unsignedLongLongValue]&&
+        fabs(cg.rect[0]-screen.origin.x)<=2&&fabs(cg.rect[1]-screen.origin.y)<=2&&
+        fabs(cg.rect[2]-screen.size.width)<=2&&fabs(cg.rect[3]-screen.size.height)<=2;
+    CFTypeRef flag=NULL,minimized=NULL;
+    AXError fullRead=AXUIElementCopyAttributeValue((__bridge AXUIElementRef)bAX,CFSTR("AXFullScreen"),&flag);
+    AXError minRead=AXUIElementCopyAttributeValue((__bridge AXUIElementRef)bAX,kAXMinimizedAttribute,&minimized);
+    BOOL full=fullRead==kAXErrorSuccess&&flag&&CFEqual(flag,kCFBooleanTrue);
+    BOOL ordinaryMin=minRead==kAXErrorSuccess&&minimized&&CFEqual(minimized,kCFBooleanFalse);
+    if(flag)CFRelease(flag);if(minimized)CFRelease(minimized);
+    id originalSibling=splitAX(sibling);
+    BOOL sameSibling=originalSibling&&CFEqual((__bridge CFTypeRef)originalSibling,(__bridge CFTypeRef)bAX);
+    uint64_t verifiedSpace=splitMemberSpace(sibling,original,bAX,NO,NO);
+    BOOL exact=sameSource&&sameSibling&&[sourceHome[@"verified"] isEqual:@YES]&&[state[@"currentCount"] isEqual:@1]&&
+        [state[@"current"] isEqual:@(home.id)]&&[state[@"currentType"] isEqual:@0]&&
+        [state[@"currentUUID"] isEqual:[[NSUUID alloc] initWithUUIDBytes:home.uuid].UUIDString]&&
+        [state[@"windowForward"] isEqual:@[@(half)]]&&[state[@"ownerFullscreen"] isEqual:@YES]&&fullscreenFrame&&full&&ordinaryMin&&
+        verifiedSpace==half;
+    return @{@"verified":@(exact),@"sourceHome":sourceHome,@"sameOriginalSourceAX":@(sameSource),@"sameOriginalSiblingAX":@(sameSibling),
+             @"nativeSpace":@(verifiedSpace),@"sibling":state,
+             @"AXFullScreenError":@(fullRead),@"AXMinimizedError":@(minRead),@"fullscreenFrame":@(fullscreenFrame)};
+}
+
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"originalInventory":original?:@[],@"home":@(home.id),@"observed":@NO} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -157,7 +192,21 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     BOOL cancelIssued=[proof[@"cancel"][@"issued"] isEqual:@YES];
     if(cancelIssued)proof[@"sourceAfterPickerCancel"]=waitSplitReturn(a,pair,original,aAX);
     NSMutableArray *exitRequests=[NSMutableArray array];
-    for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original,t==a?aAX:bAX,t==a)==half&&[splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES]){
+    BOOL sourceReturned=NO;
+    for(NSDictionary *t in @[a,b]){
+        if(!half||![splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES])continue;
+        BOOL residual=NO;NSArray *counts=nil;
+        if(originalNativeSplitSpace(t,original,t==a?aAX:bAX,t==a)!=half){
+            if(t!=b||!paired||!sourceReturned)continue;
+            counts=splitHIDCounts();
+            NSDictionary *opening=remainingSplitSibling(a,b,pair,original,aAX,bAX,half);
+            if(![opening[@"verified"] isEqual:@YES]){proof[@"remainingSiblingReadbacks"]=@[opening];continue;}
+            pump(.08);
+            NSDictionary *closing=remainingSplitSibling(a,b,pair,original,aAX,bAX,half);
+            proof[@"remainingSiblingReadbacks"]=@[opening,closing];
+            if(![closing[@"verified"] isEqual:@YES])continue;
+            residual=YES;
+        }
         if(cancelIssued && t==a){
             // An Escape may still be returning the source from the chooser.
             // Only a fully presented original window in the current sole native
@@ -172,9 +221,11 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
                fabs(cg.rect[0]-screen.origin.x)>2||fabs(cg.rect[1]-screen.origin.y)>2||
                fabs(cg.rect[2]-screen.size.width)>2||fabs(cg.rect[3]-screen.size.height)>2)continue;
         }
-        BOOL issued=ownerCommand(t,@"fullscreen");
-        [exitRequests addObject:@{@"number":t[@"number"],@"acknowledged":@(issued),
-            @"returnAfterRequest":waitSplitReturn(t,pair,original,t==a?aAX:bAX)}];
+        BOOL issued=residual?exitOriginalSplitSibling(t,a,counts):ownerCommand(t,@"fullscreen");
+        NSDictionary *returned=waitSplitReturn(t,pair,original,t==a?aAX:bAX);
+        if(t==a)sourceReturned=issued&&[returned[@"returned"] isEqual:@YES];
+        [exitRequests addObject:@{@"number":t[@"number"],@"remainingOriginalSibling":@(residual),@"acknowledged":@(issued),
+            @"returnAfterRequest":returned}];
     }
     proof[@"exitRequests"]=exitRequests;proof[@"sourceAfterExit"]=splitPhysicalSample(a,pair,original,YES);
     if(paired)proof[@"reason"]=@"nativePairObserved";

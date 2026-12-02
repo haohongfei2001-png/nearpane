@@ -2096,12 +2096,12 @@ import Security
         guard tile["issued"] as? Bool == true else {
             return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
         }
-        func nativeMembership(_ target: Target) -> UInt64? {
+        func nativeMembership(_ target: Target, visible: Bool = true) -> UInt64? {
             let number = target.window.number
             guard let image = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid),
                   image.launch == target.fixture.birth,
                   image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
-                  let physical = cg(number), physical.pid == target.fixture.pid, physical.visible,
+                  let physical = cg(number), physical.pid == target.fixture.pid, physical.visible == visible,
                   let ax = receiver(target), CFEqual(ax, target.window.number == first.window.number ? sourceAX : siblingAX),
                   let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
                   let display = inventory.first,
@@ -2214,9 +2214,48 @@ import Security
         }
         let cancelIssued = pickerCancellation["issued"] as? Bool == true
         let cancelReturn = cancelIssued ? await splitReturn(first) : nil
-        var exitRequests = [[String: Any]]()
+        func remainingSibling(_ half: UInt64) -> [String: Any] {
+            var flag: CFTypeRef?, minimized: CFTypeRef?
+            let fullStatus = AXUIElementCopyAttributeValue(siblingAX, "AXFullScreen" as CFString, &flag)
+            let minStatus = AXUIElementCopyAttributeValue(siblingAX, kAXMinimizedAttribute as CFString, &minimized)
+            let screen = CGDisplayBounds(CGMainDisplayID()), window = cg(second.window.number), source = cg(first.window.number)
+            let sourceAXUnchanged = receiver(first).map { CFEqual($0, sourceAX) } == true
+            let sourceMembership = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64]
+            let homeMembers = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32]
+            let remaining = nativeMembership(second, visible: false)
+            let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home)
+            func near(_ a: CGRect, _ b: CGRect, _ tolerance: CGFloat) -> Bool {
+                abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance &&
+                    abs(a.width - b.width) <= tolerance && abs(a.height - b.height) <= tolerance
+            }
+            let sourceHome = sourceAXUnchanged && sourceMembership == [first.home] &&
+                homeMembers?.filter({ $0 == first.window.number }).count == 1 && source?.pid == first.fixture.pid &&
+                source?.visible == true && source.map { near($0.frame, first.frame, 1) } == true
+            let entire = window?.visible == false && window?.pid == second.fixture.pid && window.map { near($0.frame, screen, 2) } == true
+            let verified = sourceHome && home && remaining == half && entire &&
+                fullStatus == .success && flag.map(CFGetTypeID) == CFBooleanGetTypeID() && flag as? Bool == true &&
+                minStatus == .success && minimized.map(CFGetTypeID) == CFBooleanGetTypeID() && minimized as? Bool == false
+            return ["uptime": ProcessInfo.processInfo.systemUptime, "verified": verified, "originalHomeCurrent": home,
+                    "sourceHome": sourceHome, "sourceAXUnchanged": sourceAXUnchanged, "sibling": second.window.number,
+                    "space": remaining as Any? ?? NSNull(), "offscreenFullscreenFrame": entire,
+                    "AXFullScreenError": fullStatus.rawValue, "AXMinimizedError": minStatus.rawValue]
+        }
+        var exitRequests = [[String: Any]](), residualReads = [[String: Any]](), sourceReturned = false
         for target in [first, second] {
-            guard let halfSpace, nativeMembership(target) == halfSpace, ownerFlag(target, "fullScreen") else { continue }
+            guard let halfSpace, ownerFlag(target, "fullScreen") else { continue }
+            var residual = false, splitHID: [UInt32]?
+            if nativeMembership(target) != halfSpace {
+                guard target.window.number == second.window.number, paired, sourceReturned else { continue }
+                splitHID = NativeSelectionPermit.inputCounters()
+                let opening = remainingSibling(halfSpace)
+                residualReads.append(opening)
+                guard opening["verified"] as? Bool == true else { continue }
+                try? await Task.sleep(for: .milliseconds(80))
+                let closing = remainingSibling(halfSpace)
+                residualReads.append(closing)
+                guard closing["verified"] as? Bool == true, splitHID == NativeSelectionPermit.inputCounters() else { continue }
+                residual = true
+            }
             if cancelIssued, target.window.number == first.window.number {
                 let screen = CGDisplayBounds(CGMainDisplayID())
                 guard cancelReturn?["returned"] as? Bool == false, currentDesktop()?.id == halfSpace,
@@ -2226,9 +2265,12 @@ import Security
                       abs(observed.frame.width - screen.width) <= 2, abs(observed.frame.height - screen.height) <= 2 else { continue }
             }
             var issued = false
-            let ack = await ownerCommand(target, action: "fullscreen", nonce: nonce, onIssued: { issued = true })
+            let ack = await ownerCommand(target, action: residual ? "exitSplitSibling" : "fullscreen", nonce: nonce,
+                                         splitSource: residual ? first.window.number : nil, splitInput: splitHID, onIssued: { issued = true })
+            let returned = await splitReturn(target)
+            if target.window.number == first.window.number { sourceReturned = ack && returned["returned"] as? Bool == true }
             exitRequests.append(["number": target.window.number, "issued": issued, "acknowledged": ack,
-                                 "returnAfterRequest": await splitReturn(target)])
+                                 "remainingOriginalSibling": residual, "returnAfterRequest": returned])
         }
         let ordinary = await waitDesktop(first.home, seconds: 7)
         let sourceReturn = ordinary ? await splitReturn(first) : nil
@@ -2244,7 +2286,7 @@ import Security
                     (handedBack && pair["status"] as? String == "BLOCKED" && returned != nil ? "BLOCKED" : "FAIL"),
             "reason": paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed",
             "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
-            "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests,
+            "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests, "remainingSiblingReadbacks": residualReads,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
             "halfObservations": halfReadbacks, "splitObservations": pairReadbacks,
             "sourceReturnBeforeOwnerFocus": sourceReturn?["readbacks"] as? [[String: Any]] ?? [],
@@ -2885,12 +2927,18 @@ import Security
     }
 
     private static func ownerCommand(_ target: Target, action: String, nonce: UUID, index: Int? = nil,
-                                     operatorInput: [UInt32]? = nil, wasFullscreen: Bool = false, onIssued: (() -> Void)? = nil) async -> Bool {
+                                     operatorInput: [UInt32]? = nil, wasFullscreen: Bool = false, splitSource: UInt32? = nil, splitInput: [UInt32]? = nil, onIssued: (() -> Void)? = nil) async -> Bool {
         let directory = URL(fileURLWithPath: target.fixture.directory)
         guard let before = ownerState(target, nonce: nonce), let previous = before["commandSequence"] as? Int else { return false }
         let sequence = previous + 1
         var command: [String: Any] = ["nonce": nonce.uuidString.lowercased(), "sequence": sequence,
                                      "index": index ?? target.window.index, "action": action]
+        if let splitSource {
+            guard let splitInput, splitInput == NativeSelectionPermit.inputCounters() else { return false }
+            command["splitExit"] = ["input": splitInput, "source": splitSource,
+                "pid": target.fixture.pid, "birth": target.fixture.birth, "number": target.window.number,
+                "deadline": ProcessInfo.processInfo.systemUptime + 1] as [String: Any]
+        }
         if let operatorInput {
             command["operatorFullscreen"] = ["input": operatorInput, "wasFullscreen": wasFullscreen,
                 "pid": target.fixture.pid, "birth": target.fixture.birth, "number": target.window.number,

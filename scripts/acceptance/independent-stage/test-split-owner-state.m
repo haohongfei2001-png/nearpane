@@ -1,7 +1,21 @@
 #import "split-owner-state.h"
+#import "split-sibling-exit.h"
 
 int main(void) {
     @autoreleasepool {
+        NSArray *hardware=@[@1,@2,@3,@4,@5];
+        NSDictionary *exit=@{@"pid":@2517,@"birth":@1796216975384180,@"source":@52,@"number":@54,
+                             @"deadline":@210,@"input":hardware};
+        BOOL (^permits)(NSDictionary *,BOOL,BOOL)=^BOOL(NSDictionary *scope,BOOL firstOrdinary,BOOL secondFull){
+            return splitSiblingExitMatches(scope,2517,1796216975384180,52,54,hardware,209.5,firstOrdinary,secondFull);
+        };
+        NSCAssert(permits(exit,YES,YES)&&!permits(exit,NO,YES)&&!permits(exit,YES,NO),@"confirmed original pair state");
+        for(NSDictionary *change in @[@{@"pid":@100},@{@"birth":@1796216975384181},@{@"source":@54},
+                                      @{@"number":@52},@{@"number":@56},@{@"input":@[@2,@2,@3,@4,@5]},
+                                      @{@"deadline":@209.4},@{@"deadline":@212}]) {
+            NSMutableDictionary *wrong=[exit mutableCopy];[wrong addEntriesFromDictionary:change];
+            NSCAssert(!permits(wrong,YES,YES),@"wrong identity, input, clock or deadline");
+        }
         NSDictionary *first=@{@"pid":@25,@"birth":@12345,@"index":@0,@"number":@52,@"executable":@"/kit/A",@"directory":@"/fixture/A"};
         NSMutableDictionary *second=[first mutableCopy];second[@"index"]=@1;second[@"number"]=@54;
         NSArray *pair=@[first,second];

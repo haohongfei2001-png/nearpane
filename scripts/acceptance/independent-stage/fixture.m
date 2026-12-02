@@ -6,6 +6,7 @@
 #import <libproc.h>
 #import <stdio.h>
 #import <unistd.h>
+#import "split-sibling-exit.h"
 
 static NSString *directory, *nonce;
 static BOOL physicalGestureReceipt, signedCohort, signedYellowObserve, signedSiblingCount, signedGeometry, signedPressure;
@@ -353,6 +354,18 @@ static void command(void) {
         } else [NSApp unhideWithoutActivation];
     } else if ([action isEqual:@"restore"]) {
         [w deminiaturize:nil];
+    } else if ([action isEqual:@"exitSplitSibling"]) {
+        if(![NSBundle.mainBundle.bundleIdentifier isEqual:@"com.holdsnow.stage-engine-fixture-a"]||documents.count!=2||index!=1||
+           NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=getpid()||NSScreen.screens.count!=1)return;
+        NSWindow *first=documents[0];NSRect expected=NSScreen.screens[0].frame,frame=w.frame;
+        BOOL entire=fabs(NSMinX(frame)-NSMinX(expected))<=2&&fabs(NSMinY(frame)-NSMinY(expected))<=2&&
+            fabs(NSWidth(frame)-NSWidth(expected))<=2&&fabs(NSHeight(frame)-NSHeight(expected))<=2;
+        const CGEventType kinds[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
+        NSMutableArray *input=[NSMutableArray array];for(int i=0;i<5;i++)[input addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,kinds[i]))];
+        if(!splitSiblingExitMatches(request[@"splitExit"],getpid(),birth(),first.windowNumber,w.windowNumber,input,
+              NSProcessInfo.processInfo.systemUptime,!first.isMiniaturized&&!(first.styleMask&NSWindowStyleMaskFullScreen),
+              entire&&!w.isMiniaturized&&(w.styleMask&NSWindowStyleMaskFullScreen)))return;
+        [w toggleFullScreen:nil];
     } else if ([action isEqual:@"fullscreen"]) {
         NSDictionary *scope=request[@"operatorFullscreen"];
         if(scope) {
