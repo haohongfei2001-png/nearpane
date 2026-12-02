@@ -72,6 +72,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 托管运行 46883152641 的选择器给出两个候选，工具没有点选，三窗归还未通过。46888200175 在绑定原窗口唯一标记后点入系统选择器，两次读到 #52 和 #54 同属当前原生全屏 Space 13，左右宽度分别为 510 和 502 px。退出后 #52 已在普通桌面 12 恢复原 frame 和可见性。#54 的原进程仍报告全屏，CG 读到它离屏且仅在 13，最后仍占整个 1024 × 768 屏幕。两个夹具正常退出，借用的 CI 桌面已删除；此轮未通过三原窗归还。[未发配对输入的原件](../verification/independent-stage/native-split-control-46883152641/manifest.json) · [双窗配对与归还原件](../verification/independent-stage/native-split-control-46888200175/manifest.json)
 
+随后，原第二窗的退出只接受已配对的两次实读、第一窗回到原桌面和第二窗仍处于同一原生全屏的证据；恢复焦点前还须核实两窗实际归属及完整清册。针对该修正的 46891740477 在托管平台等待 15 分钟后被取消，runner ID 为 0、执行步骤及附件均为 0。此轮没有窗口操作或产品结论。源码 a3074b2d 已把实际面板的可见组和挂起组的几何与命中读数接入原混合选择末端。[调度原件](../verification/independent-stage/native-split-control-46891740477/job.json) · [GitHub 原始原因](../verification/independent-stage/native-split-control-46891740477/annotations.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
