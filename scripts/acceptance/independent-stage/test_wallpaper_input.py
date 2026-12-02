@@ -16,6 +16,7 @@ class WallpaperInputTests(unittest.TestCase):
             root = Path(temporary)
             test = root / "test.swift"
             test.write_text("""
+import AppKit
 @main struct Test {
     @MainActor static func main() {
         for original in [0, 37] {
@@ -30,6 +31,21 @@ class WallpaperInputTests(unittest.TestCase):
             }
         }
         precondition(!WallpaperInputProbe.stableTarget(before: 37, observed: 37, sample: [:]))
+        let point = CGPoint(x: 30, y: 30)
+        let finder: [String: Any] = [kCGWindowOwnerPID as String: Int32(37), kCGWindowLayer as String: 0,
+                                     kCGWindowBounds as String: CGRect(x: 10, y: 10, width: 50, height: 40).dictionaryRepresentation]
+        precondition(!WallpaperRevealMonitor.finderDocumentsClear(nil, pid: 37, point: point))
+        precondition(!WallpaperRevealMonitor.finderDocumentsClear([], pid: 37, point: point))
+        precondition(!WallpaperRevealMonitor.finderDocumentsClear([finder], pid: 37, point: point))
+        precondition(WallpaperRevealMonitor.finderDocumentsClear([finder], pid: 37, point: CGPoint(x: 120, y: 80)))
+        precondition(!WallpaperRevealMonitor.finderDocumentsClear([[kCGWindowOwnerPID as String: Int32(37)]], pid: 37, point: point))
+        precondition(WallpaperRevealMonitor.finderDocumentsClear([finder], pid: 38, point: point))
+        for receiver: Int64 in [-1, 0, 37, 38, Int64(UInt32.max) + 1] {
+            for underPointer: Int64 in [-1, 0, 37, 38, Int64(UInt32.max) + 1] {
+                let original = WallpaperRevealMonitor.finderEventWindow(receiver: receiver, underPointer: underPointer)
+                precondition(original == ((receiver == 37 || receiver == 38) && receiver == underPointer ? receiver : nil))
+            }
+        }
     }
 }
 """)

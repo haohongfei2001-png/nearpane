@@ -28,13 +28,19 @@ import AppKit
             let measured = testClickMarker == marker
             let plain = event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty
             let number = cg.getIntegerValueField(.mouseEventWindowUnderMousePointerThatCanHandleThisEvent)
-            let result = event.clickCount == 1 && plain ? clicked(number: number, point: cg.location) : "clickStateRejected"
+            let underPointer = cg.getIntegerValueField(.mouseEventWindowUnderMousePointer)
+            var finderEvidence: [String: Any]?
+            let result = event.clickCount == 1 && plain
+                ? clicked(number: number, underPointer: underPointer, point: cg.location,
+                          recordFinder: measured ? { finderEvidence = $0 } : nil) : "clickStateRejected"
             if measured {
                 let current = NSWindow.windowNumber(at: Self.appKit(cg.location), belowWindowWithWindowNumber: 0)
                 testClickReceipt = ["marker": marker, "senderPID": cg.getIntegerValueField(.eventSourceUnixProcessID),
                     "uptime": ProcessInfo.processInfo.systemUptime, "result": result, "singleClick": event.clickCount == 1,
                     "plainClick": plain, "eventReportedWindow": number > 0, "reportedMatchesObservedWindow": current > 0 && current == number,
+                    "eventWindowsAgree": number > 0 && number == underPointer,
                     "observedBlankAtEventPoint": Self.isBlankDesktop(at: cg.location, windowNumber: current), "heldAfterEvent": held]
+                if let finderEvidence { testClickReceipt?["originalFinderHit"] = finderEvidence }
             }
         }
     }
@@ -59,7 +65,8 @@ import AppKit
         return isBlankDesktop(at: point, row: row)
     }
 
-    private static func isBlankDesktop(at point: CGPoint, row: [String: Any]) -> Bool {
+    private static func isBlankDesktop(at point: CGPoint, row: [String: Any], eventWindow: Int64? = nil,
+                                       recordFinder: (([String: Any]) -> Void)? = nil) -> Bool {
         guard let layer = row[kCGWindowLayer as String] as? Int,
               layer <= CGWindowLevelForKey(.desktopIconWindow),
               let pid = row[kCGWindowOwnerPID as String] as? pid_t, let app = NSRunningApplication(processIdentifier: pid),
@@ -68,6 +75,18 @@ import AppKit
         var hit: AXUIElement?, hitPID: pid_t = 0, role: CFTypeRef?
         let result = AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
         guard result == .success, let hit else {
+            // The original mouse-down can precede WindowManager's reveal overlay.
+            // A system-wide miss has no authority. Ask the original Finder process
+            // at the same point only when both event destinations named its desktop.
+            if result == .noValue, hit == nil, let eventWindow, let number = row[kCGWindowNumber as String] as? Int,
+               eventWindow == number, bundle == "com.apple.finder",
+               app.bundleURL?.standardizedFileURL.path == "/System/Library/CoreServices/Finder.app",
+               layer == CGWindowLevelForKey(.desktopIconWindow), row[kCGWindowIsOnscreen as String] as? Bool == true,
+               let started = app.launchDate, let raw = row[kCGWindowBounds as String] as? NSDictionary,
+               let bounds = CGRect(dictionaryRepresentation: raw), let display = displayBounds(at: point),
+               coversDesktop(bounds, display: display, at: point) {
+                return finderBackground(at: point, display: display, app: app, birth: started, record: recordFinder)
+            }
             // With files concealed WindowManager owns a desktop-level click surface which
             // exposes no AX item. Confirm this physical hit again in WindowServer.
             guard bundle == "com.apple.WindowManager",
@@ -86,6 +105,50 @@ import AppKit
             fullDesktopGroup = coversDesktop(frame, display: screen, at: point)
         }
         return isDesktopBackground(windowOwner: bundle, hitOwner: hitOwner, role: role, fullDesktopGroup: fullDesktopGroup)
+    }
+
+    static func finderEventWindow(receiver: Int64, underPointer: Int64) -> Int64? {
+        receiver > 0 && receiver == underPointer && UInt32(exactly: receiver) != nil ? receiver : nil
+    }
+
+    private static func finderBackground(at point: CGPoint, display: CGRect, app: NSRunningApplication,
+                                         birth: Date, record: (([String: Any]) -> Void)?) -> Bool {
+        let pid = app.processIdentifier
+        let finder = AXUIElementCreateApplication(pid)
+        guard AXUIElementSetMessagingTimeout(finder, 0.1) == .success else { return false }
+        var hit: AXUIElement?, hitPID: pid_t = 0, role: CFTypeRef?
+        let status = AXUIElementCopyElementAtPosition(finder, Float(point.x), Float(point.y), &hit)
+        let confirmed: Bool
+        if status == .success, let hit, AXUIElementGetPid(hit, &hitPID) == .success, hitPID == pid,
+           AXUIElementSetMessagingTimeout(hit, 0.1) == .success,
+           AXUIElementCopyAttributeValue(hit, kAXRoleAttribute as CFString, &role) == .success,
+           (role as? String) == kAXGroupRole, let frame = elementFrame(hit) {
+            // An ordinary Finder window can contain a large AXGroup too. Rule
+            // out any such window at this point using the independent CG list.
+            let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                  kCGNullWindowID) as? [[String: Any]]
+            confirmed = coversDesktop(frame, display: display, at: point) && finderDocumentsClear(rows, pid: pid, point: point) &&
+                !app.isTerminated && NSRunningApplication(processIdentifier: pid)?.launchDate == birth
+        } else {
+            confirmed = false
+        }
+        record?(["systemHitError": AXError.noValue.rawValue, "finderHitError": status.rawValue,
+                 "sameOwner": hitPID == pid, "finderGroup": (role as? String) == kAXGroupRole,
+                 "confirmedFullDesktopGroup": confirmed])
+        return confirmed
+    }
+
+    static func finderDocumentsClear(_ rows: [[String: Any]]?, pid: pid_t, point: CGPoint) -> Bool {
+        guard let rows, !rows.isEmpty else { return false }
+        return rows.allSatisfy { row in
+            guard let owner = row[kCGWindowOwnerPID as String] as? pid_t else { return false }
+            if owner != pid { return true }
+            guard let layer = row[kCGWindowLayer as String] as? Int else { return false }
+            if layer != 0 { return true }
+            guard let raw = row[kCGWindowBounds as String] as? NSDictionary,
+                  let bounds = CGRect(dictionaryRepresentation: raw), !bounds.isNull else { return false }
+            return !bounds.contains(point)
+        }
     }
 
     private static func displayBounds(at point: CGPoint) -> CGRect? {
@@ -119,10 +182,12 @@ import AppKit
         return [kAXWindowRole, kAXApplicationRole].contains(role)
     }
 
-    private func clicked(number: Int64, point: CGPoint) -> String {
+    private func clicked(number: Int64, underPointer: Int64, point: CGPoint,
+                         recordFinder: (([String: Any]) -> Void)?) -> String {
         let actual = number > 0 ? Int(number) : NSWindow.windowNumber(at: Self.appKit(point), belowWindowWithWindowNumber: 0)
         guard let row = Self.row(actual) else { return "windowUnavailable" }
-        if Self.isBlankDesktop(at: point, row: row) {
+        if Self.isBlankDesktop(at: point, row: row, eventWindow: Self.finderEventWindow(receiver: number, underPointer: underPointer),
+                               recordFinder: recordFinder) {
             if !held {
                 witnesses = visibleWitnesses()
                 held = true; changed(true)
