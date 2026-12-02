@@ -1464,6 +1464,9 @@ import Security
                                                   feed: feed, panels: panels, panel: controller.window, scope: scope, cohort: cohort)
                 report["fullScreenSplitView"] = split["status"]
                 record("fullScreenSplitView", split)
+                if (split["tile"] as? [String: Any])?["issued"] as? Bool == true, split["status"] as? String != "PASS" {
+                    throw Failure(reason: "nativeSplitPairOrOriginalReturnUnconfirmed")
+                }
             } else {
                 report["fullScreenSplitView"] = "BLOCKED"
                 record("fullScreenSplitView", ["reason": "systemSplitHelperOrOriginalDesktopUnavailable"])
@@ -2075,16 +2078,30 @@ import Security
         guard tile["issued"] as? Bool == true else {
             return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
         }
+        func nativeMembership(_ target: Target) -> UInt64? {
+            let number = target.window.number
+            guard let image = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid),
+                  image.launch == target.fixture.birth,
+                  image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
+                  cg(number)?.pid == target.fixture.pid,
+                  let spaces = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], spaces.count == 1,
+                  let space = spaces.first, space != target.home, nativeSpaceKind(space) == 4,
+                  (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.filter({ $0 == number }).count == 1
+            else { return nil }
+            return space
+        }
         var halfSpace: UInt64?, handedBack = false, paired = false
         var pair: [String: Any] = ["status": "NOT_RUN"]
         var pairReadbacks = [[String: Any]]()
         let halfDeadline = ContinuousClock.now.advanced(by: .seconds(7))
         while ContinuousClock.now < halfDeadline {
             panels.update(screens: SystemScreens.geometry())
-            if let spaces = NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64], spaces.count == 1,
-               let space = spaces.first, space != first.home, nativeSpaceKind(space) == 4,
-               panel?.isVisible == false {
+            if let space = nativeMembership(first), halfSpace == nil || halfSpace == space {
                 halfSpace = space
+                guard panel?.isVisible == false else {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    continue
+                }
                 // The OS may scale the original document in its native picker.
                 // Only that system transition omits the ordinary-frame assertion.
                 handedBack = await waitForState(Array(targets.dropFirst()), visible: nil, focus: nil,
@@ -2123,26 +2140,36 @@ import Security
                 }
             }
         }
-        // Always exit the native state through the fixture's own AppKit windows.
-        if halfSpace != nil { sendEscape() }
-        for target in [first, second] where ownerFlag(target, "fullScreen") {
+        var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
+        if !paired, let halfSpace, nativeMembership(first) == halfSpace {
+            pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
+                                                  helper: helper, output: output, cohort: cohort)
+        }
+        for target in [first, second] {
+            guard let halfSpace, nativeMembership(target) == halfSpace, ownerFlag(target, "fullScreen") else { continue }
             _ = await ownerCommand(target, action: "fullscreen", nonce: nonce)
             let until = ContinuousClock.now.advanced(by: .seconds(6))
             while ownerFlag(target, "fullScreen"), ContinuousClock.now < until {
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
-        var ownerFocusCommandIssued = false
-        let ownerFocusAcknowledged = await ownerCommand(first, action: "focus", nonce: nonce,
-                                                        onIssued: { ownerFocusCommandIssued = true })
         let ordinary = await waitDesktop(first.home, seconds: 7)
-        let returned = ordinary ? await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 9) : nil
+        let sourceReturn = ordinary ? await waitForState([first], visible: [first.window.number], focus: nil,
+                                                          seconds: 3, allAtHome: true) : nil
+        var ownerFocusCommandIssued = false, ownerFocusAcknowledged = false
+        if sourceReturn != nil, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
+           let inverse = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32],
+           inverse.filter({ $0 == first.window.number }).count == 1 {
+            ownerFocusAcknowledged = await ownerCommand(first, action: "focus", nonce: nonce,
+                                                       onIssued: { ownerFocusCommandIssued = true })
+        }
+        let returned = ownerFocusAcknowledged ? await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 9) : nil
         return ["status": paired && handedBack && returned != nil ? "PASS" :
                     (handedBack && pair["status"] as? String == "BLOCKED" && returned != nil ? "BLOCKED" : "FAIL"),
             "reason": paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed",
-            "tile": tile, "pair": pair, "nativeFullScreenSpace": halfSpace ?? 0,
+            "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
-            "splitObservations": pairReadbacks,
+            "splitObservations": pairReadbacks, "sourceReturnBeforeOwnerFocus": sourceReturn ?? [],
             "ownerFocusCommandIssued": ownerFocusCommandIssued, "ownerFocusCommandAcknowledged": ownerFocusAcknowledged,
             "nativeAutomaticFocusSelection": "NOT_PROVEN", "focusedGroupResumedAfterOwnerFocusCommand": returned != nil,
             "returnObservations": returned?.observations ?? []]
