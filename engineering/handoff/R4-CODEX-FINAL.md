@@ -47,6 +47,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 同一签封 ZIP 的私有 Sparkle 真实升级通过。低 build 100 的设置页报告就绪并正常退出，PID 8402 的内核退出码为 0。接着从标准路径启动的两个 108 进程 9497、9561 均匹配该签封，正常退出，原资料摘要一致。私有 XML 与 ZIP 签名均已核实。[完整升级收据](../verification/independent-stage/r4-108-private-sparkle-46861487370/result.json)
 
+单独的 105 普通管理页于 46864659943 完成实际收尾。原 PID、出生时间、窗口 40、签名团队、CDHash、bundle 整树及 catalog 均由结束签封绑定。三个模块的四个控件各两次真实可见并命中，原生删除链接提供 AXPress。原 Host 正常退出。该收据用于发行预设管理页。[原始附件及独立复核](../verification/independent-stage/ordinary-105-46864659943/manifest-105.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
