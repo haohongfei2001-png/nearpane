@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import time
 
+from evaluate import full_singleton_series
 from physical_gestures import quiet_authority
 from profile_return import digest, installed_worker_binding, profile_return, worker_returns
 
@@ -171,7 +172,7 @@ def full_product_handoff(product, process, config):
             and profile_matches(product.get("profile"), config["profile"])
             and type(product.get("hostPID")) is int and product["hostPID"] > 1
             and type(product.get("hostBirth")) is int and product["hostBirth"] > 0
-            and product.get("actualR4Inputs", 0) > 0 and product.get("foreignWindowReadback") is True
+            and full_singleton_series(product, config) and product.get("foreignWindowReadback") is True
             and product.get("yellowButtonRouting") == "PASS" and product.get("groupMergeSplit") == "PASS"
             and product.get("cleanup") is True and (product.get("stageWindowShutdown") or {}).get("released") is True
             and returned.get("confirmed") is True and len(returned.get("observations", [])) == 2)

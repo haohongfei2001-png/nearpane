@@ -89,6 +89,16 @@ import Security
         return scenario
     }
 
+    static func lifecycleScope(displayID: String, home: UInt64, scopes: [ManagedDisplayScope]) -> StageGroupScope? {
+        let displays = scopes.filter { $0.displayID == displayID }
+        guard home > 0, let display = UUID(uuidString: displayID), displays.count == 1,
+              let records = displays.first?.records else { return nil }
+        let current = records.filter(\.isCurrent)
+        guard current.count == 1, let record = current.first, record.id == String(home),
+              let ordinary = record.ordinaryUUID else { return nil }
+        return StageGroupScope(display: display, nativeSpace: ordinary)
+    }
+
     static func r4ButtonIdentifiers(pid: Int32, number: UInt32, verifiedDisplay: String,
                                     verifiedHome: UInt64, group: UUID, exactMember: Bool) -> Set<String> {
         let window = "current-desktop-window:\(pid):\(number)"
@@ -704,13 +714,21 @@ import Security
                       originals[0].fixture.pid != originals[2].fixture.pid,
                       let firstGroup = groupIDs[originals[0].window.number],
                       let siblingGroup = groupIDs[originals[1].window.number],
+                      originals.allSatisfy({ $0.home == originals[0].home }),
                       let sample = feed.snapshot,
-                      let displayID = sample.windows.first(where: { $0.metadata?.pid == originals[0].fixture.pid &&
-                          $0.metadata?.number == originals[0].window.number })?.displayID,
-                      let display = UUID(uuidString: displayID),
-                      let nativeSpace = sample.scopes.first(where: { $0.displayID == displayID })?.records.first(where: \.isCurrent)?.ordinaryUUID
+                      let scope = lifecycleScope(displayID: r4Display, home: originals[0].home, scopes: sample.scopes)
                 else { throw Failure(reason: "lifecycleOriginalGroupsUnavailable") }
-                let scope = StageGroupScope(display: display, nativeSpace: nativeSpace)
+                // The restarted Host just selected A1. A0 can be absent from
+                // the ordinary roster while it is parked in a hidden Space.
+                let groups = feed.groups.groups(in: scope)
+                guard originals.allSatisfy({ target in
+                    guard let expected = groupIDs[target.window.number],
+                          let group = groups.first(where: { $0.id == expected }), group.members.count == 1,
+                          let member = group.members.first, member.windowHint == target.key,
+                          let lifetime = feed.groups.boundWindows(of: target.fixture.pid)[target.key]
+                    else { return false }
+                    return feed.groups.isBound(member, to: lifetime)
+                }) else { throw Failure(reason: "lifecycleOriginalGroupBindingsUnavailable") }
                 let gallery = modules.windowPreviews.gallery
                 let originalPictures = host.configuration.showsWindowThumbnails
                 defer {

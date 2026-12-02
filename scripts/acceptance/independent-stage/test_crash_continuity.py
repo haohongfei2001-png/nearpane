@@ -9,15 +9,20 @@ from host_crash import full_product_handoff, restart_same_profile, run_host_cras
 
 class CrashContinuityTests(unittest.TestCase):
     def test_full_handoff_requires_original_identity_complete_return_and_successful_exit(self):
-        config = {"profile": "/accepted/profile", "nonce": "once"}
+        config = {"profile": "/accepted/profile", "nonce": "once", "iterations": 1,
+                  "fixtures": [{"windows": [{"number": 11}, {"number": 12}]}, {"windows": [{"number": 13}]}]}
+        events = [dict(phase="R4SwitchConfirmed", step=f"singletonCycle/{i}", window=n)
+                  for i, n in enumerate([11, 12, 13, 11])]
         receipt = dict(config, purpose="product", productScenario="full", qualificationGranted=False,
-                       status="PRODUCT_R4_PASS", hostPID=87, hostBirth=91, actualR4Inputs=17,
+                       status="PRODUCT_R4_PASS", hostPID=87, hostBirth=91, actualR4Inputs=17, events=events,
                        foreignWindowReadback=True, yellowButtonRouting="PASS", groupMergeSplit="PASS",
                        cleanup=True, stageWindowShutdown={"released": True},
                        shutdownReturnReadback={"confirmed": True, "observations": [{}, {}]})
         self.assertTrue(full_product_handoff(receipt, {"exit": 0}, config))
         for changed in ({"profile": "/empty"}, {"purpose": "hostRestart"}, {"nonce": "other"},
                         {"cleanup": False}, {"yellowButtonRouting": "FAIL"}, {"hostBirth": 0},
+                        {"actualR4Inputs": 1}, {"events": []}, {"events": events[:-1]},
+                        {"events": events + [events[-1]]}, {"events": [dict(events[0], window=12)] + events[1:]},
                         {"stageWindowShutdown": {"released": False}},
                         {"shutdownReturnReadback": {"confirmed": True, "observations": [{}]}}):
             self.assertFalse(full_product_handoff(dict(receipt, **changed), {"exit": 0}, config))

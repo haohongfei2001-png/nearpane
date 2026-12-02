@@ -4,6 +4,21 @@ import Testing
 @testable import NearpaneUI
 
 @MainActor struct IndependentStageConfigurationTests {
+    @Test func restartedLifecycleResolvesTheOriginalHomeWithoutRequiringTheParkedWindowInTheRoster() {
+        let display = UUID(), desktop = UUID()
+        let home = SpaceRecord(id: "12", isCurrent: true, ordinaryUUID: desktop)
+        let other = SpaceRecord(id: "14", isCurrent: true, ordinaryUUID: UUID())
+        let full = SpaceRecord(id: "12", isCurrent: true, fullscreenUUID: UUID())
+        func scope(_ records: [SpaceRecord]) -> StageGroupScope? {
+            IndependentStageAcceptance.lifecycleScope(displayID: display.uuidString, home: 12,
+                scopes: [.init(id: "s", displayID: display.uuidString, records: records)])
+        }
+        #expect(scope([home]) == StageGroupScope(display: display, nativeSpace: desktop))
+        #expect(scope([other]) == nil)
+        #expect(scope([home, other]) == nil)
+        #expect(scope([full]) == nil)
+    }
+
     @Test func pressureArmsUseTheFourActualEdgesAndOnlyTheOriginalProductPhase() {
         for edge in SurfaceEdge.allCases {
             let raw = "sidebarPressure" + edge.rawValue.capitalized

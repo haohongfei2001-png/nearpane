@@ -31,6 +31,27 @@ def attach_lifecycle(product, lifecycle, process):
     return result
 
 
+def full_singleton_series(product, config):
+    """Verify the requested full R4 sequence against the original enrolled windows."""
+    try:
+        cycles = config["iterations"]
+        if type(cycles) is not int or not 1 <= cycles <= 50:
+            return False
+        fixtures = config["fixtures"]
+        if [len(f["windows"]) for f in fixtures] != [2, 1]:
+            return False
+        numbers = [w["number"] for f in fixtures for w in f["windows"]]
+        if len(set(numbers)) != 3 or any(type(n) is not int or n <= 0 for n in numbers):
+            return False
+        expected = [(f"singletonCycle/{i}", numbers[index])
+                    for i, index in enumerate([0] + [1, 2, 0] * cycles)]
+        observed = [(e["step"], e["window"]) for e in product["events"]
+                    if e.get("phase") == "R4SwitchConfirmed" and e["step"].startswith("singletonCycle/")]
+        return type(product["actualR4Inputs"]) is int and product["actualR4Inputs"] >= len(expected) and observed == expected
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
 def lifecycle_baseline_verified(engine, config):
     """Bind two read-only snapshots to the original three documents and exact Space inventory."""
     try:
