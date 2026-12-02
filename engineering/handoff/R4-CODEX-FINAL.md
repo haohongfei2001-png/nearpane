@@ -78,6 +78,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 46904981579 在 9a101f97 两次证明原 #55 的 retained AX 直接返回原 PID、窗口号和夹具标题，成功的当前应用 AXWindows 仅列原 #53。加入分屏前 #55 可见、正反归属原桌面 12。#53 回 12 后，原进程确认对仍在 13 的离屏全屏 #55 执行退出。全屏 13 消失且全局原清册恢复，#55 却回到既有桌面 1，原 frame 正确、当前桌面 12 不可见。三窗原位归还仍失败，未运行完整产品。[单项原件](../verification/independent-stage/native-split-control-46904981579/manifest.json)
 
+51598723 的独立分屏夹具会先核实相邻的原生全屏 Space，再以一次系统桌面快捷键进入，待原窗口真实可见后退出。46908175289 于 14:54:50–15:09:51 UTC 等待标准 runner，最终 runner ID 为 0、执行 0 步、附件 0 件。这一改变尚无运行读数。[作业原件](../verification/independent-stage/native-split-control-46908175289/job.json) · [平台调度结果](../verification/independent-stage/native-split-control-46908175289/annotations.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
