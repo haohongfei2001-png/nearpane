@@ -61,6 +61,7 @@ private struct SplitRequest: Decodable {
     let operation: String
     let fixturePID: pid_t, fixtureBirth: UInt64, fixtureExecutable: String
     let nonce: UUID, numbers: [UInt32], home: UInt64
+    let originalSpaces: [UInt64]?
     let hostPhase: String?, marker: Int64?, desktopPoint: [Double]?, sourceCenter: [Double]?
 }
 
@@ -385,10 +386,18 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
         result["route"] = "systemFullscreenLeftMenuAXPress"
         return result
     }
-    guard let target = window(r, index: 1, root: root),
-          let sourceSpaces = NPReadWindowSpaces(r.numbers[0]) as? [UInt64], sourceSpaces.count == 1,
-          let split = sourceSpaces.first, split != r.home, catalog.kinds[split] == 4,
-          membership(r.numbers[0], split) else { return blocked("sourceNativeFullscreenSpaceUnavailable") }
+    func originalSourceSplit() -> UInt64? {
+        let raw = NPReadWindowSpacesIncludingHidden(r.numbers[0]) as? [UInt64]
+        // Older single-membership callers supplied only the original home.
+        guard let original = r.originalSpaces ?? (raw?.count == 1 ? [r.home] : nil),
+              let catalogue = Catalog.read(), catalogue.kinds[r.home] == 0,
+              let retained = window(r, index: 0, root: root), CFEqual(retained, source), liveFrame(r, index: 0) != nil,
+              value(source, "AXFullScreen") as? Bool == true else { return nil }
+        return NativeSplitMembership.space(window: r.numbers[0], home: r.home, original: original, source: true,
+                                          managedKind: { catalogue.kinds[$0] })
+    }
+    guard let target = window(r, index: 1, root: root), let split = originalSourceSplit()
+    else { return blocked("sourceNativeFullscreenSpaceUnavailable") }
     if membership(r.numbers[1], split) {
         result["status"] = "OBSERVED"; result["alreadyTogether"] = true
         result["reason"] = "bothFixtureMembersAlreadyInSameNativeFullscreenSpace"
@@ -413,7 +422,8 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
     let verified = readPicker(markerOnly: match.byMarker)
     result["recheckEvidence"] = verified.evidence
     guard beforeInput(), NSWorkspace.shared.frontmostApplication?.processIdentifier == front,
-          membership(r.numbers[0], split), membership(r.numbers[1], r.home),
+          originalSourceSplit() == split, membership(r.numbers[1], r.home),
+          window(r, index: 1, root: root).map({ CFEqual($0, target) }) == true,
           Catalog.read()?.kinds[split] == 4, verified.route == match.route,
           verified.authority == match.authority, verified.byMarker == match.byMarker,
           verified.authority.map({ (try? $0.verify()) != nil }) ?? true else { return blocked("pickerChangedBeforeInput") }

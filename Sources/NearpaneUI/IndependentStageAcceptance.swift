@@ -1461,7 +1461,8 @@ import Security
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeNativeSplitView",
                                    buttonDeadline: buttonDeadline)
                 let split = await exerciseSplitView(targets, nonce: config.nonce, helper: helper, output: output,
-                                                  feed: feed, panels: panels, panel: controller.window, scope: scope, cohort: cohort)
+                                                  feed: feed, panels: panels, panel: originalPanel, host: host, display: r4Display,
+                                                  scope: scope, cohort: cohort)
                 report["fullScreenSplitView"] = split["status"]
                 record("fullScreenSplitView", split)
                 if (split["tile"] as? [String: Any])?["issued"] as? Bool == true, split["status"] as? String != "PASS" {
@@ -2011,7 +2012,7 @@ import Security
 
     private static func splitInput(_ operation: String, targets: [Target], nonce: UUID,
                                    helper: String, output: URL, cohort: SignedStageProductCohort?,
-                                   wallpaper: (Int64, CGPoint, CGPoint)? = nil) async -> [String: Any] {
+                                   wallpaper: (Int64, CGPoint, CGPoint)? = nil, originalSpaces: [UInt64]? = nil) async -> [String: Any] {
         guard targets.count == 3, targets[0].fixture.pid == targets[1].fixture.pid else {
             return ["status": "BLOCKED", "issued": false, "reason": "sameApplicationPairRequired"]
         }
@@ -2025,6 +2026,7 @@ import Security
             "fixtureBirth": targets[0].fixture.birth, "fixtureExecutable": targets[0].fixture.executable,
             "nonce": nonce.uuidString.lowercased(), "numbers": [targets[0].window.number, targets[1].window.number],
             "home": targets[0].home]
+        if let originalSpaces { input["originalSpaces"] = originalSpaces }
         if cohort != nil { input["hostPhase"] = output.path }
         if let (marker, point, center) = wallpaper {
             input["marker"] = marker; input["desktopPoint"] = [point.x, point.y]; input["sourceCenter"] = [center.x, center.y]
@@ -2072,9 +2074,25 @@ import Security
 
     private static func exerciseSplitView(_ targets: [Target], nonce: UUID, helper: String, output: URL,
                                          feed: CurrentDesktopWindows, panels: DisplayPanels, panel: NSWindow?,
-                                         scope: StageGroupScope, cohort: SignedStageProductCohort?) async -> [String: Any] {
+                                         host: HostSession, display: String, scope: StageGroupScope, cohort: SignedStageProductCohort?) async -> [String: Any] {
         let first = targets[0], second = targets[1]
-        let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort)
+        let root = AXUIElementCreateApplication(first.fixture.pid)
+        func receiver(_ target: Target) -> AXUIElement? {
+            var raw: CFTypeRef?, pid: pid_t = 0
+            guard AXUIElementSetMessagingTimeout(root, 0.12) == .success,
+                  AXUIElementCopyAttributeValue(root, kAXWindowsAttribute as CFString, &raw) == .success,
+                  let windows = raw as? [AXUIElement], windows.count <= 16 else { return nil }
+            let matches = windows.filter { NPReadAXWindowNumber($0) == target.window.number }
+            guard matches.count == 1, let result = matches.first, AXUIElementGetPid(result, &pid) == .success,
+                  pid == target.fixture.pid else { return nil }
+            return result
+        }
+        guard let originalSpaces = NPReadAllSpaceNumbers() as? [UInt64], originalSpaces.contains(first.home),
+              let sourceAX = receiver(first), let siblingAX = receiver(second) else {
+            return ["status": "BLOCKED", "reason": "originalSplitInventoryOrReceiverUnavailable"]
+        }
+        let tile = await splitInput("tile", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
+                                    originalSpaces: originalSpaces)
         guard tile["issued"] as? Bool == true else {
             return ["status": "BLOCKED", "reason": tile["reason"] ?? "nativeTileActionNotAccepted", "tile": tile]
         }
@@ -2083,20 +2101,45 @@ import Security
             guard let image = try? NearpaneCore.OrdinaryProcessImage.read(target.fixture.pid),
                   image.launch == target.fixture.birth,
                   image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
-                  cg(number)?.pid == target.fixture.pid,
-                  let spaces = NPReadWindowSpacesIncludingHidden(number) as? [UInt64], spaces.count == 1,
-                  let space = spaces.first, space != target.home, nativeSpaceKind(space) == 4,
-                  (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.filter({ $0 == number }).count == 1
+                  let physical = cg(number), physical.pid == target.fixture.pid, physical.visible,
+                  let ax = receiver(target), CFEqual(ax, target.window.number == first.window.number ? sourceAX : siblingAX)
             else { return nil }
-            return space
+            return NativeSplitMembership.space(window: number, home: target.home, original: originalSpaces,
+                                              source: number == first.window.number, managedKind: nativeSpaceKind)
         }
         var halfSpace: UInt64?, handedBack = false, paired = false
         var pair: [String: Any] = ["status": "NOT_RUN"]
-        var pairReadbacks = [[String: Any]]()
+        var pairReadbacks = [[String: Any]](), halfReadbacks = [[String: Any]]()
+        let panelNumber = panel.flatMap { UInt32(exactly: $0.windowNumber) }
         let halfDeadline = ContinuousClock.now.advanced(by: .seconds(7))
         while ContinuousClock.now < halfDeadline {
+            let started = ProcessInfo.processInfo.systemUptime
             panels.update(screens: SystemScreens.geometry())
-            if let space = nativeMembership(first), halfSpace == nil || halfSpace == space {
+            let sourceSpace = nativeMembership(first)
+            let now = ProcessInfo.processInfo.systemUptime, date = Date(), snapshot = host.bus.desktop
+            let current = currentDesktop()
+            var row: [String: Any] = ["started": started, "sampled": now, "source": first.window.number,
+                "sourceNativeSpace": sourceSpace as Any? ?? NSNull(), "originalPanel": panelNumber as Any? ?? NSNull(),
+                "sourceForward": (NPReadWindowSpacesIncludingHidden(first.window.number) as? [UInt64]) as Any? ?? NSNull(),
+                "current": current?.id as Any? ?? NSNull(), "currentType": current?.kind as Any? ?? NSNull(),
+                "appKitPanelVisible": panel?.isVisible as Any? ?? NSNull(),
+                "demandRevision": snapshot?.revision as Any? ?? NSNull(),
+                "snapshotFresh": snapshot?.nativeIsFresh(now: date, uptime: now) as Any? ?? NSNull(),
+                "demandBlocked": snapshot?.presentationDemand(for: display, now: date, uptime: now).blocked as Any? ?? NSNull()]
+            if var number = panelNumber, number > 0 {
+                let descriptions = CGWindowListCopyWindowInfo(.optionIncludingWindow, number) as? [[String: Any]]
+                let visible = NPReadVisibleWindowDescriptions(&number, 1) as? [[String: Any]]
+                row["panelCGDescriptionCount"] = descriptions?.count as Any? ?? NSNull()
+                row["panelCGVisibleCount"] = visible?.count as Any? ?? NSNull()
+                if descriptions?.count == 1, let d = descriptions?.first, d[kCGWindowNumber as String] as? UInt32 == number {
+                    row["panelCGPID"] = d[kCGWindowOwnerPID as String]
+                    row["panelCGOnscreen"] = d[kCGWindowIsOnscreen as String] ?? NSNull()
+                    row["panelCGAlpha"] = d[kCGWindowAlpha as String]
+                }
+            }
+            row["ended"] = ProcessInfo.processInfo.systemUptime
+            halfReadbacks.append(row)
+            if let space = sourceSpace, halfSpace == nil || halfSpace == space {
                 halfSpace = space
                 guard panel?.isVisible == false else {
                     try? await Task.sleep(for: .milliseconds(100))
@@ -2111,7 +2154,8 @@ import Security
             try? await Task.sleep(for: .milliseconds(100))
         }
         if handedBack {
-            pair = await splitInput("pair", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort)
+            pair = await splitInput("pair", targets: targets, nonce: nonce, helper: helper, output: output, cohort: cohort,
+                                    originalSpaces: originalSpaces)
             let issued = pair["issued"] as? Bool == true && (pair["axError"] as? Int).map({ $0 == 0 }) != false
             if issued || pair["alreadyTogether"] as? Bool == true {
                 let pairDeadline = ContinuousClock.now.advanced(by: .seconds(7))
@@ -2119,8 +2163,7 @@ import Security
                     var matched = false
                     if let space = halfSpace, currentDesktop()?.id == space, nativeSpaceKind(space) == 4,
                        [first, second].allSatisfy({ target in
-                           (NPReadWindowSpacesIncludingHidden(target.window.number) as? [UInt64]) == [space] &&
-                           (NPReadCatalogSpaceWindowNumbers(space) as? [UInt32])?.filter({ $0 == target.window.number }).count == 1
+                           nativeMembership(target) == space
                        }), let a = cg(first.window.number), let b = cg(second.window.number), a.visible, b.visible {
                         let halves = [a.frame, b.frame].sorted { $0.minX < $1.minX }, screen = CGDisplayBounds(CGMainDisplayID())
                         let geometry = abs(halves[0].maxX - halves[1].minX) < 30 && abs(a.frame.height - b.frame.height) < 40 &&
@@ -2143,7 +2186,7 @@ import Security
         var pickerCancellation: [String: Any] = ["status": "NOT_RUN"]
         if !paired, let halfSpace, nativeMembership(first) == halfSpace {
             pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
-                                                  helper: helper, output: output, cohort: cohort)
+                                                  helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces)
         }
         for target in [first, second] {
             guard let halfSpace, nativeMembership(target) == halfSpace, ownerFlag(target, "fullScreen") else { continue }
@@ -2169,7 +2212,7 @@ import Security
             "reason": paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed",
             "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
-            "splitObservations": pairReadbacks, "sourceReturnBeforeOwnerFocus": sourceReturn ?? [],
+            "halfObservations": halfReadbacks, "splitObservations": pairReadbacks, "sourceReturnBeforeOwnerFocus": sourceReturn ?? [],
             "ownerFocusCommandIssued": ownerFocusCommandIssued, "ownerFocusCommandAcknowledged": ownerFocusAcknowledged,
             "nativeAutomaticFocusSelection": "NOT_PROVEN", "focusedGroupResumedAfterOwnerFocusCommand": returned != nil,
             "returnObservations": returned?.observations ?? []]

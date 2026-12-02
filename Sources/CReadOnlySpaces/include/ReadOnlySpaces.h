@@ -18,6 +18,9 @@ CFArrayRef _Nullable NPReadWindowSpaces(uint32_t window) CF_RETURNS_RETAINED;
 // catalogue above keeps selector 7; neither view changes window membership.
 CFArrayRef _Nullable NPReadWindowSpacesIncludingHidden(uint32_t window) CF_RETURNS_RETAINED;
 
+// Raw type of an already witnessed Space. Returns -1 for an unavailable read.
+int NPReadCatalogSpaceType(uint64_t space);
+
 // Read-only WindowServer member numbers for one already witnessed Space.
 CFArrayRef _Nullable NPReadCatalogSpaceWindowNumbers(uint64_t space) CF_RETURNS_RETAINED;
 

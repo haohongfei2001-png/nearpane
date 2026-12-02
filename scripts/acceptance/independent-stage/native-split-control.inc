@@ -2,9 +2,9 @@
 
 // Isolated system control. Use the same signed-fixture admission and native
 // menu/picker operations as the product harness, without constructing a Host.
-static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first, NSDictionary *second) {
+static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first, NSDictionary *second, NSArray *original) {
     NSString *stem=[outDirectory stringByAppendingPathComponent:[@"native-split-" stringByAppendingString:operation]];
-    NSDictionary *request=@{@"operation":operation,@"nonce":runNonce,@"home":@(home.id),@"fixturePID":first[@"pid"],
+    NSDictionary *request=@{@"operation":operation,@"nonce":runNonce,@"originalSpaces":original,@"home":@(home.id),@"fixturePID":first[@"pid"],
         @"fixtureBirth":first[@"birth"],@"fixtureExecutable":first[@"executable"],@"numbers":@[first[@"number"],second[@"number"]]};
     NSString *input=[stem stringByAppendingString:@".request.json"],*output=[stem stringByAppendingString:@".result.json"];
     NSString *log=[stem stringByAppendingString:@".stderr.log"];
@@ -27,22 +27,48 @@ static NSDictionary *nativePickerInput(NSString *operation, NSDictionary *first,
     return task.terminationStatus==0?(readJSON(output)?:@{}):@{@"exit":@(task.terminationStatus)};
 }
 
-static uint64_t originalNativeSplitSpace(NSDictionary *target, NSArray *original) {
-    uint32_t number=[target[@"number"] unsignedIntValue];uint64_t spaces[128],occupants[8192];
-    int count=np_stage_membership(connection,number,spaces,128);
-    if(!ownerMatches(target)||count!=1||[original containsObject:@(spaces[0])])return 0;
-    NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512),matches=0;
-    if(n<1||n>512)return 0;
-    for(int i=0;i<n;i++)if(desktops[i].id==spaces[0]&&desktops[i].kind==4&&!memcmp(desktops[i].display,home.display,16))matches++;
-    int members=np_stage_occupants(connection,spaces[0],occupants,8192),receiver=0;
-    if(members<=0||members>8192)return 0;
-    for(int i=0;i<members;i++)if(occupants[i]==number)receiver++;
-    return matches==1&&receiver==1?spaces[0]:0;
+static id splitAX(NSDictionary *target) {
+    id app=CFBridgingRelease(AXUIElementCreateApplication([target[@"pid"] intValue]));
+    if(!app||AXUIElementSetMessagingTimeout((__bridge AXUIElementRef)app,.12)!=kAXErrorSuccess)return nil;
+    return CFBridgingRelease(copyFixtureAXWindow((__bridge AXUIElementRef)app,target));
 }
 
-static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second, NSArray *original) {
-    NPStageWindow a={0},b={0};uint64_t space=originalNativeSplitSpace(first,original);
-    BOOL same=space!=0&&originalNativeSplitSpace(second,original)==space;
+static uint64_t originalNativeSplitSpace(NSDictionary *target, NSArray *original, id originalAX, BOOL source) {
+    uint32_t number=[target[@"number"] unsignedIntValue];uint64_t spaces[128],occupants[8192],closing[128];
+    int count=np_stage_membership(connection,number,spaces,128);
+    id receiver=splitAX(target);
+    NPStageWindow cg={0};
+    if(!ownerMatches(target)||!originalAX||!receiver||!CFEqual((__bridge CFTypeRef)originalAX,(__bridge CFTypeRef)receiver)||
+       count<1||count>(source?2:1)||np_stage_window(number,&cg)!=1||!cg.onboard||!cg.layer_zero||
+       cg.pid!=[target[@"pid"] intValue]||cg.birth!=[target[@"birth"] unsignedLongLongValue])return 0;
+    NPStageDesktop desktops[512];int n=np_stage_desktops(connection,desktops,512);
+    if(n<1||n>512)return 0;
+    int homeMembers=np_stage_occupants(connection,home.id,occupants,8192);
+    if(homeMembers<0||homeMembers>8192)return 0;
+    for(int i=0;i<homeMembers;i++)if(occupants[i]==number)return 0;
+    uint64_t split=0,companion=0;
+    for(int index=0;index<count;index++){
+        uint64_t space=spaces[index];int kind=-1;
+        if(!space||[original containsObject:@(space)]||np_stage_space_type(connection,space,&kind)!=1)return 0;
+        int managed=0,matches=0;
+        for(int i=0;i<n;i++)if(desktops[i].id==space){
+            managed++;
+            if(desktops[i].kind==4&&!memcmp(desktops[i].display,home.display,16))matches++;
+        }
+        int members=np_stage_occupants(connection,space,occupants,8192),occurrences=0;
+        if(members<1||members>8192)return 0;
+        for(int i=0;i<members;i++)if(occupants[i]==number)occurrences++;
+        if(occurrences!=1)return 0;
+        if(kind==4&&!split&&managed==1&&matches==1)split=space;
+        else if(source&&kind==3&&!companion&&managed==0&&members==1)companion=space;
+        else return 0;
+    }
+    return np_stage_membership(connection,number,closing,128)==count&&!memcmp(spaces,closing,(size_t)count*sizeof(*spaces))?split:0;
+}
+
+static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second, NSArray *original, id aAX, id bAX) {
+    NPStageWindow a={0},b={0};uint64_t space=originalNativeSplitSpace(first,original,aAX,YES);
+    BOOL same=space!=0&&originalNativeSplitSpace(second,original,bAX,NO)==space;
     NPStageDesktop catalog[512];int count=np_stage_desktops(connection,catalog,512),current=0;uint64_t active=0;
     if(count>0&&count<=512)for(int i=0;i<count;i++)if(catalog[i].current){current++;active=catalog[i].id;}
     BOOL drawn=same&&current==1&&active==space&&np_stage_window([first[@"number"] unsignedIntValue],&a)==1&&np_stage_window([second[@"number"] unsignedIntValue],&b)==1&&
@@ -82,32 +108,34 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
         proof[@"reason"]=@"originalPairOrdinaryFlagsUnconfirmed";return proof;
     }
     if(!prepareFixtureFocus(a,@"beforeNativeSplitMenu")){proof[@"reason"]=@"sourceFocusUnconfirmed";return proof;}
+    id aAX=splitAX(a),bAX=splitAX(b);
+    if(!aAX||!bAX){proof[@"reason"]=@"originalAXReceiversUnavailable";return proof;}
     proof[@"reason"]=@"systemTileInputUnconfirmed";
-    NSDictionary *tile=nativePickerInput(@"tile",a,b);proof[@"tile"]=tile;
+    NSDictionary *tile=nativePickerInput(@"tile",a,b,original);proof[@"tile"]=tile;
     if(![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0])return proof;
     uint64_t half=0;double until=NSProcessInfo.processInfo.systemUptime+5;
-    do { half=originalNativeSplitSpace(a,original);if(half)break;pump(.1); } while(NSProcessInfo.processInfo.systemUptime<until);
+    do { half=originalNativeSplitSpace(a,original,aAX,YES);if(half)break;pump(.1); } while(NSProcessInfo.processInfo.systemUptime<until);
     proof[@"reason"]=half?@"pairOrReturnUnconfirmed":@"nativeHalfSpaceUnconfirmed";
     proof[@"halfSpace"]=@(half);proof[@"sourceAfterMenu"]=splitPhysicalSample(a,pair,original,YES);
     proof[@"targetAfterMenu"]=splitPhysicalSample(b,pair,original,NO);
     NSMutableArray *matching=[NSMutableArray array];BOOL paired=NO;
     if(half){
-        NSDictionary *pair=nativePickerInput(@"pair",a,b);proof[@"pair"]=pair;
+        NSDictionary *pair=nativePickerInput(@"pair",a,b,original);proof[@"pair"]=pair;
         if([pair[@"alreadyTogether"] isEqual:@YES]||([pair[@"issued"] isEqual:@YES]&&(!pair[@"axError"]||[pair[@"axError"] isEqual:@0]))){
             until=NSProcessInfo.processInfo.systemUptime+6;
             do {
-                NSDictionary *sample=nativePairSample(a,b,original);
+                NSDictionary *sample=nativePairSample(a,b,original,aAX,bAX);
                 if([sample[@"verified"] isEqual:@YES]&&[sample[@"space"] unsignedLongLongValue]==half)[matching addObject:sample];
                 else [matching removeAllObjects];
                 if(matching.count==2){paired=YES;break;}pump(.1);
             } while(NSProcessInfo.processInfo.systemUptime<until);
         }
-        if(!paired&&originalNativeSplitSpace(a,original)==half)
-            proof[@"cancel"]=nativePickerInput(@"cancelPicker",a,b);
+        if(!paired&&originalNativeSplitSpace(a,original,aAX,YES)==half)
+            proof[@"cancel"]=nativePickerInput(@"cancelPicker",a,b,original);
     }
     proof[@"pairReadbacks"]=matching;
     NSMutableArray *exitRequests=[NSMutableArray array];
-    for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original)==half&&[splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES]){
+    for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original,t==a?aAX:bAX,t==a)==half&&[splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES]){
         BOOL issued=ownerCommand(t,@"fullscreen");
         [exitRequests addObject:@{@"number":t[@"number"],@"acknowledged":@(issued)}];
         if(issued)(void)waitOwnerState(t,@"fullScreen",NO);

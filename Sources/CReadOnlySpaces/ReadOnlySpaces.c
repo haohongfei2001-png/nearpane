@@ -78,6 +78,7 @@ typedef CFArrayRef (*CopyAllSpaces)(int, int);
 static CopyManaged managed;
 static CopyMembership membership;
 static CopyAllSpaces allSpaces;
+static int (*spaceKind)(int, uint64_t);
 typedef CGError (*ReadLogicalBounds)(int, uint32_t, CGRect *);
 static ReadLogicalBounds logicalBounds;
 typedef CFArrayRef (*CopySpaceWindowNumbers)(int, uint32_t, CFArrayRef, uint32_t, uint64_t *, uint64_t *);
@@ -109,6 +110,7 @@ static void resolveGetters(void) {
     managed = (CopyManaged)dlsym(handle, "SLSCopyManagedDisplaySpaces");
     membership = (CopyMembership)dlsym(handle, "SLSCopySpacesForWindows");
     allSpaces = (CopyAllSpaces)dlsym(handle, "SLSCopySpaces");
+    spaceKind = (int (*)(int, uint64_t))dlsym(handle, "SLSSpaceGetType");
     logicalBounds = (ReadLogicalBounds)dlsym(handle, "SLSGetWindowBounds");
     spaceWindowNumbers = (CopySpaceWindowNumbers)dlsym(handle, "SLSCopyWindowsWithOptionsAndTags");
 }
@@ -201,6 +203,13 @@ CFArrayRef NPReadAllSpaceNumbers(void) {
     // Preserve the actual list; callers checking absence must not invent IDs.
     if (!valid) { CFRelease(result); return NULL; }
     return result;
+}
+
+int NPReadCatalogSpaceType(uint64_t space) {
+    int c = connection;
+    if (!space || c <= 0 || !spaceKind || !mainConnection || mainConnection() != c) return -1;
+    int kind = spaceKind(c, space);
+    return mainConnection() == c && kind >= 0 ? kind : -1;
 }
 
 static CFArrayRef copyWindowSpaces(uint32_t window, int selector) {

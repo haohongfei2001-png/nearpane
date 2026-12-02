@@ -78,6 +78,7 @@ def build(archive: Path, out: Path, *, controller_only=False, signed_measurement
         execute(["xcrun", "swiftc", "-parse-as-library", "-D", "SECONDARY_FOCUS_OBSERVER", "-import-objc-header",
                         str(header), "-Xcc", "-I" + str(read_only / "include"), "-Xcc", "-I" + str(HERE),
                         str(ROOT / "Sources/NearpaneUI/WallpaperRevealMonitor.swift"), str(HERE / "wallpaper-input-probe.swift"),
+                        str(ROOT / "Sources/NearpaneUI/NativeSplitMembership.swift"),
                         str(source), str(native / "split-picker-geometry.swift"),
                         str(native / "split-picker.swift"), str(HERE.parent / "observe-secondary-space-controls.swift"),
                         str(reader), "-framework", "ColorSync", "-o", str(helper)])
