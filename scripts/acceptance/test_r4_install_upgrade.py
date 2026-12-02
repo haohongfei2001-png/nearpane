@@ -70,6 +70,24 @@ class UpgradeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "data"):
             upgrade.continuity(before, self.snapshot())
 
+    def test_changed_data_can_be_located_without_recording_names_or_values(self):
+        folder = self.genroot / "Lyrics/Bindings"
+        folder.mkdir(parents=True)
+        file = folder / "a-private-song.json"
+        file.write_text('{"artist":"a-private-artist","mode":1}')
+        first = self.snapshot()
+        file.write_text('{"mode":1,"artist":"a-private-artist"}')
+        reordered = self.snapshot()
+        key, = [k for k,v in first["dataFiles"].items() if v["kind"] == "Nearpane/Lyrics/Bindings/*"]
+        self.assertNotEqual(first["dataFiles"][key]["digest"],reordered["dataFiles"][key]["digest"])
+        self.assertEqual(first["dataFiles"][key]["jsonValueDigest"],reordered["dataFiles"][key]["jsonValueDigest"])
+        with self.assertRaisesRegex(ValueError,"Original profile changed: data"):
+            upgrade.continuity(first,reordered)
+        file.write_text('{"mode":2,"artist":"a-private-artist"}')
+        changed = self.snapshot()
+        self.assertNotEqual(changed["dataFiles"][key]["jsonValueDigest"],first["dataFiles"][key]["jsonValueDigest"])
+        self.assertNotIn("a-private-",json.dumps(changed))
+
     def test_redirect_and_tombstoned_old_package_refused(self):
         marker = self.genroot / "Modules" / (upgrade.MUSIC + ".removed")
         marker.parent.mkdir()

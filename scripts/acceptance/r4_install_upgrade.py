@@ -127,7 +127,18 @@ def database_content(path):
             return result.hexdigest()
 
 
-def user_data(generation, salt):
+def data_file_kind(name):
+    # Emit only reviewed product paths or categories; filenames of user items remain private.
+    if name in {"profile.version", "Nearpane/Lyrics/index-v1.json", "Riftlet/queue.sqlite", "Riftlet/instance.lock",
+                "Nearpane/stage-visibility-v1.json", "Nearpane/sidebar-notebook.json", "Nearpane/clock-time-zone.v1.json"}:
+        return name
+    for prefix in ("Nearpane/Lyrics/Bindings/", "Nearpane/Lyrics/Automatic/", "Riftlet/media/"):
+        if name.startswith(prefix):
+            return prefix + "*"
+    return "other " + (Path(name).suffix if Path(name).suffix in {".sqlite", ".json", ".lock"} else "file")
+
+
+def user_data(generation, salt, readings=None):
     files = []
     personal_files = []
     def scan(folder):
@@ -145,6 +156,15 @@ def user_data(generation, salt):
                 content = database_content(entry) if name.endswith(".sqlite") else artifact_hash(entry)
                 entry_digest = digest(encoded([salt, name, content]))
                 files.append(entry_digest)
+                if readings is not None:
+                    key = digest(encoded([salt, name]))
+                    row = {"kind": data_file_kind(name), "digest": entry_digest}
+                    if name.endswith(".json") and entry.stat().st_size <= 4 * 1024 * 1024:
+                        try:
+                            row["jsonValueDigest"] = digest(encoded([salt, name, document(entry)]))
+                        except (ValueError, UnicodeDecodeError):
+                            pass
+                    readings[key] = row
                 if entry.stat().st_size and (name.startswith("Riftlet/media/") or name.startswith("Nearpane/Lyrics/Bindings/")):
                     personal_files.append(entry_digest)
     scan(generation)
@@ -207,10 +227,12 @@ def profile(root, catalog, release, prefs, salt):
         require(isinstance(modules, list) and len({row["id"] for row in modules}) == len(modules)
                 and all(type(row["enabled"]) is bool and type(row["pinned"]) is bool for row in modules)
                 and set(catalog) <= {row["id"] for row in modules}, "Incomplete or duplicate original module preference")
+        readings = {}
+        data = user_data(generation, salt, readings)
         return {"root": inode(root), "generation": inode(generation), "active": index["active"],
                 "index": digest(encoded(index)), "generations": sorted(p.name for p in directory(root / "generations").iterdir()),
                 "config": digest(encoded(config)), "modules": modules, "moduleState": module_state(generation / "Nearpane/Modules", catalog, release),
-                "data": user_data(generation, salt), "preferences": prefs}
+                "data": data, "dataFiles": readings, "preferences": prefs}
 
 
 def continuity(before, after):
@@ -884,8 +906,7 @@ def main():
                             cycles.append({"live":target, "exit":stopped})
                             dump(output / f"cycle-{index+1}-{stamp}.json", cycles[-1])
                         profiles.append(session.snapshot(cat, release, base["run"]))
-                        if sparkle:
-                            dump(output / f"stopped-profile-{index+1}-{stamp}.json", profiles[-1])
+                        dump(output / f"stopped-profile-{index+1}-{stamp}.json", profiles[-1])
                     for observed in profiles:
                         compare_installed_modules(observed["moduleState"], subject)
                     continuity(profiles[0], profiles[1])
