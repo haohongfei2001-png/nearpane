@@ -866,8 +866,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
             or yellow_focus or env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_ENVIRONMENT") != "github-hosted"
             or env.get("GITHUB_REPOSITORY") != "haohongfei2001-png/nearpane"):
         raise ValueError("dedicated hosted canary fixture required")
-    if frozen_product is not None and (not product_lifecycle_baseline or env.get("RUNNER_ENVIRONMENT") != "github-hosted"):
-        raise ValueError("original acceptance donor requires the hosted lifecycle baseline")
+    if frozen_product is not None and (env.get("RUNNER_ENVIRONMENT") != "github-hosted" or
+                                       not (product_lifecycle_baseline or product_scenario == "rapidTakeover")):
+        raise ValueError("original acceptance donor requires the hosted lifecycle baseline or rapid takeover")
     if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
         raise ValueError("the read-only lifecycle baseline requires the full product Host")
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl"):

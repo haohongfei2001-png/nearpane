@@ -31,7 +31,7 @@ on:
         type: boolean
         default: false
       mixed_donor:
-        description: 'Optional Release donor for mixed-selection or exact product-lifecycle replay: runID@40-character SHA'
+        description: 'Optional Release donor for mixed selection, exact rapid takeover or lifecycle replay: runID@40-character SHA'
         type: string
         default: ''
       sidebar_source:
@@ -236,6 +236,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
   rapid-selection:
+    permissions:
+      contents: read
+      actions: read
     name: Three overlapping Release sidebar selections
     if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'rapid-selection' || inputs.native_lane == 'rapid-takeover' || inputs.native_lane == 'rapid-native-fullscreen')) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[rapid-selection]')) }}
     runs-on: xcode-27
@@ -248,15 +251,21 @@ jobs:
         with:
           persist-credentials: false
       - name: Build the complete Release with its worker and embedded modules
-        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' }}
+        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' && !(inputs.native_lane == 'rapid-takeover' && inputs.mixed_donor) }}
         run: bash scripts/build-app.sh release
+      - name: Observe one A/B/C and system return on the original 108 engineering Release
+        if: ${{ inputs.native_lane == 'rapid-takeover' && inputs.mixed_donor }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RAPID_DONOR: ${{ inputs.mixed_donor }}
+        run: python3 -B scripts/acceptance/independent-stage/lifecycle_donor.py "$RUNNER_TEMP/rapid-selection" "$RAPID_DONOR" --rapid-takeover
       - name: Observe one native fullscreen window without a product Host
         if: ${{ inputs.native_lane == 'rapid-native-fullscreen' }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/rapid-selection" --scope runtime \
             --product-scenario nativeFullscreenControl --iterations 1
       - name: Verify final focus and return after three real inputs
-        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' }}
+        if: ${{ inputs.native_lane != 'rapid-native-fullscreen' && !(inputs.native_lane == 'rapid-takeover' && inputs.mixed_donor) }}
         run: |
           python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/rapid-selection" --scope runtime \
             --product-host "$PWD/build/standalone.$NEARPANE_RUN_ID/products/release/Nearpane.app" \

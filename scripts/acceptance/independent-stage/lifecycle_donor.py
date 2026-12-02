@@ -23,6 +23,10 @@ EXPECTED_ARTIFACT = {"runID": 46542761973, "jobID": 142285470625, "artifactID": 
                      "productRevision": "1049dcf94ffe2903153d5686b7be4bf7a73c42cb",
                      "artifactSHA256": "19c44f4fac12994a283f234722247ceab1c904a5541ba0de644a807dc33189bb"}
 EXPECTED_WORKSPACE = "5a83a8887740246284becf993c2fe15dc594584ba5b6b71b59c19eaa1e6ba2a4"
+RAPID_ARTIFACT = {"runID": 46834186150, "jobID": 143298416250, "artifactID": 15581343573,
+                  "productRevision": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+                  "artifactSHA256": "2447aecaa94e730526fb96720a14f1de5cfbf78e07f45bfd7551be6be6cf072f"}
+RAPID_WORKSPACE = "669c98dfa00d63efd71d8d5abe7fc8b0f9bbc7164f6de8896ec1479ac2009e4d"
 BINDINGS = ("Contents/Info.plist", "Contents/_CodeSignature/CodeResources",
             "Contents/MacOS/NearpaneHost", "Contents/Helpers/NearpaneSpacesEngine")
 
@@ -111,23 +115,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("donor")
+    parser.add_argument("--rapid-takeover", action="store_true", help="replay the 108 donor for one A/B/C selection and return")
     args = parser.parse_args()
+    scenario, iterations = ("rapidTakeover", 1) if args.rapid_takeover else ("full", 3)
+    expected = RAPID_ARTIFACT if args.rapid_takeover else EXPECTED_ARTIFACT
+    expected_workspace = RAPID_WORKSPACE if args.rapid_takeover else EXPECTED_WORKSPACE
     os.umask(0o077)
     out = args.output.resolve()
     out.mkdir(exist_ok=False)
-    summary = {"schema": 1, "productScenario": "full", "iterations": 3, "qualificationGranted": False}
+    summary = {"schema": 1, "productScenario": scenario, "iterations": iterations, "qualificationGranted": False}
     try:
         require(os.environ.get("GITHUB_ACTIONS") == "true" and os.environ.get("RUNNER_ENVIRONMENT") == "github-hosted"
                 and os.environ.get("GITHUB_REPOSITORY") == REPO and os.environ.get("GITHUB_REF_NAME") == BRANCH
                 and os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch", "original hosted engineering branch required")
         run, revision = donor_spec(args.donor)
-        require((run, revision) == (EXPECTED_ARTIFACT["runID"], EXPECTED_ARTIFACT["productRevision"]), "unexpected donor")
+        require((run, revision) == (expected["runID"], expected["productRevision"]), "unexpected donor")
         harness = command("git", "rev-parse", "HEAD")
         require(harness == os.environ["GITHUB_SHA"] and not command("git", "status", "--porcelain"), "clean harness required")
         prefix = f"runs/{run}"
         proof = provenance(run, revision, api(prefix), api(prefix + "/attempts/1/jobs?per_page=100")["jobs"],
                            api(prefix + "/artifacts?per_page=100")["artifacts"])
-        require(all(proof[k] == v for k,v in EXPECTED_ARTIFACT.items()), "original donor artifact identity changed")
+        require(all(proof[k] == v for k,v in expected.items()), "original donor artifact identity changed")
         proof["identicalControllerEngineInputs"] = engine_inputs(revision, harness)
         summary.update(revision=revision, harnessRevision=harness)
         with tempfile.TemporaryDirectory(dir=out.parent, prefix="lifecycle-donor-") as folder:
@@ -138,7 +146,7 @@ def main():
             for key in ("GH_TOKEN", "GITHUB_TOKEN"):
                 os.environ.pop(key, None)
             workspace, details = extract_candidate(outer, private, proof)
-            require(details["candidateArchiveSHA256"] == EXPECTED_WORKSPACE, "original workspace archive differs")
+            require(details["candidateArchiveSHA256"] == expected_workspace, "original workspace archive differs")
             app = private / "product" / APP
             files, original = restore_original(outer, workspace, app)
             product = FrozenProduct(app, revision, files)
@@ -146,15 +154,19 @@ def main():
                          signatures=product.signatures, originalAcceptanceFiles=files, harnessRevision=harness)
             atomic(out / "donor.json", proof)
             env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+            if args.rapid_takeover:
+                env.pop("NEARPANE_R4_FEEDBACK_FRAMES", None)
+                summary["externalFeedbackObserver"] = "NOT_RUN"
             summary["toolchain"] = select_toolchain(env)
             result = execute(["bash", "scripts/build-window-engine.sh"], out, "build-controller-engine", env)
             require(result["status"] == "PASS", "external controller engine build failed")
             archive = Path((out / "build-controller-engine.log").read_text().splitlines()[-1]).resolve(strict=True)
-            summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, 3, revision, host_sampling=False,
-                product_lifecycle_baseline=True, frozen_product=product)
+            summary["runtime"] = runtime_checks(out / "runtime", env, archive, app, iterations, revision, host_sampling=False,
+                product_scenario=scenario, product_lifecycle_baseline=not args.rapid_takeover, frozen_product=product)
             product.verify(app)
             summary["externalHelper"] = verify_kit(out / "runtime/kit", harness)
-            return 0 if summary["runtime"]["R4ProductPath"] == "PASS" else 1
+            expected_result = "RAPID_TAKEOVER_OBSERVED" if args.rapid_takeover else "PASS"
+            return 0 if summary["runtime"]["R4ProductPath"] == expected_result else 1
     except (KeyError, ValueError, OSError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         summary.update(status="BLOCKED", reason=str(error))
         return 2
