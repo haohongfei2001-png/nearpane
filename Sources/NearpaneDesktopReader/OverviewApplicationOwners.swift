@@ -68,6 +68,7 @@ extension Reader {
         var confirmingObjectPID: Int32?
         var confirmingObjectTerminated: Bool?
         var equalsWorkspaceObject: Bool?
+        var equalsOpeningObject: Bool?
         var closing: OwnerProcessRead?
         var classification: String?
     }
@@ -76,20 +77,39 @@ extension Reader {
         initial.queriedPID == next.queriedPID && initial.liveBirth != nil && initial.liveBirth == next.liveBirth
     }
 
+    /// Admit one fresh owner lookup only when the partial closing list lost
+    /// precisely the opening owner's original receivers. This gate never
+    /// supplies an owner or window from the opening observation.
+    static func singleClosingOwner(_ missing: [MissingOwnerRead], rows: [UInt32], opening: List?, partial: List) -> Bool {
+        guard missing.count == 1, let owner = missing.first, owner.opening.queriedPID == owner.pid,
+              let birth = owner.opening.liveBirth, rows.contains(owner.firstWindow),
+              let opening, !opening.limited, !partial.limited, opening.backgroundCollectionComplete, partial.backgroundCollectionComplete,
+              let before = opening.census, let after = partial.census,
+              before.ownersUnavailable == 0, after.ownersUnavailable == 1, before.ownersMissingBundle == 0, after.ownersMissingBundle == 0,
+              before.ownersAccepted == after.ownersAccepted + 1, after.ownersAccepted > 0,
+              !partial.windows.isEmpty, !rows.isEmpty, Set(rows).count == rows.count else { return false }
+        let original = opening.windows.filter { $0.process.pid == owner.pid }
+        guard original.allSatisfy({ $0.process.launchEpochMicroseconds == birth }), Set(original.map(\.windowID)) == Set(rows),
+              original.count + partial.windows.count == opening.windows.count else { return false }
+        let originalOwners = Dictionary(uniqueKeysWithValues: opening.windows.map { ($0.windowID, $0.process) })
+        return partial.windows.allSatisfy { window in
+            window.process.pid != owner.pid && window.process.hasLifecycleEvidence && originalOwners[window.windowID] == window.process
+        }
+    }
+
     /// A Workspace array is run-loop cached. A matching array object alone
     /// cannot repair a nil direct lookup. Query the application's bundle roster
     /// independently, match its unique PID and instance, and bracket both
     /// with the original kernel incarnation. A fresh direct lookup can only
     /// supply a nonregular exclusion if a bundle roster is unavailable.
-    static func resolveMissingOwners(_ missing: inout [MissingOwnerRead], deadline: Double,
+    static func resolveMissingOwners(_ missing: inout [MissingOwnerRead], deadline: Double, original: (any OverviewApplicationOwner)? = nil,
                                      applications: () -> [any OverviewApplicationOwner] = { NSWorkspace.shared.runningApplications },
                                      byBundle: (String) -> [any OverviewApplicationOwner] = { NSRunningApplication.runningApplications(withBundleIdentifier: $0) },
                                      direct: (Int32) -> (any OverviewApplicationOwner)? = { NSRunningApplication(processIdentifier: $0) },
                                      process: (Int32) -> OwnerProcessRead = OwnerProcessRead.read,
                                      now: () -> Double = { ProcessInfo.processInfo.systemUptime }) -> [Int32: OwnerClassification]? {
         guard !missing.isEmpty, now() < deadline else { return nil }
-        // Preserve the whole empty observation unless every missing original
-        // can be reidentified. Never combine an incomplete repair with good rows.
+        // Every missing original in this repair must be positively reidentified.
         var live = true
         for index in missing.indices {
             guard now() < deadline else { return nil }
@@ -128,6 +148,11 @@ extension Reader {
             missing[index].closing = end
             guard let app, app.processIdentifier == pid, !app.isTerminated,
                   sameLiveOwner(missing[index].opening, end) else { return nil }
+            if let original {
+                missing[index].equalsOpeningObject = app.isEqual(original)
+                guard app.isEqual(original), original.processIdentifier == pid, !original.isTerminated,
+                      original.activationPolicy == .regular, app.bundleIdentifier == original.bundleIdentifier else { return nil }
+            }
             if let candidate {
                 guard app.isEqual(candidate), !candidate.isTerminated, app.isHidden == candidate.isHidden,
                       app.activationPolicy == candidate.activationPolicy else { return nil }

@@ -42,10 +42,11 @@ struct Reader {
         var observedOnscreen: Set<UInt32>?
         var observedOnscreenOrder: [UInt32]?
         var unhiddenOwners = Set<Int32>()
+        var acceptedOpeningApplications = [Int32: NSRunningApplication]()
     }
 
     func windowList(overview: Bool = false, backgroundInventory: SpaceInventory? = nil,
-                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil) throws -> List {
+                    ownerDeadline: Double? = nil, traceOwnerBoundary: String? = nil, openingList: List? = nil) throws -> List {
         let fixture = request.fixtureWindows.map(Set.init), anchors = Set(request.anchors.map(\.number))
         let requested = fixture.map { $0.union(anchors) }
         let descriptions: CFArray?
@@ -167,6 +168,9 @@ struct Reader {
                     let app = NSRunningApplication(processIdentifier: pid)
                     let owner = OwnerClassification(app, overview: overview)
                     owners[pid] = owner
+                    if overview, openingList == nil, owner.kind == .accepted, let app {
+                        result.acceptedOpeningApplications[pid] = app
+                    }
                     if let opening {
                         processes[pid] = opening.identity
                         if app == nil { missingOwners.append(.init(pid: pid, firstWindow: number, opening: opening)) }
@@ -184,29 +188,46 @@ struct Reader {
             if result.limited { break }
         }
         if overview, !missingOwners.isEmpty {
-            // Recover only the observed collapse of every regular owner. Other
-            // AX or membership failures still take their original paths.
             let collapse = !result.limited && result.windows.isEmpty &&
                 owners.values.allSatisfy { $0.kind == .unavailable || $0.kind == .nonregular }
+            let retained = missingOwners.count == 1 ? openingList?.acceptedOpeningApplications[missingOwners[0].pid] : nil
+            let missingOriginal = retained != nil && Self.singleClosingOwner(missingOwners, rows: missingRows.map { $0.1 },
+                                                          opening: openingList, partial: result)
+            let eligible = collapse || missingOriginal
             var recovered = false
-            if collapse, let ownerDeadline,
-               let checked = Self.resolveMissingOwners(&missingOwners, deadline: ownerDeadline) {
+            if eligible, let ownerDeadline,
+               let checked = Self.resolveMissingOwners(&missingOwners, deadline: ownerDeadline, original: missingOriginal ? retained : nil),
+               !missingOriginal || checked[missingOwners[0].pid]?.kind == .accepted {
                 for (pid, owner) in checked {
                     result.census?.ownersUnavailable -= 1
                     count(owner, pid: pid)
                 }
-                // No previously accepted window exists in this case. Retain the
-                // exact CG rows and their original front-to-back order.
-                for (pid, number, row) in missingRows where checked[pid]?.kind == .accepted {
-                    result.census?.ownerRejectedRows -= 1
-                    try appendWindow(pid, number, row)
-                    if result.limited { break }
+                if missingOriginal {
+                    // Rebuild in the closing CG order. Appending the recovered
+                    // owner's rows after its peers would change the stacking order.
+                    var accepted = Dictionary(uniqueKeysWithValues: result.windows.map { ($0.windowID, $0.process.pid) })
+                    for (pid, number, _) in missingRows { accepted[number] = pid }
+                    result.census?.ownerRejectedRows -= missingRows.count
+                    result.windows.removeAll(keepingCapacity: true)
+                    seen.removeAll(keepingCapacity: true)
+                    for row in list {
+                        guard let pid = row[kCGWindowOwnerPID as String] as? Int32,
+                              let number = row[kCGWindowNumber as String] as? UInt32, accepted[number] == pid else { continue }
+                        try appendWindow(pid, number, row)
+                        if result.limited { break }
+                    }
+                } else {
+                    for (pid, number, row) in missingRows where checked[pid]?.kind == .accepted {
+                        result.census?.ownerRejectedRows -= 1
+                        try appendWindow(pid, number, row)
+                        if result.limited { break }
+                    }
                 }
                 recovered = true
             }
             result.unresolvedOwnerCollapse = collapse && !recovered
             if let traceOwnerBoundary {
-                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: collapse, resolved: recovered)
+                traceMissingOwners(missingOwners, boundary: traceOwnerBoundary, retried: eligible, resolved: recovered)
             }
         }
         // Optional-chain mutation holds exclusive access to result; finish its

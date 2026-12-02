@@ -1,6 +1,7 @@
 import AppKit
 import Darwin
 import Testing
+import WindowGeometryCore
 @testable import NearpaneDesktopReader
 
 @MainActor struct OverviewApplicationOwnerTests {
@@ -28,6 +29,53 @@ import Testing
         #expect(Reader.overviewRosterIssue(incomplete, complete) == "applicationOwnerCensusUnavailable")
         #expect(Reader.overviewRosterIssue(complete, incomplete) == "applicationOwnerCensusUnavailable")
         #expect(Reader.overviewRosterIssue(incomplete, incomplete) == "applicationOwnerCensusUnavailable")
+    }
+
+    @Test func onlyTheMissingOriginalOwnerAndItsExactReceiversCanBeRecheckedAtClosing() {
+        func window(_ pid: Int32, _ birth: UInt64, _ number: UInt32) -> CGWindowMetadata {
+            .init(process: .init(pid: pid, launchEpochMicroseconds: birth), windowID: number, title: nil,
+                  frame: .init(0, 0, 200, 100))
+        }
+        let pid = app.processIdentifier
+        let missing = [Missing(pid: pid, firstWindow: 68, opening: process(pid))]
+        let peer = window(pid + 1, 998, 54)
+        var opening = Reader.List(), partial = Reader.List()
+        opening.backgroundCollectionComplete = true
+        opening.census = .init()
+        opening.census?.ownersAccepted = 2
+        opening.windows = [window(pid, 123, 68), peer, window(pid, 123, 57)]
+        partial.backgroundCollectionComplete = true
+        partial.census = .init()
+        partial.census?.ownersAccepted = 1
+        partial.census?.ownersUnavailable = 1
+        partial.windows = [peer]
+        func admits(_ receivers: [UInt32]) -> Bool {
+            Reader.singleClosingOwner(missing, rows: receivers, opening: opening, partial: partial)
+        }
+        #expect(admits([68, 57]))
+        #expect(!admits([68, 58]))
+        #expect(!admits([68, 68]))
+        #expect(!admits([68]))
+        opening.windows[0] = window(pid, 124, 68)
+        #expect(!admits([68, 57]))
+        opening.windows[0] = window(pid, 123, 68)
+        partial.windows = [window(pid + 1, 999, 54)]
+        #expect(!admits([68, 57]))
+        partial.windows = [peer]
+        partial.census?.ownersUnavailable = 2
+        #expect(!admits([68, 57]))
+    }
+
+    @Test(arguments: ["same", "replacement", "originalExited"])
+    func singlePartialRepairRequiresTheRetainedOpeningApplication(_ caseName: String) {
+        let original = App()
+        let closing = caseName == "same" ? original : App()
+        if caseName == "originalExited" { original.isTerminated = true }
+        var missing = [Missing(pid: original.processIdentifier, firstWindow: 68, opening: process(original.processIdentifier))]
+        let resolved = Reader.resolveMissingOwners(&missing, deadline: 5, original: original, applications: { [closing] },
+            byBundle: { _ in [closing] }, process: { self.process($0) }, now: { 4 })
+        #expect((resolved?[original.processIdentifier]?.kind == .accepted) == (caseName == "same"))
+        #expect(missing[0].equalsOpeningObject == (caseName == "same"))
     }
 
     @Test func openingAndClosingEachRequireFreshMatchingAppKitAndKernelReads() throws {

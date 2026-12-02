@@ -296,7 +296,7 @@ extension Reader {
         let lastLogical = Dictionary(uniqueKeysWithValues: ids.compactMap { id in Self.logicalFrame(id).map { (id, $0) } })
         diagnostic?("second-window-list")
         let second = try windowList(overview: true, backgroundInventory: backgroundInventory,
-                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing")
+                                    ownerDeadline: roleBudgetStart + 1, traceOwnerBoundary: diagnostic == nil ? nil : "closing", openingList: first)
         diagnostic?("second-active")
         let activeAfterRead = observedActiveNumbers()
         let activeAfter = activeAfterRead ?? []
