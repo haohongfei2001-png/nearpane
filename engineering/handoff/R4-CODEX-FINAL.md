@@ -17,6 +17,10 @@
 
 0.1.0（108）已在干净源码 `4bc373e6` 正式签名，歌词模块、Spaces 模块、App 与 DMG 四项公证通过，App、DMG 完成装订及 Gatekeeper 检查。签封后的 DMG 为 35,459,477 字节，SHA-256 为 `23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45`。全部附件按签封清单的大小与哈希复核，验收夹具另行核对每个签名可执行文件。[108 签封清单](../verification/independent-stage/r4-108-signed-4bc373e6/package-verification.json) 当前产品发行判定为 HOLD。[同源码原生生命周期运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/46834186150)
 
+108 同一签封批次在托管 Mac 已完成真实干净安装、两次启动与正常退出。[干净安装原件](../verification/independent-stage/clean-install-46835781235/manifest.json) 101、105 原资料分别覆盖升级至 108 后，两次进程都正常退出，资料合并摘要一致性失败。[两条直接升级原件](../verification/independent-stage/public-upgrades-46835832697/manifest.json) 私有 Sparkle 实验从原 build 100 验证签名 feed 和 ZIP，原 PID 8015 正常退出，更新后两次实读准确 108 的进程签名且正常退出。第二次停止时，4 个资料文件的总摘要首次变化，仍待逐项定位。[原 Sparkle 收据](../verification/independent-stage/r4-108-private-sparkle-46836301110/result.json)
+
+同源码生命周期在黄色按钮归还、组合和拆分后，首次停于点击墙纸后重新选择普通组，已回收原窗与 worker。Pro 使用 PR #40 单独推进 107，目前在标准路径运行。108 正式实机须在独立资料和专属时段核验原 PID、birth、实际可执行路径、版本/build 和进程签名。实体手势限原生桌面切换与 Mission Control。[本次生命周期运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/46834186150)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
