@@ -49,6 +49,10 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 单独的 105 普通管理页于 46864659943 完成实际收尾。原 PID、出生时间、窗口 40、签名团队、CDHash、bundle 整树及 catalog 均由结束签封绑定。三个模块的四个控件各两次真实可见并命中，原生删除链接提供 AXPress。原 Host 正常退出。该收据用于发行预设管理页。[原始附件及独立复核](../verification/independent-stage/ordinary-105-46864659943/manifest-105.json)
 
+工程 Release `90e5166c` 的生命周期运行在第一次选择的目录双读拒绝，清单由 19 窗变为 13 窗。末次 AppKit 查询 B 应用返回 nil；内核读到原 PID 33345、出生值 1796208719020538 和 136 字节完整记录。缺少的六窗均属于该原应用，包含原接收窗 68。三窗最终双读归还。新源码 `0fac1e7e` 在原时限内核对开端 AppKit 实例、独立应用清册、进程及全部接收窗，重新按末端 CG 层级采集。新的产品读码在此处首次进入，与 `90e5166c` 的签封资格分别记录。[原拒绝、身份与归还原件](../verification/independent-stage/product-lifecycle-46859106401/manifest.json)
+
+目标 Mac 的公开 105 恢复 ZIP 另存于 `~/Library/Application Support/Nearpane Install Backups/0.0.1-105-public/Nearpane-0.0.1-105-arm64.zip`。写入后回读了全部 25,395,801 字节，与 105 最终发行清单的 SHA-256 一致。[105 正式清单](../../docs/release/0.0.1/FINAL.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
