@@ -2102,10 +2102,18 @@ import Security
                   image.launch == target.fixture.birth,
                   image.executable == URL(fileURLWithPath: target.fixture.executable).resolvingSymlinksInPath(),
                   let physical = cg(number), physical.pid == target.fixture.pid, physical.visible,
-                  let ax = receiver(target), CFEqual(ax, target.window.number == first.window.number ? sourceAX : siblingAX)
-            else { return nil }
+                  let ax = receiver(target), CFEqual(ax, target.window.number == first.window.number ? sourceAX : siblingAX),
+                  let inventory = NPReadInventory() as? [[String: Any]], inventory.count == 1,
+                  let display = inventory.first,
+                  (display["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display,
+                  let spaces = display["Spaces"] as? [[String: Any]], !spaces.isEmpty else { return nil }
+            var kinds = [UInt64: Int]()
+            for row in spaces {
+                guard let id = row["id64"] as? UInt64, id > 0, let kind = row["type"] as? Int,
+                      kinds.updateValue(kind, forKey: id) == nil else { return nil }
+            }
             return NativeSplitMembership.space(window: number, home: target.home, original: originalSpaces,
-                                              source: number == first.window.number, managedKind: nativeSpaceKind)
+                                              source: number == first.window.number, managedKind: { kinds[$0] })
         }
         var halfSpace: UInt64?, handedBack = false, paired = false
         var pair: [String: Any] = ["status": "NOT_RUN"]

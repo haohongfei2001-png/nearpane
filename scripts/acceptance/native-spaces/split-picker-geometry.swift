@@ -31,6 +31,11 @@ enum SplitPickerGeometry {
         return presented.insetBy(dx:2,dy:2).contains(point) ? point:nil
     }
 
+    static func uniqueDocumentMarker(exact: Int, legacy: Int, mismatched: Int,
+                                     complete: Bool, requiresIdentifier: Bool) -> Bool {
+        complete && (requiresIdentifier ? exact == 1 && mismatched == 0 : exact + legacy == 1)
+    }
+
     static func mentionsDocument(_ text: String, title: String) -> Bool {
         guard !title.isEmpty, text.count<=2048, let match=text.range(of:title) else {return false}
         func boundary(_ c: Character) -> Bool {!c.isLetter && !c.isNumber && c != "_"}

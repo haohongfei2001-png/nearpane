@@ -68,9 +68,9 @@ private func frontSurface(at point: CGPoint, fixture: pid_t, number: UInt32, fra
     return "noSurface"
 }
 
-private func documentMarker(_ document: AXUIElement, pid: pid_t, label: String, identifier: String)
-    -> (rect: CGRect?, count: Int, identity: String) {
-    var todo=[document], seen=Set<AXUIElement>(), markers=[(CGRect?,String)]()
+private func documentMarker(_ document: AXUIElement, pid: pid_t, label: String, identifier: String, exactRequired: Bool)
+    -> (rect: CGRect?, count: Int, identity: String, exact: Int, legacy: Int, mismatched: Int) {
+    var todo=[document], seen=Set<AXUIElement>(), exact=[(CGRect?,String)](), legacy=[(CGRect?,String)](), mismatched=0, complete=true
     while let node=todo.popLast(),seen.count<96 {
         guard elementOwner(node)==pid,seen.insert(node).inserted else {continue}
         if value(node,kAXRoleAttribute) as? String==kAXStaticTextRole {
@@ -78,23 +78,30 @@ private func documentMarker(_ document: AXUIElement, pid: pid_t, label: String, 
             let raw=value(node,kAXValueAttribute)
             let text=(raw as? String) ?? (raw as? NSAttributedString)?.string
             let firstLine=text?.components(separatedBy:.newlines).first
-            // The previous signed fixture exposes the nonce through its own text value.
-            // The new one also exposes it as an AX identifier if the text value is unavailable.
-            if markerID==identifier, firstLine==nil || firstLine==label {
-                markers.append((splitFrame(node),firstLine==nil ? "nonceIdentifier":"nonceIdentifierAndValue"))
+            if markerID==identifier {
+                if exactRequired ? text==label : (firstLine==nil || firstLine==label) {
+                    exact.append((splitFrame(node),text==nil ? "nonceIdentifier":"nonceIdentifierAndValue"))
+                } else {mismatched+=1}
             } else if (markerID==nil || markerID==""),firstLine==label {
-                markers.append((splitFrame(node),"fixtureNonceValue"))
+                legacy.append((splitFrame(node),"fixtureNonceValue"))
             }
         }
-        todo.append(contentsOf:value(node,kAXChildrenAttribute) as? [AXUIElement] ?? [])
+        if exactRequired {
+            var raw: CFTypeRef?
+            let status=AXUIElementCopyAttributeValue(node,kAXChildrenAttribute as CFString,&raw)
+            if status == .success, let children=raw as? [AXUIElement] {todo.append(contentsOf:children)}
+            else if status != .attributeUnsupported && status != .noValue {complete=false}
+        } else {todo.append(contentsOf:value(node,kAXChildrenAttribute) as? [AXUIElement] ?? [])}
     }
-    guard todo.isEmpty, markers.count==1 else {return (nil,markers.count,"absentAmbiguousOrTruncated")}
-    return (markers[0].0,1,markers[0].1)
+    let markers=exactRequired ? exact:exact+legacy
+    let valid=SplitPickerGeometry.uniqueDocumentMarker(exact:exact.count,legacy:legacy.count,mismatched:mismatched,
+                                                       complete:complete && todo.isEmpty,requiresIdentifier:exactRequired)
+    return (valid ? markers[0].0:nil,markers.count,valid ? markers[0].1:"absentAmbiguousOrTruncated",exact.count,legacy.count,mismatched)
 }
 
 func readSplitPicker(title: String, session: UUID, screen: CGRect, fixture: pid_t, numbers: [UInt32],
                      source: AXUIElement?, target: AXUIElement?, presentNativeHalf: Bool,
-                     owners:[OverviewProcess], markerOnly: Bool = false) -> SplitPickerMatch {
+                     owners:[OverviewProcess], markerOnly: Bool = false, requiresMarkerIdentifier: Bool = false) -> SplitPickerMatch {
     var match=SplitPickerMatch(), diagnostics=[String:Any]()
     func finish(_ why:String) -> SplitPickerMatch {
         match.reason=why;match.evidence=diagnostics;return match
@@ -112,8 +119,10 @@ func readSplitPicker(title: String, session: UUID, screen: CGRect, fixture: pid_
             screen.contains(tiledCG) && abs(tiledCG.minX-screen.minX)<=2 && tiledCG.height>=screen.height*0.90 {
             rightEdge=tiledCG.maxX
         }
-        let marker=documentMarker(target,pid:fixture,label:title,identifier:"nearpane-split-marker-"+session.uuidString.lowercased()+"-b")
+        let marker=documentMarker(target,pid:fixture,label:title,identifier:"nearpane-split-marker-"+session.uuidString.lowercased()+"-b",exactRequired:requiresMarkerIdentifier)
         diagnostics["markerCount"]=marker.count; diagnostics["markerIdentity"]=marker.identity
+        diagnostics["markerExactIDCount"]=marker.exact;diagnostics["markerLegacyValueCount"]=marker.legacy
+        diagnostics["markerMismatchedValueCount"]=marker.mismatched;diagnostics["markerIdentifierRequired"]=requiresMarkerIdentifier
         if let rect=marker.rect {
             diagnostics["markerAXFrame"]=numericRect(rect)
             if presentNativeHalf {
@@ -146,6 +155,9 @@ func readSplitPicker(title: String, session: UUID, screen: CGRect, fixture: pid_
         }
     } else {diagnostics["documentGeometryOrIdentityUnavailable"]=true}
 
+    if requiresMarkerIdentifier && (diagnostics["markerCount"] as? Int != 1 || diagnostics["markerAXFrame"] == nil) {
+        return finish("uniqueOriginalFixtureIdentifierAndValueUnavailable")
+    }
     if markerOnly {return finish(match.byMarker ? "verifiedPresentedFixtureMarker":"immediatePresentedMarkerChange")}
 
     // The system AX service can withhold the candidate list from AXWindows. Seed

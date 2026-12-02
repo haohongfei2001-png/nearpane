@@ -413,7 +413,7 @@ private func traceTileBoundary(_ r: SplitRequest, root: AXUIElement, source: AXU
         readSplitPicker(title: title(r, index: 1), session: r.nonce, screen: screenFrame,
                         fixture: r.fixturePID, numbers: r.numbers, source: source, target: target,
                         presentNativeHalf: Catalog.read()?.current == r.home,
-                        owners: owners, markerOnly: markerOnly)
+                        owners: owners, markerOnly: markerOnly, requiresMarkerIdentifier: true)
     }
     let match = readPicker()
     result["route"] = match.route; result["pickerEvidence"] = match.evidence

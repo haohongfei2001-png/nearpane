@@ -5,6 +5,12 @@ import CoreGraphics
 // the marker below is test input. The v5 trace did not record its AX identity or hit.
 @main enum Tests {
     static func main() {
+        func unique(_ exact: Int, _ legacy: Int, _ mismatched: Int = 0, complete: Bool = true, strict: Bool = true) -> Bool {
+            SplitPickerGeometry.uniqueDocumentMarker(exact:exact,legacy:legacy,mismatched:mismatched,
+                                                     complete:complete,requiresIdentifier:strict)
+        }
+        precondition(unique(1,1) && !unique(2,0) && !unique(0,1) && !unique(1,0,1) && !unique(1,0,complete:false))
+        precondition(unique(0,1,strict:false) && !unique(1,1,strict:false))
         let screen=CGRect(x:0,y:0,width:1470,height:956), tile=CGRect(x:0,y:33,width:733,height:923)
         let logical=CGRect(x:585,y:244,width:540,height:333), presented=CGRect(x:753,y:244,width:540,height:333)
         let marker=CGRect(x:615,y:392,width:480,height:110)
