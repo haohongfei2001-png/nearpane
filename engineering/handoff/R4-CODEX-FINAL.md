@@ -37,9 +37,11 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 另在 `4bc373e6` 工程 Release，单次 A→B→C 中 A、B 收尾保留了后续各自的 pending UUID，C 的原窗口及前台焦点双读通过。三笔排队 8.458、169.455、304.875 ms。该轮全屏回读发现同一普通面板 68 在 C 仍处于全屏时重新可见。新修订按显示器实时读取当前 Space，已进入原 PR 和定向回归；其真实接管结果必须绑定新源码。[三笔输入、全屏拒绝与清理原件](../verification/independent-stage/rapid-108-46852252668/README.md)
 
-全屏修正在 `048bbd40` 工程 Release 的 A→B→C 与接管单项通过。当前 Space 为原生全屏时的六次采样中，原普通面板 69 均已收起。退出后原九项 Space 清册、三窗及 worker 终态一致。该次 C 的整组可用为 1967.468 ms，双认为 2050.854 ms，未取得呈帧。新签封的 `90e5166c` 包含此产品修正及全屏退出后单次按键的验收修订。[快速接管实测原件](../verification/independent-stage/rapid-takeover-46857299480/README.md)
+全屏修正在 `048bbd40` 工程 Release 的 A→B→C 与接管单项通过。当前 Space 为原生全屏时的六次采样中，原普通面板 69 均已收起。退出后原九项 Space 清册、三窗及 worker 终态一致。该次 C 的整组可用为 1967.468 ms，双确认为 2050.854 ms，未取得呈帧。新签封的 `90e5166c` 包含此产品修正及全屏退出后单次按键的验收修订。[快速接管实测原件](../verification/independent-stage/rapid-takeover-46857299480/README.md)
 
 当前 0.1.0（108）签封源码为 `90e5166c344625d0afe19972a2f578e208b3c422`，CDHash `41d9e87791d3b50584c05e3891bb169c68d6f213`。歌词、Spaces、App、DMG 已获 Apple 接受，App 和 DMG 装订并通过 Gatekeeper。DMG 共 35,495,972 字节，SHA-256 为 `57df04e5b8c4929959f985a8835ccff8a1fa06b1b9d0d495219d28e404a8cb41`。同一源码的验收工具清单 SHA-256 为 `501724dcff5a62fc8b6d11ede7698f82d9efbcf7c48f7f4cf5d4931f89e48954`。新归档与资料升级实测绑定此包，先前 `4bc373e6` 的收据保留其原作用范围。当前发行状态为 HOLD。[签封原件](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json)
+
+新签封成品在托管 macOS 26.7.2 完成干净安装、正常首启和同资料重启，11 项检查通过。实际安装路径为 `/Applications/Nearpane.app`，两次内核退出码均为 0，进程 CDHash 与新签封一致。[干净安装与重启原件](../verification/independent-stage/clean-install-46861139576/manifest.json)
 
 ## 12 月 1 日接续
 
