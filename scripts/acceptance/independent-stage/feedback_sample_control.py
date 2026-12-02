@@ -37,12 +37,23 @@ def summarize(out):
     after = load(out / "closing.jsonl")
     rows = load(out / "pairs.jsonl")
     pairs = [row for row in rows if row["event"] == "pair"]
-    match = [r for r in pairs if proves_pair(r)]
+    match = []
+    for row in pairs:
+        displays = row.get("displaySamples", [row.get("display")])
+        controls = row.get("exclusionSamples", [row.get("withoutPanel")])
+        for left in displays:
+            joined = [{**row, "display": left, "withoutPanel": right} for right in controls
+                      if right["ticks"] == left["ticks"] and right["status"] == row["completeStatus"]]
+            if len(joined) == 1 and proves_pair(joined[0]):
+                match.append(joined[0])
+                break
     original = numbers(before[0]) if len(before) == 1 else None
     terminal = numbers(after[0]) if len(after) == 1 else None
     inventories = [r for r in rows if r["event"] == "spaceInventory"]
+    streaming = any(r.get("mode") == "streamWithCursor" for r in rows)
     sequence = (["beforePanel", "beforeShareableContent", "afterShareableContent"] +
-                [f"{side}Pair-{i}" for i in range(8) for side in ("before", "after")] + ["panelClosed"])
+                (["beforeExclusionStart", "afterExclusionStart", "afterDisplayStart"] if streaming else []) +
+                [f"{side}Pair-{i}" for i in range(8) for side in ("before", "after")] + (["afterStreamsStopped"] if streaming else []) + ["panelClosed"])
     ordered = [r["turn"] for r in pairs] == list(range(8)) and all(r["marked"] is (r["turn"] % 2 == 1) for r in pairs)
     ticks = [r["display"]["ticks"] for r in match]
     return {"pairsRequested": 8, "pairsReturned": len(pairs), "completeSequence": ordered,
