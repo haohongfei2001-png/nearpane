@@ -1,0 +1,48 @@
+{
+  "format": 1,
+  "hostBuild": 108,
+  "modules": [
+    {
+      "archiveName": "Nearpane-0.1.0-108-lyrics.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.lyrics",
+      "bundleName": "LyricTile.nearmodule",
+      "byteCount": 66052,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": true,
+      "sha256": "84f46d67b9324bdac33ec55e75d428f804eea79a749d37554791bfaf82c7b42c",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.1.0-108/Nearpane-0.1.0-108-lyrics.zip",
+      "version": "0.1.0"
+    },
+    {
+      "archiveName": "Nearpane-0.1.0-108-riftlet.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "bundleName": "Riftlet.nearmodule",
+      "byteCount": 284538,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": false,
+      "sha256": "4a0bd5810c43c73de2488efdea960a236daef53105688c3e70f2d268744c0379",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.1.0-108/Nearpane-0.1.0-108-riftlet.zip",
+      "version": "0.1.0"
+    },
+    {
+      "archiveName": "Nearpane-0.1.0-108-spaces.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.spaces",
+      "bundleName": "Spaces.nearmodule",
+      "byteCount": 1039836,
+      "id": "com.holdsnow.nearpane.desktop",
+      "maximumHostBuild": 108,
+      "minimumHostBuild": 108,
+      "preinstalled": false,
+      "sha256": "53dffd6595a05e0d92f32f3727a0b27a1c40bbca4b8821bcf3d63681015e92c1",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.1.0-108/Nearpane-0.1.0-108-spaces.zip",
+      "version": "0.1.0"
+    }
+  ]
+}
