@@ -98,6 +98,38 @@ extension Reader {
         return first.unresolvedOwnerCollapse || second.unresolvedOwnerCollapse ? "applicationOwnerCensusUnavailable" : nil
     }
 
+    /// The existing per-window issue facts require a closing row. Preserve
+    /// both sides of a failed roster comparison for opt-in diagnostics.
+    private func traceRosterChange(first: List, second: List, opening: SpaceBoundary?, closing: SpaceBoundary?) {
+        struct Row: Encodable {
+            let number: UInt32, pid: Int32, birth: UInt64?
+            let frame: SurfaceRect, reportedOnscreen: Bool?, membership: WindowMembership?
+        }
+        struct Difference: Encodable {
+            let count: Int, rows: [Row]
+        }
+        struct Trace: Encodable {
+            let event = "desktopOverviewRosterChange"
+            let readSession: UUID, requestRevision: UInt64
+            let onlyAtOpening: Difference, onlyAtClosing: Difference
+        }
+        func difference(_ from: List, _ to: List, at boundary: SpaceBoundary?) -> Difference {
+            let other = Set(to.windows.map(\.windowID))
+            let changed = from.windows.filter { !other.contains($0.windowID) }
+            return Difference(count: changed.count, rows: changed.prefix(8).map {
+                Row(number: $0.windowID, pid: $0.process.pid, birth: $0.process.launchEpochMicroseconds,
+                    frame: SurfaceRect($0.frame), reportedOnscreen: $0.isOnscreen, membership: boundary?.membership[$0.windowID])
+            })
+        }
+        let trace = Trace(readSession: request.session, requestRevision: request.revision,
+                          onlyAtOpening: difference(first, second, at: opening),
+                          onlyAtClosing: difference(second, first, at: closing))
+        if var bytes = try? JSONEncoder().encode(trace) {
+            bytes.append(0x0a)
+            try? FileHandle.standardError.write(contentsOf: bytes)
+        }
+    }
+
     struct OverviewIssues {
         var count = 0, rosterChanges = 0, missingFirstRows = 0
         var otherFailure = false
@@ -491,6 +523,9 @@ extension Reader {
                     return role.ordinary == true && role.minimized != nil
                 }
             }
+        }
+        if diagnostic != nil, issues.rosterChanges > 0 {
+            traceRosterChange(first: first, second: second, opening: firstBoundary, closing: lastBoundary)
         }
         let currentRolesComplete = completeRoles(targets, roles, current: true)
         let backgroundRolesComplete = completeRoles(others, otherRoles, current: false)
