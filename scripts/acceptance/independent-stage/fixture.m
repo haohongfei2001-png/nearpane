@@ -140,7 +140,7 @@ static void writeState(void) {
             @"frame":@[@(f.origin.x),@(f.origin.y),@(f.size.width),@(f.size.height)]} mutableCopy];
         if (yellowFocusProbe) {
             NSResponder *responder=w.firstResponder;
-            row[@"main"]=@(w.isMainWindow);
+            row[@"main"]=@(w.isMainWindow);row[@"onActiveSpace"]=@(w.isOnActiveSpace);row[@"collectionBehavior"]=@(w.collectionBehavior);
             row[@"firstResponderClass"]=responder ? NSStringFromClass(responder.class) : NSNull.null;
             row[@"firstResponderIsDocumentInput"]=@(responder && (responder==fields[i] || responder==fields[i].currentEditor));
             row[@"probeKeyDownCount"]=@(((YellowProbeWindow *)w).probeKeyDownCount);
@@ -362,6 +362,7 @@ static void command(void) {
             fabs(NSWidth(frame)-NSWidth(expected))<=2&&fabs(NSHeight(frame)-NSHeight(expected))<=2;
         const CGEventType kinds[]={kCGEventLeftMouseDown,kCGEventRightMouseDown,kCGEventOtherMouseDown,kCGEventKeyDown,kCGEventScrollWheel};
         NSMutableArray *input=[NSMutableArray array];for(int i=0;i<5;i++)[input addObject:@(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState,kinds[i]))];
+        if([request[@"splitExit"][@"requireActiveSpace"] isEqual:@YES]&&!w.isOnActiveSpace)return;
         if(!splitSiblingExitMatches(request[@"splitExit"],getpid(),birth(),first.windowNumber,w.windowNumber,input,
               NSProcessInfo.processInfo.systemUptime,!first.isMiniaturized&&!(first.styleMask&NSWindowStyleMaskFullScreen),
               entire&&!w.isMiniaturized&&(w.styleMask&NSWindowStyleMaskFullScreen)))return;

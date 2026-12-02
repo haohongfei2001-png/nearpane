@@ -179,7 +179,7 @@ static NSArray *splitHIDCounts(void) {
 static BOOL exitOriginalSplitSibling(NSDictionary *target,NSDictionary *source,NSArray *counts) {
     if(![counts isEqual:splitHIDCounts()])return NO;
     return scopedOwnerCommand(target,@"exitSplitSibling",@{@"pid":target[@"pid"],@"birth":target[@"birth"],
-        @"number":target[@"number"],@"source":source[@"number"],@"deadline":@(NSProcessInfo.processInfo.systemUptime+1),
+        @"number":target[@"number"],@"source":source[@"number"],@"requireActiveSpace":@YES,@"deadline":@(NSProcessInfo.processInfo.systemUptime+1),
         @"input":counts});
 }
 static BOOL ownerState(NSDictionary *target,NSString *field,BOOL wanted) {

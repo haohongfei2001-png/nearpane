@@ -1,4 +1,5 @@
 #import "split-owner-state.h"
+#import "split-native-visit.h"
 #import "../../../Sources/CReadOnlySpaces/include/NativeSplitReceiver.h"
 
 // Isolated system control. Use the same signed-fixture admission and native
@@ -164,6 +165,55 @@ static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *si
              @"fullscreenFrame":@(fullscreenFrame)};
 }
 
+// Return to the previously verified sibling's fullscreen Space using one
+// ordinary system shortcut before asking that original window to leave it.
+static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pair,NSArray *original,id ax,
+                                               uint64_t half,NSArray *input) {
+    NSMutableDictionary *receipt=[@{@"issued":@NO,@"physicalGestureClaimed":@NO,@"arrived":@NO} mutableCopy];
+    NPStageDesktop rows[512];int count=np_stage_desktops(connection,rows,512);
+    int code=splitVisitKey(rows,count,home,half);
+    NSMutableArray *roster=[NSMutableArray array];
+    if(count>0&&count<=512)for(int i=0;i<count;i++)[roster addObject:@{@"id":@(rows[i].id),@"kind":@(rows[i].kind),@"current":@(rows[i].current)}];
+    receipt[@"orderedManagedSpaces"]=roster;receipt[@"key"]=@(code);receipt[@"inputBefore"]=input;
+    int32_t pid=[sibling[@"pid"] intValue];
+    if(code<0||NSScreen.screens.count!=1||!fixtureConsoleAvailable()||!CGPreflightPostEventAccess()||
+       !ownerMatches(sibling)||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid||
+       ![input isEqual:splitHIDCounts()])return receipt;
+    CGEventSourceRef source=CGEventSourceCreate(kCGEventSourceStatePrivate);
+    CGEventRef down=source?CGEventCreateKeyboardEvent(source,(CGKeyCode)code,true):NULL;
+    CGEventRef up=source?CGEventCreateKeyboardEvent(source,(CGKeyCode)code,false):NULL;
+    if(down&&up){
+        CGEventSetFlags(down,kCGEventFlagMaskControl);CGEventSetFlags(up,kCGEventFlagMaskControl);
+        CGEventPost(kCGHIDEventTap,down);CGEventPost(kCGHIDEventTap,up);receipt[@"issued"]=@YES;
+    }
+    if(down)CFRelease(down);if(up)CFRelease(up);if(source)CFRelease(source);
+    if(![receipt[@"issued"] isEqual:@YES])return receipt;
+    NSMutableArray *reads=[NSMutableArray array];double end=NSProcessInfo.processInfo.systemUptime+4;
+    do {
+        NSDictionary *state=splitPhysicalSample(sibling,pair,original,NO);
+        uint64_t native=originalNativeSplitSpace(sibling,original,ax,NO);
+        NPStageWindow cg={0};CGRect full=CGDisplayBounds(CGMainDisplayID());
+        BOOL entire=np_stage_window([sibling[@"number"] unsignedIntValue],&cg)==1&&cg.layer_zero&&cg.onboard&&
+            cg.pid==pid&&cg.birth==[sibling[@"birth"] unsignedLongLongValue]&&
+            fabs(cg.rect[0]-full.origin.x)<=2&&fabs(cg.rect[1]-full.origin.y)<=2&&
+            fabs(cg.rect[2]-full.size.width)<=2&&fabs(cg.rect[3]-full.size.height)<=2;
+        NSArray *after=splitHIDCounts();
+        BOOL originalInput=[after isEqual:input];
+        BOOL arrived=originalInput&&native==half&&entire&&[state[@"currentCount"] isEqual:@1]&&[state[@"current"] isEqual:@(half)]&&
+            [state[@"currentType"] isEqual:@4]&&[state[@"ownerFullscreen"] isEqual:@YES]&&[state[@"ownerState"][@"onActiveSpace"] isEqual:@YES]&&
+            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier==pid&&ownerMatches(sibling);
+        NSDictionary *sourceHome=observe(pair[0],home.id,NO);
+        arrived=arrived&&[sourceHome[@"verified"] isEqual:@YES];
+        NSDictionary *sample=@{@"state":state,@"sourceHome":sourceHome,@"verified":@(arrived),@"nativeSpace":@(native),@"wholeVisibleFrame":@(entire),
+                                @"inputAfter":after,@"originalInput":@(originalInput)};
+        receipt[@"last"]=sample;
+        if(arrived)[reads addObject:sample];else [reads removeAllObjects];
+        if(reads.count==2||!originalInput)break;
+        pump(.08);
+    }while(NSProcessInfo.processInfo.systemUptime<end);
+    receipt[@"readbacks"]=reads;receipt[@"arrived"]=@(reads.count==2);return receipt;
+}
+
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"originalInventory":original?:@[],@"home":@(home.id),@"observed":@NO} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -180,6 +230,11 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     if(!prepareFixtureFocus(a,@"beforeNativeSplitMenu")){proof[@"reason"]=@"sourceFocusUnconfirmed";return proof;}
     id aAX=splitAX(a),bAX=splitAX(b);
     if(!aAX||!bAX){proof[@"reason"]=@"originalAXReceiversUnavailable";return proof;}
+    NSDictionary *sourceHome=waitSplitReturn(a,pair,original,aAX),*siblingHome=waitSplitReturn(b,pair,original,bAX);
+    proof[@"sourceBeforeTile"]=sourceHome;proof[@"siblingBeforeTile"]=siblingHome;
+    if(![sourceHome[@"returned"] isEqual:@YES]||![siblingHome[@"returned"] isEqual:@YES]){
+        proof[@"reason"]=@"originalHomeFramesNotConfirmedBeforeTile";return proof;
+    }
     proof[@"reason"]=@"systemTileInputUnconfirmed";
     NSDictionary *tile=nativePickerInput(@"tile",a,b,original);proof[@"tile"]=tile;
     if(![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0])return proof;
@@ -220,6 +275,9 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
             NSDictionary *closing=remainingSplitSibling(a,b,pair,original,aAX,bAX,half);
             proof[@"remainingSiblingReadbacks"]=@[opening,closing];
             if(![closing[@"verified"] isEqual:@YES])continue;
+            NSDictionary *visit=visitOriginalSplitSibling(t,pair,original,bAX,half,counts);
+            proof[@"visitRemainingNativeSpace"]=visit;
+            if(![visit[@"arrived"] isEqual:@YES])continue;
             residual=YES;
         }
         if(cancelIssued && t==a){

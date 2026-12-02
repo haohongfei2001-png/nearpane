@@ -1,9 +1,25 @@
 #import "split-owner-state.h"
 #import "split-sibling-exit.h"
+#import "split-native-visit.h"
 #import "../../../Sources/CReadOnlySpaces/include/NativeSplitReceiver.h"
 
 int main(void) {
     @autoreleasepool {
+        NPStageDesktop firstHome={.display={1},.uuid={8},.id=12,.kind=0,.current=1};
+        NPStageDesktop full={.display={1},.id=13,.kind=4};
+        NPStageDesktop other={.display={1},.uuid={1},.id=1,.kind=0};
+        NPStageDesktop managed[]={other,firstHome,full};
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)==124,@"exact right neighbor");
+        managed[0]=full;managed[2]=other;
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)==123,@"exact left neighbor");
+        managed[0]=firstHome;managed[1]=other;managed[2]=full;
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)<0,@"another desktop intervenes");
+        managed[1]=firstHome;
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)<0,@"ambiguous home or currents");
+        managed[0]=other;managed[2].display[0]=2;
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)<0,@"different display");
+        managed[2]=full;managed[1].uuid[0]=9;
+        NSCAssert(splitVisitKey(managed,3,firstHome,13)<0,@"reassigned home");
         // Run 46901704289: the original sibling can be absent from a successful
         // app-wide list while its retained AX object still returns its identity.
         NPSplitReceiverRead observed={.pid=2453,.number=53,.titleMatches=true,.complete=true,.listCount=1,

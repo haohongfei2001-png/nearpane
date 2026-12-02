@@ -17,18 +17,20 @@ static NSDictionary *splitOwnerState(NSDictionary *state, NSArray<NSDictionary *
         return @{@"reason":@"ownerStateNotFresh"};
     NSArray *windows=state[@"windows"];
     if(![windows isKindOfClass:NSArray.class] || windows.count!=2)return @{@"reason":@"twoOriginalWindowsRequired"};
-    NSNumber *flag=nil;
+    NSNumber *flag=nil;NSDictionary *boundRow=nil;
     for(NSDictionary *original in pair){
         NSUInteger matches=0;
         for(id row in windows){
             if(![row isKindOfClass:NSDictionary.class] || ![row[@"index"] isEqual:original[@"index"]] ||
                ![row[@"number"] isEqual:original[@"number"]])continue;
             matches++;
-            if([original isEqual:target])flag=row[@"fullScreen"];
+            if([original isEqual:target]){flag=row[@"fullScreen"];boundRow=row;}
         }
         if(matches!=1)return @{@"reason":@"originalWindowNumberOrIndexChanged"};
     }
     if(!flag || CFGetTypeID((__bridge CFTypeRef)flag)!=CFBooleanGetTypeID())return @{@"reason":@"invalidOwnerFullscreenFlag"};
     return @{@"number":target[@"number"],@"index":target[@"index"],@"pid":target[@"pid"],@"birth":target[@"birth"],
-             @"fullScreen":flag,@"stateUptime":stamp,@"readUptime":@(now)};
+             @"fullScreen":flag,@"onActiveSpace":boundRow[@"onActiveSpace"]?:NSNull.null,@"key":boundRow[@"key"]?:NSNull.null,
+             @"main":boundRow[@"main"]?:NSNull.null,@"collectionBehavior":boundRow[@"collectionBehavior"]?:NSNull.null,
+             @"applicationActive":state[@"applicationActive"]?:NSNull.null,@"stateUptime":stamp,@"readUptime":@(now)};
 }
