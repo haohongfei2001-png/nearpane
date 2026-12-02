@@ -3,12 +3,15 @@
 import copy
 import importlib.util
 import json
+import sys
+from unittest.mock import patch
 import tempfile
 import uuid
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "acceptance"))
 spec = importlib.util.spec_from_file_location(
     "public_install_smoke", Path(__file__).parent / "acceptance/public-000-install-smoke.py")
 smoke = importlib.util.module_from_spec(spec)
@@ -81,7 +84,10 @@ class InstallationCandidateAdmission(unittest.TestCase):
 class R4InstallationAdmission(unittest.TestCase):
     def setUp(self):
         self.args = SimpleNamespace(mode="r4-installation-smoke", expected_source="a" * 40,
-                                    release_id=81, asset_id=72, sha256="b" * 64)
+                                    release_id=81, asset_id=72, sha256="b" * 64, spaces_asset_id=None)
+        self.package = {"version": "0.1.0", "build": 106, "sourceRevision": self.args.expected_source,
+                        "sourceState": "clean", "signing": "DEVELOPER_ID", "installer": {"appStapled": True},
+                        "artifacts": {"Nearpane-0.1.0-106-arm64.dmg": {"byteCount": 1024, "sha256": self.args.sha256}}}
         self.asset = {"id":72, "name":"Nearpane-0.1.0-106-arm64.dmg", "state":"uploaded",
                       "size":1024, "digest":"sha256:" + self.args.sha256}
         self.release = {"id":81, "draft":True, "prerelease":True, "published_at":None,
@@ -91,22 +97,42 @@ class R4InstallationAdmission(unittest.TestCase):
                         for i in (smoke.LYRICS, smoke.RIFTLET, smoke.SPACES)]
 
     def test_only_dedicated_single_original_dmg(self):
-        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args), self.asset)
+        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args, self.package), self.asset)
         for change in (lambda x:x.update(id=82), lambda x:x.update(tag_name="nearpane-engineering-0.0.1-105-candidate"),
                        lambda x:x.update(tag_name=x["tag_name"]+"-other"), lambda x:x["assets"].append({"id":999}),
                        lambda x:x["assets"][0].pop("digest"), lambda x:x.update(target_commitish="main")):
             release = copy.deepcopy(self.release)
             change(release)
             with self.assertRaises(ValueError):
-                smoke.fixed_draft_asset(release, self.args)
+                smoke.fixed_draft_asset(release, self.args, self.package)
         self.args.release_id = self.release["id"] = 462419585
         with self.assertRaises(ValueError):
-            smoke.fixed_draft_asset(self.release, self.args)
+            smoke.fixed_draft_asset(self.release, self.args, self.package)
+
+    def test_two_asset_draft_binds_both_github_ids_to_the_original_receipt_and_catalog(self):
+        name = "Nearpane-0.1.0-106-spaces.zip"
+        sealed = {"byteCount": 200, "sha256": "5" * 64}
+        self.package["artifacts"][name] = sealed
+        self.package["modules"] = [{"id": smoke.SPACES, "archiveName": name, **sealed}]
+        self.args.spaces_asset_id = 99
+        self.release["assets"].insert(0, {"id": 99, "name": name, "size": 200,
+                                          "state": "uploaded", "digest": "sha256:" + sealed["sha256"]})
+        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args, self.package), self.asset)
+        for edit in (lambda d: d["assets"][0].update(name="another.zip"), lambda d: d["assets"][0].update(id=72),
+                     lambda d: d["assets"][0].update(size=False), lambda d: d["assets"][0].update(digest="sha256:" + "6"*64),
+                     lambda d: d["assets"].append(self.asset), lambda d: d.update(id=464106346)):
+            changed = copy.deepcopy(self.release)
+            edit(changed)
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                smoke.fixed_draft_asset(changed, self.args, self.package)
+        self.package["modules"][0]["sha256"] = "a" * 64
+        with self.assertRaisesRegex(ValueError, "catalog"):
+            smoke.fixed_draft_asset(self.release, self.args, self.package)
 
     def test_r4_and_105_are_distinct_copy_routes(self):
         info = {"CFBundleIdentifier":smoke.HOST,"CFBundleShortVersionString":"0.1.0","CFBundleVersion":"106",
                 "NearpaneSourceRevision":self.args.expected_source,"NearpaneSourceState":"clean","NearpaneReleasePreset":"0.1.0"}
-        smoke.validate_app_identity(info, self.args.expected_source, r4=True)
+        smoke.validate_app_identity(info, self.args.expected_source, "0.1.0", "106")
         with self.assertRaises(ValueError):
             smoke.validate_app_identity(info, self.args.expected_source)
         driver = object.__new__(smoke.Smoke)
@@ -130,6 +156,27 @@ class R4InstallationAdmission(unittest.TestCase):
         smoke.r4_catalog(catalog,package)
         for rows in (self.modules[:2],self.modules+[self.modules[0]],[{**r,"preinstalled":True} for r in self.modules]):
             with self.assertRaises(ValueError):smoke.r4_catalog({**catalog,"modules":rows},package)
+
+    def test_future_r4_draft_uses_frozen_preset_and_compares_actual_build(self):
+        source = self.args.expected_source
+        self.package.update(build=108, notarization="ACCEPTED_APP_MODULE_AND_DMG")
+        name = "Nearpane-0.1.0-108-arm64.dmg"
+        self.package["artifacts"][name] = self.package["artifacts"].pop(self.asset["name"])
+        self.release["tag_name"] = f"nearpane-engineering-r4-install-0.1.0-108-{source[:12]}"
+        self.asset["name"] = name
+        raw = json.dumps(self.package).encode()
+        with patch("r4_install_draft.subprocess.check_output", return_value=raw) as git:
+            self.assertEqual(smoke.committed_package(Path("/repo"), source, ("0.1.0", 108)), raw)
+            self.assertIn("r4-108-signed-aaaaaaaa/", git.call_args.args[0][-1])
+            with self.assertRaises(ValueError):
+                smoke.committed_package(Path("/repo"), source, ("0.1.0", 106))
+        self.assertEqual(smoke.fixed_draft_asset(self.release, self.args, self.package), self.asset)
+        info = {"CFBundleIdentifier": smoke.HOST, "CFBundleShortVersionString": "0.1.0",
+                "CFBundleVersion": "108", "NearpaneSourceRevision": source,
+                "NearpaneSourceState": "clean", "NearpaneReleasePreset": "0.1.0"}
+        smoke.validate_app_identity(info, source, "0.1.0", "108")
+        with self.assertRaises(ValueError):
+            smoke.validate_app_identity(info, source, "0.1.0", "106")
 
     def test_cohort_profile_keeps_original_directory_and_only_bundled_music(self):
         with tempfile.TemporaryDirectory() as td:

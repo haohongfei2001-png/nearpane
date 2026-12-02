@@ -6,9 +6,10 @@ on:
       frozen_source: {required: true, type: string}
       install_draft: {required: true, type: string}
       dmg_asset: {required: true, type: string}
-      module_draft: {required: true, type: string}
+      dmg_sha: {required: false, type: string}
+      module_draft: {required: false, type: string}
       module_asset: {required: true, type: string}
-      module_packet_sha: {required: true, type: string}
+      module_packet_sha: {required: false, type: string}
 jobs:
   upgrade:
     runs-on: macos-26
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: ${{ inputs.frozen_source }}
-          path: build/frozen-106
+          path: build/frozen-r4
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -42,7 +43,7 @@ jobs:
         env:
           FROZEN: ${{ inputs.frozen_source }}
         run: |
-          git fetch --no-tags --depth=1 origin "$FROZEN" abd5668f918bfed8739ddf7bfd3831e53c36a609 1c7adc6df68d8c43930ef944163c022d1bcb3d9c 7db4bb043a06851b7627e3de01b4fd438a1ccbf4
+          git fetch --no-tags --depth=1 origin "$FROZEN" abd5668f918bfed8739ddf7bfd3831e53c36a609 1c7adc6df68d8c43930ef944163c022d1bcb3d9c
           mkdir -p build/previous-import/Seed
           cp scripts/acceptance/previous-lyric-import/Seed.swift build/previous-import/Seed
           cp scripts/acceptance/previous-lyric-import/Package.swift build/previous-import
@@ -53,6 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           INSTALL_DRAFT: ${{ inputs.install_draft }}
           DMG_ASSET: ${{ inputs.dmg_asset }}
+          DMG_SHA256: ${{ inputs.dmg_sha }}
           MODULE_DRAFT: ${{ inputs.module_draft }}
           MODULE_ASSET: ${{ inputs.module_asset }}
           MODULE_PACKET_SHA256: ${{ inputs.module_packet_sha }}
@@ -64,7 +66,7 @@ jobs:
           extra=()
           if [[ "$OBSERVE_ORDINARY" == true ]]; then extra+=(--hosted-management); fi
           python3 -B scripts/acceptance/r4_public_upgrade_cloud.py --build "$PREVIOUS_BUILD" \
-            --frozen build/frozen-106 --prior build/original-lyrics --seed build/previous-import/.build/debug/Seed "${extra[@]}"
+            --frozen build/frozen-r4 --prior build/original-lyrics --seed build/previous-import/.build/debug/Seed "${extra[@]}"
       - name: Retain original receipt files
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

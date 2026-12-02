@@ -30,17 +30,17 @@ on:
         description: Exact 40-character source revision sealed in the target app
         type: string
       observe_ordinary_105:
-        description: Observe the existing normal 106 manager and bounded health during the 105 upgrade
+        description: Observe the existing normal R4 manager and bounded health during the 105 upgrade
         type: boolean
         default: false
       module_release_id:
-        description: R4 public profile runs use the unpublished measurement draft with the original Spaces module
+        description: Optional other draft for the historical e8 module enclosure only
         type: string
       module_asset_id:
-        description: Fixed private enclosure containing the signed Spaces module
+        description: Fixed Spaces ZIP asset ID in the R4 install draft (historical e8 uses its packet)
         type: string
       module_packet_sha256:
-        description: Digest of the private module transport for public predecessor upgrades
+        description: Optional direct Spaces ZIP SHA-256, required for the historical private packet
         type: string
 permissions:
   contents: read
@@ -190,6 +190,7 @@ jobs:
       frozen_source: ${{ inputs.expected_source }}
       install_draft: ${{ inputs.engineering_release_id }}
       dmg_asset: ${{ inputs.dmg_asset_id }}
+      dmg_sha: ${{ inputs.dmg_sha256 }}
       module_draft: ${{ inputs.module_release_id }}
       module_asset: ${{ inputs.module_asset_id }}
       module_packet_sha: ${{ inputs.module_packet_sha256 }}
@@ -237,9 +238,12 @@ jobs:
           FIXED_ASSET_ID: ${{ inputs.dmg_asset_id }}
           FIXED_DMG_SHA256: ${{ inputs.dmg_sha256 }}
           FIXED_SOURCE: ${{ inputs.expected_source }}
+          FIXED_SPACES_ASSET_ID: ${{ inputs.module_asset_id }}
           SMOKE_MODE: ${{ inputs.validation_mode }}
         run: |
-          python3 scripts/acceptance/public-000-install-smoke.py --mode "$SMOKE_MODE" --frozen-source frozen-r4-install-source \
+          extra=()
+          if [[ -n "$FIXED_SPACES_ASSET_ID" ]]; then extra+=(--spaces-asset-id "$FIXED_SPACES_ASSET_ID"); fi
+          python3 scripts/acceptance/public-000-install-smoke.py "${extra[@]}" --mode "$SMOKE_MODE" --frozen-source frozen-r4-install-source \
             --release-id "$FIXED_RELEASE_ID" --asset-id "$FIXED_ASSET_ID" \
             --sha256 "$FIXED_DMG_SHA256" --expected-source "$FIXED_SOURCE" \
             --output build/public-000-install-evidence
@@ -260,6 +264,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ inputs.validation_mode == 'r4-installation-smoke' && 'Nearpane-0.1.0-106-clean-install' || 'Nearpane-0.0.0-clean-install' }}-${{ github.run_id }}
+          name: ${{ inputs.validation_mode == 'r4-installation-smoke' && 'Nearpane-R4-clean-install' || 'Nearpane-0.0.0-clean-install' }}-${{ github.run_id }}
           path: build/public-000-install-evidence
           if-no-files-found: warn

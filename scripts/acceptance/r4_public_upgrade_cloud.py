@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,9 @@ import tempfile
 import zipfile
 
 import r4_install_upgrade as upgrade
+from r4_install_draft import committed_package, install_assets
 from r4_sparkle_cloud import REPO, git_api
+from r4_release_versions import reviewed_preset
 
 require = upgrade.require
 ROOT = upgrade.ROOT
@@ -19,7 +22,10 @@ SCRIPTS = upgrade.HERE
 OUTPUT = ROOT / "build/r4-public-upgrade"
 PREDECESSORS = {101: upgrade.PUBLIC_101, 105: upgrade.PUBLIC_105_GO}
 TRANSPORT_TAG = "nearpane-engineering-r4-sparkle-0.1.0-106-"
-INSTALL_TAG = "nearpane-engineering-r4-install-0.1.0-106-"
+# The previous signed e8 candidate used a single-DMG draft and a separate
+# frozen private packet. Future directly staged modules have no such dependency.
+HISTORICAL_MODULE = (464106346, 464108058, 815081155,
+                     "2573f7ec39cf008931691a2ff1d0fd3cdbc0671bbdb53862cae834c3d82f5578")
 
 
 def download_asset(release_id, tag, asset_id, name, sha, path, token, source):
@@ -35,36 +41,67 @@ def download_asset(release_id, tag, asset_id, name, sha, path, token, source):
     require(path.stat().st_size == row["size"] and upgrade.artifact_hash(path) == sha, "Changed engineering bytes")
 
 
+def download_row(row, path, token):
+    git_api(f"releases/assets/{row['id']}", token=token, destination=path)
+    require(path.name == row["name"] and path.stat().st_size == row["size"] and
+            "sha256:" + upgrade.artifact_hash(path) == row["digest"], "Original install draft bytes differ")
+
+
 def original_candidate(work, frozen, token, source):
-    package = ROOT / "engineering/verification/independent-stage" / ("r4-106-signed-" + source[:8]) / "package-verification.json"
-    shutil.copyfile(package, work / package.name)
+    package = work / "package-verification.json"
+    package.write_bytes(committed_package(ROOT, source, reviewed_preset(frozen)))
     release = upgrade.candidate_release_module(frozen, work)
     sealed = upgrade.document(package)
     stem = f"Nearpane-{sealed['version']}-{sealed['build']}"
-    dmg = work / (stem + "-arm64.dmg")
-    download_asset(int(os.environ["INSTALL_DRAFT"]), INSTALL_TAG, int(os.environ["DMG_ASSET"]), dmg.name,
-                   sealed["artifacts"][dmg.name]["sha256"], dmg, token, source)
+    install_id = int(os.environ["INSTALL_DRAFT"])
+    module_id = int(os.environ["MODULE_ASSET"])
+    module_release = int(os.environ.get("MODULE_DRAFT") or install_id)
+    explicit_module_sha = os.environ.get("MODULE_PACKET_SHA256", "")
+    historical = module_release != install_id
+    if historical:
+        require((install_id, module_release, module_id, explicit_module_sha) == HISTORICAL_MODULE,
+                "Only the original historical single-DMG candidate used a separate packet")
+    meta = git_api(f"releases/{install_id}", token=token)
+    image, module = install_assets(meta, sealed, source=source, release_id=install_id,
+                                  dmg_id=int(os.environ["DMG_ASSET"]), spaces_id=None if historical else module_id)
+    if expected_sha := os.environ.get("DMG_SHA256"):
+        require(image["digest"] == "sha256:" + expected_sha, "DMG differs from the requested digest")
+    dmg = work / image["name"]
+    download_row(image, dmg, token)
     with upgrade.mounted(dmg) as enclosed:
         upgrade.cmd("/usr/bin/ditto", enclosed, work / "Nearpane.app")
     app = work / "Nearpane.app"
     for slug, folder in (("lyrics", "BundledModules"), ("riftlet", "UpgradeModules")):
         name = stem + "-" + slug + ".zip"
         shutil.copyfile(app / "Contents/Resources" / folder / name, work / name)
-    # The install draft has a one-DMG contract. Only the original Spaces module
-    # is needed from the separate, existing private update transport.
-    packet = work / "private-transport.zip"
-    download_asset(int(os.environ["MODULE_DRAFT"]), TRANSPORT_TAG, int(os.environ["MODULE_ASSET"]),
-                   f"private-r4-sparkle-fixture-{source[:12]}.zip", os.environ["MODULE_PACKET_SHA256"],
-                   packet, token, source)
     name = stem + "-spaces.zip"
-    with zipfile.ZipFile(packet) as z:
-        item, = [i for i in z.infolist() if i.filename == name]
-        require(item.file_size == sealed["artifacts"][name]["byteCount"] and item.compress_type == zipfile.ZIP_STORED,
-                "Original Spaces enclosure differs")
-        with z.open(item) as src, (work / name).open("xb") as dst:
-            shutil.copyfileobj(src, dst)
-    packet.unlink()
+    if module is not None:
+        require(not explicit_module_sha or module["digest"] == "sha256:" + explicit_module_sha,
+                "Direct Spaces asset differs from the requested digest")
+        download_row(module, work / name, token)
+    else:
+        packet = work / "private-transport.zip"
+        download_asset(module_release, TRANSPORT_TAG, module_id, f"private-r4-sparkle-fixture-{source[:12]}.zip",
+                       explicit_module_sha, packet, token, source)
+        with zipfile.ZipFile(packet) as z:
+            item, = [i for i in z.infolist() if i.filename == name]
+            require(item.file_size == sealed["artifacts"][name]["byteCount"] and item.compress_type == zipfile.ZIP_STORED,
+                    "Original Spaces enclosure differs")
+            with z.open(item) as src, (work / name).open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+        packet.unlink()
+    upgrade.dump(OUTPUT / "private-install-assets.json", {
+        "releaseID": install_id, "source": source, "tag": meta["tag_name"],
+        "assets": [{k: row[k] for k in ("id", "name", "size", "digest")} for row in meta["assets"]],
+    })
     subject = upgrade.candidate(work, release)
+    inventory = upgrade.document(app / "Contents/Resources/Release/R4ReleaseInventory.json")
+    website, = [row for row in inventory["sources"] if row["source"] == "publicWebsite"]
+    revision = website["revision"]
+    require(re.fullmatch(r"[0-9a-f]{40}", revision), "Invalid sealed public manifest revision")
+    present = subprocess.run(["git", "-C", ROOT, "cat-file", "-e", revision + "^{commit}"], capture_output=True)
+    if present.returncode:
+        upgrade.cmd("git", "-C", ROOT, "fetch", "--depth=1", "--no-tags", "origin", revision)
     return release, subject
 
 
@@ -281,5 +318,5 @@ if __name__ == "__main__":
     parser.add_argument("--frozen", required=True, type=Path)
     parser.add_argument("--prior", required=True, type=Path)
     parser.add_argument("--seed", required=True, type=Path)
-    parser.add_argument("--hosted-management",action="store_true",help="Also read the second ordinary signed 106 session after the public 105 upgrade")
+    parser.add_argument("--hosted-management",action="store_true",help="Also read the second ordinary signed R4 session after the public 105 upgrade")
     measure(parser.parse_args())

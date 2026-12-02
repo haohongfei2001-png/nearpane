@@ -166,7 +166,7 @@ private struct Refusal: Error {
         let original = try canonical(args[7]), runtime = try canonical(observed.bundlePath)
         if r4 {
             guard environment["RUNNER_ENVIRONMENT"] == "github-hosted", environment["GITHUB_EVENT_NAME"] == "workflow_dispatch",
-                  args[10] == "106", args[11] == "0.1.0", args[7] == "/Applications/Nearpane.app",
+                  args[7] == "/Applications/Nearpane.app",
                   original == args[7], runtime == original else { throw Refusal("canonicalInstalledR4Required") }
         } else {
             let prefix = try canonical(runner) + "/nearpane-install-"
@@ -191,6 +191,12 @@ private struct Refusal: Error {
                   info["NearpaneSourceRevision"] as? String == args[8],
                   info["NearpaneSourceState"] as? String == "clean",
                   info["NearpaneReleasePreset"] as? String == args[11] else { throw Refusal("sealedSourceIdentityMismatch") }
+            if r4 {
+                guard info["NearpaneStageEngineABI"] as? Int == 1,
+                      let worker = info["NearpaneSpacesEngineSHA256"] as? String,
+                      worker.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil
+                else { throw Refusal("sealedR4WorkerIdentityMissing") }
+            }
             let host = root.appendingPathComponent("Contents/MacOS/NearpaneHost")
             let sha = SHA256.hash(data: try Data(contentsOf: host, options: .mappedIfSafe)).map { String(format: "%02x", $0) }.joined()
             guard sha == args[9], try staticHash(path, requirement: rule) == observed.liveCDHash else {
