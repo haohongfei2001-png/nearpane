@@ -125,8 +125,12 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         try r.host.validate(host: true)
         guard validSHA(r.sourceRevision, count: 40), validSHA(r.binarySHA256, count: 64),
               validSHA(r.infoSHA256, count: 64) else { throw Refusal("invalidCandidateDigest") }
-        let expected = "/private/tmp/nearpane-public-0.0.2-107-" + String(r.sourceRevision.prefix(12)) + "/Nearpane.app"
-        guard r.host.bundlePath == expected || r.host.bundlePath == "/Applications/Nearpane.app" else { throw Refusal("candidatePathMismatch") }
+        // Foundation can canonicalize /private/tmp as /tmp; compare both sides
+        // through the same API without changing the two exact allowed App locations.
+        let candidate = "/private/tmp/nearpane-public-0.0.2-107-" + String(r.sourceRevision.prefix(12)) + "/Nearpane.app"
+        let expected = URL(fileURLWithPath: candidate).resolvingSymlinksInPath().path
+        let installed = URL(fileURLWithPath: "/Applications/Nearpane.app").resolvingSymlinksInPath().path
+        guard r.host.bundlePath == expected || r.host.bundlePath == installed else { throw Refusal("candidatePathMismatch") }
         let url = URL(fileURLWithPath: r.host.bundlePath), metadata = url.appendingPathComponent("Contents/Info.plist")
         guard let bundle = Bundle(url: url), let executable = bundle.executableURL,
               bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == "0.0.2",
@@ -144,7 +148,8 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
     }
     static func taskRoot(_ file: URL) throws -> URL {
         let root = file.deletingLastPathComponent()
-        guard root.deletingLastPathComponent().path == "/private/tmp",
+        let temporaryRoot = URL(fileURLWithPath: "/private/tmp").resolvingSymlinksInPath().path
+        guard root.deletingLastPathComponent().path == temporaryRoot,
               root.lastPathComponent.hasPrefix("nearpane-107-input-"),
               UUID(uuidString: String(root.lastPathComponent.dropFirst("nearpane-107-input-".count))) != nil,
               file.pathExtension == "json", file.path == file.resolvingSymlinksInPath().path else { throw Refusal("requestPathOutsideTask") }
