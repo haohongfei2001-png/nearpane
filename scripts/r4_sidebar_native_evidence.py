@@ -54,6 +54,34 @@ def selected_group(row, ledger, owner, window_set, home):
             "original active worker did not own the selected cohort")
 
 
+def selection_input(hid, selected, *, controlled=None):
+    before, after = hid["before"], hid["after"]
+    require(len(before)==len(after)==5 and all(type(n) is int and n>=0 for n in before+after),
+            "missing original hardware counts")
+    if controlled is None:
+        require(hid.get("source","physicalLeftButton")=="physicalLeftButton" and after==[before[0]+1,*before[1:]],
+                "one physical left-button press required")
+        return
+    intent, action, opening, worker, nonce, challenge = controlled
+    require(hid.get("source")=="controlledAXPress" and before==after==action["beforeHID"] and
+            action["event"]=="ownershipCardAXPress" and action["source"]=="controlledAXPress" and
+            action["issued"] is True and type(action["ax"]) is int and action["ax"]==0 and action["centerAXHit"] is True,
+            "controlled original AXPress or quiet HID counters unavailable")
+    require(all(intent[key]==action[key]==worker[key] for key in ("hostPID","hostBirth","hostCDHash","hostExecutable"))
+            and uuid(intent["nonce"])==uuid(action["nonce"])==nonce and uuid(intent["challenge"])==uuid(action["challenge"])==challenge
+            and re.fullmatch("[0-9a-f]{64}",intent["driverSHA256"]) and
+            opening["end"] <= action["start"] <= action["actionUptime"] <= action["end"] <= selected["start"],
+            "controlled action changed signed Host, challenge, or observation order")
+    identifier = action["identifier"]
+    rows = [r for r in opening["cards"] if r["identifier"]==identifier]
+    focused = [f"current-desktop-window:{m['pid']}:{m['number']}" for m in selected["members"] if m["focused"]]
+    require(focused==[identifier] and len(rows)==1 and intent["identifier"]==identifier and
+            rows[0]["panel"]==intent["panel"]==action["panel"]>0 and rows[0]["frame"]==intent["frame"]==action["frame"],
+            "the activated window did not belong to the same original card")
+    x,y,w,h=dimensions(action["frame"],4)
+    require(w>0 and h>0 and action["center"]==[x+w/2,y+h/2], "different original card hit")
+
+
 def verify_native_ownership(packet, root, paths, package, verify_installed_worker):
     worker, nonce = packet["worker"], uuid(packet["nonce"])
     read = lambda name: indexed(root, paths, packet[name])
@@ -87,9 +115,21 @@ def verify_native_ownership(packet, root, paths, package, verify_installed_worke
                                    nonce=nonce, phase="product", windows=opening_windows)
     selected, ledger, hid = read("selected"), read("activeWAL"), read("selectionHID")
     selected_group(selected, ledger, record["owner"], original, off["home"])
-    before, after = hid["before"], hid["after"]
-    require(len(before) == len(after) == 5 and all(type(n) is int and n >= 0 for n in before+after)
-            and after == [before[0]+1,*before[1:]], "one physical left-button press required")
+    controlled = None
+    if hid.get("source") == "controlledAXPress":
+        for key,file in (("cardIntent","native-card-intent.json"),("cardAction","native-card-action.json"),("cardOpening","native-card-opening.json")):
+            require(Path(packet[key])==folder/file, "card action belongs to a different phase")
+        require(Path(packet["modeHID"])==folder/"native-mode-hid.json","different system-mode hardware observation")
+        modes=read("modeHID")
+        for key,row,next_start in (("off",off,on["start"]),("on",on,again["start"]),("offAgain",again,closing["observations"][0]["uptime"])):
+            sample=modes[key]
+            require(sample["sample"]==Path(packet[key]).name and sample["hid"]==hid["before"] and
+                    row["end"]<=sample["uptime"]<=next_start,"hardware takeover or unrelated system-mode observation")
+        card_opening = bound_sample(read("cardOpening"),worker,nonce)
+        controlled = read("cardIntent"),read("cardAction"),card_opening,worker,nonce,uuid(challenge)
+    else:
+        require(not {"cardIntent","cardAction","cardOpening","modeHID"}.intersection(packet),"mixed physical and controlled card evidence")
+    selection_input(hid,selected,controlled=controlled)
     require(selected["end"] < opening["observations"][0]["uptime"] and opening["observations"][1]["uptime"] < off["start"]
             and off["end"] < on["start"] and on["end"] < again["start"] and again["end"] < closing["observations"][0]["uptime"]
             and off["home"] == on["home"] == again["home"] and off["display"] == on["display"] == again["display"],

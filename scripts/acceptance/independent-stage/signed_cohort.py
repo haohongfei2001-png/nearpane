@@ -521,6 +521,11 @@ def run(args):
     geometry = args.scenario in ("sidebarPairGeometry","sidebarOverlapGeometry")
     separate_observer = native or any(getattr(args,k,None) for k in ("sidebar_observer","sidebar_observer_sha256"))
     candidate_source = getattr(args,"candidate_source",None)
+    card_driver = None
+    if args.native_card_driver is not None or args.native_card_sha256 is not None:
+        from signed_sidebar_native import checked_card_driver
+        require(native,"controlled card input is scoped to native sidebar ownership")
+        card_driver = checked_card_driver(args.native_card_driver,args.native_card_sha256)
     if native:
         require(candidate_source is not None, "supply the exact clean checkout of the sealed candidate")
         require(args.check_only or sys.stdin.isatty(), "a real operator terminal is required for the system mode change")
@@ -647,7 +652,7 @@ def run(args):
                 if geometry:
                     sidebar_observer.collect(args.scenario == "sidebarOverlapGeometry",profile,lambda:hardware() == hid)
                 if native:
-                    sidebar_observer.collect_native(session,config,engine,tools["Controller"]["binary"],env,plan,args.observer,hid)
+                    sidebar_observer.collect_native(session,config,engine,tools["Controller"]["binary"],env,plan,args.observer,hid,card_driver)
                 if gesture:
                     gesture_observation = signed_gesture_session.observe(session,folder,child,config,engine,plan,args.observer,
                                                                          dict(env,NEARPANE_GESTURE_TRACKPAD="bluetooth"),args.operator)
@@ -774,6 +779,8 @@ if __name__ == "__main__":
     parser.add_argument("--sidebar-observer",type=Path,help="Audited external native sidebar observation binary")
     parser.add_argument("--sidebar-observer-sha256",help="Reviewed SHA-256 of the external native observation binary")
     parser.add_argument("--candidate-source",type=Path,help="Exact clean candidate source for external sidebar ownership, geometry or pressure observation")
+    parser.add_argument("--native-card-driver",type=Path,help="Audited original-card AXPress driver for sidebarNativeOwnership")
+    parser.add_argument("--native-card-sha256",help="Approved SHA-256 of the signed original-card driver")
     parser.add_argument("--scenario",choices=("full","mixedSelection","rapidTakeover","lastVisibleYellow","naturalSibling","physicalGestures","sidebarNativeOwnership","sidebarPairGeometry","sidebarOverlapGeometry",*PRESSURE),default="full")
     parser.add_argument("--kit-manifest-sha256",required=True)
     parser.add_argument("--check-only",action="store_true",help="Verify package, installed bytes, kit and platform without opening windows")

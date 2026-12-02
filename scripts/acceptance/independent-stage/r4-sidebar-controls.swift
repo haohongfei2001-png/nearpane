@@ -472,8 +472,76 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
     throw Refused("allThreeVisibleManagedModulesNotObserved")
 }
 
+// External selection for the Stage Manager ownership test. The frozen Host remains in ordinary interactive mode.
+@MainActor private func pressOwnershipCard(_ a:[String]) throws -> Row {
+    let path = "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost"
+    guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let win = UInt32(a[4]),
+          let nonce = UUID(uuidString:a[6]), let challenge = UUID(uuidString:a[7]),
+          a[5].range(of:#"^current-desktop-window:[1-9][0-9]*:[1-9][0-9]*$"#,options:.regularExpression) != nil,
+          let expected = try JSONSerialization.jsonObject(with:Data(a[8].utf8)) as? [UInt32],
+          expected.count == 5, AXIsProcessTrusted() else { throw Refused("invalidOriginalCardEnrollment") }
+    let id = a[5], app = AXUIElementCreateApplication(pid)
+    var rule: SecRequirement?
+    guard SecRequirementCreateWithString(#"anchor apple generic and identifier "com.holdsnow.nearpane.alpha" and certificate leaf[subject.OU] = "ZB9D4T66QB" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists"# as CFString,[],&rule) == errSecSuccess,
+          let rule else { throw Refused("originalCardSigningRuleUnavailable") }
+    func quiet() throws {
+        let counts = [CGEventType.leftMouseDown,.rightMouseDown,.otherMouseDown,.keyDown,.scrollWheel].map {
+            CGEventSource.counterForEventType(.hidSystemState,eventType:$0)
+        }
+        try need(counts == expected && NSEvent.pressedMouseButtons == 0,"physicalInputChanged")
+        try verified(pid,born,path,a[3],rule)
+        guard let console = CGSessionCopyCurrentDictionary() as? Row,
+              (console[kCGSessionUserIDKey as String] as? NSNumber)?.uint32Value == getuid(),
+              console[kCGSessionOnConsoleKey as String] as? Bool == true, console[kCGSessionLoginDoneKey as String] as? Bool == true,
+              console["CGSSessionScreenIsLocked"] as? Bool != true else { throw Refused("unlockedConsoleRequired") }
+    }
+    let start = ProcessInfo.processInfo.systemUptime
+    try quiet()
+    let original = try panel(app,pid,win), item = try unique(try nodes(original,pid),id)
+    guard let box = frame(item), !box.isEmpty, let bounds = frame(original), bounds.contains(box) else { throw Refused("originalCardFrame") }
+    let center = CGPoint(x:box.midX,y:box.midY)
+    func confirm() throws {
+        try quiet()
+        var actions: CFArray?, hit: AXUIElement?
+        guard CFEqual(try panel(app,pid,win),original), CFEqual(try unique(try nodes(original,pid),id),item),
+              frame(original) == bounds, frame(item) == box, value(item,kAXRoleAttribute) as? String == kAXButtonRole,
+              value(item,kAXEnabledAttribute) as? Bool == true, AXUIElementCopyActionNames(item,&actions) == .success,
+              (actions as? [String])?.contains(kAXPressAction) == true,
+              AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(center.x),Float(center.y),&hit) == .success,
+              var el = hit else { throw Refused("originalCardHitUnavailable") }
+        for _ in 0..<24 {
+            var owner: pid_t = 0
+            guard AXUIElementGetPid(el,&owner) == .success, owner == pid else { break }
+            if CFEqual(el,item) { return }
+            guard let parent = value(el,kAXParentAttribute), CFGetTypeID(parent)==AXUIElementGetTypeID() else { break }
+            el = parent as! AXUIElement
+        }
+        throw Refused("originalCardHitChanged")
+    }
+    try confirm()
+    // The independent observer still checks actual pointer origin. Use one scoped move and never post a mouse button event.
+    guard let cursor = CGEvent(source:nil)?.location else { throw Refused("cursorUnavailable") }
+    if !box.contains(cursor) {
+        guard CGPreflightPostEventAccess(), let event = CGEvent(mouseEventSource:nil,mouseType:.mouseMoved,
+            mouseCursorPosition:center,mouseButton:.left) else { throw Refused("originalCardPointerUnavailable") }
+        try confirm()
+        guard CGEvent(source:nil)?.location == cursor else { throw Refused("originalPointerChanged") }
+        event.post(tap:.cghidEventTap)
+        let _: Bool = try until { CGEvent(source:nil)?.location == center ? true : nil }
+    }
+    try confirm()
+    guard let current = CGEvent(source:nil)?.location, box.contains(current) else { throw Refused("originalCardPointerMoved") }
+    let issuedAt = ProcessInfo.processInfo.systemUptime
+    let result = AXUIElementPerformAction(item,kAXPressAction as CFString)
+    return ["event":"ownershipCardAXPress","source":"controlledAXPress","hostPID":pid,"hostBirth":born,"hostCDHash":a[3],
+            "hostExecutable":path,"nonce":nonce.uuidString,"challenge":challenge.uuidString,"panel":win,"identifier":id,
+            "frame":rect(box),"center": [center.x,center.y],"centerAXHit":true,"issued":true,"ax":result.rawValue,
+            "beforeHID":expected,"start":start,"actionUptime":issuedAt,"end":ProcessInfo.processInfo.systemUptime]
+}
+
 @MainActor private func run() async throws -> Row {
     let a = Array(CommandLine.arguments.dropFirst())
+    if a.first == "ownership-card" { return try pressOwnershipCard(a) }
     if a.first == "ordinary-management" { return try await ordinaryManagement(a) }
     if a.first == "pressure-scroll" { return try pressureScroll(a) }
     guard a.count == 9, let pid = pid_t(a[1]), let born = UInt64(a[2]), let window = UInt32(a[5]),

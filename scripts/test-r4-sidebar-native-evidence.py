@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import tempfile
 
-from r4_sidebar_native_evidence import native_state, selected_group
+from r4_sidebar_native_evidence import native_state, selected_group, selection_input
 sys.path.insert(0,str(Path(__file__).parent/"acceptance"/"independent-stage"))
 import signed_cohort
 from signed_sidebar_native import checked_observer, frozen_release
@@ -52,6 +52,29 @@ class NativeOwnership(unittest.TestCase):
                      (ledger,dict(sample,members=[dict(m,focused=False) for m in items]))):
             with self.subTest(), self.assertRaises(ValueError):
                 selected_group(r,l,owner,self.keys,3)
+
+    def test_controlled_card_binds_real_hit_focus_quiet_hardware_and_original_phase(self):
+        nonce="d3cdf571-1ef9-4c99-a75d-30a363c78eae"; challenge="d718f832-1f7f-4401-8feb-78c23202a17a"
+        card=dict(identifier="current-desktop-window:11:21",panel=43,frame=[0,2,54,30])
+        host=dict(hostPID=51,hostBirth=200,hostCDHash="8"*40,hostExecutable="/Applications/Nearpane.app/Contents/MacOS/NearpaneHost")
+        intent=dict(host,**card,nonce=nonce,challenge=challenge,driverSHA256="5"*64)
+        counts=[12,7,0,8,20]
+        action=dict(intent,event="ownershipCardAXPress",source="controlledAXPress",beforeHID=counts,issued=True,
+                    ax=0,centerAXHit=True,center=[27,17],start=2,actionUptime=3,end=4)
+        sample=dict(start=6,members=[dict(focused=True,pid=11,number=21)])
+        hid=dict(source="controlledAXPress",before=counts,after=counts)
+        def check(h=hid, a=action, selected=sample):
+            selection_input(h,selected,controlled=(intent,a,dict(end=1,cards=[card]),host,nonce,challenge))
+        check()
+        for changed in (dict(ax=1),dict(hostPID=52),dict(challenge=nonce),dict(centerAXHit=False),dict(actionUptime=7),
+                        dict(center=[30,20]),dict(panel=5)):
+            with self.subTest(changed=changed),self.assertRaises(ValueError):
+                check(a=dict(action,**changed))
+        click=dict(before=counts,after=[13,*counts[1:]])
+        selection_input(click,sample)   # Original physical evidence still replays.
+        with self.assertRaises(ValueError): check(h=dict(hid,after=click["after"]))
+        with self.assertRaises(ValueError): selection_input(hid,sample)
+        with self.assertRaises(ValueError): check(selected=dict(sample,members=[dict(focused=True,pid=11,number=22)]))
 
     def test_observer_digest_and_boot_must_stay_pinned(self):
         tool = Path(__file__).resolve()
