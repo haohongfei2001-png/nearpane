@@ -33,6 +33,10 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 已从签封源码对应的 17 笔工程运行中恢复六种独立计时。九笔 warm 单窗的中位数依次为首次窗口变化 464.098 ms、整组可用 1189.895 ms、物理双确认 1293.540 ms、事务结束 1451.817 ms、保留任务结束 1451.674 ms、下次输入实际排队 13.831 ms。该组没有可归因的反馈呈帧样本。[逐笔计时、分母与原始时钟](../verification/independent-stage/product-lifecycle-46834186150/selection-timing.md)
 
+修正后的工程 Release `12857300` 在 46852920161 完成桌面墙纸入场、隐藏组连续保持与原组恢复，也观测到 Mission Control 及原生全屏往返。完成 21 次选择后，下一步在全屏退出后约 2 ms 查询普通侧栏，原面板身份尚不可用，`beforeNativeSplitView` 未发出点击。随后三个原窗和 worker 已归还，崩溃与同资料重启仍待执行。[144 份原件与首次未发出输入的位置](../verification/independent-stage/product-lifecycle-46852920161/manifest.json)
+
+另在 `4bc373e6` 工程 Release，单次 A→B→C 中 A、B 收尾保留了后续各自的 pending UUID，C 的原窗口及前台焦点双读通过。三笔排队 8.458、169.455、304.875 ms。该轮全屏回读发现同一普通面板 68 在 C 仍处于全屏时重新可见。新修订按显示器实时读取当前 Space，已进入原 PR 和定向回归；其真实接管结果必须绑定新源码。[三笔输入、全屏拒绝与清理原件](../verification/independent-stage/rapid-108-46852252668/README.md)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
