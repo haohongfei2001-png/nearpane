@@ -21,6 +21,10 @@
 
 同源码生命周期在黄色按钮归还、组合和拆分后，首次停于点击墙纸后重新选择普通组，已回收原窗与 worker。Pro 使用 PR #40 单独推进 107，目前在标准路径运行。108 正式实机须在独立资料和专属时段核验原 PID、birth、实际可执行路径、版本/build 和进程签名。实体手势限原生桌面切换与 Mission Control。[本次生命周期运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/46834186150)
 
+更新：在原 Sparkle 附件逐一重放后，100 → 108 同包升级、两次正常重启和资料保持通过。四个文件的开场摘要与首次停止一致；把空归还记录内的两个 JSON 键调换顺序，单独一项就精确重现第二次停止的完整摘要。该规则只适用于原格式、无窗口债务、已确认的空记录，历史失败和原附件均保留。[独立重放的资料收据](../verification/independent-stage/r4-108-private-sparkle-46836301110/installed.json)
+
+Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），SecCode CDHash `7ae515a3bba743d7480e90aa26edaa5aa5590a9a`，出生时间及签名源码 `76d7b776` 一并匹配。此读数没有发出应用动作。原公开 105 归档 SHA-256 `fa88a1bfeeacf07414169f45c2c1e8ff70e790a04a909b299fa2e121337659bf` 已在本机复核。R4 实体监督器在每次启动前核对安装，在签发前核对内核 PID/birth、实际路径、签名内版本/build/source、团队和运行 CDHash，使用独立资料目录。
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)

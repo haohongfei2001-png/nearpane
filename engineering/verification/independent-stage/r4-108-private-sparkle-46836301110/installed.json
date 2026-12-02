@@ -1,0 +1,307 @@
+{
+  "after": {
+    "active": "d8cfec0a-4140-4de9-a447-68d09cf7da3f",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 4,
+      "digest": "e355e47d1ea05d1546fc43642fdeb6214cc7c23e3d69701cd205e4f1bb9c63d3",
+      "personalFiles": 0
+    },
+    "generation": [
+      16777228,
+      3111757
+    ],
+    "generations": [
+      "d8cfec0a-4140-4de9-a447-68d09cf7da3f"
+    ],
+    "index": "176dc7db784cd9db62e32374d359ebe58decbd248a083b83530b52e28262277c",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+          "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      },
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.desktop",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3111755
+    ]
+  },
+  "before": {
+    "active": "d8cfec0a-4140-4de9-a447-68d09cf7da3f",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 4,
+      "digest": "e355e47d1ea05d1546fc43642fdeb6214cc7c23e3d69701cd205e4f1bb9c63d3",
+      "personalFiles": 0
+    },
+    "generation": [
+      16777228,
+      3111757
+    ],
+    "generations": [
+      "d8cfec0a-4140-4de9-a447-68d09cf7da3f"
+    ],
+    "index": "176dc7db784cd9db62e32374d359ebe58decbd248a083b83530b52e28262277c",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "74195f9e60d41a992971257e9701fadec95ee5c80b5a9db36b238b92613af53a",
+          "bundleTree": "4c40b6a590bc57d9bf62d88e998bf5bf7f73c38d128d1dd3f858ade28dffb5f3"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3111755
+    ]
+  },
+  "candidate": {
+    "dmgSHA256": "23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45",
+    "identity": {
+      "build": 108,
+      "cdhash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+      "feed": "https://nearpane.com/updates/nearpane/appcast.xml",
+      "host": "979f60b9c39f7a25286f6df33a253d50bbd81a4da499b98bde7f057faa5a0484",
+      "id": "com.holdsnow.nearpane.alpha",
+      "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+      "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+      "team": "ZB9D4T66QB",
+      "tree": "6369707d6564c852f51374cafec8989ca569d9c3431dae24eccd235b72b12132",
+      "version": "0.1.0"
+    },
+    "modules": {
+      "com.holdsnow.nearpane.desktop": {
+        "archive": "d70a8d205c92a1bc5415ca972b6eb8ff47cc3d296437d18297391f4b73eca1e0",
+        "bundleTree": "fb25ba1d99e72c39c86d8d5cf47f3f4b33e4b4aa38bd5f4d1ef4ee15ba1976be",
+        "worker": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+      },
+      "com.holdsnow.nearpane.lyrictile": {
+        "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+        "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+      },
+      "com.holdsnow.nearpane.riftlet": {
+        "archive": "b3fe6c5fbc0a5aa23c82a9348223483576bf2781b16acab10a64132f66050763",
+        "bundleTree": "0d4f47812e0f98ef6a38f9ecd736a59b575bb2d0f0629e000be96053a8cfd8eb"
+      }
+    },
+    "workerSHA256": "ceef6c31c375d028c54a3f8da38f1b7422a9018e180330689486eca9650bfb27"
+  },
+  "canonicalInstallation": "/Applications/Nearpane.app",
+  "cycles": [
+    {
+      "exit": {
+        "birthMicros": 928631,
+        "birthSeconds": 1796198341,
+        "kernelWaitStatus": 0,
+        "normalRequestAccepted": true,
+        "pid": 9345
+      },
+      "live": {
+        "birthMicros": 928631,
+        "birthSeconds": 1796198341,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/Applications/Nearpane.app",
+        "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+        "liveSignatureValid": true,
+        "pid": 9345,
+        "uid": 501
+      }
+    },
+    {
+      "exit": {
+        "birthMicros": 743054,
+        "birthSeconds": 1796198343,
+        "kernelWaitStatus": 0,
+        "normalRequestAccepted": true,
+        "pid": 9374
+      },
+      "live": {
+        "birthMicros": 743054,
+        "birthSeconds": 1796198343,
+        "bundleID": "com.holdsnow.nearpane.alpha",
+        "bundlePath": "/Applications/Nearpane.app",
+        "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+        "liveCDHash": "a1f5c9d3ec253e3dcadc07b404fce81559b7aa68",
+        "liveSignatureValid": true,
+        "pid": 9374,
+        "uid": 501
+      }
+    }
+  ],
+  "installation": null,
+  "kind": "sparkle-engineering",
+  "offlineReview": {
+    "changedFile": "Nearpane/PublicBoundary/recovery.json",
+    "originalArtifactSHA256": "a07639dcf77170365174dbeddc2bf24affcf4719a8c00cca3f6ee791ebc255ef",
+    "originalStatus": "HOLD",
+    "originals": {
+      "before.json": "e76720a0762041ea6605d9681ace5351d338a3b96bf197e4beaf0d59b3b66d91",
+      "cycle-1-1796198326495796000.json": "a03e9de6f670a6c8245fc8d8da5fd68f5cc0d868ee595424ddd4ed69b1f6bed8",
+      "cycle-2-1796198326495796000.json": "d8a83a6185517d52ca26047996d18cf92364c600518cfea7c25dde715badbf3c",
+      "failure-1796198326495796000.json": "e6ada12d3d434c8fa002a0f77d92549f1d289279790ed93939ea78b6bb3f57fc",
+      "measurement-status.json": "d5fd769bb6793424b0df5079cebb69ed2374d3efe8bb74d55b3fc6280e1c67d0",
+      "sparkle-ready.json": "b2899f17c25db07d4508fa5f44bb9b4472b8fe3845e83ee1109a65db20cce7a3",
+      "stopped-profile-1-1796198326495796000.json": "ad92ee4547c9b9bbaf853b05d879f899ba8f9c23ec4d6d8ba2bcc4fdce05cc9c",
+      "stopped-profile-2-1796198326495796000.json": "91c0f0d84af699d7f935a2abec6f79c30d9d4fb0a62d3b83c866e6f728fae85c"
+    },
+    "outstandingWindows": 0
+  },
+  "prior": {
+    "build": 100,
+    "cdhash": "27d27a85b45ac4a2b73ea051c99fe4755a3d9ea4",
+    "feed": "signedEngineeringHTTPS",
+    "feedDigest": "1a1e953883b3cf7d9e0b68e2882e7702ab887c86cbe977818a1f52f769aaf90f",
+    "host": "ab0baff6c1868200ff4e147028d9535806101bf7eb67c90cfd5f8aa6a78f38e0",
+    "id": "com.holdsnow.nearpane.alpha",
+    "privateMeasurement": {
+      "archiveSHA256": "e1fe66f5d6a8ac36e193bcb4508cdd2e3ddf3b3322c1b42bd7149f8939753b8a",
+      "enclosureURLSHA256": "4a5c69457296610835b512808168c52cd8a331192e3e2c5f2ff423e767d7517c",
+      "feedAssetID": 821196678,
+      "feedSHA256": "811799428e9f3c5d8473611b89bc16c88020032ebdb51de46e8c391db707ec29",
+      "feedURLSHA256": "1a1e953883b3cf7d9e0b68e2882e7702ab887c86cbe977818a1f52f769aaf90f",
+      "host": "ab0baff6c1868200ff4e147028d9535806101bf7eb67c90cfd5f8aa6a78f38e0",
+      "planSHA256": "3729ff906f0fd95c83b599a7e6a5e714864019b65aa2d86d97aac4190b11a276",
+      "releaseID": 465967030,
+      "source": "4bc373e6052ab02d16082102aa01bf3c4ed9138b",
+      "targetAssetID": 821188520,
+      "tree": "2a34e89f54e3ee3ff0c03cd113076a879241945e8ed6a35b9abf2a2a9701ced5"
+    },
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "team": "ZB9D4T66QB",
+    "tree": "2a34e89f54e3ee3ff0c03cd113076a879241945e8ed6a35b9abf2a2a9701ced5"
+  },
+  "restart": {
+    "active": "d8cfec0a-4140-4de9-a447-68d09cf7da3f",
+    "config": "a98e893aa97388a0bd753f1d2be7eadc2995cda10b6e8b4169361406284b4bf1",
+    "data": {
+      "count": 4,
+      "digest": "4b767be9c71eb2424cd8ea21295e302029ccb10da4d8c32eed8c0e3da3e4a56f",
+      "personalFiles": 0
+    },
+    "generation": [
+      16777228,
+      3111757
+    ],
+    "generations": [
+      "d8cfec0a-4140-4de9-a447-68d09cf7da3f"
+    ],
+    "index": "176dc7db784cd9db62e32374d359ebe58decbd248a083b83530b52e28262277c",
+    "moduleState": {
+      "installed": {
+        "com.holdsnow.nearpane.lyrictile": {
+          "archive": "a3ce4c2568d97b43080ddbef0a9df736caaba740563c839d8978cd131bd41c94",
+          "bundleTree": "bbd5768f2be90b8c879cab06864f58a69f9dd926644d6e3cf514190eb0da922a"
+        }
+      },
+      "removed": []
+    },
+    "modules": [
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "pinned": true
+      },
+      {
+        "enabled": true,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "pinned": true
+      },
+      {
+        "enabled": false,
+        "id": "com.holdsnow.nearpane.desktop",
+        "pinned": true
+      }
+    ],
+    "preferences": {
+      "anyHost": {
+        "SUSendProfileInfo": false
+      },
+      "currentHost": {}
+    },
+    "root": [
+      16777228,
+      3111755
+    ]
+  },
+  "run": "8ba11b02-78f1-491a-871c-711827683ae5",
+  "schema": 1,
+  "sparkle": {
+    "archiveSHA256": "e1fe66f5d6a8ac36e193bcb4508cdd2e3ddf3b3322c1b42bd7149f8939753b8a",
+    "archiveSignatureVerified": true,
+    "feedEndpoint": "signedEngineeringHTTPS",
+    "feedSHA256": "811799428e9f3c5d8473611b89bc16c88020032ebdb51de46e8c391db707ec29",
+    "feedSignatureVerified": true,
+    "oldLive": {
+      "birthMicros": 194247,
+      "birthSeconds": 1796198297,
+      "bundleID": "com.holdsnow.nearpane.alpha",
+      "bundlePath": "/Applications/Nearpane.app",
+      "executablePath": "/Applications/Nearpane.app/Contents/MacOS/NearpaneHost",
+      "liveCDHash": "27d27a85b45ac4a2b73ea051c99fe4755a3d9ea4",
+      "liveSignatureValid": true,
+      "pid": 8015,
+      "uid": 501
+    },
+    "oldQuit": {
+      "birthMicros": 194247,
+      "birthSeconds": 1796198297,
+      "kernelWaitStatus": 0,
+      "normalRequestAccepted": true,
+      "pid": 8015
+    },
+    "publicKey": "4Z3wYEF+qLKWJF0QaAefYBWWUys7PaAW2dFANwLcmUI=",
+    "readyBuild": 108,
+    "readyHostCDHash": "27d27a85b45ac4a2b73ea051c99fe4755a3d9ea4",
+    "readyStatusAndInstallControl": true,
+    "readyVersion": "0.1.0",
+    "readyWindow": 36
+  },
+  "status": "PASS",
+  "uid": 501
+}
