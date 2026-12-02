@@ -2,9 +2,11 @@
 
 > **PR #16 的 0.1.0（108）尚未取得发行资格。** 11 月 30 日 Pro 已结束 R4 交接，Codex 继续在本 PR 开发。Pro 独立负责 PR #40 的 0.0.2（107）。
 >
-> 12 月 2 日 21:32（上海），Mac17,3 的标准路径仍安装已签 107。运行中的同 Bundle ID Host 是独立升级夹具的 100，PID 72881。两者的路径及签名已分别读回。105 的公开恢复包已完整回读，108 尚未启动实体交互。[现场安装与运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-and-install-2132.json)
+> 12 月 2 日 21:32 及 23:15（上海），Mac17,3 的标准路径仍安装已签 107。运行中的同 Bundle ID Host 是独立升级夹具的 100，PID 72881。两者的路径及签名已分别读回。105 的公开恢复包已完整回读，108 尚未启动实体交互。[现场安装与运行身份](../verification/independent-stage/r4-installation-coordination-20261202/runtime-and-install-2132.json)
 >
-> 108 最近一次签封来自 `90e5166c`。干净安装、从公开 101 和 105 覆盖升级、私有 Sparkle 升级已通过。较新的产品源码 `0fac1e7e` 在托管 Mac 完成 22 次选择及双确认，独立夹具随后观测到两原窗真实分屏；退出后第二扇仍在全屏 Space，完整宿主的分屏及归还仍待验证。调度修订 `01e69783` 已在云端完成三轮混合选择，15 次输入均获双确认，三原窗、全部 worker 和原九项 Space 清册完整归还。[实测时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) 后续崩溃、原资料重启、实体侧栏和手势均待取得对应证据。[签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [生命周期](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
+> 108 最近一次完整签封来自 `90e5166c`。同一成品的干净安装、从公开 101 和 105 覆盖升级及私有 Sparkle 升级均通过。`a3074b2d` 已构建完整 Release 和六件已签验收工具，正式整包签署遇到 Apple 时间戳错误，公证提交为零。发行工具已增加针对此错误的同对象有界重签。[最近完整签封](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) · [新签署故障与实际组件回读](../verification/independent-stage/r4-108-signing-a3074b2/README.md)
+>
+> 托管 Mac 在 `0fac1e7e` 完成 22 次选择及双确认。`01e69783` 的三轮混合选择共 15 次输入，三窗、全部 worker 和九项 Space 清册归还。原生分屏最新实读确认了两原窗的身份和分屏位置。第二窗退出后回到桌面 1，进入前所在的是桌面 12。完整宿主的原桌面归还、原 Host 崩溃与同资料重启、实体侧栏和两项物理手势仍待实证。[选择时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) · [第二窗返回的实际桌面](../verification/independent-stage/native-split-control-46904981579/manifest.json)
 
 ## 12 月 2 日接续
 

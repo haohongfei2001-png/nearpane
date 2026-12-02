@@ -36,5 +36,14 @@
   "r4HostStarted": false,
   "pidOwnershipInferred": false,
   "processesTerminated": 0,
-  "desktopInputsIssued": 0
+  "desktopInputsIssued": 0,
+  "repeatObservation": {
+    "startedAt": "2026-12-02T15:15:42Z",
+    "finishedAt": "2026-12-02T15:15:42Z",
+    "runtimeTargetAndSecuredMetadataEqual": true,
+    "ok": true,
+    "issued": false,
+    "installedBuild": "107",
+    "installedCDHash": "be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1"
+  }
 }
