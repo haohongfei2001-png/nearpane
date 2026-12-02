@@ -1173,7 +1173,8 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
                     "Signed gesture observation lacks the original Host, fixture and desktop returns")
             verify_worker_archive(worker, paths, root, package, verify_installed_worker, nonce=raw["fixtureNonce"], phase="product")
     require(host.get("cdhash") == package["app"]["hostCDHash"], "Gesture observer did not measure the signed Host CDHash")
-    require(raw.get("status") == "PASS" and raw.get("physicalContactSource") == "operatorAfterEachRoundTrip"
+    paired = raw.get("physicalContactSource") == "operatorAfterBothNativeRoundTrips"
+    require(raw.get("status") == "PASS" and (paired or raw.get("physicalContactSource") == "operatorAfterEachRoundTrip")
             and type(raw.get("syntheticInputs")) is int and raw["syntheticInputs"] == 0
             and type(raw.get("systemPreferenceWrites")) is int and raw["systemPreferenceWrites"] == 0
             and raw.get("preferencesUnchanged") is True and permissions.get("screenCapture") is True
@@ -1184,15 +1185,17 @@ def verify_physical_gestures(raw, package, root=None, paths=None):
             and (platform.get("model"), platform.get("os"), platform.get("build")) == ("Mac17,3", "27.0", "26A428")
             and platform.get("SIP") == "System Integrity Protection status: enabled.",
             "A signed candidate needs physical trackpad, original permissions and actual worker return receipts")
-    actions = ("desktopSwitch", "missionControl", "appExpose")
+    # Retain replay of the original desktop/sidebar observations from earlier candidates.
+    actions = ("desktopSwitch", "missionControl") if paired else ("desktopSwitch", "missionControl", "appExpose")
+    origins = ("sidebar",) if paired else ("desktop", "sidebar")
     cases, plan, operator = raw.get("cases", {}), raw.get("plan", {}), raw.get("operatorSettings", {})
-    require(set(cases) == {f"{origin}/{action}" for origin in ("desktop", "sidebar") for action in actions}
+    require(set(cases) == {f"{origin}/{action}" for origin in origins for action in actions}
             and set(plan) == set(operator) == set(actions) and "three" in operator.values(),
             "Missing original three-finger trackpad settings or required start regions")
     for key, case in cases.items():
         action = key.split("/")[1]
         if plan[action] == "DISABLED_BY_OPERATOR":
-            require(operator[action] == "off" and case.get("status") == "DISABLED_BY_OPERATOR",
+            require(not paired and operator[action] == "off" and case.get("status") == "DISABLED_BY_OPERATOR",
                     "Disabled gesture differs from the original operator setting")
             continue
         require(operator[action] in ("three", "four") and plan[action] == operator[action].upper()

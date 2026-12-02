@@ -64,6 +64,17 @@ class SuccessorTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.verify_physical_gestures(broken, package)
 
+        requested = ("desktopSwitch", "missionControl")
+        pair = dict(raw, physicalContactSource="operatorAfterBothNativeRoundTrips",
+                    plan={a: raw["plan"][a] for a in requested},
+                    operatorSettings={a: raw["operatorSettings"][a] for a in requested},
+                    cases={f"sidebar/{a}": raw["cases"][f"sidebar/{a}"] for a in requested})
+        release.verify_physical_gestures(pair, package)
+        with self.assertRaises(ValueError):
+            release.verify_physical_gestures(dict(pair, cases={"sidebar/desktopSwitch": pair["cases"]["sidebar/desktopSwitch"]}), package)
+        with patch.dict(pair["cases"]["sidebar/missionControl"], operatorConfirmed=False), self.assertRaises(ValueError):
+            release.verify_physical_gestures(pair, package)
+
     def test_tied_worker_must_verify_the_reviewed_release_host(self):
         import subprocess
         worker = Path("/tmp/test-worker")

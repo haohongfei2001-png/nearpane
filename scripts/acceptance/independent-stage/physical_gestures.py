@@ -392,6 +392,10 @@ def run(args, signed_session=None):
     report = {"status": "INCOMPLETE", "physicalContactSource": "operatorAfterEachRoundTrip",
               "overviewSubtypeSource": "operatorVisualConfirmationWithHostSignedDockOverviewWitness",
               "syntheticInputs": 0, "systemPreferenceWrites": 0, "qualificationGranted": False, "cases": {}}
+    actions = ("desktopSwitch", "missionControl") if signed_session else ACTIONS
+    origins = ("sidebar",) if signed_session else ("desktop", "sidebar")
+    if signed_session:
+        report["physicalContactSource"] = "operatorAfterBothNativeRoundTrips"
     observer = None
     raw = None
     witnessed_generations = set()
@@ -535,7 +539,7 @@ def run(args, signed_session=None):
         original, home = ready["initial"]["desktop"], ready["home"]
         report.update(hostPID=args.pid, hostBirth=ready["birth"], fixtureNonce=ready["nonce"],
                       trackpad=args.trackpad, initial=original, preferences=ready["preferences"])
-        report["cases"] = {o + "/" + a: {"status": "NOT_RUN"} for o in ("desktop", "sidebar") for a in ACTIONS}
+        report["cases"] = {o + "/" + a: {"status": "NOT_RUN"} for o in origins for a in actions}
         write(args.output / "result.json", report)
         opening = ready["initial"]
         if operator_plan:
@@ -595,7 +599,7 @@ def run(args, signed_session=None):
         report["opening"]["selectableFixtureGroups"] = controls
         report["operatorPhase"] = "normalOpeningReady"
         write(args.output / "result.json", report)
-        prefs = {a: ask("从该触控板的系统设置读取「" + NAMES[a] + "」的现行设置", ("off", "three", "four", "unknown")) for a in ACTIONS}
+        prefs = {a: ask("从该触控板的系统设置读取「" + NAMES[a] + "」的现行设置", ("off", "three", "four", "unknown")) for a in actions}
         report["operatorSettings"] = prefs
         if not any(c in ("three", "four") for c in prefs.values()):
             raise ValueError("operatorReportedNoEnabledGestureForMeasurement")
@@ -613,10 +617,13 @@ def run(args, signed_session=None):
             raise ValueError("normalOpeningChangedWhileConfirmingSettings")
         labels = {"upper-left": "左上", "upper-right": "右上", "lower-left": "左下", "lower-right": "右下",
                   "upper-center": "上方中部", "lower-center": "下方中部"}
-        print("真实侧栏中的夹具卡已确认。请手动选择其中一张。普通桌面的可用起点在" +
-              labels[fresh["blankDesktopRegion"]] + "空白处。等程序确认起点后再使用触控板。", flush=True)
-        for origin in ("desktop", "sidebar"):
-            for action in ACTIONS:
+        if signed_session:
+            print("请选择一张夹具卡，把指针留在侧栏。依次完成原生桌面切换和调度中心两次往返。", flush=True)
+        else:
+            print("真实侧栏中的夹具卡已确认。请手动选择其中一张。普通桌面的可用起点在" +
+                  labels[fresh["blankDesktopRegion"]] + "空白处。等程序确认起点后再使用触控板。", flush=True)
+        for origin in origins:
+            for action in actions:
                 record = report["cases"][origin + "/" + action] = {"status": plan[action]}
                 if plan[action] not in ("THREE", "FOUR"):
                     continue
@@ -663,11 +670,24 @@ def run(args, signed_session=None):
                 if cycle.state != "done":
                     record.update(status="UNCONFIRMED", lastStage=cycle.state)
                     raise ValueError("returnOrPhysicalObservationUnconfirmed")
+                if signed_session:
+                    record["status"] = "AWAITING_OPERATOR"
+                    write(args.output / "result.json", report)
+                    continue
                 confirmed = ask("请确认刚才确由本人从指定起点用该触控板按上述手指数操作，看到上述指定系统界面后返回，全程没有按键、合成或其他切换", ("yes", "no"))
                 record.update(operatorConfirmed=confirmed == "yes", status="PASS" if confirmed == "yes" else "UNCONFIRMED")
                 write(args.output / "result.json", report)
                 if confirmed != "yes":
                     raise ValueError("operatorDidNotConfirmPhysicalAction")
+        if signed_session:
+            observed_cases = [case for case in report["cases"].values() if case["status"] == "AWAITING_OPERATOR"]
+            if len(observed_cases) != len(actions):
+                raise ValueError("bothNativeGestureRoundTripsRequired")
+            confirmed = ask("请确认本人用已登记触控板依次完成桌面切换和调度中心往返，看到相应系统界面，期间均由手势操作", ("yes", "no"))
+            for case in observed_cases:
+                case.update(operatorConfirmed=confirmed == "yes", status="PASS" if confirmed == "yes" else "UNCONFIRMED")
+            if confirmed != "yes":
+                raise ValueError("operatorDidNotConfirmPhysicalAction")
         if sample("preferences") != ready["preferences"]:
             raise ValueError("gesturePreferencesChanged")
         report["status"] = "OBSERVED"
@@ -729,7 +749,7 @@ def run(args, signed_session=None):
                 and (not args.generation or report.get("generationUnchanged") is True)
                 and (not signed_session or report.get("profileIdentityUnchanged") is True)
                 and (not children or all(c.get("command") == "ownedWindowQuit" and c.get("exit") == 0 for c in report.get("fixtureExit", [])))
-                and len(cases) == 6 and any(c["status"] == "PASS" for c in cases)
+                and len(cases) == len(origins) * len(actions) and any(c["status"] == "PASS" for c in cases)
                 and all(c["status"] in ("PASS", "DISABLED_BY_OPERATOR") for c in cases)):
             report["status"] = "GESTURES_OBSERVED" if signed_session else "PASS"
         else:
