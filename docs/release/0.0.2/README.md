@@ -2,12 +2,12 @@
 
 ## Current state
 
-IN DEVELOPMENT / NATIVE VALIDATION. No 0.0.2 production release or update feed has been published. Original signed, notarized c5 and 26de candidates are preserved. The two desktop fixes are included in 26de and its complete native CI regression passed. A subsequently identified paused-seek recovery gap is being fixed before freezing the final candidate; ordinary signed fullscreen and minimized-window recovery still require their remaining direct checks.
+**HOLD / final signed candidate 67.** Product source `67dbc199de948c3a7a1b02cb0b0223470856b3ef` is committed and pushed on the original PR #40 branch. The unique current 0.0.2 (107) candidate is signed, notarized and installed, with exact-DMG clean-install/restart CI and the bounded real screenshot, attachment, fullscreen, history and module-lifecycle results recorded in [the current candidate record](FINAL-CANDIDATE-67.md). Private 100→107 installation is waiting for the user's macOS system authentication. Finder handoff, physical-trackpad feedback and the remaining named qualification scopes are still open. No Host107 production release, website switch or update-feed switch has occurred. Production105→107 belongs after GO and the formal feed, not before the prepublication gate.
 
 - Branch: `feature/0.0.2-experience-v24`; base: `5f0ad2d5c5363f1e3dffe1e86cc1e50ff1190861`.
 - Independent draft PR: https://github.com/haohongfei2001-png/nearpane/pull/40.
 - Confirmed production baseline: 0.0.1 (105), source `530027fb992a1f756993a199c39c6441d1095805`, merged PR #35; formal release `nearpane-v0.0.1`.
-- Public `https://nearpane.com/release.json` read back on 2026-12-01: GO, build 105; DMG SHA-256 `a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8`. The installed App remains 105; its process has now exited normally after the recovery investigation below.
+- Public `https://nearpane.com/release.json` read back on 2026-12-01: GO, build 105; DMG SHA-256 `a31d5d1728726a6ad397088627bb0685cdd4c9ba35a43109ea58200e6ca920c8`. This is the historical production baseline. The task now has the final107 candidate installed; its normal process was exited for the separate private100 upgrade rehearsal, as recorded in the current candidate record.
 - V2.4 implementation and design files are committed. Product qualification is recorded by individual native checks; this does not label the complete design or a public 107 package as already verified.
 - Unpublished candidate build: 107. Build 106 is used by a separate unpublished R4 0.1.0 engineering candidate. PR #16 and its branch remain separate.
 - Distribution preset stays Music Board preinstalled/enabled for new users; Screenshot and Files optional; no experimental Spaces, Saytile or Notes in the public catalog.
@@ -31,7 +31,7 @@ The complete [V2.4 authority](../../../design/NEARPANE-VISUAL-AUTHORITY.md), [in
 
 Geometry is unified at 44pt thickness, 32pt controls, 6pt spacing/insets, 14pt radius, 44pt expanded header and 180ms motion. Fresh profiles and displays without a saved per-display record enable fullscreen tools. Existing per-display records preserve explicit choices; missing fullscreen fields in an existing record retain the legacy disabled interpretation. An empty display map is not a saved global opt-out. Explicit legacy capture opt-outs stay closed until a deliberate new choice. Existing scope exclusions and the owner-confirmed mature boards remain authoritative.
 
-## Current verification checkpoint — 2026-12-02 (Asia/Shanghai)
+## Earlier verification checkpoint — 2026-12-02 (superseded by the current candidate record)
 
 - Frozen source `c5beef23271085d1608b7901da2d30a40e24465e` produced an original Developer ID App, signed modules and stapled DMG. App, LyricTile and DMG notarization were accepted; Gatekeeper passed. [Original package and clean-install evidence](development-evidence/candidate-c5beef23-install-46691285569/review.md) preserves exact hashes, Apple receipts and limitations. The engineering draft is private; it is not the formal Host release.
 - CI [46691285569](https://github.com/haohongfei2001-png/nearpane/actions/runs/46691285569) installed that exact candidate on a fresh macOS 26 runner, completed the standard first-open confirmation, observed real launch and profile ownership, then verified normal exit, restart and retained module/profile state. Both exits had kernel status zero. The initial Open timeout is preserved; this does not qualify real playback, browser attachment, upgrade or first-time permission recovery.
