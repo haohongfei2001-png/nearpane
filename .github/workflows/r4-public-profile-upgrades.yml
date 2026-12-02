@@ -2,6 +2,7 @@ name: Original public profiles on the notarized R4 candidate
 on:
   workflow_call:
     inputs:
+      only_105: {required: false, type: boolean, default: false}
       observe_ordinary_105: {required: false, type: boolean, default: false}
       frozen_source: {required: true, type: string}
       install_draft: {required: true, type: string}
@@ -17,9 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {build: 101, prior: 51e81b81f07c683ff26b2f68cb7abdf07932e38e}
-          - {build: 105, prior: 530027fb992a1f756993a199c39c6441d1095805}
+        build: ${{ fromJSON(inputs.only_105 && '[105]' || '[101,105]') }}
     permissions:
       contents: write # GitHub requires push permission even to read an unpublished Release.
     steps:
@@ -33,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ${{ matrix.prior }}
+          ref: ${{ matrix.build == 105 && '530027fb992a1f756993a199c39c6441d1095805' || '51e81b81f07c683ff26b2f68cb7abdf07932e38e' }}
           path: build/original-lyrics
           persist-credentials: false
           sparse-checkout: |

@@ -153,6 +153,7 @@ def drive_viewport(reader, session, target, identity, window, raw, folder):
     requested = set()
     previous = 0
     seen = set()
+    latest = None
     while reader.poll() is None:
         upgrade.require(time.monotonic() < deadline, "Timed out waiting for public management observation")
         time.sleep(.25)
@@ -167,10 +168,24 @@ def drive_viewport(reader, session, target, identity, window, raw, folder):
             upgrade.require(row["hostPID"]==target["pid"] and row["window"]==window
                             and row["hostBirth"]==target["birthSeconds"]*1_000_000+target["birthMicros"]
                             and row["hostCDHash"]==identity["cdhash"], "Navigator lost original management page")
+            latest = row
             seen.update(c["module"] for c in row["controls"])
         previous = len(rows)
         if seen == {upgrade.MUSIC,upgrade.SPACES,upgrade.TRAY}:
             continue
+        if latest:
+            candidates = latest["visibleCandidates"]
+            missing = {upgrade.MUSIC,upgrade.SPACES,upgrade.TRAY} - seen
+            covered = {c["module"] for c in candidates if not c["originalTopWindow"]}
+            if missing <= covered:
+                # All missing controls are inside this exact window but covered by another surface.
+                # Reopen only our own ordinary Host once if a different app has taken the foreground.
+                if previous>=3 and latest["frontPID"] not in (0,target["pid"]) and "reopen" not in requested:
+                    requested.add("reopen")
+                    upgrade.require(session.live(identity) == target, "Host changed before reopening management")
+                    upgrade.cmd("/usr/bin/open", upgrade.APP)
+                    upgrade.dump(folder/"reopen.json",dict(window=window,target=target,priorFrontPID=latest["frontPID"]))
+                continue
         position = next((value for n,value in ((3,"middle"),(10,"end")) if previous>=n and value not in requested),None)
         if position:
             requested.add(position)

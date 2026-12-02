@@ -206,7 +206,7 @@ def archive_ordinary(evidence):
         return
     # Only the enrolled normal Host, its management page, and bounded samples are published.
     names = ("opening.json", "observations.json", "resources.jsonl", "navigation.json",
-             "scroll-middle.json", "scroll-end.json", "management.stdout", "management.stderr",
+             "scroll-middle.json", "scroll-end.json", "reopen.json", "management.stdout", "management.stderr",
              "management/OfficialModules.json", "management/Info.plist", "management/management-index.json",
              "management/closing-seal.json", "management/host-inventory.json", "management/management-reads.jsonl",
              "management/management-preset.json", "management/observer.stderr")

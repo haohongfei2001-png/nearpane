@@ -218,6 +218,7 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
         identity["uptime"] = ProcessInfo.processInfo.systemUptime
         return identity
     }
+    _ = NSApplication.shared.setActivationPolicy(.prohibited)
     let openingIdentity = try normalLaunch()
     func opened() throws -> (AXUIElement,AXUIElement,CGWindowID)? {
         guard let list = value(app,kAXWindowsAttribute) as? [AXUIElement] else { throw Refused("ordinaryManagementWindowsUnavailable") }
@@ -258,7 +259,9 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
             guard let raw = row[kCGWindowBounds as String] as? NSDictionary else { return false }
             return CGRect(dictionaryRepresentation:raw) != nil
         }) else { throw Refused("incompleteManagementStack") }
-        var controls = [Row]()
+        var controls = [Row](), candidates = [Row]()
+        let system = AXUIElementCreateSystemWide()
+        _ = AXUIElementSetMessagingTimeout(system,1)
         var counts = ["matchedID": 0, "insideWindow": 0, "topWindow": 0, "hitRead": 0, "ancestryMatch": 0]
         for item in members {
             guard let id = value(item,kAXIdentifierAttribute) as? String, let prefix = prefixes.first(where:id.hasPrefix) else { continue }
@@ -273,21 +276,39 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
                       let raw = row[kCGWindowBounds as String] as? NSDictionary, let box = CGRect(dictionaryRepresentation:raw) else { return false }
                 return box.contains(point)
             }
-            guard top?[kCGWindowOwnerPID as String] as? pid_t == pid, top?[kCGWindowNumber as String] as? UInt32 == win else { continue }
-            counts["topWindow", default: 0] += 1
-            var hit: AXUIElement?
-            guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(),Float(point.x),Float(point.y),&hit) == .success,
-                  var target = hit else { continue }
-            counts["hitRead", default: 0] += 1
-            var matched = false
-            for _ in 0..<24 {
-                var owner: pid_t = 0
-                guard AXUIElementGetPid(target,&owner) == .success, owner==pid else { break }
-                if CFEqual(target,item) { matched = true; break }
-                guard let raw = value(target,kAXParentAttribute), CFGetTypeID(raw)==AXUIElementGetTypeID() else { break }
-                target = raw as! AXUIElement
+            let topPID = (top?[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+            let topNumber = (top?[kCGWindowNumber as String] as? NSNumber)?.uint32Value
+            let exactWindow = topPID == pid && topNumber == win
+            var detail: Row = ["module":module,"identifier":id,"frame":rect(box),"originalTopWindow":exactWindow]
+            if let topPID {
+                detail["topPID"] = topPID
+                detail["topBundle"] = NSRunningApplication(processIdentifier:topPID)?.bundleIdentifier
             }
-            guard matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
+            detail["topNumber"] = topNumber
+            detail["topLayer"] = top?[kCGWindowLayer as String]
+            detail["topAlpha"] = top?[kCGWindowAlpha as String]
+            if exactWindow { counts["topWindow", default: 0] += 1 }
+            var hit: AXUIElement?, matched = false
+            let result = AXUIElementCopyElementAtPosition(system,Float(point.x),Float(point.y),&hit)
+            detail["hitError"] = result.rawValue
+            if result == .success, var target = hit {
+                var hitPID: pid_t = 0
+                if AXUIElementGetPid(target,&hitPID) == .success {
+                    detail["hitPID"] = hitPID
+                    detail["hitBundle"] = NSRunningApplication(processIdentifier:hitPID)?.bundleIdentifier
+                }
+                if exactWindow { counts["hitRead", default: 0] += 1 }
+                for _ in 0..<24 {
+                    var owner: pid_t = 0
+                    guard AXUIElementGetPid(target,&owner) == .success, owner==pid else { break }
+                    if CFEqual(target,item) { matched = true; break }
+                    guard let raw = value(target,kAXParentAttribute), CFGetTypeID(raw)==AXUIElementGetTypeID() else { break }
+                    target = raw as! AXUIElement
+                }
+            }
+            detail["originalControlHit"] = matched
+            candidates.append(detail)
+            guard exactWindow, matched, let role = value(item,kAXRoleAttribute) as? String else { continue }
             counts["ancestryMatch", default: 0] += 1
             controls.append(["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":win,"exactAXHit":true])
             seen.insert(module)
@@ -297,7 +318,8 @@ private func ordinaryManagement(_ arguments: [String]) throws -> Row {
         let sample: Row = ["schema":1,"event":"ordinaryManagementRead","nonce":nonce.uuidString,"hostPID":pid,"hostBirth":born,
             "hostCDHash":code,"hostExecutable":path,"window":win,"windowIdentifier":"nearpane-main-window",
             "windowRole":kAXStandardWindowSubrole,"management":"module-management","originalAX":true,"windowFrame":rect(screenFrame),
-            "start":start,"end":ProcessInfo.processInfo.systemUptime,"controls":controls,"controlCounts":counts]
+            "start":start,"end":ProcessInfo.processInfo.systemUptime,"controls":controls,"controlCounts":counts,"visibleCandidates":candidates,
+            "frontPID":NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0]
         FileHandle.standardOutput.write(try JSONSerialization.data(withJSONObject:sample,options:.sortedKeys)+Data([10]))
         count += 1
         if count >= 2 && seen==expected {

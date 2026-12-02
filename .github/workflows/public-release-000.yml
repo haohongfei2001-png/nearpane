@@ -15,7 +15,7 @@ on:
       validation_mode:
         description: Build source, or install one fixed notarized engineering draft
         type: choice
-        options: [candidate, installation-smoke, r4-installation-smoke, r4-sparkle-startup, r4-private-sparkle, r4-public-profile-upgrades]
+        options: [candidate, installation-smoke, r4-installation-smoke, r4-sparkle-startup, r4-private-sparkle, r4-public-profile-upgrades, r4-ordinary-105]
         default: candidate
       engineering_release_id:
         description: This repository's unpublished engineering Release ID (installation or private Sparkle)
@@ -182,11 +182,12 @@ jobs:
           key: ${{ steps.native-cache.outputs.cache-primary-key }}
 
   r4-public-profile-upgrades:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.validation_mode == 'r4-public-profile-upgrades' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.validation_mode == 'r4-public-profile-upgrades' || inputs.validation_mode == 'r4-ordinary-105') }}
     permissions: {contents: write}
     uses: ./.github/workflows/r4-public-profile-upgrades.yml
     with:
-      observe_ordinary_105: ${{ inputs.observe_ordinary_105 }}
+      only_105: ${{ inputs.validation_mode == 'r4-ordinary-105' }}
+      observe_ordinary_105: ${{ inputs.observe_ordinary_105 || inputs.validation_mode == 'r4-ordinary-105' }}
       frozen_source: ${{ inputs.expected_source }}
       install_draft: ${{ inputs.engineering_release_id }}
       dmg_asset: ${{ inputs.dmg_asset_id }}
