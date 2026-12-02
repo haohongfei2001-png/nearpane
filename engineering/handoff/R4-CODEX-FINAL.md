@@ -80,7 +80,7 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 46904981579 在 9a101f97 两次证明原 #55 的 retained AX 直接返回原 PID、窗口号和夹具标题，成功的当前应用 AXWindows 仅列原 #53。加入分屏前 #55 可见、正反归属原桌面 12。#53 回 12 后，原进程确认对仍在 13 的离屏全屏 #55 执行退出。全屏 13 消失且全局原清册恢复，#55 却回到既有桌面 1，原 frame 正确、当前桌面 12 不可见。三窗原位归还仍失败，未运行完整产品。[单项原件](../verification/independent-stage/native-split-control-46904981579/manifest.json)
 
-51598723 的独立分屏夹具会先核实相邻的原生全屏 Space，再以一次系统桌面快捷键进入，待原窗口真实可见后退出。46908175289 于 14:54:50–15:09:51 UTC 等待标准 runner，最终 runner ID 为 0、执行 0 步、附件 0 件。这一改变尚无运行读数。[作业原件](../verification/independent-stage/native-split-control-46908175289/job.json) · [平台调度结果](../verification/independent-stage/native-split-control-46908175289/annotations.json)
+51598723 的独立分屏夹具会先核实相邻的原生全屏 Space，再以一次系统桌面快捷键进入，待原窗口真实可见后退出。46908175289 于 14:54:50–15:09:51 UTC 等待标准 runner，最终 runner ID 为 0、执行 0 步、附件 0 件。这一改变尚无运行读数。[作业原件](../verification/independent-stage/native-split-control-46908175289/job.json) · [平台调度结果](../verification/independent-stage/native-split-control-46908175289/annotations.json) 同日 15:19:30 UTC，公开的同标签作业取得标准 runner 1000191535 并完成 7 步。随后只重跑上述原作业一次，SHA 保持 51598723。第 2 次尝试等待 15:29:02–15:44:03 UTC，runner ID、已执行步骤、附件仍均为 0；本样本已停止重试。进入原生全屏后的实际退出结果仍未知。[独立池分配记录](https://github.com/eunsoogi/orot/actions/runs/46911803597/job/143568960968) · [同一作业第 2 次尝试](../verification/independent-stage/native-split-control-46908175289/attempt-2/job.json) · [原始调度原因](../verification/independent-stage/native-split-control-46908175289/attempt-2/annotations.json)
 
 ## 12 月 1 日接续
 
