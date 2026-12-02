@@ -42,10 +42,43 @@ extension DesktopSnapshot {
 
         let workspace = native.rows.first(where: { $0.displayID == displayID })
             .flatMap { workspaceID(display: displayID, record: $0.recordID) }
-        guard !visible.isEmpty || workspace != nil, visible.allSatisfy({
-            $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil
-        }) else { return .unknown }
-        return .ordinary(workspace: workspace)
+        guard !visible.isEmpty || workspace != nil else { return .unknown }
+        if visible.allSatisfy({ $0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil }) {
+            return .ordinary(workspace: workspace)
+        }
+
+        // Stage Manager keeps small peripheral CG surfaces without matching AX
+        // windows. They must not indefinitely retain a prior fullscreen hold
+        // after a positively identified ordinary foreground window returns.
+        // This exception releases presentation only; it supplies no Space or
+        // window-management identity and does not alter the native branch above.
+        guard native.stageManagerEnabled == true,
+              let foreground = visible.min(by: { ($0.metadata?.frontToBack ?? -1) < ($1.metadata?.frontToBack ?? -1) }),
+              foreground.displayID == displayID, foreground.metadata?.fullScreen == false,
+              foreground.metadata?.isOnscreen == true, foreground.metadata?.onActiveDesktop == true,
+              fullscreenSampleIdentity(foreground) != nil,
+              visible.allSatisfy({
+                  ($0.metadata?.fullScreen == false && fullscreenSampleIdentity($0) != nil) ||
+                      isPeripheralStageManagerSurface($0, behind: foreground, on: display)
+              }) else { return .unknown }
+        return .ordinary(workspace: nil)
+    }
+
+    private func isPeripheralStageManagerSurface(_ window: WindowObservation, behind foreground: WindowObservation,
+                                                  on display: DisplayObservation) -> Bool {
+        guard window.displayID == display.id, window.confidence == .unknown,
+              let m = window.metadata, let front = foreground.metadata,
+              m.pid > 0, m.number > 0, (m.launchMicroseconds ?? 0) > 0,
+              m.frontToBack > front.frontToBack, m.isOnscreen == true, m.onActiveDesktop == true,
+              m.element == nil, m.axFrame == nil, m.axStandardWindowNumber == nil,
+              m.fullScreen == nil, m.minimized == nil, m.fullscreenToolbarOwner == nil else { return false }
+        let frame = m.globalFrame.geometry, screen = display.frame.geometry
+        let limit = min(240, min(screen.width, screen.height) / 4)
+        guard frame.isValid, frame.width <= limit, frame.height <= limit,
+              screen.intersection(frame) == frame, frame.intersection(front.globalFrame.geometry) == nil else { return false }
+        // A small central work window is still unknown. Only the outer side
+        // bands qualify; size alone does not identify a thumbnail or its owner.
+        return frame.maxX <= screen.x + limit || frame.x >= screen.maxX - limit
     }
 
     private func fullscreenSampleIdentity(_ window: WindowObservation) -> ManagedWindowID? {

@@ -115,6 +115,60 @@ struct DesktopFullscreenObservationTests {
         }
     }
 
+    @Test func ordinaryReturnWithStageManagerPeripheralSurfacesKeepsUnknownWorkWindowsConservative() throws {
+        let display = DisplayObservation(id: "desktop", frame: .init(width: 1920, height: 1080),
+            rotationDegrees: 0, backingScale: 2, usable: .init(y: 30, width: 1920, height: 1050))
+        let frame = SurfaceRect(x: 140, y: 173, width: 980, height: 752), token = UUID()
+        func ordinary(z: Int = 0) -> WindowObservation {
+            .init(id: "ordinary-music", displayID: display.id, bounds: frame,
+                membership: .unknown, confidence: .corroboratedMetadata,
+                metadata: .init(number: 131928, pid: 71702, launchMicroseconds: 995, element: token,
+                    globalFrame: frame, frontToBack: z, minimized: false, fullScreen: false,
+                    axFrame: frame, isOnscreen: true, axStandardWindowNumber: 131928, onActiveDesktop: true))
+        }
+        let main = ordinary()
+        // Exact shapes from the installed 5a70 reader's post-fullscreen sample.
+        let shapes: [SurfaceRect] = [
+            .init(x: 1792, y: 114, width: 112, height: 163), .init(x: 1761, y: 285, width: 143, height: 170),
+            .init(x: 1692, y: 512, width: 7, height: 4), .init(x: 1692, y: 509, width: 108, height: 127),
+            .init(x: 1751, y: 475, width: 154, height: 144), .init(x: 1821, y: 657, width: 84, height: 149),
+            .init(x: 1742, y: 805, width: 146, height: 191), .init(x: 1757, y: 805, width: 148, height: 191)
+        ]
+        func surface(_ shape: SurfaceRect, index: Int = 0, z: Int = 1) -> WindowObservation {
+            .init(id: "surface-\(index)", displayID: display.id, bounds: shape,
+                membership: .unknown, confidence: .unknown,
+                metadata: .init(number: UInt32(index + 100), pid: 300, launchMicroseconds: 996, element: nil,
+                    globalFrame: shape, frontToBack: z, minimized: nil, fullScreen: nil,
+                    isOnscreen: true, onActiveDesktop: true))
+        }
+        let peripheral = shapes.enumerated().map { surface($0.element, index: $0.offset, z: $0.offset + 1) }
+        func snapshot(_ windows: [WindowObservation], stage: Bool = true) -> DesktopSnapshot {
+            let request = DesktopReadRequest(session: UUID(), revision: 2, parentPID: 101,
+                fixtureWindows: nil, anchors: [], experimentalSpaces: false)
+            return .observed(request, from: fixture.date, to: fixture.date, build: "fixture", topology: "one",
+                consistent: true, separateSpaces: true, displays: [display], scopes: [], windows: windows,
+                evidence: .init(population: .workWindows, accessibility: .available, spaces: .disabled,
+                    rows: [], windowLimitReached: false, beganUptime: 40, endedUptime: 41, stageManagerEnabled: stage))
+        }
+        let sample = snapshot([main] + peripheral)
+        let returned = observe(sample, display: display.id)
+        #expect(sample.isStructurallyValid && returned == .ordinary(workspace: nil))
+        #expect(sample.windows == [main] + peripheral)
+        #expect(peripheral.allSatisfy { ManagedWindowID($0) == nil && !$0.canWitnessCurrentSpace })
+        #expect(!sample.capabilities.spaceSwitching && !sample.capabilities.windowActivation)
+        var transition = FullscreenTransitionCoordinator()
+        transition.observe(.init(session: sample.sessionID, revision: 1, validUntil: 52,
+            observation: .native(window: .init(pid: 71702, launch: 995, number: 131928, element: token))), uptime: 40)
+        transition.observe(.init(session: sample.sessionID, revision: 2, validUntil: 52, observation: returned), uptime: 42)
+        #expect(transition.phase == .ordinary && transition.returnEvidence == .unconfirmedSource)
+
+        #expect(observe(snapshot([main] + peripheral, stage: false), display: display.id) == .unknown)
+        for bounds in [display.frame, SurfaceRect(x: 1200, y: 400, width: 180, height: 160)] {
+            #expect(observe(snapshot([main, surface(bounds)]), display: display.id) == .unknown)
+        }
+        #expect(observe(snapshot([ordinary(z: 1), surface(shapes[0], z: 0)]), display: display.id) == .unknown)
+    }
+
     @Test func invalidatedPermissionAndLateOrTransientReadCannotAuthorizeAnOverlay() {
         let full = window(full: true)
         var snapshot = fixture.sample([full])
