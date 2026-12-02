@@ -74,6 +74,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 随后，原第二窗的退出只接受已配对的两次实读、第一窗回到原桌面和第二窗仍处于同一原生全屏的证据；恢复焦点前还须核实两窗实际归属及完整清册。针对该修正的 46891740477 在托管平台等待 15 分钟后被取消，runner ID 为 0、执行步骤及附件均为 0。此轮没有窗口操作或产品结论。源码 a3074b2d 已把实际面板的可见组和挂起组的几何与命中读数接入原混合选择末端。[调度原件](../verification/independent-stage/native-split-control-46891740477/job.json) · [GitHub 原始原因](../verification/independent-stage/native-split-control-46891740477/annotations.json)
 
+标准 xcode-27 作业 46901704289 在 4103487f 上实测，原窗 #51、#53 在 Space 13 两次完成系统分屏，#51 回到原桌面 12 的原 frame 并两读通过。#53 的进程身份、全屏原 frame、offscreen 和正向归属 [13] 仍可读取；原 AX 对象两项状态读取返回 0，但从当下应用窗口清单重新确认它失败，定向退出因此未发出。旧观察未分别保留清单返回码和原 AX 窗口号，无法判定清单是否遗漏 #53。最终三窗中两窗归还，完整清册未恢复；两夹具正常退出、CI 临时桌面清理通过。未执行产品生命周期。[原始记录](../verification/independent-stage/native-split-control-46901704289/manifest.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
