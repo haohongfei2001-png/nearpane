@@ -192,7 +192,7 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
                   (row[kCGWindowAlpha as String] as? NSNumber)?.doubleValue == 1) else { throw Refusal("pinnedWindowChangedOrNotVisible") }
         return expected
     }
-    static func consoleAndInput() throws {
+    static func consoleAndInput(requirePointerIdle: Bool = true) throws {
         let modifiers: CGEventFlags = [.maskAlphaShift, .maskShift, .maskControl, .maskAlternate, .maskCommand, .maskHelp, .maskSecondaryFn]
         guard let session = CGSessionCopyCurrentDictionary() as? [String: Any],
               (session[kCGSessionUserIDKey as String] as? NSNumber)?.uint32Value == getuid(),
@@ -204,6 +204,11 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
         else { throw Refusal("consolePermissionOrHeldInput") }
         for type: CGEventType in [.keyDown, .keyUp, .mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDragged,
                                   .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp, .scrollWheel] {
+            // Our private-source posts also reset the shared HID timers. The
+            // initial preflight requires all inputs quiet; an in-flight scroll
+            // excludes only its own event types from that shared-idle test.
+            // Key/button history and the held-input/console guards stay active.
+            if !requirePointerIdle && (type == .mouseMoved || type == .scrollWheel) { continue }
             guard CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: type) >= 0.25 else { throw Refusal("physicalInputRecentlyActive") }
         }
     }
@@ -472,12 +477,16 @@ private struct Refusal: Error { let reason: String; init(_ value: String) { reas
                                  mouseCursorPosition: point, mouseButton: .left) else { throw Refusal("scrollPlanMissing") }
         receipt["inputKind"] = "SIMULATED_PIXEL_PHASE_MOMENTUM"
         receipt["physicalTrackpad"] = false
+        receipt["initialQuietPreflight"] = true
+        receipt["inFlightSharedIdleExclusions"] = ["mouseMoved", "scrollWheel"]
+        receipt["inputObservationLimit"] = "Shared HID timers cannot distinguish concurrent same-position physical scrolling from injected scrolling; pointer movement returning between samples may also be missed. This is simulated input, not physical-trackpad qualification."
         receipt["scrollGestureComplete"] = false
         receipt["issued"] = true; receipt["postedEventCount"] = 0
         move.post(tap: .cghidEventTap)
+        receipt["positioningMovePosted"] = true
         Thread.sleep(forTimeInterval: 0.04)
         for event in prepared {
-            try r.host.validate(host: true); try consoleAndInput()
+            try r.host.validate(host: true); try consoleAndInput(requirePointerIdle: false)
             guard ProcessInfo.processInfo.systemUptime < r.expiresUptime,
                   CGEvent(source: nil)?.location == point,
                   let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { throw Refusal("scrollInterrupted") }

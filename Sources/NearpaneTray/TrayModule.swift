@@ -603,7 +603,7 @@ public final class TrayModule: HostModule {
         permissionInspection = inspection
         let result: AutomationPermissionState
         if let browser {
-            let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
+            let (availability, target) = TrayPermissionBrowserSelection.selectBrowser(browser)
             if let target { result = await owner.checkPermission(false, target.session) }
             else { result = availability ?? .unavailable }
         } else {
@@ -622,7 +622,7 @@ public final class TrayModule: HostModule {
         permissionRequest = request; permissionInspection = inspection
         let result: AutomationPermissionState
         if let browser {
-            let (availability, target) = NativeAutomationPermissionChecker.selectBrowser(expectedSession: nil, browsers: [browser])
+            let (availability, target) = TrayPermissionBrowserSelection.selectBrowser(browser)
             if let target { result = await owner.checkPermission(true, target.session) }
             else { result = availability ?? .unavailable }
         } else {

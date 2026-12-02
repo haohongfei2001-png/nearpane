@@ -1251,7 +1251,7 @@ final class HostAppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case NSWorkspace.activeSpaceDidChangeNotification:
             selectionService?.invalidateSelectionContext()
             modules?.stopWindowContentPreview(spaceChanged: true, reason: "active-space")
-            host?.invalidateDesktop()
+            host?.invalidateDesktop(settling: true)
         default:
             modules?.desktopWindowsChanged()
             host?.refreshAfterWindowChange()

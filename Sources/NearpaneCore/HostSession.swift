@@ -53,6 +53,8 @@ public final class HostSession {
     public let isPublicRelease: Bool
     @ObservationIgnored private var refreshGeneration: UInt64 = 0
     @ObservationIgnored private var desktopTask: Task<Void, Never>?
+    @ObservationIgnored private var desktopSettlingDeadline: TimeInterval = 0
+    @ObservationIgnored private var desktopSettlingReadsRemaining = 0
     @ObservationIgnored private var desktopPauses = Set<DesktopObservationPause>()
 
     public init(store: any ConfigurationStore, provider: (any DesktopObservationProvider)? = nil,
@@ -126,6 +128,8 @@ public final class HostSession {
     public func stop() {
         guard isRunning else { return }
         isRunning = false
+        desktopSettlingDeadline = 0
+        desktopSettlingReadsRemaining = 0
         panelContents = [:]
         glassPreviews.removeAll()
         fullscreenStatus.removeAll()
@@ -308,8 +312,15 @@ public final class HostSession {
     }
 
     /// Discard the prior topology before starting another read. No desktop actions are routed.
-    public func invalidateDesktop() {
+    public func invalidateDesktop(settling: Bool = false) {
         guard isRunning, provider is any LiveDesktopObservationProvider else { return }
+        // A native Space notification can precede stable CG/AX geometry. Keep
+        // the immediate read, then a bounded settling burst instead of making
+        // its first transient result wait for the normal five-second poll.
+        if settling {
+            desktopSettlingDeadline = ProcessInfo.processInfo.systemUptime + 4
+            desktopSettlingReadsRemaining = 3
+        }
         refreshGeneration += 1
         desktopTask?.cancel()
         bus.resetDesktopSession()
@@ -353,7 +364,11 @@ public final class HostSession {
         previous?.cancel()
         let live = provider is any LiveDesktopObservationProvider
         guard isRunning, desktopPauses.isEmpty, !live || !configuration.surfaceHidden,
-              needsDesktopObservation else { return }
+              needsDesktopObservation else {
+            desktopSettlingDeadline = 0
+            desktopSettlingReadsRemaining = 0
+            return
+        }
         desktopTask = Task { [weak self] in
             await previous?.value
             while !Task.isCancelled {
@@ -365,10 +380,21 @@ public final class HostSession {
                 }
                 guard !Task.isCancelled else { return }
                 await self?.refreshDesktop()
-                guard live, self != nil else { return }
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                guard !Task.isCancelled, live, let interval = self?.desktopRefreshInterval() else { return }
+                do { try await Task.sleep(for: interval) } catch { return }
             }
         }
+    }
+
+    private func desktopRefreshInterval() -> Duration {
+        guard desktopSettlingReadsRemaining > 0,
+              ProcessInfo.processInfo.systemUptime < desktopSettlingDeadline else {
+            desktopSettlingReadsRemaining = 0
+            desktopSettlingDeadline = 0
+            return .seconds(5)
+        }
+        desktopSettlingReadsRemaining -= 1
+        return .milliseconds(250)
     }
 
     public func refreshDesktop() async {
