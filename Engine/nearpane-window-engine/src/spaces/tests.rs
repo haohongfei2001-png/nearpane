@@ -1538,6 +1538,39 @@ fn late_or_incomplete_move_ack_never_starts_full_confirmation() {
 }
 
 #[test]
+fn timed_out_hide_ack_retains_the_original_for_worker_return() {
+    for scope_read in [1, 2] {
+        // The move took effect. Either the opening scope or the scope closing
+        // a positive membership read returns after the original deadline.
+        let (mut state, guard) = move_probe_fixture(true, MoveReadProbe {
+            desktop_costs: BTreeMap::from([(scope_read, Duration::from_millis(181))]),
+            ..Default::default()
+        });
+        let hide = request(1, HIDE, 2);
+        let lease = Lease::from(&hide).unwrap();
+        let witness = state.sys.bind(lease.window).unwrap();
+        let writes = state.sys.moved.len();
+        let destroyed = state.sys.destroyed.len();
+        let result = state.run(&hide, &guard);
+        assert_eq!((result.status, result.detail), (TIMEOUT, Why::Uncertain as u32));
+        assert_eq!(state.sys.move_read_probe.as_ref().unwrap().see_calls.get(), 0);
+        let parked = state.slots[&lease.slot].id;
+        let bound = &state.owned[&lease.window];
+        assert_eq!((bound.lease, bound.witness, bound.pending_target.get()), (lease, witness, Some(parked)));
+        assert_eq!(state.sys.windows[&1].1, parked);
+        assert_eq!(state.sys.moved.len(), writes + 1);
+        assert_eq!(state.sys.destroyed.len(), destroyed);
+
+        state.sys.move_read_probe = None;
+        assert_eq!(state.run(&launch_request(RELEASE_SPACES), &guard).status, PASS);
+        assert_eq!(state.sys.windows[&1].1, lease.slot.home.id);
+        assert_eq!(state.sys.moved.len(), writes + 2);
+        assert_eq!(&state.sys.destroyed[destroyed..], &[parked]);
+        assert!(state.owned.is_empty() && state.slots.is_empty());
+    }
+}
+
+#[test]
 fn first_and_second_positive_views_share_the_original_move_confirmation_deadline() {
     for (ack_ms, costs, expected_reads, elapsed_ms) in [
         (0, [325, 325, 0, 0], 2, 650),

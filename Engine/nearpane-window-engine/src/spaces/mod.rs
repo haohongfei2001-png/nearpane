@@ -10,7 +10,7 @@ mod installed;
 mod launch;
 mod read_timing;
 mod system;
-use read_timing::{MoveConfirmationTiming, ReadTiming};
+use read_timing::{AckShape, MoveConfirmationTiming, ReadTiming};
 type Id = [u8; 16];
 type Check<T> = Result<T, Fault>;
 type Rows = BTreeSet<u64>;
@@ -755,30 +755,41 @@ impl<P: Platform> State<P> {
         let mut timing = MoveConfirmationTiming::new(lease.window, target, started,
             DEADLINE, MOVE_CONFIRMATION_BUDGET);
         let mut missed = false;
+        let other = if hidden { lease.slot.home.id } else { sid };
+        let number = u64::from(lease.window.number);
+        let clock = || self.sys.now();
+        let scope = || { self.scope(c, lease.slot.home, top, a)?; a.observation() };
+        let occupant_shape = |rows: &Rows| AckShape::Reverse { count: rows.len(), window_present: rows.contains(&number) };
         // This acknowledgement is only Space placement, never an AX identity or
         // geometry proof. A late positive cannot establish timely placement.
         loop {
-            self.scope(c, lease.slot.home, top, a)?;
-            a.observation()?;
+            timing.begin_ack_attempt();
+            timing.ack_read("opening-scope", clock, scope, |_| AckShape::Scope)?;
             if self.sys.now() >= until {
                 self.failed = true;
                 return Err(Fault(TIMEOUT, Why::Uncertain));
             }
             let membership = (|| {
-                if self.sys.spaces(c, lease.window.number)? != Rows::from([target])
-                    || !self.sys.members(c, target)?.contains(&u64::from(lease.window.number)) {
+                let forward = timing.ack_read("window-spaces", clock,
+                    || self.sys.spaces(c, lease.window.number), |rows| AckShape::Forward {
+                        count: rows.len(), target_present: rows.contains(&target), source_present: rows.contains(&other),
+                    })?;
+                if forward != Rows::from([target]) {
                     return Err(unknown(Why::Membership));
                 }
-                let other = if hidden { lease.slot.home.id } else { sid };
-                if other != 0 && self.sys.members(c, other)?.contains(&u64::from(lease.window.number)) {
+                let target_members = timing.ack_read("target-members", clock, || self.sys.members(c, target), occupant_shape)?;
+                if !target_members.contains(&number) {
+                    return Err(unknown(Why::Membership));
+                }
+                if other != 0 && timing.ack_read("source-members", clock,
+                    || self.sys.members(c, other), occupant_shape)?.contains(&number) {
                     return Err(unknown(Why::Membership));
                 }
                 Ok(())
             })();
             match membership {
                 Ok(()) => {
-                    self.scope(c, lease.slot.home, top, a)?;
-                    a.observation()?;
+                    timing.ack_read("closing-scope", clock, scope, |_| AckShape::Scope)?;
                     let now = self.sys.now();
                     if now >= until {
                         self.failed = true;

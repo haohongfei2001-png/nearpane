@@ -1,6 +1,7 @@
 //! Bounded, opt-in timings of the existing read path. No extra native queries,
 //! deadlines or retries; an early return records the exact unfinished stage.
-use super::Window;
+use super::{Check, Fault, Window};
+use std::fmt;
 use std::fmt::Write;
 use std::io::Write as _;
 use std::time::{Duration, Instant};
@@ -62,6 +63,31 @@ impl Drop for ReadTiming {
 
 // One summary per issued move, including early returns. Full views remain
 // independently timed above; no polling iteration emits another stage record.
+pub(super) enum AckShape {
+    Scope,
+    Forward { count: usize, target_present: bool, source_present: bool },
+    Reverse { count: usize, window_present: bool },
+    Fault(Fault),
+}
+impl fmt::Display for AckShape {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Scope => f.write_str(r#"{"scopeAndAuthorityMatched":true}"#),
+            Self::Forward { count, target_present, source_present } =>
+                write!(f, r#"{{"spaceCount":{count},"targetPresent":{target_present},"sourcePresent":{source_present}}}"#),
+            Self::Reverse { count, window_present } =>
+                write!(f, r#"{{"windowCount":{count},"originalWindowPresent":{window_present}}}"#),
+            Self::Fault(Fault(status, why)) =>
+                write!(f, r#"{{"status":{status},"detail":{}}}"#, *why as u32),
+        }
+    }
+}
+struct AckRead {
+    stage: &'static str,
+    offset: Duration,
+    duration: Duration,
+    result: AckShape,
+}
 pub(super) struct MoveConfirmationTiming {
     enabled: bool,
     window: Window,
@@ -70,6 +96,8 @@ pub(super) struct MoveConfirmationTiming {
     acknowledgement_budget: Duration,
     confirmation_budget: Duration,
     acknowledged: Option<Duration>,
+    ack_attempts: u32,
+    first_ack_reads: Vec<AckRead>,
     full_view_attempts: u32,
     positive_full_views: u32,
     completed: bool,
@@ -77,9 +105,28 @@ pub(super) struct MoveConfirmationTiming {
 impl MoveConfirmationTiming {
     pub(super) fn new(window: Window, target: u64, began: Instant,
         acknowledgement_budget: Duration, confirmation_budget: Duration) -> Self {
-        Self { enabled: std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some(),
+        let enabled = std::env::var_os("NP_SPACES_LAUNCH_TRACE").is_some();
+        Self { enabled,
             window, target, began, acknowledgement_budget, confirmation_budget,
-            acknowledged: None, full_view_attempts: 0, positive_full_views: 0, completed: false }
+            acknowledged: None, ack_attempts: 0, first_ack_reads: Vec::with_capacity(if enabled { 5 } else { 0 }),
+            full_view_attempts: 0, positive_full_views: 0, completed: false }
+    }
+    pub(super) fn begin_ack_attempt(&mut self) {
+        self.ack_attempts = self.ack_attempts.saturating_add(1);
+    }
+    // Record only calls actually reached in the first attempt. Empty or partial
+    // arrays distinguish skipped queries from a returned empty native set.
+    pub(super) fn ack_read<T>(&mut self, stage: &'static str, now: impl Fn() -> Instant,
+        read: impl FnOnce() -> Check<T>, shape: impl FnOnce(&T) -> AckShape) -> Check<T> {
+        if !self.enabled || self.ack_attempts != 1 { return read(); }
+        let start = now();
+        let result = read();
+        let end = now();
+        self.first_ack_reads.push(AckRead { stage,
+            offset: start.saturating_duration_since(self.began), duration: end.saturating_duration_since(start),
+            result: match &result { Ok(value) => shape(value), Err(fault) => AckShape::Fault(*fault) },
+        });
+        result
     }
     pub(super) fn acknowledged(&mut self, now: Instant) {
         self.acknowledged = Some(now.saturating_duration_since(self.began));
@@ -100,11 +147,18 @@ impl Drop for MoveConfirmationTiming {
         let stage = if self.completed { "completed" }
             else if self.acknowledged.is_some() { "full-confirmation" }
             else { "membership-acknowledgement" };
-        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3}}}",
+        let duration = Instant::now().saturating_duration_since(self.began);
+        let mut reads = String::new();
+        for (i, read) in self.first_ack_reads.iter().enumerate() {
+            let _ = write!(reads, r#"{}{{"stage":"{}","startMS":{:.3},"durationMS":{:.3},"result":{}}}"#,
+                if i == 0 { "" } else { "," }, read.stage, read.offset.as_secs_f64() * 1000.0,
+                read.duration.as_secs_f64() * 1000.0, read.result);
+        }
+        let _ = writeln!(std::io::stderr().lock(), "{{\"event\":\"spacesMoveConfirmation\",\"window\":{},\"pid\":{},\"target\":{},\"completed\":{},\"finalStage\":\"{}\",\"acknowledgementMS\":{},\"acknowledgementBudgetMS\":{:.3},\"confirmationBudgetMS\":{:.3},\"fullViewAttempts\":{},\"positiveFullViews\":{},\"durationMS\":{:.3},\"acknowledgementAttempts\":{},\"firstAcknowledgementReads\":[{}]}}",
             self.window.number, self.window.pid, self.target, self.completed, stage, ack,
             self.acknowledgement_budget.as_secs_f64() * 1000.0,
             self.confirmation_budget.as_secs_f64() * 1000.0,
             self.full_view_attempts, self.positive_full_views,
-            Instant::now().saturating_duration_since(self.began).as_secs_f64() * 1000.0);
+            duration.as_secs_f64() * 1000.0, self.ack_attempts, reads);
     }
 }
