@@ -27,6 +27,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 101 和 105 的公开原版分别覆盖升级到签封源码 `4bc373e6` 的 108，两次启动均从原资料读取并正常退出。101 的六个资料文件摘要完全一致。105 的原始附件按空归还记录规则重放通过。105 的普通模块管理页另有四个控件被遮挡，尚待独立读回。[直接升级原件与重放结果](../verification/independent-stage/public-upgrades-46847350915/manifest.json)
 
+随后 105 单臂在原验收器中直接通过资料升级。管理页 175 次采样的 700 个 AX 控件中心均命中候选，CG 第一层为同一 Dock 表面；仍需确认控件的实际可见性。[105 单臂原件](../verification/independent-stage/ordinary-105-46852601159/manifest.json) 实体 Mac 于 17:53 再次读到同一 PID、出生时间和正在运行的 107 签名。对应 105 恢复 App 的独立代码签名检查、stapler 与 Gatekeeper 均通过。[运行 Host 的身份字段](../verification/independent-stage/r4-installation-coordination-20261202/installed-host.json) · [105 Gatekeeper 原件](../verification/independent-stage/r4-installation-coordination-20261202/original-105-gatekeeper.txt)
+
 在 46848636579，正式选择与黄钮恢复共走过 17 笔，三个原窗的 frame、双向归属与可访问性均已两次归还。第一次点击墙纸后，事件中的接收窗和指针下窗口号相同，后台普通组未恢复；本次未进入 Host 中断与原资料重启。产品现优先查询原事件指定的 Finder 桌面面，在相同坐标核实原进程、AX 对象、覆盖范围及普通文档遮挡。[墙纸事件与归还原件](../verification/independent-stage/product-lifecycle-46848636579/manifest.json)
 
 已从签封源码对应的 17 笔工程运行中恢复六种独立计时。九笔 warm 单窗的中位数依次为首次窗口变化 464.098 ms、整组可用 1189.895 ms、物理双确认 1293.540 ms、事务结束 1451.817 ms、保留任务结束 1451.674 ms、下次输入实际排队 13.831 ms。该组没有可归因的反馈呈帧样本。[逐笔计时、分母与原始时钟](../verification/independent-stage/product-lifecycle-46834186150/selection-timing.md)

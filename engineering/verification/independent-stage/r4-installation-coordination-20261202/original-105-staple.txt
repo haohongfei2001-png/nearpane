@@ -1,0 +1,2 @@
+Processing: /private/tmp/nearpane-r4-upgrade-from-public-105/staged/Nearpane.app
+The validate action worked!
