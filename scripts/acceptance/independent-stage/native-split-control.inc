@@ -94,6 +94,26 @@ static NSDictionary *splitPhysicalSample(NSDictionary *target,NSArray *pair,NSAr
     return sample;
 }
 
+// A picker Escape and an AppKit fullscreen toggle are independent writes. Sample
+// original identity and placement before deciding whether another write is due.
+static NSDictionary *waitSplitReturn(NSDictionary *target,NSArray *pair,NSArray *original,id originalAX) {
+    NSMutableArray *positives=[NSMutableArray array];NSDictionary *last=nil;
+    double end=NSProcessInfo.processInfo.systemUptime+3;
+    do {
+        NSDictionary *state=splitPhysicalSample(target,pair,original,NO),*window=observe(target,home.id,YES);
+        id ax=splitAX(target);
+        BOOL sameAX=ax&&CFEqual((__bridge CFTypeRef)ax,(__bridge CFTypeRef)originalAX);
+        BOOL ordinary=[state[@"currentCount"] isEqual:@1]&&[state[@"currentType"] isEqual:@0]&&
+            [state[@"current"] isEqual:@(home.id)]&&[state[@"currentUUID"] isEqual:[[NSUUID alloc] initWithUUIDBytes:home.uuid].UUIDString];
+        BOOL returned=sameAX&&ordinary&&[state[@"ownerFullscreen"] isEqual:@NO]&&[window[@"verified"] isEqual:@YES];
+        last=@{@"observed":state,@"window":window,@"sameOriginalAX":@(sameAX),@"originalHomeCurrent":@(ordinary)};
+        if(returned)[positives addObject:last];else [positives removeAllObjects];
+        if(positives.count==2)break;
+        pump(.06);
+    } while(NSProcessInfo.processInfo.systemUptime<end);
+    return @{@"returned":@(positives.count==2),@"readbacks":positives,@"last":last};
+}
+
 static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"originalInventory":original?:@[],@"home":@(home.id),@"observed":@NO} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
@@ -134,11 +154,27 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
             proof[@"cancel"]=nativePickerInput(@"cancelPicker",a,b,original);
     }
     proof[@"pairReadbacks"]=matching;
+    BOOL cancelIssued=[proof[@"cancel"][@"issued"] isEqual:@YES];
+    if(cancelIssued)proof[@"sourceAfterPickerCancel"]=waitSplitReturn(a,pair,original,aAX);
     NSMutableArray *exitRequests=[NSMutableArray array];
     for(NSDictionary *t in @[a,b])if(half&&originalNativeSplitSpace(t,original,t==a?aAX:bAX,t==a)==half&&[splitMemberState(t,pair)[@"fullScreen"] isEqual:@YES]){
+        if(cancelIssued && t==a){
+            // An Escape may still be returning the source from the chooser.
+            // Only a fully presented original window in the current sole native
+            // membership can now need an independent fullscreen exit.
+            NSDictionary *now=splitPhysicalSample(a,pair,original,NO);
+            NPStageWindow cg={0};CGRect screen=CGDisplayBounds(CGMainDisplayID());
+            if([proof[@"sourceAfterPickerCancel"][@"returned"] isEqual:@YES]||
+               ![now[@"currentCount"] isEqual:@1]||![now[@"current"] isEqual:@(half)]||![now[@"currentType"] isEqual:@4]||
+               ![now[@"windowForward"] isEqual:@[@(half)]]||![now[@"ownerFullscreen"] isEqual:@YES]||
+               np_stage_window([a[@"number"] unsignedIntValue],&cg)!=1||cg.pid!=[a[@"pid"] intValue]||
+               cg.birth!=[a[@"birth"] unsignedLongLongValue]||!cg.onboard||!cg.layer_zero||
+               fabs(cg.rect[0]-screen.origin.x)>2||fabs(cg.rect[1]-screen.origin.y)>2||
+               fabs(cg.rect[2]-screen.size.width)>2||fabs(cg.rect[3]-screen.size.height)>2)continue;
+        }
         BOOL issued=ownerCommand(t,@"fullscreen");
-        [exitRequests addObject:@{@"number":t[@"number"],@"acknowledged":@(issued)}];
-        if(issued)(void)waitOwnerState(t,@"fullScreen",NO);
+        [exitRequests addObject:@{@"number":t[@"number"],@"acknowledged":@(issued),
+            @"returnAfterRequest":waitSplitReturn(t,pair,original,t==a?aAX:bAX)}];
     }
     proof[@"exitRequests"]=exitRequests;proof[@"sourceAfterExit"]=splitPhysicalSample(a,pair,original,YES);
     if(paired)proof[@"reason"]=@"nativePairObserved";

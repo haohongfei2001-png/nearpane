@@ -2196,19 +2196,44 @@ import Security
             pickerCancellation = await splitInput("cancelPicker", targets: targets, nonce: nonce,
                                                   helper: helper, output: output, cohort: cohort, originalSpaces: originalSpaces)
         }
+        func splitReturn(_ target: Target) async -> [String: Any] {
+            var last = [String: Any]()
+            let reads = await waitForState([target], visible: [target.window.number], focus: nil, seconds: 3, allAtHome: true,
+                additionalProof: {
+                    let original = target.window.number == first.window.number ? sourceAX : siblingAX
+                    let sameAX = receiver(target).map { CFEqual($0, original) } == true
+                    var raw: CFTypeRef?
+                    let error = sameAX && AXUIElementSetMessagingTimeout(original, 0.12) == .success
+                        ? AXUIElementCopyAttributeValue(original, "AXFullScreen" as CFString, &raw) : .cannotComplete
+                    let full = error == .success && raw.map(CFGetTypeID) == CFBooleanGetTypeID() ? raw as? Bool : nil
+                    let home = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: target.home)
+                    return (sameAX && home && full == false, ["sameOriginalAX": sameAX, "originalHomeCurrent": home,
+                            "AXFullScreenError": error.rawValue, "AXFullScreen": full as Any? ?? NSNull()])
+                }, diagnostic: { last = $0 })
+            return ["returned": reads != nil, "readbacks": reads ?? [], "last": last]
+        }
+        let cancelIssued = pickerCancellation["issued"] as? Bool == true
+        let cancelReturn = cancelIssued ? await splitReturn(first) : nil
+        var exitRequests = [[String: Any]]()
         for target in [first, second] {
             guard let halfSpace, nativeMembership(target) == halfSpace, ownerFlag(target, "fullScreen") else { continue }
-            _ = await ownerCommand(target, action: "fullscreen", nonce: nonce)
-            let until = ContinuousClock.now.advanced(by: .seconds(6))
-            while ownerFlag(target, "fullScreen"), ContinuousClock.now < until {
-                try? await Task.sleep(for: .milliseconds(100))
+            if cancelIssued, target.window.number == first.window.number {
+                let screen = CGDisplayBounds(CGMainDisplayID())
+                guard cancelReturn?["returned"] as? Bool == false, currentDesktop()?.id == halfSpace,
+                      NPReadWindowSpacesIncludingHidden(target.window.number) as? [UInt64] == [halfSpace],
+                      let observed = cg(target.window.number), observed.pid == target.fixture.pid, observed.visible,
+                      abs(observed.frame.minX - screen.minX) <= 2, abs(observed.frame.minY - screen.minY) <= 2,
+                      abs(observed.frame.width - screen.width) <= 2, abs(observed.frame.height - screen.height) <= 2 else { continue }
             }
+            var issued = false
+            let ack = await ownerCommand(target, action: "fullscreen", nonce: nonce, onIssued: { issued = true })
+            exitRequests.append(["number": target.window.number, "issued": issued, "acknowledged": ack,
+                                 "returnAfterRequest": await splitReturn(target)])
         }
         let ordinary = await waitDesktop(first.home, seconds: 7)
-        let sourceReturn = ordinary ? await waitForState([first], visible: [first.window.number], focus: nil,
-                                                          seconds: 3, allAtHome: true) : nil
+        let sourceReturn = ordinary ? await splitReturn(first) : nil
         var ownerFocusCommandIssued = false, ownerFocusAcknowledged = false
-        if sourceReturn != nil, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
+        if sourceReturn?["returned"] as? Bool == true, originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: first.home),
            let inverse = NPReadCatalogSpaceWindowNumbers(first.home) as? [UInt32],
            inverse.filter({ $0 == first.window.number }).count == 1 {
             ownerFocusAcknowledged = await ownerCommand(first, action: "focus", nonce: nonce,
@@ -2219,8 +2244,10 @@ import Security
                     (handedBack && pair["status"] as? String == "BLOCKED" && returned != nil ? "BLOCKED" : "FAIL"),
             "reason": paired ? "nativeSplitViewMeasured" : pair["reason"] ?? "nativeSplitViewNotConfirmed",
             "tile": tile, "pair": pair, "pickerCancellation": pickerCancellation, "nativeFullScreenSpace": halfSpace ?? 0,
+            "sourceAfterPickerCancel": cancelReturn as Any? ?? NSNull(), "exitRequests": exitRequests,
             "inactiveWindowsHandedBack": handedBack, "sameNativeSpaceAndSplitGeometry": paired,
-            "halfObservations": halfReadbacks, "splitObservations": pairReadbacks, "sourceReturnBeforeOwnerFocus": sourceReturn ?? [],
+            "halfObservations": halfReadbacks, "splitObservations": pairReadbacks,
+            "sourceReturnBeforeOwnerFocus": sourceReturn?["readbacks"] as? [[String: Any]] ?? [],
             "ownerFocusCommandIssued": ownerFocusCommandIssued, "ownerFocusCommandAcknowledged": ownerFocusAcknowledged,
             "nativeAutomaticFocusSelection": "NOT_PROVEN", "focusedGroupResumedAfterOwnerFocusCommand": returned != nil,
             "returnObservations": returned?.observations ?? []]
@@ -2446,6 +2473,7 @@ import Security
 
     private static func waitForState(_ targets: [Target], visible: Set<UInt32>?, focus: Target?, seconds: Double,
                                      allAtHome: Bool = false, preservingFrames: Bool = true,
+                                     additionalProof: (() -> (confirmed: Bool, evidence: [String: Any]))? = nil,
                                      diagnostic: (([String: Any]) -> Void)? = nil) async -> [[String: Any]]? {
         let until = ContinuousClock.now.advanced(by: .milliseconds(Int64(seconds * 1000)))
         var consecutive = [[String: Any]]()
@@ -2504,11 +2532,15 @@ import Security
                     "focusedTimeoutSetError": sample.focusedTimeoutError as Any? ?? NSNull(), "verified": confirmed]
                 valid = valid && confirmed
             }
-            diagnostic?(["uptime": received, "windows": observations, "focus": focusRead, "verified": valid,
-                "readStart": sample.start, "readEnd": sample.end, "received": received])
+            var row: [String: Any] = ["uptime": received, "windows": observations, "focus": focusRead,
+                                      "readStart": sample.start, "readEnd": sample.end, "received": received]
+            if let proof = additionalProof?() {
+                valid = valid && proof.confirmed
+                row["additionalProof"] = proof.evidence
+            }
+            if let diagnostic { var item = row; item["verified"] = valid; diagnostic(item) }
             if valid {
-                consecutive.append(["uptime": received, "windows": observations, "focus": focusRead,
-                    "readStart": sample.start, "readEnd": sample.end, "received": received])
+                consecutive.append(row)
                 if consecutive.count == 2 { return consecutive }
             } else { consecutive.removeAll() }
             try? await Task.sleep(for: .milliseconds(60))
