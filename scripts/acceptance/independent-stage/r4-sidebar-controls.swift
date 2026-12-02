@@ -268,7 +268,14 @@ private func managementComposite(crop: CGRect, hostPID: pid_t, hostWindow: CGWin
     let total = Int(crop.width*crop.height), center = Int(crop.height)/2*Int(crop.width)+Int(crop.width)/2
     var changed = 0, centerDelta = 0
     for pixel in 0..<total {
-        let delta = (0..<3).map { abs(Int(observed[pixel*4+$0])-Int(withoutHost[pixel*4+$0])) }.max() ?? 0
+        let offset = pixel * 4
+        var delta = 0
+        for channel in 0..<3 {
+            let index = offset + channel
+            let observedChannel = Int(observed[index])
+            let excludedChannel = Int(withoutHost[index])
+            delta = max(delta, abs(observedChannel - excludedChannel))
+        }
         if delta >= 8 { changed += 1 }
         if pixel == center { centerDelta=delta }
     }
