@@ -17,6 +17,26 @@
 
 外部呈帧观测与 Host 采样关闭，本轮 12 个呈帧时钟均为 `null`。6 次组内切换成员均已确认准确焦点，但没有观察到窗口状态差异，对应的首次窗口变化均为 `null`。
 
+## 点击至整组可用的时间分布
+
+单窗和双窗切组时，桌面清册读取和 worker 请求占据三类已记录区间中的大部分。指定成员的总时长较短，但三类区间合计仅覆盖这段时间的 44.90%（逐笔覆盖率的中位数），其余时间无法由这三种日志归属。
+
+| 选择 | 笔数 | 点击至整组可用（ms） | 桌面清册原生读取（ms） | Host 原生窗口读取（ms） | worker 请求（ms） | 三类并集（ms） | 未归属（ms） | 并集占该笔总时长 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 单窗组 | 3 | 1643.887 | 467.532 | 143.187 | 382.559 | 929.062 | 666.140 | 61.01% |
+| 双窗组 | 3 | 1258.890 | 347.934 | 135.767 | 363.109 | 867.133 | 391.757 | 66.07% |
+| 指定成员 | 6 | 518.361 | 100.872 | 18.517 | 109.949 | 230.416 | 293.257 | 44.90% |
+
+复算时，从原件 `runtime/product/selection-timing.json` 取 `step` 以 `mixedSelection/` 开头的 12 笔。每笔的窗口从 `inputUptime` 起，到 `metrics.targetGroupUsableObserved.endUptime` 止。对 `runtime/product.stderr.log` 的 JSON 行取以下三个起止区间，含跨越该笔起点或终点的记录。
+
+- 桌面清册读取取 `desktopOverviewNativeTiming` 的 `beganUptime` 至 `endedUptime`。
+- Host 窗口读取取 `stageHostObservationCompleted` 的 `nativeBeganUptime` 至 `nativeEndedUptime`。
+- worker 请求取 `spacesHostLifecycle` 中 `phase == worker-request-exit` 的 `requestStartUptime` 至 `uptime`。
+
+将每个区间与该笔窗口求交，去除空段，按起点排序并合并重叠段。各类列取该类独占的时长，这 12 笔内三类之间的交叠均为零。用整个窗口减去三类并集得到未归属时间，用并集除以该笔窗口长度得到覆盖率。按步骤末段 `singleton`、`pair`、`otherMember` 与 `firstMember`（后两者合并）分组，各列独立取中位数。表内各列中位数不能相加还原一笔操作。区间记录的是同时在途的墙钟时间，其中可能包含等待，无法据此确定 CPU 耗时或因果关系。
+
+另用 `independentStageProduct/witness-read-completed` 作外层对照。以记录的 `uptime` 为终点、减去 `durationMS / 1000` 估算起点，同样逐笔裁剪并求并集。单窗、双窗、指定成员与完整 witness 读取相交的时长中位数约为 1106.542、708.225、144.992 ms，对应逐笔覆盖率中位数为 64.77%、61.41%、28.97%。该外层区间包含一部分上述原生读取；其记录时间和读取结束时间也有细微差异，因此单独列出。
+
 ## 同组指定成员的实际读取
 
 将每次实际请求的时间窗口与原 `focusConfirmation` scope UUID 对齐后，三轮各两笔的 witness 序号分别为 39–41、44–46，79–81、84–86，119–121、124–126。6 个 scope 内各有三次完整物理读取；每个 `stageSelectionVerificationBatch` 均记录两份原 post 和一份新读回及相同的三个序号。此后直到各自的任务结束再无额外 witness。上轮每笔在两次独立 post 后另做三次完整读取，本轮从五次减为三次。
