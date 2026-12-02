@@ -53,6 +53,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 目标 Mac 的公开 105 恢复 ZIP 另存于 `~/Library/Application Support/Nearpane Install Backups/0.0.1-105-public/Nearpane-0.0.1-105-arm64.zip`。写入后回读了全部 25,395,801 字节，与 105 最终发行清单的 SHA-256 一致。[105 正式清单](../../docs/release/0.0.1/FINAL.json)
 
+工程 Release `90e5166c` 的三轮受控混合选择共 12 个测量输入，全部取得两次物理确认。单窗、双窗、指定成员的整组可用中位数分别为 1630.126、1283.739、524.548 ms。三窗回到原位，全部 worker 创建的 Space 均已销毁，完整清册仍多出一个含两个 WindowServer 窗口的 type 3 Space 29，创建者未获证明。整轮为 INCOMPLETE，未采到反馈呈帧。[逐项时钟及原件](../verification/independent-stage/mixed-timing-46866995087/README.md)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
