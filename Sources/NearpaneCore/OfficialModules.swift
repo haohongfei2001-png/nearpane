@@ -29,7 +29,7 @@ public struct OfficialModuleCatalog: Codable, Sendable {
         switch build {
         case 101: version = "0.0.0"
         case PublicReleasePreset.r4Build: version = PublicReleasePreset.r4Version
-        case 102..<PublicReleasePreset.r4Build: version = "0.0.1"
+        case 102...105: version = "0.0.1"
         default: throw OfficialModuleError.catalog
         }
         guard format == 1, hostBuild == build, modules.count == expected.count,
@@ -324,7 +324,7 @@ public final class OfficialModuleStore {
             // This catalog is copied from the authenticated predecessor into the
             // new signed Host. The profile's receipt cannot supply its own pin.
             let source = migration.appendingPathComponent("PredecessorOfficialModules.json")
-            guard let predecessor, (102..<PublicReleasePreset.r4Build).contains(predecessor.build) else { throw OfficialModuleError.integrity }
+            guard let predecessor, (102...105).contains(predecessor.build) else { throw OfficialModuleError.integrity }
             try checkPath(source)
             let bytes = try Data(contentsOf: source)
             guard bytes.count <= 65536, SHA256.hash(data: bytes).map({ String(format: "%02x", $0) }).joined() == predecessor.catalogSHA256

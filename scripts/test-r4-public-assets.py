@@ -81,14 +81,17 @@ class R4Assets(unittest.TestCase):
                    "download": {"url": distribution.WEB + "/releases/download/" + release.TAG + "/" + name,
                                 "bytes": 512, "sha256": "2" * 64}}
         def resolve(root, pending):
-            heads = {"refs/heads/main": "1"*40, "refs/pull/35/head": "2"*40}
+            reservations = {row["reviewedRevision"]: row for row in pending}
+            heads = {"refs/heads/main": "1"*40}
+            heads.update({f"refs/pull/{row['pullRequest']}/head": revision for revision, row in reservations.items()})
             def read(commit, path):
                 if path == "website/release.json":
                     return json.dumps(website).encode()
                 if path.endswith("appcast.xml"):
                     return b'<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle"><channel><item><sparkle:version>101</sparkle:version><sparkle:shortVersionString>0.0.0</sparkle:shortVersionString></item></channel></rss>'
+                host = reservations.get(commit, {"reviewedBuild": 105, "version": "0.0.1"})
                 return plistlib.dumps(dict(CFBundleIdentifier="com.holdsnow.nearpane.host", CFBundleExecutable="NearpaneHost",
-                    CFBundleVersion="105", CFBundleShortVersionString="0.0.1"))
+                    CFBundleVersion=str(host["reviewedBuild"]), CFBundleShortVersionString=host["version"]))
             return heads, read
         tools = release.release_versions
         args = (release.ROOT,(version,build),resolve)

@@ -20,7 +20,7 @@ with patch.dict(os.environ, {"NEARPANE_PUBLIC_PRESET": "spaces-r4"}):
 
 class SuccessorTests(unittest.TestCase):
     def test_asset_names_are_disjoint_and_worker_is_module_owned(self):
-        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 106, "nearpane-v0.1.0"))
+        self.assertEqual((release.VERSION, release.BUILD, release.TAG), ("0.1.0", 108, "nearpane-v0.1.0"))
         self.assertEqual(len(release.MODULES), 3)
         self.assertEqual([m[0] for m in release.MODULES if m[3]], ["lyrics"])
         self.assertIn("NearpaneSpacesEngine", release.FORBIDDEN_HELPERS)
@@ -153,6 +153,11 @@ class SuccessorTests(unittest.TestCase):
         live = dict(version="0.1.0", build=release.BUILD, sources=rows)
         v.verify_predecessor(live, None)
         v.verify_predecessor(live, pin)
+        pending = dict(source="pendingHost", version="0.0.2", build=107)
+        v.verify_predecessor(dict(live, sources=rows + [pending]), pin)
+        for publication in ("publicWebsite", "publicFeed"):
+            with self.assertRaisesRegex(ValueError, "published predecessor"):
+                v.verify_predecessor(dict(live, sources=rows + [dict(pending, source=publication)]), pin)
         with self.assertRaises(ValueError):
             v.verify_predecessor(live, dict(version="0.0.1", build=102))
         rows[0] = dict(source="publicFeed", version="0.0.1", build=103)

@@ -39,10 +39,10 @@ python3 -B "$private_runner" check-inputs
 python3 -B "$private_runner" check-candidate --candidate "$candidate" --candidate-source "$frozen_source"
 ```
 
-在原仓库为此次工程验收单独准备一个保持 draft、prerelease 的 Release，target_commitish 为 106 候选完整提交，tag 为 `nearpane-engineering-r4-sparkle-0.1.0-106-<候选前12位SHA>`。起始只放这次公证的原 `Nearpane-0.1.0-106-arm64.zip`，其服务器 ID、大小与摘要将再次核对。准备程序在原有私有目录下新建 `r4-sparkle-*` 会话，原工程夹具与旧 Draft 保留。
+在原仓库为此次工程验收单独准备一个保持 draft、prerelease 的 Release，target_commitish 为 108 候选完整提交，tag 为 `nearpane-engineering-r4-sparkle-0.1.0-108-<候选前12位SHA>`。起始只放这次公证的原 `Nearpane-0.1.0-108-arm64.zip`，其服务器 ID、大小与摘要将再次核对。准备程序在原有私有目录下新建 `r4-sparkle-*` 会话，原工程夹具与旧 Draft 保留。
 
 ```sh
-session=/private/tmp/nearpane-auto-update-20261129/acceptance/r4-sparkle-106-run1
+session=/private/tmp/nearpane-auto-update-20261129/acceptance/r4-sparkle-108-run1
 python3 -B "$private_runner" stage --candidate "$candidate" --candidate-source "$frozen_source" --output "$session" \
   --release-id "$new_draft_id" --asset-id "$exact_zip_id" --identity "$developer_id" --notary-profile "$notary_profile"
 python3 -B "$private_runner" run --phase feed --plan "$session/plan.json" \

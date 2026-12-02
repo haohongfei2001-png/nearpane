@@ -693,7 +693,7 @@ def qualification_gate(output, *, prepublish):
 
 
 def previous_catalog(raw, version, build):
-    require(version == "0.0.1" and type(build) is int and 101 < build < BUILD, "Invalid predecessor release identity")
+    require(version == "0.0.1" and type(build) is int and 102 <= build <= 105, "Invalid predecessor release identity")
     require(0 < len(raw) <= 65536, "Unexpected predecessor catalog size")
     catalog = json.loads(raw)
     require(isinstance(catalog, dict) and catalog.get("format") == 1 and type(catalog.get("hostBuild")) is int and catalog["hostBuild"] == build,

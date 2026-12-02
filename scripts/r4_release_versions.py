@@ -124,6 +124,11 @@ def freeze_inventory(root, candidate, resolve=manifests):
 
 
 def verify_predecessor(inventory, pin, *, measured_revision=None):
+    for row in inventory["sources"]:
+        if row["source"] in ("publicWebsite", "publicFeed") and row["build"] < inventory["build"]:
+            require((row["version"], row["build"]) == ("0.0.0", 101)
+                    or (row["version"] == "0.0.1" and 102 <= row["build"] <= 105),
+                    "The published predecessor needs its signed module migration and direct upgrade verification")
     published = {r["build"] for r in inventory["sources"] if r["version"] == "0.0.1"
                  and r["source"] in ("publicWebsite", "publicFeed")}
     tracked = {r["build"] for r in inventory["sources"] if r["version"] == "0.0.1"}
