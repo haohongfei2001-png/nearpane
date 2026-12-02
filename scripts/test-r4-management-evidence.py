@@ -40,6 +40,17 @@ class OrdinaryManagement(unittest.TestCase):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 verify_reads(raw,self.nonce,self.code)
 
+    def test_only_the_original_pressable_module_deletion_link_is_accepted(self):
+        rows=deepcopy(self.reads)
+        control=rows[1]["controls"][0]
+        control.update(role="AXLink",identifier="module-delete-"+control["module"],pressActionAvailable=True)
+        verify_reads(rows,self.nonce,self.code)
+        for change in (dict(pressActionAvailable=False),dict(identifier="module-download-"+control["module"])):
+            invalid=deepcopy(rows)
+            invalid[1]["controls"][0].update(change)
+            with self.subTest(change=change),self.assertRaises(ValueError):
+                verify_reads(invalid,self.nonce,self.code)
+
     def test_original_display_pixels_show_the_control_beneath_a_dock_rectangle(self):
         rows=deepcopy(self.reads); row=rows[1]; row["controls"]=deepcopy(row["controls"]); control=row["controls"][0]
         control["topWindow"]=6

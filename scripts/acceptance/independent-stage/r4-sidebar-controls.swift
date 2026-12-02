@@ -24,9 +24,10 @@ private func stamp(_ pid: pid_t) -> UInt64 {
     try need(stamp(pid) == born && born > 0 && proc_pidpath(pid, &b, UInt32(b.count)) > 0 &&
              String(cString: b) == path && SecCodeCopyGuestWithAttributes(nil,
              [kSecGuestAttributePid as String: pid] as CFDictionary, [], &live) == errSecSuccess, "hostIdentity")
+    let signing: SecCSFlags = requirement == nil ? [] : SecCSFlags(rawValue:kSecCSSigningInformation)
     guard let live, SecCodeCheckValidity(live, [], requirement) == errSecSuccess,
           SecCodeCopyStaticCode(live, [], &code) == errSecSuccess, let code,
-          SecCodeCopySigningInformation(code, [], &info) == errSecSuccess,
+          SecCodeCopySigningInformation(code, signing, &info) == errSecSuccess,
           let hashData = (info as? Row)?[kSecCodeInfoUnique as String] as? Data,
           hashData.map({ String(format: "%02x", $0) }).joined() == hash, stamp(pid) == born else { throw Refused("liveCode") }
     return ["hostExecutable":String(cString:b),"hostCDHash":hashData.map { String(format:"%02x",$0) }.joined(),
@@ -325,6 +326,8 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
         try need(ps.terminationStatus == 0 && String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines) == path,
                  "ordinaryLaunchWithoutMeasurementArgumentsRequired")
         var identity = try verified(pid,born,path,code,rule)
+        try need(identity["team"] as? String == "ZB9D4T66QB" && identity["signingIdentifier"] as? String == identifier,
+                 "ordinaryDeveloperIdentityRequired")
         identity["command"] = String(data:data,encoding:.utf8)?.trimmingCharacters(in:.whitespacesAndNewlines)
         identity["uptime"] = ProcessInfo.processInfo.systemUptime
         return identity
@@ -440,6 +443,12 @@ private func soleDockSurface(_ rows:[Row], _ crop:CGRect, _ pid:pid_t, _ window:
                       try nodes(root,pid).contains(where:{ CFEqual($0,item) }) else { continue }
             }
             var control: Row = ["identifier":id,"module":module,"role":role,"frame":rect(box),"topWindow":topNumber ?? 0,"exactAXHit":true]
+            if role == "AXLink" {
+                var names: CFArray?
+                guard prefix == "module-delete-", AXUIElementCopyActionNames(item,&names) == .success,
+                      (names as? [String])?.contains(kAXPressAction) == true else { continue }
+                control["pressActionAvailable"] = true
+            }
             if let pixels { control["composite"]=pixels }
             controls.append(control)
             seen.insert(module)

@@ -75,8 +75,10 @@ def verify_reads(rows, nonce, code):
         x,y,width,height = rect(row["windowFrame"])
         for c in row["controls"]:
             module = c["module"]
+            known_role = c["role"] in ("AXButton","AXCheckBox","AXSwitch") or (
+                c["role"] == "AXLink" and c["identifier"] == "module-delete-"+module and c.get("pressActionAvailable") is True)
             require(module in IDS and c["identifier"] in {prefix+module for prefix in ("module-enabled-","module-download-","module-delete-")}
-                    and c["role"] in ("AXButton","AXCheckBox","AXSwitch") and c["exactAXHit"] is True,
+                    and known_role and c["exactAXHit"] is True,
                     "different module control or actual topmost AX receiver")
             verify_control_visibility(row,c)
             cx,cy,cw,ch = rect(c["frame"])
