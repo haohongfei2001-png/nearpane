@@ -19,6 +19,22 @@ import Testing
         #expect(scope([full]) == nil)
     }
 
+    @Test func returnedPanelRequiresTheOriginalOrdinaryDisplayAndUniqueHome() {
+        let scope = StageGroupScope(display: UUID(), nativeSpace: UUID())
+        let home: [String: Any] = ["id64": UInt64(12), "type": 0, "uuid": scope.nativeSpace.uuidString]
+        func matches(_ current: [String: Any], _ spaces: [[String: Any]], display: UUID? = nil) -> Bool {
+            let row: [String: Any] = ["Display Identifier": (display ?? scope.display).uuidString,
+                                      "Current Space": current, "Spaces": spaces]
+            return IndependentStageAcceptance.originalOrdinaryHome([row], scope: scope, home: 12)
+        }
+        #expect(matches(home, [home]))
+        #expect(!matches(home, [home, home]))
+        #expect(!matches(home, [home], display: UUID()))
+        #expect(!matches(home.merging(["type": 4]) { _, new in new }, [home]))
+        #expect(!matches(home.merging(["uuid": UUID().uuidString]) { _, new in new }, [home]))
+        #expect(!matches(home, [home.merging(["uuid": UUID().uuidString]) { _, new in new }]))
+    }
+
     @Test func pressureArmsUseTheFourActualEdgesAndOnlyTheOriginalProductPhase() {
         for edge in SurfaceEdge.allCases {
             let raw = "sidebarPressure" + edge.rawValue.capitalized

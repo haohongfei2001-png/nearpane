@@ -455,7 +455,8 @@ import Security
             }
             let burst = [.rapidSelection, .rapidTakeover].contains(productScenario) ? RapidStageSelectionEvidence() : nil
             @MainActor func selectR4(_ index: Int, group: UUID, visible: Set<UInt32>, phase: String,
-                                    exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false, heldMember: UUID? = nil) async throws {
+                                    exactMember: Bool = false, groupButtonOnly: Bool = false, requireSettlement: Bool = false, heldMember: UUID? = nil,
+                                    buttonDeadline: Double? = nil) async throws {
                 guard config.operatorRapid?.permits(config) != false else { throw Failure(reason: "operatorInputOrOriginalDesktopChanged") }
                 let target = targets[index]
                 var ids = Self.r4ButtonIdentifiers(pid: target.fixture.pid, number: target.window.number,
@@ -484,7 +485,7 @@ import Security
                     }
                     button = nil
                 } else {
-                    let search = await waitButton(ids, panel: controller.window)
+                    let search = await waitButton(ids, panel: controller.window, deadline: buttonDeadline)
                     button = search.button
                     if let diagnostic = search.diagnostic { report["lastR4ButtonSearch"] = diagnostic }
                 }
@@ -494,6 +495,7 @@ import Security
                 var route = "inProcessAccessibilityButton"
                 var selectedIdentifier: String?
                 if let button {
+                    if let buttonDeadline, ProcessInfo.processInfo.systemUptime >= buttonDeadline { throw Failure(reason: "returnedButtonDeadlineExpired") }
                     startedWrites = true
                     guard button.accessibilityPerformPress() else { throw Failure(reason: "realR4ButtonRefused") }
                     actualInputs += 1
@@ -504,8 +506,17 @@ import Security
                     startedWrites = true
                     guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedControllerChanged") }
                     let external = await pressR4Externally(ids, panel: panel, helper: helper, configuration: url,
-                                                          config: config, targets: targets, output: output, cohort: cohort)
+                                                          config: config, targets: targets, output: output, cohort: cohort, buttonDeadline: buttonDeadline)
                     report["lastExternalR4Press"] = external
+                    if let buttonDeadline {
+                        var proof = report["afterFullScreenR4Readiness"] as? [String: Any] ?? [:]
+                        proof["externalControl"] = external
+                        if let ready = external["controlReadyUptime"] as? Double, let original = proof["physicalReturnUptime"] as? Double {
+                            proof["physicalReturnToControlReadyMS"] = (ready - original) * 1000
+                            proof["controlReadyBeforeDeadline"] = ready >= original && ready < buttonDeadline
+                        }
+                        report["afterFullScreenR4Readiness"] = proof
+                    }
                     if external["issued"] as? Bool == false { startedWrites = priorWrites }
                     if external["issued"] as? Bool == true { actualInputs += 1 }
                     guard external["status"] as? String == "ISSUED", external["issued"] as? Bool == true,
@@ -1390,6 +1401,10 @@ import Security
             if currentDesktop()?.id == first.home {
                 try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeFullScreen")
             }
+            let originalPanel = controller.window
+            let originalPanelNumber = originalPanel.flatMap { UInt32(exactly: $0.windowNumber) }
+            var fullScreenReturnedAt: Double?
+            var enteredFullScreen = false
             if currentDesktop()?.id == first.home, await ownerCommand(first, action: "fullscreen", nonce: config.nonce) {
                 var entered = false
                 let enterDeadline = ContinuousClock.now.advanced(by: .seconds(6))
@@ -1406,6 +1421,8 @@ import Security
                 // Always unwind the owned window even when the sidebar observation failed.
                 if ownerFlag(first, "fullScreen") { _ = await ownerCommand(first, action: "fullscreen", nonce: config.nonce) }
                 let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 10)
+                enteredFullScreen = entered
+                fullScreenReturnedAt = returned?.observations.last?["received"] as? Double
                 report["nativeFullScreen"] = entered && yielded != nil && returned != nil ? "PASS" : "FAIL"
                 record("nativeFullScreen", ["realFullScreenSpace": entered, "inactiveWindowsReturnedToOriginalDesktop": yielded != nil,
                     "entryObservations": yielded ?? [],
@@ -1413,9 +1430,25 @@ import Security
                     "resumeObservations": returned?.observations ?? []])
             } else { report["nativeFullScreen"] = "BLOCKED" }
 
-            if let helper = config.systemHelper, currentDesktop()?.id == first.home {
+            if let helper = config.systemHelper, enteredFullScreen || currentDesktop()?.id == first.home {
                 guard cohort?.permitsHelper(helper) != false else { throw Failure(reason: "signedSystemHelperChanged") }
-                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeNativeSplitView")
+                var buttonDeadline: Double?
+                if enteredFullScreen {
+                    guard let returnedAt = fullScreenReturnedAt, let panel = originalPanel, let number = originalPanelNumber, number > 0 else {
+                        throw Failure(reason: "originalFullScreenReturnOrOrdinaryPanelUnavailable")
+                    }
+                    let deadline = returnedAt + 8
+                    let readiness = try await observeReturnedPanel(panel, number: number, controller: controller, panels: panels,
+                        modules: modules, feed: feed, display: r4Display, home: first.home, scope: scope,
+                        returnedAt: returnedAt, deadline: deadline)
+                    report["afterFullScreenR4Readiness"] = readiness
+                    guard readiness["panelReady"] as? Bool == true else {
+                        throw Failure(reason: "originalOrdinaryPanelDidNotReturnAfterFullScreen")
+                    }
+                    buttonDeadline = deadline
+                }
+                try await selectR4(0, group: firstGroup, visible: [first.window.number], phase: "beforeNativeSplitView",
+                                   buttonDeadline: buttonDeadline)
                 let split = await exerciseSplitView(targets, nonce: config.nonce, helper: helper, output: output,
                                                   feed: feed, panels: panels, panel: controller.window, scope: scope, cohort: cohort)
                 report["fullScreenSplitView"] = split["status"]
@@ -2387,9 +2420,63 @@ import Security
         return nil
     }
 
+    static func originalOrdinaryHome(_ rows: [[String: Any]]?, scope: StageGroupScope, home: UInt64) -> Bool {
+        guard home > 0, let rows, rows.count == 1, let row = rows.first,
+              (row["Display Identifier"] as? String).flatMap(UUID.init(uuidString:)) == scope.display,
+              let current = row["Current Space"] as? [String: Any], current["id64"] as? UInt64 == home,
+              current["type"] as? Int == 0, let spaces = row["Spaces"] as? [[String: Any]] else { return false }
+        let matching = spaces.filter { $0["id64"] as? UInt64 == home }
+        guard matching.count == 1, let original = matching.first, original["type"] as? Int == 0,
+              (original["uuid"] as? String).flatMap(UUID.init(uuidString:)) == scope.nativeSpace else { return false }
+        if let declared = current["uuid"] {
+            return (declared as? String).flatMap(UUID.init(uuidString:)) == scope.nativeSpace
+        }
+        return true
+    }
+
+    private static func observeReturnedPanel(_ panel: NSWindow, number: UInt32, controller: EdgeWindowController, panels: DisplayPanels,
+                                             modules: EmbeddedModules, feed: CurrentDesktopWindows, display: String, home: UInt64,
+                                             scope: StageGroupScope, returnedAt: Double, deadline: Double) async throws -> [String: Any] {
+        var proof: [String: Any] = ["physicalReturnUptime": returnedAt, "deadlineUptime": deadline, "originalPanel": number]
+        repeat {
+            let sameHome = originalOrdinaryHome(NPReadInventory() as? [[String: Any]], scope: scope, home: home)
+            let sample = feed.snapshot
+            let samePanel = controller.window === panel && UInt32(exactly: panel.windowNumber) == number
+            let onScreen = samePanel && panel.isVisible && visibleOriginalPanel(number, pid: getpid())
+            let dispatch = panels.stageDisposition == .ordinary && panels.windowDispatchEligible &&
+                NativeSidebarNavigation.shared.dispatchAvailable && modules.workRect?.permitsStageEngine(on: display) == true
+            let sampled = ProcessInfo.processInfo.systemUptime
+            let currentFeed = sample?.nativeIsFresh(now: .now, uptime: sampled) == true && sample?.native?.catalogComplete == true &&
+                sample.flatMap { lifecycleScope(displayID: display, home: home, scopes: $0.scopes) } == scope
+            let ready = sampled < deadline && sameHome && onScreen && dispatch && currentFeed
+            proof["lastSampleUptime"] = sampled
+            proof["physicalReturnToPanelSampleMS"] = (sampled - returnedAt) * 1000
+            proof["originalHome"] = sameHome
+            proof["samePanel"] = samePanel
+            proof["panelVisible"] = panel.isVisible
+            proof["panelOnScreen"] = onScreen
+            proof["ordinaryDispatch"] = dispatch
+            proof["currentFeed"] = currentFeed
+            proof["panelReady"] = ready
+            if ready || sampled >= deadline || Task.isCancelled { break }
+            try await Task.sleep(for: .milliseconds(60))
+        } while true
+        return proof
+    }
+
+    private static func visibleOriginalPanel(_ number: UInt32, pid: pid_t) -> Bool {
+        var original = number
+        guard let rows = NPReadVisibleWindowDescriptions(&original, 1) as? [[String: Any]], rows.count == 1,
+              let row = rows.first, row[kCGWindowNumber as String] as? UInt32 == number,
+              row[kCGWindowOwnerPID as String] as? pid_t == pid, let alpha = row[kCGWindowAlpha as String] as? Double,
+              alpha.isFinite, alpha > 0, let raw = row[kCGWindowBounds as String] as? NSDictionary,
+              let frame = CGRect(dictionaryRepresentation: raw), !frame.isEmpty, !frame.isInfinite else { return false }
+        return true
+    }
+
     private static func pressR4Externally(_ ids: Set<String>, panel: NSWindow, helper: String,
                                          configuration: URL, config: Configuration,
-                                         targets: [Target], output: URL, cohort: SignedStageProductCohort?) async -> [String: Any] {
+                                         targets: [Target], output: URL, cohort: SignedStageProductCohort?, buttonDeadline: Double? = nil) async -> [String: Any] {
         guard let first = targets.first, panel.isVisible, let number = UInt32(exactly: panel.windowNumber), number > 0,
               let host = try? NearpaneCore.OrdinaryProcessImage.read(getpid()) else {
             return ["status": "BLOCKED", "issued": false, "reason": "parentPanelIdentityUnavailable"]
@@ -2404,11 +2491,12 @@ import Security
         let stem = "r4-press-" + UUID().uuidString.lowercased()
         let requestURL = output.appendingPathComponent(stem + ".request.json")
         let resultURL = output.appendingPathComponent(stem + ".result.json")
-        let request: [String: Any] = ["schema": 1, "nonce": config.nonce.uuidString.lowercased(),
+        var request: [String: Any] = ["schema": 1, "nonce": config.nonce.uuidString.lowercased(),
             "configuration": configuration.resolvingSymlinksInPath().path, "result": resultURL.path,
             "host": ["pid": getpid(), "birth": host.launch, "executable": host.executable.path,
                      "device": UInt64(truncatingIfNeeded: host.device), "inode": UInt64(host.inode), "number": number],
             "identifiers": ids.sorted()]
+        if let buttonDeadline { request["buttonDeadlineUptime"] = buttonDeadline }
         let child = Process(); child.executableURL = binary; child.arguments = ["--press-r4", requestURL.path]
         let logURL = output.appendingPathComponent(stem + ".log"), errorURL = output.appendingPathComponent(stem + ".stderr.log")
         _ = FileManager.default.createFile(atPath: logURL.path, contents: Data())
@@ -2446,11 +2534,11 @@ import Security
 
     private typealias ButtonSearch = (button: (any NSAccessibilityProtocol)?, diagnostic: [String: Any]?)
 
-    private static func waitButton(_ ids: Set<String>, panel: NSWindow?) async -> ButtonSearch {
+    private static func waitButton(_ ids: Set<String>, panel: NSWindow?, deadline: Double?) async -> ButtonSearch {
         guard let panel else { return (nil, nil) }
-        let until = ContinuousClock.now.advanced(by: .seconds(5))
+        let until = min(ProcessInfo.processInfo.systemUptime + 5, deadline ?? .infinity)
         var last: ButtonSearch = (nil, nil)
-        while ContinuousClock.now < until {
+        while ProcessInfo.processInfo.systemUptime < until {
             last = button(ids, panel: panel)
             if last.button != nil { return last }
             try? await Task.sleep(for: .milliseconds(80))

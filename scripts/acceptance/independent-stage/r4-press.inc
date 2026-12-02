@@ -349,6 +349,15 @@ static int runR4Press(NSString *requestPath) {
             if(!reader){report[@"reason"]=@"windowNumberReaderUnavailable";break;}
             application=AXUIElementCreateApplication([host[@"pid"] intValue]);AXUIElementSetMessagingTimeout(application,.25f);
             double deadline=NSProcessInfo.processInfo.systemUptime+6;
+            id hostDeadline=request[@"buttonDeadlineUptime"];
+            if(hostDeadline){
+                if(CFGetTypeID((__bridge CFTypeRef)hostDeadline)!=CFNumberGetTypeID()||!isfinite([hostDeadline doubleValue])){
+                    report[@"reason"]=@"invalidReturnControlDeadline";break;
+                }
+                deadline=MIN(deadline,[hostDeadline doubleValue]);
+                report[@"buttonDeadlineUptime"]=@(deadline);
+                if(NSProcessInfo.processInfo.systemUptime>=deadline){report[@"reason"]=@"returnControlDeadlineExpired";break;}
+            }
             NSDictionary *selected=nil;NSString *selectedIdentifier=nil;CGRect frame=CGRectNull;
             NSString *framePath=[output stringByAppendingPathComponent:@"feedback-frames.jsonl"];
             BOOL armFrames=[config[@"productScenario"] isEqual:@"mixedSelection"] &&
@@ -489,6 +498,7 @@ static int runR4Press(NSString *requestPath) {
             // Give this one action its own bounded acknowledgement wait; a returned
             // error remains a failure and never permits rediscovery or another press.
             AXUIElementRef button=(__bridge AXUIElementRef)selected[@"element"];
+            if(hostDeadline)report[@"controlReadyUptime"]=@(NSProcessInfo.processInfo.systemUptime);
             report[@"actionTimeoutMS"]=@1000;
             AXError timeoutSet=AXUIElementSetMessagingTimeout(button,1.0f);
             report[@"actionTimeoutSetError"]=@(timeoutSet);
