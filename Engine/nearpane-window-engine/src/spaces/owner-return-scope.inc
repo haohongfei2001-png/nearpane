@@ -104,7 +104,9 @@ static BOOL ownerScopeMatches(NPOriginalOwnerScope *scope,AXUIElementRef app,AXU
         if((NSUInteger)count!=scope->spaces.count)return NO;
         for(int i=0;i<count;i++)if(inventory[i]!=[scope->spaces[(NSUInteger)i] unsignedLongLongValue])return NO;
     }
-    return [scope->baseline isEqual:ownerScopeCapture(scope,moved)] || ownerScopeRejected(scope->source,"changed-nontarget-footprint",0);
+    NSDictionary *current=ownerScopeCapture(scope,moved);
+    if(!current)return NO;
+    return [scope->baseline isEqual:current] || ownerScopeRejected(scope->source,"changed-nontarget-footprint",0);
 }
 
 // Host-side read before WAL and again immediately before submission. The

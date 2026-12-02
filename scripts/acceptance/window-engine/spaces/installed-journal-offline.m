@@ -119,6 +119,11 @@ int main(int argc, char **argv) {
       if (ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces)) return 9;
       extraSurfaceFixture = @[@{(id)kCGWindowNumber:@24}, background];
       if (ownerDescriptionUnion(base, @[original], base, across, reverse, 12, 100, lookupExtraSurfaces)) return 10;
+      NSSet *closing = [NSSet setWithArray:@[@30,@35]];
+      NSDictionary *delta = ownerListDelta(ids, closing, @[original, other, background], 100);
+      if (![delta isEqual:@{@"read":@"changed", @"removed":@2, @"added":@2, @"openingOriginalOwner":@2,
+                            @"openingOtherOwner":@1, @"absentFromOpeningDescriptions":@1}] ||
+          ![ownerListDelta(ids, nil, @[original, other], 100) isEqual:@{@"read":@"unavailable"}]) return 11;
       const void *duplicates[] = {(void *)12,(void *)12};
       CFArrayRef raw=CFArrayCreate(NULL,duplicates,2,NULL);
       BOOL rejected=ownerCensusIDs(raw)==nil;

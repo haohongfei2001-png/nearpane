@@ -131,6 +131,27 @@ static BOOL captureOwnerMembership(int32_t connection, NPStageOwnerAttachments *
     return YES;
 }
 
+// Only count changed IDs. A new or otherwise undescribed number has unknown
+// ownership. Never infer that it belongs to a foreign process.
+static NSDictionary *ownerListDelta(NSSet *before, NSSet *after, NSArray *openingRows, int32_t pid) {
+    if (!after) return @{@"read": @"unavailable"};
+    NSMutableSet *changed = [before mutableCopy], *added = [after mutableCopy];
+    [changed minusSet:after];
+    [added minusSet:before];
+    NSUInteger removed = changed.count;
+    [changed unionSet:added];
+    NSUInteger originalOwner = 0, otherOwner = 0;
+    for (NSDictionary *row in openingRows) {
+        NSNumber *number = row[(id)kCGWindowNumber];
+        if (![changed containsObject:number]) continue;
+        if ([row[(id)kCGWindowOwnerPID] intValue] == pid) ++originalOwner;
+        else ++otherOwner;
+    }
+    return @{@"read": @"changed", @"removed": @(removed), @"added": @(added.count),
+             @"openingOriginalOwner": @(originalOwner), @"openingOtherOwner": @(otherOwner),
+             @"absentFromOpeningDescriptions": @(changed.count - originalOwner - otherOwner)};
+}
+
 int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_t pid,
                                    uint64_t generation, NPStageOwnerAttachments *out) {
     if (!out) return -1;
@@ -159,12 +180,48 @@ int32_t np_stage_owner_attachments(int32_t connection, uint32_t original, int32_
         qsort(measured.surfaces, measured.surface_count, sizeof(NPStageOwnerSurface), compareSurfaceNumbers);
         if (!captureOwnerMembership(connection, &measured, reverse)) return -5;
         uint64_t closing[NP_STAGE_CATALOG_LIMIT];
-        if (np_stage_checked_inventory(connection, closing, NP_STAGE_CATALOG_LIMIT) != spaces ||
-            memcmp(measured.spaces, closing, spaces * sizeof(uint64_t)) ||
-            ![reverse isEqualToDictionary:ownerSpaceMembers(connection, &measured)] ||
-            ![opening isEqualToSet:ownerCGNumbers(kCGWindowListOptionAll)] ||
-            ![onscreen isEqualToSet:ownerCGNumbers(kCGWindowListOptionOnScreenOnly)] ||
-            ![across isEqualToSet:ownerVisibleAcrossSpaces()] || !same(connection) || birth(pid) != generation) return -6;
+        int closingCount = np_stage_checked_inventory(connection, closing, NP_STAGE_CATALOG_LIMIT);
+        if (closingCount <= 0 || closingCount != spaces || memcmp(measured.spaces, closing, spaces * sizeof(uint64_t))) {
+            if (getenv("NP_SPACES_LAUNCH_TRACE"))
+                fprintf(stderr,"{\"event\":\"spacesOwnerCensusClose\",\"window\":%u,\"phase\":\"managed-inventory\","
+                    "\"openingCount\":%d,\"closingCount\":%d}\n",original,spaces,closingCount);
+            return -6;
+        }
+        NSDictionary *closingReverse = ownerSpaceMembers(connection, &measured);
+        NSString *phase = nil;
+        NSNumber *changedSpace = nil;
+        NSSet *before = nil, *after = nil;
+        if (![reverse isEqualToDictionary:closingReverse]) {
+            phase = @"reverse-membership";
+            for (NSNumber *space in reverse) {
+                if (![reverse[space] isEqualToSet:closingReverse[space]]) {
+                    changedSpace = space;
+                    before = reverse[space];
+                    after = closingReverse[space];
+                    break;
+                }
+            }
+        } else if (![opening isEqualToSet:(after = ownerCGNumbers(kCGWindowListOptionAll))]) {
+            before = opening; phase = @"cg-all";
+        } else if (![onscreen isEqualToSet:(after = ownerCGNumbers(kCGWindowListOptionOnScreenOnly))]) {
+            before = onscreen; phase = @"cg-onscreen";
+        } else if (![across isEqualToSet:(after = ownerVisibleAcrossSpaces())]) {
+            before = across; phase = @"appkit-across-spaces";
+        }
+        BOOL connectionMatches = same(connection);
+        uint64_t closingBirth = birth(pid);
+        if (phase || !connectionMatches || closingBirth != generation) {
+            if (getenv("NP_SPACES_LAUNCH_TRACE")) {
+                NSDictionary *diagnostic = @{@"event": @"spacesOwnerCensusClose", @"window": @(original),
+                    @"phase": phase ?: @"owner-or-connection", @"space": changedSpace ?: NSNull.null,
+                    @"pid": @(pid), @"birth": @(generation), @"closingBirth": @(closingBirth),
+                    @"connectionMatches": @(connectionMatches),
+                    @"delta": phase ? ownerListDelta(before, after, allRows, pid) : NSNull.null};
+                NSData *json = [NSJSONSerialization dataWithJSONObject:diagnostic options:0 error:NULL];
+                if (json) fprintf(stderr, "%.*s\n", (int)json.length, (const char *)json.bytes);
+            }
+            return -6;
+        }
         *out = measured;
         return 1;
     } @catch (NSException *e) { return -7; } }
