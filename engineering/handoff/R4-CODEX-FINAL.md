@@ -15,6 +15,8 @@
 
 对原 owner 普查的收尾已区分读取失败和已证实的成员变化。Host 在原归还时限结束后新增一次逐窗 CG、双向归属与带返回码的 AX 读取。原两次物理证明继续独立判定。目录诊断会在复现跨点击变化时记录开闭两端的差异窗口。完整 108 Release 已在本机离线构建。干净安装和 101、105 资料升级共用同一私有草稿的冻结 DMG、Spaces ZIP 与签封清单；真实安装验收等待 108 签封。
 
+0.1.0（108）已在干净源码 `4bc373e6` 正式签名，歌词模块、Spaces 模块、App 与 DMG 四项公证通过，App、DMG 完成装订及 Gatekeeper 检查。签封后的 DMG 为 35,459,477 字节，SHA-256 为 `23c6185bc9c9d83b69dd9c82e95edbfbc24e1cd36c1d5eb9f8a96aa8b24eac45`。全部附件按签封清单的大小与哈希复核，验收夹具另行核对每个签名可执行文件。[108 签封清单](../verification/independent-stage/r4-108-signed-4bc373e6/package-verification.json) 当前产品发行判定为 HOLD。[同源码原生生命周期运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/46834186150)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
