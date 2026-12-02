@@ -55,6 +55,10 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 工程 Release `90e5166c` 的三轮受控混合选择共 12 个测量输入，全部取得两次物理确认。单窗、双窗、指定成员的整组可用中位数分别为 1630.126、1283.739、524.548 ms。三窗回到原位，全部 worker 创建的 Space 均已销毁，完整清册仍多出一个含两个 WindowServer 窗口的 type 3 Space 29，创建者未获证明。整轮为 INCOMPLETE，未采到反馈呈帧。[逐项时钟及原件](../verification/independent-stage/mixed-timing-46866995087/README.md)
 
+工程 Release `0fac1e7e` 完成 22 次真实选择及双确认。黄色按钮、墙纸、Mission Control 与原生全屏往返均通过。全屏退出确认后 7.105 ms 重新看见原面板，206.394 ms 读到原按钮可用并发出实按。随后向系统 Split View 菜单发送左半屏操作，原第二扇窗口没有取得配对。原窗 A0（53）仍在 Space 54，另两窗归还，五个 worker 均已关闭。临时桌面的清理未获证明，原 Host 崩溃与同资料重启尚未执行。[本轮完整原件](../verification/independent-stage/product-lifecycle-46867444484/manifest.json)
+
+19:30 只读核对标准路径已由 PR #40 的下一代 107 占用。PID 63306、出生值 1796209502.092736、签名源码 `67dbc199`、运行 CDHash `be82f894cbf7f78e5156e8d31a1d5e6ab7fe33c1`。108 尚未在这台 Mac 开始实体交互。[进程与签名回读](../verification/independent-stage/r4-installation-coordination-20261202/installed-host-evening.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
