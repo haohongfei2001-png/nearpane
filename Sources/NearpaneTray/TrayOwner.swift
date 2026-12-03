@@ -312,8 +312,8 @@ final class TrayOwner {
                 // update must wait for it, just as it waits for an accepted drop.
                 workCount += 1
                 Task {
-                    defer { endWork() }
-                    await importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
+                    defer { self.endWork() }
+                    await self.importCapture(capture.sourceURL, directory: output, source: source, issueRevision: issueRevision)
                 }
             }
             controller.onCaptureVisibilityChanged = { [weak self] in self?.exposureChanged($0) }
