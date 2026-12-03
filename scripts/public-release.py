@@ -883,7 +883,9 @@ def main():
     notary = sub.add_parser("notarize"); notary.add_argument("output", type=Path)
     notary.add_argument("--keychain-profile", required=True); notary.add_argument("--identity", default="installed-product")
     gate = sub.add_parser("gate"); gate.add_argument("output", type=Path); gate.add_argument("--acceptance", type=Path, required=True)
-    gate.add_argument("--prepublish", action="store_true", help="Permit only the final website download readback to remain NOT_RUN; never returns GO")
+    gate.add_argument("--prepublish", action="store_true",
+                      help="Permit only the final website download readback to remain NOT_RUN; "
+                           "keep any supported PARTIAL decision explicit; never returns GO")
     args = parser.parse_args()
     if args.operation == "prepare": result = prepare(args.app.resolve(), args.output.absolute(), args.identity,
         args.reuse_riftlet_from.resolve() if args.reuse_riftlet_from else None,
