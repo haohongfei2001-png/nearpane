@@ -8,6 +8,8 @@
 >
 > 托管 Mac 在 `0fac1e7e` 完成 22 次选择及双确认。`01e69783` 的三轮混合选择共 15 次输入，三窗、全部 worker 和九项 Space 清册归还。独立原生分屏在 `95b43b16` 通过三组实测，共四次进入、退出和原位归还，含同一对原窗连续重配对。完整宿主的原桌面归还、原 Host 崩溃与同资料重启、实体侧栏和物理手势仍待实证。[选择时钟与清理](../verification/independent-stage/mixed-timing-46873660495/README.md) · [修复前第二窗误返桌面 1](../verification/independent-stage/native-split-control-46904981579/manifest.json) · [三组原生分屏及归还](../verification/independent-stage/native-split-series-47083748236/manifest.json)
 
+> 12 月 3 日，工程 Release `95b43b16` 的完整宿主取得 13 次选择双确认。第 14 次为拆组前选择 A1。原 worker 对已隐藏窗口 55 的被动健康读在 AXWindows 下标 0 取窗口号时返回 `-25201`，随后进入只归还状态。原三窗两次回到 home 12、保留原框，两名 worker 和两夹具退出，临时桌面已清理。黄色恢复与后续生命周期此次未执行。修正 `6d034f06` 限于这类列表缺读与已正向核实的原接收者，仍须在原 650 ms 内取得两次完整证明。作业 47089460278 已启动该源码的完整宿主验证。[失败原件及清理](../verification/independent-stage/product-lifecycle-47084502035/README.md) · [修正后的工程运行](https://github.com/haohongfei2001-png/nearpane/actions/runs/47089460278)
+
 ## 12 月 2 日接续
 
 原 PR 已接入 main `5f0ad2d5` 的 V2.4 宪章与视觉裁决。官网和正式更新源均为 0.0.1（105）。PR #40 的 0.0.2（107）已进入候选测试。R4 预设现为 **0.1.0（108）**，冻结器实际读到公开 build 105、待发 build 107。已在 Mac17,3 上创建并从同一 Keychain 项再次打开 108 实体资格公钥。此次 36 项定向 Swift 回归和 15 项发行工具测试通过。[版本清册与模块回归](../verification/independent-stage/release-108-reservation/inventory.json)
