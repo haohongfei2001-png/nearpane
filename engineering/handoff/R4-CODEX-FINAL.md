@@ -12,11 +12,11 @@
 
 > `ee1426f4` 在托管 Mac 取得 19 次物理双确认，组合／拆分、黄色恢复与 Mission Control 通过。桌面显示操作报 BLOCKED。进入原生全屏时，第 19 次选择仍在提交，目录读取与其后的恢复失败。原三窗双读归还，四个 worker、两夹具及临时桌面已清理。该轮未执行原生分屏、原 Host 崩溃或同资料重启。[全屏接管时序与原始收据](../verification/independent-stage/product-lifecycle-47094177717/README.md)
 
-12 月 3 日的四次完整宿主作业 47084502035、47089460278、47094177717、47101364820 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。四份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[四份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
+12 月 3 日的五次完整宿主作业 47084502035、47089460278、47094177717、47101364820、47108389875 实际启动的是各自源码构建的 `NearpaneIndependentStage.app`。五份运行包的标识均为 `com.holdsnow.nearpane.independent-stage-candidate`，版本字段均为 0.0.1（105），且带有工程验收标志。逐包核对了 Host 可执行文件、Info.plist、原进程 PID/birth 和 worker 登记的 Host 路径。其 R4 行为证据按源码 SHA 归档，正式签封 108 的资格另见上方签封与实体记录。[五份实际运行包的身份](../verification/independent-stage/cloud-product-hosts-20261203.json)
 
 > `e7aab954` 在标准托管 Mac 完成组合、拆分和 15 次选择双确认，黄色最小化已正式退休。第 16 次恢复实按已进入 Host。随后对原 Dock 367 的两个注册查询均为空，原 AX 接收者仍匹配。系统接管后，各窗归还与临时资源清理通过。全屏焦点组恢复和后续生命周期此次未执行。[原始 Dock 读数、实按与归还](../verification/independent-stage/product-lifecycle-47101364820/README.md)
 
-**12 月 3 日，`646e9114` 正式产品链**。15 次选择及组合拆分通过。原黄色 #52 仍在 home 12 原生最小化，未取得独立可见归还，产品收尾为 UNKNOWN。原应用 unhide 后，读原 Finder 的 AXFrontmost 返回 -25204；原 worker 此时尚未移动 #52 或清除最小化。另两窗、三个 worker 和 CI 临时桌面已归还。原 Host 重启和后续窗口生命周期未执行。[逐窗原件与失败时序](../verification/independent-stage/product-lifecycle-47108389875/README.md)
+**12 月 3 日，`646e9114` 云端工程 Host 生命周期验收**。15 次选择及组合拆分通过。原黄色 #52 仍在 home 12 原生最小化，未取得独立可见归还，产品收尾为 UNKNOWN。原应用 unhide 后，读原 Finder 的 AXFrontmost 返回 -25204；原 worker 此时尚未移动 #52 或清除最小化。另两窗、三个 worker 和 CI 临时桌面已归还。原 Host 重启和后续窗口生命周期未执行。[逐窗原件与失败时序](../verification/independent-stage/product-lifecycle-47108389875/README.md)
 
 ## 12 月 2 日接续
 

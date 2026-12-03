@@ -100,6 +100,31 @@
         "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-d2ea2c37-f70c-4eaa-96ae-78ed8b1270e3.json",
         "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-f64576cb-7a86-4e81-8531-bd4f71570969.json"
       ]
+    },
+    {
+      "run": 47108389875,
+      "artifactID": 15723525826,
+      "artifactSHA256": "9e78761376f776b31cc295e33ca41104639f8674ab4546ee5d9590b5487a10aa",
+      "infoPlistPath": "independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/Info.plist",
+      "infoPlistSHA256": "f3ce8dde186bf5444a18d79a5eaa0ec9ba1fab1dd89a5ba4db83747f74c6dabb",
+      "hostExecutableSHA256": "878e838224d3ee96c4a158e5c8c14955cc7d3764d528f132771aad1fe9864a5b",
+      "bundle": {
+        "CFBundleIdentifier": "com.holdsnow.nearpane.independent-stage-candidate",
+        "CFBundleShortVersionString": "0.0.1",
+        "CFBundleVersion": "105",
+        "NearpaneSourceRevision": "646e9114b230d7f98ae834d0cadeb1940baf88e9",
+        "NearpaneIndependentStageAcceptance": 1
+      },
+      "host": {
+        "birth": 1796302928195383,
+        "pid": 33576,
+        "executable": "/Users/runner/work/_temp/independent-runtime/runtime/product/NearpaneIndependentStage.app/Contents/MacOS/NearpaneHost"
+      },
+      "originalLifecycleRecords": [
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-1bf8b161-0c89-4023-826b-2cceef494a1a.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-7d67fce7-e7d3-498f-b3b3-514687a0d68c.json",
+        "independent-runtime/runtime/product/profile/Nearpane/spaces-lifecycle-9f430ada-d932-4ecb-b7ab-c40ea9bc504f.json"
+      ]
     }
   ]
 }
