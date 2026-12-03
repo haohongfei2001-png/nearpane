@@ -21,6 +21,11 @@ def positive_int(value):
     return type(value) is int and value > 0
 
 
+def controller_comparison_succeeded(value):
+    # Older Objective-C receipts boxed C comparison expressions as NSNumber integers.
+    return value is True or (type(value) is int and value == 1)
+
+
 def rectangle(value):
     return (isinstance(value, list) and len(value) == 4
             and all(type(n) in (int, float) and math.isfinite(n) for n in value)
@@ -29,7 +34,8 @@ def rectangle(value):
 
 def boundary(engine, config, sample, loan):
     reads = sample["reads"]
-    require(sample["verified"] is True and original_windows_returned(engine, config, reads), "three original home returns")
+    require(controller_comparison_succeeded(sample["verified"]) and original_windows_returned(engine, config, reads),
+            "three original home returns")
     require(0 < reads[0]["start"] <= reads[0]["end"] < reads[1]["start"] <= reads[1]["end"], "separate home reads")
     for row in reads:
         require(row["originalHomeCurrent"] is True and row["current"] == loan["id"] and row["currentCount"] == 1
@@ -51,7 +57,7 @@ def verify_pair(folder, index, entry, engine, config, loan):
     space = proof["halfSpace"]
     require(proof["observed"] is True and proof["nonce"] == config["nonce"] and proof["originalInventory"] == original
             and proof["home"] == loan["id"] and positive_int(space) and space not in original, "pair cohort or membership")
-    require(all(proof[name]["returned"] is True and len(proof[name]["readbacks"]) == 2
+    require(all(controller_comparison_succeeded(proof[name]["returned"]) and len(proof[name]["readbacks"]) == 2
                 and all(r["sameOriginalAX"] is True and r["originalHomeCurrent"] is True for r in proof[name]["readbacks"])
                 for name in ("sourceBeforeTile", "siblingBeforeTile")), "fresh original receivers before tile")
     actions = {"tile": proof["tile"], "pair": proof["pair"]}
@@ -61,7 +67,8 @@ def verify_pair(folder, index, entry, engine, config, loan):
     for op, original_action in actions.items():
         action = dict(original_action)
         child = action.pop("helperProcess")
-        require(child["terminated"] is True and child["exit"] == 0 and positive_int(child["pid"]), "system helper did not exit")
+        require(controller_comparison_succeeded(child["terminated"]) and child["exit"] == 0 and positive_int(child["pid"]),
+                "system helper did not exit")
         stem = folder / entry["directory"] / f"native-split-{op}"
         request, result = read(stem.with_suffix(".request.json")), read(stem.with_suffix(".result.json"))
         require(result == action and action["operation"] == op and action["physicalGestureClaimed"] is False
@@ -70,7 +77,8 @@ def verify_pair(folder, index, entry, engine, config, loan):
                         fixturePID=owner["pid"], fixtureBirth=owner["birth"], fixtureExecutable=owner["executable"], numbers=numbers)
         if op == "visitOriginalSplitSibling":
             expected.update(nativeSpace=space, originalInput=visit["inputBefore"])
-            require(visit["arrived"] is True and action["arrived"] is True and action["issued"] is True and action["axError"] == 0
+            require(controller_comparison_succeeded(visit["arrived"]) and action["arrived"] is True
+                    and action["issued"] is True and action["axError"] == 0
                     and action["route"] == "systemMissionControlOriginalFullscreenTileAXPress"
                     and action["verifiedInputAfter"] == expected["originalInput"] and len(expected["originalInput"]) == 5
                     and action["nonce"] == config["nonce"].lower() and action["fixturePID"] == owner["pid"]

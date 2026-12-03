@@ -41,7 +41,7 @@ static NSDictionary *splitSeriesHome(NSArray *enrolled,NSArray *original,NSArray
         if(positive.count==2)break;
         pump(.06);
     } while(NSProcessInfo.processInfo.systemUptime<deadline);
-    return @{@"verified":@(positive.count==2),@"reads":positive,@"last":last?:NSNull.null};
+    return @{@"verified":[NSNumber numberWithBool:positive.count==2],@"reads":positive,@"last":last?:NSNull.null};
 }
 
 static BOOL saveSplitSeries(NSDictionary *report) {

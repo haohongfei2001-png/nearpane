@@ -66,6 +66,36 @@ class NativeSplitSeriesTests(unittest.TestCase):
         self.assertFalse(original_windows_returned(self.engine,self.config,self.engine["finalObservations"]))
         self.assertEqual(self.old["nativeSplitControl"], "INCOMPLETE")
 
+    def test_first_real_home_return_replays_without_changing_any_observation(self):
+        evidence = Path(__file__).resolve().parents[3] / "engineering/verification/independent-stage"
+        with zipfile.ZipFile(evidence / "native-split-series-47074290676/raw-evidence.zip") as original:
+            original.extractall(self.root)
+        folder = self.root / "runtime/cohort-1"
+        def read(name):
+            return json.loads((folder / (name + ".json")).read_bytes())
+        result, config, engine = read("summary"), read("config"), read("engine-result")
+        self.assertTrue(audit_cohort(folder, 1, result)["returned"])
+        entry = read("split-series")["pairs"][0]
+        loan = result["ciWorkspacePreparation"]["created"]
+        fields = [
+            (entry["closing"], "verified", "three original home returns"),
+            (entry["operation"]["sourceBeforeTile"], "returned", "fresh original receivers"),
+            (entry["operation"]["tile"]["helperProcess"], "terminated", "system helper did not exit"),
+            (entry["operation"]["visitRemainingNativeSpace"], "arrived", "original fullscreen tile visit"),
+        ]
+        for row, key, reason in fields:
+            original = row[key]
+            self.assertIs(type(original), int)
+            self.assertEqual(original, 1)
+            for bad in (False, 0, -1, 2, 1.0, "1", None):
+                with self.subTest(key=key, value=bad), self.assertRaisesRegex(ValueError, reason):
+                    row[key] = bad
+                    verify_pair(folder, 1, entry, engine, config, loan)
+            row[key] = original
+        entry["closing"]["reads"][1]["windows"][0]["sameOriginalAX"] = 1
+        with self.assertRaisesRegex(ValueError, "original ordinary AX windows"):
+            verify_pair(folder, 1, entry, engine, config, loan)
+
     def test_pair_requires_both_raw_actions_and_each_of_the_three_original_home_reads(self):
         entry,loan=self.pair()
         self.assertEqual(verify_pair(self.root,1,entry,self.engine,self.config,loan), (1,8.1))

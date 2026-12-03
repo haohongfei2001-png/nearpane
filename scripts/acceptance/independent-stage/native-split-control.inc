@@ -41,7 +41,7 @@ static NSDictionary *nativePickerOperation(NSString *operation, NSDictionary *fi
     }
     if(!series)return task.terminationStatus==0?(readJSON(output)?:@{}):@{@"exit":@(task.terminationStatus)};
     NSMutableDictionary *result=task.terminationStatus==0?[(readJSON(output)?:@{}) mutableCopy]:[NSMutableDictionary dictionary];
-    result[@"helperProcess"]=@{@"pid":@(child),@"birth":@(childBirth),@"terminated":@(!task.running),@"exit":@(task.terminationStatus)};
+    result[@"helperProcess"]=@{@"pid":@(child),@"birth":@(childBirth),@"terminated":[NSNumber numberWithBool:!task.running],@"exit":@(task.terminationStatus)};
     if(task.terminationStatus!=0)result[@"exit"]=@(task.terminationStatus);
     return result;
 }
@@ -140,7 +140,7 @@ static NSDictionary *waitSplitReturn(NSDictionary *target,NSArray *pair,NSArray 
         if(positives.count==2)break;
         pump(.06);
     } while(NSProcessInfo.processInfo.systemUptime<end);
-    return @{@"returned":@(positives.count==2),@"readbacks":positives,@"last":last};
+    return @{@"returned":[NSNumber numberWithBool:positives.count==2],@"readbacks":positives,@"last":last};
 }
 
 // Leaving the first pane can present its original home while the other
@@ -232,7 +232,7 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
         if(reads.count==2||!originalInput)break;
         pump(.08);
     }while(NSProcessInfo.processInfo.systemUptime<end);
-    receipt[@"readbacks"]=reads;receipt[@"arrived"]=@(reads.count==2);
+    receipt[@"readbacks"]=reads;receipt[@"arrived"]=[NSNumber numberWithBool:reads.count==2];
     if(reads.count==2)receipt[@"verifiedInputAfter"]=postInput;
     return receipt;
 }
