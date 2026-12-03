@@ -95,9 +95,9 @@ public final class TrayModule: HostModule {
     // snapshot/layout updates preserve the user's semantic anchor, so scrolling
     // within history does not repeatedly change the outer board height.
     public var rowCount: Int { browsingWarehouse || !hasCompactLatestRow ? 2 : 1 }
-    func recordScrollOffset(_ value: CGFloat) {
+    func recordScrollOffset(_ value: CGFloat, browsing: Bool) {
         historyScrollOffset = max(0, value)
-        browsingWarehouse = !captureSessionActive && historyScrollOffset > 0.5
+        browsingWarehouse = !captureSessionActive && browsing
     }
 
     public var savedFilesDirectory: URL? { fileStore?.root }

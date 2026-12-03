@@ -90,19 +90,30 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         collection.delegate = context.coordinator
         scroll.documentView = collection
         context.coordinator.scroll = scroll
-        context.coordinator.observer = NotificationCenter.default.addObserver(
-            forName: NSScrollView.didLiveScrollNotification, object: scroll, queue: .main) { [weak coordinator = context.coordinator] _ in
+        let coordinator = context.coordinator
+        for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                     NSScrollView.didEndLiveScrollNotification] {
+            let observer = NotificationCenter.default.addObserver(forName: name, object: scroll, queue: .main) { [weak coordinator] note in
+                let name = note.name
                 MainActor.assumeIsolated {
                     guard let coordinator, let scroll = coordinator.scroll else { return }
-                    coordinator.userScrolled(in: scroll)
+                    switch name {
+                    case NSScrollView.willStartLiveScrollNotification: coordinator.startedLiveScroll()
+                    case NSScrollView.didEndLiveScrollNotification: coordinator.endedLiveScroll()
+                    default: coordinator.userScrolled(in: scroll)
+                    }
                 }
             }
+            coordinator.observers.append(observer)
+        }
         return scroll
     }
     func updateNSView(_ scroll: CaptureAwareScrollView, context: Context) { context.coordinator.update(self, in: scroll) }
     static func dismantleNSView(_ scroll: CaptureAwareScrollView, coordinator: Coordinator) {
-        if let observer = coordinator.observer { NotificationCenter.default.removeObserver(observer) }
-        coordinator.observer = nil
+        for observer in coordinator.observers { NotificationCenter.default.removeObserver(observer) }
+        coordinator.observers.removeAll()
+        coordinator.cancelScrollInteraction()
+        scroll.coordinator = nil
         coordinator.module = nil
         coordinator.scroll = nil
         (scroll.documentView as? NSCollectionView)?.dataSource = nil
@@ -111,7 +122,9 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     }
 
     final class CaptureAwareScrollView: NSScrollView {
+        weak var coordinator: Coordinator?
         var captureActive = false
+        private(set) var deliveringWheel = false
         // AppKit can replace an explicitly selected overlay style when input
         // devices or the system scroll-bar preference change. A legacy gutter
         // steals 17pt and wraps these two normal-size columns into one, hiding
@@ -123,7 +136,17 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         }
         override func scrollWheel(with event: NSEvent) {
             // The same visible cancel cover must remain reachable throughout a shot.
-            if !captureActive { super.scrollWheel(with: event) }
+            guard !captureActive else { return }
+            deliveringWheel = true
+            defer { deliveringWheel = false }
+            if event.momentumPhase.isEmpty && (event.phase == .mayBegin ||
+                (event.scrollingDeltaY == 0 && (event.phase == .began || event.phase.isEmpty))) {
+                super.scrollWheel(with: event)
+                return
+            }
+            coordinator?.willHandleWheel(event)
+            super.scrollWheel(with: event)
+            coordinator?.didHandleWheel(event, in: self)
         }
     }
     final class CaptureAwareClipView: NSClipView {
@@ -137,7 +160,12 @@ struct TrayWarehouseScroll: NSViewRepresentable {
     @MainActor final class Coordinator: NSObject, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
         weak var scroll: CaptureAwareScrollView?
         weak var module: TrayModule?
-        var observer: NSObjectProtocol?
+        var observers: [NSObjectProtocol] = []
+        private var wheelActive = false
+        private var liveScrollerActive = false
+        private var wheelTowardHistory = false
+        private var settleTimer: Timer?
+        private var interacting: Bool { wheelActive || liveScrollerActive }
         private(set) var updating = false
         private var updateGeneration: UInt64 = 0
         private var slots: [TrayContentSlot] = []
@@ -148,15 +176,114 @@ struct TrayWarehouseScroll: NSViewRepresentable {
         private var lastColumnGap: CGFloat?
         private var hasOverflow: Bool?
 
+        func willHandleWheel(_ event: NSEvent) {
+            if !wheelActive { wheelTowardHistory = false }
+            if !event.phase.isEmpty && event.momentumPhase.isEmpty { cancelSettle() }
+            wheelActive = true
+            // In the flipped collection AppKit's effective negative delta moves toward
+            // older rows. Only use intent to reject elastic rebound at the latest edge.
+            // AppKit alone applies movement, system direction and momentum.
+            if event.scrollingDeltaY != 0 { wheelTowardHistory = event.scrollingDeltaY < 0 }
+        }
+
+        func didHandleWheel(_ event: NSEvent, in scroll: CaptureAwareScrollView) {
+            userScrolled(in: scroll)
+            let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
+            if phase.isEmpty || !phase.intersection([.ended, .cancelled]).isEmpty {
+                // A finger-up can precede the first momentum sample; unphased wheels
+                // need the same short quiet interval to group adjacent events.
+                scheduleSettle()
+            } else if !event.momentumPhase.isEmpty {
+                // Inertia has no finger on the surface. Recover even if the last
+                // momentum event is delivered elsewhere. New samples extend one timer.
+                scheduleSettle(after: 0.25)
+            } else {
+                // Never time out a finger held still between phases.
+                cancelSettle()
+            }
+        }
+
+        func startedLiveScroll() {
+            // Wheel tracking is already bracketed by scrollWheel, including mayBegin.
+            guard scroll?.deliveringWheel != true else { return }
+            cancelScrollInteraction()
+            liveScrollerActive = true
+        }
+
+        func endedLiveScroll() {
+            guard interacting else { return }
+            scheduleSettle()
+        }
+
+        private func cancelSettle() {
+            settleTimer?.invalidate()
+            settleTimer = nil
+        }
+
+        func cancelScrollInteraction() {
+            cancelSettle()
+            wheelActive = false
+            liveScrollerActive = false
+            wheelTowardHistory = false
+        }
+
+        private func scheduleSettle(after delay: TimeInterval = 0.12) {
+            let deadline = Date(timeIntervalSinceNow: delay)
+            if let settleTimer {
+                settleTimer.fireDate = deadline
+                return
+            }
+            let timer = Timer(fire: deadline, interval: 0, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.settlePosition() }
+            }
+            settleTimer = timer
+            RunLoop.main.add(timer, forMode: .common)
+        }
+
+        private func settlePosition() {
+            cancelScrollInteraction()
+            guard let scroll, let module, !scroll.captureActive else { return }
+            // A rebound that never entered history must not open the empty row.
+            let offset = documentOffset(in: scroll)
+            let browsing = module.browsingWarehouse && offset > 0.5
+            if !browsing {
+                module.warehouseScrollAnchor = nil
+            } else if let geometry {
+                // An arrival can move the retained image to the other column in this row.
+                let retained = geometry.offset(for: module.warehouseScrollAnchor)
+                if retained.map({ abs($0 - offset) > 0.5 }) ?? true {
+                    module.warehouseScrollAnchor = geometry.anchor(at: offset)
+                }
+            }
+            module.recordScrollOffset(offset, browsing: browsing)
+        }
+
+        private func documentOffset(in scroll: CaptureAwareScrollView) -> CGFloat {
+            let viewport = scroll.contentView.bounds
+            let maximum = max(0, (documentHeight ?? 0) - viewport.height)
+            return min(max(0, viewport.minY), maximum)
+        }
+
         func userScrolled(in scroll: CaptureAwareScrollView) {
-            guard !updating, !scroll.captureActive else { return }
+            guard !updating, !scroll.captureActive, let geometry, let module else { return }
             updateGeneration &+= 1 // A pending layout completion cannot rewind newer user input.
-            let offset = scroll.contentView.bounds.minY
-            // didLiveScroll covers wheel, trackpad and native scroller input.
-            // Layout/clamp notifications must not select a different row mate
-            // after an arrival moved the retained image into the second column.
-            module?.warehouseScrollAnchor = geometry?.anchor(at: offset)
-            module?.recordScrollOffset(offset)
+            let offset = documentOffset(in: scroll)
+            let awayFromLatest = offset > 0.5
+            var browsing = awayFromLatest
+            if interacting {
+                if module.browsingWarehouse {
+                    browsing = true
+                } else if geometry.compactEntryHeight != nil {
+                    // The compact first row contains entry controls. Historical content
+                    // begins in the next row; padding and elastic displacement are not a visit.
+                    let firstHistoryTop = geometry.rowTop(1)
+                    browsing = hasOverflow == true && awayFromLatest &&
+                        firstHistoryTop < offset + scroll.contentView.bounds.height - 0.5 &&
+                        (!wheelActive || wheelTowardHistory)
+                }
+            }
+            module.warehouseScrollAnchor = browsing ? geometry.anchor(at: offset) : nil
+            module.recordScrollOffset(offset, browsing: browsing)
         }
 
         func update(_ value: TrayWarehouseScroll, in scroll: CaptureAwareScrollView) {
@@ -165,6 +292,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             updating = true
             defer { updating = false }
 
+            scroll.coordinator = self
             let moduleChanged = module !== value.module
             if moduleChanged { suspendedAnchor = nil }
             let oldOffset = scroll.contentView.bounds.minY
@@ -203,16 +331,17 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             // A height change between native scroll samples can arrive after
             // the clip has moved but before the next stored anchor. With the
             // same rows and geometry, the live clip is the user's position.
-            if viewportChanged, !slotsChanged, !geometryChanged, !moduleChanged, !overflowChanged,
-               !captureTransition, !value.captureActive, let previousGeometry, let saved = anchor,
+            let viewportOnly = viewportChanged && !slotsChanged && !geometryChanged && !moduleChanged &&
+                !overflowChanged && !captureTransition && !value.captureActive
+            if viewportOnly, !interacting, let previousGeometry, let saved = anchor,
                let savedOffset = previousGeometry.offset(for: saved), abs(savedOffset - oldOffset) > 0.5 {
                 anchor = previousGeometry.anchor(at: oldOffset)
             }
             if !value.captureActive { value.module.warehouseScrollAnchor = anchor }
 
             let layoutChanged = slotsChanged || geometryChanged || viewportChanged || moduleChanged || overflowChanged
-            let restoreOffset = layoutChanged || captureTransition
-            if restoreOffset { updateGeneration &+= 1 }
+            let restoreOffset = (layoutChanged || captureTransition) && !(viewportOnly && interacting)
+            if layoutChanged || captureTransition { updateGeneration &+= 1 }
             let generation = updateGeneration
             builder = { slot, size in AnyView(value.content(slot, size)
                 .environment(\.accessibilityEnabled, value.accessibilityEnabled)
@@ -221,6 +350,7 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             lastColumnGap = value.columnGap
             hasOverflow = value.hasOverflow
             if captureTransition {
+                cancelScrollInteraction()
                 scroll.captureActive = value.captureActive
                 scroll.hasVerticalScroller = !value.captureActive
             }
@@ -331,7 +461,9 @@ struct TrayWarehouseScroll: NSViewRepresentable {
             }
             DispatchQueue.main.async { [weak self, weak scroll] in
                 guard let self, self.updateGeneration == generation, let scroll else { return }
-                self.module?.recordScrollOffset(self.module?.warehouseScrollAnchor == nil ? 0 : scroll.contentView.bounds.minY)
+                guard !self.interacting, let module = self.module else { return }
+                let offset = module.warehouseScrollAnchor == nil ? 0 : self.documentOffset(in: scroll)
+                module.recordScrollOffset(offset, browsing: offset > 0.5)
             }
         }
 
