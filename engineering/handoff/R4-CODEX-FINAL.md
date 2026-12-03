@@ -86,6 +86,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 47067561171 在 98cf3a27 使用只读 session event tap 验证同一系统快捷键。原窗 #51/#53 分屏及第一窗归还双读通过；键盘计数 0→1，监听器建立成功，标记事件却为 0 phases、0 conflict，第二窗退出因此未发。最终 #53 在 13 可见，其余两窗在 12 离屏。夹具退出 0；CI 临时桌面因仍有未归属桌面而未获清理证明。本次没有取得进入 13 后主动退出的读数。[原始记录](../verification/independent-stage/native-split-control-47067561171/manifest.json)
 
+47074290676 在 8a3f0283 实际完成第 1 组。原窗 #52/#54 在 Space 13 分屏。退出 #52 后，签名 Mission Control 系统缩略图的一次 AXPress 使 13 成为当前，helper 与 Controller 分别双读确认原 #54 全屏可见。由原进程退出 #54 后，三窗 #52/#54/#55 均在原桌面 12 可见。两次读回确认原 AX、双向归属、原 frame 及完整 Space 清册。两原夹具退出码均为 0，CI 借用桌面已清理。汇总器在第 1 组结束时报 `three original home returns`，后两组及连续重配对未执行。同次自动运行的通用 matrix 另有 `yellowButtonFailed`，其清理通过。[分屏原始记录](../verification/independent-stage/native-split-series-47074290676/manifest.json) · [额外矩阵记录](../verification/independent-stage/native-split-series-47074290676/unrequested-matrix/manifest.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
