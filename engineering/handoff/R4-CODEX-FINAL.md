@@ -1,5 +1,31 @@
 # R4 空间调度：统一最终接续入口
 
+## 12 月 3 日交付状态
+
+**0.1.0（108）维持 HOLD。** 原 PR #16 已在原分支集成至源码 `4f15a61f`。基线 main 为 `5f0ad2d5`，PR #27 已合并，PR #40 单独开发 107。21:44（上海）实体 Mac 实读 `/Applications/Nearpane.app/Contents/MacOS/NearpaneHost` 为签名有效的 0.0.2（107），PID 71318，birth 1796301750.571715，源码 `521bdf75`，CDHash `fe5199fc56709e95fffddbb7982021bee5cbb418`。此次读取未向桌面发出动作。公开 appcast 回读 0.0.1（105），SHA-256 为 `2bb4bab0407122c5814fcd139dff2f901f6a42aae13f55a68e61c622c579a48f`。105 的还原包仍有独立签封收据。[实体签名读数](../verification/independent-stage/r4-installation-coordination-20261202/runtime-20261203T134431Z.json) · [105 清单](../../docs/release/0.0.1/FINAL.json)
+
+| 验收项 | 实际结果与适用范围 |
+| --- | --- |
+| Runner | 原 46908175289 两次均无 runner、零执行步骤。后续标准托管 macOS 27.0（26A434）已实际运行；独立三组作业为 47083748236，job 144174197407。目标实体机为 Mac17,3（26A428，SIP 开启）。 |
+| 独立原生 Split View | **通过**。修前第二窗在默认桌面 1 离屏。修后先通过原 Apple Dock 的 Mission Control 项进入剩余原窗的全屏 Space，再由夹具退出。三组新进程共四次配对、退出和原位归还；末组在同一对窗上重复。原身份、frame、可见性及双向归属两读一致，旁观窗、三份清册和六个夹具进程均收尾。这条对照不启动产品 worker。[修前](../verification/independent-stage/native-split-control-46904981579/manifest.json) · [修后原件与哈希](../verification/independent-stage/native-split-series-47083748236/manifest.json) |
+| 带 R4 宿主的原生分屏 | **失败**。18 个既有自动作业中，8 个通过原生全屏，并在其后的分屏选择器首次缺少第二个原窗的可选投影。8 次都没有投送配对。最近 full 的 22 次选择、组拆合、黄色、显示桌面和 Mission Control 通过，原窗 52 最终离屏并留在 Space 72，54 和 55 归还。五个 worker 退出，CI 桌面清理超时，当前桌面 12、原桌面 1。[18 个样本及 8 个分屏失败原件](../verification/independent-stage/automatic-r4-split-47108391074/README.md) |
+| 独立派发的同源生命周期 | **失败，三窗归还 UNKNOWN**。在 `646e9114` 的 47108389875，15 次选择及组拆合通过，黄色 #52 在 home 12 保持原生最小化；AX/双向归属正确，缺可见性与原 frame 的归还证明。另两窗、三名 worker 与 CI 清册已归还。本次与 22 次输入的 full 有不同的 PID、原窗和清册。[黄钮、逐窗终态与 worker 原件](../verification/independent-stage/product-lifecycle-47108389875/README.md) |
+| 原 Host 崩溃、原资料重启、新窗到达／关闭、原应用退出 | **未执行**。以上两条链都未取得原三窗和原目录的完整产品收尾。夹具在失败清理阶段退出，不能据此核准正常产品退出或 Guardian 崩溃归还。 |
+| 最新工程 Release | 干净源码 `4f15a61f` 构建及 R4 预设封装完成。原生输入 56 项资源、ABI 1 和模块内 worker 协议通过。最终生成的 0.1.0（108）ad-hoc 工程包有五个宿主 helper，Spaces worker 在独立模块中。最终 Host 的 ABI 自检在 dyld 加载 Sparkle 时以 SIGABRT 退出；两件均为无团队的 hardened ad-hoc 签名。最终包的运行检查失败。[成品、签名、运行日志和哈希](../verification/independent-stage/engineering-release-4f15a61f/README.md) |
+| 实体与发行 | 新源码的实体侧栏、Stage Manager 互斥、原生三指桌面切换与 Mission Control 均待验收。实体 108 未启动。历史签封、安装和升级实测仅覆盖 `90e5166c` 那一包。新源码未获 Developer ID 签封、公证或发行资格。[历史签封原件](../verification/independent-stage/r4-108-signed-90e5166c/package-verification.json) |
+
+已提交的产品修正包括原 worker 被动检查的一次受限 AX 重取 `6d034f06`、原期限内的 Space 回执检查 `dd047e4a`/`e8ba8dd0`、原生全屏接管后的原焦点组恢复 `e7aab954`、原 Dock 再登记证明 `646e9114` 和黄色归还原 Finder 接收者的一次受限读取 `8eac0bf3`。失败夹具收尾 `c218f3b3` 只操作当次实际执行黄色动作的原窗口。选择器修订 `7d627e11`/`4f15a61f` 对读原两窗 AX/CG frame，仅在两次确认同一原生分隔窗、原事务和原输入计数后，允许取消已证实的选择器。右侧配对仍须实际命中原目标。上述最新收尾修正尚无真实桌面成功收据。
+
+在最终集成源码上，原 fixture、reader 和 Split View 辅助工具在 Mac17,3 严格编译。15 项仓库回归通过，另 15 个内存 AX/CG 分支用例验证了原分隔窗的取消动作、后方原文档命中及输入变化。已复现并修正独立的 Swift 测试调度假设、水平两行托盘的旧断言、以及 Swift 调试闭包与 Release 特化后的同一个 AXRaise 调用点验证。独立源码 CI 记录的 224 项 Rust 测试通过，Swift 532 项中 530 通过、1 跳过、1 失败；后续仅重跑受影响的定向项。[分屏辅助工具与取消分支实录](../verification/independent-stage/automatic-r4-split-47108391074/offline-4f15a61f.json) · [源码门禁](../verification/independent-stage/source-47108391074/README.md) · [30 项布局回归](../verification/independent-stage/sidebar-allocation-47108404080/README.md) · [Debug 与 Release 调用点](../verification/independent-stage/ordinary-ax-package-check-20261203.json)
+
+合并树 `3d1a2f0f` 的独立 Quick Notes CI 对统一工作台有 57/57、使用状态有 23/23 正证。桌面资格仍失败，原窗 90 的实时缩略流已停止，正式截图为零。临时工具板 99/100，滚轮命中窗口 168 后原点未移动；是否有溢出缺少操作前读数。正常退出观察未到达，旧资料迁移的两个进程退出 0。这些证据各自保留在原作业。[完整工作台作业](https://github.com/haohongfei2001-png/nearpane/actions/runs/47108404056/job/144260504867)
+
+同一 full 的 22 次输入已按 UUID 还原计时；19 次采到首次变化，22 次采到整组可用、双确认、两类任务结束及实际排队，呈帧 0 次。此前 A→B→C 有逐笔取消和最终 C 的证据；最新源码尚无受控性能或快速选择验收。[22 笔原始时钟与分母](../verification/independent-stage/automatic-r4-split-47108391074/selection-timing.json) · [此前快速接管](../verification/independent-stage/rapid-takeover-46857299480/README.md)
+
+两个原失败作业均已结束。原 fixture 进程已退出，原目录最后一次有效读数和原窗最后一次可见性读数保留在各自原件中。按清理不明即停止写入的要求，已停止后续桌面操作。下一份真实收据必须先覆盖失败路径里的原三窗、原 home 清册和原 worker；恢复这条资格前，原资料重启、实体交互与公开发行保持未执行。
+
+## 先前签封与逐次调查
+
 > 12 月 3 日已回收 9 次自动 push 的 18 个真实 Host 作业，8 个原生全屏通过，随后均在系统分屏选择器拒绝配对。这 8 次的源窗、分隔窗和清理失败分别归档。原 Host 异常退出、同资料重启和后续窗口生命周期在 18 个作业中均未执行。[逐臂结果与原件](../verification/independent-stage/automatic-r4-split-47108391074/README.md)
 
 > **PR #16 的 0.1.0（108）尚未取得发行资格。** 11 月 30 日 Pro 已结束 R4 交接，Codex 继续在本 PR 开发。Pro 独立负责 PR #40 的 0.0.2（107）。
