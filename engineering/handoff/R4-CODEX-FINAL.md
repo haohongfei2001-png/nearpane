@@ -82,6 +82,8 @@ Mac 控制台实读：PID 34446 对应标准路径的已签 0.0.2（107），Sec
 
 51598723 的独立分屏夹具会先核实相邻的原生全屏 Space，再以一次系统桌面快捷键进入，待原窗口真实可见后退出。46908175289 于 14:54:50–15:09:51 UTC 等待标准 runner，最终 runner ID 为 0、执行 0 步、附件 0 件。这一改变尚无运行读数。[作业原件](../verification/independent-stage/native-split-control-46908175289/job.json) · [平台调度结果](../verification/independent-stage/native-split-control-46908175289/annotations.json) 同日 15:19:30 UTC，公开的同标签作业取得标准 runner 1000191535 并完成 7 步。随后只重跑上述原作业一次，SHA 保持 51598723。第 2 次尝试等待 15:29:02–15:44:03 UTC，runner ID、已执行步骤、附件仍均为 0；本样本已停止重试。进入原生全屏后的实际退出结果仍未知。[独立池分配记录](https://github.com/eunsoogi/orot/actions/runs/46911803597/job/143568960968) · [同一作业第 2 次尝试](../verification/independent-stage/native-split-control-46908175289/attempt-2/job.json) · [原始调度原因](../verification/independent-stage/native-split-control-46908175289/attempt-2/annotations.json)
 
+2026-12-03 的 47065035282 在标准 xcode-27 runner 1000062967 上实际运行 a9909fd5。原 #53、#55 在桌面 12 入场、在 13 配对，#53 回 12，均有双读。剩余全屏 #55 的原 AX、原进程与双向 13 归属确认后，控制器向相邻的 13 发一次 Control-Right。HID 的 keyDown 计数从 0 变 1，旧断言立刻停止采样，未发第二窗退出。终态 #55 在 13 可见，#53/#57 在 12 离屏，全局原清册未恢复。两 fixture 均退出 0，原 CI 桌面清理报告 rawInventoryStillChanging。此轮没有 Host、worker 或生命周期资格。[原始记录](../verification/independent-stage/native-split-control-47065035282/manifest.json)
+
 ## 12 月 1 日接续
 
 原 PR 于 `f955bf70` 增量接入 main `7db4bb04`，含公开 101→105 的成功升级原件。R4 私有 Sparkle 测量取得 100 的真实设置页就绪状态，原 PID 3637 正常退出，内核状态为 0。Sparkle 将标准安装替换成与 `e8b83b9b` 整树一致的签名 106。替换后的重开及资料阶段退出 1，其内部失败原因在该轮未留存。[原就绪、退出及安装回读](../verification/independent-stage/r4-106-private-sparkle-46550215648/result.json)
