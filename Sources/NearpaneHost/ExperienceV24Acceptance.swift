@@ -18,8 +18,11 @@ import RiftletCore
         let errorDescription: String?
         let targetPredicates: [String: Bool]?
         let targetValues: [String: String]?
-        init(_ message: String, targetPredicates: [String: Bool]? = nil, targetValues: [String: String]? = nil) {
+        let capturePhase: String?
+        init(_ message: String, targetPredicates: [String: Bool]? = nil, targetValues: [String: String]? = nil,
+             capturePhase: String? = nil) {
             errorDescription = message; self.targetPredicates = targetPredicates; self.targetValues = targetValues
+            self.capturePhase = capturePhase
         }
     }
 
@@ -420,8 +423,55 @@ import RiftletCore
             }
         }
         func picture(_ name: String, _ window: NSWindow) async throws {
-            let captured: [String: Any]
-            do { captured = try await captureNativePicture(window, name: name, to: output) }
+            let original = observation(), frame = window.frame, number = window.windowNumber
+            let revision = host.bus.desktop?.revision
+            let rail = fullscreenPanel() === window &&
+                UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window)
+            var captured: [String: Any]
+            do {
+                do { captured = try await captureNativePicture(window, name: name, to: output) }
+                catch {
+                    guard rail, (error as? Failure)?.capturePhase == "before",
+                          case let .native(expected) = original, let invalid = host.bus.desktop,
+                          revision.map({ invalid.revision > $0 }) == true,
+                          invalid.freshness == .transient, !invalid.topologyConsistent,
+                          !invalid.nativeIsFresh(now: Date(), uptime: ProcessInfo.processInfo.systemUptime),
+                          !window.isVisible, window.contentView == nil, window.windowNumber == number,
+                          let target = try? readTarget(), target.nativeFullscreen, target.phase == "fullscreen", target.visible,
+                          target.pid == expected.pid, target.windowID == Int(expected.number) else { throw error }
+                    let diagnostic = name + "-first-attempt-capture-diagnostic.json"
+                    try FileManager.default.copyItem(at: output.appendingPathComponent(name + "-capture-diagnostic.json"),
+                                                    to: output.appendingPathComponent(diagnostic))
+                    let started = ProcessInfo.processInfo.systemUptime
+                    var recaptured = false
+                    var detail: [String: Any] = ["firstDiagnostic": diagnostic, "firstError": error.localizedDescription,
+                        "firstFailure": evidence(), "maximumRecaptures": 1, "recoveryLimitSeconds": 15]
+                    defer {
+                        detail["elapsedMS"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
+                        checks.append(["name": name + "-observation-recapture", "passed": recaptured, "detail": detail])
+                    }
+                    try await waitFor(name + "-fresh-native-rail", refreshProvider: true) {
+                        let target = try readTarget()
+                        guard target.nativeFullscreen, target.phase == "fullscreen", target.visible else {
+                            throw Failure("The original target left fullscreen during observation recovery: " + name)
+                        }
+                        guard let fresh = host.bus.desktop, fresh.sessionID == invalid.sessionID,
+                              fresh.revision > invalid.revision, case let .native(actual) = observation() else { return false }
+                        guard actual.pid == expected.pid, actual.launch == expected.launch, actual.number == expected.number else {
+                            throw Failure("The native target identity changed during observation recovery: " + name)
+                        }
+                        return fullscreenPanel() === window && window.windowNumber == number && window.frame == frame &&
+                            window.isVisible && window.alphaValue > 0 && window.contentView != nil &&
+                            UnifiedWorkbenchAcceptance.containsAccessibilityIdentifier("np.fullscreen.rail", in: window) &&
+                            UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.open.capture", in: window) != nil &&
+                            UnifiedWorkbenchAcceptance.nativeControlFrame("np.fullscreen.open.lyrics", in: window) != nil
+                    }
+                    detail["recoveryElapsedMS"] = (ProcessInfo.processInfo.systemUptime - started) * 1000
+                    detail["restoredState"] = evidence()
+                    captured = try await captureNativePicture(window, name: name, to: output)
+                    recaptured = true
+                }
+            }
             catch {
                 checks.append(["name": name + "-native-capture", "passed": false,
                     "detail": ["diagnostic": name + "-capture-diagnostic.json",
@@ -855,7 +905,7 @@ import RiftletCore
             guard window.isVisible, window.alphaValue > 0, window.windowNumber > 0,
                   window.contentView === view, window.backingScaleFactor > 0,
                   let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], 0) as? [[String: Any]] else {
-                throw Failure("Native window is no longer visible: " + name)
+                throw Failure("Native window is no longer visible: " + name, capturePhase: phase)
             }
             let matches = rows.filter { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == window.windowNumber &&
                 ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == getpid() }

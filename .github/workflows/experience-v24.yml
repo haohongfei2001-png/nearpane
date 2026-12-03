@@ -73,8 +73,11 @@ jobs:
           mkdir -p build/experience-v24
           xcrun swift scripts/acceptance/ci-system-surfaces.swift > build/experience-v24/system-surfaces-postmortem.json 2> build/experience-v24/system-surfaces-postmortem.log
       - name: Recheck inherited desktop capture contracts
-        if: ${{ success() }}
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
         run: python3 -B scripts/acceptance/experience-v23.py build/debug/Nearpane.app --output build/experience-v24/desktop-native
+      - name: Check the complete native desktop layout
+        if: ${{ !cancelled() && hashFiles('build/debug/Nearpane.app/Contents/MacOS/NearpaneHost') != '' }}
+        run: python3 -B scripts/acceptance/sidebar-desktop/environment.py build/debug/Nearpane.app
       - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
         if: ${{ !cancelled() && steps.native-cache.outputs.cache-hit != 'true' }}
         with:
@@ -91,4 +94,6 @@ jobs:
         if: always()
         with:
           name: Nearpane-v24-${{ github.sha }}
-          path: build/experience-v24
+          path: |
+            build/experience-v24
+            build/sidebar-desktop-evidence

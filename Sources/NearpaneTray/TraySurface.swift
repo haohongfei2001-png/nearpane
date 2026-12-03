@@ -11,6 +11,7 @@ public struct TraySurface: View {
     let left: Bool
     @Environment(\.accessibilityReduceMotion) private var reducedMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.displayScale) private var displayScale
     @ViewState private var receivingFiles = false
     @Namespace private var morph
     let settings: DisplaySettings
@@ -28,7 +29,8 @@ public struct TraySurface: View {
             let gap = settings.points(.columnGap, in: outer.size.width)
             let rowGap = settings.points(.rowGap, in: viewport.height)
             let slots = module.slots
-            let width = max(1, (outer.size.width - 2 * pad - gap) / 2)
+            let width = TrayLayout.warehouseCellWidth(viewport: outer.size.width, padding: pad,
+                                                      gap: gap, displayScale: displayScale)
             // Pressure clips/reduces visible rows; it never scales the actual
             // thumbnail or the mode/cancel hit targets down to fit the viewport.
             let cell = CGSize(width: width, height: 63)
