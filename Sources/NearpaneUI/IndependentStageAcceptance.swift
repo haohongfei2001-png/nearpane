@@ -1492,14 +1492,17 @@ import Security
                 let yielded = entered ? await waitForState(companions, visible: [], focus: nil, seconds: 5, allAtHome: true) : nil
                 // Always unwind the owned window even when the sidebar observation failed.
                 if ownerFlag(first, "fullScreen") { _ = await ownerCommand(first, action: "fullscreen", nonce: config.nonce) }
-                let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 10)
+                var resumeTimeout: [String: Any]?
+                let returned = await waitForFocusedGroup(targets, in: feed, scope: scope, seconds: 10) { resumeTimeout = $0 }
                 enteredFullScreen = entered
                 fullScreenReturnedAt = returned?.observations.last?["received"] as? Double
                 report["nativeFullScreen"] = entered && yielded != nil && returned != nil ? "PASS" : "FAIL"
-                record("nativeFullScreen", ["realFullScreenSpace": entered, "inactiveWindowsReturnedToOriginalDesktop": yielded != nil,
+                var evidence: [String: Any] = ["realFullScreenSpace": entered, "inactiveWindowsReturnedToOriginalDesktop": yielded != nil,
                     "entryObservations": yielded ?? [],
                     "focusedGroupAutomaticallyResumed": returned != nil, "focusedWindow": returned?.window ?? 0,
-                    "resumeObservations": returned?.observations ?? []])
+                    "resumeObservations": returned?.observations ?? []]
+                if let resumeTimeout { evidence["resumeTimeout"] = resumeTimeout }
+                record("nativeFullScreen", evidence)
             } else { report["nativeFullScreen"] = "BLOCKED" }
 
             if let helper = config.systemHelper, enteredFullScreen || currentDesktop()?.id == first.home {
@@ -2657,26 +2660,78 @@ import Security
     }
 
     private static func waitForFocusedGroup(_ targets: [Target], in feed: CurrentDesktopWindows, scope: StageGroupScope,
-                                           seconds: Double) async -> (window: UInt32, observations: [[String: Any]])? {
+                                           seconds: Double, onTimeout: (([String: Any]) -> Void)? = nil) async
+        -> (window: UInt32, observations: [[String: Any]])? {
         let until = ContinuousClock.now.advanced(by: .milliseconds(Int64(seconds * 1000)))
         let enrolled = Set(targets.map(\.key))
-        while ContinuousClock.now < until {
+        var polls = 0, physicalReads = 0
+        // Keep each last actual read tagged with its outer poll. A later desktop mismatch
+        // does not erase the last AX result or imply that it was read again.
+        var evidence: [String: Any]? = onTimeout == nil ? nil : [:]
+
+        func observe() async -> (UInt32, [[String: Any]])? {
             feed.changed()
-            if let home = targets.first?.home, currentDesktop()?.id == home,
-               let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier, targets.contains(where: { $0.fixture.pid == pid }) {
-                let app = AXUIElementCreateApplication(pid)
-                _ = AXUIElementSetMessagingTimeout(app, 0.1)
-                var focused: CFTypeRef?
-                if AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focused) == .success,
-                   let focused, let target = targets.first(where: { $0.fixture.pid == pid && NPReadAXWindowNumber(focused) == $0.window.number }),
-                   let group = feed.groups.groups(in: scope).first(where: { $0.members.contains { $0.windowHint == target.key } }),
-                   Set(group.members.map(\.windowHint)).isSubset(of: enrolled),
-                   let readings = await waitForState(targets, visible: Set(group.members.map { $0.windowHint.number }),
-                                                     focus: target, seconds: 0.4) {
-                    return (target.window.number, readings)
+            guard let home = targets.first?.home else { return nil }
+            let desktop = currentDesktop()
+            evidence?["lastDesktopRead"] = ["poll": polls, "current": desktop?.id as Any? ?? NSNull(),
+                                            "type": desktop?.kind as Any? ?? NSNull()]
+            guard desktop?.id == home else { return nil }
+            let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+            let fixtureFront = front.map { pid in targets.contains { $0.fixture.pid == pid } }
+            evidence?["lastFrontRead"] = ["poll": polls, "pid": front as Any? ?? NSNull(),
+                                          "isFixturePID": fixtureFront as Any? ?? NSNull()]
+            guard let pid = front, fixtureFront == true else { return nil }
+
+            let app = AXUIElementCreateApplication(pid)
+            let timeout = AXUIElementSetMessagingTimeout(app, 0.1)
+            var focused: CFTypeRef?
+            let error = AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &focused)
+            var number: UInt32?
+            let target = error == .success ? focused.flatMap { element in
+                targets.first { candidate in
+                    guard candidate.fixture.pid == pid else { return false }
+                    let read = NPReadAXWindowNumber(element)
+                    number = read == 0 ? nil : read
+                    return read == candidate.window.number
+                }
+            } : nil
+            evidence?["lastAXRead"] = ["poll": polls, "pid": pid, "timeoutSetError": timeout.rawValue,
+                                       "focusedWindowError": error.rawValue, "window": number as Any? ?? NSNull()]
+            guard let target else { return nil }
+            let group = feed.groups.groups(in: scope).first { $0.members.contains { $0.windowHint == target.key } }
+            let members = group?.members.map(\.windowHint)
+            let enrolledGroup = members.map { Set($0).isSubset(of: enrolled) }
+            evidence?["lastGroupLookup"] = ["poll": polls, "focusedWindow": target.window.number,
+                                            "id": group?.id.uuidString as Any? ?? NSNull(),
+                                            "members": members?.map(\.number) as Any? ?? NSNull(),
+                                            "enrolled": enrolledGroup as Any? ?? NSNull()]
+            guard let group, let members, enrolledGroup == true else { return nil }
+
+            var diagnostic: (([String: Any]) -> Void)?
+            if onTimeout != nil {
+                var consecutive = 0
+                diagnostic = { row in
+                    physicalReads += 1
+                    consecutive = row["verified"] as? Bool == true ? consecutive + 1 : 0
+                    evidence?["lastPhysicalRead"] = ["poll": polls, "groupID": group.id.uuidString,
+                                                     "consecutive": consecutive, "read": row]
                 }
             }
+            guard let readings = await waitForState(targets, visible: Set(members.map(\.number)), focus: target,
+                                                    seconds: 0.4, diagnostic: diagnostic) else { return nil }
+            return (target.window.number, readings)
+        }
+
+        while ContinuousClock.now < until {
+            if onTimeout != nil { polls += 1 }
+            if let result = await observe() { return result }
             try? await Task.sleep(for: .milliseconds(80))
+        }
+        if let onTimeout, var evidence {
+            evidence["polls"] = polls
+            evidence["home"] = targets.first?.home as Any? ?? NSNull()
+            evidence["physicalReads"] = physicalReads
+            onTimeout(evidence)
         }
         return nil
     }
