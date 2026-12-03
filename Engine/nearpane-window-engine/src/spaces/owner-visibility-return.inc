@@ -11,6 +11,7 @@
     BOOL durable,sealAttempted,mayHaveDispatched,hideAttempted,unhideAttempted,externalReturnObserved,otherReceiverObserved;
     NSArray *returnFocus;
     int originalReturnObservation;
+    BOOL finderFrontmostGapAttempted;
     double observedAt;
     uint32_t hid[5],observedHID[5];
     BOOL observedForRelease;
@@ -24,6 +25,8 @@
 @end
 @implementation NPOriginalOwnerReturn
 @end
+
+static void *minimizedFocusObservation(uint32_t n,int32_t pid,uint64_t started,NPOriginalOwnerReturn *postUnhide,int32_t *readError);
 
 static int originalOwnerProcess(int32_t pid,uint64_t expected) {
     if(pid<=1||!expected)return -1;
@@ -115,7 +118,7 @@ static BOOL ownerUnhideInputMatches(NPOriginalOwnerReturn *token,BOOL releasing,
     return token->observedForRelease==releasing&&memcmp(token->observedHID,current,sizeof(token->hid))==0&&
         (releasing||memcmp(token->hid,current,sizeof(token->hid))==0);
 }
-static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparing,BOOL releasing,const uint32_t expectedHID[5]) {
+static int readOwnerVisibility(NPOriginalOwnerReturn *token,BOOL preparing,BOOL releasing,const uint32_t expectedHID[5],BOOL classifyFinderGap) {
     const NPRequest *r=&token->request;
     int before=originalOwnerProcess(r->pid,r->birth);
     if(before!=1)return before==0&&!preparing?2:0; // 2 is the original process positively gone.
@@ -150,6 +153,7 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
            NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=r->pid)return 0;
     }
     NSArray *receiver=token->returnFocus;
+    BOOL finderFrontmostGap=NO;
     if(hidden||token->unhideAttempted){
         // The external receiver was chosen by macOS. It is sampled, never
         // activated or sent input. Keep the original CFEqual receiver across reads.
@@ -165,12 +169,21 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
         }
         if(token->application.active||currentFront==r->pid)return 0;
         if(!receiver&&(!hidden||token->unhideAttempted))return 0;
-        NSArray *now=CFBridgingRelease(np_stage_minimized_focus(r->window,r->pid,r->birth));
-        if(now.count!=4||[now[0] intValue]!=currentFront)return 0;
-        if(receiver&&!CFEqual((__bridge CFTypeRef)receiver,(__bridge CFTypeRef)now)){
-            token->otherReceiverObserved=YES;return 0;
+        BOOL afterUnhide=classifyFinderGap&&!token->finderFrontmostGapAttempted&&!preparing&&!releasing&&!hidden&&
+            token->unhideAttempted&&token->hideAttempted&&
+            token->durable&&token->mayHaveDispatched&&!token->otherReceiverObserved&&!token->externalReturnObserved&&
+            receiver.count==4&&[receiver[2] unsignedIntValue]==0;
+        int32_t readError=0;
+        NSArray *now=CFBridgingRelease(minimizedFocusObservation(r->window,r->pid,r->birth,
+            afterUnhide?token:nil,afterUnhide?&readError:NULL));
+        finderFrontmostGap=afterUnhide&&!now&&readError==kAXErrorCannotComplete;
+        if(!finderFrontmostGap){
+            if(now.count!=4||[now[0] intValue]!=currentFront)return 0;
+            if(receiver&&!CFEqual((__bridge CFTypeRef)receiver,(__bridge CFTypeRef)now)){
+                token->otherReceiverObserved=YES;return 0;
+            }
+            receiver=now;
         }
-        receiver=now;
         if(!returnReceiverOnOriginalDesktop(token,receiver))return 0;
         np_stage_input_counts(counts);
         if(memcmp(counts,expectedHID,sizeof(counts))||token->application.active||
@@ -178,12 +191,16 @@ static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparin
            originalOwnerProcess(currentFront,[receiver[1] unsignedLongLongValue])!=1)return 0;
     }
     if(originalOwnerProcess(r->pid,r->birth)!=1||token->application.hidden!=hidden)return 0;
+    if(finderFrontmostGap)return 7; // Incomplete observation, never a visibility or focus confirmation.
     if(hidden&&!token->returnFocus)token->returnFocus=receiver;
     // A dispatched hide may still arrive. The original visible state cannot
     // discharge its marker until the hidden transition and return are proved.
     if(externallyReturned){token->externalReturnObserved=YES;return 6;}
     if(waitingForHide)return 4;
     return hidden?3:1;
+}
+static int ownerVisibilityObservation(NPOriginalOwnerReturn *token,BOOL preparing,BOOL releasing,const uint32_t expectedHID[5]) {
+    return readOwnerVisibility(token,preparing,releasing,expectedHID,NO);
 }
 void *np_stage_prepare_owner_return(const void *request,uint64_t ticket,int32_t connection,void *receiver,
                                    const uint32_t hid[5],const void *peerRequest,uint64_t parking,void *peerAX,int32_t *durable) {
@@ -325,8 +342,12 @@ int32_t np_stage_observe_owner_return(void *handle,int32_t releasing) {
         uint32_t current[5];np_stage_input_counts(current);
         token->observedForRelease=releasing==1;
         memcpy(token->observedHID,ownerObservationInput(token,token->observedForRelease,current),sizeof(current));
-        token->originalReturnObservation=ownerVisibilityObservation(token,NO,token->observedForRelease,token->observedHID);
+        int prior=token->originalReturnObservation;
+        token->originalReturnObservation=readOwnerVisibility(token,NO,token->observedForRelease,token->observedHID,!token->observedForRelease);
         token->observedAt=NSProcessInfo.processInfo.systemUptime;
+        if((token->originalReturnObservation==7||prior==7)&&getenv("NP_SPACES_LAUNCH_TRACE"))fprintf(stderr,
+            "{\"event\":\"spacesPostUnhideObservation\",\"ticket\":%llu,\"prior\":%d,\"read\":%d,\"releasing\":%d,\"uptime\":%.9f}\n",
+            (unsigned long long)token->ticket,prior,token->originalReturnObservation,token->observedForRelease,token->observedAt);
         return token->originalReturnObservation;
     }
 }

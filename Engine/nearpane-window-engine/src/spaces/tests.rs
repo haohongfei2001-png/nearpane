@@ -83,6 +83,7 @@ struct Fake {
     owner_last_read: Cell<Option<(OwnerReturnRead,[u32;5])>>,
     owner_hides: Cell<u32>,
     owner_return_reads: RefCell<VecDeque<i32>>,
+    owner_read_costs: RefCell<VecDeque<Duration>>,
     owner_persisted: Cell<Option<(u64, Id, Window)>>,
     clock: Cell<Option<Instant>>,
     windows: BTreeMap<u32, (Window, u64, u64, bool)>,
@@ -234,6 +235,7 @@ impl Platform for Fake {
     fn observe_owner_return(&self, _: &u64, purpose: OwnerReturnRead) -> Check<OwnerReturnObservation> {
         if !self.owner_hide_sent.get() { return Ok(OwnerReturnObservation::HideNotSent); }
         let input = self.owner_current_hid.get().unwrap_or([7;5]);
+        self.wait(self.owner_read_costs.borrow_mut().pop_front().unwrap_or_default());
         let value = OwnerReturnObservation::from_read(self.owner_return_reads.borrow_mut().pop_front().unwrap_or(0))?;
         if input != [7;5] && (purpose != OwnerReturnRead::Release || !self.owner_hidden_observed.get())
             && value != OwnerReturnObservation::ExternallyReturned { return Err(unknown(Why::RestoreFirst)); }
@@ -2910,6 +2912,14 @@ fn host_loss_may_undo_one_hidden_original_only_and_keeps_the_debt_on_uncertain_d
 fn original_handoff_requires_the_measured_external_receiver_before_clearing_minimization() {
     for (reads, hid, hides, unhides, retired) in [
         (vec![4,3,3,3,1,1,1], [7;5], 1, 1, true),
+        (vec![3,3,7,1,1,1], [7;5], 1, 1, true),
+        (vec![7,3,3,1,1,1], [7;5], 1, 0, false),
+        (vec![3,7,1,1,1], [7;5], 1, 0, false),
+        (vec![3,3,7,7,1,1,1], [7;5], 1, 1, false),
+        (vec![3,3,7,3,1,1,1], [7;5], 1, 1, false),
+        (vec![3,3,7,0,1,1,1], [7;5], 1, 1, false),
+        (vec![3,3,7,1,0,1], [7;5], 1, 1, false),
+        (vec![3,3,7,1,1,0], [7;5], 1, 1, false),
         (vec![4,0,3], [7;5], 1, 0, false),
         (vec![3,3,0,1], [7;5], 1, 1, false),
         (vec![3,3,1,1,0], [7;5], 1, 1, false),
@@ -2937,6 +2947,30 @@ fn original_handoff_requires_the_measured_external_receiver_before_clearing_mini
     }
 }
 
+
+#[test]
+fn original_handoff_finder_reread_cannot_start_or_finish_outside_the_unhide_deadline() {
+    // The post-unhide phase has its original 450 ms and waits 25 ms per observation.
+    for (gap_cost, retry_cost, reads_left) in [(425, 0, 3), (400, 0, 3), (0, 400, 2)] {
+        let (mut state, mut guard) = setup();
+        assert_eq!(state.run(&request(1, TRIAL, 1), &guard).status, PASS);
+        guard.original_ticket = Some((22, 1));
+        guard.origin_input = Some([7; 5]);
+        state.sys.owner_prepare_durable = true;
+        state.sys.windows.get_mut(&1).unwrap().3 = true;
+        *state.sys.owner_return_reads.borrow_mut() = [3, 3, 7, 1, 1, 1].into();
+        *state.sys.owner_read_costs.borrow_mut() = [0, 0, gap_cost, retry_cost].map(Duration::from_millis).into();
+        let mut r = request(1, HIDE_MINIMIZED, 2);
+        r.epoch = 1;
+        r.timeout_ms = 3000;
+        let result = state.run(&r, &guard);
+        assert_ne!(result.status, PASS);
+        assert_eq!(state.sys.owner_return_reads.borrow().len(), reads_left);
+        assert_eq!(state.sys.owner_hides.get(), 1);
+        assert_eq!(state.sys.owner_unhides.get(), 1);
+        assert!(state.owes_owner_visibility() && state.sys.minimize_writes.is_empty());
+    }
+}
 
 #[test]
 fn original_handoff_checks_the_natural_window_receiver_before_acquiring_a_parking_space() {

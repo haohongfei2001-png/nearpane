@@ -822,11 +822,11 @@ void np_stage_release(void *handle) { if (handle) CFRelease((CFTypeRef)handle); 
 #include "launch-panel.inc"
 // Keep the exact AX object as well as its CG identity. A positively empty
 // AXFocusedWindow on the original application has no receiver to preserve.
-void *np_stage_minimized_focus(uint32_t n,int32_t pid,uint64_t started) {
+static void *minimizedFocusObservation(uint32_t n,int32_t pid,uint64_t started,NPOriginalOwnerReturn *postUnhide,int32_t *readError) {
     @autoreleasepool {
         pid_t front=0;uint64_t generation=0;uint32_t window=0;AXUIElementRef receiver=NULL;
         if(!n || pid<=1 || !started || birth(pid)!=started)return NULL;
-        if(!readFocusObservation(&front,&generation,&window,&receiver,NULL,NULL,YES)) {
+        if(!readFocusObservation(&front,&generation,&window,&receiver,NULL,readError,YES,postUnhide)) {
             if(getenv("NP_SPACES_LAUNCH_TRACE")) {
                 pid_t current=NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier;
                 fprintf(stderr,"{\"event\":\"spacesMinimizedFocusUnavailable\",\"targetWindow\":%u,\"targetPID\":%d,\"targetBirth\":%llu,\"targetBirthAfter\":%llu,\"frontPIDAfter\":%d,\"frontBirthAfter\":%llu}\n",
@@ -853,6 +853,9 @@ void *np_stage_minimized_focus(uint32_t n,int32_t pid,uint64_t started) {
         if(!valid){if(receiver)CFRelease(receiver);return NULL;}
         return (void *)CFBridgingRetain(@[@(front),@(generation),@(window),CFBridgingRelease(receiver)]);
     }
+}
+void *np_stage_minimized_focus(uint32_t n,int32_t pid,uint64_t started) {
+    return minimizedFocusObservation(n,pid,started,nil,NULL);
 }
 int32_t np_stage_confirm_minimized_focus(void *focus,uint32_t n,int32_t pid,uint64_t started) {
     if(focus&&[(__bridge id)focus isKindOfClass:NPRetainedOwnerFocus.class]){
@@ -901,7 +904,7 @@ int32_t np_stage_sibling_focus(void *focus,void *target,void *sibling,const NPSt
         if(saved.count!=4 || [saved[0] intValue]!=s->pid || [saved[1] unsignedLongLongValue]!=s->birth ||
            [saved[2] unsignedIntValue]!=s->receiver || !CFEqual((__bridge CFTypeRef)saved[3],sibling))return 0;
         pid_t front=0;uint64_t ownerBirth=0;uint32_t n=0;AXUIElementRef actual=NULL;
-        BOOL ok=readFocusObservation(&front,&ownerBirth,&n,&actual,NULL,NULL,YES);
+        BOOL ok=readFocusObservation(&front,&ownerBirth,&n,&actual,NULL,NULL,YES,nil);
         int disposition=0;
         if(ok && actual && front==s->pid && ownerBirth==s->birth && siblingInputUnchanged(s)) {
             if(n==s->receiver && CFEqual(actual,sibling))disposition=1;

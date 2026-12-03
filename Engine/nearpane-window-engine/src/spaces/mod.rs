@@ -196,14 +196,14 @@ enum SiblingFocus { Receiver, MinimizedOriginal }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
-enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6 }
+enum OwnerReturnObservation { Visible = 1, Exited = 2, Hidden = 3, OriginalStillFront = 4, HideNotSent = 5, ExternallyReturned = 6, RetainedFinderFrontmostGap = 7 }
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum OwnerReturnRead { Transaction, Release }
 impl OwnerReturnObservation {
     fn from_read(value: i32) -> Check<Self> {
         match value {
             1 => Ok(Self::Visible), 2 => Ok(Self::Exited), 3 => Ok(Self::Hidden), 4 => Ok(Self::OriginalStillFront),
-            5 => Ok(Self::HideNotSent), 6 => Ok(Self::ExternallyReturned),
+            5 => Ok(Self::HideNotSent), 6 => Ok(Self::ExternallyReturned), 7 => Ok(Self::RetainedFinderFrontmostGap),
             _ => Err(unknown(Why::RestoreFirst)),
         }
     }
@@ -1591,12 +1591,21 @@ impl<P: Platform> State<P> {
         self.sys.unhide_original_owner(&debt.token, OwnerReturnRead::Transaction, a)?;
         debt.unhide_sent = true;
         let deadline = self.sys.now() + Duration::from_millis(450);
+        let mut rereading_finder = false;
         loop {
             self.sys.wait(Duration::from_millis(25));
             a.active()?;
-            match self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)? {
+            if rereading_finder && self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            let observation = self.sys.observe_owner_return(&debt.token, OwnerReturnRead::Transaction)?;
+            if rereading_finder && self.sys.now() >= deadline { return Err(unknown(Why::RestoreFirst)); }
+            match observation {
                 OwnerReturnObservation::Visible => break,
-                OwnerReturnObservation::Hidden if self.sys.now() < deadline => continue,
+                OwnerReturnObservation::Hidden if !rereading_finder && self.sys.now() < deadline => continue,
+                OwnerReturnObservation::RetainedFinderFrontmostGap if !rereading_finder && self.sys.now() < deadline => {
+                    // All original identities survived a missing AXFrontmost. A single
+                    // fresh, complete observation must return before the same deadline.
+                    rereading_finder = true;
+                }
                 _ => return Err(unknown(Why::RestoreFirst)),
             }
         }
