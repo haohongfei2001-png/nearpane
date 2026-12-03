@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "status": "PUBLISHED_AND_READ_BACK",
+  "version": "0.0.2",
+  "build": 107,
+  "sourceRevision": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+  "releaseID": 468261741,
+  "releaseURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2",
+  "publishedAt": "2026-12-03T19:50:57Z",
+  "latestPublicURL": "https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2",
+  "websiteCommit": "29e51d9144e7d3b4359af29d48147affaa1fc349",
+  "websiteDeploymentRun": 47191091001,
+  "websiteGOReadbackSHA256": "e34f4aaf3d5758461a3d2a7b96df3477de0adc42e934eabbc6c66bba1121fb36",
+  "websiteReadyReadbackSHA256": "0fee67e5b072108b2e0280bf407b5d8a2c06413a7a6ca607d2a8ea6f32655a4b",
+  "feedURL": "https://nearpane.com/updates/nearpane/appcast.xml",
+  "feedSHA256": "99445c89e852e7d2768b9eb5472724d8391a3883e7820ebc1eb837f522f0b05e",
+  "feedSignatureVerification": "PASS",
+  "acceptanceSHA256": "c50226024a92e0e40ad27c0c3c690c7074ee0f9a947d87bf6ae65ab2692d77ae",
+  "realProductAcceptance": "ACCEPTED_WITH_LIMITATION",
+  "checks": {
+    "PASS": 17,
+    "PARTIAL": 1
+  },
+  "remainingScope": [
+    "Sustained physical-trackpad subjective feel remains PARTIAL.",
+    "Production105-to-this107 end-to-end update NOT_RUN; unchanged updater scope inherited with new exact archive/signature/install checked.",
+    "Post-integration main native CI is separate from frozen107; original failures retained."
+  ],
+  "completedAtUTC": "2026-12-03T20:02:02.016403+00:00"
+}
