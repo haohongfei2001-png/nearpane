@@ -1,0 +1,192 @@
+{
+  "acceptanceSHA256": "c50226024a92e0e40ad27c0c3c690c7074ee0f9a947d87bf6ae65ab2692d77ae",
+  "acceptedLimitations": [
+    {
+      "check": "system_screenshot_collection",
+      "decidedBy": "Pro, product quality and release lead; professional bounded release judgment under the owner current instructions",
+      "rationale": "The remaining limitation is sustained subjective physical-trackpad feel, which the owner previously skipped. Actual capture/data evidence and599-event replay retain their original scope; the confirmed unphased one-image blank-viewport defect is fixed and covered by13 actual native regressions,357 current-source tests and the exact newly signed DMG installation. No known changed-path functional failure is waived. Unchanged fullscreen and unreleased gallery scenes receive separate explicit scope decisions, preserving their raw FAIL/SKIPPED results.",
+      "scope": "physical_trackpad_subjective_feel",
+      "status": "PARTIAL"
+    }
+  ],
+  "app": {
+    "binaries": {
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Autoupdate": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "55d7eaf7038eaa3c1349f203363367b34ceba03a50c27fb628a0bc87c728d985"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Sparkle": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "8ffa846f991e42b7ea3a9df4d4d358a495d9a652994bcf2f29370acedf321d97"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/Updater.app/Contents/MacOS/Updater": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "dc13be3df82c766ad5c6b28ac914852b6dec61ae971ef50fb8f3021eb628cb51"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Downloader.xpc/Contents/MacOS/Downloader": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "384d26b0aed2c9e81ac2f62ebc7cffc45249a8eba04f3c6f8924df6c359e8f5b"
+      },
+      "Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc/Contents/MacOS/Installer": {
+        "architectures": [
+          "x86_64",
+          "arm64"
+        ],
+        "sha256": "91564e6d938b91a7e63bcccb0eff7c6e67602ce603cb3da03a7d1fef6846ff94"
+      },
+      "Contents/Helpers/NearpaneAutomation": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "538198c90652c68149e77886b7fce3814f966f07717cf8908d19550e8a0e63d6"
+      },
+      "Contents/Helpers/NearpaneDesktopReader": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "3d8fe39c274727fc85de4bdd5dd7285af8b691d7440ebe30a191364ebe32a6a1"
+      },
+      "Contents/Helpers/NearpaneOrdinaryWindowController": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "98b060f1bf5a5464677989a036a98840b5773891de74e659ba3c2a86219306c4"
+      },
+      "Contents/MacOS/NearpaneHost": {
+        "architectures": [
+          "arm64"
+        ],
+        "sha256": "3bf0a405991262bcb626555cdf21cbdfe55c12da79b8115c2897a66110a7e129"
+      }
+    },
+    "build": 107,
+    "bundleIdentifier": "com.holdsnow.nearpane.alpha",
+    "bundleTreeSHA256": "015a43b18363a870a0cd63295b9a1d67e631049a1eaf3cc5145940cc78ddfc0b",
+    "executableSHA256": "3bf0a405991262bcb626555cdf21cbdfe55c12da79b8115c2897a66110a7e129",
+    "scope": "package_integrity_not_product_acceptance",
+    "version": "0.0.2"
+  },
+  "artifacts": {
+    "Nearpane-0.0.2-107-arm64.dmg": {
+      "byteCount": 28903634,
+      "sha256": "42dfea5f4e0968cbb69f34d24173cc929bbcc3b5ed5b4553e999eb69472e0a81"
+    },
+    "Nearpane-0.0.2-107-arm64.zip": {
+      "byteCount": 25034728,
+      "sha256": "c21060afdf4558ca4c3498ef71c85bfd7870363c6ea48f88a4920eecff2be73b"
+    },
+    "Nearpane-0.0.2-107-lyrics.zip": {
+      "byteCount": 66064,
+      "sha256": "b872aa0a06b1241464ee82ac8647b101ba0373aef018497b25905502da2c4756"
+    },
+    "Nearpane-0.0.2-107-riftlet.zip": {
+      "byteCount": 284530,
+      "sha256": "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11"
+    }
+  },
+  "build": 107,
+  "decision": "GO",
+  "format": 1,
+  "gatekeeper": "PASS",
+  "installer": {
+    "appStapled": true,
+    "name": "Nearpane-0.0.2-107-arm64.dmg",
+    "scope": "candidate_container_not_product_acceptance"
+  },
+  "moduleReuse": {
+    "archiveCopy": "PASS_EXACT_BYTES",
+    "catalogSHA256": "e5b57231745914aa3d68062dfec9ba0876530041d8941681a6630a6877e47311",
+    "currentPayloadInputs": "PASS",
+    "format": 2,
+    "moduleDeveloperIDSeals": "PASS",
+    "moduleTag": "nearpane-modules-0.0.2-107",
+    "modules": [
+      {
+        "archiveName": "Nearpane-0.0.2-107-lyrics.zip",
+        "bundleIdentifier": "com.holdsnow.nearpane.module.lyrics",
+        "bundleName": "LyricTile.nearmodule",
+        "byteCount": 66064,
+        "id": "com.holdsnow.nearpane.lyrictile",
+        "maximumHostBuild": 107,
+        "minimumHostBuild": 107,
+        "preinstalled": true,
+        "sha256": "b872aa0a06b1241464ee82ac8647b101ba0373aef018497b25905502da2c4756",
+        "teamID": "ZB9D4T66QB",
+        "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-lyrics.zip",
+        "version": "0.0.2"
+      },
+      {
+        "archiveName": "Nearpane-0.0.2-107-riftlet.zip",
+        "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+        "bundleName": "Riftlet.nearmodule",
+        "byteCount": 284530,
+        "id": "com.holdsnow.nearpane.riftlet",
+        "maximumHostBuild": 107,
+        "minimumHostBuild": 107,
+        "preinstalled": false,
+        "sha256": "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11",
+        "teamID": "ZB9D4T66QB",
+        "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-riftlet.zip",
+        "version": "0.0.2"
+      }
+    ],
+    "musicNotarization": {
+      "archiveSHA256": "b872aa0a06b1241464ee82ac8647b101ba0373aef018497b25905502da2c4756",
+      "id": "2c556cdf-0826-4aec-b657-7d3c6554547d",
+      "status": "Accepted"
+    },
+    "publishedSourceRevision": "67dbc199de948c3a7a1b02cb0b0223470856b3ef",
+    "resigned": false,
+    "sourceHostSeal": "PASS"
+  },
+  "moduleTag": "nearpane-modules-0.0.2-107",
+  "modules": [
+    {
+      "archiveName": "Nearpane-0.0.2-107-lyrics.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.lyrics",
+      "bundleName": "LyricTile.nearmodule",
+      "byteCount": 66064,
+      "id": "com.holdsnow.nearpane.lyrictile",
+      "maximumHostBuild": 107,
+      "minimumHostBuild": 107,
+      "preinstalled": true,
+      "sha256": "b872aa0a06b1241464ee82ac8647b101ba0373aef018497b25905502da2c4756",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-lyrics.zip",
+      "version": "0.0.2"
+    },
+    {
+      "archiveName": "Nearpane-0.0.2-107-riftlet.zip",
+      "bundleIdentifier": "com.holdsnow.nearpane.module.riftlet",
+      "bundleName": "Riftlet.nearmodule",
+      "byteCount": 284530,
+      "id": "com.holdsnow.nearpane.riftlet",
+      "maximumHostBuild": 107,
+      "minimumHostBuild": 107,
+      "preinstalled": false,
+      "sha256": "2f4da6c07785fa8da0b0d15ae32eb18fb26fd291f88d4ca89ebe63f6c4c2ef11",
+      "teamID": "ZB9D4T66QB",
+      "url": "https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-modules-0.0.2-107/Nearpane-0.0.2-107-riftlet.zip",
+      "version": "0.0.2"
+    }
+  ],
+  "notarization": "ACCEPTED_APP_MODULE_AND_DMG",
+  "realProductAcceptance": "ACCEPTED_WITH_LIMITATION",
+  "signing": "DEVELOPER_ID",
+  "sourceRevision": "3abb28f259099eefddf652243bab1ba4a6e30c74",
+  "sourceState": "clean",
+  "tag": "nearpane-v0.0.2",
+  "version": "0.0.2"
+}

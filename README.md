@@ -1,27 +1,27 @@
 # Nearpane
 
-Nearpane 是 macOS 桌面工作台。当前正式版 0.0.1（105）按 V2.3 精修音乐板与截图和文件板：音乐板预装并默认启用，截图与文件板按需下载。
+Nearpane 是 macOS 桌面伴随式工作台。当前正式版 0.0.2（107）按 V2.4 完善音乐板、截图与文件板及原生全屏精简侧栏：音乐板预装并默认启用，截图与文件板按需下载。
 
 **唯一产品开发主线：`main`。** 本分支保存最新集成产品；不是对正式发行资格的承诺。产品规格只以 [PRODUCT_CONSTITUTION.md](PRODUCT_CONSTITUTION.md) 为准，开发遵守 [AGENTS.md](AGENTS.md)。
 
-**0.0.1（105）已正式发行，并已发布签名自动更新。** 在运行 macOS 26.0 或更高版本的 Apple 芯片 Mac 上，打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.1/Nearpane-0.0.1-105-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
+**0.0.2（107）已正式发行，并已发布签名自动更新。** 在运行 macOS 26.0 或更高版本的 Apple 芯片 Mac 上，打开 DMG，将 Nearpane 拖入“应用程序”。[官网下载](https://nearpane.com/#download) · [DMG 安装包](https://github.com/haohongfei2001-png/nearpane/releases/download/nearpane-v0.0.2/Nearpane-0.0.2-107-arm64.dmg) · [GitHub Release](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.2) · [签名自动更新清单](https://nearpane.com/updates/nearpane/appcast.xml)
 
-截图可连续追加到 Microsoft Edge 的 ChatGPT 草稿，也可拖拽附加；消息由用户发送。浏览器兼容沿用同日 101 的真实验收，并逐字节核对 105 未变化的适配资源；本版的新原生截图、歌词、模块重装及生产 101→105 更新证据单独记录。[最终发行、范围说明与文件校验](docs/release/0.0.1/README.md) · [保留的 0.0.0（101）历史成品](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.0)
+截图可点击附加到支持的浏览器草稿，也可拖拽取用；消息由用户发送。实际兼容范围、限定验收结论和本次成品校验见[0.0.2 发行记录](docs/release/0.0.2/README.md)。触控板持续滚动的主观手感仍保留 PARTIAL；生产 105→本次 107 的真实升级尚未执行。main 中后续合入的 #41 产品纠偏不包含在本次冻结的 107 安装包内。[保留的 0.0.1（105）历史成品](https://github.com/haohongfei2001-png/nearpane/releases/tag/nearpane-v0.0.1)
 
 ## 当前开发与验收
 
 | 范围 | 当前入口 |
 | --- | --- |
-| 侧栏 V2.3 与 0.0.1 体验防退化 | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [原生关键帧与 CI](docs/verification/0.0.1/530027f/) · [普通用户实际验收](docs/verification/0.0.1/530027f-ordinary/) · [生产更新记录](docs/release/0.0.1/production-upgrade/) |
+| 侧栏 V2.4 与 0.0.2 体验 | [当前设计权威](design/NEARPANE-VISUAL-AUTHORITY.md) · [本次发行记录](docs/release/0.0.2/README.md) · [验收范围](docs/release/0.0.2/CODEX-CONTINUATION.md) |
 | 统一主窗口、模块、仓库、设置与动态侧栏 | [设计](docs/design/2026-11-28-unified-workbench.md) · [设置](docs/design/2026-11-28-settings-convergence.md) · [原生 UI 验收](docs/verification/unified-workbench/8c884573/README.md) |
 | Spaces 独立真实窗口调度（未正式交付） | [PR #16（Spaces 引擎专项）](https://github.com/haohongfei2001-png/nearpane/pull/16) · [现行技术路线](engineering/research/NEARPANE-INDEPENDENT-STAGE-DECISION.md) · [工程证据](engineering/verification/independent-stage/README.md) |
 | 随手记：统一便签与待办（未正式交付） | [设计与交互](design/QUICK-NOTES.md) · [当前原生截图与验收](docs/verification/inline-boards/README.md) · [首版数据迁移证据](docs/verification/quick-notes/README.md)；[PR #26](https://github.com/haohongfei2001-png/nearpane/pull/26) 将模块恢复为侧栏内直接使用的板，待办由清单按钮初始收起、原位向下展开，移除放大随手记和整个模块预览。 |
-| 全屏临时工具工作台 | [设计与实现范围](docs/design/2026-11-28-fullscreen-workspace.md) |
+| 原生全屏精简侧栏与同表面展开 | [V2.4 设计与实现范围](design/NEARPANE-VISUAL-AUTHORITY.md) |
 | 既有 LyricTile 独立发行 | [已发布 build 49](https://github.com/haohongfei2001-png/nearpane/releases/tag/lyrictile-v1.0.0-build49)；原更新通道仅为兼容保留，不是产品主线 |
 
 未正式交付的空间调度方向以工作组为缩略图单位：常见单窗工作区或同组双窗平分，手动比例、位置和层级忠实保留。共享中性材质、共同厚度与成熟语音／歌词结构继续沿用；Space 保持正常尺寸。
 
-最新设计的空间分配优先级为：正在使用的语音板 → 有截图或文件的托盘 → 正在使用的其他功能 → Spaces 空间缩略图 → 暂未使用的语音板与功能。使用中的语音板不因空间不足收起。空间不足时的“缩小”仅指展开／收起状态和可见内容单元数量的变化（例如托盘两行收为一行），绝不是缩放界面；按钮、图标、文字、操作命中区和单个内容单元的正常尺寸不变。V2.3 为现行设计权威；0.0.1 已落实本次正式交付的音乐板、截图与文件板相关交互和布局。未发行模块仍按各专项推进，既有 V2.2 图像只证明原受测版本。
+最新设计的空间分配优先级为：正在使用的语音板 → 有截图或文件的托盘 → 正在使用的其他功能 → Spaces 空间缩略图 → 暂未使用的语音板与功能。使用中的语音板不因空间不足收起。空间不足时的“缩小”仅指展开／收起状态和可见内容单元数量的变化（例如托盘两行收为一行），绝不是缩放界面；按钮、图标、文字、操作命中区和单个内容单元的正常尺寸不变。V2.4 为现行设计权威；0.0.2 正式交付音乐板、截图与文件板及原生全屏精简侧栏。未发行模块仍按各专项推进，既有 V2.2 图像只证明原受测版本。
 
 正文、任务和语音修订在所属板内完成；空间不足时原位滚动，不打开第二层模块界面。完整测试、实际工作组图像与动态恢复见[V2.2 验收记录](docs/verification/sidebar-v22/README.md)；随手记输入与恢复另见[原位板验收](docs/verification/inline-boards/README.md)。真实播放器、连续 Spaces 调度、多显示器普通窗口避让、原生全屏进出、模块按需下载安装及发行链继续按各专项证据判断；候选构建不是正式发行。
 
