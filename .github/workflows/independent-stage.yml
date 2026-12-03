@@ -41,7 +41,7 @@ on:
       native_lane:
         description: 'Limit manual qualification to the affected native lane'
         type: choice
-        options: [all, full, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, native-split-control, mixed-selection, mixed-selection-timing, capture-sample-control, capture-cursor-control, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
+        options: [all, full, product-lifecycle, canary-frontmost, r4-fast, diagnostics, yellow-focus, yellow-visible, yellow-owner-visibility, yellow-home-hide, yellow-original-raise, yellow-parked-owner, yellow-native-actions, yellow-dock-identity, yellow-dock-and-owner, yellow-application-hide, yellow-external-hide, yellow-external-held, yellow-owner-census, yellow-owner-surfaces, yellow-document-control, yellow-responder, yellow-fresh-responder, yellow-owner-and-responder, natural-sibling, last-visible-yellow, rapid-selection, rapid-takeover, rapid-native-fullscreen, native-split-control, native-split-series, mixed-selection, mixed-selection-timing, capture-sample-control, capture-cursor-control, sidebar-differences, sidebar-scroll-remainder, source-compatibility]
         default: all
   push:
     branches: ['pro/independent-stage-engine-20261126']
@@ -284,7 +284,7 @@ jobs:
           retention-days: 30
   native-split-control:
     name: Native split menu, original fixture pair and home return
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.native_lane == 'native-split-control' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.native_lane == 'native-split-control' || inputs.native_lane == 'native-split-series') }}
     runs-on: xcode-27
     timeout-minutes: 12
     steps:
@@ -292,7 +292,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Observe the original windows through the system picker
-        run: python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/native-split-control" --scope runtime --product-scenario nativeSplitControl --iterations 1
+        env:
+          SPLIT_SCENARIO: ${{ inputs.native_lane == 'native-split-series' && 'nativeSplitSeries' || 'nativeSplitControl' }}
+        run: python3 -B scripts/acceptance/independent-stage/run.py "$RUNNER_TEMP/native-split-control" --scope runtime --product-scenario "$SPLIT_SCENARIO" --iterations 1
       - name: Preserve split menu, picker, original window and cleanup evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -5,8 +5,8 @@
 // Isolated system control. Use the same signed-fixture admission and native
 // menu/picker operations as the product harness, without constructing a Host.
 static NSDictionary *nativePickerOperation(NSString *operation, NSDictionary *first, NSDictionary *second, NSArray *original,
-                                           uint64_t native,NSArray *inputCounts) {
-    NSString *stem=[outDirectory stringByAppendingPathComponent:[@"native-split-" stringByAppendingString:operation]];
+                                           uint64_t native,NSArray *inputCounts,NSString *receiptDirectory) {
+    NSString *stem=[receiptDirectory stringByAppendingPathComponent:[@"native-split-" stringByAppendingString:operation]];
     NSMutableDictionary *request=[@{@"operation":operation,@"nonce":runNonce,@"originalSpaces":original,@"home":@(home.id),@"fixturePID":first[@"pid"],
         @"fixtureBirth":first[@"birth"],@"fixtureExecutable":first[@"executable"],@"numbers":@[first[@"number"],second[@"number"]]} mutableCopy];
     if(native&&inputCounts){request[@"nativeSpace"]=@(native);request[@"originalInput"]=inputCounts;}
@@ -16,23 +16,38 @@ static NSDictionary *nativePickerOperation(NSString *operation, NSDictionary *fi
     for(NSString *path in @[output,log]){
         if([NSFileManager.defaultManager fileExistsAtPath:path]||![NSFileManager.defaultManager createFileAtPath:path contents:nil attributes:nil])return @{};
     }
-    NSTask *task=[NSTask new];task.executableURL=[NSURL fileURLWithPath:[outDirectory stringByAppendingPathComponent:@"kit/SplitViewHelper"]];
+    NSURL *kit=[receiptDirectory isEqual:outDirectory]?[NSURL fileURLWithPath:[outDirectory stringByAppendingPathComponent:@"kit"]]:
+        NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent;
+    NSTask *task=[NSTask new];task.executableURL=[kit URLByAppendingPathComponent:@"SplitViewHelper"];
     task.standardInput=[NSFileHandle fileHandleForReadingAtPath:input];task.standardOutput=[NSFileHandle fileHandleForWritingAtPath:output];
     task.standardError=[NSFileHandle fileHandleForWritingAtPath:log];
     NSError *error=nil;if(![task launchAndReturnError:&error])return @{@"launchError":@(error.code)};
+    pid_t child=task.processIdentifier;BOOL series=![receiptDirectory isEqual:outDirectory];
+    uint64_t childBirth=series?birth(child):0;
     double until=NSProcessInfo.processInfo.systemUptime+12;
     while(task.running&&NSProcessInfo.processInfo.systemUptime<until)pump(.05);
     if(task.running){
         [task terminate];
         double deadline=NSProcessInfo.processInfo.systemUptime+1;
         while(task.running&&NSProcessInfo.processInfo.systemUptime<deadline)pump(.05);
-        return @{@"reason":@"helperTimedOut",@"childExited":@(!task.running)};
+        if(!series)return @{@"reason":@"helperTimedOut",@"childExited":@(!task.running)};
+        if(task.running&&childBirth&&task.processIdentifier==child&&birth(child)==childBirth){
+            kill(child,SIGKILL);deadline=NSProcessInfo.processInfo.systemUptime+1;
+            while(task.running&&NSProcessInfo.processInfo.systemUptime<deadline)pump(.05);
+        }
+        BOOL stopped=!task.running;
+        return @{@"reason":@"helperTimedOut",@"helperProcess":@{@"pid":@(child),@"birth":@(childBirth),
+            @"terminated":@(stopped),@"exit":stopped?@(task.terminationStatus):NSNull.null}};
     }
-    return task.terminationStatus==0?(readJSON(output)?:@{}):@{@"exit":@(task.terminationStatus)};
+    if(!series)return task.terminationStatus==0?(readJSON(output)?:@{}):@{@"exit":@(task.terminationStatus)};
+    NSMutableDictionary *result=task.terminationStatus==0?[(readJSON(output)?:@{}) mutableCopy]:[NSMutableDictionary dictionary];
+    result[@"helperProcess"]=@{@"pid":@(child),@"birth":@(childBirth),@"terminated":@(!task.running),@"exit":@(task.terminationStatus)};
+    if(task.terminationStatus!=0)result[@"exit"]=@(task.terminationStatus);
+    return result;
 }
 
-static NSDictionary *nativePickerInput(NSString *operation,NSDictionary *first,NSDictionary *second,NSArray *original) {
-    return nativePickerOperation(operation,first,second,original,0,nil);
+static NSDictionary *nativePickerInput(NSString *operation,NSDictionary *first,NSDictionary *second,NSArray *original,NSString *receiptDirectory) {
+    return nativePickerOperation(operation,first,second,original,0,nil,receiptDirectory);
 }
 
 static id splitAX(NSDictionary *target) {
@@ -91,6 +106,7 @@ static NSDictionary *nativePairSample(NSDictionary *first, NSDictionary *second,
     BOOL halves=drawn&&fabs(a.rect[0]+a.rect[2]-b.rect[0])<30&&fabs(a.rect[3]-b.rect[3])<40&&
         fmin(a.rect[3],b.rect[3])>screen.size.height*.8&&b.rect[0]+b.rect[2]-a.rect[0]>screen.size.width*.9;
     return @{@"uptime":@(NSProcessInfo.processInfo.systemUptime),@"space":@(space),@"same":@(same),@"current":@(active),@"currentCount":@(current),@"verified":@(halves),
+        @"screen":@[@(screen.origin.x),@(screen.origin.y),@(screen.size.width),@(screen.size.height)],
         @"numbers":@[first[@"number"],second[@"number"]],@"frames":@[@[@(a.rect[0]),@(a.rect[1]),@(a.rect[2]),@(a.rect[3])],
                                                                     @[@(b.rect[0]),@(b.rect[1]),@(b.rect[2]),@(b.rect[3])]]};
 }
@@ -172,7 +188,7 @@ static NSDictionary *remainingSplitSibling(NSDictionary *source,NSDictionary *si
 }
 
 static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pair,NSArray *original,id ax,
-                                               uint64_t half,NSArray *input) {
+                                               uint64_t half,NSArray *input,NSString *receiptDirectory) {
     NSMutableDictionary *receipt=[@{@"issued":@NO,@"physicalGestureClaimed":@NO,@"arrived":@NO} mutableCopy];
     NPStageDesktop rows[512];int count=np_stage_desktops(connection,rows,512);
     int code=splitVisitKey(rows,count,home,half);
@@ -184,7 +200,7 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
        !ownerMatches(sibling)||NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier!=pid||
        ![input isEqual:splitHIDCounts()])return receipt;
     NSString *operation=@"visitOriginalSplitSibling";
-    NSDictionary *visit=nativePickerOperation(operation,pair[0],sibling,original,half,input);
+    NSDictionary *visit=nativePickerOperation(operation,pair[0],sibling,original,half,input,receiptDirectory);
     receipt[@"systemVisit"]=visit;
     receipt[@"issued"]=@([visit[@"issued"] isEqual:@YES]);
     NSArray *postInput=visit[@"verifiedInputAfter"];
@@ -221,7 +237,7 @@ static NSDictionary *visitOriginalSplitSibling(NSDictionary *sibling,NSArray *pa
     return receipt;
 }
 
-static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
+static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original, NSString *receiptDirectory) {
     NSMutableDictionary *proof=[@{@"nonce":runNonce,@"originalInventory":original?:@[],@"home":@(home.id),@"observed":@NO} mutableCopy];
     NSDictionary *env=NSProcessInfo.processInfo.environment;
     proof[@"reason"]=@"isolatedHostedFixtureOrConsoleUnavailable";
@@ -243,7 +259,7 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
         proof[@"reason"]=@"originalHomeFramesNotConfirmedBeforeTile";return proof;
     }
     proof[@"reason"]=@"systemTileInputUnconfirmed";
-    NSDictionary *tile=nativePickerInput(@"tile",a,b,original);proof[@"tile"]=tile;
+    NSDictionary *tile=nativePickerInput(@"tile",a,b,original,receiptDirectory);proof[@"tile"]=tile;
     if(![tile[@"issued"] isEqual:@YES]||![tile[@"axError"] isEqual:@0])return proof;
     uint64_t half=0;double until=NSProcessInfo.processInfo.systemUptime+5;
     do { half=originalNativeSplitSpace(a,original,aAX,YES);if(half)break;pump(.1); } while(NSProcessInfo.processInfo.systemUptime<until);
@@ -252,7 +268,7 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
     proof[@"targetAfterMenu"]=splitPhysicalSample(b,pair,original,NO);
     NSMutableArray *matching=[NSMutableArray array];BOOL paired=NO;
     if(half){
-        NSDictionary *pair=nativePickerInput(@"pair",a,b,original);proof[@"pair"]=pair;
+        NSDictionary *pair=nativePickerInput(@"pair",a,b,original,receiptDirectory);proof[@"pair"]=pair;
         if([pair[@"alreadyTogether"] isEqual:@YES]||([pair[@"issued"] isEqual:@YES]&&(!pair[@"axError"]||[pair[@"axError"] isEqual:@0]))){
             until=NSProcessInfo.processInfo.systemUptime+6;
             do {
@@ -263,7 +279,7 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
             } while(NSProcessInfo.processInfo.systemUptime<until);
         }
         if(!paired&&originalNativeSplitSpace(a,original,aAX,YES)==half)
-            proof[@"cancel"]=nativePickerInput(@"cancelPicker",a,b,original);
+            proof[@"cancel"]=nativePickerInput(@"cancelPicker",a,b,original,receiptDirectory);
     }
     proof[@"pairReadbacks"]=matching;
     BOOL cancelIssued=[proof[@"cancel"][@"issued"] isEqual:@YES];
@@ -282,7 +298,7 @@ static NSDictionary *observeNativeSplit(NSArray *enrolled, NSArray *original) {
             NSDictionary *closing=remainingSplitSibling(a,b,pair,original,aAX,bAX,half);
             proof[@"remainingSiblingReadbacks"]=@[opening,closing];
             if(![closing[@"verified"] isEqual:@YES])continue;
-            NSDictionary *visit=visitOriginalSplitSibling(t,pair,original,bAX,half,counts);
+            NSDictionary *visit=visitOriginalSplitSibling(t,pair,original,bAX,half,counts,receiptDirectory);
             proof[@"visitRemainingNativeSpace"]=visit;
             if(![visit[@"arrived"] isEqual:@YES])continue;
             counts=visit[@"verifiedInputAfter"];

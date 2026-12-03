@@ -861,7 +861,7 @@ def record_cursor_occupants(product, engine, matched, worker_read, product_dir, 
 
 
 def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=True, product_scenario="full",
-                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None, canary_focus=None):
+                   trace_policy="diagnostic", yellow_focus=False, visible_receiver=False, owner_visibility=False, home_then_hide=False, original_raise=False, parked_owner=False, original_dock=False, fresh_parked_owner=False, application_hide=False, application_hide_visible=False, external_application_hide=False, application_hide_held_peer=False, owner_census=False, operator_workspace=None, product_lifecycle_baseline=False, frozen_product=None, canary_focus=None, native_split_pairs=None, split_kit=None, completed_splits=()):
     if canary_focus is not None and (canary_focus not in ("normal", "receiver-delay") or host or operator_workspace
             or yellow_focus or env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_ENVIRONMENT") != "github-hosted"
             or env.get("GITHUB_REPOSITORY") != "haohongfei2001-png/nearpane"):
@@ -871,6 +871,20 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         raise ValueError("original acceptance donor requires the hosted lifecycle baseline or rapid takeover")
     if product_lifecycle_baseline and (not host or product_scenario != "full" or yellow_focus or operator_workspace is not None):
         raise ValueError("the read-only lifecycle baseline requires the full product Host")
+    if product_scenario == "nativeSplitSeries":
+        from native_split_series import run_series
+        if (host or yellow_focus or operator_workspace or product_lifecycle_baseline or iterations != 1
+                or env.get("GITHUB_ACTIONS") != "true" or env.get("RUNNER_ENVIRONMENT") != "github-hosted"
+                or env.get("GITHUB_REPOSITORY") != "haohongfei2001-png/nearpane"
+                or env.get("NEARPANE_HOSTED_PLATFORM_ONLY") == "1"):
+            out.mkdir()
+            blocked = {"nativeSplitSeries": "BLOCKED", "reason": "isolatedHostedSplitSeriesRequired", "qualificationGranted": False}
+            atomic(out / "summary.json", blocked)
+            return blocked
+        def cohort(folder, pairs, apps, completed):
+            return runtime_checks(folder, env, archive, None, 1, revision, product_scenario="nativeSplitControl",
+                                  trace_policy=trace_policy, host_sampling=host_sampling, native_split_pairs=pairs, split_kit=apps, completed_splits=completed)
+        return run_series(out, archive, revision, build, cohort, atomic)
     if product_scenario not in ("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl"):
         raise ValueError("unknownProductScenario")
     if trace_policy not in ("diagnostic", "production"):
@@ -935,8 +949,13 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
         atomic(out / "summary.json", result)
         return result
     try:
-        with (out / "kit-build.log").open("x") as stdout, (out / "kit-build.stderr.log").open("x") as stderr:
-            apps = build(archive, out / "kit", stdout=stdout, stderr=stderr)
+        if split_kit is None:
+            with (out / "kit-build.log").open("x") as stdout, (out / "kit-build.stderr.log").open("x") as stderr:
+                apps = build(archive, out / "kit", stdout=stdout, stderr=stderr)
+        else:
+            if not split_control or native_split_pairs not in (1, 2):
+                raise ValueError("shared tools belong only to the isolated split series")
+            apps = split_kit
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         result = {"schema": 1, "status": "FAIL", "phase": "runtimeToolsBuild",
                   "reason": type(error).__name__ + ": " + str(error),
@@ -966,6 +985,8 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
     short_baseline = product_lifecycle_baseline or product_scenario in ("mixedSelection", "naturalSibling", "lastVisibleYellow", "rapidTakeover", "nativeFullscreenControl", "nativeSplitControl")
     if split_control:
         config["nativeSplitControl"] = True
+        if native_split_pairs is not None:
+            config["nativeSplitSeriesPairs"] = native_split_pairs
         env["NEARPANE_SPLIT_BOUNDARY_DIAGNOSTIC"] = "1"
     if native_control:
         config["nativeFullscreenControl"] = True
@@ -1070,6 +1091,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                                            "pid": state["pid"], "birth": state["birth"], "windows": state["windows"]})
             atomic(out / "config.json", config)
             phase = "engineController"
+            if native_split_pairs is not None:
+                from native_split_series import fresh_cohort
+                fresh_cohort(config, workspace, completed_splits)
             result = execute([apps["Controller"]["executable"], out / "config.json"], out, "engine", env, 210 + iterations * 12)
             controller_exit = result.get("exit")
             controller_exited_normally = controller_exit == 0
@@ -1277,7 +1301,11 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                 engine = dict(engine, **failure)
         finally:
             for directory, child in reversed(children):
-                cleanup.append(close_fixture(directory, child, nonce))
+                exit_receipt = close_fixture(directory, child, nonce)
+                if native_split_pairs is not None:
+                    fixture = next((f for f in config["fixtures"] if f["directory"] == str(directory) and f["pid"] == child.pid), {})
+                    exit_receipt.update(pid=child.pid, birth=fixture.get("birth"), directory=str(directory))
+                cleanup.append(exit_receipt)
             atomic(out / "fixture-cleanup.json", cleanup)
             if owner_census and env.get("NEARPANE_YELLOW_DOCUMENT_CONTROL") == "1" and engine and len(cleanup) == 2 and all(
                     c.get("exit") == 0 and c.get("command") == "ownedWindowQuit" for c in cleanup):
@@ -1315,6 +1343,9 @@ def runtime_checks(out, env, archive, host, iterations, revision, host_sampling=
                       engine="NOT_RUN", overall="INCOMPLETE")
     if split_control:
         observation = engine.get("nativeSplitControl") or {}
+        if native_split_pairs is not None:
+            pairs = observation.get("pairs") or []
+            observation = (pairs[-1].get("operation") or {}) if pairs else {}
         numbers = [w["number"] for w in config["fixtures"][0]["windows"]] if config["fixtures"] else []
         home, space = observation.get("home"), observation.get("halfSpace")
         pair = observation.get("pair") or {}
@@ -1574,7 +1605,7 @@ def main():
     p.add_argument("--product-host", type=Path, help="reuse a complete Nearpane.app; --scope all builds it automatically when omitted")
     p.add_argument("--product-lifecycle-baseline", action="store_true",
                    help="observe the original three windows without running a separate mechanism test before full Host lifecycle")
-    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl"), default="full",
+    p.add_argument("--product-scenario", choices=("full", "switching", "rapidSelection", "rapidTakeover", "mixedSelection", "naturalSibling", "lastVisibleYellow", "nativeFullscreenControl", "nativeSplitControl", "nativeSplitSeries"), default="full",
                    help="explicit switching measurement only; formal qualification and its exit gate stay unchanged")
     p.add_argument("--yellow-focus", action="store_true", help="hosted disposable last-window yellow diagnostic only")
     p.add_argument("--parked-owner", action="store_true", help="test the owner visibility setter after sealing exact hidden key delivery")
@@ -1597,6 +1628,8 @@ def main():
     p.add_argument("--trace-policy", choices=("diagnostic", "production"), default="diagnostic",
                    help="runtime diagnostics only; production removes both opt-in trace variables")
     a = p.parse_args()
+    if a.product_scenario == "nativeSplitSeries" and a.scope != "runtime":
+        p.error("the native split series requires --scope runtime --iterations 1")
     if a.application_hide_held_peer and (not a.external_application_hide or a.application_hide_visible):
         p.error("--application-hide-held-peer requires --external-application-hide without --application-hide-visible")
     if a.owner_census and (not a.yellow_focus or a.application_hide or a.external_application_hide or a.application_hide_visible):
@@ -1697,7 +1730,7 @@ def main():
                                or any(child.get("exit") != 0 for child in children))
         elif runtime.get("R4ProductPath") != "PASS":
             runtime_failed = True
-    if a.product_scenario in ("nativeFullscreenControl", "nativeSplitControl") and runtime.get(a.product_scenario) != "OBSERVED":
+    if a.product_scenario in ("nativeFullscreenControl", "nativeSplitControl", "nativeSplitSeries") and runtime.get(a.product_scenario) != "OBSERVED":
         runtime_failed = True
     if a.yellow_focus and runtime.get("status") != "OBSERVED":
         runtime_failed = True

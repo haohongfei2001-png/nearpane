@@ -515,6 +515,7 @@ static int inspectContext(NSString *path) {
 #include "yellow-focus-probe.inc"
 #include "rapid-native-fullscreen.inc"
 #include "native-split-control.inc"
+#include "native-split-series.inc"
 
 static int runScenario(NSString *configuration) {
     @autoreleasepool {
@@ -580,7 +581,12 @@ static int runScenario(NSString *configuration) {
             targets[1][@"group"]=targets[0][@"group"];
         }
         if(splitControl) {
-            nativeSplit=observeNativeSplit(targets,originalSpaces);all=[nativeSplit[@"observed"] boolValue];
+            if(config[@"nativeSplitSeriesPairs"]) {
+                nativeSplit=observeNativeSplitSeries(targets,originalSpaces,config[@"nativeSplitSeriesPairs"]);
+            } else {
+                nativeSplit=observeNativeSplit(targets,originalSpaces,outDirectory);
+            }
+            all=[nativeSplit[@"observed"] boolValue];
             reason=all?@"nativePairAndOriginalReturnObserved":@"nativePairOrOriginalReturnUnconfirmed";goto finish;
         }
         if(nativeControl) {

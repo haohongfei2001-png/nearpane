@@ -225,6 +225,19 @@ product runner must independently establish actual native Split View geometry,
 Nearpane handoff and restoration. Unsupported menus, ambiguous selectors and
 unconfirmed pointer hits do not trigger coordinate guessing.
 
+The existing `native-split-control` job also accepts `native_lane=native-split-series`.
+Its direct hosted invocation is `run.py OUTPUT --scope runtime --product-scenario nativeSplitSeries --iterations 1`.
+The three cohorts share one compiled engine archive and one tool kit. Each cohort borrows and returns
+its own CI desktop, starts two fresh fixture processes and retains the three original AX windows.
+Cohorts one and two each pair once. Cohort three pairs twice using its original windows.
+Each pairing has its own `cohort-N/pair-M/native-split-*.{request,result}.json` files. Its
+`cohort-N/split-series.json` records the initial and closing two reads of the three windows, frames,
+AX identities, home membership in both directions and full Space inventory. The controller writes the
+opening receipt before issuing input. The next pairing requires the preceding complete original return.
+Each subsequent cohort also requires normal fixture termination and the original managed desktop
+catalogue after cleanup. The series summary preserves unfinished pairs and cohorts. The control creates
+no product worker and grants no Host, physical gesture or signed product qualification.
+
 ## Evidence and interpretation
 
 `summary.json` preserves source, candidate-engine and product results separately.
